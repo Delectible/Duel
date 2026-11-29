@@ -52,10 +52,14 @@ void main() {
       await open(tester, 'first');
       final area = tester.getRect(find.byKey(const Key('touch area')));
       final fingers = [
-        for (final f in [const Offset(0.3, 0.3), const Offset(0.7, 0.4), const Offset(0.5, 0.75)])
+        for (final (i, f) in [
+          const Offset(0.3, 0.3),
+          const Offset(0.7, 0.4),
+          const Offset(0.5, 0.75),
+        ].indexed)
           await tester.startGesture(
             Offset(area.left + area.width * f.dx, area.top + area.height * f.dy),
-            pointer: 10 + f.hashCode % 50,
+            pointer: 41 + i,
           ),
       ];
       await settle(tester, 50);
