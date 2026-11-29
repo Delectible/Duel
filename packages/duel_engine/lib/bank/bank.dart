@@ -76,6 +76,9 @@ class BankGame {
   /// Who rolls next.
   int roller;
 
+  /// Who rolled the last roll (this game), if anyone has.
+  int? lastRoller;
+
   bool roundOver = false;
   bool get isOver => roundOver && round >= rounds;
 
@@ -124,6 +127,7 @@ class BankGame {
     if (roundOver) throw StateError('Round over');
     final sum = a + b, before = bank;
     rolls++;
+    lastRoller = roller;
     final BankRollKind kind;
     if (rolls <= bankSafeRolls) {
       kind = sum == 7 ? BankRollKind.safeSeven : BankRollKind.add;
@@ -146,8 +150,9 @@ class BankGame {
     return r;
   }
 
-  /// Starts the next round (the dice move on one from who started this one).
-  void nextRound() {
+  /// Starts the next round: [roller] rolls first, or else the dice move on
+  /// one from who started this one.
+  void nextRound({int? roller}) {
     if (!roundOver || isOver) throw StateError('Not yet');
     round++;
     bank = 0;
@@ -158,7 +163,7 @@ class BankGame {
       banked[p] = false;
       bankedAt[p] = null;
     }
-    roller = (round - 1) % players;
+    this.roller = (roller ?? round - 1) % players;
   }
 
   List<int> get winners {

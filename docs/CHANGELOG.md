@@ -899,6 +899,25 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 57. Bank! at the table (requested 2026-11-29)
+
+- [x] **57.1 Drama by stages**: the table warms from purple through red to
+  near black as the bank climbs (150 / 300 / 600 / 1000 / 2000 / 4000); from
+  600 the edges glow and pulse, faster each stage, a heartbeat and rising
+  embers from 2000; the bank grows, glows and beats, with a name under it
+  (Getting hot, On fire, Inferno, MELTDOWN). Bots' Bank! too.
+- [x] **57.2 Sounds like the poker table**: chips for each number, a pot and
+  a win sound by size when someone banks, collect / wins for doubles,
+  crash plus a loss by what was lost for a 7, tension on a new stage.
+- [x] **57.3 Leaderboard**: a trophy button lists everyone by points, with
+  what they'd have if they banked now (tap a name to fix a score); a
+  trophy beside the leader's name.
+- [x] **57.4 Roller**: banked players are skipped; after a round the next
+  one along from the last roll starts; hold a name to give them the dice.
+- [x] **57.5 Fixes**: 2 and 12 in the safe rolls no longer say Doubles; the
+  7 is blue there (+70).
+  → 1.4.1 · 2026-11-29
+
 ### 56. Sunk (requested 2026-11-27)
 
 - [x] **56.1 Sunk**, our own push-your-luck card game (not a copy of any

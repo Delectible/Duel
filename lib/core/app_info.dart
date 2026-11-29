@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.4.0';
+  static const version = '1.4.1';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,9 +24,9 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'New game: Sunk! Dive Captain Boo\'s haunted wreck for treasure, one card at a time: a number you already '
-      'hold sinks your bag. Hook, Cut Line, Maps and the ghost\'s Boo! keep everyone on edge. Play with bots or '
-      'your party.';
+      'Bank! at the table: the tension builds in stages as the bank climbs (on fire past 1000, meltdown past '
+      '4000), new sounds, a leaderboard with what everyone would have if they banked now, and hold a name to '
+      'hand them the dice.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[

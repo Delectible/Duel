@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:duel_engine/bank/bank.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -190,6 +191,12 @@ class _Banked extends _Step {
 
 class _NextRound extends _Step {}
 
+/// Someone else rolls now (hold their name).
+class _SetRoller extends _Step {
+  _SetRoller(this.p);
+  final int p;
+}
+
 class _Adjust extends _Step {
   _Adjust(this.p, this.score);
   final int p, score;
@@ -217,6 +224,9 @@ class _BankCompanionState extends State<BankCompanion> {
   var _rolling = false;
   Timer? _land;
 
+  /// The stage before this roll (shown until the dice land).
+  var _stageBefore = 0;
+
   @override
   void dispose() {
     _land?.cancel();
@@ -232,7 +242,11 @@ class _BankCompanionState extends State<BankCompanion> {
         case _Banked(:final p):
           g.bankFor(p);
         case _NextRound():
-          g.nextRound();
+          // The dice go on to whoever's next after the last roll.
+          final last = g.lastRoller;
+          g.nextRound(roller: last == null ? null : last + 1);
+        case _SetRoller(:final p):
+          g.roller = p;
         case _Adjust(:final p, :final score):
           g.scores[p] = score;
       }
@@ -261,7 +275,8 @@ class _BankCompanionState extends State<BankCompanion> {
     a ??= 1 + _rng.nextInt(6);
     b ??= 1 + _rng.nextInt(6);
     _rollId++;
-    Sound.play(Sfx.shuffle);
+    _stageBefore = bankStage(_g);
+    Sound.play(widget.dice ? Sfx.shuffle : Sfx.chips);
     if (widget.dice) {
       _rolling = true;
       _land?.cancel();
@@ -273,12 +288,27 @@ class _BankCompanionState extends State<BankCompanion> {
     final r = _g.last!;
     final at = widget.dice ? diceRollMs : 0;
     if (widget.dice) Sound.later(Sfx.drop, at);
-    Sound.later(switch (r.kind) {
-      BankRollKind.bust => r.before >= 300 ? Sfx.loseMedium : Sfx.clash,
-      BankRollKind.doubled => r.after >= 400 ? Sfx.winMedium : Sfx.collect,
-      BankRollKind.safeSeven => Sfx.chips,
-      BankRollKind.add => Sfx.place,
-    }, at + 120);
+    // Like the poker table: chips in, a pot growing, a crash when it goes.
+    switch (r.kind) {
+      case BankRollKind.bust:
+        Sound.later(Sfx.clash, at + 60);
+        if (r.before >= 150) {
+          Sound.later(
+            r.before >= 1000 ? Sfx.loseBig : (r.before >= 300 ? Sfx.loseMedium : Sfx.loseSmall),
+            at + 260,
+          );
+        }
+      case BankRollKind.doubled:
+        Sound.later(Sfx.collect, at + 60);
+        if (r.after >= 600) Sound.later(r.after >= 2000 ? Sfx.winBig : Sfx.winMedium, at + 220);
+      case BankRollKind.safeSeven:
+        Sound.later(Sfx.collect, at + 60);
+        Sound.later(Sfx.winSmall, at + 200);
+      case BankRollKind.add:
+        Sound.later(Sfx.chips, at + 60, gain: r.after >= 1000 ? 1 : 0.75);
+    }
+    final stage = bankStage(_g);
+    if (stage >= 3 && stage > _stageBefore) Sound.later(Sfx.tension, at + 450);
     if (_g.isOver) Sound.later(Sfx.winBig, at + 900);
   }
 
@@ -295,9 +325,146 @@ class _BankCompanionState extends State<BankCompanion> {
 
   void _bank(int p) {
     if (!_g.canBank(p)) return;
+    final amount = _g.bank;
     Sound.play(Sfx.pot);
+    Sound.later(amount >= 1000 ? Sfx.winBig : (amount >= 300 ? Sfx.winMedium : Sfx.winSmall), 200);
     _do(_Banked(p));
     if (_g.isOver) Sound.later(Sfx.winBig, 600);
+  }
+
+  /// Hold a name: they roll now.
+  void _setRoller(int p) {
+    final g = _g;
+    if (g.roundOver || g.banked[p] || g.roller == p || _rolling) return;
+    HapticFeedback.selectionClick();
+    Sound.play(Sfx.tap);
+    _do(_SetRoller(p));
+  }
+
+  /// Leaders now (nobody before anyone scores).
+  Set<int> get _leaders {
+    final top = _g.scores.reduce(max);
+    if (top <= 0) return const {};
+    return {
+      for (var p = 0; p < _g.players; p++)
+        if (_g.scores[p] == top) p,
+    };
+  }
+
+  /// The trophy: everyone by points, and what they'd have if they banked now.
+  Future<void> _board() async {
+    final g = _g;
+    final ranked = [for (var p = 0; p < g.players; p++) p]
+      ..sort((a, b) => g.scores[b].compareTo(g.scores[a]));
+    final leaders = _leaders;
+    final pick = await showDialog<int>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: ToonBox(
+            color: Toon.paper,
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.emoji_events_rounded, color: Toon.yellow, size: 28),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('Leaderboard', style: Toon.text(22, weight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    g.stillIn.any(g.canBank)
+                        ? 'Green: their score if they bank the ${g.bank} now.'
+                        : 'Tap a name to fix a score.',
+                    style: Toon.text(13, color: Toon.muted),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        for (final p in ranked)
+                          InkWell(
+                            key: Key('board $p'),
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => Navigator.pop(context, p),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 30,
+                                    child: Text('${g.placeOf(p) + 1}.', style: Toon.text(17)),
+                                  ),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            widget.names[p],
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Toon.text(17, weight: FontWeight.w700),
+                                          ),
+                                        ),
+                                        if (leaders.contains(p)) ...[
+                                          const SizedBox(width: 4),
+                                          const Icon(
+                                            Icons.emoji_events_rounded,
+                                            color: Toon.yellow,
+                                            size: 18,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  Text('${g.scores[p]}', style: Toon.text(18, weight: FontWeight.w700)),
+                                  SizedBox(
+                                    width: 84,
+                                    child: g.canBank(p)
+                                        ? Text(
+                                            '→ ${g.scores[p] + g.bank}',
+                                            key: Key('if banked $p'),
+                                            textAlign: TextAlign.right,
+                                            style: Toon.text(16, weight: FontWeight.w700, color: Toon.green),
+                                          )
+                                        : Text(
+                                            g.banked[p] ? 'banked' : '',
+                                            textAlign: TextAlign.right,
+                                            style: Toon.text(13, color: Toon.muted),
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ToonButton(
+                  color: Toon.card,
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (pick != null && mounted) await _edit(pick);
   }
 
   Future<void> _edit(int p) async {
@@ -374,65 +541,68 @@ class _BankCompanionState extends State<BankCompanion> {
     final g = _g;
     final r = g.last;
     final reaction = r == null ? null : rollReaction(r);
-    final hot = g.bank >= 300 && !g.safe && !g.roundOver;
+    final stage = _rolling ? _stageBefore : bankStage(g);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        backgroundColor: hot ? Color.lerp(Toon.purple, Toon.red, 0.3) : Toon.purple,
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final wide = box.maxWidth > box.maxHeight;
-              final center = _center(context, box, wide);
-              final players = _players(wide);
-              return Stack(
-                children: [
-                  Column(
-                    children: [
-                      _topBar(),
-                      Expanded(
-                        child: wide
-                            ? Row(
-                                children: [
-                                  Expanded(flex: 3, child: center),
-                                  SizedBox(width: min(320, box.maxWidth * 0.4), child: players),
-                                ],
-                              )
-                            : Column(
-                                children: [
-                                  Expanded(child: center),
-                                  players,
-                                ],
-                              ),
-                      ),
-                    ],
-                  ),
-                  if (reaction != null && r!.kind == BankRollKind.bust && reaction.$3)
-                    Positioned.fill(
-                      child: Flash(key: ValueKey('flash$_rollId'), color: Toon.red),
+        backgroundColor: Toon.purple,
+        body: DramaBackdrop(
+          stage: stage,
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final wide = box.maxWidth > box.maxHeight;
+                final center = _center(context, box, wide);
+                final players = _players(wide);
+                return Stack(
+                  children: [
+                    Column(
+                      children: [
+                        _topBar(),
+                        Expanded(
+                          child: wide
+                              ? Row(
+                                  children: [
+                                    Expanded(flex: 3, child: center),
+                                    SizedBox(width: min(320, box.maxWidth * 0.4), child: players),
+                                  ],
+                                )
+                              : Column(
+                                  children: [
+                                    Expanded(child: center),
+                                    players,
+                                  ],
+                                ),
+                        ),
+                      ],
                     ),
-                  if (reaction != null)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: _Delayed(
-                          key: ValueKey('pop$_rollId'),
-                          ms: widget.dice ? diceRollMs : 0,
-                          child: RollPop(
-                            text: reaction.$1,
-                            color: reaction.$2,
-                            big: reaction.$3,
-                            shake: r!.kind == BankRollKind.bust,
+                    if (reaction != null && r!.kind == BankRollKind.bust && reaction.$3)
+                      Positioned.fill(
+                        child: Flash(key: ValueKey('flash$_rollId'), color: Toon.red),
+                      ),
+                    if (reaction != null)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: _Delayed(
+                            key: ValueKey('pop$_rollId'),
+                            ms: widget.dice ? diceRollMs : 0,
+                            child: RollPop(
+                              text: reaction.$1,
+                              color: reaction.$2,
+                              big: reaction.$3,
+                              shake: r!.kind == BankRollKind.bust,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  if (g.roundOver && !_rolling) Positioned.fill(child: _roundOver()),
-                ],
-              );
-            },
+                    if (g.roundOver && !_rolling) Positioned.fill(child: _roundOver()),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -457,6 +627,15 @@ class _BankCompanionState extends State<BankCompanion> {
             style: Toon.text(20, weight: FontWeight.w700, color: Colors.white),
           ),
         ),
+        ToonButton(
+          key: const Key('leaderboard'),
+          color: Toon.yellow,
+          padding: const EdgeInsets.all(8),
+          tooltip: 'Leaderboard',
+          onPressed: _board,
+          child: const Icon(Icons.emoji_events_rounded),
+        ),
+        const SizedBox(width: 8),
         ToonButton(
           key: const Key('undo'),
           color: Toon.card,
@@ -504,7 +683,16 @@ class _BankCompanionState extends State<BankCompanion> {
                 'BANK',
                 style: Toon.text(18, weight: FontWeight.w700, color: Colors.white70),
               ),
-              BankTotal(value: _rolling ? (r?.before ?? 0) : g.bank, size: wide ? 64 : 84),
+              _Throb(
+                stage: _rolling ? _stageBefore : bankStage(g),
+                child: BankTotal(
+                  value: _rolling ? (r?.before ?? 0) : g.bank,
+                  size: (wide ? 64 : 84) * (1 + max(0, (_rolling ? _stageBefore : bankStage(g)) - 2) * 0.06),
+                  color: bankStageInk(_rolling ? _stageBefore : bankStage(g)),
+                  glow: (_rolling ? _stageBefore : bankStage(g)) >= 4,
+                ),
+              ),
+              bankStageTag(_rolling ? _stageBefore : bankStage(g)),
               Text(
                 g.roundOver ? '' : '${widget.names[g.roller]}\'s roll · roll ${g.rolls + 1}',
                 style: Toon.text(16, weight: FontWeight.w600, color: Colors.white),
@@ -540,7 +728,8 @@ class _BankCompanionState extends State<BankCompanion> {
                   width: 62,
                   child: ToonButton(
                     key: Key('sum $s'),
-                    color: s == 7 ? Toon.red : Toon.cardFace,
+                    // A 7 is good news in the safe rolls (+70), the end after.
+                    color: s == 7 ? (safe ? Toon.blue : Toon.red) : Toon.cardFace,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     onPressed: _g.roundOver ? null : () => _entered(s),
                     child: Text(
@@ -574,12 +763,13 @@ class _BankCompanionState extends State<BankCompanion> {
   Widget _players(bool wide) {
     final g = _g;
     final order = [for (var p = 0; p < g.players; p++) p];
+    final leaders = _leaders;
     final tiles = [
       for (final p in order)
         GestureDetector(
           key: Key('player $p'),
           onTap: g.canBank(p) ? () => _bank(p) : null,
-          onLongPress: () => _edit(p),
+          onLongPress: () => _setRoller(p),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: wide ? double.infinity : 150,
@@ -595,11 +785,26 @@ class _BankCompanionState extends State<BankCompanion> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        widget.names[p],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Toon.text(15, weight: FontWeight.w700, color: Toon.inkLight),
+                      Row(
+                        children: [
+                          if (leaders.contains(p)) ...[
+                            Icon(
+                              Icons.emoji_events_rounded,
+                              key: Key('leader $p'),
+                              size: 16,
+                              color: const Color(0xFFC98A00),
+                            ),
+                            const SizedBox(width: 3),
+                          ],
+                          Flexible(
+                            child: Text(
+                              widget.names[p],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Toon.text(15, weight: FontWeight.w700, color: Toon.inkLight),
+                            ),
+                          ),
+                        ],
                       ),
                       Text(
                         g.banked[p] ? 'Banked ${g.bankedAt[p]}' : (g.canBank(p) ? 'Tap to BANK' : ' '),
@@ -728,6 +933,64 @@ class _BankCompanionState extends State<BankCompanion> {
       ),
     );
   }
+}
+
+/// The bank beating at the high stages.
+class _Throb extends StatefulWidget {
+  const _Throb({required this.stage, required this.child});
+
+  final int stage;
+  final Widget child;
+
+  @override
+  State<_Throb> createState() => _ThrobState();
+}
+
+class _ThrobState extends State<_Throb> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_Throb old) {
+    super.didUpdateWidget(old);
+    if (old.stage != widget.stage) _sync();
+  }
+
+  void _sync() {
+    if (widget.stage < 4) {
+      _c.stop();
+      _c.value = 0;
+      return;
+    }
+    _c.duration = Duration(milliseconds: widget.stage >= 6 ? 750 : (widget.stage == 5 ? 1000 : 1300));
+    _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (context, child) {
+      final amp = switch (widget.stage) {
+        4 => 0.03,
+        5 => 0.05,
+        >= 6 => 0.08,
+        _ => 0.0,
+      };
+      return Transform.scale(scale: 1 + amp * sin(_c.value * pi), child: child);
+    },
+    child: widget.child,
+  );
 }
 
 /// Shows [child] after [ms] (once the dice have landed).

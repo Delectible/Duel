@@ -216,11 +216,20 @@ class SwipeHintState extends State<SwipeHint> with SingleTickerProviderStateMixi
 
 /// The bank's total, counting up (or crashing to zero) when it changes.
 class BankTotal extends StatelessWidget {
-  const BankTotal({super.key, required this.value, this.size = 44, this.color = Colors.white});
+  const BankTotal({
+    super.key,
+    required this.value,
+    this.size = 44,
+    this.color = Colors.white,
+    this.glow = false,
+  });
 
   final int value;
   final double size;
   final Color color;
+
+  /// A hot glow around the number (the high stages).
+  final bool glow;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -229,7 +238,14 @@ class BankTotal extends StatelessWidget {
     curve: Curves.easeOutCubic,
     builder: (context, v, _) => Text(
       '${v.round()}',
-      style: Toon.text(size, weight: FontWeight.w700, color: color),
+      style: Toon.text(size, weight: FontWeight.w700, color: color).copyWith(
+        shadows: glow
+            ? const [
+                Shadow(color: Color(0xFFFF4A1A), blurRadius: 18),
+                Shadow(color: Color(0xFFFF8A00), blurRadius: 6),
+              ]
+            : null,
+      ),
     ),
   );
 }
@@ -247,7 +263,7 @@ class BankTotal extends StatelessWidget {
     Toon.red,
     r.before >= danger,
   ),
-  BankRollKind.add when r.doubles => ('Doubles: +${r.sum}', Toon.blue, false),
+  // In the safe rolls doubles are just a total.
   BankRollKind.add => null,
 };
 
@@ -326,5 +342,200 @@ Widget safetyChip(BankGame g) {
       safe ? 'Safe · ${left == 1 ? '1 roll' : '$left rolls'} left' : 'Danger · a 7 ends it',
       style: Toon.text(13, weight: FontWeight.w700, color: Toon.on(safe ? Toon.green : Toon.red)),
     ),
+  );
+}
+
+/// How tense the round is, by the bank (nothing in the safe rolls): 0 calm
+/// up to 6 at 4000+.
+int bankStage(BankGame g) => g.roundOver ? 0 : bankStageFor(g.bank, safe: g.safe);
+
+int bankStageFor(int bank, {required bool safe}) =>
+    safe ? 0 : bankStages.lastIndexWhere((at) => bank >= at) + 1;
+
+/// Where each stage starts.
+const bankStages = [150, 300, 600, 1000, 2000, 4000];
+
+/// What a stage is called (none for the calm ones).
+String? bankStageName(int stage) => switch (stage) {
+  3 => 'Getting hot',
+  4 => 'On fire',
+  5 => 'Inferno',
+  >= 6 => 'MELTDOWN',
+  _ => null,
+};
+
+/// The table's colour at each stage: purple warming to red, then a deep
+/// crimson, then nearly black.
+Color bankStageColor(int stage) => switch (stage) {
+  0 => Toon.purple,
+  1 => Color.lerp(Toon.purple, Toon.red, 0.18)!,
+  2 => Color.lerp(Toon.purple, Toon.red, 0.35)!,
+  3 => Color.lerp(Toon.purple, Toon.red, 0.6)!,
+  4 => const Color(0xFFB0222C),
+  5 => const Color(0xFF7A101C),
+  _ => const Color(0xFF3A0610),
+};
+
+/// The bank's colour as it grows.
+Color bankStageInk(int stage) => switch (stage) {
+  <= 1 => Colors.white,
+  2 => const Color(0xFFFFF1B8),
+  3 || 4 => Toon.yellow,
+  _ => const Color(0xFFFFB347),
+};
+
+/// The table behind a round of Bank!: its colour follows [stage]; from
+/// stage 3 the edges glow and pulse (faster as it climbs, a heartbeat at
+/// 5+), and embers rise at 5+.
+class DramaBackdrop extends StatefulWidget {
+  const DramaBackdrop({super.key, required this.stage, required this.child});
+
+  final int stage;
+  final Widget child;
+
+  @override
+  State<DramaBackdrop> createState() => _DramaBackdropState();
+}
+
+class _DramaBackdropState extends State<DramaBackdrop> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(DramaBackdrop old) {
+    super.didUpdateWidget(old);
+    if (old.stage != widget.stage) _sync();
+  }
+
+  void _sync() {
+    final s = widget.stage;
+    if (s < 3) {
+      _c.stop();
+      _c.value = 0;
+      return;
+    }
+    _c.duration = Duration(
+      milliseconds: switch (s) {
+        3 => 1800,
+        4 => 1300,
+        5 => 1000,
+        _ => 750,
+      },
+    );
+    _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
+    tween: ColorTween(end: bankStageColor(widget.stage)),
+    duration: const Duration(milliseconds: 700),
+    builder: (context, color, child) => ColoredBox(color: color!, child: child),
+    child: Stack(
+      children: [
+        if (widget.stage >= 3)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(child: CustomPaint(painter: _HeatPainter(_c, widget.stage))),
+            ),
+          ),
+        widget.child,
+      ],
+    ),
+  );
+}
+
+class _HeatPainter extends CustomPainter {
+  _HeatPainter(this.t, this.stage) : super(repaint: t);
+
+  final Animation<double> t;
+  final int stage;
+
+  /// 0..1: one beat (two at 5+: a heartbeat).
+  double get _beat {
+    final v = t.value;
+    double thump(double at) {
+      final d = (v - at) / 0.18;
+      return d < 0 || d > 1 ? 0 : sin(d * pi);
+    }
+
+    return stage >= 5 ? max(thump(0), thump(0.26) * 0.7) : sin(v * pi);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final strength = switch (stage) {
+      3 => 0.28,
+      4 => 0.42,
+      5 => 0.58,
+      _ => 0.72,
+    };
+    final glow = stage >= 5 ? const Color(0xFFFF5A1F) : const Color(0xFFFF2E3A);
+    final a = strength * (0.55 + 0.45 * _beat);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          radius: 0.85,
+          colors: [
+            glow.withValues(alpha: 0),
+            glow.withValues(alpha: a * 0.35),
+            glow.withValues(alpha: a),
+          ],
+          stops: const [0.45, 0.8, 1],
+        ).createShader(rect),
+    );
+    if (stage < 5) return;
+    // Embers drifting up, more at a meltdown.
+    final n = stage >= 6 ? 34 : 18;
+    final rng = Random(7);
+    for (var i = 0; i < n; i++) {
+      final x = rng.nextDouble(), speed = 0.6 + rng.nextDouble() * 0.8, phase = rng.nextDouble();
+      final u = (t.value * speed + phase) % 1;
+      final p = Offset(size.width * x + sin((u + phase) * 2 * pi) * 14, size.height * (1.05 - u * 1.1));
+      final r = 1.5 + rng.nextDouble() * 2.5;
+      canvas.drawCircle(
+        p,
+        r,
+        Paint()
+          ..color = Color.lerp(
+            const Color(0xFFFFD54A),
+            const Color(0xFFFF4A1A),
+            u,
+          )!.withValues(alpha: (1 - u) * 0.85),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeatPainter old) => old.stage != stage;
+}
+
+/// The stage under the bank: flames and a name ("On fire").
+Widget bankStageTag(int stage) {
+  final name = bankStageName(stage);
+  if (name == null) return const SizedBox(height: 22);
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < stage - 2; i++)
+        Icon(Icons.local_fire_department_rounded, size: 20, color: bankStageInk(stage)),
+      const SizedBox(width: 4),
+      Text(
+        name,
+        style: Toon.text(stage >= 6 ? 18 : 15, weight: FontWeight.w700, color: bankStageInk(stage)),
+      ),
+    ],
   );
 }

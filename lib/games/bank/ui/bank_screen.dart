@@ -244,17 +244,26 @@ class _Table extends StatelessWidget {
       final wide = GameLayout.wide(context);
       final dice = min(box.maxWidth * 0.2, box.maxHeight * (wide ? 0.22 : 0.13)).clamp(48.0, 96.0);
       final reaction = !c.tumbling && r != null ? rollReaction(r) : null;
-      final hot = g.bank >= 300 && !g.safe;
+      // Shown as it was until the dice land.
+      final stage = c.tumbling && r != null
+          ? bankStageFor(r.before, safe: r.number - 1 < bankSafeRolls)
+          : bankStage(g);
       return Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 400),
-              decoration: BoxDecoration(
-                color: hot ? Color.lerp(Toon.purple, Toon.red, 0.25) : Toon.purple,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: Toon.ink, width: Toon.outline),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: DramaBackdrop(stage: stage, child: const SizedBox.expand()),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: Toon.ink, width: Toon.outline),
+                ),
               ),
             ),
           ),
@@ -297,7 +306,13 @@ class _Table extends StatelessWidget {
                         style: Toon.text(15, weight: FontWeight.w700, color: Colors.white70),
                       ),
                       // The bank moves once the dice are down.
-                      BankTotal(value: c.tumbling ? (r?.before ?? 0) : g.bank, size: wide ? 46 : 58),
+                      BankTotal(
+                        value: c.tumbling ? (r?.before ?? 0) : g.bank,
+                        size: (wide ? 46 : 58) * (1 + max(0, stage - 2) * 0.05),
+                        color: bankStageInk(stage),
+                        glow: stage >= 4,
+                      ),
+                      bankStageTag(stage),
                       Text(
                         g.rolls == 0 ? 'First roll coming' : 'Roll ${g.rolls}',
                         style: Toon.text(13, color: Colors.white70),

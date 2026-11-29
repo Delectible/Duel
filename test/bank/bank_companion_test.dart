@@ -118,14 +118,82 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Round 1 done'), findsOneWidget);
     expect(find.textContaining('Nothing for Bo'), findsOneWidget);
-    // Fix a score by hand: hold the name.
+    // Fix a score by hand: from the leaderboard.
     await tester.tap(find.byKey(const Key('next round')));
     await tester.pump();
-    await tester.longPress(find.byKey(const Key('player 1')));
+    await tester.tap(find.byKey(const Key('leaderboard')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('board 1')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('edit score')), '50');
     await tester.tap(find.byKey(const Key('save score')));
     await tester.pumpAndSettle();
     expect(find.text('50'), findsOneWidget);
+  });
+
+  String rollerLine(WidgetTester tester) =>
+      tester.widgetList<Text>(find.textContaining('\'s roll')).first.data!;
+
+  testWidgets('the roller: hold a name to hand them the dice; after a 7 the next one along goes', (
+    tester,
+  ) async {
+    usePhone(tester, phones['pixel9pro']!);
+    await tester.pumpWidget(_app(const BankCompanion(names: ['Ann', 'Bo', 'Cy', 'Di'], rounds: 10, dice: false)));
+    await tester.pump();
+    expect(rollerLine(tester), startsWith('Ann'));
+    // A safe 7 is blue, and a 12 in the safe rolls is just 12.
+    expect(tester.widget<ToonButton>(find.byKey(const Key('sum 7'))).color, Toon.blue);
+    await tester.tap(find.byKey(const Key('sum 12')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Double'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(rollerLine(tester), startsWith('Bo'));
+    // Hold Di: Di rolls now.
+    await tester.longPress(find.byKey(const Key('player 3')));
+    await tester.pump();
+    expect(rollerLine(tester), startsWith('Di'));
+    await tester.tap(find.byKey(const Key('sum 7')));
+    await tester.tap(find.byKey(const Key('sum 7')));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.widget<ToonButton>(find.byKey(const Key('sum 7'))).color, Toon.red);
+    // Ann (152) banks and leads; the board says what the others would have.
+    await tester.tap(find.byKey(const Key('player 0')));
+    await tester.pump();
+    expect(find.byKey(const Key('leader 0')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('leaderboard')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('if banked 1')), findsOneWidget);
+    expect(find.text('→ 152'), findsNWidgets(3));
+    await shot(tester, 'bank_home_board');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    // Bo rolls the 7; the next round starts with Cy, the next one along.
+    expect(rollerLine(tester), startsWith('Bo'));
+    await tester.tap(find.byKey(const Key('sum 7')));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.byKey(const Key('next round')));
+    await tester.pump();
+    expect(rollerLine(tester), startsWith('Cy'));
+  });
+
+  testWidgets('the drama climbs with the bank', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    await tester.pumpWidget(_app(const BankCompanion(names: ['Ann', 'Bo'], rounds: 10, dice: false)));
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const Key('sum 7')));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    var bank = 210;
+    for (final name in ['Getting hot', 'On fire', 'Inferno', 'MELTDOWN']) {
+      while (bank < {'Getting hot': 600, 'On fire': 1000, 'Inferno': 2000, 'MELTDOWN': 4000}[name]!) {
+        await tester.tap(find.byKey(const Key('doubles')));
+        bank *= 2;
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(name), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await shot(tester, 'bank_home_stage_${name.toLowerCase().replaceAll(' ', '_')}');
+    }
   });
 }
