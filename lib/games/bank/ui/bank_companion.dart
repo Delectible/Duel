@@ -432,11 +432,25 @@ class _BankCompanionState extends State<BankCompanion> {
                                   SizedBox(
                                     width: 84,
                                     child: g.canBank(p)
-                                        ? Text(
-                                            '→ ${g.scores[p] + g.bank}',
+                                        ? Row(
                                             key: Key('if banked $p'),
-                                            textAlign: TextAlign.right,
-                                            style: Toon.text(16, weight: FontWeight.w700, color: Toon.green),
+                                            mainAxisAlignment: MainAxisAlignment.end,
+                                            children: [
+                                              const Icon(
+                                                Icons.arrow_forward_rounded,
+                                                size: 16,
+                                                color: Toon.green,
+                                              ),
+                                              const SizedBox(width: 2),
+                                              Text(
+                                                '${g.scores[p] + g.bank}',
+                                                style: Toon.text(
+                                                  16,
+                                                  weight: FontWeight.w700,
+                                                  color: Toon.green,
+                                                ),
+                                              ),
+                                            ],
                                           )
                                         : Text(
                                             g.banked[p] ? 'banked' : '',
@@ -792,7 +806,7 @@ class _BankCompanionState extends State<BankCompanion> {
                               Icons.emoji_events_rounded,
                               key: Key('leader $p'),
                               size: 16,
-                              color: const Color(0xFFC98A00),
+                              color: const Color(0xFF9A6400),
                             ),
                             const SizedBox(width: 3),
                           ],

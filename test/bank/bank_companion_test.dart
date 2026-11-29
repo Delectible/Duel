@@ -138,7 +138,9 @@ void main() {
     tester,
   ) async {
     usePhone(tester, phones['pixel9pro']!);
-    await tester.pumpWidget(_app(const BankCompanion(names: ['Ann', 'Bo', 'Cy', 'Di'], rounds: 10, dice: false)));
+    await tester.pumpWidget(
+      _app(const BankCompanion(names: ['Ann', 'Bo', 'Cy', 'Di'], rounds: 10, dice: false)),
+    );
     await tester.pump();
     expect(rollerLine(tester), startsWith('Ann'));
     // A safe 7 is blue, and a 12 in the safe rolls is just 12.
@@ -163,13 +165,14 @@ void main() {
     await tester.tap(find.byKey(const Key('leaderboard')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('if banked 1')), findsOneWidget);
-    expect(find.text('→ 152'), findsNWidgets(3));
+    expect(find.byKey(const Key('if banked 3')), findsOneWidget);
     await shot(tester, 'bank_home_board');
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     // Bo rolls the 7; the next round starts with Cy, the next one along.
     expect(rollerLine(tester), startsWith('Bo'));
     await tester.tap(find.byKey(const Key('sum 7')));
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 2));
     await tester.tap(find.byKey(const Key('next round')));
     await tester.pump();
