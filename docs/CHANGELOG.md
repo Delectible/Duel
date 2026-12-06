@@ -899,6 +899,40 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 58. BS (requested 2026-12-06)
+
+- [x] **58.1 The game**: put 1 to 4 cards down face down claiming the rank
+  whose turn it is (Aces, 2s … Kings, round again); anyone can call BS;
+  whoever's wrong takes the pile; first out (and not caught) wins. Engine
+  `duel_engine/bs/` (`BsGame`, events for the table to play back).
+- [x] **58.2 One on one that still works**: the Ghost keeps the cards not
+  dealt (18 with 2 players, 13 with 3, 8 with 4), never seen, so nobody can
+  work out the other hands. Fours of a kind go to the Ghost too; when that
+  rank comes round you feed the Ghost any one card (nobody can call it).
+  Keeps games from dragging.
+- [x] **58.3 Bots**: Easy / Normal / Hard. They read a claim from what they
+  can see (their own cards, cards turned up, Hard remembers whole piles it
+  picked up) and how often that player has lied, call when the odds beat
+  what the pile would cost, bluff with cards they won't need soon, now and
+  then slip an extra card into an honest play, and three styles (honest,
+  bold, sheriff). Easy bots give tells: a long think and protesting a bit
+  much when lying. Tuned with `tool/bs/simulate.dart`: about a third of
+  plays called; Hard beats Easy about three games in four.
+- [x] **58.4 The table**: pick cards (yours of the rank start picked; with
+  none, a good bluff card), Play / Bluff / Feed the Ghost; a 6 s window to
+  call BS or let it go (says how many of that rank you hold, and when it
+  can't be true); "BS!" stamps down, the cards turn over with ticks and
+  crosses, the verdict, the pile flies to whoever was wrong; the Ghost bobs
+  over the pile and gulps what it's fed; bots talk; the next turns and
+  ranks under the pile; end-of-game awards (smoothest liar, sharpest eye,
+  biggest pickup). How to play, Play at home, tile art and preview.
+- [x] **58.5 Online**: referee `BsOnline` (hands secret: each phone gets
+  its own cards; plays show only how many; calls show the cards; answers
+  in any order, secret until all are in, 15 s clock; bots answer at once,
+  their words chosen on the referee so tells work online). New referee
+  hook `turnTime`. Version 1.5 (new online game).
+  → 1.5.0 · 2026-12-06
+
 ### 57. Bank! at the table (requested 2026-11-29)
 
 - [x] **57.1 Drama by stages**: the table warms from purple through red to

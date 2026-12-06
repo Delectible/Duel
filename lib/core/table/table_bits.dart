@@ -393,7 +393,11 @@ class GameOverCard extends StatelessWidget {
     required this.onLeave,
     this.againLabel = 'Play again',
     this.leaveLabel = 'Games',
+    this.extra,
   });
+
+  /// Under the subtitle (BS: the awards).
+  final Widget? extra;
 
   final Persona face;
   final String title;
@@ -442,6 +446,7 @@ class GameOverCard extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: Toon.text(16, weight: FontWeight.w500),
                       ),
+                      if (extra != null) ...[const SizedBox(height: 10), extra!],
                       const SizedBox(height: 10),
                       StakeResult(ticket),
                       const SizedBox(height: 14),

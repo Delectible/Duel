@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/cards/card_view.dart';
 import 'package:duel_engine/cards.dart';
+import '../core/theme/ghost_mark.dart';
 import '../core/theme/toon.dart';
 import '../core/avatars/faces.dart';
 import 'bank/dice.dart';
@@ -727,6 +728,60 @@ class SunkPreview extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// BS: a messy pile, a claim, someone calling it, the Ghost watching.
+class BsPreview extends StatelessWidget {
+  const BsPreview({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final rng = Random(5);
+    return _Felt(
+      child: Stack(
+        children: [
+          // The pile.
+          for (var i = 0; i < 8; i++)
+            Positioned(
+              left: 140 + rng.nextDouble() * 40,
+              top: 44 + rng.nextDouble() * 20,
+              child: Transform.rotate(
+                angle: rng.nextDouble() * 1.2 - 0.6,
+                child: const CardView(card: null, width: 28, faceUp: false),
+              ),
+            ),
+          const Positioned(right: 70, top: 22, child: GhostMark(size: 40, split: 3, glint: 0.8)),
+          Positioned(
+            left: 12,
+            top: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: Toon.box(Toon.card, radius: 12, shadow: 2),
+              child: Text('Two 7s. Honest!', style: Toon.text(13)),
+            ),
+          ),
+          Positioned(
+            right: 12,
+            top: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: Toon.box(Toon.red, radius: 12, shadow: 2),
+              child: Text(
+                'BS!',
+                style: Toon.text(15, weight: FontWeight.w700, color: Colors.white),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 4,
+            child: Center(child: _Fan(_cards('7h 7s 9c Jd Kh'), width: 32)),
+          ),
+        ],
       ),
     );
   }

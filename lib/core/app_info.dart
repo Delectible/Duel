@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.4.1';
+  static const version = '1.5.0';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,12 +24,12 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Bank! at the table: the tension builds in stages as the bank climbs (on fire past 1000, meltdown past '
-      '4000), new sounds, a leaderboard with what everyone would have if they banked now, and hold a name to '
-      'hand them the dice.';
+      'New game: BS. Put cards down face down, say what they are, and lie if you must: anyone can call BS! '
+      'Play bots or your party online. A Ghost keeps some cards hidden so nobody can be sure.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
+    ('1.5', ['New game: BS, online too']),
     ('1.1', ['Goofspiel and Bank! online']),
     (
       '1.0',

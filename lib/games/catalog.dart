@@ -13,6 +13,8 @@ import 'package:duel_engine/blitz/blitz.dart';
 
 import 'blitz/at_home.dart';
 import 'blitz/ui/blitz_screen.dart';
+import 'bs/at_home.dart';
+import 'bs/ui/bs_screen.dart';
 import 'four_in_a_row/at_home.dart';
 import 'four_in_a_row/ui/row_screen.dart';
 import 'go_fish/at_home.dart';
@@ -337,6 +339,32 @@ final games = <GameInfo>[
       party: party,
       gameId: 'gofish',
       builder: (link, ticket) => FishScreen.online(link: link, stake: ticket),
+    ),
+  ),
+  GameInfo(
+    id: 'bs',
+    name: 'BS',
+    blurb: 'Lie with a straight face',
+    minPlayers: 2,
+    maxPlayers: 6,
+    color: const Color(0xFFE0505E),
+    art: (_) => const BsArt(),
+    board: (_) => const BsPreview(),
+    rules: const [
+      'Turns ask for Aces, then 2s, 3s… up to Kings and round again. Put 1 to 4 cards face down and say what they '
+          'are: "Two 7s". They don\'t have to be.',
+      'After every play anyone can call BS! If any card isn\'t what was said, the liar takes the pile. If it was '
+          'all true, the caller does.',
+      'All four of a rank go to the Ghost. When that rank comes round, feed it any one card.',
+      'First to get rid of every card, without being caught on the last play, wins.',
+    ],
+    minutes: (players) => 6 + players * 2,
+    atHome: bsAtHome,
+    open: (setup, stake, _) => BsScreen(bots: setup.botCount, difficulty: setup.difficulty, stake: stake),
+    openOnline: (party) => OnlineGameFrame(
+      party: party,
+      gameId: 'bs',
+      builder: (link, ticket) => BsScreen.online(link: link, stake: ticket),
     ),
   ),
   GameInfo(

@@ -4,6 +4,7 @@ import 'package:duel_engine/bank/bank.dart';
 import 'package:duel_engine/bank/bank_bot.dart';
 import 'package:duel_engine/bs/bs.dart';
 import 'package:duel_engine/bs/bs_bot.dart';
+import 'package:duel_engine/bs/bs_talk.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
@@ -708,6 +709,7 @@ class BsOnline extends OnlineGame {
           throw const MoveError('Play, call or pass');
       }
       if (move['tempo'] is int) clean['tempo'] = move['tempo'];
+      if (kind == 'play' && move['say'] is int) clean['say'] = move['say'];
       _apply(g, clean);
     } on StateError catch (e) {
       throw MoveError(e.message);
@@ -738,11 +740,15 @@ class BsOnline extends OnlineGame {
       rng: rng,
     );
     if (g.phase == BsPhase.play) {
+      final ghost = g.ghostTurn;
       final cards = b.play(g);
       return {
         'kind': 'play',
         'cards': [for (final c in cards) '$c'],
         'tempo': (b.tempo * 100).round(),
+        // What it says as they go down (it knows if it lied).
+        if (!ghost)
+          'say': bsClaimLine(b, lied: b.bluffed, last: cards.length == g.hands[seat].length, rng: rng),
       };
     }
     final yes = b.call(g);
@@ -778,8 +784,9 @@ class BsOnline extends OnlineGame {
             i++;
           }
           final tempo = i < moves.length ? moves[i]['tempo'] : null;
+          final say = i < moves.length ? moves[i]['say'] : null;
           i++;
-          log.add({'p': play.player, 'kind': 'play', 'n': play.count, 'tempo': ?tempo});
+          log.add({'p': play.player, 'kind': 'play', 'n': play.count, 'tempo': ?tempo, 'say': ?say});
         case BsFed(:final player):
           while (i < moves.length && moves[i]['kind'] != 'play') {
             i++;
@@ -851,6 +858,8 @@ class BsOnline extends OnlineGame {
             ],
       ],
       'answer': g.answers[seat],
+      // Which play that answer was to (plays so far).
+      'at': g.plays,
     };
   }
 

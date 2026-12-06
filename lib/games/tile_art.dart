@@ -6,6 +6,7 @@ import 'package:duel_engine/cards.dart';
 import 'package:flutter/material.dart';
 
 import '../core/cards/card_view.dart';
+import '../core/theme/ghost_mark.dart';
 import '../core/theme/toon.dart';
 import 'bank/dice.dart';
 import 'liars/ui/liars_screen.dart';
@@ -587,5 +588,41 @@ class SunkArt extends StatelessWidget {
       child: SunkCardView(card: SunkCard(SunkKind.treasure, 6), width: 26),
     ),
     const Positioned(right: 2, top: -4, child: CaptainBoo(size: 52, t: 0.1)),
+  ]);
+}
+
+// --- BS: two cards down, one peeking up a lie, and a BS! stamp -----------------
+
+class BsArt extends StatelessWidget {
+  const BsArt({super.key});
+
+  @override
+  Widget build(BuildContext context) => _scene([
+    Positioned(
+      left: 6,
+      bottom: 2,
+      child: Transform.rotate(angle: -0.25, child: const CardView(card: null, width: 26, faceUp: false)),
+    ),
+    _card('9c', 26, angle: 0.18, at: const Offset(-6, 8)),
+    const Positioned(right: 0, bottom: 0, child: GhostMark(size: 30, split: 3, glint: 0.8)),
+    Positioned(
+      right: 2,
+      top: 4,
+      child: Transform.rotate(
+        angle: -0.15,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          decoration: BoxDecoration(
+            color: Toon.red,
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: Toon.inkLight, width: 2),
+          ),
+          child: Text(
+            'BS!',
+            style: Toon.text(17, weight: FontWeight.w700, color: Colors.white),
+          ),
+        ),
+      ),
+    ),
   ]);
 }

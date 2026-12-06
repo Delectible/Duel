@@ -219,6 +219,9 @@ weights cut from the variable font.
   rolls wait `botWait` before any phone claims them, so people can bank
   between rolls. App: `GopsController` / `BankController` take a `link`
   (`GopsScreen.online`, `BankScreen.online`).
+- Online BS (`BsOnline`): hands stay secret (each phone rebuilds its view
+  with `BsPhone` from the public log and its own `hands/{uid}` doc);
+  `OnlineGame.turnTime(state)` gives a game's own (shorter) clock.
 - Online Four in a Row: `RowScreen.online` with `OnlineRowController`
   (implements `RowTable`, like the bot's `RowController`): you're always
   red (seats remapped), your drop shows at once, turn ring counted from
@@ -594,6 +597,22 @@ weights cut from the variable font.
   (bots here or the link; `GhostMood`), `ui/sunk_art.dart` (`Deep`
   colours, `SeaPainter`, `BubblesPainter`, `CaptainBoo`, `SunkCardView`,
   `TreasureToken`), `ui/sunk_screen.dart` (`sunkGuide`).
+- `lib/games/bs/` (BS, the bluffing game): engine `bs/bs.dart` (`BsGame`:
+  claims Aces → Kings and round, answers secret until all are in (first
+  caller round from the player counts), the Ghost: cards not dealt
+  (`bsGhostSize`) plus fours of a kind (`booked`), whose rank is then a
+  Ghost turn (`ghostTurn`: feed one card, no call); events; `settle` for a
+  phone) + `bs_bot.dart` (`BsBot`: `lieOdds` from what it saw (`BsMemory`,
+  by difficulty) and reads, `call`, bluffs with `_junk`, `tempo` tells;
+  `tool/bs/simulate.dart`), `bs_talk.dart` (`bsClaimLine`: bots' words,
+  protesting more when lying on Easy; online the referee sends the index),
+  `bs_phone.dart` (`BsPhone`: a phone's table from the public log + your
+  `dealt` / `played` / `got`); referee `BsOnline` in `party_games.dart`
+  (plays show only their count, calls the cards; answers `unversioned` /
+  `aside`, 15 s via `turnTime`); `ui/bs_controller.dart` (bots here or the
+  link; answer window `answerTime`, auto Let it go; reveal: stamp, cards
+  turn, verdict, pile flies; `awards`), `ui/bs_screen.dart` (`bsGuide`;
+  pile, rank badge, next turns (side panel on its side), `_Ghost`).
 - `lib/core/help/home_guide.dart`: "Play at home" (preview button):
   `HomeGuide` (what you need, setup, gameplay, winning) per game in
   `lib/games/<game>/at_home.dart`, `GameInfo.atHome`. Written for someone
