@@ -3,7 +3,7 @@ description: >-
   Card games, head to head: play against another player online or against
   a bot.
 publish_to: none
-version: 1.5.0+53
+version: 1.5.1+54
 
 environment:
   sdk: ^3.12.0
@@ -27,6 +27,8 @@ dependencies:
   http: ^1.6.0
   audioplayers: ^6.8.1
   url_launcher: ^6.3.3
+  just_audio: ^0.10.6
+  audio_session: ^0.2.4
 
 dev_dependencies:
   flutter_test:
@@ -40,7 +42,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   # Sound effects: Kenney.nl's CC0 packs (assets/sounds/LICENSE-kenney.txt).
-  # Music: CC0 tracks from OpenGameArt (assets/music/CREDITS.txt).
+  # Music: CC0 tracks from OpenGameArt and our own (assets/music/CREDITS.txt).
   assets:
     - assets/sounds/
     - assets/music/

@@ -50,7 +50,7 @@ void main() {
     expect(a.balance, 500);
     expect(a.music, Track.lateDeal);
     expect(a.wearing(deal), isTrue);
-    expect(a.buy(Shop.byId['music.deepEnd']!), isNull, reason: 'no credit');
+    expect(a.buy(Shop.byId['music.penthouse']!), isNull, reason: 'no credit');
     expect(Shop.forSale(ItemKind.music), hasLength(Shop.trackPrices.length));
   });
 
@@ -172,19 +172,27 @@ void main() {
       await tap('store sets');
       await shot(tester, 'store_sets_$phone');
 
-      // Music: a picked track plays (its record turns, so no settling).
+      // Music: picking a track is quiet; Listen plays it (its record turns,
+      // so no settling) for previewTime, then stops by itself.
       a.setBalance(2000);
       await tap('store music');
       await tester.ensureVisible(find.byKey(const Key('item music.ghostLight')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('item music.ghostLight')));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(a.music, isNot(Track.ghostLight));
+      expect(find.byTooltip('Listen'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('listen')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byTooltip('Stop'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('buy')));
       await tester.pump(const Duration(milliseconds: 400));
       await shot(tester, 'store_music_$phone');
+      await tester.pump(previewTime);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Listen'), findsOneWidget);
       await tester.tap(find.byKey(const Key('buy')));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(a.music, Track.ghostLight);
       expect(a.balance, 500);
       expect(tester.takeException(), isNull);

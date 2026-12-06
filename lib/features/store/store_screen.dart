@@ -28,7 +28,8 @@ enum StoreTab {
 }
 
 /// Spend your pips: face parts, card backs, table felts and music (try
-/// anything on before you buy: a track plays while it's picked), sets that pay a prize and a badge when finished,
+/// anything on before you buy: Listen plays a track for [previewTime]),
+/// sets that pay a prize and a badge when finished,
 /// and three small daily challenges that pay pips. Your face is still put
 /// together in the profile; this is where the fancy parts come from.
 class StoreScreen extends StatefulWidget {
@@ -43,26 +44,69 @@ class StoreScreen extends StatefulWidget {
   State<StoreScreen> createState() => _StoreScreenState();
 }
 
-class _StoreScreenState extends State<StoreScreen> {
+/// How long Listen plays a track in the Store.
+const previewTime = Duration(seconds: 30);
+
+class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStateMixin {
   late var _tab = widget.tab;
   late var _part = widget.item?.part ?? FacePart.hat;
   late ShopItem? _picked = widget.item;
 
+  /// The track Listen is playing, and how far into its preview.
+  Track? _hearing;
+  late final _clip = AnimationController(vsync: this, duration: previewTime)
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) _stopListening();
+    });
+
   @override
   void initState() {
     super.initState();
-    Music.preview(widget.item?.track);
+    // Sent here from a locked track in Settings: play it.
+    final t = widget.item?.track;
+    if (t != null) _listen(t);
   }
 
   @override
   void dispose() {
     Music.preview(null);
+    _clip.dispose();
     super.dispose();
+  }
+
+  void _listen(Track t) {
+    Music.preview(t);
+    _hearing = t;
+    _clip.forward(from: 0);
+  }
+
+  void _stopListening() {
+    if (_hearing == null) return;
+    Music.preview(null);
+    _clip.stop();
+    setState(() => _hearing = null);
+  }
+
+  void _toggleListen(Track t) {
+    Sound.play(Sfx.tap);
+    if (_hearing == t) {
+      _stopListening();
+    } else {
+      setState(() => _listen(t));
+    }
   }
 
   void _pick(ShopItem item) {
     Sound.play(Sfx.tap);
-    Music.preview(item.track);
+    final t = item.track;
+    // While listening, picking another track plays that one instead.
+    if (_hearing != null) {
+      if (t != null) {
+        _listen(t);
+      } else {
+        _stopListening();
+      }
+    }
     setState(() => _picked = item);
   }
 
@@ -167,7 +211,15 @@ class _StoreScreenState extends State<StoreScreen> {
                       children: [
                         header,
                         const SizedBox(height: 14),
-                        _Preview(account: account, item: _picked, onBuy: _buy, art: 150),
+                        _Preview(
+                          account: account,
+                          item: _picked,
+                          onBuy: _buy,
+                          art: 150,
+                          hearing: _hearing,
+                          clip: _clip,
+                          onListen: _toggleListen,
+                        ),
                       ],
                     ),
                   ),
@@ -191,6 +243,9 @@ class _StoreScreenState extends State<StoreScreen> {
                         item: _picked,
                         onBuy: _buy,
                         art: box.maxHeight < 780 ? 96 : 120,
+                        hearing: _hearing,
+                        clip: _clip,
+                        onListen: _toggleListen,
                       ),
                     ],
                   ),
@@ -283,7 +338,15 @@ class _Chip extends StatelessWidget {
 /// The item you're looking at, tried on: your face wearing it, a card in
 /// that back, a table in that felt. Buy / Wear underneath.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.account, required this.item, required this.onBuy, required this.art});
+  const _Preview({
+    required this.account,
+    required this.item,
+    required this.onBuy,
+    required this.art,
+    required this.hearing,
+    required this.clip,
+    required this.onListen,
+  });
 
   /// The tried-on scene's height.
   final double art;
@@ -291,6 +354,11 @@ class _Preview extends StatelessWidget {
   final Account account;
   final ShopItem? item;
   final void Function(Account, ShopItem) onBuy;
+
+  /// The track Listen is playing, how far into its preview, and the button.
+  final Track? hearing;
+  final Animation<double> clip;
+  final ValueChanged<Track> onListen;
 
   @override
   Widget build(BuildContext context) {
@@ -300,14 +368,18 @@ class _Preview extends StatelessWidget {
         : account.avatar;
     final back = i?.back ?? account.cardBack;
     final felt = i?.felt ?? account.felt;
+    final track = i?.track;
     return ToonBox(
       padding: const EdgeInsets.all(14),
       child: Column(
         children: [
           SizedBox(
             height: art,
-            child: i?.track != null
-                ? _RecordScene(track: i!.track!, felt: felt, art: art)
+            child: track != null
+                ? GestureDetector(
+                    onTap: () => onListen(track),
+                    child: _RecordScene(track: track, felt: felt, art: art, playing: hearing == track),
+                  )
                 : Stack(
               alignment: Alignment.center,
               children: [
@@ -370,9 +442,62 @@ class _Preview extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (i.track != null) ...[
+                  _ListenButton(on: hearing == i.track, clip: clip, onTap: () => onListen(i.track!)),
+                  const SizedBox(width: 8),
+                ],
                 _BuyButton(account: account, item: i, onBuy: onBuy),
               ],
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Plays a track's preview (and stops it), a ring counting down its time.
+class _ListenButton extends StatelessWidget {
+  const _ListenButton({required this.on, required this.clip, required this.onTap});
+
+  final bool on;
+  final Animation<double> clip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = on ? Toon.purple : Toon.card;
+    return ToonButton(
+      key: const Key('listen'),
+      color: fill,
+      tooltip: on ? 'Stop' : 'Listen',
+      padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+      onPressed: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 26,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (on)
+                  RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: clip,
+                      builder: (context, _) => CircularProgressIndicator(
+                        value: 1 - clip.value,
+                        strokeWidth: 2.5,
+                        color: Toon.on(fill),
+                        backgroundColor: Toon.on(fill).withValues(alpha: 0.2),
+                      ),
+                    ),
+                  ),
+                Icon(on ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 20, color: Toon.on(fill)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(on ? 'Stop' : 'Listen', style: Toon.text(16, weight: FontWeight.w700, color: Toon.on(fill))),
         ],
       ),
     );
@@ -910,7 +1035,7 @@ Future<void> showSetBadge(BuildContext context, Collection set, Account account)
   ),
 );
 
-/// Tracks for sale, one a row: tap one to hear it.
+/// Tracks for sale, one a row: tap one to pick it (Listen plays it).
 class _MusicShelf extends StatelessWidget {
   const _MusicShelf({required this.account, required this.picked, required this.onPick});
 
@@ -923,7 +1048,7 @@ class _MusicShelf extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        'Written for Duel. Tap one to listen.',
+        'Written for Duel. Pick one and tap Listen to hear it.',
         style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
       ),
       const SizedBox(height: 8),
@@ -979,20 +1104,37 @@ class _MusicShelf extends StatelessWidget {
   );
 }
 
-/// The try-on for a track: its record turning on your felt.
+/// The try-on for a track: its record on your felt, turning while it plays.
 class _RecordScene extends StatefulWidget {
-  const _RecordScene({required this.track, required this.felt, required this.art});
+  const _RecordScene({required this.track, required this.felt, required this.art, required this.playing});
 
   final Track track;
   final TableFelt felt;
   final double art;
+  final bool playing;
 
   @override
   State<_RecordScene> createState() => _RecordSceneState();
 }
 
 class _RecordSceneState extends State<_RecordScene> with SingleTickerProviderStateMixin {
-  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playing) _spin.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_RecordScene old) {
+    super.didUpdateWidget(old);
+    if (widget.playing && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if (!widget.playing && _spin.isAnimating) {
+      _spin.stop();
+    }
+  }
 
   @override
   void dispose() {
@@ -1017,7 +1159,11 @@ class _RecordSceneState extends State<_RecordScene> with SingleTickerProviderSta
       Positioned(
         right: 14,
         bottom: 10,
-        child: Icon(Icons.music_note_rounded, color: Colors.white.withValues(alpha: 0.8), size: widget.art * 0.2),
+        child: Icon(
+          widget.playing ? Icons.music_note_rounded : Icons.play_circle_fill_rounded,
+          color: Colors.white.withValues(alpha: 0.8),
+          size: widget.art * 0.2,
+        ),
       ),
     ],
   );

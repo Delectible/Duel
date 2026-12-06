@@ -153,7 +153,8 @@ together, GamePigeon-easy. Let it guide design and development choices.
 ## Stack
 
 Flutter stable (≥ 3.47, Dart ≥ 3.12), Material 3. Packages: `shared_preferences`
-(saves the account), `audioplayers` (sounds), `url_launcher` (the store) and Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`), all SPM on iOS.
+(saves the account), `audioplayers` (sounds), `just_audio` +
+`audio_session` (music), `url_launcher` (the store) and Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`), all SPM on iOS.
 State is ChangeNotifier + InheritedNotifier. Font: Fredoka (assets/fonts, OFL), static
 weights cut from the variable font.
 
@@ -324,8 +325,12 @@ weights cut from the variable font.
   are a first guess Luca may change. Music tab (`ItemKind.music`,
   `Shop.trackPrices`, `ShopItem.ofTrack`; wearing one = `Account.music`):
   each `Track` is a `Record` (`core/theme/record.dart`, label in
-  `Track.color`) spinning on the felt, played via `Music.preview` while
-  picked; Settings' music list sends locked tracks to the Store.
+  `Track.color`) spinning on the felt; the first five are free, Duel's
+  own 1,500. Listen (`_ListenButton`, or tap the record) plays it via
+  `Music.preview` for `previewTime` (30 s; a picked track plays while
+  Listen is on). Settings' music is a drop-down (`_MusicPicker`, a
+  `MenuAnchor`, `Key('music menu')`, items `'music <name>'`); locked
+  tracks open the Store.
 - `lib/core/sound/sound.dart`: `Sound.play(Sfx.x)` / `later` / `deal(n,
   gapMs)` (match the game's deal animation; each recording has a `_Pool`
   of players loaded once, stopped and replayed: low-latency players never
@@ -335,15 +340,23 @@ weights cut from the variable font.
   `tool/sounds/synth_round*.py`, see `CREDITS.txt`). Silent
   until `Sound.start()` in main(), so tests stay quiet; Android: game
   usage on the media volume, no audio focus (mixes with Spotify); iOS:
-  ambient (mixes, silent switch); music plays from memory on Android; `Account.sound` /
+  ambient (mixes, silent switch); `Account.sound` /
   `volume` in Settings. `ToonButton` ticks by itself; games call it from
   their controllers (wins / losses: small = a hand, medium = a big pot,
   big = the game). `Music` in the same file: one `Track` on a loop
-  (`assets/music/music_<name>.mp3`, `CREDITS.txt`), `Account.music`
-  (null = off) / `musicVolume`, paused in the background (main.dart).
-  The Store's tracks are our own, written note by note in
-  `tool/music/tracks.py` and played by `engine.py` (fluidsynth + sampled
-  instruments + numpy synths, seamless loop, -20 LUFS); see its README.
+  through just_audio (`LoopMode.one`; ExoPlayer / AVQueuePlayer loop
+  gaplessly; it leaves the audio session alone: no interruptions handling,
+  no Android attributes, no session activation, so audioplayers' settings
+  stand), `Music.asset(t)` = `assets/music/music_<name>.m4a`
+  (`CREDITS.txt`), `Account.music` (null = off) / `musicVolume`, paused in
+  the background (main.dart). Every file is a seamless loop as gapless AAC:
+  `tool/music/encode_loop.py` (length a whole number of 1024-sample
+  frames, an edit list that skips the priming and run-up;
+  `test/music_test.dart` checks it); the five free CC0 tracks were cut to
+  loops by `tool/music/loop_old.py`. The Store's tracks are our own,
+  written note by note in `tool/music/tracks.py` and played by
+  `engine.py` (fluidsynth + sampled instruments + numpy synths, recorded
+  ride / foot hat from Swirly Drums, -20 LUFS); see its README.
 - `lib/core/app_info.dart`: version, `latest` (Play's What's new),
   `revisions` (About).
 - `lib/core/session/`: `PlaySetup` (the connection bar: Bots / Friend,

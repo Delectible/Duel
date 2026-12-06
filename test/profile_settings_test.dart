@@ -181,35 +181,44 @@ void main() {
     expect(a.money(100), '€100');
   });
 
-  testWidgets('settings: music picks a track, Off hides its volume', (tester) async {
+  testWidgets('settings: music picks a track from its menu, Off hides its volume', (tester) async {
     usePhone(tester, phones['pixel9pro']!);
     final a = Account();
     await tester.pumpWidget(_wrap(const SettingsScreen(), a));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('music tiki')));
-    await tester.pumpAndSettle();
-    await shot(tester, 'settings_music');
-    await tester.tap(find.byKey(const Key('music tiki')));
+
+    Future<void> pick(String key) async {
+      await tester.ensureVisible(find.byKey(const Key('music menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('music menu')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      if (key == 'music tiki') await shot(tester, 'settings_music');
+      await tester.tap(find.byKey(Key(key)));
+    }
+
+    expect(find.byKey(const Key('music tiki')), findsNothing);
+    await pick('music tiki');
     await tester.pumpAndSettle();
     expect(a.music, Track.tiki);
+    // The menu closed; the button shows the track.
+    expect(find.byKey(const Key('music lofi')), findsNothing);
+    expect(find.text('Tiki'), findsOneWidget);
     expect(find.byKey(const Key('music volume')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('music off')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('music off')));
+    await pick('music off');
     await tester.pumpAndSettle();
     expect(a.music, isNull);
     expect(find.byKey(const Key('music volume')), findsNothing);
 
     // A track you don't own opens the Store on it.
-    await tester.ensureVisible(find.byKey(const Key('music smokeRings')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('music smokeRings')));
+    await pick('music penthouse');
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(StoreScreen), findsOneWidget);
     expect(a.music, isNull);
-    expect(find.text('Smoke Rings'), findsWidgets);
+    expect(find.text('Penthouse'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
   });
 }

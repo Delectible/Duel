@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:audio_session/audio_session.dart' as ja show AndroidAudioAttributes, AndroidAudioContentType, AndroidAudioUsage;
+import 'package:just_audio/just_audio.dart' as ja;
 
 /// Every sound in the app (Kenney's CC0 packs, `assets/sounds`).
 enum Sfx {
@@ -163,15 +163,21 @@ enum Track {
   tiki('Tiki', 'Island exotica', 0xFF3BA99C),
   arcade('Arcade', 'Chiptune', 0xFFEF5D8F),
   lateDeal('Late Deal', 'Dusty piano beats', 0xFFE8A33D),
-  smokeRings('Smoke Rings', 'Slow tenor sax', 0xFF9B5DE5),
   nylonSunday('Nylon Sunday', 'Bossa nova guitar', 0xFF2A9D8F),
   ghostLight('Ghost Light', 'Dreamy keys, music box', 0xFF7FB7E6),
-  rainCheck('Rain Check', 'Piano in the rain', 0xFF6C8EA4),
   smallBlind('Small Blind', 'Bouncy chillhop', 0xFFEF6F6C),
   riverboat('Riverboat', 'Acoustic waltz', 0xFFC08552),
-  deepEnd('Deep End', 'Underwater chill', 0xFF3D7EA6),
-  coolHand('Cool Hand', 'Vibes and brushes', 0xFF4F772D),
-  goldenHour('Golden Hour', 'Kalimba at sunset', 0xFFF4A259);
+  goldenHour('Golden Hour', 'Kalimba at sunset', 0xFFF4A259),
+  smokeRings('Smoke Rings', 'Slow tenor sax', 0xFF9B5DE5),
+  coolHand('Cool Hand', 'Vibes and soft ride', 0xFF4F772D),
+  nightOwl('Night Owl', 'Jazz piano beats', 0xFF5465A8),
+  velvetRoom('Velvet Room', 'Neo-soul keys and sax', 0xFFB5446E),
+  blueFelt('Blue Felt', 'Jazz waltz', 0xFF2F6F9F),
+  secondHand('Second Hand', 'Bossa nova sax', 0xFFD08C3A),
+  pocketAces('Pocket Aces', 'Chillhop guitar', 0xFF3A9D6B),
+  cityLights('City Lights', 'Lo-fi keys after dark', 0xFFE0B84C),
+  softShuffle('Soft Shuffle', 'Piano and guitar, slow swing', 0xFF8A6D5A),
+  penthouse('Penthouse', 'Neo-soul groove', 0xFF7A4FB5);
 
   const Track(this.label, this.blurb, this.color);
 
@@ -184,6 +190,12 @@ enum Track {
 
 /// One track on a loop under everything, at its own volume. Quiet while
 /// the app is in the background, and (like [Sound]) until [Sound.start].
+///
+/// Played by just_audio, not audioplayers: its players loop without a gap
+/// (ExoPlayer on Android; on iOS a queue of the same track twice), and the
+/// tracks are gapless AAC (`tool/music/encode_loop.py`: the edit list trims
+/// the encoder's padding to the sample), so the end runs straight into the
+/// start.
 abstract final class Music {
   /// When the app started: the music comes in a second after, fading up
   /// over a second (during the launch curtain's intro).
@@ -195,7 +207,7 @@ abstract final class Music {
   static double _volume = 0.5;
   static var _away = false;
 
-  static AudioPlayer? _player;
+  static ja.AudioPlayer? _player;
   static Track? _playing;
   static var _paused = false;
 
@@ -207,8 +219,8 @@ abstract final class Music {
     unawaited(_sync());
   }
 
-  /// A track to listen to for now (the Store's try-before-you-buy), over
-  /// the chosen one, even with music off; null goes back to the chosen one.
+  /// A track to listen to for now (the Store's preview), over the chosen
+  /// one, even with music off; null goes back to the chosen one.
   static void preview(Track? track) {
     if (track == _preview) return;
     _preview = track;
@@ -222,32 +234,35 @@ abstract final class Music {
     unawaited(_sync());
   }
 
-  /// Android plays the track straight from memory: as an asset it would
-  /// first be copied to a file (seconds on slow storage). iOS can't play
-  /// bytes, but reads its assets straight from the app.
-  static Future<Source> _source(Track t) async {
-    final asset = 'music/music_${t.name}.mp3';
-    if (defaultTargetPlatform != TargetPlatform.android) return AssetSource(asset);
-    try {
-      final data = await rootBundle.load('assets/$asset');
-      return BytesSource(
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-        mimeType: 'audio/mpeg',
-      );
-    } on Object {
-      return AssetSource(asset);
-    }
-  }
+  static String asset(Track t) => 'assets/music/music_${t.name}.m4a';
 
   static Track? get _want => _away ? null : _preview ?? (_volume <= 0 ? null : _track);
 
   /// A preview plays at least at half volume.
   static double get _level => _preview != null ? max(_volume, 0.5) : _volume;
 
+  static Future<ja.AudioPlayer> _make() async {
+    // The app looks after the audio session (Sound.start: ambient on iOS,
+    // no audio focus on Android, so it mixes with other apps' music).
+    final p = ja.AudioPlayer(
+      handleInterruptions: false,
+      androidApplyAudioAttributes: false,
+      handleAudioSessionActivation: false,
+    );
+    await p.setAndroidAudioAttributes(
+      const ja.AndroidAudioAttributes(
+        contentType: ja.AndroidAudioContentType.music,
+        usage: ja.AndroidAudioUsage.game,
+      ),
+    );
+    await p.setLoopMode(ja.LoopMode.one);
+    return p;
+  }
+
   static Future<void> _sync() async {
     if (!Sound._started) return;
     try {
-      final p = _player ??= AudioPlayer();
+      final p = _player ??= await _make();
       final want = _want;
       // Music sits under the effects.
       final volume = _level * 0.6;
@@ -262,15 +277,21 @@ abstract final class Music {
         _playing = want;
         _paused = false;
         // The old track stops at once, whatever the new one takes to load.
-        await p.stop();
-        final source = await _source(want);
+        await p.pause();
+        try {
+          await p.setAudioSource(ja.AudioSource.asset(asset(want)));
+        } on Object {
+          // Replaced by a newer pick (or it couldn't load): that call (or
+          // silence) it is.
+          if (_playing == want) _playing = null;
+          return;
+        }
         // Picked another one (or none) meanwhile: that call sorts it out.
         if (_playing != want) return;
         if (_want != want) {
           _playing = null;
           return;
         }
-        await p.setReleaseMode(ReleaseMode.loop);
         // The first track of the day waits a second after launch, then
         // fades in.
         final fade = _firstPlay;
@@ -280,12 +301,9 @@ abstract final class Music {
           if (wait > Duration.zero) await Future<void>.delayed(wait);
           if (_playing != want || _want != want) return;
         }
-        try {
-          await p.play(source, volume: fade ? 0 : volume);
-        } on Object {
-          // Older Androids can't play from memory: the file it is.
-          await p.play(AssetSource('music/music_${want.name}.mp3'), volume: fade ? 0 : volume);
-        }
+        await p.setVolume(fade ? 0 : volume);
+        // play() only finishes when the music stops, so it isn't awaited.
+        unawaited(p.play().catchError((Object _) {}));
         if (fade) {
           for (var i = 1; i <= 20; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -300,7 +318,7 @@ abstract final class Music {
       await p.setVolume(volume);
       if (_paused) {
         _paused = false;
-        await p.resume();
+        unawaited(p.play().catchError((Object _) {}));
       }
     } on Object {
       // No music then.

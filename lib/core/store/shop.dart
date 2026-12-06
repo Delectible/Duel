@@ -131,18 +131,10 @@ abstract final class Shop {
     TableFelt.midnight: 500,
   };
 
-  /// Duel's own tracks; the first five are free.
-  static const trackPrices = {
-    Track.lateDeal: 1500,
-    Track.smokeRings: 1500,
-    Track.nylonSunday: 1500,
-    Track.ghostLight: 1500,
-    Track.rainCheck: 1500,
-    Track.smallBlind: 1500,
-    Track.riverboat: 1500,
-    Track.deepEnd: 1500,
-    Track.coolHand: 1500,
-    Track.goldenHour: 1500,
+  /// The first five tracks are free; Duel's own tracks cost 1,500 each.
+  static final trackPrices = {
+    for (final t in Track.values)
+      if (t.index >= Track.lateDeal.index) t: 1500,
   };
 
   static const collections = [
