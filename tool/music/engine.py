@@ -545,6 +545,10 @@ def drum_hit(kind, v, rng, opts):
         y = (np.sin(2 * np.pi * 520 * t) * np.exp(-t / 0.018) + 0.7 * np.sin(2 * np.pi * 1180 * t) * np.exp(-t / 0.012))
         y += _bp(_noise(n, rng), 1200, 4500) * np.exp(-t / 0.006) * 0.35
         y = _bp(y, 250, 6000) * vel * 0.8
+    elif kind == 'bsweep':
+        y = _brush_sweep(opts.get('_dur', 0.8), rng, opts)
+    elif kind in ('btap', 'bslap'):
+        y = _brush_tap(kind == 'bslap', rng, opts)
     elif kind == 'tom':
         n = int(0.5 * SR)
         t = np.arange(n) / SR
@@ -560,6 +564,54 @@ def drum_hit(kind, v, rng, opts):
     else:
         raise ValueError(kind)
     return y
+
+
+def _bristles(n, rng, rate):
+    """Brush texture: a dense rain of tiny clicks (each wire on the head), not smooth hiss."""
+    k = rng.poisson(rate * n / SR)
+    x = np.zeros(n)
+    idx = rng.integers(0, n, k)
+    np.add.at(x, idx, rng.normal(0, 1, k) * rng.random(k) ** 2)
+    return x
+
+
+def _snare_wires(x, dark=1.0):
+    """What the snare does to anything that touches it: a low drum-head body
+    and the wires' buzz, darker than a plain noise band."""
+    body = _bp(x, 160, 420) * 0.5
+    buzz = _bp(x, 1300, 4600 * dark)
+    return body + buzz
+
+
+def _brush_sweep(L, rng, opts):
+    """One stroke of the brush across the head: speeds up and slows down,
+    a touch brighter while it moves fastest."""
+    L = max(0.15, L)
+    n = int((L + 0.25) * SR)
+    t = np.arange(n) / SR
+    u = np.clip(t / L, 0, 1)
+    speed = np.sin(np.pi * u) ** 1.2 * (t < L)
+    grain = _bristles(n, rng, 9000) + 0.35 * _noise(n, rng)
+    lo = _snare_wires(grain, 0.75)
+    hi = _bp(grain, 3000, 6500)
+    y = lo * speed + 0.15 * hi * speed ** 2
+    # the wires keep fizzing a moment after the brush lifts
+    tail = np.exp(-np.maximum(0, t - L) / 0.08)
+    y *= np.where(t < L, 1, tail)
+    return y * 0.16 * opts.get('sweep_gain', 1.0)
+
+
+def _brush_tap(slap, rng, opts):
+    """A brush tap (or a harder slap): soft attack of many wires landing, a
+    thud of the head, then the snare rattling."""
+    n = int(0.35 * SR)
+    t = np.arange(n) / SR
+    att = np.minimum(1, t / 0.004)
+    grain = _bristles(n, rng, 30000) + 0.5 * _noise(n, rng)
+    hit = _snare_wires(grain, 0.85) * att * np.exp(-t / (0.06 if slap else 0.035))
+    rattle = _bp(_noise(n, rng), 2200, 6000) * np.exp(-t / (0.14 if slap else 0.09)) * 0.35
+    thud = np.sin(2 * np.pi * 190 * t) * np.exp(-t / 0.05) * att * 0.25
+    return (hit + rattle + thud) * (0.55 if slap else 0.4)
 
 
 _RIDES = {}
@@ -614,9 +666,13 @@ DRUM_KEYS = {
     51: 'ride',
     53: 'bell',
     35: 'stick',
+    43: 'bsweep',
+    44: 'btap',
+    47: 'bslap',
 }
 KICK, SNARE, RIM, SNAP, HAT, OHAT, SHAKER, TOM, CONGA, SWIRL = 36, 38, 37, 39, 42, 46, 70, 45, 63, 41
 SRIDE, SBELL, STICK = 51, 53, 35  # our own ride, its bell, a cross-stick
+BSWEEP, BTAP, BSLAP = 43, 44, 47  # our own brushes: a stroke (as long as the note), a tap, a slap
 # GM brush kit
 BRUSH_TAP, BRUSH_SLAP, BRUSH_SWIRL, RIDE, RIDE_BELL, PEDAL_HAT, JAZZ_KICK, SIDESTICK = 38, 39, 40, 51, 53, 44, 36, 37
 
@@ -657,7 +713,7 @@ def render_synth(part, clock, total, rng):
         elif part.inst == 'pluck':
             y = pluck_note(p, v, d, rng, o.get('decay', 0.996))
         elif part.inst == 'drums':
-            y = drum_hit(DRUM_KEYS[p], v, rng, o)
+            y = drum_hit(DRUM_KEYS[p], v, rng, {**o, '_dur': d} if p == 43 else o)
         else:
             raise ValueError(part.inst)
         _place(buf, int(t0 * SR), y)
