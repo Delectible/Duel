@@ -549,6 +549,8 @@ def drum_hit(kind, v, rng, opts):
         y = _brush_sweep(opts.get('_dur', 0.8), v, rng, opts)
     elif kind in ('btap', 'bslap'):
         y = _brush_tap(kind == 'bslap', v, rng, opts)
+    elif kind == 'rride':
+        y = _rec_ride(v, rng)
     elif kind == 'fhat':
         y = _foot_hat(v, rng)
     elif kind == 'tom':
@@ -619,6 +621,13 @@ def _brush_tap(slap, v, rng, opts):
     return (top[:m] + 0.6 * btm[:m]) * 2.2 * opts.get('tap_gain', 1.0)
 
 
+def _rec_ride(v, rng):
+    """A recorded ride cymbal, cut to 3 s; soft velocities keep to the gentle layers."""
+    vl = int(np.clip(round(1 + (v / 127) * 14), 1, 15))
+    x = _wav(f'ride/ride_vl{vl}_rr{int(rng.integers(1, 5))}.wav')[:3 * SR]
+    return x * np.minimum(1, (len(x) - np.arange(len(x))) / (0.5 * SR)) * 1.4
+
+
 def _foot_hat(v, rng):
     """The hi-hat closed with the foot, recorded with the brushes."""
     vl = int(np.clip(round(1 + (v / 127) * 8), 1, 9))
@@ -681,10 +690,11 @@ DRUM_KEYS = {
     44: 'btap',
     47: 'bslap',
     48: 'fhat',
+    52: 'rride',
 }
 KICK, SNARE, RIM, SNAP, HAT, OHAT, SHAKER, TOM, CONGA, SWIRL = 36, 38, 37, 39, 42, 46, 70, 45, 63, 41
 SRIDE, SBELL, STICK = 51, 53, 35  # our own ride, its bell, a cross-stick
-BSWEEP, BTAP, BSLAP, FHAT = 43, 44, 47, 48  # recorded brushes: a stroke (as long as the note), a tap, a slap; foot hat
+BSWEEP, BTAP, BSLAP, FHAT, RRIDE = 43, 44, 47, 48, 52  # recorded (Swirly Drums): brush stroke, tap, slap; foot hat; ride
 # GM brush kit
 BRUSH_TAP, BRUSH_SLAP, BRUSH_SWIRL, RIDE, RIDE_BELL, PEDAL_HAT, JAZZ_KICK, SIDESTICK = 38, 39, 40, 51, 53, 44, 36, 37
 

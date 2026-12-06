@@ -17,6 +17,7 @@ from engine import (
     GM_MUSICBOX,
     GM_VIBES,
     FHAT,
+    RRIDE,
     HAT,
     KICK,
     NYLON,
@@ -534,38 +535,32 @@ def golden_hour():
 # Jazzy, and no brushes: our own ride, cross-stick and dusty kits.
 
 
-def brush_kit(name='brushes', level=-11, dark=5200, **opts):
-    return Part(name, 'drums', level=level, rev=0.16, room=0.3, jitter=0.007, vjitter=6,
-                fx=[HighpassFilter(120), LowpassFilter(dark), Compressor(-20, 2, 10, 160)], opts=opts)
-
-
 def brushes(part, sec, style='swing', meter=4, v=1.0, rng=None):
-    """Brushes as a drummer plays them: the left hand sweeps the head in time
-    (one stroke a beat at a ballad, one every two beats or a bar when it
-    moves), the right taps the swing pattern, a little heavier on 2 and 4."""
+    """The jazz kit, played softly (Luca chose no brushes): a recorded ride
+    kept to its gentle layers, a cross-stick on the last beat, the foot hat
+    on the backbeat. Ballads ride on the beat only; swing adds the skip."""
     rng = rng or np.random.default_rng(len(part.notes) + 3)
     bars = int(round((sec.end - sec.start) / meter))
     for bar in range(bars):
         b = sec.start + bar * meter
-        if style == 'ballad':
-            for k in range(meter):
-                part.add(b + k, 0.95, BSWEEP, (62 if k % 2 == 0 else 74) * v)
-            for k in (1, 3):
-                part.add(b + k, 0.25, BTAP, 58 * v)
-        elif style == 'waltz':
-            part.add(b, 2.9, BSWEEP, 70 * v)
-            for off, vel in ((0, 66), (1, 58), (1.5, 44), (2, 58), (2.5, 44)):
-                part.add(b + off, 0.25, BTAP, vel * v)
+        if style == 'waltz':
+            hits = ((0, 34), (1, 26), (1.5, 18), (2, 26))
+        elif style == 'ballad':
+            hits = tuple((k, 30 if k % 2 else 26) for k in range(meter))
         else:
-            part.add(b, 1.95, BSWEEP, 68 * v)
-            part.add(b + 2, 1.95, BSWEEP, 72 * v)
-            for off, vel in ((0, 60), (1, 74), (1.5, 48), (2, 60), (3, 74), (3.5, 48)):
-                part.add(b + off, 0.25, BTAP, vel * v)
-        # the foot hat on the backbeat (2 and 4, or 2 and 3 in a waltz)
+            hits = ((0, 28), (1, 34), (1.5, 18), (2, 28), (3, 34), (3.5, 18))
+        for off, vel in hits:
+            part.add(b + off, 0.25, RRIDE, vel * v + rng.normal(0, 2))
         for k in ((1, 2) if meter == 3 else (1, 3)):
-            part.add(b + k, 0.2, FHAT, 40 * v)
-        if bar % 8 == 7:
-            part.add(b + meter - 0.5, 0.25, BSLAP, 70 * v)
+            part.add(b + k, 0.2, FHAT, 38 * v)
+        if style != 'ballad' or bar % 2:
+            part.add(b + meter - 1, 0.2, STICK, 46 * v)
+
+
+def brush_kit(name='brushes', level=-11, dark=4000, **opts):
+    """The soft jazz kit's part (named for the brushes it used to play)."""
+    return Part(name, 'drums', level=level, rev=0.18, room=0.3, jitter=0.007, vjitter=4,
+                fx=[HighpassFilter(150), LowpassFilter(dark), LowpassFilter(dark * 1.6), Compressor(-20, 2, 10, 160)], opts=opts)
 
 
 def soft_kit(name='drums', level=-6, dark=6000, **opts):
@@ -654,7 +649,6 @@ def cool_hand():
     vibes = Part('vibes', GM_VIBES, level=0, pan=0.15, rev=0.3, fx=[LowpassFilter(9000)])
     solo = Part('solo', SALAMANDER, level=-1, width=0.6, pan=-0.05, rev=0.25)
     bass = Part('bass', GM_BASS, level=-3, rev=0.06, fx=[LowpassFilter(2500), LowShelfFilter(120, 2)])
-    ride = ride_kit(level=-16)
     brush = brush_kit()
     kit = soft_kit(level=-8, dark=5500, kick_hz=52, kick_decay=0.25, hat_decay=0.03)
     hits = {4: [(0, 0.9, 0.8), (1.5, 1.4, 1.0)], 2: [(0, 0.9, 0.85), (1.5, 0.45, 0.7)]}
@@ -665,8 +659,7 @@ def cool_hand():
         bassline(bass, sec, 'walk' if sec is not intro else 'two', lo=28, v=90)
     for sec in (a1, b1, a2, b2, a3):
         brushes(brush, sec)
-        groove(ride, sec.start, 8, {SRIDE: 'g.......g.......'})
-        groove(kit, sec.start, 8, {KICK: 'g.......g.......', STICK: '................ ..........g.....'})
+        groove(kit, sec.start, 8, {KICK: 'g.......g.......'})
     brushes(brush, intro, v=0.7)
     AM = (' r:.5 G4:.5 Bb4:.5 D5:.5 Eb5:1.5 D5:.5   C5:1 A4:1 D5:1.5 r:.5   r:.5 F4:.5 A4:.5 C5:.5 D5:2 '
           ' Bb4:1 G4:1 A4:1.5 r:.5   r:.5 C5:.5 Eb5:.5 G5:.5 F5:1 Eb5:1   F#4:1 A4:1 C5:1 Eb5:1 '
@@ -682,8 +675,8 @@ def cool_hand():
     mel(solo, a2, SOLO, v=74)
     mel(vibes, b2, BM, v=80)
     mel(vibes, a3, AM, v=80)
-    return Track('cool_hand', 'Cool Hand', 'Vibes and brushes', Clock(100, 0.64, 0.5), s.t,
-                 [piano, vibes, solo, bass, brush, ride, kit], hall=2.4, wow=0.2, lofi=0.12, seed=91)
+    return Track('cool_hand', 'Cool Hand', 'Vibes and soft ride', Clock(100, 0.64, 0.5), s.t,
+                 [piano, vibes, solo, bass, brush, kit], hall=2.4, wow=0.2, lofi=0.12, seed=91)
 
 
 # ----------------------------------------------------------------------
@@ -804,7 +797,6 @@ def blue_felt():
     vibes = Part('vibes', GM_VIBES, level=0, pan=0.15, rev=0.32, fx=[LowpassFilter(8500)])
     solo = Part('solo', SALAMANDER, level=-1, width=0.6, pan=-0.04, rev=0.26, fx=[LowpassFilter(9000)])
     bass = Part('bass', GM_BASS, level=-3, rev=0.06, fx=[LowpassFilter(2400), LowShelfFilter(120, 2)])
-    ride = ride_kit(level=-16)
     brush = brush_kit()
     kit = soft_kit(level=-9, dark=5500, kick_hz=52, kick_decay=0.25)
     for sec in (intro, a1, b1, a2, b2):
@@ -812,8 +804,7 @@ def blue_felt():
         bassline(bass, sec, 'waltz', lo=28, v=88)
     for sec in (a1, b1, a2, b2):
         brushes(brush, sec, 'waltz', meter=3)
-        groove(ride, sec.start, 16, {SRIDE: 'g...........'}, meter=3)
-        groove(kit, sec.start, 16, {KICK: 'g...........', STICK: '............ ........g...'}, meter=3)
+        groove(kit, sec.start, 16, {KICK: 'g...........'}, meter=3)
     brushes(brush, intro, 'waltz', meter=3, v=0.7)
     AM = (' A4:1 D5:1 E5:1   F5:2 E5:1   D5:1 Bb4:1 A4:1   G4:3 '
           ' G4:1 Bb4:1 D5:1   C#5:2 Bb4:1   A4:1 E5:1 F5:1   D5:3 '
@@ -828,7 +819,7 @@ def blue_felt():
     mel(solo, a2, AM, v=72, transpose=12)
     mel(vibes, b2, BM, v=78)
     return Track('blue_felt', 'Blue Felt', 'Jazz waltz', Clock(112, 0.62, 0.5), s.t,
-                 [piano, vibes, solo, bass, brush, ride, kit], hall=2.4, wow=0.2, lofi=0.1, seed=131, meter=3)
+                 [piano, vibes, solo, bass, brush, kit], hall=2.4, wow=0.2, lofi=0.1, seed=131, meter=3)
 
 
 # ----------------------------------------------------------------------
@@ -1094,50 +1085,20 @@ ROUND2 = [smoke_rings, cool_hand, night_owl, velvet_room, blue_felt, second_hand
 ALL = KEPT + ROUND2
 
 
-def _brush_test(name, title, blurb, sweeps, taps=True, sticks=False):
-    """Eight bars of a slow swing with bass and piano, to judge one way of
-    playing the kit in a mix."""
+def drum_test():
+    """Eight bars of a slow swing with bass and piano, to judge the soft jazz kit in a mix."""
     s = Song()
     a = s.sec('Dm9 | G13 | Cmaj9 | A7b9 | Dm9 | G13 | Cmaj9 | Cmaj9')
     piano = Part('piano', SALAMANDER, level=-3, width=0.7, pan=-0.1, rev=0.25, fx=[LowpassFilter(8000)])
     bass = Part('bass', GM_BASS, level=-3, rev=0.06, fx=[LowpassFilter(2400), LowShelfFilter(120, 2)])
     comp(piano, a, {4: [(0, 1.4, 0.9), (2.5, 1.2, 0.8)], 2: [(0, 1.4, 0.9)]}, lo=50, hi=68, center=58, v=58, roll=0.012)
     bassline(bass, a, 'walk', lo=28, v=88)
-    parts = [piano, bass]
-    if sticks:
-        ride = ride_kit(level=-12)
-        kit = soft_kit(level=-9, dark=5500, kick_hz=52, kick_decay=0.25)
-        groove(ride, a.start, 8, {SRIDE: 'g.....o.g.....o.g.....o.g.....o.'})
-        groove(kit, a.start, 8, {KICK: 'g.......g.......', HAT: '....o.......o...', STICK: '............g...'})
-        parts += [ride, kit]
-    else:
-        kit = brush_kit(level=-8, dark=3400 if sweeps else 5200, **sweeps)
-        bars = 8
-        for bar in range(bars):
-            b = a.start + bar * 4
-            if sweeps:
-                for k in range(4):
-                    kit.add(b + k, 0.9, BSWEEP, 64 if k % 2 == 0 else 72)
-            if taps:
-                for off, vel in ((1, 62), (1.5, 40), (3, 62), (3.5, 40)):
-                    kit.add(b + off, 0.25, BTAP, vel)
-            for k in (1, 3):
-                kit.add(b + k, 0.2, FHAT, 40)
-        parts.append(kit)
-    return Track(name, title, blurb, Clock(92, 0.64, 0.5), s.t, parts, hall=2.0, seed=7)
+    kit = brush_kit(level=-11)
+    feet = soft_kit('feet', level=-9, dark=5500, kick_hz=52, kick_decay=0.25)
+    brushes(kit, a)
+    groove(feet, a.start, 8, {KICK: 'g.......g.......'})
+    return Track('drum_test', 'Soft ride', 'The soft jazz kit', Clock(92, 0.64, 0.5), s.t,
+                 [piano, bass, kit, feet], hall=2.0, seed=7)
 
 
-def brush_a():
-    return _brush_test('brush_a', 'A: taps only', 'Brush taps and foot hat, no sweeps', {})
-
-
-def brush_b():
-    return _brush_test('brush_b', 'B: soft sweeps', 'Quiet, dark sweeps that breathe, plus taps',
-                       {'skin_only': True, 'pulse': True, 'sweep_gain': 0.45})
-
-
-def brush_c():
-    return _brush_test('brush_c', 'C: no brushes', 'Ride cymbal and cross-stick instead', {}, sticks=True)
-
-
-ALL += [brush_a, brush_b, brush_c]
+ALL.append(drum_test)
