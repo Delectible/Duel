@@ -20,8 +20,8 @@ const bsGuide = [
   GuideStage(
     'deal',
     'The deal',
-    'The whole deck is dealt out. With few players some cards go to the Ghost instead: face down, never '
-        'played, never seen, so nobody can be sure who holds what.',
+    'The deck is dealt out evenly and the cards left over go to the Ghost: face down, never played, never '
+        'seen. That keeps everyone guessing: you can\'t work out the other hands from your own.',
     icon: Icons.style_rounded,
   ),
   GuideStage(
@@ -42,8 +42,9 @@ const bsGuide = [
   GuideStage(
     'ghost',
     'The Ghost',
-    'Hold all four of a rank and they go to the Ghost, out of the game. When that rank comes round, the '
-        'player whose turn it is just feeds the Ghost any one card: nobody can call it.',
+    'The Ghost keeps the cards nobody was dealt, plus any four of a kind a player collects (out of the game). '
+        'When a rank the Ghost has all four of comes round, there\'s nothing to claim: whoever\'s turn it is just '
+        'gives the Ghost one card of their choice, and nobody can call it.',
     icon: Icons.blur_on_rounded,
   ),
   GuideStage(
@@ -109,7 +110,13 @@ class _BsScreenState extends State<BsScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    wantsIntro: (id) => !_account.sawTip('bs.$id'),
   )..addListener(_settle);
+
+  void _introRead() {
+    if (_c.intro case final id?) _account.tipShown('bs.$id');
+    _c.closeIntro();
+  }
 
   void _settle() {
     if (_c.stage == BsStage.over && !_ticket.settled) {
@@ -181,6 +188,10 @@ class _BsScreenState extends State<BsScreen> {
                   controls: _Controls(c: _c),
                   panelExtra: _ComingUp(c: _c),
                 ),
+                if (_c.intro != null && _c.stage != BsStage.over)
+                  Positioned.fill(
+                    child: _GhostIntro(c: _c, onDone: _introRead),
+                  ),
                 if (_c.stage == BsStage.over) Positioned.fill(child: _over(context)),
               ],
             ),
@@ -210,6 +221,153 @@ class _BsScreenState extends State<BsScreen> {
       onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
     );
   }
+}
+
+/// The first time the Ghost matters, a card that explains it: at the
+/// first deal (where the leftover cards go, and why), and at the first
+/// Ghost turn (feed it one card, nobody can call it).
+class _GhostIntro extends StatelessWidget {
+  const _GhostIntro({required this.c, required this.onDone});
+
+  final BsController c;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = c.intro == 'feed';
+    final g = c.game;
+    final n = g.players;
+    final rank = bsRankPlural(c.introRank);
+    final yours = c.introSeat == 0;
+    final who = c.personas[c.introSeat].name;
+    final lines = feed
+        ? [
+            'All four $rank are with the Ghost, so nobody can have any to put down.',
+            yours
+                ? 'It\'s your turn: give the Ghost any one card. No claim, and nobody can call BS, so pick the '
+                      'card you most want rid of.'
+                : '$who just gives the Ghost one card of their choice. No claim, and nobody can call BS.',
+            'Then play moves on to the next rank.',
+          ]
+        : [
+            'Not every card gets dealt. ${bsGhostSize(n)} go to the Ghost, face down, and nobody ever sees them.',
+            'That\'s what makes bluffing work: without the Ghost you could count your own hand and know exactly '
+                'what everyone else holds.',
+            'Collect all four of a rank and they go to the Ghost too, out of the game.',
+          ];
+    return ColoredBox(
+      color: Colors.black.withValues(alpha: 0.45),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Pop(
+              child: ToonBox(
+                color: Toon.paper,
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    feed ? _FeedPicture(rank: c.introRank) : _DealPicture(players: n),
+                    const SizedBox(height: 12),
+                    Text(
+                      feed ? 'A Ghost turn' : 'Meet the Ghost',
+                      style: Toon.text(24, weight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final l in lines)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(l, textAlign: TextAlign.center, style: Toon.text(15, weight: FontWeight.w500)),
+                      ),
+                    const SizedBox(height: 8),
+                    ToonButton(
+                      key: const Key('intro ok'),
+                      onPressed: onDone,
+                      child: Text('Got it', style: Toon.text(17, weight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The deal split three ways: your hand, everyone else's, the Ghost's pile.
+class _DealPicture extends StatelessWidget {
+  const _DealPicture({required this.players});
+
+  final int players;
+
+  @override
+  Widget build(BuildContext context) {
+    final hand = bsHandSize(players);
+    Widget pile(String label, int count, {Widget? over}) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 96,
+          width: 76,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Positioned(
+                  bottom: i * 3.0,
+                  left: 14 + i * 2.0,
+                  child: const CardView(card: null, width: 44, faceUp: false),
+                ),
+              ?over,
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text('$count', style: Toon.text(20, weight: FontWeight.w700)),
+        Text(label, style: Toon.text(12, weight: FontWeight.w500, color: Toon.muted)),
+      ],
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        pile('you', hand),
+        pile(players == 2 ? 'them' : 'each of them', hand),
+        pile(
+          'the Ghost',
+          bsGhostSize(players),
+          over: const Positioned(top: -6, child: GhostMark(size: 48, split: 3, glint: 0.8)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Four of a rank, gone to the Ghost.
+class _FeedPicture extends StatelessWidget {
+  const _FeedPicture({required this.rank});
+
+  final int rank;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final s in Suit.values)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: CardView(card: PlayingCard(rank, s), width: 38),
+        ),
+      const SizedBox(width: 8),
+      Icon(Icons.arrow_forward_rounded, color: Toon.muted),
+      const SizedBox(width: 4),
+      const GhostMark(size: 64, split: 3, glint: 0.8),
+    ],
+  );
 }
 
 /// The end-of-game awards: smoothest liar, sharpest eye, biggest pickup.

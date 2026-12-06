@@ -1,15 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../avatars/faces.dart';
+import '../sound/sound.dart';
 import 'cosmetics.dart';
 
 /// What a store item is.
-enum ItemKind { face, back, felt }
+enum ItemKind { face, back, felt, music }
 
-/// One thing in the store: a face part, a card back or a table felt.
-/// [id]s are saved in the account: `hat.crown`, `back.ghost`, `felt.ocean`.
+/// One thing in the store: a face part, a card back, a table felt or a
+/// music track. [id]s are saved in the account: `hat.crown`, `back.ghost`,
+/// `felt.ocean`, `music.lateDeal`.
 class ShopItem {
-  const ShopItem._(this.id, this.name, this.price, this.kind, {this.part, this.value, this.back, this.felt});
+  const ShopItem._(
+    this.id,
+    this.name,
+    this.price,
+    this.kind, {
+    this.part,
+    this.value,
+    this.back,
+    this.felt,
+    this.track,
+  });
 
   final String id;
   final String name;
@@ -21,6 +33,7 @@ class ShopItem {
   final Enum? value;
   final CardBack? back;
   final TableFelt? felt;
+  final Track? track;
 
   bool get free => price == 0;
 
@@ -38,6 +51,9 @@ class ShopItem {
 
   static ShopItem ofFelt(TableFelt f) =>
       ShopItem._('felt.${f.name}', f.label, Shop.feltPrices[f] ?? 0, ItemKind.felt, felt: f);
+
+  static ShopItem ofTrack(Track t) =>
+      ShopItem._('music.${t.name}', t.label, Shop.trackPrices[t] ?? 0, ItemKind.music, track: t);
 
   static String faceId(FacePart part, Enum value) => '${part.name}.${value.name}';
 
@@ -115,6 +131,20 @@ abstract final class Shop {
     TableFelt.midnight: 500,
   };
 
+  /// Duel's own tracks; the first five are free.
+  static const trackPrices = {
+    Track.lateDeal: 1500,
+    Track.smokeRings: 1500,
+    Track.nylonSunday: 1500,
+    Track.ghostLight: 1500,
+    Track.rainCheck: 1500,
+    Track.smallBlind: 1500,
+    Track.riverboat: 1500,
+    Track.deepEnd: 1500,
+    Track.coolHand: 1500,
+    Track.goldenHour: 1500,
+  };
+
   static const collections = [
     Collection('pirate', 'Pirate', Icons.sailing_rounded, Color(0xFF2E9BFF), [
       'hat.pirate',
@@ -180,6 +210,7 @@ abstract final class Shop {
       for (final v in valuesOf(part)) ShopItem.face(part, v),
     for (final b in CardBack.values) ShopItem.ofBack(b),
     for (final f in TableFelt.values) ShopItem.ofFelt(f),
+    for (final t in Track.values) ShopItem.ofTrack(t),
   ];
 
   static final Map<String, ShopItem> byId = {for (final i in all) i.id: i};

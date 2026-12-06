@@ -84,6 +84,12 @@ void main() {
         final rng = Random(1);
         var plays = 0, calls = 0, shots = 0;
         for (var step = 0; step < 6000 && party.match!['status'] == 'live'; step++) {
+          if (on('intro ok')) {
+            await wait(500);
+            await tester.tap(find.byKey(const Key('intro ok')));
+            await wait(100);
+            continue;
+          }
           if (on('play')) {
             plays++;
             if (plays == 2 && shots++ == 0) await shot(tester, 'online_bs_turn');

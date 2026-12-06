@@ -154,18 +154,32 @@ class _Pool {
   }
 }
 
-/// Background music (CC0, from OpenGameArt; `assets/music`).
+/// Background music (`assets/music`): the first five are free (CC0, from
+/// OpenGameArt); the rest are Duel's own (`tool/music`), sold in the Store.
 enum Track {
-  lounge('Lounge', '8-bit bossa nova'),
-  lofi('Lo-fi', 'Chill beats'),
-  tavern('Tavern', 'Medieval inn'),
-  tiki('Tiki', 'Island exotica'),
-  arcade('Arcade', 'Chiptune');
+  lounge('Lounge', '8-bit bossa nova', 0xFFE9B949),
+  lofi('Lo-fi', 'Chill beats', 0xFF9C89B8),
+  tavern('Tavern', 'Medieval inn', 0xFFB5654B),
+  tiki('Tiki', 'Island exotica', 0xFF3BA99C),
+  arcade('Arcade', 'Chiptune', 0xFFEF5D8F),
+  lateDeal('Late Deal', 'Dusty piano beats', 0xFFE8A33D),
+  smokeRings('Smoke Rings', 'Slow tenor sax', 0xFF9B5DE5),
+  nylonSunday('Nylon Sunday', 'Bossa nova guitar', 0xFF2A9D8F),
+  ghostLight('Ghost Light', 'Dreamy keys, music box', 0xFF7FB7E6),
+  rainCheck('Rain Check', 'Piano in the rain', 0xFF6C8EA4),
+  smallBlind('Small Blind', 'Bouncy chillhop', 0xFFEF6F6C),
+  riverboat('Riverboat', 'Acoustic waltz', 0xFFC08552),
+  deepEnd('Deep End', 'Underwater chill', 0xFF3D7EA6),
+  coolHand('Cool Hand', 'Vibes and brushes', 0xFF4F772D),
+  goldenHour('Golden Hour', 'Kalimba at sunset', 0xFFF4A259);
 
-  const Track(this.label, this.blurb);
+  const Track(this.label, this.blurb, this.color);
 
   final String label;
   final String blurb;
+
+  /// Its record's label colour (the Store and Settings).
+  final int color;
 }
 
 /// One track on a loop under everything, at its own volume. Quiet while
@@ -177,6 +191,7 @@ abstract final class Music {
   static var _firstPlay = true;
 
   static Track? _track;
+  static Track? _preview;
   static double _volume = 0.5;
   static var _away = false;
 
@@ -189,6 +204,14 @@ abstract final class Music {
     if (track == _track && volume == _volume) return;
     _track = track;
     _volume = volume;
+    unawaited(_sync());
+  }
+
+  /// A track to listen to for now (the Store's try-before-you-buy), over
+  /// the chosen one, even with music off; null goes back to the chosen one.
+  static void preview(Track? track) {
+    if (track == _preview) return;
+    _preview = track;
     unawaited(_sync());
   }
 
@@ -216,7 +239,10 @@ abstract final class Music {
     }
   }
 
-  static Track? get _want => _away || _volume <= 0 ? null : _track;
+  static Track? get _want => _away ? null : _preview ?? (_volume <= 0 ? null : _track);
+
+  /// A preview plays at least at half volume.
+  static double get _level => _preview != null ? max(_volume, 0.5) : _volume;
 
   static Future<void> _sync() async {
     if (!Sound._started) return;
@@ -224,7 +250,7 @@ abstract final class Music {
       final p = _player ??= AudioPlayer();
       final want = _want;
       // Music sits under the effects.
-      final volume = _volume * 0.6;
+      final volume = _level * 0.6;
       if (want == null) {
         if (_playing != null && !_paused) {
           _paused = true;
@@ -266,7 +292,7 @@ abstract final class Music {
             if (_playing != want || _paused) return;
             // Eased, so it doesn't jump in at the start.
             final k = i / 20;
-            await p.setVolume(_volume * 0.6 * k * k);
+            await p.setVolume(_level * 0.6 * k * k);
           }
         }
         return;

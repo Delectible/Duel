@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/sound/sound.dart';
+import '../../core/theme/record.dart';
 import '../../core/store/cosmetics.dart';
 import '../../core/store/shop.dart';
 import '../../core/theme/sheet.dart';
@@ -17,6 +18,7 @@ enum StoreTab {
   face('Face', Icons.face_rounded),
   backs('Card backs', Icons.style_rounded),
   felts('Felts', Icons.table_restaurant_rounded),
+  music('Music', Icons.music_note_rounded),
   sets('Sets', Icons.collections_bookmark_rounded);
 
   const StoreTab(this.label, this.icon);
@@ -25,8 +27,8 @@ enum StoreTab {
   final IconData icon;
 }
 
-/// Spend your pips: face parts, card backs and table felts (try anything
-/// on before you buy), sets that pay a prize and a badge when finished,
+/// Spend your pips: face parts, card backs, table felts and music (try
+/// anything on before you buy: a track plays while it's picked), sets that pay a prize and a badge when finished,
 /// and three small daily challenges that pay pips. Your face is still put
 /// together in the profile; this is where the fancy parts come from.
 class StoreScreen extends StatefulWidget {
@@ -46,8 +48,21 @@ class _StoreScreenState extends State<StoreScreen> {
   late var _part = widget.item?.part ?? FacePart.hat;
   late ShopItem? _picked = widget.item;
 
+  @override
+  void initState() {
+    super.initState();
+    Music.preview(widget.item?.track);
+  }
+
+  @override
+  void dispose() {
+    Music.preview(null);
+    super.dispose();
+  }
+
   void _pick(ShopItem item) {
     Sound.play(Sfx.tap);
+    Music.preview(item.track);
     setState(() => _picked = item);
   }
 
@@ -131,6 +146,7 @@ class _StoreScreenState extends State<StoreScreen> {
           picked: _picked,
           onPick: _pick,
         ),
+        StoreTab.music => _MusicShelf(account: account, picked: _picked, onPick: _pick),
         StoreTab.sets => _Sets(account: account, onPick: _pick),
       },
       const SizedBox(height: 16),
@@ -290,7 +306,9 @@ class _Preview extends StatelessWidget {
         children: [
           SizedBox(
             height: art,
-            child: Stack(
+            child: i?.track != null
+                ? _RecordScene(track: i!.track!, felt: felt, art: art)
+                : Stack(
               alignment: Alignment.center,
               children: [
                 // A table in the felt, a card in the back, your face.
@@ -377,7 +395,11 @@ class _BuyButton extends StatelessWidget {
         color: on ? Toon.card : Toon.blue,
         onPressed: on ? null : () => account.wear(item),
         child: Text(
-          item.kind == ItemKind.face ? (on ? 'Wearing' : 'Wear') : (on ? 'In use' : 'Use'),
+          switch (item.kind) {
+            ItemKind.face => on ? 'Wearing' : 'Wear',
+            ItemKind.music => on ? 'Playing' : 'Play',
+            _ => on ? 'In use' : 'Use',
+          },
           style: Toon.text(18, weight: FontWeight.w700),
         ),
       );
@@ -516,6 +538,7 @@ class _Tile extends StatelessWidget {
                   ItemKind.face => _faceArt(art * 0.86),
                   ItemKind.back => _BackSwatch(back: item.back!, width: art * 0.55),
                   ItemKind.felt => _FeltSwatch(felt: item.felt!, radius: 12),
+                  ItemKind.music => Record(color: Color(item.track!.color), size: art * 0.78),
                 },
               ),
             ),
@@ -722,6 +745,7 @@ class _SetPiece extends StatelessWidget {
                     ),
                     ItemKind.back => _BackSwatch(back: item.back!, width: box.maxHeight / 1.45),
                     ItemKind.felt => _FeltSwatch(felt: item.felt!, radius: 8),
+                    ItemKind.music => Record(color: Color(item.track!.color), size: box.maxHeight * 0.9),
                   },
                 ),
               ),
@@ -885,3 +909,116 @@ Future<void> showSetBadge(BuildContext context, Collection set, Account account)
     ),
   ),
 );
+
+/// Tracks for sale, one a row: tap one to hear it.
+class _MusicShelf extends StatelessWidget {
+  const _MusicShelf({required this.account, required this.picked, required this.onPick});
+
+  final Account account;
+  final ShopItem? picked;
+  final ValueChanged<ShopItem> onPick;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Written for Duel. Tap one to listen.',
+        style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+      ),
+      const SizedBox(height: 8),
+      for (final i in Shop.forSale(ItemKind.music))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: GestureDetector(
+            key: Key('item ${i.id}'),
+            onTap: () => onPick(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+              decoration: Toon.box(i == picked ? Toon.yellow : Toon.card, radius: 14, shadow: i == picked ? 0 : 3),
+              child: Row(
+                children: [
+                  Record(color: Color(i.track!.color), size: 44),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          i.name,
+                          style: Toon.text(16, color: i == picked ? Toon.inkLight : null),
+                        ),
+                        Text(
+                          i.track!.blurb,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Toon.text(12, weight: FontWeight.w500, color: i == picked ? Toon.inkLight : Toon.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (account.owns(i))
+                    Icon(
+                      account.wearing(i) ? Icons.volume_up_rounded : Icons.check_circle_rounded,
+                      size: 20,
+                      color: i == picked ? Toon.inkLight : Toon.green,
+                    )
+                  else
+                    Text(
+                      account.money(i.price),
+                      style: Toon.text(14, weight: FontWeight.w700, color: i == picked ? Toon.inkLight : null),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// The try-on for a track: its record turning on your felt.
+class _RecordScene extends StatefulWidget {
+  const _RecordScene({required this.track, required this.felt, required this.art});
+
+  final Track track;
+  final TableFelt felt;
+  final double art;
+
+  @override
+  State<_RecordScene> createState() => _RecordSceneState();
+}
+
+class _RecordSceneState extends State<_RecordScene> with SingleTickerProviderStateMixin {
+  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    alignment: Alignment.center,
+    children: [
+      _FeltSwatch(felt: widget.felt, radius: 22),
+      Center(
+        child: RepaintBoundary(
+          child: RotationTransition(
+            turns: _spin,
+            child: Record(color: Color(widget.track.color), size: widget.art * 0.86),
+          ),
+        ),
+      ),
+      Positioned(
+        right: 14,
+        bottom: 10,
+        child: Icon(Icons.music_note_rounded, color: Colors.white.withValues(alpha: 0.8), size: widget.art * 0.2),
+      ),
+    ],
+  );
+}

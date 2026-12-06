@@ -51,6 +51,7 @@ class BsController extends ChangeNotifier {
     this.you = const Persona.you(),
     Random? rng,
     this.link,
+    this.wantsIntro,
   }) : _rng = rng ?? Random() {
     final l = link;
     if (l != null) {
@@ -73,6 +74,19 @@ class BsController extends ChangeNotifier {
   final Persona you;
   final OnlineLink? link;
   final Random _rng;
+
+  /// Whether the first-time explainer [id] should still be shown
+  /// (`ghost`: meet the Ghost; `feed`: a Ghost turn). Null: never.
+  final bool Function(String id)? wantsIntro;
+
+  /// The explainer on screen, if any. Bot games wait for [closeIntro];
+  /// online the table goes on underneath.
+  String? intro;
+
+  /// For the `feed` explainer: the rank that went to the Ghost and whose turn it is.
+  int introRank = 0, introSeat = 0;
+  VoidCallback? _resume;
+  final Set<String> _intros = {};
 
   late List<Persona> personas;
   late BsGame game;
@@ -184,8 +198,37 @@ class BsController extends ChangeNotifier {
     _after(1700, _openingBooks);
   }
 
+  /// Shows the explainer [id] the first time it matters. True when a bot
+  /// game should wait for it ([then] runs once it's closed).
+  bool _intro(String id, VoidCallback then) {
+    if (intro != null || _intros.contains(id) || !(wantsIntro?.call(id) ?? false)) return false;
+    _intros.add(id);
+    intro = id;
+    introRank = game.rank;
+    introSeat = game.turn;
+    if (online) {
+      _notify();
+      return false;
+    }
+    _resume = then;
+    _timer?.cancel();
+    _notify();
+    return true;
+  }
+
+  /// The explainer's been read: the table carries on.
+  void closeIntro() {
+    if (intro == null) return;
+    intro = null;
+    final r = _resume;
+    _resume = null;
+    _notify();
+    if (r != null) _after(250, r);
+  }
+
   /// Fours dealt to someone go to the Ghost before anyone plays.
   void _openingBooks() {
+    if (_intro('ghost', _openingBooks)) return;
     final books = game.events.whereType<BsBooked>().toList();
     _seen = game.events.length;
     stage = BsStage.playing;
@@ -206,6 +249,8 @@ class BsController extends ChangeNotifier {
     if (online) return;
     _timer?.cancel();
     _answerTimer?.cancel();
+    intro = null;
+    _resume = null;
     _start();
     _notify();
   }
@@ -280,6 +325,7 @@ class BsController extends ChangeNotifier {
     }
     _seen = game.events.length;
     stage = BsStage.playing;
+    _intro('ghost', _step);
     _after(400, _step);
   }
 
@@ -311,6 +357,7 @@ class BsController extends ChangeNotifier {
     final l = link;
     if (l != null) return _stepOnline(l);
     if (game.phase == BsPhase.answer) return _answers();
+    if (feeding && _intro('feed', _step)) return;
     final p = game.turn;
     if (p == 0) return _yourTurn();
     final bot = _bots[p]!;
@@ -331,6 +378,7 @@ class BsController extends ChangeNotifier {
     // One chain at a time: whatever was waiting to wake us is this call.
     l.waiting = null;
     _waitingForMine = false;
+    if (feeding && game.phase == BsPhase.play) _intro('feed', _step);
     final m = l.next();
     if (m == null) {
       l.waiting = _step;

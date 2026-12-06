@@ -1,6 +1,7 @@
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/avatars/faces.dart';
 import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/core/sound/sound.dart';
 import 'package:duel/core/store/cosmetics.dart';
 import 'package:duel/core/store/daily.dart';
 import 'package:duel/core/store/shop.dart';
@@ -37,6 +38,20 @@ void main() {
     expect(a.avatar.hat, Hat.bow);
     expect(a.buy(cowboy), isNull);
     expect(a.buy(Shop.byId['hat.bow']!), isNull, reason: 'already yours');
+  });
+
+  test('music: the first five are free, Duel\'s own cost 1,500 and play once bought', () {
+    final a = Account(store: MemoryStore())..setBalance(2000);
+    expect(a.owns(ShopItem.ofTrack(Track.tiki)), isTrue);
+    final deal = Shop.byId['music.lateDeal']!;
+    expect(deal.price, 1500);
+    expect(a.owns(deal), isFalse);
+    expect(a.buy(deal), isEmpty);
+    expect(a.balance, 500);
+    expect(a.music, Track.lateDeal);
+    expect(a.wearing(deal), isTrue);
+    expect(a.buy(Shop.byId['music.deepEnd']!), isNull, reason: 'no credit');
+    expect(Shop.forSale(ItemKind.music), hasLength(Shop.trackPrices.length));
   });
 
   test('card backs and felts change what the tables draw', () {
@@ -156,7 +171,24 @@ void main() {
       await shot(tester, 'store_felts_$phone');
       await tap('store sets');
       await shot(tester, 'store_sets_$phone');
+
+      // Music: a picked track plays (its record turns, so no settling).
+      a.setBalance(2000);
+      await tap('store music');
+      await tester.ensureVisible(find.byKey(const Key('item music.ghostLight')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('item music.ghostLight')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(a.music, isNot(Track.ghostLight));
+      await tester.ensureVisible(find.byKey(const Key('buy')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await shot(tester, 'store_music_$phone');
+      await tester.tap(find.byKey(const Key('buy')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(a.music, Track.ghostLight);
+      expect(a.balance, 500);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     });
   }
 }

@@ -199,5 +199,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(a.music, isNull);
     expect(find.byKey(const Key('music volume')), findsNothing);
+
+    // A track you don't own opens the Store on it.
+    await tester.ensureVisible(find.byKey(const Key('music smokeRings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('music smokeRings')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(StoreScreen), findsOneWidget);
+    expect(a.music, isNull);
+    expect(find.text('Smoke Rings'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
   });
 }

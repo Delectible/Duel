@@ -314,6 +314,17 @@ class Account extends ChangeNotifier {
     _save();
   }
 
+  /// One-time explainers already shown (`bs.ghost`, `bs.feed`, …).
+  final Set<String> _tips = {};
+
+  /// Whether the explainer [id] has been shown on this phone.
+  bool sawTip(String id) => _tips.contains(id);
+
+  /// The explainer [id] has been shown: never again.
+  void tipShown(String id) {
+    if (_tips.add(id)) _save();
+  }
+
   /// Bosses beaten on the ladder so far (the next one is unlocked).
   int _bosses = 0;
   int get bossesBeaten => _bosses;
@@ -439,6 +450,8 @@ class Account extends ChangeNotifier {
         cardBack = item.back!;
       case ItemKind.felt:
         felt = item.felt!;
+      case ItemKind.music:
+        music = item.track;
     }
   }
 
@@ -447,6 +460,7 @@ class Account extends ChangeNotifier {
     ItemKind.face => _avatar.partValue(item.part!) == item.value,
     ItemKind.back => _back == item.back,
     ItemKind.felt => _felt == item.felt,
+    ItemKind.music => _music == item.track,
   };
 
   // --- Daily challenges --------------------------------------------------------
@@ -811,6 +825,7 @@ class Account extends ChangeNotifier {
         if (b is Map<String, dynamic>) _boards.add(b);
       }
       _bosses = j['bosses'] as int? ?? 0;
+      _tips.addAll(((j['tips'] as List?) ?? const []).whereType<String>());
       final tourneys = j['tourneys'] as Map<String, dynamic>? ?? {};
       tourneys.forEach((k, v) {
         if (v is List && v.length == 4 && v.every((x) => x is int)) {
@@ -872,6 +887,7 @@ class Account extends ChangeNotifier {
       if (_boards.isNotEmpty) 'boards': _boards,
       if (_tools.isNotEmpty) 'tools': _tools,
       if (_bosses > 0) 'bosses': _bosses,
+      if (_tips.isNotEmpty) 'tips': [..._tips],
       if (_tourneys.isNotEmpty)
         'tourneys': {
           for (final e in _tourneys.entries)

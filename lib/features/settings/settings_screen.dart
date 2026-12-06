@@ -8,6 +8,9 @@ import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../home/home_screen.dart';
 import '../../core/sound/sound.dart';
+import '../../core/store/shop.dart';
+import '../../core/theme/record.dart';
+import '../store/store_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -123,16 +126,27 @@ class SettingsScreen extends StatelessWidget {
               Widget pick(Track? t) {
                 final on = account.music == t;
                 final fill = on ? Toon.yellow : Toon.card;
+                final item = t == null ? null : ShopItem.ofTrack(t);
+                final locked = item != null && !account.owns(item);
                 return SizedBox(
                   width: w,
                   child: ToonButton(
                     key: Key('music ${t?.name ?? 'off'}'),
                     color: fill,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    onPressed: () => account.music = t,
+                    onPressed: locked
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => StoreScreen(tab: StoreTab.music, item: item),
+                            ),
+                          )
+                        : () => account.music = t,
                     child: Row(
                       children: [
-                        Icon(t == null ? Icons.music_off_rounded : Icons.music_note_rounded, size: 20),
+                        if (t == null)
+                          const Icon(Icons.music_off_rounded, size: 20)
+                        else
+                          Record(color: Color(t.color), size: 22),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Column(
@@ -140,7 +154,7 @@ class SettingsScreen extends StatelessWidget {
                             children: [
                               Text(t?.label ?? 'Off', style: Toon.text(15, color: Toon.on(fill))),
                               Text(
-                                t?.blurb ?? 'No music',
+                                locked ? account.money(item.price) : t?.blurb ?? 'No music',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Toon.text(11, weight: FontWeight.w600, color: Toon.on(fill)),
@@ -148,6 +162,7 @@ class SettingsScreen extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (locked) Icon(Icons.lock_rounded, size: 16, color: Toon.muted),
                       ],
                     ),
                   ),
