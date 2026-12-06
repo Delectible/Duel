@@ -534,9 +534,9 @@ def golden_hour():
 # Jazzy, and no brushes: our own ride, cross-stick and dusty kits.
 
 
-def brush_kit(name='brushes', level=-11):
+def brush_kit(name='brushes', level=-11, dark=5200, **opts):
     return Part(name, 'drums', level=level, rev=0.16, room=0.3, jitter=0.007, vjitter=6,
-                fx=[HighpassFilter(120), LowpassFilter(5200), Compressor(-20, 2, 10, 160)])
+                fx=[HighpassFilter(120), LowpassFilter(dark), Compressor(-20, 2, 10, 160)], opts=opts)
 
 
 def brushes(part, sec, style='swing', meter=4, v=1.0, rng=None):
@@ -1094,18 +1094,50 @@ ROUND2 = [smoke_rings, cool_hand, night_owl, velvet_room, blue_felt, second_hand
 ALL = KEPT + ROUND2
 
 
-def brush_demo():
-    """Just the brushes (swing, then a ballad), to judge them on their own."""
+def _brush_test(name, title, blurb, sweeps, taps=True, sticks=False):
+    """Eight bars of a slow swing with bass and piano, to judge one way of
+    playing the kit in a mix."""
     s = Song()
-    a = s.sec('C6 | C6 | C6 | C6 | C6 | C6 | C6 | C6')
-    b = s.sec('C6 | C6 | C6 | C6')
-    kit = brush_kit(level=-2)
-    feet = soft_kit('feet', level=-8, kick_hz=50, kick_decay=0.28)
-    brushes(kit, a)
-    brushes(kit, b, 'ballad')
-    groove(feet, a.start, 12, {KICK: 'g.......g.......'})
-    return Track('brush_demo', 'Brushes alone', 'The brushes on their own', Clock(100, 0.64, 0.5), s.t,
-                 [kit, feet], hall=2.0, seed=7)
+    a = s.sec('Dm9 | G13 | Cmaj9 | A7b9 | Dm9 | G13 | Cmaj9 | Cmaj9')
+    piano = Part('piano', SALAMANDER, level=-3, width=0.7, pan=-0.1, rev=0.25, fx=[LowpassFilter(8000)])
+    bass = Part('bass', GM_BASS, level=-3, rev=0.06, fx=[LowpassFilter(2400), LowShelfFilter(120, 2)])
+    comp(piano, a, {4: [(0, 1.4, 0.9), (2.5, 1.2, 0.8)], 2: [(0, 1.4, 0.9)]}, lo=50, hi=68, center=58, v=58, roll=0.012)
+    bassline(bass, a, 'walk', lo=28, v=88)
+    parts = [piano, bass]
+    if sticks:
+        ride = ride_kit(level=-12)
+        kit = soft_kit(level=-9, dark=5500, kick_hz=52, kick_decay=0.25)
+        groove(ride, a.start, 8, {SRIDE: 'g.....o.g.....o.g.....o.g.....o.'})
+        groove(kit, a.start, 8, {KICK: 'g.......g.......', HAT: '....o.......o...', STICK: '............g...'})
+        parts += [ride, kit]
+    else:
+        kit = brush_kit(level=-8, dark=3400 if sweeps else 5200, **sweeps)
+        bars = 8
+        for bar in range(bars):
+            b = a.start + bar * 4
+            if sweeps:
+                for k in range(4):
+                    kit.add(b + k, 0.9, BSWEEP, 64 if k % 2 == 0 else 72)
+            if taps:
+                for off, vel in ((1, 62), (1.5, 40), (3, 62), (3.5, 40)):
+                    kit.add(b + off, 0.25, BTAP, vel)
+            for k in (1, 3):
+                kit.add(b + k, 0.2, FHAT, 40)
+        parts.append(kit)
+    return Track(name, title, blurb, Clock(92, 0.64, 0.5), s.t, parts, hall=2.0, seed=7)
 
 
-ALL.append(brush_demo)
+def brush_a():
+    return _brush_test('brush_a', 'A: taps only', 'Brush taps and foot hat, no sweeps', {})
+
+
+def brush_b():
+    return _brush_test('brush_b', 'B: soft sweeps', 'Quiet, dark sweeps that breathe, plus taps',
+                       {'skin_only': True, 'pulse': True, 'sweep_gain': 0.45})
+
+
+def brush_c():
+    return _brush_test('brush_c', 'C: no brushes', 'Ride cymbal and cross-stick instead', {}, sticks=True)
+
+
+ALL += [brush_a, brush_b, brush_c]

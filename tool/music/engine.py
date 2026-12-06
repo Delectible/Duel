@@ -595,9 +595,15 @@ def _brush_sweep(L, v, rng, opts):
     skin = _wav(f'snare_stir/stir_dl{layer}_skin_rr{rr}.wav')
     n = int((L + 0.12) * SR)
     o = int(rng.integers(0, len(wires) - n))
-    x = wires[o:o + n] * 0.7 + skin[o:o + n] * 0.6
+    x = skin[o:o + n] * 1.2 if opts.get('skin_only') else wires[o:o + n] * 0.7 + skin[o:o + n] * 0.6
     t = np.arange(n) / SR
-    rise = np.clip(t / (0.35 * L), 0, 1) ** 1.5
+    if opts.get('pulse'):
+        # each stroke leans in on the beat and fades out before the next,
+        # so the sweeps breathe instead of scraping on and on
+        u = np.clip(t / (L + 0.12), 0, 1)
+        rise = u ** 0.35 * (1 - u) ** 1.6 / (0.18 ** 0.35 * 0.82 ** 1.6)
+    else:
+        rise = np.clip(t / (0.35 * L), 0, 1) ** 1.5
     fall = np.clip((L + 0.12 - t) / 0.18, 0, 1)
     gain = {1: 9.0, 2: 5.5, 3: 4.0, 4: 6.0}[layer]
     return x * rise * fall * gain * (v / 72) * opts.get('sweep_gain', 1.0)
