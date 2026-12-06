@@ -92,6 +92,13 @@ void main() {
             await tester.pump(const Duration(milliseconds: 50));
           }
           await shot(tester, 'sweep_${name}_${look}_$phone');
+          // A first-time card (BS's Ghost) waits for its OK in bot games.
+          if (find.byKey(const Key('intro ok')).evaluate().isNotEmpty) {
+            await tester.tap(find.byKey(const Key('intro ok')));
+            for (var i = 0; i < 10; i++) {
+              await tester.pump(const Duration(milliseconds: 50));
+            }
+          }
           await tester.tap(find.byKey(const Key('guide')));
           for (var i = 0; i < 20; i++) {
             await tester.pump(const Duration(milliseconds: 50));
