@@ -536,6 +536,15 @@ def drum_hit(kind, v, rng, opts):
         t = np.arange(n) / SR
         env = np.sin(np.pi * t / L) ** 1.6
         y = _bp(_noise(n, rng), 1300, 5200) * env * vel * 0.18
+    elif kind in ('ride', 'bell'):
+        y = _ride(kind, rng, opts) * vel ** (1.3 if kind == 'ride' else 1.0)
+    elif kind == 'stick':
+        # cross-stick: a woody knock, rounder than the rim shot
+        n = int(0.15 * SR)
+        t = np.arange(n) / SR
+        y = (np.sin(2 * np.pi * 520 * t) * np.exp(-t / 0.018) + 0.7 * np.sin(2 * np.pi * 1180 * t) * np.exp(-t / 0.012))
+        y += _bp(_noise(n, rng), 1200, 4500) * np.exp(-t / 0.006) * 0.35
+        y = _bp(y, 250, 6000) * vel * 0.8
     elif kind == 'tom':
         n = int(0.5 * SR)
         t = np.arange(n) / SR
@@ -553,6 +562,44 @@ def drum_hit(kind, v, rng, opts):
     return y
 
 
+_RIDES = {}
+
+
+def _ride(kind, rng, opts):
+    """A ride cymbal: a stick tick on top of many inharmonic partials, high
+    ones dying first, so it rings dark. A few takes are made once and picked
+    at random (each slightly different), as a drummer never hits it the same."""
+    key = (kind, opts.get('ride_dark', 1.0))
+    if key not in _RIDES:
+        r = np.random.default_rng(zlib.crc32(repr(key).encode()))
+        L = 2.6 if kind == 'ride' else 1.6
+        n = int(L * SR)
+        t = np.arange(n) / SR
+        takes = []
+        for _ in range(4):
+            y = np.zeros(n)
+            # the wash: partials spread log-wise, a bump around 3.5-5 kHz
+            fs = np.exp(r.uniform(np.log(420), np.log(11000), 70))
+            for f in fs:
+                a = np.exp(-((np.log(f / 4200)) ** 2) / 1.1) * r.uniform(0.4, 1.0)
+                tau = 1.9 * (1000 / f) ** 0.55 * key[1]
+                ph = r.random() * 6.28
+                # a slow beat between near partials gives the shimmer
+                y += a * np.sin(2 * np.pi * f * t + ph + 0.6 * np.sin(2 * np.pi * r.uniform(0.5, 3) * t)) * np.exp(-t / tau)
+            y /= np.max(np.abs(y)) + 1e-9
+            if kind == 'bell':
+                ping = sum(np.sin(2 * np.pi * f * t) * np.exp(-t / 0.5) for f in (2350, 3480, 5120))
+                y = 0.5 * y + 0.5 * ping / 3
+            # the stick: a short click and the ping of the bow
+            tick = _bp(_noise(n, r), 2500, 9000) * np.exp(-t / 0.0025)
+            ping = np.sin(2 * np.pi * 3100 * t) * np.exp(-t / 0.09) * 0.25
+            y = 0.55 * y * (1 - np.exp(-t / 0.002)) + 0.45 * tick + ping
+            y = _bp(y, 300, 10000) * 0.18
+            takes.append(y)
+        _RIDES[key] = takes
+    return _RIDES[key][int(rng.integers(0, 4))]
+
+
 DRUM_KEYS = {
     36: 'kick',
     38: 'snare',
@@ -564,8 +611,12 @@ DRUM_KEYS = {
     45: 'tom',
     63: 'conga',
     41: 'swirl',
+    51: 'ride',
+    53: 'bell',
+    35: 'stick',
 }
 KICK, SNARE, RIM, SNAP, HAT, OHAT, SHAKER, TOM, CONGA, SWIRL = 36, 38, 37, 39, 42, 46, 70, 45, 63, 41
+SRIDE, SBELL, STICK = 51, 53, 35  # our own ride, its bell, a cross-stick
 # GM brush kit
 BRUSH_TAP, BRUSH_SLAP, BRUSH_SWIRL, RIDE, RIDE_BELL, PEDAL_HAT, JAZZ_KICK, SIDESTICK = 38, 39, 40, 51, 53, 44, 36, 37
 
