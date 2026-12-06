@@ -64,6 +64,10 @@ abstract class OnlineGame {
   /// (Bank!: to bank between rolls). Null: they move straight away.
   Duration? get botWait => null;
 
+  /// How long the player to move has now, when it isn't the referee's
+  /// usual (BS: a few seconds to call). Never more than the usual.
+  Duration? turnTime(Doc state) => null;
+
   /// Whose turn it is, or null when the game is over.
   int? turn(Doc state);
 
@@ -178,4 +182,5 @@ const onlineGames = <String, OnlineGame>{
   'bank': BankOnline(),
   'liars': LiarsOnline(),
   'sunk': SunkOnline(),
+  'bs': BsOnline(),
 };

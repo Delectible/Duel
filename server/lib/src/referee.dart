@@ -840,7 +840,9 @@ class Referee {
       final t = game.turn(state);
       final waits =
           wait != null && t != null && (bots[t] != null || standIns['$t'] != null || gone.contains(t));
-      match['deadline'] = _now + ((waits ? wait : turnTime) + game.show(before, state)).inMilliseconds;
+      final own = game.turnTime(state);
+      final time = own != null && own < turnTime ? own : turnTime;
+      match['deadline'] = _now + ((waits ? wait : time) + game.show(before, state)).inMilliseconds;
       match['turnAt'] = _now;
     }
     _put(tx, 'secrets/$id', {'state': state});

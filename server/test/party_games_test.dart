@@ -1,5 +1,9 @@
 import 'dart:math';
 
+import 'package:duel_engine/bs/bs.dart';
+import 'package:duel_engine/bs/bs_bot.dart';
+import 'package:duel_engine/bs/bs_phone.dart';
+import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/sunk/sunk.dart';
 import 'package:duel_engine/sunk/sunk_bot.dart';
@@ -189,5 +193,71 @@ void main() {
     );
     expect(phone.scores, server.scores);
     expect(phone.isOver, isTrue);
+  });
+
+  test('bs: hands stay secret; answers in any order; a phone replays the same table', () async {
+    final (ref, id) = await party(bots: [bot]);
+    var m = await ref.startMatch(luca, id, 'bs');
+    final mid = m['id']! as String;
+    var pub = m['state']! as Map;
+    expect(pub.containsKey('seed'), isFalse);
+    final seats = (m['seats']! as List).cast<String>();
+    final lucaSeat = seats.indexOf('luca');
+    final rng = Random(5);
+    var calls = 0;
+    for (var i = 0; i < 3000 && m['status'] == 'live'; i++) {
+      final secret = (await ref.store.get('secrets/$mid'))!['state']! as Map<String, Object?>;
+      final g = BsOnline.replay(secret);
+      // Nobody can see cards in the log.
+      for (final e in ((m['state']! as Map)['moves']! as List).cast<Map<Object?, Object?>>()) {
+        expect(e.containsKey('cards'), isFalse);
+      }
+      if (g.phase == BsPhase.play) {
+        final p = g.turn;
+        final cards = BsBot(me: p, difficulty: Difficulty.normal, rng: rng).play(g);
+        m = await ref.move(who(m, p), mid, m['version']! as int, {
+          'kind': 'play',
+          'cards': [for (final c in cards) '$c'],
+        });
+      } else {
+        // People answer on any version, in any order.
+        final p = g.waitingOn.last;
+        final yes = BsBot(me: p, difficulty: Difficulty.normal, style: BsStyle.sheriff, rng: rng).call(g);
+        if (yes) calls++;
+        final more = g.waitingOn.length > 1;
+        m = await ref.move(who(m, p), mid, 0, {'kind': yes ? 'call' : 'pass'});
+        if (more) {
+          // Once is enough.
+          await expectLater(ref.move(who(m, p), mid, 0, {'kind': 'pass'}), throwsA(isA<RefereeError>()));
+        }
+      }
+    }
+    expect(m['status'], 'over');
+    expect(calls, greaterThan(0));
+    pub = m['state']! as Map;
+    expect(pub['stats'], isNotNull);
+    // Luca's phone, from the public log and Luca's own cards.
+    final mine = (await ref.store.get('matches/$mid/hands/luca'))!;
+    List<PlayingCard> cards(Object? l) => [for (final c in l! as List) PlayingCard.parse('$c')];
+    final played = [for (final l in mine['played']! as List) cards(l)];
+    final got = [for (final l in mine['got']! as List) cards(l)];
+    final phone = BsPhone.start(
+      players: pub['n']! as int,
+      first: pub['first']! as int,
+      me: lucaSeat,
+      dealt: cards(mine['dealt']),
+      ghost: pub['ghost']! as int,
+      opening: [for (final o in pub['opening']! as List) ((o as List)[0] as int, o[1] as int)],
+    );
+    for (final e in (pub['moves']! as List).cast<Map<Object?, Object?>>()) {
+      final entry = e.cast<String, Object?>();
+      expect(phone.ready(entry, played: played, got: got), isTrue);
+      phone.apply(entry, played: played, got: got);
+    }
+    final server = BsOnline.replay((await ref.store.get('secrets/$mid'))!['state']! as Map<String, Object?>);
+    expect(phone.game.isOver, isTrue);
+    expect(phone.game.winner, server.winner);
+    expect([for (final h in phone.game.hands) h.length], [for (final h in server.hands) h.length]);
+    expect(phone.game.hands[lucaSeat].toSet(), server.hands[lucaSeat].toSet());
   });
 }

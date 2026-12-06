@@ -2,6 +2,9 @@ import 'dart:math';
 
 import 'package:duel_engine/bank/bank.dart';
 import 'package:duel_engine/bank/bank_bot.dart';
+import 'package:duel_engine/bs/bs.dart';
+import 'package:duel_engine/bs/bs_bot.dart';
+import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 import 'package:duel_engine/goofspiel/gops_bot.dart';
@@ -599,6 +602,271 @@ class SunkOnline extends OnlineGame {
     var ms = 0;
     for (final m in b.skip(a.length)) {
       ms += 1100 + (m['tempo'] as int? ?? 0) * 15;
+    }
+    return Duration(milliseconds: min(60000, ms));
+  }
+}
+
+/// BS: the deck is shuffled from the secret seed and every hand stays on
+/// its own phone (`hands`: what you were dealt, played and picked up). The
+/// full log is `{p, kind: play, cards, tempo}` and `{p, kind: call | pass}`
+/// (answers to the last play, any seat, any order, hidden until all are
+/// in); the public log is `{p, kind: play, n}`, `{p, kind: feed}` (a Ghost
+/// turn) and, once the answers are in, `{p, kind: resolve, callers, shown,
+/// books}`. Bots answer first; the clock runs on the first person still to.
+class BsOnline extends OnlineGame {
+  const BsOnline();
+
+  @override
+  String get id => 'bs';
+  @override
+  int get minPlayers => 2;
+  @override
+  int get maxPlayers => 6;
+
+  static List<Map<Object?, Object?>> _moves(Doc state) =>
+      (state['moves']! as List).cast<Map<Object?, Object?>>();
+
+  static BsGame replay(Doc state) {
+    final g = BsGame.deal(
+      state['n']! as int,
+      BsGame.shuffled(Random(state['seed']! as int)),
+      first: state['first']! as int,
+    );
+    for (final m in _moves(state)) {
+      _apply(g, m);
+    }
+    return g;
+  }
+
+  static void _apply(BsGame g, Map<Object?, Object?> m) {
+    final p = m['p']! as int;
+    switch (m['kind']) {
+      case 'play':
+        g.play(p, [for (final c in m['cards']! as List) PlayingCard.parse('$c')]);
+      case 'call':
+        g.answer(p, call: true);
+      case 'pass':
+        g.answer(p, call: false);
+    }
+  }
+
+  @override
+  Doc start(
+    int players,
+    Random rng, {
+    required int first,
+    required Set<int> humans,
+    Doc options = const {},
+  }) => {
+    'seed': rng.nextInt(1 << 31),
+    'n': players,
+    'first': first,
+    'humans': (humans.toList()..sort()),
+    'order': [for (var i = 0; i < players; i++) i],
+    'moves': <Doc>[],
+  };
+
+  @override
+  int? turn(Doc state) {
+    final g = replay(state);
+    if (g.isOver) return null;
+    if (g.phase == BsPhase.play) return g.turn;
+    final humans = (state['humans']! as List).cast<int>();
+    final waiting = g.waitingOn;
+    return waiting.where((p) => !humans.contains(p)).firstOrNull ?? waiting.first;
+  }
+
+  bool _answer(Doc move) => move['kind'] == 'call' || move['kind'] == 'pass';
+
+  @override
+  bool unversioned(Doc move) => _answer(move);
+
+  @override
+  bool aside(Doc move) => _answer(move);
+
+  /// Answers get a short clock.
+  @override
+  Duration? turnTime(Doc state) => replay(state).phase == BsPhase.answer ? const Duration(seconds: 15) : null;
+
+  @override
+  Doc play(Doc state, int seat, Doc move) {
+    final g = replay(state);
+    if (g.isOver) throw const MoveError('The game is over');
+    final kind = move['kind'];
+    final clean = <String, Object?>{'p': seat, 'kind': kind};
+    try {
+      switch (kind) {
+        case 'play':
+          if (!g.canPlay(seat)) throw const MoveError('Not your turn');
+          final cards = [for (final c in move['cards']! as List) PlayingCard.parse('$c')];
+          clean['cards'] = [for (final c in cards) '$c'];
+        case 'call':
+        case 'pass':
+          if (!g.canAnswer(seat)) throw const MoveError('Nothing to answer');
+        default:
+          throw const MoveError('Play, call or pass');
+      }
+      if (move['tempo'] is int) clean['tempo'] = move['tempo'];
+      _apply(g, clean);
+    } on StateError catch (e) {
+      throw MoveError(e.message);
+    } on MoveError {
+      rethrow;
+    } on Object {
+      throw const MoveError('Not a move');
+    }
+    return {
+      ...state,
+      'moves': [..._moves(state), clean],
+    };
+  }
+
+  @override
+  Result? result(Doc state) {
+    final g = replay(state);
+    return g.isOver ? Result(winner: g.winner) : null;
+  }
+
+  @override
+  Doc botMove(Doc state, int seat, Doc bot, Random rng) {
+    final g = replay(state);
+    final b = BsBot(
+      me: seat,
+      difficulty: _level(bot['difficulty']),
+      style: BsStyle.values[((state['seed']! as int) + seat) % 3],
+      rng: rng,
+    );
+    if (g.phase == BsPhase.play) {
+      final cards = b.play(g);
+      return {
+        'kind': 'play',
+        'cards': [for (final c in cards) '$c'],
+        'tempo': (b.tempo * 100).round(),
+      };
+    }
+    final yes = b.call(g);
+    return {'kind': yes ? 'call' : 'pass', 'tempo': (b.tempo * 100).round()};
+  }
+
+  /// Out of time: an easy bot's play, or letting it go.
+  @override
+  Doc autoMove(Doc state, int seat, Random rng) {
+    final g = replay(state);
+    if (g.phase == BsPhase.answer) return const {'kind': 'pass'};
+    return botMove(state, seat, const {'difficulty': 'easy'}, rng)..remove('tempo');
+  }
+
+  @override
+  Doc? leave(Doc state, int seat) => state;
+
+  /// What the table saw: how many cards each play was, Ghost turns, and
+  /// each call's outcome with the cards it turned up; no hands, no seed.
+  /// Once it's over, everyone's lies come out too.
+  @override
+  Doc public(Doc state) {
+    final g = replay(state);
+    final moves = _moves(state);
+    final log = <Map<String, Object?>>[];
+    final opening = <List<int>>[];
+    var i = 0;
+    Map<String, Object?>? lastResolve;
+    for (final e in g.events) {
+      switch (e) {
+        case BsPlayed(:final play):
+          while (i < moves.length && moves[i]['kind'] != 'play') {
+            i++;
+          }
+          final tempo = i < moves.length ? moves[i]['tempo'] : null;
+          i++;
+          log.add({'p': play.player, 'kind': 'play', 'n': play.count, 'tempo': ?tempo});
+        case BsFed(:final player):
+          while (i < moves.length && moves[i]['kind'] != 'play') {
+            i++;
+          }
+          final tempo = i < moves.length ? moves[i]['tempo'] : null;
+          i++;
+          log.add({'p': player, 'kind': 'feed', 'tempo': ?tempo});
+        case BsResolved(:final play, :final callers):
+          lastResolve = {
+            'p': play.player,
+            'kind': 'resolve',
+            'callers': callers,
+            if (callers.isNotEmpty) 'shown': [for (final c in play.cards) '$c'],
+            'books': <int>[],
+          };
+          log.add(lastResolve);
+        case BsBooked(:final player, :final rank):
+          if (lastResolve == null) {
+            opening.add([player, rank]);
+          } else {
+            (lastResolve['books']! as List<int>).add(rank);
+          }
+        case BsWon():
+      }
+    }
+    return {
+      'n': g.players,
+      'first': state['first'],
+      'order': state['order'],
+      'humans': state['humans'],
+      'deal': bsHandSize(g.players),
+      'ghost': g.ghost,
+      'opening': opening,
+      'moves': log,
+      'answered': [...g.answers.keys]..sort(),
+      if (g.isOver)
+        'stats': {
+          'liesTold': g.liesTold,
+          'liesCaught': g.liesCaught,
+          'goodCalls': g.goodCalls,
+          'badCalls': g.badCalls,
+          'biggestPickup': g.biggestPickup,
+        },
+    };
+  }
+
+  /// Your cards: what you were dealt, each play you made and each pile you
+  /// picked up, so a phone replaying the table keeps your hand exactly.
+  @override
+  Doc? private(Doc state, int seat) {
+    final deck = BsGame.shuffled(Random(state['seed']! as int));
+    final size = bsHandSize(state['n']! as int);
+    final g = replay(state);
+    return {
+      'dealt': [for (final c in deck.sublist(seat * size, (seat + 1) * size)) '$c'],
+      'played': [
+        for (final e in g.events)
+          if (e is BsPlayed && e.play.player == seat)
+            [for (final c in e.play.cards) '$c']
+          else if (e is BsFed && e.player == seat)
+            ['${e.card}'],
+      ],
+      'got': [
+        for (final e in g.events)
+          if (e is BsResolved && e.taker == seat)
+            [
+              for (final pl in e.taken)
+                for (final c in pl.cards) '$c',
+            ],
+      ],
+      'answer': g.answers[seat],
+    };
+  }
+
+  @override
+  Duration show(Doc before, Doc after) {
+    final a = (public(before)['moves']! as List).length;
+    final log = (public(after)['moves']! as List).cast<Map<String, Object?>>();
+    final humans = (after['humans']! as List).cast<int>();
+    var ms = 0;
+    for (final m in log.skip(a)) {
+      final bot = !humans.contains(m['p']);
+      ms += switch (m['kind']) {
+        'play' => bot ? 1500 + (m['tempo'] as int? ?? 40) * 20 : 900,
+        'feed' => 1400,
+        _ => (m['callers'] as List).isEmpty ? 500 : 4800,
+      };
     }
     return Duration(milliseconds: min(60000, ms));
   }
