@@ -321,7 +321,11 @@ weights cut from the variable font.
   `cardBack`, `felt`, `daily*`, `claimDaily`; owned ids are local only;
   an old save owns whatever it wore. Profile: locked parts show a price
   and open `StoreScreen(item:)`; Surprise me uses owned parts only. Prices
-  are a first guess Luca may change.
+  are a first guess Luca may change. Music tab (`ItemKind.music`,
+  `Shop.trackPrices`, `ShopItem.ofTrack`; wearing one = `Account.music`):
+  each `Track` is a `Record` (`core/theme/record.dart`, label in
+  `Track.color`) spinning on the felt, played via `Music.preview` while
+  picked; Settings' music list sends locked tracks to the Store.
 - `lib/core/sound/sound.dart`: `Sound.play(Sfx.x)` / `later` / `deal(n,
   gapMs)` (match the game's deal animation; each recording has a `_Pool`
   of players loaded once, stopped and replayed: low-latency players never
@@ -335,8 +339,11 @@ weights cut from the variable font.
   `volume` in Settings. `ToonButton` ticks by itself; games call it from
   their controllers (wins / losses: small = a hand, medium = a big pot,
   big = the game). `Music` in the same file: one `Track` on a loop
-  (`assets/music/music_<name>.mp3`, CC0, `CREDITS.txt`), `Account.music`
+  (`assets/music/music_<name>.mp3`, `CREDITS.txt`), `Account.music`
   (null = off) / `musicVolume`, paused in the background (main.dart).
+  The Store's tracks are our own, written note by note in
+  `tool/music/tracks.py` and played by `engine.py` (fluidsynth + sampled
+  instruments + numpy synths, seamless loop, -20 LUFS); see its README.
 - `lib/core/app_info.dart`: version, `latest` (Play's What's new),
   `revisions` (About).
 - `lib/core/session/`: `PlaySetup` (the connection bar: Bots / Friend,
@@ -611,8 +618,12 @@ weights cut from the variable font.
   (plays show only their count, calls the cards; answers `unversioned` /
   `aside`, 15 s via `turnTime`); `ui/bs_controller.dart` (bots here or the
   link; answer window `answerTime`, auto Let it go; reveal: stamp, cards
-  turn, verdict, pile flies; `awards`), `ui/bs_screen.dart` (`bsGuide`;
-  pile, rank badge, next turns (side panel on its side), `_Ghost`).
+  turn, verdict, pile flies; `awards`; first-time cards `intro` 'ghost'
+  after the deal / 'feed' on the first Ghost turn, asked via `wantsIntro`:
+  bot games wait for `closeIntro`, online carries on), `ui/bs_screen.dart`
+  (`bsGuide`; pile, rank badge, next turns (side panel on its side),
+  `_Ghost`, `_GhostIntro`; seen once per account: `Account.sawTip` /
+  `tipShown('bs.ghost')`, for any one-time tip).
 - `lib/core/help/home_guide.dart`: "Play at home" (preview button):
   `HomeGuide` (what you need, setup, gameplay, winning) per game in
   `lib/games/<game>/at_home.dart`, `GameInfo.atHome`. Written for someone

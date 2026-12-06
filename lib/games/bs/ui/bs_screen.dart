@@ -255,44 +255,65 @@ class _GhostIntro extends StatelessWidget {
                 'what everyone else holds.',
             'Collect all four of a rank and they go to the Ghost too, out of the game.',
           ];
+    final picture = feed ? _FeedPicture(rank: c.introRank) : _DealPicture(players: n);
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(feed ? 'A Ghost turn' : 'Meet the Ghost', style: Toon.text(24, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        for (final l in lines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              l,
+              textAlign: TextAlign.center,
+              style: Toon.text(15, weight: FontWeight.w500),
+            ),
+          ),
+        const SizedBox(height: 8),
+        ToonButton(
+          key: const Key('intro ok'),
+          onPressed: onDone,
+          child: Text('Got it', style: Toon.text(17, weight: FontWeight.w700)),
+        ),
+      ],
+    );
     return ColoredBox(
       color: Colors.black.withValues(alpha: 0.45),
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Pop(
-              child: ToonBox(
-                color: Toon.paper,
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    feed ? _FeedPicture(rank: c.introRank) : _DealPicture(players: n),
-                    const SizedBox(height: 12),
-                    Text(
-                      feed ? 'A Ghost turn' : 'Meet the Ghost',
-                      style: Toon.text(24, weight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final l in lines)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(l, textAlign: TextAlign.center, style: Toon.text(15, weight: FontWeight.w500)),
-                      ),
-                    const SizedBox(height: 8),
-                    ToonButton(
-                      key: const Key('intro ok'),
-                      onPressed: onDone,
-                      child: Text('Got it', style: Toon.text(17, weight: FontWeight.w700)),
-                    ),
-                  ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // On a short screen (a phone on its side) the picture sits beside the words.
+          final side = box.maxHeight < 520 && box.maxWidth > 560;
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: side ? 640 : 380),
+                child: Pop(
+                  child: ToonBox(
+                    color: Toon.paper,
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                    child: side
+                        ? Row(
+                            children: [
+                              SizedBox(
+                                width: 250,
+                                child: FittedBox(fit: BoxFit.scaleDown, child: picture),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(child: words),
+                            ],
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [picture, const SizedBox(height: 12), words],
+                          ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -329,7 +350,10 @@ class _DealPicture extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text('$count', style: Toon.text(20, weight: FontWeight.w700)),
-        Text(label, style: Toon.text(12, weight: FontWeight.w500, color: Toon.muted)),
+        Text(
+          label,
+          style: Toon.text(12, weight: FontWeight.w500, color: Toon.muted),
+        ),
       ],
     );
     return Row(
