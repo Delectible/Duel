@@ -546,9 +546,11 @@ def drum_hit(kind, v, rng, opts):
         y += _bp(_noise(n, rng), 1200, 4500) * np.exp(-t / 0.006) * 0.35
         y = _bp(y, 250, 6000) * vel * 0.8
     elif kind == 'bsweep':
-        y = _brush_sweep(opts.get('_dur', 0.8), rng, opts)
+        y = _brush_sweep(opts.get('_dur', 0.8), v, rng, opts)
     elif kind in ('btap', 'bslap'):
-        y = _brush_tap(kind == 'bslap', rng, opts)
+        y = _brush_tap(kind == 'bslap', v, rng, opts)
+    elif kind == 'fhat':
+        y = _foot_hat(v, rng)
     elif kind == 'tom':
         n = int(0.5 * SR)
         t = np.arange(n) / SR
@@ -566,52 +568,55 @@ def drum_hit(kind, v, rng, opts):
     return y
 
 
-def _bristles(n, rng, rate):
-    """Brush texture: a dense rain of tiny clicks (each wire on the head), not smooth hiss."""
-    k = rng.poisson(rate * n / SR)
-    x = np.zeros(n)
-    idx = rng.integers(0, n, k)
-    np.add.at(x, idx, rng.normal(0, 1, k) * rng.random(k) ** 2)
-    return x
+# Brushes are real recordings: Karoryfer's Swirly Drums (CC0), see README.
+BRUSHES = os.environ.get('DUEL_BRUSHES', os.path.expanduser('~/.cache/duel-music/swirly-drums'))
+_WAVS = {}
 
 
-def _snare_wires(x, dark=1.0):
-    """What the snare does to anything that touches it: a low drum-head body
-    and the wires' buzz, darker than a plain noise band."""
-    body = _bp(x, 160, 420) * 0.5
-    buzz = _bp(x, 1300, 4600 * dark)
-    return body + buzz
+def _wav(rel):
+    """One Swirly Drums sample as floats at SR (they're 44.1 kHz mono)."""
+    if rel not in _WAVS:
+        import wave
+        path = os.path.join(BRUSHES, 'Samples', rel)
+        if not os.path.exists(path):
+            raise FileNotFoundError(f'{path}: brush samples missing, see tool/music/README.md')
+        with wave.open(path) as w:
+            _WAVS[rel] = np.frombuffer(w.readframes(w.getnframes()), np.int16) / 32768.0
+    return _WAVS[rel]
 
 
-def _brush_sweep(L, rng, opts):
-    """One stroke of the brush across the head: speeds up and slows down,
-    a touch brighter while it moves fastest."""
-    L = max(0.15, L)
-    n = int((L + 0.25) * SR)
+def _brush_sweep(L, v, rng, opts):
+    """One stroke of the brush round the head: a slice of a recorded stir
+    (both mics of the same take), swelling in and lifting off."""
+    L = max(0.2, L)
+    layer = opts.get('stir', 1 if v < 66 else 2)
+    rr = int(rng.integers(1, 5))
+    wires = _wav(f'snare_stir/stir_dl{layer}_rr{rr}.wav')
+    skin = _wav(f'snare_stir/stir_dl{layer}_skin_rr{rr}.wav')
+    n = int((L + 0.12) * SR)
+    o = int(rng.integers(0, len(wires) - n))
+    x = wires[o:o + n] * 0.7 + skin[o:o + n] * 0.6
     t = np.arange(n) / SR
-    u = np.clip(t / L, 0, 1)
-    speed = np.sin(np.pi * u) ** 1.2 * (t < L)
-    grain = _bristles(n, rng, 9000) + 0.35 * _noise(n, rng)
-    lo = _snare_wires(grain, 0.75)
-    hi = _bp(grain, 3000, 6500)
-    y = lo * speed + 0.15 * hi * speed ** 2
-    # the wires keep fizzing a moment after the brush lifts
-    tail = np.exp(-np.maximum(0, t - L) / 0.08)
-    y *= np.where(t < L, 1, tail)
-    return y * 0.16 * opts.get('sweep_gain', 1.0)
+    rise = np.clip(t / (0.35 * L), 0, 1) ** 1.5
+    fall = np.clip((L + 0.12 - t) / 0.18, 0, 1)
+    gain = {1: 9.0, 2: 5.5, 3: 4.0, 4: 6.0}[layer]
+    return x * rise * fall * gain * (v / 72) * opts.get('sweep_gain', 1.0)
 
 
-def _brush_tap(slap, rng, opts):
-    """A brush tap (or a harder slap): soft attack of many wires landing, a
-    thud of the head, then the snare rattling."""
-    n = int(0.35 * SR)
-    t = np.arange(n) / SR
-    att = np.minimum(1, t / 0.004)
-    grain = _bristles(n, rng, 30000) + 0.5 * _noise(n, rng)
-    hit = _snare_wires(grain, 0.85) * att * np.exp(-t / (0.06 if slap else 0.035))
-    rattle = _bp(_noise(n, rng), 2200, 6000) * np.exp(-t / (0.14 if slap else 0.09)) * 0.35
-    thud = np.sin(2 * np.pi * 190 * t) * np.exp(-t / 0.05) * att * 0.25
-    return (hit + rattle + thud) * (0.55 if slap else 0.4)
+def _brush_tap(slap, v, rng, opts):
+    """A recorded brush hit, top and bottom mics; the velocity picks the layer."""
+    vl = int(np.clip(round(1 + (v / 127) ** 1.1 * 11 + (2 if slap else 0)), 1, 12))
+    rr = int(rng.integers(1, 5))
+    top = _wav(f'snare_main/snare_hit_vl{vl}_rr{rr}_top.wav')
+    btm = _wav(f'snare_main/snare_hit_vl{vl}_rr{rr}_btm.wav')
+    m = min(len(top), len(btm))
+    return (top[:m] + 0.6 * btm[:m]) * 2.2 * opts.get('tap_gain', 1.0)
+
+
+def _foot_hat(v, rng):
+    """The hi-hat closed with the foot, recorded with the brushes."""
+    vl = int(np.clip(round(1 + (v / 127) * 8), 1, 9))
+    return _wav(f'hat_foot/hh_foot_vl{vl}_rr{int(rng.integers(1, 5))}.wav') * 1.6
 
 
 _RIDES = {}
@@ -669,10 +674,11 @@ DRUM_KEYS = {
     43: 'bsweep',
     44: 'btap',
     47: 'bslap',
+    48: 'fhat',
 }
 KICK, SNARE, RIM, SNAP, HAT, OHAT, SHAKER, TOM, CONGA, SWIRL = 36, 38, 37, 39, 42, 46, 70, 45, 63, 41
 SRIDE, SBELL, STICK = 51, 53, 35  # our own ride, its bell, a cross-stick
-BSWEEP, BTAP, BSLAP = 43, 44, 47  # our own brushes: a stroke (as long as the note), a tap, a slap
+BSWEEP, BTAP, BSLAP, FHAT = 43, 44, 47, 48  # recorded brushes: a stroke (as long as the note), a tap, a slap; foot hat
 # GM brush kit
 BRUSH_TAP, BRUSH_SLAP, BRUSH_SWIRL, RIDE, RIDE_BELL, PEDAL_HAT, JAZZ_KICK, SIDESTICK = 38, 39, 40, 51, 53, 44, 36, 37
 

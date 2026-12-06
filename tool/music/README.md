@@ -27,8 +27,18 @@ Then copy `music_<name>.mp3` to `assets/music/` as `music_<trackName>.mp3`
   - Upright Piano KW (SF2, CC0): https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
   - Spanish Classical Guitar (SF2, CC0): https://freepats.zenvoid.org/Guitar/acoustic-guitar.html
   - Tenor Saxophone (SF2, CC0): https://freepats.zenvoid.org/Reed/saxophone.html
-- FluidR3 GM (MIT) for vibraphone, kalimba, music box, upright bass and the
-  brush kit.
+- FluidR3 GM (MIT) for vibraphone, kalimba, music box and upright bass.
+- Brushes: Karoryfer's Swirly Drums (CC0), recorded brush sweeps, hits and
+  foot hat. Only four sample folders are needed (about 80 MB), so fetch just
+  those into `~/.cache/duel-music/swirly-drums` (or `$DUEL_BRUSHES`):
+
+      git clone --filter=blob:none --no-checkout \
+        https://github.com/sfzinstruments/karoryfer.swirly-drums \
+        ~/.cache/duel-music/swirly-drums
+      cd ~/.cache/duel-music/swirly-drums
+      git sparse-checkout set --no-cone 'Samples/snare_main/*' \
+        'Samples/snare_stir/*' 'Samples/hat_foot/*' 'Samples/ride/*'
+      git checkout HEAD
 
 Every note, chord and groove is our own. The instruments ask nothing of the
 music made with them beyond the Salamander credit.

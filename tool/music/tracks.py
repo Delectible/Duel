@@ -16,6 +16,7 @@ from engine import (
     GM_KALIMBA,
     GM_MUSICBOX,
     GM_VIBES,
+    FHAT,
     HAT,
     KICK,
     NYLON,
@@ -560,6 +561,9 @@ def brushes(part, sec, style='swing', meter=4, v=1.0, rng=None):
             part.add(b + 2, 1.95, BSWEEP, 72 * v)
             for off, vel in ((0, 60), (1, 74), (1.5, 48), (2, 60), (3, 74), (3.5, 48)):
                 part.add(b + off, 0.25, BTAP, vel * v)
+        # the foot hat on the backbeat (2 and 4, or 2 and 3 in a waltz)
+        for k in ((1, 2) if meter == 3 else (1, 3)):
+            part.add(b + k, 0.2, FHAT, 40 * v)
         if bar % 8 == 7:
             part.add(b + meter - 0.5, 0.25, BSLAP, 70 * v)
 
@@ -609,7 +613,7 @@ def smoke_rings():
     bassline(bass, b2, 'walk', lo=28)
     for sec in (a1, b1, a2, b2):
         brushes(kit, sec, 'ballad')
-        groove(feet, sec.start, 8, {KICK: 'o.......g.......', HAT: '....g.......g...'})
+        groove(feet, sec.start, 8, {KICK: 'o.......g.......'})
     brushes(kit, intro, 'ballad', v=0.7)
     mel(sax, a1, ' r:.5 C4:.5 F4:.5 G4:.5 A4:2   G4:1 F4:.5 D4:.5 Ab4:1.5 r:.5 '
                  ' G4:.5 A4:.5 C5:1 B4:.5 A4:.5 E4:1   F#4:1.5 Eb4:.5 D4:2 '
@@ -662,7 +666,7 @@ def cool_hand():
     for sec in (a1, b1, a2, b2, a3):
         brushes(brush, sec)
         groove(ride, sec.start, 8, {SRIDE: 'g.......g.......'})
-        groove(kit, sec.start, 8, {HAT: '....o.......o...', KICK: 'g.......g.......', STICK: '................ ..........g.....'})
+        groove(kit, sec.start, 8, {KICK: 'g.......g.......', STICK: '................ ..........g.....'})
     brushes(brush, intro, v=0.7)
     AM = (' r:.5 G4:.5 Bb4:.5 D5:.5 Eb5:1.5 D5:.5   C5:1 A4:1 D5:1.5 r:.5   r:.5 F4:.5 A4:.5 C5:.5 D5:2 '
           ' Bb4:1 G4:1 A4:1.5 r:.5   r:.5 C5:.5 Eb5:.5 G5:.5 F5:1 Eb5:1   F#4:1 A4:1 C5:1 Eb5:1 '
@@ -809,7 +813,7 @@ def blue_felt():
     for sec in (a1, b1, a2, b2):
         brushes(brush, sec, 'waltz', meter=3)
         groove(ride, sec.start, 16, {SRIDE: 'g...........'}, meter=3)
-        groove(kit, sec.start, 16, {HAT: '....o.......', KICK: 'g...........', STICK: '............ ........g...'}, meter=3)
+        groove(kit, sec.start, 16, {KICK: 'g...........', STICK: '............ ........g...'}, meter=3)
     brushes(brush, intro, 'waltz', meter=3, v=0.7)
     AM = (' A4:1 D5:1 E5:1   F5:2 E5:1   D5:1 Bb4:1 A4:1   G4:3 '
           ' G4:1 Bb4:1 D5:1   C#5:2 Bb4:1   A4:1 E5:1 F5:1   D5:3 '
@@ -1010,7 +1014,7 @@ def soft_shuffle():
     for sec in (a1, b1, a2, b2):
         bassline(bass, sec, 'two', lo=28, v=88)
         brushes(brush, sec)
-        groove(kit, sec.start, 8, {KICK: 'o.......g....... o.........g.....', HAT: '....g.......g...'})
+        groove(kit, sec.start, 8, {KICK: 'o.......g....... o.........g.....'})
     AM = (' r:.5 B4:.5 D5:.5 F#5:.5 G5:1.5 F#5:.5   E5:1 B4:.5 G4:.5 F#4:2   r:.5 E4:.5 G4:.5 B4:.5 C5:1 E5:1 '
           ' D#5:1.5 C5:.5 A4:1 F#4:1   G4:.5 B4:.5 D5:.5 E5:.5 F#5:2   G5:1.5 F#5:.5 E5:1 B4:1 '
           ' A4:1 C5:1 E5:1.5 D5:.5   D#5:1 C5:1 A4:.5 F4:.5 G4:1')
@@ -1099,7 +1103,7 @@ def brush_demo():
     feet = soft_kit('feet', level=-8, kick_hz=50, kick_decay=0.28)
     brushes(kit, a)
     brushes(kit, b, 'ballad')
-    groove(feet, a.start, 12, {KICK: 'g.......g.......', HAT: '....o.......o...'})
+    groove(feet, a.start, 12, {KICK: 'g.......g.......'})
     return Track('brush_demo', 'Brushes alone', 'The brushes on their own', Clock(100, 0.64, 0.5), s.t,
                  [kit, feet], hall=2.0, seed=7)
 
