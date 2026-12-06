@@ -907,7 +907,7 @@ Bots first; online with a party comes later (each needs the referee).
   bluffing work. The first Ghost turn gets its own card (four of the rank
   going to the Ghost, what to do). Bot games wait for Got it; online the
   game carries on underneath. Guide texts made plainer. On its side the
-  picture sits beside the words. → 1.5.1 · 2026-12-06 · COMMIT
+  picture sits beside the words. → 1.5.1 · 2026-12-06 · ac9cb7d
 - [x] **59.2 Sixteen new tracks**, written for Duel (`tool/music/`: sampled
   piano, sax, guitar through fluidsynth plus our own synths, mixed and
   looped seamlessly), over two rounds of Luca's picks: Late Deal, Nylon
@@ -916,15 +916,15 @@ Bots first; online with a party comes later (each needs the referee).
   City Lights, Soft Shuffle, Penthouse. Brushes tried three ways (General
   MIDI, our own, recorded) and dropped: the jazz tracks play a soft
   recorded ride (Karoryfer's Swirly Drums, CC0), cross-stick and foot hat.
-  → 1.5.1 · 2026-12-06 · COMMIT
+  → 1.5.1 · 2026-12-06 · ac9cb7d
 - [x] **59.3 Music in the Store**, 1,500 each: a Music tab, each track a
   record with its own label colour on the felt; Listen plays a 30 s
   preview (the record turns, a ring counts down; picking another track
   while listening plays that one); buy, then Play makes it the music.
-  → 1.5.1 · 2026-12-06 · COMMIT
+  → 1.5.1 · 2026-12-06 · ac9cb7d
 - [x] **59.4 Settings: music as a menu**: one button showing what's on
   opens the list of tracks; locked ones show their price and open the
-  Store on them. → 1.5.1 · 2026-12-06 · COMMIT
+  Store on them. → 1.5.1 · 2026-12-06 · ac9cb7d
 - [x] **59.5 Seamless loops**: every track loops with no gap, stutter or
   fade. The five CC0 tracks are cut to loops where the music repeats
   (`tool/music/loop_old.py`: matched by sound, lined up on the beat, a
@@ -932,7 +932,7 @@ Bots first; online with a party comes later (each needs the referee).
   encoded with a run-up and run-out of their own loop, the edit list
   trims to the sample, a whole number of frames long); music plays
   through just_audio (ExoPlayer on Android loops gaplessly), effects stay
-  on audioplayers. → 1.5.1 · 2026-12-06 · COMMIT
+  on audioplayers. → 1.5.1 · 2026-12-06 · ac9cb7d
 
 ### 58. BS (requested 2026-12-06)
 
