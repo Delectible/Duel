@@ -9,6 +9,7 @@ build and release pipeline as Luca's other app, Darkroom
 decisions and phased roadmap). **The user story is in `docs/VISION.md`**: one-on-one card / table games
 with a friend (or a bot), connect once into a party and move between games
 together, GamePigeon-easy. Let it guide design and development choices.
+**Lessons from past sessions: `docs/LESSONS.md`** (read it too).
 
 ## The person and how we work
 
