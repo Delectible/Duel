@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.5.1';
+  static const version = '1.5.2';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -23,10 +23,7 @@ class AppInfo {
 
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
-  static const latest =
-      'Sixteen new music tracks written for Duel, in the Store: tap Listen to hear one before you buy. '
-      'Pick your music from a menu in Settings. Every track now loops with no gap. '
-      'BS explains the Ghost the first time you meet it.';
+  static const latest = 'The music menu in Settings now opens with a little unroll.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[

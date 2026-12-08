@@ -262,7 +262,13 @@ class _MusicPicker extends StatelessWidget {
           ),
         ),
         menuChildren: [
-          for (final t in [null, ...Track.values]) _item(context, t, box.maxWidth),
+          _Unroll(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final t in [null, ...Track.values]) _item(context, t, box.maxWidth)],
+            ),
+          ),
         ],
         builder: (context, menu, _) => ToonButton(
           key: const Key('music menu'),
@@ -336,4 +342,42 @@ class _MusicPicker extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens a drop-down the way the app's popup menus do (Tabletop's ⋮ menus):
+/// it fades in and unrolls down from the top, the box growing with it.
+class _Unroll extends StatefulWidget {
+  const _Unroll({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Unroll> createState() => _UnrollState();
+}
+
+class _UnrollState extends State<_Unroll> with SingleTickerProviderStateMixin {
+  // Material's popup menu: 300 ms, fading in over the first third.
+  late final _open = AnimationController(vsync: this, duration: const Duration(milliseconds: 300))..forward();
+  late final _fade = CurvedAnimation(parent: _open, curve: const Interval(0, 1 / 3));
+  late final _height = CurvedAnimation(parent: _open, curve: Curves.easeOutCubic);
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    _height.dispose();
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _fade,
+    child: AnimatedBuilder(
+      animation: _height,
+      builder: (context, child) => ClipRect(
+        child: Align(alignment: Alignment.topCenter, heightFactor: _height.value, child: child),
+      ),
+      child: widget.child,
+    ),
+  );
 }

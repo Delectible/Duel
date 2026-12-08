@@ -899,6 +899,12 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 60. Touches (requested 2026-12-08)
+
+- [~] **60.1 Music menu opens with a motion**: Settings' music list fades
+  in and unrolls down from the button, like the app's other drop-downs
+  (Tabletop's ⋮ menus: 300 ms, fading in over the first third).
+
 ### 59. The Ghost explained, more music, seamless loops (requested 2026-12-06)
 
 - [x] **59.1 Meet the Ghost**: the first BS game (per account) stops after
