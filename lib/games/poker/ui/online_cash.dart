@@ -8,14 +8,15 @@ class OnlineCashController extends PokerController {
   OnlineCashController._({
     required this.service,
     required this.stake,
-    required this.mySeat,
+    required int mySeat,
     required Doc doc,
     required super.you,
     required super.seats,
     required CashGame super.table,
     super.pace,
     DateTime Function()? clock,
-  }) : _doc = doc, // ignore: prefer_initializing_formals
+  }) : _mySeat = mySeat,
+       _doc = doc, // ignore: prefer_initializing_formals
        _clock = clock ?? DateTime.now,
        super._cash(
          difficulty: stake.difficulty,
@@ -93,7 +94,10 @@ class OnlineCashController extends PokerController {
 
   final CashService service;
   final CashStake stake;
-  final int mySeat;
+  /// Your seat on the server; the table is turned round so it's at the
+  /// bottom. Changes only if you sit back down somewhere else ([rebuy]).
+  int get mySeat => _mySeat;
+  int _mySeat;
   final DateTime Function() _clock;
   Doc _doc;
   Doc? _mine;
@@ -540,8 +544,11 @@ class OnlineCashController extends PokerController {
   /// Broke: more chips (still seated), or sit back down.
   Future<String?> rebuy(int pips) async {
     try {
-      final d = seated ? await service.topUp(stake, pips) : await service.sit(stake, pips);
+      // Cashed out already (broke): back to the same seat if it's open.
+      final d = seated ? await service.topUp(stake, pips) : await service.sit(stake, pips, seat: mySeat);
       _onDoc(d);
+      final at = state.seats.indexWhere((s) => s?.id == service.uid);
+      if (at >= 0 && at != mySeat && phase == TablePhase.finished) _moveTo(at);
       if (phase == TablePhase.finished) {
         _seatFrom(state, null);
         phase = TablePhase.dealing;
@@ -553,6 +560,19 @@ class OnlineCashController extends PokerController {
     } on Object {
       return "Couldn't reach the table. Try again.";
     }
+  }
+
+  /// Sat back down in seat [at] (yours was taken): turn the table round to
+  /// it and start afresh from the server's next hand.
+  void _moveTo(int at) {
+    _mySeat = at;
+    for (var l = 0; l < cashSeats; l++) {
+      reads.players[l] = PlayerReads();
+    }
+    _cursor = 0;
+    _played = null;
+    _dealtNo = _handNo;
+    _finishedNo = _handNo;
   }
 
   @override

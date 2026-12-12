@@ -904,6 +904,15 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **60.1 Music menu opens with a motion**: Settings' music list fades
   in and unrolls down from the button, like the app's other drop-downs
   (Tabletop's ⋮ menus: 300 ms, fading in over the first third).
+- [~] **60.2 Fix: buying back in online put you in a second seat**: broke at
+  an online cash table, the server cashes you out at the next deal; buying
+  back in then sat you down again, often in another seat, while the phone
+  kept treating your old seat as you (stuck, nothing to press). Now you
+  ask for your old seat back, and if it's gone the table turns round to
+  the new one.
+- [ ] **60.3 Online cash: a 15 s wait before the next deal** (reported
+  2026-12-12): the phone's 15 s fallback asked for the deal, not the
+  usual 2 s after the hand. Cause not found yet.
 
 ### 59. The Ghost explained, more music, seamless loops (requested 2026-12-06)
 
