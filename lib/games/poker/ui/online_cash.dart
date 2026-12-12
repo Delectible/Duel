@@ -15,7 +15,7 @@ class OnlineCashController extends PokerController {
     required CashGame super.table,
     super.pace,
     DateTime Function()? clock,
-  }) : _mySeat = mySeat,
+  }) : _mySeat = mySeat, // ignore: prefer_initializing_formals
        _doc = doc, // ignore: prefer_initializing_formals
        _clock = clock ?? DateTime.now,
        super._cash(
@@ -94,6 +94,7 @@ class OnlineCashController extends PokerController {
 
   final CashService service;
   final CashStake stake;
+
   /// Your seat on the server; the table is turned round so it's at the
   /// bottom. Changes only if you sit back down somewhere else ([rebuy]).
   int get mySeat => _mySeat;
@@ -206,6 +207,15 @@ class OnlineCashController extends PokerController {
 
   @override
   bool _canDeal() {
+    // Stood up while waiting for the next hand (broke, or cashed out by
+    // the referee): no more hands here; buy back in or leave.
+    if (_youBusted) {
+      if (phase != TablePhase.finished) {
+        phase = TablePhase.finished;
+        _notify();
+      }
+      return false;
+    }
     final no = _handNo;
     if (no == null || no == _dealtNo) return false;
     if (_imIn && _myCards == null) return false;

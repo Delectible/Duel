@@ -232,7 +232,6 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-
 /// The music: a button showing what's on, opening the list of tracks. A
 /// track you don't own shows its price and opens the Store on it.
 class _MusicPicker extends StatelessWidget {
@@ -266,7 +265,9 @@ class _MusicPicker extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [for (final t in [null, ...Track.values]) _item(context, t, box.maxWidth)],
+              children: [
+                for (final t in [null, ...Track.values]) _item(context, t, box.maxWidth),
+              ],
             ),
           ),
         ],
@@ -289,14 +290,22 @@ class _MusicPicker extends StatelessWidget {
   );
 
   Widget _art(Track? t, double size) => t == null
-      ? SizedBox.square(dimension: size, child: Icon(Icons.music_off_rounded, size: size * 0.7))
+      ? SizedBox.square(
+          dimension: size,
+          child: Icon(Icons.music_off_rounded, size: size * 0.7),
+        )
       : Record(color: Color(t.color), size: size);
 
   Widget _words(Track? t, String line, double big, {Color? color}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(t?.label ?? 'Off', maxLines: 1, overflow: TextOverflow.ellipsis, style: Toon.text(big, color: color)),
+      Text(
+        t?.label ?? 'Off',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Toon.text(big, color: color),
+      ),
       Text(
         line,
         maxLines: 1,
@@ -319,7 +328,9 @@ class _MusicPicker extends StatelessWidget {
       ),
       onPressed: locked
           ? () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => StoreScreen(tab: StoreTab.music, item: item)),
+              MaterialPageRoute<void>(
+                builder: (_) => StoreScreen(tab: StoreTab.music, item: item),
+              ),
             )
           : () => account.music = t,
       leadingIcon: _art(t, 28),
@@ -327,7 +338,10 @@ class _MusicPicker extends StatelessWidget {
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(account.money(item.price), style: Toon.text(13, weight: FontWeight.w700, color: Toon.muted)),
+                Text(
+                  account.money(item.price),
+                  style: Toon.text(13, weight: FontWeight.w700, color: Toon.muted),
+                ),
                 const SizedBox(width: 4),
                 Icon(Icons.lock_rounded, size: 16, color: Toon.muted),
               ],

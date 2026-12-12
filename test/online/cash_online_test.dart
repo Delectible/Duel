@@ -189,6 +189,113 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets(
+    'online table: broke and cashed out, buying back in takes another seat; the table turns to it',
+    (tester) async {
+      usePhone(tester, phones['small']!);
+      final srv = FakeServer(seed: 5);
+      final account = Account()..name = 'Luca';
+      account.bonus('test', 2900);
+      final party = PartyService(srv.player('luca'), account: account);
+      final service = CashService(party);
+      final sam = CashService(
+        PartyService(
+          srv.player('sam'),
+          account: Account()
+            ..name = 'Sam'
+            ..bonus('test', 2900),
+        ),
+      );
+      Future<void> wait([int ms = 400]) async {
+        for (var i = 0; i < 4; i++) {
+          srv.now = srv.now.add(Duration(milliseconds: ms ~/ 4));
+          unawaited(srv.publish());
+          await tester.pump(Duration(milliseconds: ms ~/ 4));
+        }
+      }
+
+      Future<T> run<T>(Future<T> Function() f) async {
+        late T result;
+        var done = false;
+        unawaited(
+          f().then((v) {
+            result = v;
+            done = true;
+          }),
+        );
+        for (var i = 0; i < 300 && !done; i++) {
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(done, isTrue);
+        return result;
+      }
+
+      Future<Map<String, Object?>> table() async =>
+          (await run<Map<String, Object?>?>(() => srv.store.get('cash/kitchen')))!;
+
+      await wait(1500);
+      final doc = await run(() => service.sit(CashStake.kitchen, 1000));
+      final c = OnlineCashController.forTable(
+        service,
+        doc,
+        you: account.persona,
+        pace: 0.05,
+        clock: () => srv.now,
+      );
+      final first = c.mySeat;
+      c.start();
+      // Luca loses everything: once a hand is over, the table has no chips
+      // left in Luca's seat.
+      var broke = false;
+      for (var i = 0; i < 600 && c.phase != TablePhase.finished; i++) {
+        await wait(200);
+        if (c.yourTurn) c.act(const Move.fold());
+        final t = await table();
+        if (!broke && (t['hand'] as Map?)?['won'] != null) {
+          final seats = [...t['seats']! as List];
+          seats[first] = {...seats[first]! as Map, 'stack': 0};
+          await run(
+            () => srv.store.transaction((tx) async => tx.set('cash/kitchen', {...t, 'seats': seats})),
+          );
+          broke = true;
+        }
+        if (c.waitingForYou) c.nextHand();
+      }
+      expect(c.phase, TablePhase.finished, reason: 'broke');
+      // The next deal cashes Luca out; Sam sits down in Luca's old seat.
+      for (var i = 0; i < 50 && CashTableState.fromJson(await table()).people.isNotEmpty; i++) {
+        srv.now = srv.now.add(const Duration(seconds: 3));
+        await run(() => service.tick(CashStake.kitchen));
+      }
+      await run(() => sam.sit(CashStake.kitchen, 1000, seat: first));
+      expect(await run(() => c.rebuy(1000)), isNull);
+      expect(c.mySeat, isNot(first), reason: 'sat in another seat');
+      expect(c.state.seats[c.mySeat]?.id, 'luca');
+      expect(c.personas[0].name, 'Luca', reason: 'you at the bottom');
+      final samAt = (first - c.mySeat) % cashSeats;
+      expect(c.personas[samAt].name, 'Sam');
+      // Dealt in again: Luca's turns come to this phone.
+      var acted = 0;
+      for (var i = 0; i < 600 && acted < 2; i++) {
+        await wait(200);
+        if (c.yourTurn) {
+          c.act(const Move.fold());
+          acted++;
+        }
+        if (c.waitingForYou) c.nextHand();
+        // Sam's phone answers too.
+        final t = await table();
+        final turn = t['turn'] as int?;
+        if (turn == first) {
+          await run(() => sam.move(CashStake.kitchen, t['version']! as int, {'kind': 'fold'}));
+        }
+      }
+      expect(acted, 2);
+      c.dispose();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('online table at real pace: the next hand comes quickly; no clock under a bot; your 30 s start '
       'when your turn shows', (tester) async {
     usePhone(tester, phones['small']!);

@@ -909,7 +909,8 @@ Bots first; online with a party comes later (each needs the referee).
   back in then sat you down again, often in another seat, while the phone
   kept treating your old seat as you (stuck, nothing to press). Now you
   ask for your old seat back, and if it's gone the table turns round to
-  the new one.
+  the new one. Also: cashed out while your phone waited for the next hand,
+  it sat on the last result forever; now it shows Buy back in.
 - [~] **60.3 Online cash: a 15 s wait before the next deal** (reported
   2026-12-12): the phone's 15 s fallback asked for the deal, not the
   usual 2 s after the hand. Cause not pinned down; hardened: phones now
