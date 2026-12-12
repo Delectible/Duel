@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.Display
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -40,6 +41,18 @@ class MainActivity : FlutterActivity() {
                     "sdk" to Build.VERSION.SDK_INT,
                 ),
             )
+        }
+        // Google Play's pre-launch report (and any Firebase Test Lab run):
+        // a robot taps through the app on test phones. It mustn't sit down
+        // at the shared tables, where real people would wait on it.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "duel/device").setMethodCallHandler { call, result ->
+            if (call.method != "testLab") return@setMethodCallHandler result.notImplemented()
+            val flag = try {
+                Settings.System.getString(contentResolver, "firebase.test.lab")
+            } catch (e: Exception) {
+                null
+            }
+            result.success(flag == "true")
         }
     }
 

@@ -23,7 +23,9 @@ class AppInfo {
 
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
-  static const latest = 'The music menu in Settings now opens with a little unroll.';
+  static const latest =
+      'Online tables no longer wait on players whose app has closed. Buying back in after going broke '
+      'keeps you in your seat. The music menu in Settings opens with a little unroll.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[

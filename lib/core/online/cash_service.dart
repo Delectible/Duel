@@ -33,12 +33,17 @@ class CashService {
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
     'avatar': party.account.avatar.toJson(),
+    'checksIn': true,
   });
 
   Future<Doc> move(CashStake stake, int version, Doc move) =>
       backend.call('/v1/cash/${stake.name}/move', {'version': version, 'move': move});
 
-  Future<Doc> tick(CashStake stake) => backend.call('/v1/cash/${stake.name}/tick');
+  /// Moves the table on if something's due, and says this phone's still
+  /// here (the referee sits out, then stands up, people whose phones go
+  /// quiet). [deal] false: only checking in (still showing the last hand).
+  Future<Doc> tick(CashStake stake, {bool deal = true}) =>
+      backend.call('/v1/cash/${stake.name}/tick', {'here': true, if (!deal) 'deal': false});
 
   Future<Doc> leave(CashStake stake) => backend.call('/v1/cash/${stake.name}/leave');
 

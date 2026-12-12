@@ -423,6 +423,7 @@ class OnlineCashController extends PokerController {
   /// Since when this table has been waiting on the server (null: it isn't).
   DateTime? _stuckSince;
   DateTime _fetchedAt = DateTime.now();
+  DateTime? _relistenedAt;
 
   void _onDoc(Doc d) {
     if (_disposed) return;
@@ -487,12 +488,17 @@ class OnlineCashController extends PokerController {
     _watchdog(now);
     _notify();
     // Asked once per table version; again every few seconds if nothing came
-    // of it (a lost call, or the server not ready yet).
-    if (due && (_asked != v || now.difference(_askedAt).inSeconds >= 5)) {
+    // of it (a lost call, or the server not ready yet). Every few seconds
+    // regardless: it tells the referee this phone's still here, and moves on
+    // anyone else whose phone has gone.
+    final checkIn = now.difference(_askedAt).inSeconds >= 5;
+    if ((due && _asked != v) || checkIn) {
       _asked = v;
       _askedAt = now;
       _fetchedAt = now;
-      unawaited(service.tick(stake).then((d) => _onDoc(d), onError: (Object _) => _troubled()));
+      // Between hands, only once this phone has shown the last one.
+      final deal = due || !_handOver;
+      unawaited(service.tick(stake, deal: deal).then((d) => _onDoc(d), onError: (Object _) => _troubled()));
     }
   }
 
@@ -504,6 +510,15 @@ class OnlineCashController extends PokerController {
       return;
     }
     final since = _stuckSince ??= now;
+    // Dealt in, but your cards haven't come (their stream went quiet):
+    // listen afresh, which reads them again.
+    if (_imIn &&
+        _myCards == null &&
+        now.difference(since).inSeconds >= 3 &&
+        now.difference(_relistenedAt ?? since).inSeconds >= 3) {
+      _relistenedAt = now;
+      _listen();
+    }
     if (now.difference(since).inSeconds < 10 || now.difference(_fetchedAt).inSeconds < 5) return;
     _fetchedAt = now;
     unawaited(service.tick(stake).then((d) => _onDoc(d), onError: (Object _) => _troubled()));

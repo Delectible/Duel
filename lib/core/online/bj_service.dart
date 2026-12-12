@@ -29,6 +29,7 @@ class BjService {
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
     'avatar': party.account.avatar.toJson(),
+    'checksIn': true,
   });
 
   /// Your bet for the coming round (0 = sit this one out).
@@ -39,7 +40,9 @@ class BjService {
   Future<Doc> move(String table, int version, String move) =>
       backend.call('/v1/bj/$table/move', {'version': version, 'move': move});
 
-  Future<Doc> tick(String table) => backend.call('/v1/bj/$table/tick');
+  /// Moves the table on if something's due, and says this phone's still
+  /// here (the referee stands up people whose phones go quiet).
+  Future<Doc> tick(String table) => backend.call('/v1/bj/$table/tick', {'here': true});
 
   Future<Doc> leave(String table) => backend.call('/v1/bj/$table/leave');
 

@@ -144,6 +144,21 @@ void main() {
     },
   );
 
+  test('a phone that goes quiet is stood up at once; one that checks in stays', () async {
+    const table = 'main';
+    await ref.bjSit(luca, table);
+    var t = await ref.bjSit(sam, table);
+    await ref.bjTick(luca, table, here: true);
+    await ref.bjTick(sam, table, here: true);
+    // Sam's app has closed; Luca's checks in every 5 s.
+    for (var i = 0; i < 4; i++) {
+      now = now.add(const Duration(seconds: 5));
+      t = await ref.bjTick(luca, table, here: true);
+    }
+    expect(seatOf(t, 'sam'), isNull, reason: 'stood up: nobody waits on a phone that has gone');
+    expect(seatOf(t, 'luca'), isNotNull);
+  });
+
   test('bets out of range, or more than you have, are turned down', () async {
     await ref.bjSit(luca, 'main');
     expect(() => ref.bjBet(luca, 'main', 20), throwsA(isA<RefereeError>()));

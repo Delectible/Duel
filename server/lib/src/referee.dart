@@ -20,6 +20,7 @@ part 'bj_tables.dart';
 part 'boards.dart';
 part 'decks.dart';
 part 'cash_tables.dart';
+part 'presence.dart';
 
 /// A request the referee turns down: [status] is the HTTP status to send.
 class RefereeError implements Exception {

@@ -910,9 +910,20 @@ Bots first; online with a party comes later (each needs the referee).
   kept treating your old seat as you (stuck, nothing to press). Now you
   ask for your old seat back, and if it's gone the table turns round to
   the new one.
-- [ ] **60.3 Online cash: a 15 s wait before the next deal** (reported
+- [~] **60.3 Online cash: a 15 s wait before the next deal** (reported
   2026-12-12): the phone's 15 s fallback asked for the deal, not the
-  usual 2 s after the hand. Cause not found yet.
+  usual 2 s after the hand. Cause not pinned down; hardened: phones now
+  check in (and fetch the table) every 5 s, and a phone dealt in whose
+  cards haven't come listens afresh after 3 s.
+- [~] **60.4 "Player" at the shared tables**: Google Play's pre-launch
+  report runs each build on test phones with a robot tapping at random; it
+  sat down at cash tables (no name: "Player", default face) and vanished,
+  and the table waited out its 30 s clocks. Now (a) the app stays offline
+  on those robots (Firebase Test Lab flag, Android), and (b) phones at a
+  cash or blackjack table check in every 5 s: one quiet for 15 s has its
+  turn played at once and is sat out (blackjack: stood up), back as soon
+  as it checks in again, stood up after 2 min. Apps too old to check in
+  keep the old clocks.
 
 ### 59. The Ghost explained, more music, seamless loops (requested 2026-12-06)
 

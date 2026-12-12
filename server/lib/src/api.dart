@@ -23,7 +23,7 @@ import 'store.dart';
 /// - POST /v1/cash                                           -> {tables, mine}
 /// - POST /v1/cash/<stake>/sit       {buyIn, seat, name, avatar} -> table
 /// - POST /v1/cash/<stake>/move      {version, move}         -> table
-/// - POST /v1/cash/<stake>/tick                              -> table
+/// - POST /v1/cash/<stake>/tick      {here}                  -> table
 /// - POST /v1/cash/<stake>/leave                             -> table
 /// - POST /v1/cash/<stake>/topup     {pips}                  -> table
 /// - POST /v1/cash/<stake>/sitout    {out}                   -> table
@@ -136,6 +136,7 @@ Handler api(Referee referee, TokenVerifier verifier) {
           stake,
           b['buyIn'] is int ? b['buyIn']! as int : 0,
           seat: b['seat'] is int ? b['seat']! as int : null,
+          checksIn: b['checksIn'] == true,
         ),
       ),
     )
@@ -150,7 +151,8 @@ Handler api(Referee referee, TokenVerifier verifier) {
     )
     ..post(
       '/v1/cash/<stake>/tick',
-      (Request q, String stake) => call(q, (p, _) => referee.cashTick(p, stake)),
+      (Request q, String stake) =>
+          call(q, (p, b) => referee.cashTick(p, stake, here: b['here'] == true, deal: b['deal'] != false)),
     )
     ..post(
       '/v1/cash/<stake>/leave',
@@ -175,8 +177,15 @@ Handler api(Referee referee, TokenVerifier verifier) {
     ..post('/v1/bj', (Request q) => call(q, (p, _) => referee.bjLobby(p)))
     ..post(
       '/v1/bj/<table>/sit',
-      (Request q, String table) =>
-          call(q, (p, b) => referee.bjSit(p, table, seat: b['seat'] is int ? b['seat']! as int : null)),
+      (Request q, String table) => call(
+        q,
+        (p, b) => referee.bjSit(
+          p,
+          table,
+          seat: b['seat'] is int ? b['seat']! as int : null,
+          checksIn: b['checksIn'] == true,
+        ),
+      ),
     )
     ..post(
       '/v1/bj/<table>/bet',
@@ -196,7 +205,10 @@ Handler api(Referee referee, TokenVerifier verifier) {
         return referee.bjMove(p, table, version, move);
       }),
     )
-    ..post('/v1/bj/<table>/tick', (Request q, String table) => call(q, (p, _) => referee.bjTick(p, table)))
+    ..post(
+      '/v1/bj/<table>/tick',
+      (Request q, String table) => call(q, (p, b) => referee.bjTick(p, table, here: b['here'] == true)),
+    )
     ..post('/v1/bj/<table>/leave', (Request q, String table) => call(q, (p, _) => referee.bjLeave(p, table)))
     ..post(
       '/v1/wallet',

@@ -162,7 +162,8 @@ weights cut from the variable font.
 
 - App: `lib/core/online/`: `FirebaseConfig` (Android / iOS options and
   the referee's URL), `Online.start()` in `main.dart` (never blocks the
-  app if Firebase fails; then `PartyScope` is null and Friend mode says
+  app if Firebase fails; stays offline on Play's pre-launch robots:
+  `duel/device` `testLab` in `MainActivity.kt`; then `PartyScope` is null and Friend mode says
   so). `party.dart`: `PartyService` (sign-in, create / join / leave /
   start, match calls; follows the live party + match docs, keeps the
   newest `version`; `Account.partyId` rejoins on launch) over an
@@ -407,7 +408,13 @@ weights cut from the variable font.
   after `cashAway`) / say (an index into `cashChatLines`, kept in the
   doc's `said` without a version bump);
   real hands while a person sits, `_cashStep` / `_cashCatchUp` stand up
-  people who've gone; `sit` takes the open `seat` the player picked in
+  people who've gone; **check-ins** (`server/lib/src/presence.dart`:
+  phones at a cash or blackjack table tick with `here` every 5 s, sit with
+  `checksIn`; moves count too; `here/{table}` docs): a phone quiet 15 s
+  has its turn played at once and is sat out (`CashSeat.away`, back on
+  its next check-in; blackjack: stood up), stood up after 2 min; apps
+  that never check in keep the 30 s clocks; check-ins between hands send
+  `deal: false` (only the phone that has shown the hand deals); `sit` takes the open `seat` the player picked in
   the lobby's `chooseSeat`, a full table bumps a random bot). App: `CashService` (`core/online/cash_service.dart`),
   `CashLobbyScreen` (tries the shared tables, quietly falls back to
   `LocalCashTables`, `CashWhere` Online / Local marker), `CashScreen`

@@ -63,7 +63,10 @@ extension BjTables on Referee {
 
   /// Sits [p] at [tableId], in [seat] if it's open (else any open seat, or
   /// a bot's when the table's full).
-  Future<Doc> bjSit(Player p, String tableId, {int? seat}) => store.transaction((tx) async {
+  /// [checksIn]: an app that checks in ([Presence]); counted as here from now.
+  Future<Doc> bjSit(Player p, String tableId, {int? seat, bool checksIn = false}) => store.transaction((
+    tx,
+  ) async {
     final table = _bjTableOf(tableId);
     for (final other in bjTables) {
       if (other == table) continue;
@@ -100,6 +103,14 @@ extension BjTables on Referee {
       if (bots.isEmpty) throw const RefereeError(409, 'The table is full');
       at = bots[_rng.nextInt(bots.length)];
     }
+    // Here from now (an app that checks in); an older app is never judged
+    // by an earlier visit's check-ins.
+    final here = await _hereAt(tx, 'bj.${table.id}');
+    if (checksIn) {
+      _checkIn(tx, 'bj.${table.id}', here, p.uid);
+    } else if (here.remove(p.uid) != null) {
+      tx.set('here/bj.${table.id}', here);
+    }
     seats[at] = {
       'id': p.uid,
       'name': Referee.cleanName(p.name),
@@ -120,6 +131,7 @@ extension BjTables on Referee {
   /// person has answered, the cards go out.
   Future<Doc> bjBet(Player p, String tableId, int amount) => store.transaction((tx) async {
     final table = _bjTableOf(tableId);
+    await _sawAt(tx, 'bj.${table.id}', p.uid);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seat = _bjSeatOf(doc, p.uid);
@@ -147,6 +159,7 @@ extension BjTables on Referee {
   /// [p]'s answer to insurance.
   Future<Doc> bjInsure(Player p, String tableId, bool yes) => store.transaction((tx) async {
     final table = _bjTableOf(tableId);
+    await _sawAt(tx, 'bj.${table.id}', p.uid);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seat = _bjSeatOf(doc, p.uid);
@@ -167,6 +180,7 @@ extension BjTables on Referee {
   /// [p]'s move ([version]: the table as they saw it).
   Future<Doc> bjMove(Player p, String tableId, int version, String move) => store.transaction((tx) async {
     final table = _bjTableOf(tableId);
+    await _sawAt(tx, 'bj.${table.id}', p.uid);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
@@ -190,17 +204,45 @@ extension BjTables on Referee {
 
   /// Moves the table on when something's due: betting closes, insurance
   /// runs out, a turn runs out (stood for them; twice and they're stood
-  /// up), or the next round opens. Any phone at the table asks.
-  Future<Doc> bjTick(Player p, String tableId) => store.transaction((tx) async {
+  /// up), or the next round opens. Any phone at the table asks. [here]:
+  /// the phone checking in (every few seconds); people whose phones have
+  /// gone quiet are stood up at once ([Presence]), so nobody waits on them.
+  Future<Doc> bjTick(Player p, String tableId, {bool here = false}) => store.transaction((tx) async {
     final table = _bjTableOf(tableId);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
-    if (!await _bjStep(tx, table, doc, secret)) return doc;
+    final checkIns = await _hereAt(tx, 'bj.${table.id}');
+    if (here) _checkIn(tx, 'bj.${table.id}', checkIns, p.uid);
+    var changed = await _bjDropQuiet(tx, table, doc, secret, checkIns);
+    if (await _bjStep(tx, table, doc, secret)) changed = true;
+    if (!changed) return doc;
     _bump(doc);
     _bjPut(tx, table, doc, secret);
     return doc;
   });
+
+  /// Stands up everyone whose phone has gone quiet; then, if everyone
+  /// left has bet, the cards go out.
+  Future<bool> _bjDropQuiet(Tx tx, BjTable table, Doc doc, Doc secret, Doc here) async {
+    var changed = false;
+    for (var s = 0; s < bjSeatCount; s++) {
+      final id = _bjSeats(doc)[s]?['id'] as String?;
+      if (id == null || !_quiet(here, id)) continue;
+      await _bjStandUp(tx, table, doc, secret, s);
+      changed = true;
+    }
+    if (!changed) return false;
+    if (_bjPeople(doc).isEmpty) {
+      if (doc['phase'] == 'betting') doc['phase'] = 'idle';
+    } else if (doc['phase'] == 'betting') {
+      final wants = _bjMap(doc['wants']);
+      if (_bjPeople(doc).every((p) => wants.containsKey('${_bjSeatOf(doc, p['id']! as String)}'))) {
+        await _bjDeal(tx, table, doc, secret);
+      }
+    }
+    return true;
+  }
 
   /// Stands [p] up: now, or (mid-round, with cards) once the round's over.
   Future<Doc> bjLeave(Player p, String tableId) => store.transaction((tx) async {

@@ -103,6 +103,99 @@ void main() {
     expect(await balance('luca'), greaterThan(0));
   });
 
+  test('a phone that goes quiet holds nobody up: its turn is played at once, it is sat out, then stood up; '
+      'checking in again brings it back', () async {
+    List<Map<Object?, Object?>> seats(Map<String, Object?> t) =>
+        (t['seats']! as List).whereType<Map<Object?, Object?>>().toList();
+    Map<Object?, Object?>? seatOf(Map<String, Object?> t, String uid) =>
+        seats(t).where((s) => s['id'] == uid).firstOrNull;
+    await ref.cashSit(luca, 'kitchen', 1000);
+    var t = await ref.cashSit(sam, 'kitchen', 1000);
+    // Both phones check in; then Sam's app is closed.
+    await ref.cashTick(luca, 'kitchen', here: true);
+    t = await ref.cashTick(sam, 'kitchen', here: true);
+    // Luca plays on (folding when it's him), checking in every 5 s, until
+    // it's Sam's turn.
+    Future<void> untilSamsTurn() async {
+      for (var i = 0; i < 300; i++) {
+        final turn = t['turn'] as int?;
+        if (turn != null &&
+            (seats(t).length > turn) &&
+            ((t['seats']! as List)[turn] as Map?)?['id'] == 'sam') {
+          return;
+        }
+        if (turn != null && ((t['seats']! as List)[turn] as Map?)?['id'] == 'luca') {
+          t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'fold'});
+          continue;
+        }
+        now = now.add(const Duration(seconds: 5));
+        t = await ref.cashTick(luca, 'kitchen', here: true);
+      }
+      fail("Sam's turn never came");
+    }
+
+    await untilSamsTurn();
+    final deadline = t['deadline']! as int;
+    // 20 s on (well inside Sam's 30 s clock): Luca's check-in plays Sam's
+    // turn and sits Sam out.
+    for (var i = 0; i < 4; i++) {
+      now = now.add(const Duration(seconds: 5));
+      t = await ref.cashTick(luca, 'kitchen', here: true);
+    }
+    expect(now.millisecondsSinceEpoch, lessThan(deadline));
+    expect(seatOf(t, 'sam')?['away'], isTrue);
+    expect(seatOf(t, 'sam')?['out'], isNotNull, reason: 'sat out: dealt out of hands');
+    expect(((t['seats']! as List)[(t['turn'] as int?) ?? 0] as Map?)?['id'] == 'sam', isFalse);
+    // Sam's phone checks in again: back in from the next hand.
+    t = await ref.cashTick(sam, 'kitchen', here: true);
+    expect(seatOf(t, 'sam')?['away'], isNull);
+    expect(seatOf(t, 'sam')?['out'], isNull);
+    // Gone for good: sat out, then stood up with the chips back.
+    final before = await balance('sam');
+    for (var i = 0; i < 60 && seatOf(t, 'sam') != null; i++) {
+      final turn = t['turn'] as int?;
+      if (turn != null && ((t['seats']! as List)[turn] as Map?)?['id'] == 'luca') {
+        t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'fold'});
+        continue;
+      }
+      now = now.add(const Duration(seconds: 5));
+      t = await ref.cashTick(luca, 'kitchen', here: true);
+    }
+    expect(seatOf(t, 'sam'), isNull);
+    expect(seatOf(t, 'luca'), isNotNull, reason: 'Luca plays on');
+    expect(await balance('sam'), greaterThan(before));
+  });
+
+  test('a phone that sits down and is gone at once (a test robot) holds nobody up for long', () async {
+    await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
+    var t = await ref.cashSit(sam, 'kitchen', 1000, checksIn: true);
+    final start = now;
+    // Only Luca's phone ever checks in.
+    for (var i = 0; i < 100; i++) {
+      final sam = (t['seats']! as List).whereType<Map<Object?, Object?>>().where((s) => s['id'] == 'sam');
+      if (sam.isEmpty || sam.first['away'] == true) break;
+      final turn = t['turn'] as int?;
+      if (turn != null && ((t['seats']! as List)[turn] as Map?)?['id'] == 'luca') {
+        t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'fold'});
+        continue;
+      }
+      now = now.add(const Duration(seconds: 5));
+      t = await ref.cashTick(luca, 'kitchen', here: true);
+    }
+    expect(now.difference(start).inSeconds, lessThanOrEqualTo(25), reason: 'sat out within a few check-ins');
+  });
+
+  test('a phone too old to check in keeps the old rules: never sat out for being quiet', () async {
+    await ref.cashSit(luca, 'kitchen', 1000);
+    var t = await ref.cashSit(sam, 'kitchen', 1000);
+    for (var i = 0; i < 6; i++) {
+      now = now.add(const Duration(seconds: 5));
+      t = await ref.cashTick(luca, 'kitchen', here: true);
+    }
+    final s = (t['seats']! as List).whereType<Map<Object?, Object?>>().firstWhere((s) => s['id'] == 'sam');
+    expect(s['away'], isNull);
+  });
+
   test('everyone closed the app: looking at the lobby later stands them up, chips back', () async {
     await ref.cashSit(luca, 'kitchen', 1000);
     expect(await balance('luca'), 2000);

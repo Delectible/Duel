@@ -50,6 +50,7 @@ class CashSeat {
     this.timeouts = 0,
     this.topUp = 0,
     this.outSince,
+    this.away = false,
   });
 
   final String id;
@@ -81,6 +82,10 @@ class CashSeat {
 
   bool get sittingOut => outSince != null;
 
+  /// Sat out by the referee because their phone stopped checking in (the
+  /// app closed or lost its connection); back in as soon as it does.
+  bool away;
+
   bool get bot => id.startsWith('bot:');
 
   BotStyle get botStyle => BotStyle.values.asNameMap()[style] ?? BotStyle.shark;
@@ -97,6 +102,7 @@ class CashSeat {
     if (timeouts > 0) 'timeouts': timeouts,
     if (topUp > 0) 'topUp': topUp,
     'out': ?outSince,
+    if (away) 'away': true,
   };
 
   static CashSeat fromJson(Map<Object?, Object?> j) => CashSeat(
@@ -111,6 +117,7 @@ class CashSeat {
     timeouts: j['timeouts'] as int? ?? 0,
     topUp: j['topUp'] as int? ?? 0,
     outSince: j['out'] as int?,
+    away: j['away'] == true,
   );
 }
 

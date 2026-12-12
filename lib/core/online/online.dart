@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'firebase_config.dart';
 
@@ -25,12 +26,28 @@ abstract final class Online {
   static Future<void> start() async {
     final options = _options;
     if (options == null || kIsWeb) return;
+    if (await _testRobot()) {
+      debugPrint('Online off: a test robot (pre-launch report)');
+      return;
+    }
     try {
       // Never hang on it: after a while the app just stays offline.
       await Firebase.initializeApp(options: options).timeout(const Duration(seconds: 15));
       _ready = true;
     } on Object catch (e) {
       debugPrint('Online off: Firebase did not start ($e)');
+    }
+  }
+
+  /// Google Play's pre-launch report runs every build on test phones with a
+  /// robot tapping at random (Firebase Test Lab). Kept offline, it can't
+  /// sit at the shared tables as "Player" and leave people waiting on it.
+  static Future<bool> _testRobot() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await const MethodChannel('duel/device').invokeMethod<bool>('testLab') ?? false;
+    } on Object {
+      return false;
     }
   }
 }
