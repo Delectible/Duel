@@ -35,6 +35,7 @@ class AppInfo {
         'New game: BS, online too',
         '16 new tracks in the Store; Listen first',
         'Music loops with no gap',
+        'Online tables never wait on a closed app',
       ],
     ),
     ('1.1', ['Goofspiel and Bank! online']),
