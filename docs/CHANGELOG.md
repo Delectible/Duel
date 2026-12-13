@@ -901,22 +901,25 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 60. Touches (requested 2026-12-08)
 
-- [~] **60.1 Music menu opens with a motion**: Settings' music list fades
+- [x] **60.1 Music menu opens with a motion**: Settings' music list fades
   in and unrolls down from the button, like the app's other drop-downs
-  (Tabletop's ⋮ menus: 300 ms, fading in over the first third).
-- [~] **60.2 Fix: buying back in online put you in a second seat**: broke at
+  (Tabletop's ⋮ menus: 300 ms, fading in over the first third). → 1.5.2 · 2026-12-13 · 8538562
+
+- [x] **60.2 Fix: buying back in online put you in a second seat**: broke at
   an online cash table, the server cashes you out at the next deal; buying
   back in then sat you down again, often in another seat, while the phone
   kept treating your old seat as you (stuck, nothing to press). Now you
   ask for your old seat back, and if it's gone the table turns round to
   the new one. Also: cashed out while your phone waited for the next hand,
-  it sat on the last result forever; now it shows Buy back in.
-- [~] **60.3 Online cash: a 15 s wait before the next deal** (reported
+  it sat on the last result forever; now it shows Buy back in. → 1.5.2 · 2026-12-13 · 8538562
+
+- [x] **60.3 Online cash: a 15 s wait before the next deal** (reported
   2026-12-12): the phone's 15 s fallback asked for the deal, not the
   usual 2 s after the hand. Cause not pinned down; hardened: phones now
   check in (and fetch the table) every 5 s, and a phone dealt in whose
-  cards haven't come listens afresh after 3 s.
-- [~] **60.4 "Player" at the shared tables**: Google Play's pre-launch
+  cards haven't come listens afresh after 3 s. → 1.5.2 · 2026-12-13 · 8538562
+
+- [x] **60.4 "Player" at the shared tables**: Google Play's pre-launch
   report runs each build on test phones with a robot tapping at random; it
   sat down at cash tables (no name: "Player", default face) and vanished,
   and the table waited out its 30 s clocks. Now (a) the app stays offline
@@ -924,7 +927,7 @@ Bots first; online with a party comes later (each needs the referee).
   cash or blackjack table check in every 5 s: one quiet for 15 s has its
   turn played at once and is sat out (blackjack: stood up), back as soon
   as it checks in again, stood up after 2 min. Apps too old to check in
-  keep the old clocks.
+  keep the old clocks. → 1.5.2 · 2026-12-13 · 8538562
 
 ### 59. The Ghost explained, more music, seamless loops (requested 2026-12-06)
 

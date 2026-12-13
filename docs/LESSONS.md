@@ -7,7 +7,7 @@ Things learned the hard way. Read with CLAUDE.md.
   ("washing machine", "car without tyres"): believe it, don't defend it.
 - For sound/music, offer 2–3 short A/B clips (Artifact page or files)
   before committing a direction; it saves rounds.
-- "push when done" counts as "push to main" for that batch.
+- "push when done" (or just "push") counts as "push to main" for that batch.
 - After a main push: wait for the run, ~2 min after `play`, then
   PushNotification (version, build number, what's new). Notify failures too.
 
@@ -41,3 +41,12 @@ Things learned the hard way. Read with CLAUDE.md.
   credit per track that uses it: grep tracks.py, don't guess.
 - Tooling: Flutter at /opt/flutter/bin; Python deps in tool/music/README.md.
 - Safety checks block `rm -f dir/*`; write to fresh dirs instead.
+- No Flutter preinstalled? The pinned 3.47.8 tarball downloads from
+  storage.googleapis.com (~1.5 GB, ~10 min) into the scratchpad; the Dart
+  SDK zip alone is enough for `server/` tests (`dart test -x emulator`).
+
+## Online
+- Google Play's pre-launch report robot used to sit at the shared tables as
+  "Player" (no name, default face) and vanish; the app now stays offline on
+  Test Lab devices, and the referee's check-ins (`presence.dart`) stop
+  quiet phones holding tables up.
