@@ -2,6 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../core/recap/recap.dart';
+import 'crazy_eights/eights_notes.dart';
+
 import '../core/account/stake.dart';
 import '../core/online/party.dart';
 import '../core/session/play_setup.dart';
@@ -66,7 +69,12 @@ class GameInfo {
     this.companion,
     this.direct = false,
     this.tabletop = false,
+    this.notes,
   });
+
+  /// What the end of a game says about play (notes, tips, feats) and
+  /// what the leaderboard remembers.
+  final GameNotes? notes;
 
   /// In Tabletop's games (dice and table games), not on home's grid.
   final bool tabletop;
@@ -369,6 +377,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'crazy8',
+    notes: const EightsNotes(),
     name: 'Crazy Eights',
     blurb: 'Match the suit or rank',
     minPlayers: 2,

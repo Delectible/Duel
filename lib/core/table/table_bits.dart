@@ -6,6 +6,8 @@ import '../account/account.dart';
 import '../account/stake.dart';
 import '../avatars/faces.dart';
 import '../cards/card_view.dart';
+import '../recap/recap.dart';
+import '../recap/recap_view.dart';
 import 'package:duel_engine/cards.dart';
 import '../help/game_guide.dart';
 import '../theme/toon.dart';
@@ -394,10 +396,15 @@ class GameOverCard extends StatelessWidget {
     this.againLabel = 'Play again',
     this.leaveLabel = 'Games',
     this.extra,
+    this.recap,
   });
 
   /// Under the subtitle (BS: the awards).
   final Widget? extra;
+
+  /// Everyone's place and play, Improve your game and the leaderboard
+  /// (written down to the account once shown).
+  final GameRecap? recap;
 
   final Persona face;
   final String title;
@@ -426,13 +433,14 @@ class GameOverCard extends StatelessWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
+                constraints: BoxConstraints(maxWidth: EndCardBody.maxWidth(context, recap: recap != null)),
                 child: ToonBox(
                   color: Toon.paper,
                   padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                  child: EndCardBody(
+                    recap: recap,
+                    split: extra != null ? 5 : 4,
+                    main: [
                       Face(face, size: 72),
                       const SizedBox(height: 10),
                       Text(
@@ -446,7 +454,7 @@ class GameOverCard extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: Toon.text(16, weight: FontWeight.w500),
                       ),
-                      if (extra != null) ...[const SizedBox(height: 10), extra!],
+                      if (extra != null) Padding(padding: const EdgeInsets.only(top: 10), child: extra),
                       const SizedBox(height: 10),
                       StakeResult(ticket),
                       const SizedBox(height: 14),

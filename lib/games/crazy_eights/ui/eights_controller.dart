@@ -10,7 +10,9 @@ import '../../../core/avatars/faces.dart';
 import 'package:duel_engine/crazy_eights/crazy_eights.dart';
 import 'package:duel_engine/crazy_eights/eights_bot.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../eights_notes.dart';
 
 enum EightsPhase {
   /// Cards going out.
@@ -76,6 +78,40 @@ class EightsController extends ChangeNotifier {
   bool get yourTurn => phase == EightsPhase.playing && game.turn == 0 && !game.isOver;
 
   List<PlayingCard> get yourPlayable => yourTurn ? game.playable(0) : const [];
+
+  GameRecap? _recap;
+
+  /// The finished game for the end card: places, lines, how everyone
+  /// played (made once per game, so it's written down once).
+  GameRecap? get recap {
+    if (!game.isOver) return null;
+    final r = _recap;
+    if (r != null && identical(_recapOf, game)) return r;
+    final traits = eightsTraits(game);
+    final left = [for (final h in game.hands) h.length];
+    final places = placesFrom(left, lowWins: true, winner: game.winner);
+    _recapOf = game;
+    return _recap = GameRecap(
+      gameId: 'crazy8',
+      title: 'Crazy Eights',
+      difficulty: link == null ? difficulty : null,
+      online: link != null,
+      notes: const EightsNotes(),
+      players: [
+        for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b])))
+          RecapPlayer(
+            who: personas[p],
+            place: places[p],
+            line: p == game.winner ? 'Out' : '${left[p]} left',
+            traits: traits[p],
+            you: p == 0,
+            bot: link == null ? p != 0 : link!.isBot(p),
+          ),
+      ],
+    );
+  }
+
+  CrazyEights? _recapOf;
 
   void _start(int bots) {
     final link = this.link;

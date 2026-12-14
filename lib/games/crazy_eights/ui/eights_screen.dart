@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/cards/card_view.dart';
 import 'package:duel_engine/cards.dart';
 import '../../../core/help/game_guide.dart';
+import '../../../core/recap/recap_view.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/account/account.dart';
@@ -899,13 +900,16 @@ class _GameOver extends StatelessWidget {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
+                  constraints: BoxConstraints(
+                    maxWidth: EndCardBody.maxWidth(context, recap: c.recap != null),
+                  ),
                   child: ToonBox(
                     color: Toon.paper,
                     padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                    child: EndCardBody(
+                      recap: c.recap,
+                      split: 5,
+                      main: [
                         Face(c.personas[w], size: 72),
                         const SizedBox(height: 10),
                         Text(

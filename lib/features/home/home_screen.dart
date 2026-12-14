@@ -20,11 +20,15 @@ import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../store/store_screen.dart';
 import 'connection_bar.dart';
+import 'daily_streak.dart';
 
 /// The connection bar, then the games. Games that don't fit the table
 /// (you + bots, or your party) are greyed out.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.dailyStreak = false});
+
+  /// The daily streak's bonus pops up (the real app; not tests).
+  final bool dailyStreak;
 
   @override
   Widget build(BuildContext context) {
@@ -65,44 +69,47 @@ class HomeScreen extends StatelessWidget {
       ),
     );
     return _MatchWatcher(
-      child: Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // On its side: you and the connection bar on the left, the
-              // games on the right.
-              if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
-                final side = (box.maxWidth * 0.42).clamp(340.0, 400.0);
-                return Row(
-                  children: [
-                    SizedBox(
-                      width: side,
-                      child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 8, 16), children: header),
-                    ),
-                    Expanded(
-                      child: CustomScrollView(
-                        slivers: [
-                          grid(
-                            box.maxWidth - side,
-                            padding: const EdgeInsets.fromLTRB(8, 14, 16, 24),
-                            wide: true,
-                          ),
-                        ],
+      child: DailyStreak(
+        on: dailyStreak,
+        child: Scaffold(
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // On its side: you and the connection bar on the left, the
+                // games on the right.
+                if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
+                  final side = (box.maxWidth * 0.42).clamp(340.0, 400.0);
+                  return Row(
+                    children: [
+                      SizedBox(
+                        width: side,
+                        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 8, 16), children: header),
                       ),
+                      Expanded(
+                        child: CustomScrollView(
+                          slivers: [
+                            grid(
+                              box.maxWidth - side,
+                              padding: const EdgeInsets.fromLTRB(8, 14, 16, 24),
+                              wide: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      sliver: SliverList.list(children: header),
                     ),
+                    grid(box.maxWidth),
                   ],
                 );
-              }
-              return CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    sliver: SliverList.list(children: header),
-                  ),
-                  grid(box.maxWidth),
-                ],
-              );
-            },
+              },
+            ),
           ),
         ),
       ),

@@ -79,6 +79,13 @@ class OnlineLink {
     ];
   }
 
+  /// Whether a bot sits at [local] (the host's party bots).
+  bool isBot(int local) {
+    final bots = (_match?['bots'] as List?) ?? const [];
+    final seat = order![pos(local)];
+    return seat < bots.length && bots[seat] is Map;
+  }
+
   List<Map<Object?, Object?>> get moves =>
       ((state['moves'] as List?) ?? const []).cast<Map<Object?, Object?>>();
 

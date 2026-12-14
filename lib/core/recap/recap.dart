@@ -1,0 +1,365 @@
+import 'dart:math';
+
+import 'package:duel_engine/difficulty.dart';
+
+import '../avatars/faces.dart';
+
+/// How one player played one game: counts of things they did, named by
+/// the game (Crazy Eights: 'eights' played, 'draws', ...). Summed over
+/// games they become what the notebook remembers.
+typedef Traits = Map<String, int>;
+
+/// One player's line at the end of a game.
+class RecapPlayer {
+  const RecapPlayer({
+    required this.who,
+    required this.place,
+    this.line = '',
+    this.traits = const {},
+    this.you = false,
+    this.bot = true,
+  });
+
+  final Persona who;
+
+  /// 1 = won (ties share a place).
+  final int place;
+
+  /// The score in the game's words ("152 points", "4 books").
+  final String line;
+  final Traits traits;
+  final bool you;
+  final bool bot;
+}
+
+/// A tip for your game: something to keep doing ([good]) or to work on.
+class CoachTip {
+  const CoachTip(this.title, this.text, {this.good = false});
+
+  final String title;
+  final String text;
+  final bool good;
+}
+
+/// Something to chase in a game, paying [reward] pips once.
+class GameFeat {
+  const GameFeat(this.id, this.title, this.text, this.reward, this.check);
+
+  /// Unique across games ('eights.sweep').
+  final String id;
+  final String title;
+  final String text;
+  final int reward;
+
+  /// Earned by this game (you: [GameRecap.you]; [record]: your all-time
+  /// record in the game, this game included).
+  final bool Function(GameRecap game, PlayRecord record) check;
+}
+
+/// What a game says about play: each game fills these in from its own
+/// [Traits] (see [GameNotes.forGame]).
+abstract class GameNotes {
+  const GameNotes();
+
+  /// A few words each on how someone plays ("Calls BS a lot"), from one
+  /// game's traits or many games' summed. Strongest first; empty when
+  /// there's too little to go on.
+  List<String> notes(Traits t, {required int players});
+
+  /// Improve your game: what you did well and what to work on.
+  List<CoachTip> tips(Traits you, {required int players, required bool won});
+
+  /// The game's own feats (on top of [standardFeats]).
+  List<GameFeat> feats(String gameId) => const [];
+}
+
+/// One game's end: everyone's line, best first, and the tips for you.
+class GameRecap {
+  GameRecap({
+    required this.gameId,
+    required this.title,
+    required this.players,
+    this.difficulty,
+    this.online = false,
+    this.notes,
+  });
+
+  final String gameId;
+
+  /// The game's name ("Crazy Eights").
+  final String title;
+  final List<RecapPlayer> players;
+
+  /// Feats this game earned, once written down (see Account.recordGame;
+  /// null until then, so it's only written once).
+  List<GameFeat>? earned;
+
+  /// Every feat there is in this game.
+  List<GameFeat> get allFeats => [...standardFeats(gameId, title), ...?notes?.feats(gameId)];
+
+  /// Bots' level (null: people only, online).
+  final Difficulty? difficulty;
+  final bool online;
+  final GameNotes? notes;
+
+  RecapPlayer? get you => players.where((p) => p.you).firstOrNull;
+
+  bool get youWon => you?.place == 1;
+
+  int get size => players.length;
+
+  /// Notes on [p] from this game alone.
+  List<String> notesOn(RecapPlayer p) => notes?.notes(p.traits, players: size) ?? const [];
+
+  List<CoachTip> get tips {
+    final me = you;
+    if (me == null || notes == null) return const [];
+    return notes!.tips(me.traits, players: size, won: me.place == 1);
+  }
+}
+
+/// Your record in one game, all time (the notebook keeps it).
+class PlayRecord {
+  int played = 0;
+  int won = 0;
+  int streak = 0;
+  int best = 0;
+  int hardWins = 0;
+  Traits traits = {};
+
+  Map<String, Object?> toJson() => {
+    'p': played,
+    'w': won,
+    if (streak > 0) 's': streak,
+    if (best > 0) 'b': best,
+    if (hardWins > 0) 'h': hardWins,
+    if (traits.isNotEmpty) 't': traits,
+  };
+
+  static PlayRecord fromJson(Map<String, dynamic> j) => PlayRecord()
+    ..played = j['p'] as int? ?? 0
+    ..won = j['w'] as int? ?? 0
+    ..streak = j['s'] as int? ?? 0
+    ..best = j['b'] as int? ?? 0
+    ..hardWins = j['h'] as int? ?? 0
+    ..traits = _traits(j['t']);
+}
+
+/// Someone you've played a game with: your record against them and what
+/// they've done, summed.
+class Acquaintance {
+  Acquaintance(this.who);
+
+  Persona who;
+  bool bot = true;
+  int games = 0;
+
+  /// Games you finished ahead of them / they finished ahead of you.
+  int yours = 0;
+  int theirs = 0;
+  int lastSeen = 0;
+  Traits traits = {};
+
+  Map<String, Object?> toJson() => {
+    'a': who.avatar.toJson(),
+    'k': who.look.name,
+    if (!bot) 'person': true,
+    'g': games,
+    'y': yours,
+    'x': theirs,
+    'at': lastSeen,
+    if (traits.isNotEmpty) 't': traits,
+  };
+
+  static Acquaintance? fromJson(String name, Object? v) {
+    if (v is! Map) return null;
+    final j = v.cast<String, dynamic>();
+    final look = Look.values.asNameMap()[j['k']] ?? Look.cap;
+    final avatar = j['a'] is Map
+        ? Avatar.fromJson((j['a'] as Map).cast<String, dynamic>())
+        : Avatar.forName(name);
+    return Acquaintance(Persona(name: name, look: look, avatar: avatar))
+      ..bot = j['person'] != true
+      ..games = j['g'] as int? ?? 0
+      ..yours = j['y'] as int? ?? 0
+      ..theirs = j['x'] as int? ?? 0
+      ..lastSeen = j['at'] as int? ?? 0
+      ..traits = _traits(j['t']);
+  }
+}
+
+Traits _traits(Object? t) => {
+  if (t is Map)
+    for (final e in t.entries)
+      if (e.value is int) e.key as String: e.value as int,
+};
+
+void _add(Traits into, Traits more) {
+  for (final e in more.entries) {
+    into[e.key] = (into[e.key] ?? 0) + e.value;
+  }
+}
+
+/// Places from scores (ties share a place): highest first, or lowest
+/// with [lowWins]; [winner], if given, is first whatever the scores.
+List<int> placesFrom(List<num> scores, {bool lowWins = false, int? winner}) => [
+  for (var p = 0; p < scores.length; p++)
+    p == winner
+        ? 1
+        : 1 +
+              (winner != null ? 1 : 0) +
+              [
+                for (var q = 0; q < scores.length; q++)
+                  if (q != p && q != winner && (lowWins ? scores[q] < scores[p] : scores[q] > scores[p])) q,
+              ].length,
+];
+
+/// Feats every game has.
+List<GameFeat> standardFeats(String gameId, String title) => [
+  GameFeat('$gameId.win', 'First win', 'Win a game of $title.', 25, (g, _) => g.youWon),
+  GameFeat(
+    '$gameId.hard',
+    'Beat the best',
+    'Win a game of $title against Hard bots.',
+    100,
+    (g, _) => g.youWon && g.difficulty == Difficulty.hard,
+  ),
+  GameFeat('$gameId.streak', 'On a roll', 'Win three games of $title in a row.', 75, (_, r) => r.streak >= 3),
+  GameFeat('$gameId.ten', 'Old hand', 'Win ten games of $title.', 150, (_, r) => r.won >= 10),
+  GameFeat(
+    '$gameId.full',
+    'Full table',
+    'Win a game of $title against four or more players.',
+    75,
+    (g, _) => g.youWon && g.size >= 5,
+  ),
+];
+
+/// Daily streak rewards: day 1, 2, ... (the last repeats).
+const streakRewards = [25, 50, 75, 100, 150, 200, 300];
+
+/// What the app remembers about play in every game: your record, the
+/// people and bots you've met and how they play, feats earned and the
+/// daily streak. Kept in the account (JSON 'book').
+class Notebook {
+  final Map<String, PlayRecord> records = {};
+
+  /// Per game: name -> acquaintance.
+  final Map<String, Map<String, Acquaintance>> people = {};
+
+  /// Feat id -> when earned (ms).
+  final Map<String, int> feats = {};
+
+  int streakDays = 0;
+
+  /// The last day checked in ('2026-12-14').
+  String? lastDay;
+
+  /// The most remembered per game (the least recently seen go first).
+  static const keep = 40;
+
+  PlayRecord record(String gameId) => records.putIfAbsent(gameId, PlayRecord.new);
+
+  /// Everyone met in [gameId], most games first.
+  List<Acquaintance> met(String gameId) =>
+      [...?people[gameId]?.values]..sort((a, b) => b.games.compareTo(a.games));
+
+  Acquaintance? acquaintance(String gameId, String name) => people[gameId]?[name];
+
+  /// Writes [game] down. Returns the feats it earned (each pays once).
+  List<GameFeat> write(GameRecap game, {List<GameFeat> also = const []}) {
+    final me = game.you;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (me != null) {
+      final r = record(game.gameId)..played += 1;
+      _add(r.traits, me.traits);
+      if (me.place == 1) {
+        r
+          ..won += 1
+          ..streak += 1;
+        if (game.difficulty == Difficulty.hard) r.hardWins++;
+      } else {
+        r.streak = 0;
+      }
+      r.best = max(r.best, r.streak);
+    }
+    final book = people.putIfAbsent(game.gameId, () => {});
+    for (final p in game.players) {
+      if (p.you) continue;
+      final a = book.putIfAbsent(p.who.name, () => Acquaintance(p.who))
+        ..who = p.who
+        ..bot = p.bot
+        ..games += 1
+        ..lastSeen = now;
+      if (me != null) {
+        if (me.place < p.place) a.yours++;
+        if (p.place < me.place) a.theirs++;
+      }
+      _add(a.traits, p.traits);
+    }
+    if (book.length > keep) {
+      final old = [...book.values]..sort((a, b) => a.lastSeen.compareTo(b.lastSeen));
+      for (final a in old.take(book.length - keep)) {
+        book.remove(a.who.name);
+      }
+    }
+    final earned = <GameFeat>[];
+    final rec = record(game.gameId);
+    for (final f in also) {
+      if (feats.containsKey(f.id) || me == null) continue;
+      if (f.check(game, rec)) {
+        feats[f.id] = now;
+        earned.add(f);
+      }
+    }
+    return earned;
+  }
+
+  /// The first open of a new day: the streak goes on (or starts again
+  /// after a day missed). Returns the day's reward, or null if already
+  /// checked in today.
+  int? checkIn(DateTime now) {
+    final today = _day(now);
+    if (lastDay == today) return null;
+    final yesterday = _day(now.subtract(const Duration(days: 1)));
+    streakDays = lastDay == yesterday ? streakDays + 1 : 1;
+    lastDay = today;
+    return streakRewards[min(streakDays, streakRewards.length) - 1];
+  }
+
+  static String _day(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  bool get isEmpty => records.isEmpty && people.isEmpty && feats.isEmpty && lastDay == null;
+
+  Map<String, Object?> toJson() => {
+    if (records.isNotEmpty) 'r': {for (final e in records.entries) e.key: e.value.toJson()},
+    if (people.isNotEmpty)
+      'm': {
+        for (final g in people.entries) g.key: {for (final a in g.value.values) a.who.name: a.toJson()},
+      },
+    if (feats.isNotEmpty) 'f': feats,
+    if (streakDays > 0) 'sd': streakDays,
+    'day': ?lastDay,
+  };
+
+  void load(Object? json) {
+    if (json is! Map) return;
+    final j = json.cast<String, dynamic>();
+    (j['r'] as Map?)?.forEach((k, v) {
+      if (v is Map) records[k as String] = PlayRecord.fromJson(v.cast<String, dynamic>());
+    });
+    (j['m'] as Map?)?.forEach((g, m) {
+      if (m is! Map) return;
+      final book = people.putIfAbsent(g as String, () => {});
+      m.forEach((name, v) {
+        if (Acquaintance.fromJson(name as String, v) case final a?) book[name] = a;
+      });
+    });
+    (j['f'] as Map?)?.forEach((k, v) {
+      if (v is int) feats[k as String] = v;
+    });
+    streakDays = j['sd'] as int? ?? 0;
+    lastDay = j['day'] as String?;
+  }
+}

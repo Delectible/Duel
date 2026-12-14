@@ -281,7 +281,7 @@ class _PokerScreenState extends State<PokerScreen> {
     }
     while (_c.found.isNotEmpty) {
       final a = _c.found.removeAt(0);
-      if (_account.earn(a)) _toast('Achievement!', a.title);
+      if (_account.earn(a)) _toast('Achievement!', '${a.title} · +${_account.money(a.reward)}');
     }
   }
 

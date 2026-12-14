@@ -27,4 +27,12 @@ enum Achievement {
 
   final String title;
   final String text;
+
+  /// Pips paid the first time.
+  int get reward => switch (this) {
+    firstWin || hardWin || fullTable => 50,
+    ladder || mainEvent || royal => 500,
+    bossMadame || tourneyWin || quads => 250,
+    _ => 100,
+  };
 }

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../avatars/faces.dart';
+import '../recap/recap.dart';
 import 'achievements.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/difficulty.dart';
@@ -233,11 +234,39 @@ class Account extends ChangeNotifier {
   /// When each achievement was earned (ms since epoch).
   Map<Achievement, int> get earned => Map.unmodifiable(_earned);
 
-  /// Earns [a]; true the first time (show it off), false after.
+  /// Earns [a] (paying its reward); true the first time (show it off),
+  /// false after.
   bool earn(Achievement a) {
     if (_earned.containsKey(a)) return false;
     _change(() => _earned[a] = DateTime.now().millisecondsSinceEpoch);
+    bonus('holdem', a.reward);
     return true;
+  }
+
+  // --- The notebook: every game's record, who you've met, feats, streak ----
+
+  final notebook = Notebook();
+
+  /// Writes a finished game down (your record, the players' notes) and
+  /// pays any feats it earned. Returns them, to show off.
+  List<GameFeat> recordGame(GameRecap game) {
+    if (game.earned case final done?) return done;
+    late List<GameFeat> earned;
+    _change(() => earned = notebook.write(game, also: game.allFeats));
+    game.earned = earned;
+    for (final f in earned) {
+      bonus(game.gameId, f.reward);
+    }
+    return earned;
+  }
+
+  /// Opening the app on a new day: the daily streak's reward (paid), or
+  /// null if already had today.
+  int? dailyCheckIn([DateTime? now]) {
+    int? reward;
+    _change(() => reward = notebook.checkIn(now ?? DateTime.now()));
+    if (reward case final r?) bonus('daily', r);
+    return reward;
   }
 
   final Map<String, ({int wins, int losses})> _rivals = {};
@@ -843,6 +872,7 @@ class Account extends ChangeNotifier {
         _bjBest = bj[1] as int;
       }
       _cashChips = j['cashChips'] as int?;
+      notebook.load(j['book']);
       _cashIn = j['cashIn'] as int? ?? 0;
       final stats = j['stats'] as Map<String, dynamic>? ?? {};
       stats.forEach((k, v) => _stats[k] = GameStats.fromJson(v as Map<String, dynamic>));
@@ -898,6 +928,7 @@ class Account extends ChangeNotifier {
       'freeroll': ?_freeroll,
       if (_recentStakes.isNotEmpty) 'stakes': _recentStakes,
       if (_bjRules != const BjRules()) 'bjRules': _bjRules.toJson(),
+      if (!notebook.isEmpty) 'book': notebook.toJson(),
       if (_bjBlackjacks > 0 || _bjBest > 0) 'bj': [_bjBlackjacks, _bjBest],
       'cashChips': ?_cashChips,
       if (_cashChips != null) 'cashIn': _cashIn,
@@ -918,6 +949,10 @@ class AccountScope extends InheritedNotifier<Account> {
   /// The account without listening (for callbacks and game start / end).
   static Account read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AccountScope>()!.notifier!;
+
+  /// Like [of], or null outside the app (screens tested on their own).
+  static Account? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AccountScope>()?.notifier;
 
   /// Like [read], or null outside the app (screens tested on their own).
   static Account? maybeRead(BuildContext context) =>

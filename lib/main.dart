@@ -164,7 +164,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                 );
                 return widget.curtain ? LaunchCurtain(child: app) : app;
               },
-              home: const HomeScreen(),
+              home: HomeScreen(dailyStreak: widget.curtain),
             ),
           ),
         ),

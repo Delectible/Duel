@@ -8,6 +8,7 @@ import 'package:duel_engine/difficulty.dart';
 import '../../core/online/party.dart';
 import '../party/lobby.dart';
 import '../../core/session/play_setup.dart';
+import '../../core/recap/recap_view.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 
@@ -77,6 +78,22 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           text: 'About ${game.minutesFor(players, _choice)} min · $players players',
         ),
         if (game.note != null) _Chip(icon: Icons.style_rounded, text: game.note!(players)),
+        // Your record and everyone you've played.
+        ToonButton(
+          key: const Key('preview leaderboard'),
+          color: Toon.card,
+          radius: 12,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          onPressed: () => showLeaderboard(context, game.id, game.name, notes: game.notes),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.leaderboard_rounded, size: 18),
+              const SizedBox(width: 6),
+              Text('Leaderboard', style: Toon.text(14)),
+            ],
+          ),
+        ),
         // Follow along with your own cards.
         ToonButton(
           key: const Key('play at home'),
