@@ -91,6 +91,28 @@ void main() {
     }
   }
 
+  test('Normal remembers an ask through a busy round (a fresh bot too)', () {
+    final g = rigged([
+      '7c 2d',
+      '7h 3s',
+      '4h 5h',
+      '9c 9d',
+      'Jc Jd',
+      'Qc Qd',
+    ], pond: 'Kc Kd Kh Ks Ac Ad Ah As 6c 6d');
+    g.turn = 1;
+    for (final (p, t, r) in [(1, 2, 7), (2, 3, 4), (3, 4, 9), (4, 5, 11), (5, 0, 12)]) {
+      expect(g.ask(p, t, r), 0);
+      g.fish(p);
+    }
+    expect(g.events.length, greaterThan(8));
+    expect(g.turn, 0);
+    for (var seed = 0; seed < 10; seed++) {
+      final bot = FishBot(me: 0, difficulty: Difficulty.normal, rng: Random(seed));
+      expect(bot.decide(g), (1, 7), reason: 'player 1 asked for 7s');
+    }
+  });
+
   test('Hard bots beat Easy bots most of the time', () {
     final rng = Random(5);
     var hardWins = 0, games = 200;

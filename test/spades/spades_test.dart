@@ -141,6 +141,18 @@ void main() {
     expect(m.winner, 1);
   });
 
+  test('both sides at -200 or below: the game still ends, higher score wins', () {
+    final g = Spades(players: 2, rng: Random(8));
+    g.scores = [-190, -300];
+    g.bids = [5, 5];
+    g.tricksWon = [2, 11]; // 0 misses: -50 (to -240); 1 makes it: +56 (to -244)
+    scoreNow(g);
+    expect(g.scores[0], lessThanOrEqualTo(Spades.mercy));
+    expect(g.scores[1], lessThanOrEqualTo(Spades.mercy));
+    expect(g.isOver, isTrue);
+    expect(g.winner, 0, reason: 'scores ${g.scores}');
+  });
+
   test('bots play whole games, two-handed and in teams, to every length', () {
     for (var seed = 0; seed < 12; seed++) {
       botGame(4, [Difficulty.normal, Difficulty.hard, Difficulty.easy, Difficulty.normal], seed: seed);

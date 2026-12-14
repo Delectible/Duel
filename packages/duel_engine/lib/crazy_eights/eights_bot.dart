@@ -3,6 +3,7 @@ import 'dart:math';
 import '../cards.dart';
 import '../difficulty.dart';
 import 'crazy_eights.dart';
+import 'eights_search.dart';
 
 /// A bot's move: play [card] (naming [suit] for an eight), draw, or pass.
 sealed class EightsMove {
@@ -25,21 +26,39 @@ class PassTurn extends EightsMove {
 }
 
 /// Crazy Eights bot.
-/// - Easy: any card that fits; names a random suit.
+/// - Easy: a sloppy player: often overlooks cards that only fit by number,
+///   plays any card that fits (eights too), names a random suit.
 /// - Normal: keeps its eights for when it's stuck, plays towards the suit
-///   it holds most, names that suit.
-/// - Hard: as Normal, and when someone is close to going out, plays and
-///   names suits they've shown they don't have.
+///   it holds most, names that suit; now and then overlooks a card that
+///   fits by number.
+/// - Hard: never overlooks a card; reads what the table has shown (who
+///   drew on what) and looks ahead ([EightsSearch]) to pick the card or
+///   suit that wins most often.
 class EightsBot {
   EightsBot({required this.difficulty, required this.rng});
 
   final Difficulty difficulty;
   final Random rng;
 
+  /// How often a turn's cards that only fit by number go unnoticed (tuned
+  /// with tool/balance/eights.dart: Easy slips more head to head, Normal
+  /// more at a busy table).
+  static double missRate(Difficulty d, int players) => switch (d) {
+    Difficulty.easy => players == 2 ? 0.65 : 0.5,
+    Difficulty.normal => players == 2 ? 0.3 : 0.4,
+    Difficulty.hard => 0,
+  };
+
   EightsMove decide(CrazyEights g, int me) {
-    final options = g.playable(me);
+    var options = g.playable(me);
+    final miss = missRate(difficulty, g.players);
+    if (miss > 0 && g.drawn == null && rng.nextDouble() < miss) {
+      options = options.where((c) => c.rank == 8 || c.suit == g.suit).toList();
+    }
     if (options.isEmpty) return g.canDraw ? const DrawCard() : const PassTurn();
     final hand = g.hands[me];
+
+    if (difficulty == Difficulty.hard) return _search(g, me, options);
 
     if (difficulty == Difficulty.easy) {
       final card = options[rng.nextInt(options.length)];
@@ -52,25 +71,9 @@ class EightsBot {
       if (c.rank != 8) counts[c.suit] = counts[c.suit]! + 1;
     }
 
-    // Hard: someone with 1-2 cards left? Steer to a suit they lack.
-    Suit? squeeze;
-    if (difficulty == Difficulty.hard) {
-      for (var k = 1; k < g.players; k++) {
-        final p = (me + k) % g.players;
-        final lacks = g.lacking[p];
-        if (g.hands[p].length <= 2 && lacks != null && lacks.isNotEmpty) {
-          squeeze = lacks.reduce((a, b) => counts[a]! >= counts[b]! ? a : b);
-          break;
-        }
-      }
-    }
-
     double score(PlayingCard c) {
       if (c.rank == 8) return -10; // last resort
-      var v = counts[c.suit]!.toDouble(); // stay in my long suit
-      if (squeeze != null && c.suit == squeeze) v += 5;
-      v += c.rank / 20; // shed high cards first, a little
-      return v;
+      return counts[c.suit]! + c.rank / 20; // stay in my long suit; shed high cards first, a little
     }
 
     final plain = options.where((c) => c.rank != 8).toList();
@@ -81,6 +84,28 @@ class EightsBot {
     final card = pool.first;
     if (card.rank != 8) return PlayCard(card);
     final best = counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
-    return PlayCard(card, suit: squeeze ?? best);
+    return PlayCard(card, suit: best);
+  }
+
+  /// Hard: keeps eights for when nothing else fits, like Normal, and lets
+  /// the look-ahead choose which card, which suit to name, or whether to
+  /// keep a card it just drew.
+  EightsMove _search(CrazyEights g, int me, List<PlayingCard> options) {
+    final moves = <({PlayingCard? card, Suit? suit})>[];
+    final plain = options.where((c) => c.rank != 8).toList();
+    if (plain.isNotEmpty) {
+      for (final c in plain) {
+        moves.add((card: c, suit: null));
+      }
+    } else {
+      for (final s in Suit.values) {
+        moves.add((card: options.first, suit: s));
+      }
+    }
+    if (g.drawn != null) moves.add((card: null, suit: null)); // keep it
+    if (moves.length == 1) return PlayCard(moves.single.card!);
+    final m = EightsSearch(rng: rng).best(g, me, moves);
+    if (m.card == null) return const PassTurn();
+    return PlayCard(m.card!, suit: m.suit);
   }
 }

@@ -3,14 +3,18 @@ import 'dart:math';
 import '../cards.dart';
 import '../difficulty.dart';
 import 'spades.dart';
+import 'spades_sim.dart';
 
 /// A Spades bot.
-/// - Easy: rough bids, never Nil, often plays any legal card.
+/// - Easy: keeps high cards in the draw like Normal, but bids a trick off
+///   now and then, never Nil, and sometimes plays any legal card.
 /// - Normal: counts its sure tricks, bids Nil on a weak hand, plays
 ///   sensibly (wins cheaply, lets a winning partner have the trick).
 /// - Hard: also remembers every card played (knows which cards are now
 ///   the highest left), covers a partner's Nil, and ducks once the bid is
-///   made so it doesn't collect bags.
+///   made so it doesn't collect bags. It bids by playing the hand out in
+///   its head, minding its bags; two-handed it keeps more spades in the
+///   draw and remembers what it threw away.
 class SpadesBot {
   SpadesBot({required this.difficulty, required this.rng});
 
@@ -25,9 +29,7 @@ class SpadesBot {
   /// Keep the card on top of the stock, or take the next one instead?
   bool keep(Spades g, int me, PlayingCard card) {
     bool keepIt;
-    if (_easy) {
-      keepIt = card.rank >= 10 || rng.nextBool();
-    } else if (card.suit == Suit.spades) {
+    if (card.suit == Suit.spades) {
       keepIt = card.rank >= (_hard ? 6 : 8);
     } else {
       keepIt = card.rank >= 12;
@@ -94,16 +96,15 @@ class SpadesBot {
 
   int bid(Spades g, int me) {
     final hand = g.hands[me];
-    // Easy guesses from the raw count, give or take one.
-    if (_easy) return (estimate(hand) + rng.nextDouble() * 2 - 1).round().clamp(1, 13);
+    // Easy counts roughly: the fair bid, give or take one.
+    if (_easy) return (suggest(hand, g.players) + rng.nextInt(3) - 1).clamp(1, 13);
     final partner = g.partner(me);
     final partnerNil = partner != null && g.bids[partner] == 0;
     // Nil only with a partner to cover it.
     if (g.players == 4 && !partnerNil && nilHand(hand)) return 0;
-    var b = suggest(hand, g.players);
-    // Hard, near the bag limit, bids a trick fuller.
-    if (_hard && g.bagCount[g.team(me)] >= 7) b = (b + 1).clamp(1, 13);
-    return b;
+    // Hard plays the hand out in its head (see [SpadesBidSim]).
+    if (_hard) return SpadesBidSim(rng: rng).bid(g, me, _remember(g));
+    return suggest(hand, g.players);
   }
 
   // --- Play --------------------------------------------------------------------
@@ -111,7 +112,7 @@ class SpadesBot {
   PlayingCard play(Spades g, int me) {
     final legal = g.legal(me);
     if (legal.length == 1) return legal.single;
-    if (_easy && rng.nextDouble() < 0.35) return legal[rng.nextInt(legal.length)];
+    if (_easy && rng.nextDouble() < (g.players == 2 ? 0.1 : 0.15)) return legal[rng.nextInt(legal.length)];
     final amNil = g.bids[me] == 0;
     final partner = g.partner(me);
     final partnerNil = partner != null && g.bids[partner] == 0;

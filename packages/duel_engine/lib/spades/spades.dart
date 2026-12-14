@@ -114,7 +114,8 @@ enum SpadesPhase { draw, bid, play, handOver, gameOver }
 /// - Scoring: make your bid: +10 per trick bid, +1 per extra trick (a bag);
 ///   every 10 bags costs 100. Miss it: -10 per trick bid. A Nil bidder's
 ///   tricks don't count towards the partner's bid; they count as bags.
-/// - First to [target] wins (higher if both pass it); at -200 you lose.
+/// - First to [target] wins (higher if both pass it); at -200 you lose
+///   (both there: the higher score wins).
 class Spades {
   Spades({required this.players, this.target = 250, Random? rng, this.dealer = 0})
     : assert(players == 2 || players == 4),
@@ -363,11 +364,11 @@ class Spades {
     }
   }
 
+  /// Someone reached [target] or fell to [mercy]: the higher score wins
+  /// (both at -200 or below too). Level scores play another hand.
   int? _gameWinner() {
     final (a, b) = (scores[0], scores[1]);
-    if (a <= mercy && b > mercy) return 1;
-    if (b <= mercy && a > mercy) return 0;
-    if (a >= target || b >= target) {
+    if (a >= target || b >= target || a <= mercy || b <= mercy) {
       if (a != b) return a > b ? 0 : 1;
     }
     return null;

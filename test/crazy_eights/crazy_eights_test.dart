@@ -4,6 +4,7 @@ import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/crazy_eights/crazy_eights.dart';
 import 'package:duel_engine/crazy_eights/eights_bot.dart';
+import 'package:duel_engine/crazy_eights/eights_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PlayingCard c(String s) => PlayingCard.parse(s);
@@ -101,6 +102,46 @@ void main() {
     final m2 = bot.decide(g2, 0) as PlayCard;
     expect(m2.card, c('8s'));
     expect(m2.suit, Suit.hearts);
+  });
+
+  test('Hard reads a draw: no card of the suit, the rank or an eight then', () {
+    final g = rigged(['2c 3c', '3d 4d'], '7h', pile: '9s 5c');
+    g.turn = 1;
+    g.draw(1); // 5c: doesn't fit
+    final slots = EightsReads(g).slotsFor(1, 3);
+    expect(slots, hasLength(3));
+    for (final m in slots) {
+      expect(EightsReads.allows(m, c('Ah').id), isFalse);
+      expect(EightsReads.allows(m, c('7s').id), isFalse);
+      expect(EightsReads.allows(m, c('8c').id), isFalse);
+      expect(EightsReads.allows(m, c('Ac').id), isTrue);
+    }
+  });
+
+  test('Hard beats Normal head to head', () {
+    var hard = 0;
+    const games = 300;
+    for (var i = 0; i < games; i++) {
+      final rng = Random(i);
+      final g = CrazyEights(players: 2, rng: rng, dealer: i % 2);
+      final bots = [
+        EightsBot(difficulty: Difficulty.hard, rng: rng),
+        EightsBot(difficulty: Difficulty.normal, rng: rng),
+      ];
+      while (!g.isOver) {
+        final p = g.turn;
+        switch (bots[p].decide(g, p)) {
+          case PlayCard(:final card, :final suit):
+            g.play(p, card, chose: suit);
+          case DrawCard():
+            g.draw(p);
+          case PassTurn():
+            g.pass(p);
+        }
+      }
+      if (g.winner == 0) hard++;
+    }
+    expect(hard / games, greaterThan(0.53), reason: 'Hard won $hard of $games');
   });
 
   for (final difficulty in Difficulty.values) {
