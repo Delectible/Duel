@@ -69,8 +69,11 @@ abstract class GameNotes {
   /// Improve your game: what you did well and what to work on.
   List<CoachTip> tips(Traits you, {required int players, required bool won});
 
-  /// The game's own feats (on top of [standardFeats]).
+  /// The game's own feats (on top of [standardFeats], if [standard]).
   List<GameFeat> feats(String gameId) => const [];
+
+  /// Whether the standard feats apply (Hold'em has its own achievements).
+  bool get standard => true;
 }
 
 /// One game's end: everyone's line, best first, and the tips for you.
@@ -100,7 +103,10 @@ class GameRecap {
   List<GameFeat>? earned;
 
   /// Every feat there is in this game.
-  List<GameFeat> get allFeats => [...standardFeats(gameId, title), ...?notes?.feats(gameId)];
+  List<GameFeat> get allFeats => [
+    if (notes?.standard ?? true) ...standardFeats(gameId, title),
+    ...?notes?.feats(gameId),
+  ];
 
   /// Bots' level (null: people only, online).
   final Difficulty? difficulty;

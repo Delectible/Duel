@@ -104,6 +104,12 @@ class OnlinePokerController extends PokerController {
   Map<Object?, Object?>? get _thisHand => _handIdx < _hands.length ? _hands[_handIdx] : null;
   List<List<Object?>> get _moves => ((_thisHand?['moves'] as List?) ?? const []).cast<List<Object?>>();
 
+  @override
+  bool isBotSeat(int seat) => seat != 0 && _isBot(seat);
+
+  @override
+  bool get online => true;
+
   /// Is [seat] (local) a bot? (Bots think a moment; people's moves land at once.)
   bool _isBot(int seat) {
     final bots = (_match?['bots'] as List?) ?? const [];

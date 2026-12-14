@@ -20,6 +20,8 @@ import '../../../core/account/achievements.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
+import '../../../core/recap/recap.dart';
+import '../poker_notes.dart';
 import 'lounge_games.dart';
 import 'rivals.dart';
 import 'table_talk.dart';
@@ -52,6 +54,13 @@ enum TablePhase {
 
 /// Runs a Sit & Go against bots for the table screen: deals, paces the
 /// bots, waits for you, settles hands. Seat 0 is you.
+String _ordinal(int n) => switch (n) {
+  1 => '1st',
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${n}th',
+};
+
 class PokerController extends ChangeNotifier {
   PokerController({
     required int bots,
@@ -229,6 +238,45 @@ class PokerController extends ChangeNotifier {
 
   /// A cash table (no places, chips in and out).
   bool get isCash => false;
+
+  /// Is [seat] (local) a bot? Online the people aren't.
+  bool isBotSeat(int seat) => seat != 0;
+
+  /// Online: people (and the host's bots) rather than your bots.
+  bool get online => false;
+
+  GameRecap? _recap;
+
+  /// The finished game for the notebook (who you played and how they
+  /// played; the leaderboard): everyone at your table, in finishing order.
+  /// Made once; null while it's going.
+  GameRecap? get recap {
+    if (isCash) return null;
+    final lineup = this.lineup;
+    if (lineup.isEmpty || !lineup.any((p) => p.you)) return null;
+    return _recap ??= () {
+      final seatOf = {for (final p in game.players) personas[p.seat]: p.seat};
+      return GameRecap(
+        gameId: 'holdem',
+        title: "Texas Hold'em",
+        difficulty: online ? null : difficulty,
+        online: online,
+        notes: const PokerNotes(),
+        players: [
+          for (final p in lineup)
+            if (seatOf[p.who] case final seat?)
+              RecapPlayer(
+                who: p.who,
+                place: p.place,
+                line: _ordinal(p.place),
+                traits: pokerTraits(reads.players[seat]),
+                you: p.you,
+                bot: isBotSeat(seat),
+              ),
+        ],
+      );
+    }();
+  }
 
   /// Between two hands (cash tables: comings and goings, top-ups).
   void _betweenHands() {}

@@ -217,11 +217,13 @@ class _ActionBarState extends State<ActionBar> {
   Widget _withClock(Widget buttons) {
     final left = c.turnSecondsLeft;
     if (left == null) return buttons;
+    // On its side the panel is short: a thin bar, the seconds on it.
+    final wide = GameLayout.wide(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _TurnClock(left: left, of: c.turnSeconds),
-        const SizedBox(height: 6),
+        _TurnClock(left: left, of: c.turnSeconds, thin: wide),
+        SizedBox(height: wide ? 3 : 6),
         buttons,
       ],
     );
@@ -510,10 +512,11 @@ class _ActionBarState extends State<ActionBar> {
 
 /// Your turn's clock (online): a bar running down and the seconds.
 class _TurnClock extends StatelessWidget {
-  const _TurnClock({required this.left, required this.of});
+  const _TurnClock({required this.left, required this.of, this.thin = false});
 
   final int left;
   final int of;
+  final bool thin;
 
   @override
   Widget build(BuildContext context) {
@@ -524,7 +527,7 @@ class _TurnClock extends StatelessWidget {
       children: [
         Expanded(
           child: Container(
-            height: 10,
+            height: thin ? 7 : 10,
             decoration: BoxDecoration(
               color: Toon.grey,
               borderRadius: BorderRadius.circular(5),
@@ -548,10 +551,14 @@ class _TurnClock extends StatelessWidget {
         const SizedBox(width: 8),
         SizedBox(
           width: 34,
-          child: Text(
-            '${left}s',
-            textAlign: TextAlign.right,
-            style: Toon.text(15, weight: FontWeight.w700, color: urgent ? Toon.red : Toon.fg),
+          height: thin ? 9 : null,
+          child: OverflowBox(
+            maxHeight: 20,
+            child: Text(
+              '${left}s',
+              textAlign: TextAlign.right,
+              style: Toon.text(thin ? 12 : 15, weight: FontWeight.w700, color: urgent ? Toon.red : Toon.fg),
+            ),
           ),
         ),
       ],

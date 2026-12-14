@@ -54,7 +54,9 @@ together, GamePigeon-easy. Let it guide design and development choices.
   Boss Tables are bots only (friends later); Blackjack table limits are a
   first guess; Blackjack online tables' rules are a first guess; cash stakes / unlocks, boss
   stakes / quirks and tournament buy-ins are first guesses Luca may
-  change; Play's Data safety form still needs the online pips balance
+  change; bot-game payout rates (`Account.winnings` 0.6 / 1.25 / 1.75),
+  feat rewards and the daily streak ladder (`streakRewards`) are first
+  guesses; Play's Data safety form still needs the online pips balance
   (App activity > Other actions) and User IDs as required; the release
   checklist artifact is https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1.
 - **Release roadmap:** `docs/RELEASE.md` is the checklist to the public
@@ -305,6 +307,24 @@ weights cut from the variable font.
   faces, speech bubbles, pops, sounds, live scores in the commentary
   strip) so every game feels the same; don't write a new animation for
   something another game already does.
+- **Recap (every game's end):** `core/recap/recap.dart`: a game's
+  controller makes a `GameRecap` once it's over (players best first, a
+  `line` each, `Traits` = counts of what each did; `drawn` for no winner)
+  with the game's `GameNotes` (`lib/games/<game>/<game>_notes.dart`:
+  `notes` about play, `tips` = Improve your game, `feats` paying pips;
+  `standardFeats` too unless `standard` is false, as for Hold'em). End
+  cards show it (`GameOverCard(recap:)`, or `EndCardBody` in a custom card:
+  beside the result on its side) via `RecapBoard`, which writes it to the
+  `Account.notebook` once (`recordGame`: your record and streaks, everyone
+  you've met by name with their traits summed, feats). `showLeaderboard`
+  (end card and the preview; `GameInfo.notes`). Daily streak:
+  `Notebook.checkIn` / `Account.dailyCheckIn`, `features/home/daily_streak.dart`
+  (real app only). Hold'em records from `GameSummary` (`RecordGame`,
+  `poker_notes.dart` maps `PlayerReads` to traits).
+- **Background:** `core/session/away.dart`: `Away` (set from main.dart's
+  lifecycle); `Sound` and `Music` stay quiet while away; game controllers
+  pace with `GameTimer` (holds until back) and online heartbeats use
+  `awakeTimer` (skip while away, so shared tables sit you out).
 - **Landscape:** every screen must work both ways (tests run each phone
   upright and on its side: `phones` in `test/screens.dart`).
   `core/theme/split_page.dart` (`SplitPage`: two columns on its side) for
@@ -552,7 +572,10 @@ weights cut from the variable font.
   (`bjTables` limits + bot `difficulty`, open at the max bet, first on
   credit; `BjSitter`, `LocalBjTables`),
   Online (like cash tables): engine `blackjack/bj_tables.dart`
-  (`BjTable` limits, bot difficulty and `onlineRules` per table;
+  (`BjTable` limits, bot difficulty and `onlineRules` per table (all pay
+  3:2); shoes cut at 80–88%; `second_chance.dart`: after 4 losses in a row,
+  half the time a deal that would lose by the book is burnt (local; online
+  when you're the only person, `bjSecrets` `lost` per uid);
   `bjSeatCount`), referee `server/lib/src/bj_tables.dart` (`BjTables`
   extension: `bj/{table}` docs never expire, `bjSecrets/{table}` shoe
   seed + pos; lobby / sit / bet / insure / move / tick / leave; bets off

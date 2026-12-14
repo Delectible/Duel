@@ -422,3 +422,30 @@ class EndCardBody extends StatelessWidget {
     );
   }
 }
+
+/// Writes [recap] down once it's shown (for end cards that show their own
+/// board, like Hold'em's).
+class RecordGame extends StatefulWidget {
+  const RecordGame(this.recap, {super.key, required this.child});
+
+  final GameRecap? recap;
+  final Widget child;
+
+  @override
+  State<RecordGame> createState() => _RecordGameState();
+}
+
+class _RecordGameState extends State<RecordGame> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final r = widget.recap, account = AccountScope.maybeRead(context);
+    if (r == null || account == null || r.earned != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) account.recordGame(r);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

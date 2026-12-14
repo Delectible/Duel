@@ -82,7 +82,9 @@ void main() {
       expect(account.loungeGame, isNull);
       expect(account.stats('bosses').played, 1);
       final beat = account.bossesBeaten == 1;
-      expect(account.balance, beat ? anyOf(1400, 1600) : 800);
+      // Achievements pay too.
+      final paid = account.earned.keys.fold(0, (s, a) => s + a.reward);
+      expect(account.balance - paid, beat ? anyOf(1400, 1600) : 800);
       expect(account.earned.containsKey(Achievement.bossLou), beat);
       expect(account.rivalRecord('Lucky Lou').wins + account.rivalRecord('Lucky Lou').losses, 1);
       expect(account.memoryOf('Lucky Lou').hands, greaterThan(0), reason: 'Lou remembers you');

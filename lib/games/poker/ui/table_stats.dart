@@ -11,7 +11,9 @@ import 'package:duel_engine/poker/reads.dart';
 import 'package:duel_engine/poker/tournament.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/cards/card_view.dart';
+import '../../../core/recap/recap_view.dart';
 import '../../../core/theme/toon.dart';
+import '../poker_notes.dart';
 import '../../../core/table/table_bits.dart';
 import 'lounge_games.dart';
 import 'poker_controller.dart';
@@ -846,18 +848,43 @@ class GameSummary extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        ToonButton(
-          key: const Key('improve'),
-          color: Toon.blue,
-          radius: 12,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          onPressed: () => showCoach(context, me, players: lineup.length),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+        RecordGame(
+          c.recap,
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              const Icon(Icons.school_rounded, size: 20),
-              const SizedBox(width: 6),
-              Text('Improve your game', style: Toon.text(15)),
+              ToonButton(
+                key: const Key('improve'),
+                color: Toon.blue,
+                radius: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                onPressed: () => showCoach(context, me, players: lineup.length),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.school_rounded, size: 20),
+                    const SizedBox(width: 6),
+                    Text('Improve your game', style: Toon.text(15)),
+                  ],
+                ),
+              ),
+              ToonButton(
+                key: const Key('leaderboard'),
+                color: Toon.card,
+                radius: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                onPressed: () => showLeaderboard(context, 'holdem', "Texas Hold'em", notes: const PokerNotes()),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.leaderboard_rounded, size: 20),
+                    const SizedBox(width: 6),
+                    Text('Leaderboard', style: Toon.text(15)),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
