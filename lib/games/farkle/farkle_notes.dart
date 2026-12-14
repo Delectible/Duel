@@ -98,6 +98,9 @@ class FarkleNotes extends GameNotes {
   const FarkleNotes();
 
   @override
+  Set<String> get highs => const {'bestTurn', 'hotTurn'};
+
+  @override
   List<String> notes(Traits t, {required int players}) {
     final turns = t['turns'] ?? 0;
     if (turns < 4) return const [];

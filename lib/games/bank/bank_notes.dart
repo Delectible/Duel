@@ -74,6 +74,9 @@ class BankNotes extends GameNotes {
   const BankNotes();
 
   @override
+  Set<String> get highs => const {'bestBank', 'latest'};
+
+  @override
   List<String> notes(Traits t, {required int players}) {
     final rounds = t['rounds'] ?? 0, banks = t['banks'] ?? 0, busts = t['busts'] ?? 0;
     if (rounds < 3) return const [];

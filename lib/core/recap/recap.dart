@@ -74,6 +74,16 @@ abstract class GameNotes {
 
   /// Whether the standard feats apply (Hold'em has its own achievements).
   bool get standard => true;
+
+  /// Traits that are a best (one game's high), kept as the highest rather
+  /// than summed in the notebook.
+  Set<String> get highs => const {};
+
+  /// How the standard feats say "win" ('Win a game of Crazy Eights'), for
+  /// games where winning means something else (Blackjack: leave up).
+  String winOne(String title) => 'Win a game of $title';
+  String winMany(String title, String n) => 'Win $n games of $title';
+  String get atHard => 'against Hard bots';
 }
 
 /// One game's end: everyone's line, best first, and the tips for you.
@@ -202,9 +212,11 @@ Traits _traits(Object? t) => {
       if (e.value is int) e.key as String: e.value as int,
 };
 
-void _add(Traits into, Traits more) {
+void _add(Traits into, Traits more, [Set<String>? highs]) {
   for (final e in more.entries) {
-    into[e.key] = (into[e.key] ?? 0) + e.value;
+    into[e.key] = highs != null && highs.contains(e.key)
+        ? max(into[e.key] ?? 0, e.value)
+        : (into[e.key] ?? 0) + e.value;
   }
 }
 
@@ -224,30 +236,40 @@ List<int> placesFrom(List<num> scores, {bool lowWins = false, int? winner}) => [
 
 /// Every feat in a game.
 List<GameFeat> featsFor(String gameId, String title, GameNotes? notes) => [
-  if (notes?.standard ?? true) ...standardFeats(gameId, title),
+  if (notes?.standard ?? true) ...standardFeats(gameId, title, notes),
   ...?notes?.feats(gameId),
 ];
 
 /// Feats every game has.
-List<GameFeat> standardFeats(String gameId, String title) => [
-  GameFeat('$gameId.win', 'First win', 'Win a game of $title.', 25, (g, _) => g.youWon),
+List<GameFeat> standardFeats(String gameId, String title, [GameNotes? notes]) => [
+  GameFeat('$gameId.win', 'First win', '${_winOne(notes, title)}.', 25, (g, _) => g.youWon),
   GameFeat(
     '$gameId.hard',
     'Beat the best',
-    'Win a game of $title against Hard bots.',
+    '${_winOne(notes, title)} ${notes?.atHard ?? 'against Hard bots'}.',
     100,
     (g, _) => g.youWon && g.difficulty == Difficulty.hard,
   ),
-  GameFeat('$gameId.streak', 'On a roll', 'Win three games of $title in a row.', 75, (_, r) => r.streak >= 3),
-  GameFeat('$gameId.ten', 'Old hand', 'Win ten games of $title.', 150, (_, r) => r.won >= 10),
+  GameFeat(
+    '$gameId.streak',
+    'On a roll',
+    '${_winMany(notes, title, 'three')} in a row.',
+    75,
+    (_, r) => r.streak >= 3,
+  ),
+  GameFeat('$gameId.ten', 'Old hand', '${_winMany(notes, title, 'ten')}.', 150, (_, r) => r.won >= 10),
   GameFeat(
     '$gameId.full',
     'Full table',
-    'Win a game of $title against four or more players.',
+    '${_winOne(notes, title)} against four or more players.',
     75,
     (g, _) => g.youWon && g.size >= 5,
   ),
 ];
+
+String _winOne(GameNotes? n, String title) => n?.winOne(title) ?? 'Win a game of $title';
+String _winMany(GameNotes? n, String title, String count) =>
+    n?.winMany(title, count) ?? 'Win $count games of $title';
 
 /// Daily streak rewards: day 1, 2, ... (the last repeats).
 const streakRewards = [25, 50, 75, 100, 150, 200, 300];
@@ -286,7 +308,7 @@ class Notebook {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (me != null) {
       final r = record(game.gameId)..played += 1;
-      _add(r.traits, me.traits);
+      _add(r.traits, me.traits, game.notes?.highs);
       if (game.youWon) {
         r
           ..won += 1
@@ -309,7 +331,7 @@ class Notebook {
         if (me.place < p.place) a.yours++;
         if (p.place < me.place) a.theirs++;
       }
-      _add(a.traits, p.traits);
+      _add(a.traits, p.traits, game.notes?.highs);
     }
     if (book.length > keep) {
       final old = [...book.values]..sort((a, b) => a.lastSeen.compareTo(b.lastSeen));

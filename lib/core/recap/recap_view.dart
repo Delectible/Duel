@@ -54,7 +54,7 @@ class _RecapBoardState extends State<RecapBoard> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final p in r.players) _Row(p, notes: r.notesOn(p)),
+        for (final p in r.players) _Row(p, notes: r.notesOn(p), drawn: r.drawn),
         for (final f in _earned)
           Container(
             key: ValueKey('feat ${f.id}'),
@@ -126,9 +126,10 @@ class _RecapBoardState extends State<RecapBoard> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row(this.p, {required this.notes});
+  const _Row(this.p, {required this.notes, this.drawn = false});
 
   final RecapPlayer p;
+  final bool drawn;
   final List<String> notes;
 
   @override
@@ -143,7 +144,7 @@ class _Row extends StatelessWidget {
       children: [
         SizedBox(
           width: 34,
-          child: Text(_ordinal(p.place), style: Toon.text(14, weight: FontWeight.w800)),
+          child: Text(drawn ? 'Draw' : _ordinal(p.place), style: Toon.text(14, weight: FontWeight.w800)),
         ),
         Face(p.who, size: 28),
         const SizedBox(width: 8),
@@ -318,7 +319,10 @@ class Leaderboard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(f.title, style: Toon.text(14, weight: FontWeight.w800)),
-                        Text(f.text, style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted)),
+                        Text(
+                          f.text,
+                          style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted),
+                        ),
                       ],
                     ),
                   ),
@@ -370,7 +374,11 @@ class _BoardRow extends StatelessWidget {
       key: ValueKey('board ${row.you ? 'you' : row.who.name}'),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
-      decoration: Toon.box(row.you ? Color.lerp(Toon.card, Toon.yellow, 0.35)! : Toon.card, radius: 14, shadow: 2),
+      decoration: Toon.box(
+        row.you ? Color.lerp(Toon.card, Toon.yellow, 0.35)! : Toon.card,
+        radius: 14,
+        shadow: 2,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

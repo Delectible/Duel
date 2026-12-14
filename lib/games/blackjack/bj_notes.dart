@@ -240,6 +240,18 @@ class BjNotes extends GameNotes {
   const BjNotes();
 
   @override
+  Set<String> get highs => const {'bookRun'};
+
+  @override
+  String winOne(String title) => 'Leave a table up';
+
+  @override
+  String winMany(String title, String n) => 'Leave a table up $n times';
+
+  @override
+  String get atHard => 'at a Hard table';
+
+  @override
   List<String> notes(Traits t, {required int players}) {
     final hands = t['hands'] ?? 0;
     if (hands < 5) return const [];
