@@ -63,4 +63,28 @@ void main() {
     // ...but not hopeless for the easy one.
     expect(easy, greaterThan(30));
   });
+
+  test('three players: two Hards are harder than two Normals (they don\'t just tie each other)', () {
+    double share(Difficulty others) {
+      var won = 0.0;
+      for (var seed = 0; seed < 400; seed++) {
+        final rng = Random(seed);
+        final g = Goofspiel(players: 3, rng: rng);
+        final bots = [
+          GopsBot(me: 0, difficulty: Difficulty.normal, rng: rng),
+          for (var p = 1; p < 3; p++) GopsBot(me: p, difficulty: others, rng: rng),
+        ];
+        while (!g.isOver) {
+          final bids = [for (final b in bots) b.decide(g)];
+          for (var p = 0; p < 3; p++) {
+            g.bid(p, bids[p]);
+          }
+        }
+        if (g.winners.contains(0)) won += 1 / g.winners.length;
+      }
+      return won / 400;
+    }
+
+    expect(share(Difficulty.hard), lessThan(share(Difficulty.normal) - 0.04));
+  });
 }

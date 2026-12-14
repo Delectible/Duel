@@ -4,36 +4,65 @@ import '../cards.dart';
 import '../difficulty.dart';
 import 'blitz.dart';
 
+/// How a bot plays: knobs per difficulty (open for the balance tools).
+class BlitzSkill {
+  const BlitzSkill({required this.noise, this.slip = 0, this.crowd = 0, this.sharp = false});
+
+  /// Randomness added to every move's score (the scores run about 0..150).
+  final double noise;
+
+  /// Chance of not thinking at all: any legal move, an attack half the time
+  /// when there is one.
+  final double slip;
+
+  /// More slips (or fewer, below 0) for each player past two: a crowded
+  /// table is harder to follow, or where Hard's eye counts most.
+  final double crowd;
+
+  /// Hard's eye: always at the leader, hoards a colour for its next Blitz,
+  /// saves its Aces.
+  final bool sharp;
+
+  static BlitzSkill of(Difficulty d) => switch (d) {
+    Difficulty.easy => const BlitzSkill(noise: 30, slip: 0.35, crowd: 0.1),
+    Difficulty.normal => const BlitzSkill(noise: 12),
+    Difficulty.hard => const BlitzSkill(noise: 3, slip: 0.1, crowd: -0.025, sharp: true),
+  };
+}
+
 /// Plays Blitz for a bot.
 ///
-/// Easy picks almost at random (an attack when it sees one, half the
-/// time). Normal and Hard score every move: a Blitz on the castle with the
-/// most face-up cards, then knocking out a castle's last card, pairs (free
-/// cards and another go), strikes on the biggest castle, fortifying when
-/// low, and scouting with the card it needs least. Hard aims harder (always
-/// at the leader), hoards a colour for its next Blitz and saves its Aces.
+/// Every move is scored: a Blitz on the castle with the most face-up cards,
+/// then knocking out a castle's last card, pairs (free cards and another
+/// go), strikes on the biggest castle, fortifying when low, and scouting
+/// with the card it needs least. Easy often doesn't think (any move; an
+/// attack when it sees one, half the time), more so at a crowded table, and
+/// judges loosely; Normal a little loosely; Hard aims harder (always at the
+/// leader), hoards a colour for its next Blitz and saves its Aces, but now
+/// and then slips too.
 class BlitzBot {
-  BlitzBot({required this.difficulty, required this.rng});
+  BlitzBot({required this.difficulty, required this.rng, BlitzSkill? skill})
+    : skill = skill ?? BlitzSkill.of(difficulty);
 
   final Difficulty difficulty;
   final Random rng;
+  final BlitzSkill skill;
 
   BlitzMove decide(Blitz g, int me) {
     final moves = g.moves(me);
     if (moves.length == 1) return moves.single;
-    if (difficulty == Difficulty.easy) {
+    if (rng.nextDouble() < skill.slip + skill.crowd * (g.players - 2)) {
       final attacks = moves.where((m) => m is Strike || m is BlitzAttack).toList();
       if (attacks.isNotEmpty && rng.nextBool()) return attacks[rng.nextInt(attacks.length)];
       final calm = moves.where((m) => m is! Scout).toList();
       final pool = calm.isNotEmpty && rng.nextBool() ? calm : moves;
       return pool[rng.nextInt(pool.length)];
     }
-    final hard = difficulty == Difficulty.hard;
-    final noise = hard ? 3.0 : 12.0;
+    final hard = skill.sharp;
     BlitzMove? best;
     var bestScore = -1e9;
     for (final m in moves) {
-      final s = _score(g, me, m, hard) + rng.nextDouble() * noise;
+      final s = _score(g, me, m, hard) + rng.nextDouble() * skill.noise;
       if (s > bestScore) {
         bestScore = s;
         best = m;

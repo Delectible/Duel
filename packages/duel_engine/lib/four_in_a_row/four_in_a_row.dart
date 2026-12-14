@@ -90,53 +90,109 @@ class FourInARow {
   }
 }
 
+/// How a bot plays: knobs per difficulty (open for the balance tools).
+class RowSkill {
+  const RowSkill({
+    required this.depth,
+    this.seeWin = 1,
+    this.seeBlock = 1,
+    this.slip = 0,
+    this.noise = 0,
+    this.shallow = 0,
+  });
+
+  /// How many moves ahead it looks.
+  final int depth;
+
+  /// Chance it spots a four of its own it could make right now.
+  final double seeWin;
+
+  /// Chance it spots a four you could make next move, and blocks it.
+  final double seeBlock;
+
+  /// Chance of a careless move: it only looks at its own move.
+  final double slip;
+
+  /// How loosely it judges positions, in score points (a three with an
+  /// open end is about 20): picks among moves that look about as good.
+  final double noise;
+
+  /// Chance it thinks less far ahead this move (three moves fewer).
+  final double shallow;
+
+  static RowSkill of(Difficulty d) => switch (d) {
+    Difficulty.easy => const RowSkill(depth: 2, seeWin: 0.9, seeBlock: 0.7, slip: 0.05, noise: 30),
+    Difficulty.normal => const RowSkill(depth: 4, seeBlock: 0.97, slip: 0.05, noise: 40),
+    Difficulty.hard => const RowSkill(depth: 7, seeBlock: 0.98, slip: 0.04, noise: 35, shallow: 0.4),
+  };
+}
+
 /// The bot: looks ahead with minimax and alpha-beta pruning.
-/// - Easy: 2 moves ahead, often plays something else.
-/// - Normal: 4 moves ahead.
-/// - Hard: 7 moves ahead with a positional score: very hard to beat.
+/// - Easy: 2 moves ahead, judges loosely, misses about a third of your
+///   threats and now and then its own win.
+/// - Normal: 4 moves ahead, judges positions loosely, now and then misses a
+///   threat or plays without looking ahead.
+/// - Hard: 7 moves ahead (sometimes 4), judges more tightly, very rarely
+///   careless: hard to beat, but not a wall.
 class RowBot {
-  RowBot({required this.difficulty, required this.rng, this.me = 1});
+  RowBot({required this.difficulty, required this.rng, this.me = 1, RowSkill? skill})
+    : skill = skill ?? RowSkill.of(difficulty);
 
   final Difficulty difficulty;
   final Random rng;
   final int me;
+  final RowSkill skill;
 
-  int get depth => const [2, 4, 7][difficulty.index];
+  int get depth => skill.depth;
 
   static const _order = [3, 2, 4, 1, 5, 0, 6]; // centre first prunes more
 
   int decide(FourInARow game) {
     final open = game.openColumns;
-    // Always take a win; always block a loss (even Easy).
     final win = game.winningMoves(me);
-    if (win.isNotEmpty) return win.first;
-    final block = game.winningMoves(1 - me);
-    if (block.isNotEmpty && difficulty != Difficulty.easy) return block.first;
-    if (difficulty == Difficulty.easy && rng.nextDouble() < 0.35) {
-      return block.isNotEmpty && rng.nextBool() ? block.first : open[rng.nextInt(open.length)];
+    if (win.isNotEmpty && rng.nextDouble() < skill.seeWin) return win[rng.nextInt(win.length)];
+    final threats = game.winningMoves(1 - me);
+    final seesThreat = threats.isNotEmpty && rng.nextDouble() < skill.seeBlock;
+    if (seesThreat) return threats.first;
+    // What it didn't see, it doesn't play (unless nothing else is left).
+    var cols = [
+      for (final c in _order)
+        if (open.contains(c) && !win.contains(c) && !threats.contains(c)) c,
+    ];
+    if (cols.isEmpty) {
+      cols = [
+        for (final c in _order)
+          if (open.contains(c)) c,
+      ];
     }
+    final careless = rng.nextDouble() < skill.slip;
+    final depth = careless
+        ? 1
+        : rng.nextDouble() < skill.shallow
+        ? max(2, skill.depth - 3)
+        : skill.depth;
     final board = [
       for (final col in game.board) [...col],
     ];
-    var best = -1 << 40, choice = open.first;
-    final scores = <int, int>{};
-    for (final c in _order.where(open.contains)) {
+    var best = -1e18, choice = cols.first;
+    for (final c in cols) {
       final r = _height(board, c);
       board[c][r] = me;
-      final v = _wins(board, c, r, me) ? 1 << 30 : -_search(board, depth - 1, -(1 << 40), 1 << 40, 1 - me);
+      final v = _wins(board, c, r, me)
+          ? (1 << 30)
+          : depth == 1
+          ? _score(board, me)
+          : -_search(board, depth - 1, -(1 << 40), 1 << 40, 1 - me);
       board[c][r] = -1;
-      scores[c] = v;
-      if (v > best) {
-        best = v;
+      // Judged loosely: a little randomness on top (never enough to hide a
+      // forced win or loss, which score in the millions).
+      final s = v + (rng.nextDouble() * 2 - 1) * skill.noise;
+      if (s > best) {
+        best = s;
         choice = c;
       }
     }
-    // Among equally good moves, a little variety.
-    final ties = [
-      for (final e in scores.entries)
-        if (e.value == best) e.key,
-    ];
-    return ties.length > 1 ? ties[rng.nextInt(ties.length)] : choice;
+    return choice;
   }
 
   /// Negamax with alpha-beta: the score for [p] to move.

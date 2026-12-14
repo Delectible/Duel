@@ -39,21 +39,30 @@ void main() {
     expect(d.isOver, isTrue);
   });
 
-  test('every bot takes a win and Normal+ blocks one', () {
+  test('Normal+ nearly always takes a win and blocks one; Easy usually, not always', () {
+    // Bot to move with three in a row on the bottom: 1 at cols 4,5,6.
+    final g = FourInARow(first: 1);
+    for (final c in [4, 0, 5, 0, 6, 1]) {
+      g.drop(c);
+    }
+    // Bot to move against your three on the bottom: 0 at cols 0,1,2.
+    final h = FourInARow();
+    for (final c in [0, 6, 1, 6, 2]) {
+      h.drop(c);
+    }
     for (final diff in Difficulty.values) {
-      final bot = RowBot(difficulty: diff, rng: Random(1));
-      // Bot to move with three in a row on the bottom: 1 at cols 4,5,6.
-      final g = FourInARow(first: 1);
-      for (final c in [4, 0, 5, 0, 6, 1]) {
-        g.drop(c);
+      var wins = 0, blocks = 0;
+      for (var seed = 0; seed < 200; seed++) {
+        final bot = RowBot(difficulty: diff, rng: Random(seed));
+        if (bot.decide(g) == 3) wins++;
+        if (bot.decide(h) == 3) blocks++;
       }
-      expect(bot.decide(g), 3, reason: '${diff.label} takes the win');
-      if (diff != Difficulty.easy) {
-        final h = FourInARow();
-        for (final c in [0, 6, 1, 6, 2]) {
-          h.drop(c);
-        }
-        expect(bot.decide(h), 3, reason: '${diff.label} blocks');
+      if (diff == Difficulty.easy) {
+        expect(wins, inInclusiveRange(150, 199), reason: 'Easy takes most wins');
+        expect(blocks, inInclusiveRange(100, 170), reason: 'Easy blocks often, not always');
+      } else {
+        expect(wins, 200, reason: '${diff.label} takes the win');
+        expect(blocks, greaterThanOrEqualTo(185), reason: '${diff.label} blocks');
       }
     }
   });
