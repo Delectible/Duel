@@ -84,6 +84,24 @@ void main() {
     expect(LiarsGame.exactly(2, 4, 0.5), closeTo(6 / 16, 1e-9));
   });
 
+  test('bots read bids as hints: the odds stay odds, a bid on a face makes it likelier', () {
+    final g = rolled([
+      [2, 3, 4, 5, 6],
+      [2, 2, 3, 4, 6],
+    ]);
+    final bot = LiarsBot(me: 0, difficulty: Difficulty.hard, style: LiarsStyle.cautious);
+    const bid = LiarsBid(3, 5);
+    final before = bot.believe(g, bid);
+    var total = 0.0;
+    for (var n = 0; n <= 10; n++) {
+      total += bot.believe(g, LiarsBid(n, 5), exact: true);
+    }
+    expect(total, closeTo(1, 1e-9));
+    g.raise(0, const LiarsBid(1, 3));
+    g.raise(1, const LiarsBid(2, 5));
+    expect(bot.believe(g, bid), greaterThan(before));
+  });
+
   int play(List<Difficulty> levels, Random rng) {
     final n = levels.length;
     final g = LiarsGame(players: n, first: rng.nextInt(n));

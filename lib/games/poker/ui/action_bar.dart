@@ -522,6 +522,11 @@ class _TurnClock extends StatelessWidget {
   Widget build(BuildContext context) {
     final urgent = left <= 10;
     final color = urgent ? Toon.red : Toon.yellow;
+    final label = Text(
+      '${left}s',
+      textAlign: TextAlign.right,
+      style: Toon.text(thin ? 12 : 15, weight: FontWeight.w700, color: urgent ? Toon.red : Toon.fg),
+    );
     return Row(
       key: const Key('turn clock'),
       children: [
@@ -552,14 +557,7 @@ class _TurnClock extends StatelessWidget {
         SizedBox(
           width: 34,
           height: thin ? 9 : null,
-          child: OverflowBox(
-            maxHeight: 20,
-            child: Text(
-              '${left}s',
-              textAlign: TextAlign.right,
-              style: Toon.text(thin ? 12 : 15, weight: FontWeight.w700, color: urgent ? Toon.red : Toon.fg),
-            ),
-          ),
+          child: thin ? OverflowBox(maxHeight: 20, child: label) : label,
         ),
       ],
     );

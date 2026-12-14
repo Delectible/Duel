@@ -1,14 +1,25 @@
 // ignore_for_file: avoid_print
-// Bot difficulty balance for Hold'em Sit & Gos: seat 0 is a stand-in for a
-// person. Styles are dealt like the app (shuffled, no two alike). With
-// `app`, seat 1 is the app's rival (Vinnie / Roxy / The Professor: shark,
-// maniac or rock) a level up, as in every bot Sit & Go; without it, every
-// bot plays at the cell's level. Runs on every core.
+// Bot difficulty balance for Hold'em Sit & Gos: one player is a stand-in
+// for a person. Styles are dealt like the app (shuffled, no two alike).
+// With `app`, the stand-in's left-hand neighbour is the app's rival
+// (Vinnie / Roxy / The Professor: shark, maniac or rock) a level up, as in
+// every bot Sit & Go; with `pure` (the default), every bot plays at the
+// cell's level.
 //
-//   dart run tool/balance/poker.dart [sit&gos per cell] [app|pure]
+// Deals are duplicated to cut the luck: each deal (the same decks hand by
+// hand, the same button) is played once per seat, the stand-in moving round
+// the table, so over a set every player gets every seat's cards. Rows give
+// the stand-in's 1st-place rate, x its fair share, and a 95% interval.
+// Runs on every core.
+//
+//   dart run tool/balance/poker.dart [deals per cell] [app|pure] [sizes, e.g. 2,6] [quick] [H:N ...]
+//
+// `quick` plays only the key rows (N vs E, N vs H, E vs N); `H:N` and the
+// like pick rows (stand-in : opponents).
 import 'dart:isolate';
 import 'dart:math';
 
+import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/poker/bot.dart';
 import 'package:duel_engine/poker/reads.dart';
@@ -16,98 +27,115 @@ import 'package:duel_engine/poker/sit_and_go.dart';
 
 const rivalStyles = [BotStyle.shark, BotStyle.maniac, BotStyle.rock];
 
-/// Plays [games] Sit & Gos; returns [wins per seat..., hands total].
-List<int> run(List<int> levels, bool app, int? button, int games, int seed) {
+/// Plays [deals] duplicated deals; returns [stand-in wins, games, hands].
+List<int> run(int me, int them, int n, bool app, int deals, int seed) {
   final rng = Random(seed);
-  final n = levels.length;
-  final out = List.filled(n + 1, 0);
-  for (var t = 0; t < games; t++) {
-    final g = SitAndGo(
-      names: [for (var i = 0; i < n; i++) 'P$i'],
-      config: SitAndGoConfig.forPlayers(n),
-      rng: rng,
-      button: button,
-    );
+  var wins = 0, games = 0, hands = 0;
+  for (var d = 0; d < deals; d++) {
+    final deckSeed = rng.nextInt(1 << 30);
+    final button = rng.nextInt(n);
+    // Player j's style and level (player 0 is the stand-in).
     final deck = [...BotStyle.values]..shuffle(rng);
-    final styles = [for (var i = 0; i < n; i++) deck[i % deck.length]];
-    final lv = [for (final l in levels) Difficulty.values[l]];
+    final styles = [for (var j = 0; j < n; j++) deck[j % deck.length]];
+    final levels = [for (var j = 0; j < n; j++) Difficulty.values[j == 0 ? me : them]];
     if (app) {
       styles[1] = rivalStyles[rng.nextInt(3)];
-      lv[1] = Difficulty.values[min(lv[1].index + 1, 2)];
+      levels[1] = Difficulty.values[min(them + 1, 2)];
     }
-    final bots = [for (var i = 0; i < n; i++) PokerBot(style: styles[i], difficulty: lv[i], rng: rng)];
-    final reads = TableReads(n);
-    while (!g.isOver) {
-      final h = g.startHand();
-      reads.startHand(h, g.handSeats);
-      while (h.result == null) {
-        if (h.toAct == null) {
-          h.nextStreet();
-          continue;
-        }
-        final m = bots[g.handSeats[h.toAct!]].decide(h, reads: reads, seats: g.handSeats);
-        reads.observe(h, g.handSeats, m);
-        h.apply(m);
+    for (var r = 0; r < n; r++) {
+      // Player j sits at seat (j + r) % n.
+      final at = [for (var j = 0; j < n; j++) (j + r) % n];
+      final bySeat = List.filled(n, 0);
+      for (var j = 0; j < n; j++) {
+        bySeat[at[j]] = j;
       }
-      reads.endHand(h, g.handSeats, number: g.handsPlayed);
-      g.finishHand();
+      final g = SitAndGo(
+        names: [for (var s = 0; s < n; s++) 'P$s'],
+        config: SitAndGoConfig.forPlayers(n),
+        rng: rng,
+        button: button,
+      );
+      final botRng = Random(rng.nextInt(1 << 30));
+      final bots = [
+        for (var s = 0; s < n; s++)
+          PokerBot(style: styles[bySeat[s]], difficulty: levels[bySeat[s]], rng: botRng),
+      ];
+      final reads = TableReads(n);
+      while (!g.isOver) {
+        final h = g.startHand(deck: Deck.shuffled(Random(deckSeed + g.handsPlayed)));
+        reads.startHand(h, g.handSeats);
+        while (h.result == null) {
+          if (h.toAct == null) {
+            h.nextStreet();
+            continue;
+          }
+          final m = bots[g.handSeats[h.toAct!]].decide(h, reads: reads, seats: g.handSeats);
+          reads.observe(h, g.handSeats, m);
+          h.apply(m);
+        }
+        reads.endHand(h, g.handSeats, number: g.handsPlayed);
+        g.finishHand();
+      }
+      if (g.players.firstWhere((p) => p.place == 1).seat == at[0]) wins++;
+      games++;
+      hands += g.handsPlayed;
     }
-    out[g.players.firstWhere((p) => p.place == 1).seat]++;
-    out[n] += g.handsPlayed;
   }
-  return out;
+  return [wins, games, hands];
 }
 
 late int perCell;
 late bool app;
 var seed = 100;
 
-/// Splits a cell over the cores; returns wins per seat and hands total.
-Future<List<int>> cell(List<int> levels, {int? button}) async {
+/// Splits a cell over the cores.
+Future<List<int>> cell(int me, int them, int n) async {
   const cores = 4;
   final a = app, each = (perCell + cores - 1) ~/ cores, s0 = seed;
   final parts = await Future.wait([
-    for (var c = 0; c < cores; c++)
-      Isolate.run(() => run(levels, a, button, each, s0 + c)),
+    for (var c = 0; c < cores; c++) Isolate.run(() => run(me, them, n, a, each, s0 + c)),
   ]);
   seed += cores;
-  return [for (var i = 0; i <= levels.length; i++) parts.fold(0, (s, p) => s + p[i])];
+  return [for (var i = 0; i < 3; i++) parts.fold(0, (s, p) => s + p[i])];
 }
 
-String pc(double x) => '${(100 * x).toStringAsFixed(1)}%'.padLeft(6);
-double rate(List<int> r, int seat) => r[seat] / r.take(r.length - 1).reduce((a, b) => a + b);
+String show(List<int> r, int n) {
+  final p = r[0] / r[1];
+  // The plain binomial interval over games: duplicated deals cancel some
+  // of the luck, so the real one is a little tighter.
+  final ci = 1.96 * sqrt(p * (1 - p) / r[1]);
+  return '${(100 * p).toStringAsFixed(1).padLeft(5)}% ±${(100 * ci).toStringAsFixed(1)} '
+      'x${(p * n).toStringAsFixed(2)}';
+}
 
 Future<void> main(List<String> args) async {
-  perCell = args.isNotEmpty ? int.parse(args[0]) : 400;
-  app = args.length < 2 || args[1] == 'app';
+  perCell = args.isNotEmpty ? int.parse(args[0]) : 200;
+  app = args.length > 1 && args[1] == 'app';
+  final sizes = args.length > 2 ? args[2].split(',').map(int.parse).toList() : [2, 6];
+  final quick = args.contains('quick');
   const e = 0, nm = 1, h = 2;
   const names = ['Easy', 'Normal', 'Hard'];
-  print("Hold'em Sit & Go, ${app ? 'app lineup (seat 1 = rival, a level up)' : 'pure lineup'}; "
-      '~$perCell per cell; 1st-place rate');
-  for (final n in [2, 6]) {
-    print('$n players (fair ${pc(1 / n)}):');
-    for (final me in [nm, e]) {
-      final row = <String>[];
-      for (final them in me == nm ? [e, nm, h] : [e, nm]) {
-        final r = await cell([me, for (var p = 1; p < n; p++) them]);
-        row.add('${names[them]} ${pc(rate(r, 0))}');
-      }
-      print('  seat0 ${names[me].padRight(6)} vs ${row.join('  ')}');
+  print(
+    "Hold'em Sit & Go, ${app ? 'app lineup (left of the stand-in = rival, a level up)' : 'pure lineup'}; "
+    '$perCell deals per cell, each played from every seat; stand-in 1st-place rate',
+  );
+  final picked = [
+    for (final a in args)
+      if (RegExp(r'^[ENH]:[ENH]$').hasMatch(a)) ('ENH'.indexOf(a[0]), 'ENH'.indexOf(a[2])),
+  ];
+  final cells = picked.isNotEmpty
+      ? picked
+      : quick
+      ? [(nm, e), (nm, h), (e, nm)]
+      : [(nm, e), (nm, nm), (nm, h), (e, e), (e, nm), (h, nm)];
+  for (final n in sizes) {
+    print('$n players (fair ${(100 / n).toStringAsFixed(1)}%):');
+    for (final (me, them) in cells) {
+      final r = await cell(me, them, n);
+      print(
+        '  ${names[me].padRight(6)} vs ${names[them].padRight(6)} ${show(r, n)}'
+        '  (${(r[2] / r[1]).toStringAsFixed(0)} hands)',
+      );
     }
   }
-  final was = app;
-  app = false;
-  print('Head to head (pure, button alternates by random deal):');
-  for (final (a, b) in [(e, nm), (nm, h), (e, h)]) {
-    final r = await cell([a, b]);
-    print('  ${names[a]} vs ${names[b]}: ${names[a]} ${pc(rate(r, 0))}');
-  }
-  print('Seat (all Normal, pure, seat 0 on the button for hand 1):');
-  for (final n in [2, 6]) {
-    final r = await cell(List.filled(n, nm), button: 0);
-    final games = r.take(n).reduce((a, b) => a + b);
-    print('  $n players: ${[for (var s = 0; s < n; s++) pc(rate(r, s))].join(' ')}'
-        '  | ${(r[n] / games).toStringAsFixed(0)} hands a game');
-  }
-  app = was;
 }

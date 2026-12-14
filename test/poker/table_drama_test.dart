@@ -16,10 +16,11 @@ void main() {
   testWidgets('bots think for 2 to 10 seconds; Skip hurries them', (tester) async {
     final c = PokerController(bots: 3, difficulty: Difficulty.easy, rng: Random(4))..start();
     // Time each bot's turn, from its turn starting to its move, in 50 ms
-    // steps; Skip once, on the sixth.
+    // steps; Skip once, on the sixth (the bots then hurry until your move:
+    // those turns aren't timed).
     final times = <int>[];
     int? turnOf, hurried;
-    var since = 0, now = 0, turns = 0, skipping = false;
+    var since = 0, now = 0, turns = 0, skipping = false, rushed = false;
     while (times.length < 10 && now < 600000) {
       if (c.phase == TablePhase.shuffle) {
         c.shuffleDeck();
@@ -30,11 +31,16 @@ void main() {
       final key = seat == null || seat == 0 ? null : seat * 1000 + c.hand!.street.index * 10 + c.handNumber;
       if (key != turnOf) {
         if (turnOf != null) {
-          skipping ? hurried = now - since : times.add(now - since);
+          if (skipping) {
+            hurried = now - since;
+          } else if (!rushed) {
+            times.add(now - since);
+          }
         }
         skipping = false;
         turnOf = key;
         since = now;
+        rushed = c.hurrying;
         if (key != null && ++turns == 6) {
           c.hurry();
           skipping = true;

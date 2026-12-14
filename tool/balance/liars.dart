@@ -1,7 +1,9 @@
 // ignore_for_file: avoid_print
 // Bot difficulty balance for Liar's Dice: seat 0 is a stand-in for a person.
 //
-//   dart run tool/balance/liars.dart [games per cell] [dice each]
+//   dart run tool/balance/liars.dart [games per cell] [dice each] [quick]
+//
+// `quick` prints only the stand-in rows and the call accuracy.
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -21,7 +23,13 @@ List<double> play(List<Difficulty> levels, {required int first}) {
   final reads = LiarsReads(n);
   final bots = [
     for (var p = 0; p < n; p++)
-      LiarsBot(me: p, difficulty: levels[p], style: LiarsStyle.values[rng.nextInt(3)], rng: rng, reads: reads),
+      LiarsBot(
+        me: p,
+        difficulty: levels[p],
+        style: LiarsStyle.values[rng.nextInt(3)],
+        rng: rng,
+        reads: reads,
+      ),
   ];
   while (!g.isOver) {
     if (g.needsRoll) {
@@ -59,6 +67,7 @@ String pc(double x) => '${(100 * x).toStringAsFixed(1)}%'.padLeft(6);
 void main(List<String> args) {
   final games = args.isNotEmpty ? int.parse(args[0]) : 8000;
   if (args.length > 1) rules = LiarsRules(dice: int.parse(args[1]));
+  final quick = args.contains('quick');
   rng = Random(13);
   const e = Difficulty.easy, nm = Difficulty.normal, h = Difficulty.hard;
   print("Liar's Dice (${rules.dice} dice each, ones wild, spot on; $games games per cell)");
@@ -71,6 +80,7 @@ void main(List<String> args) {
       print('  seat0 ${me.label.padRight(6)} vs ${row.join('  ')}');
     }
   }
+  if (quick) return printCalls();
   print('Head to head (alternating first):');
   for (final (a, b) in [(e, nm), (nm, h), (e, h)]) {
     var won = 0.0;
@@ -89,14 +99,22 @@ void main(List<String> args) {
         share[p] += s[p];
       }
     }
-    print('  $n players: ${[for (final s in share) pc(s / games)].join(' ')}'
-        '  | ${(roundsTotal / gamesTotal).toStringAsFixed(1)} rounds, '
-        '${(bidsTotal / gamesTotal).toStringAsFixed(0)} bids a game');
+    print(
+      '  $n players: ${[for (final s in share) pc(s / games)].join(' ')}'
+      '  | ${(roundsTotal / gamesTotal).toStringAsFixed(1)} rounds, '
+      '${(bidsTotal / gamesTotal).toStringAsFixed(0)} bids a game',
+    );
   }
+  printCalls();
+}
+
+void printCalls() {
   print('Calls (all games): Liar! right / Spot on right, by caller level');
   for (final d in Difficulty.values) {
     final c = calls[d] ?? [0, 0, 0, 0];
-    print('  ${d.label.padRight(6)} liar ${pc(c[1] / max(1, c[0]))} of ${c[0]}, '
-        'spot on ${pc(c[3] / max(1, c[2]))} of ${c[2]}');
+    print(
+      '  ${d.label.padRight(6)} liar ${pc(c[1] / max(1, c[0]))} of ${c[0]}, '
+      'spot on ${pc(c[3] / max(1, c[2]))} of ${c[2]}',
+    );
   }
 }

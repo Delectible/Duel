@@ -70,10 +70,11 @@ class LiarsReads {
 }
 
 /// Decides a bot's turn from what it can know: its own cup, how many dice
-/// are out, and the bids so far. Normal and Hard bots read the others'
-/// bids as hints about their cups (trusting liars less); Hard bots also
-/// call "spot on" when the odds are there and bluff with a plan. Easy bots
-/// guess, and give away their bluffs by thinking longer.
+/// are out, and the bids so far. Bots read the others' bids as hints about
+/// their cups (trusting liars less; Hard bots fully, Normal less, Easy
+/// least); Normal and Hard bots call "spot on" when the count looks likely
+/// to be just right. Easy bots go more by feel, and give away their bluffs
+/// by thinking longer.
 class LiarsBot {
   LiarsBot({required this.me, required this.difficulty, required this.style, Random? rng, LiarsReads? reads})
     : _rng = rng ?? Random(),
@@ -86,26 +87,66 @@ class LiarsBot {
   final Random _rng;
 
   /// The chance [b] is true as this bot sees it, using the others' bids as
-  /// hints (Normal and Hard).
+  /// hints. With [exact], the chance the count is just right (spot on).
   double believe(LiarsGame g, LiarsBid b, {bool exact = false}) {
-    final unknown = g.totalDice - g.counts[me];
-    var need = b.count - g.mine(me, b.face);
-    var hidden = unknown;
-    if (difficulty != Difficulty.easy) {
-      // Someone who bid this face probably holds some: count part of a
-      // die per bid, more for players whose bids have stood up.
-      final hinted = <int, double>{};
-      for (final (p, bid) in g.bids) {
-        if (p == me || bid.face != b.face) continue;
-        hinted[p] = max(hinted[p] ?? 0, reads.trust(p) * (difficulty == Difficulty.hard ? 1.1 : 0.7));
-      }
-      final assumed = hinted.values.fold(0.0, (a, b) => a + b).floor();
-      need -= assumed;
-      hidden -= assumed;
+    final dist = _unseen(g, b.face);
+    final need = b.count - g.mine(me, b.face);
+    if (exact) return need < 0 || need >= dist.length ? 0 : dist[need];
+    if (need <= 0) return 1;
+    var sum = 0.0;
+    for (var k = need; k < dist.length; k++) {
+      sum += dist[k];
     }
-    final p = g.faceChance(b.face);
-    if (exact) return LiarsGame.exactly(need, max(0, hidden), p);
-    return LiarsGame.atLeast(need, max(0, hidden), p);
+    return sum.clamp(0.0, 1.0);
+  }
+
+  /// How far this bot reads the others' bids as hints about their cups:
+  /// 1 = as much as bots' bids really say (measured over bot games: about
+  /// 0.35 + 0.09 per die in the cup extra matching dice for a first bid on
+  /// a face, 0.45 + 0.17 per die when they come back to it). Normal bots
+  /// read about two thirds of it, Easy bots less (a third heads-up).
+  double _hintWeight(LiarsGame g) => switch (difficulty) {
+    Difficulty.easy => _bySize(g, 0.35, 0.85),
+    Difficulty.normal => 0.65,
+    Difficulty.hard => _bySize(g, 1.0, 0.9),
+  };
+
+  /// [two] heads-up, [six] at a full table, in between for the rest: skill
+  /// tells more the more players there are (you have to outlast them all),
+  /// so the levels sit closer together at a big table.
+  static double _bySize(LiarsGame g, double two, double six) =>
+      two + (six - two) * ((g.players - 2) / 4).clamp(0.0, 1.0);
+
+  /// The chances of 0, 1, 2, ... matches for [face] among the dice this bot
+  /// can't see. Each unseen die matches with the face's odds, raised for
+  /// players who bid that face (more when they came back to it, less for
+  /// players whose bids have been caught: trust 0.75 is someone not yet
+  /// seen).
+  List<double> _unseen(LiarsGame g, int face) {
+    final base = g.faceChance(face);
+    var dist = [1.0];
+    for (var q = 0; q < g.players; q++) {
+      if (q == me || !g.isIn(q)) continue;
+      var times = 0;
+      for (final (p, bid) in g.bids) {
+        if (p == q && bid.face == face) times++;
+      }
+      final k = g.counts[q];
+      // Extra matching dice a bid on the face points to (more from a big
+      // cup, and more when they came back to it), shared over their cup.
+      final extra = times == 0 ? 0.0 : (times == 1 ? 0.35 + 0.09 * k : 0.45 + 0.17 * k);
+      final hint = extra * _hintWeight(g) * reads.trust(q) / 0.75 / (k * (1 - base));
+      final chance = base + (1 - base) * hint.clamp(0.0, 0.85);
+      for (var d = 0; d < k; d++) {
+        final next = List.filled(dist.length + 1, 0.0);
+        for (var i = 0; i < dist.length; i++) {
+          next[i] += dist[i] * (1 - chance);
+          next[i + 1] += dist[i] * chance;
+        }
+        dist = next;
+      }
+    }
+    return dist;
   }
 
   double get _callBelow => switch (style) {
@@ -120,15 +161,15 @@ class LiarsBot {
     LiarsStyle.bluffer => 0.32,
   };
 
-  double get _noise => switch (difficulty) {
-    Difficulty.easy => 0.22,
+  double _noise(LiarsGame g) => switch (difficulty) {
+    Difficulty.easy => _bySize(g, 0.18, 0.12),
     Difficulty.normal => 0.08,
     Difficulty.hard => 0.03,
   };
 
   LiarsMove decide(LiarsGame g) {
     final standing = g.bid;
-    double jitter() => (_rng.nextDouble() * 2 - 1) * _noise;
+    double jitter() => (_rng.nextDouble() * 2 - 1) * _noise(g);
     // Raise: the most believable bid one or two steps up, leaning towards
     // faces in our own cup.
     final options = <(LiarsBid, double)>[];
@@ -147,7 +188,7 @@ class LiarsBot {
       // Spot on: only when the count looks just right (it's a gamble).
       if (g.rules.spotOn && g.counts[me] < g.rules.dice && difficulty != Difficulty.easy) {
         final exact = believe(g, standing, exact: true);
-        if (exact > (difficulty == Difficulty.hard ? 0.48 : 0.55)) {
+        if (exact > (difficulty == Difficulty.hard ? 0.4 : 0.5) && exact > 1 - odds) {
           return LiarsMove.call(LiarsCall.spotOn)..tempo = 0.7;
         }
       }
@@ -160,7 +201,10 @@ class LiarsBot {
         LiarsStyle.bold => -0.05,
         LiarsStyle.bluffer => 0.0,
       };
-      final bar = difficulty == Difficulty.easy ? _callBelow : ((1 - best) + lean + 0.05).clamp(0.2, 0.55);
+      // (At a big table, Easy bots smell a lie in the long bids sooner.)
+      final bar = difficulty == Difficulty.easy
+          ? _callBelow * _bySize(g, 1, 1.15)
+          : ((1 - best) + lean + 0.05).clamp(0.2, 0.55);
       if (odds < bar || options.isEmpty) {
         return LiarsMove.call(LiarsCall.liar)..tempo = 0.3 + _rng.nextDouble() * 0.3;
       }

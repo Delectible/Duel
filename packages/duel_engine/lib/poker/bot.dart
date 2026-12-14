@@ -6,20 +6,83 @@ import 'hand_eval.dart';
 import 'poker_hand.dart';
 import 'reads.dart';
 
+/// What each level is good at. Pairs are (heads-up, full table), in between
+/// for the rest: skill counts for more the more players there are to
+/// outlast, so the levels sit closer together at a big table.
 extension on Difficulty {
   /// Monte Carlo deals per decision: more = a sharper read of its hand.
   int get simulations => const [80, 220, 450][index];
 
   /// How far off its read of its own hand can be (equity points).
-  double get misread => const [0.14, 0.05, 0.0][index];
+  (double, double) get misread => const [(0.3, 0.2), (0.05, 0.05), (0.0, 0.0)][index];
 
   /// How much it reads opponents' bets (narrowing their likely hands) and
-  /// learns from what it has seen this game: 0 not at all, 1 fully.
-  double get reading => const [0.0, 0.6, 1.0][index];
+  /// learns from what it has seen this game: 0 not at all, 1 fully (even a
+  /// beginner sees that a bet into five people means something).
+  (double, double) get reading => const [(0.0, 0.4), (0.75, 0.75), (1.0, 1.0)][index];
 
   /// Leaks on top of the style: plays too many hands, calls too much.
   double get leak => const [0.10, 0.03, 0.0][index];
+
+  /// How much it plays its seat: fewer hands up front, more on the button,
+  /// bluffs when it acts last (0: the same hands from anywhere).
+  (double, double) get position => const [(0.0, 0.7), (0.85, 0.85), (1.0, 1.0)][index];
+
+  /// How often it takes the lead with a good hand rather than checking and
+  /// calling it (Easy bots are passive).
+  (double, double) get initiative => const [(0.6, 0.85), (0.9, 0.9), (1.0, 1.0)][index];
+
+  /// Extra pull to call with a draw, whatever the price.
+  (double, double) get chases => const [(0.12, 0.05), (0.03, 0.03), (0.0, 0.0)][index];
+
+  /// How much it plays the person rather than the cards: learns from what
+  /// it sees even if its style doesn't care to, bets thinner for value
+  /// against players who call too much and bluffs those who fold too much.
+  (double, double) get exploits => const [(0.0, 0.0), (0.8, 0.2), (0.8, 0.8)][index];
+
+  /// Reads hands line by line, on the board as it was at each bet.
+  bool get sharpReads => this == Difficulty.hard;
+
+  /// Bets by what a bet would win: value when the hands that call are
+  /// worse, a check when only better ones would.
+  bool get plansBets => this == Difficulty.hard;
+
+  /// How far its style's habits lean towards solid play (a Hard fish is
+  /// still a fish, just a better one) ...
+  (double, double) get discipline => const [(0.0, 0.0), (0.15, 0.15), (0.75, 0.2)][index];
+
+  /// ... or towards a loose, passive, sticky beginner's.
+  (double, double) get sloppiness => const [(0.8, 0.0), (0.0, 0.0), (0.0, 0.0)][index];
 }
+
+/// Style habits, by [BotStyle]'s fields, for [_Spot.habit]: what a solid
+/// player does, and what a loose, passive beginner does.
+const _solid = (
+  loose: -0.03,
+  aggression: 0.55,
+  bluff: 0.05,
+  sticky: 0.0,
+  cbet: 0.5,
+  barrel: 0.3,
+  checkRaise: 0.2,
+  slowplay: 0.15,
+  limps: 0.0,
+  tiltProne: 0.0,
+  suspicion: 0.05,
+);
+const _sloppy = (
+  loose: 0.2,
+  aggression: 0.25,
+  bluff: 0.08,
+  sticky: 0.45,
+  cbet: 0.35,
+  barrel: 0.15,
+  checkRaise: 0.05,
+  slowplay: 0.15,
+  limps: 0.6,
+  tiltProne: 0.7,
+  suspicion: 0.15,
+);
 
 /// How a bot bets: sizes as fractions of the pot. "Honest" players bet big
 /// with good hands and small with bluffs (a tell you can learn); balanced
@@ -471,7 +534,8 @@ class _Spot {
       legal = h.legalMoves(),
       roll = bot.rng.nextDouble() {
     me = h.players[i];
-    final mood = (reads?.players[seats[i]].tilt ?? 0) * style.tiltProne;
+    final mood =
+        (reads?.players[seats[i]].tilt ?? 0) * habit(style.tiltProne, _solid.tiltProne, _sloppy.tiltProne);
     tilt = mood;
     var (l, a, b) = (style.loose, style.aggression, style.bluff);
     switch (style) {
@@ -501,14 +565,25 @@ class _Spot {
       default:
         break;
     }
+    l = habit(l, _solid.loose, _sloppy.loose);
+    a = habit(a, _solid.aggression, _sloppy.aggression);
+    b = habit(b, _solid.bluff, _sloppy.bluff);
     loose = l + mood * 0.12 + bot.difficulty.leak;
-    aggression = (a + mood * 0.25).clamp(0.0, 1.0);
+    aggression = ((a + mood * 0.25) * _bySize(bot.difficulty.initiative)).clamp(0.0, 1.0);
     bluff = b + mood * 0.12;
+    sticky = habit(style.sticky, _solid.sticky, _sloppy.sticky);
+    cbet = habit(style.cbet, _solid.cbet, _sloppy.cbet);
+    barrel = habit(style.barrel, _solid.barrel, _sloppy.barrel);
+    checkRaise = habit(style.checkRaise, _solid.checkRaise, _sloppy.checkRaise);
+    slowplay = habit(style.slowplay, _solid.slowplay, _sloppy.slowplay);
+    limps = habit(style.limps, _solid.limps, _sloppy.limps);
+    suspicion = habit(style.suspicion, _solid.suspicion, _sloppy.suspicion);
     opponents = [
       for (var k = 0; k < h.players.length; k++)
         if (k != i && !h.players[k].folded) k,
     ];
-    reading = bot.difficulty.reading;
+    reading = _bySize(bot.difficulty.reading);
+    adapt = style.adapt + (1 - style.adapt) * _bySize(bot.difficulty.exploits);
   }
 
   final PokerBot bot;
@@ -519,7 +594,19 @@ class _Spot {
   final LegalMoves legal;
   final double roll;
   late final HandPlayer me;
-  late final double tilt, loose, aggression, bluff, reading;
+  late final double tilt, loose, aggression, bluff, reading, adapt;
+  late final double sticky, cbet, barrel, checkRaise, slowplay, limps, suspicion;
+
+  /// One of the style's habits ([own]) as this bot's level plays it: Hard
+  /// bots lean towards what a [solid] player does, Easy ones towards a
+  /// [sloppy] beginner.
+  double habit(double own, double solid, double sloppy) =>
+      own +
+      (solid - own) * _bySize(bot.difficulty.discipline) +
+      (sloppy - own) * _bySize(bot.difficulty.sloppiness);
+
+  /// A level's (heads-up, full table) setting for this table.
+  double _bySize((double, double) v) => v.$1 + (v.$2 - v.$1) * ((h.players.length - 2) / 4).clamp(0.0, 1.0);
   late final List<int> opponents;
 
   /// Set by the decision for [tempo]: how good it felt about its hand
@@ -541,7 +628,9 @@ class _Spot {
     final n = h.players.length;
     final behind = _playersBehind();
     final facingRaise = h.currentBet > bb;
-    final open = _openWidth(behind, n) * (1 + loose * 2.5);
+    final flat = n == 2 ? 0.62 : 0.3;
+    final open =
+        (flat + (_openWidth(behind, n) - flat) * _bySize(bot.difficulty.position)) * (1 + loose * 2.5);
 
     // Short: push or fold (bullies and maniacs shove wider and earlier).
     final shortAt = style.bullying > 0.5 || style == BotStyle.maniac ? 14 : 10;
@@ -560,9 +649,9 @@ class _Spot {
     if (!facingRaise) {
       final limpers = h.players.where((p) => p.bet == bb && p != me && !p.folded).length - 1;
       // Steal from tight blinds in late position.
-      final steal = behind <= 2 ? _foldiness(_blindSeats()) * 0.15 * style.adapt * reading : 0.0;
+      final steal = behind <= 2 ? _foldiness(_blindSeats()) * 0.15 * adapt * reading : 0.0;
       if (rank <= open + steal) {
-        if (legal.callAmount > 0 && roll < style.limps) return const Move.call();
+        if (legal.callAmount > 0 && roll < limps) return const Move.call();
         final size = switch (style.sizing) {
           Sizing.wild => 2.0 + rng.nextDouble() * 3,
           Sizing.big => 3.5,
@@ -574,7 +663,7 @@ class _Spot {
       }
       if (legal.canCheck) return const Move.check();
       // Limp along with something playable for a small price.
-      if (legal.callAmount <= bb && rank <= open * 1.6 && roll < style.limps + loose) {
+      if (legal.callAmount <= bb && rank <= open * 1.6 && roll < limps + loose) {
         return const Move.call();
       }
       if (behind <= 2 && roll < bluff * 0.8) {
@@ -600,8 +689,7 @@ class _Spot {
     // Equity on paper overstates a call: out of position, dominated, more
     // to pay later. Closing the action from the big blind is cheapest.
     final realize = i == h.bigBlindIndex ? 0.05 : (behind > 0 ? 0.16 : 0.11);
-    final needed =
-        price + realize + _icmTax(call) - loose * 0.15 - style.sticky * 0.08 - _suspicion(raiser) * 0.05;
+    final needed = price + realize + _icmTax(call) - loose * 0.15 - sticky * 0.08 - _suspicion(raiser) * 0.05;
     if (eq >= needed) return const Move.call();
     return const Move.fold();
   }
@@ -611,39 +699,81 @@ class _Spot {
   Move postflop() {
     final read = classify(me.hole, h.board);
     final eq =
-        (_equity(sims: bot.difficulty.simulations) + (rng.nextDouble() * 2 - 1) * bot.difficulty.misread)
+        (_equity(sims: bot.difficulty.simulations) +
+                (rng.nextDouble() * 2 - 1) * _bySize(bot.difficulty.misread))
             .clamp(0.0, 1.0);
     strength = eq;
     final multi = opponents.length;
-    final valueEq = 0.52 + 0.07 * (multi - 1);
+    final foldEq = _foldiness(opponents.map((k) => seats[k]));
+    final exploit = _bySize(bot.difficulty.exploits);
+    // Against players who call too much, bet thinner for value.
+    final valueEq = 0.52 + 0.07 * (multi - 1) - max(0.0, 0.45 - foldEq) * exploit;
+    final last = _actsLast();
     final mySeat = seats[i];
     final cbetSpot = h.street == Street.flop && reads?.preflopAggressor == mySeat;
     final barrelSpot = reads != null && reads!.aggressor == mySeat && _previous(reads!.aggressorStreet);
-    final foldEq = _foldiness(opponents.map((k) => seats[k]));
     final pressure = _pressure();
     final aggr = (aggression + pressure * 0.2).clamp(0.0, 1.0);
-    final bluffy = bluff + pressure * 0.15;
+    // Bluff more from the button, and at players who fold; less at ones who
+    // don't.
+    final bluffy =
+        (bluff + pressure * 0.15 + (last ? 0.06 * _bySize(bot.difficulty.position) : 0)) *
+        (1 + (foldEq - 0.45) * 2 * exploit).clamp(0.3, 1.6);
     final checkedHere = me.lastAction?.label == ActionLabel.check;
 
     if (legal.canCheck) {
-      if (eq >= valueEq + 0.12 && read.index >= Made.goodPair.index) {
+      if (bot.difficulty.plansBets) {
+        // Bet when it wins more than checking: the pot when they fold, the
+        // showdown against the hands that call. Checking keeps a share of
+        // the pot (less out of position). Its style still shows: in its
+        // sizes, and in a taste for bluffs or for checking.
+        final keep = eq * pot * (last ? 0.95 : 0.8) + pot * (0.55 - aggression) * 0.15;
+        var (best, bestSize, bestEq) = (keep, 0.0, eq);
+        for (final size in _sizes(true).followedBy(_sizes(false)).toSet()) {
+          final b = pot * size;
+          final plan = _ifBet(size: size);
+          if (!_sizes(plan.eq >= 0.45).contains(size)) continue;
+          // Called before the river, a weak hand won't often get to see
+          // its share: more bets are coming.
+          final got = h.street == Street.river ? plan.eq : plan.eq * (0.7 + 0.3 * plan.eq);
+          var ev = plan.folds * pot + (1 - plan.folds) * (got * (pot + 2 * b) - b);
+          if (plan.eq < 0.4) ev += pot * (bluff - 0.1) * 0.6;
+          if (ev > best) (best, bestSize, bestEq) = (ev, size, plan.eq);
+        }
+        if (bestSize > 0) {
+          // A monster may still lay a trap, its style's way.
+          if (h.street != Street.river && read.index >= Made.strong.index && roll < slowplay) {
+            return const Move.check();
+          }
+          bluffing = bestEq < 0.4;
+          return _raiseTo(
+            legal.isBet
+                ? max(bb, (pot * bestSize).round())
+                : h.currentBet + max(h.minRaise, (pot * bestSize).round()),
+          );
+        }
+        return const Move.check();
+      }
+      if (eq >= valueEq + 0.12 && read.index >= Made.goodPair.index && !bot.difficulty.plansBets) {
         // A monster: sometimes trap (not on the river).
-        if (h.street != Street.river && read.index >= Made.strong.index && roll < style.slowplay) {
+        if (h.street != Street.river && read.index >= Made.strong.index && roll < slowplay) {
           return const Move.check();
         }
+        // Passive players check good hands, hoping someone else bets.
+        if (rng.nextDouble() > _bySize(bot.difficulty.initiative) + 0.2) return const Move.check();
         return _bet(value: true);
       }
-      if (cbetSpot && multi <= 2 && roll < style.cbet + (_dry() ? 0.1 : 0)) {
+      if (cbetSpot && multi <= 2 && roll < cbet + (_dry() ? 0.1 : 0)) {
         bluffing = eq < 0.4;
         return _bet(value: !bluffing, small: true);
       }
       if (barrelSpot &&
           (eq >= valueEq || read == Made.draw) &&
-          roll < style.barrel + (read == Made.draw ? 0.2 : 0)) {
+          roll < barrel + (read == Made.draw ? 0.2 : 0)) {
         bluffing = eq < 0.4;
         return _bet(value: !bluffing);
       }
-      if (barrelSpot && eq < 0.3 && multi <= 2 && roll < style.barrel * (0.5 + foldEq)) {
+      if (barrelSpot && eq < 0.3 && multi <= 2 && roll < barrel * (0.5 + foldEq)) {
         bluffing = true;
         return _bet(value: false);
       }
@@ -655,7 +785,7 @@ class _Spot {
         bluffing = true;
         return _bet(value: false, small: true);
       }
-      if (eq >= valueEq && roll < aggr) return _bet(value: true, small: true);
+      if (eq >= valueEq && roll < aggr && !bot.difficulty.plansBets) return _bet(value: true, small: true);
       return const Move.check();
     }
 
@@ -670,14 +800,21 @@ class _Spot {
         loose * 0.1 +
         _icmTax(call) +
         (h.street == Street.river ? 0 : 0.06);
-    if (read == Made.draw && h.street != Street.river && me.stack > call * 3) needed -= 0.06;
+    if (read == Made.draw && h.street != Street.river && me.stack > call * 3) {
+      needed -= 0.06 + _bySize(bot.difficulty.chases);
+    }
+    // Out of position, a call is worth less (it plays the rest blind).
+    if (!last && h.street != Street.river) needed += 0.03 * _bySize(bot.difficulty.position);
+    if (bot.difficulty.plansBets) return _bestAnswer(eq, read, last);
     if (eq >= 0.7 || (read.index >= Made.strong.index && eq >= 0.6)) {
       // Strong: raise it up (a trapper sometimes just calls to spring it later).
-      if (h.street != Street.river && roll < style.slowplay * 0.6) return const Move.call();
-      if (roll < aggr + (checkedHere ? style.checkRaise : 0)) return _raise(value: true);
+      if (h.street != Street.river && roll < slowplay * 0.6) return const Move.call();
+      // Against players who call too much, raise for value.
+      final callers = max(0.0, 0.45 - foldEq) * 2 * exploit;
+      if (roll < aggr + callers + (checkedHere ? checkRaise : 0)) return _raise(value: true);
       return const Move.call();
     }
-    if (checkedHere && read == Made.draw && h.street != Street.river && roll < style.checkRaise * 0.6) {
+    if (checkedHere && read == Made.draw && h.street != Street.river && roll < checkRaise * 0.6) {
       bluffing = true;
       return _raise(value: false);
     }
@@ -686,15 +823,56 @@ class _Spot {
       return _raise(value: false);
     }
     if (eq >= needed) return const Move.call();
-    if (roll < style.sticky + bot.difficulty.leak * 2 &&
-        call <= me.stack * 0.3 &&
-        read.index >= Made.draw.index) {
+    if (roll < sticky + bot.difficulty.leak * 2 && call <= me.stack * 0.3 && read.index >= Made.draw.index) {
       return const Move.call();
     }
     return const Move.fold();
   }
 
+  /// Facing a bet, the move that wins most (Hard bots): a fold, a call
+  /// (its share of the pot, less before the river, when more betting can
+  /// push it out), or a raise (the pot when they fold, the showdown against
+  /// the hands that call it).
+  Move _bestAnswer(double eq, Made read, bool last) {
+    final call = min(legal.callAmount, me.stack);
+    final river = h.street == Street.river;
+    final realize = river ? 1.0 : (last ? 0.92 : 0.82);
+    final callEv =
+        (eq * realize - _icmTax(call)) * (pot + call) - call + _suspicion(_lastRaiser()) * call * 0.3;
+    var (best, move) = (max(0.0, callEv), callEv > 0 ? const Move.call() : const Move.fold());
+    if (legal.canRaise) {
+      final opp = h.players[_lastRaiser() ?? opponents.first];
+      for (final f in const [0.6, 1.0]) {
+        final to = min(legal.maxRaiseTo, max(legal.minRaiseTo, h.currentBet * 2 + (pot * f * 0.6).round()));
+        final mine = to - me.bet;
+        final theirs = min(to, opp.bet + opp.stack) - opp.bet;
+        final plan = _ifBet(size: (to - h.currentBet) / (pot + call));
+        final got = river ? plan.eq : plan.eq * (0.7 + 0.3 * plan.eq);
+        final ev = plan.folds * pot + (1 - plan.folds) * (got * (pot + mine + theirs) - mine);
+        if (ev > best) {
+          (best, move) = (ev, _raiseTo(to));
+          bluffing = plan.eq < 0.4;
+        }
+      }
+    }
+    // A monster may just call to spring a trap later, its style's way.
+    if (move.kind == MoveKind.raise && !bluffing && !river && roll < slowplay * 0.6) return const Move.call();
+    if (move.kind != MoveKind.raise) bluffing = false;
+    return move;
+  }
+
   // --- Sizes -----------------------------------------------------------------
+
+  /// The bet sizes (fractions of the pot) a Hard bot picks from, its
+  /// style's way: for [value], or as a bluff.
+  List<double> _sizes(bool value) => switch (style.sizing) {
+    Sizing.honest => value ? const [0.7, 1.0, 1.4] : const [0.35, 0.5],
+    Sizing.balanced => const [0.5, 0.75],
+    Sizing.wild => const [0.5, 1.0, 1.5],
+    Sizing.tiny => const [0.3, 0.45],
+    Sizing.trappy => value ? const [0.35, 0.5] : const [0.7, 0.85],
+    Sizing.big => const [0.9, 1.25],
+  };
 
   Move _bet({required bool value, bool small = false}) {
     final f = _fraction(value: value, small: small);
@@ -718,7 +896,16 @@ class _Spot {
       Sizing.trappy => value ? between(0.3, 0.5) : between(0.65, 0.85),
       Sizing.big => between(0.8, 1.25),
     };
-    return small && style.sizing != Sizing.wild ? f * 0.65 : f;
+    // Sloppy players bet small with their good hands and big with their
+    // bluffs; good ones bet bigger into players who call too much.
+    final sloppy = (1 - _bySize(bot.difficulty.initiative)) * 0.75;
+    var g = value ? f * (1 - sloppy) : f * (1 + sloppy);
+    if (value && _bySize(bot.difficulty.exploits) > 0) {
+      g *=
+          1 +
+          max(0.0, 0.45 - _foldiness(opponents.map((k) => seats[k]))) * 2 * _bySize(bot.difficulty.exploits);
+    }
+    return small && style.sizing != Sizing.wild ? g * 0.65 : g;
   }
 
   Move _raiseTo(int target) {
@@ -876,7 +1063,7 @@ class _Spot {
     var sum = 0.0;
     for (final s in list) {
       final r = reads?.players[s];
-      final conf = r == null ? 0.0 : min(1.0, r.facedBets / 12) * style.adapt * reading;
+      final conf = r == null ? 0.0 : min(1.0, r.facedBets / 12) * adapt * reading;
       sum += 0.45 * (1 - conf) + (r?.foldToBetRate ?? 0.45) * conf;
     }
     return sum / list.length;
@@ -885,11 +1072,11 @@ class _Spot {
   /// Extra reason to call [bettor] down: the style's suspicion, plus their
   /// bluffs seen at showdowns.
   double _suspicion(int? bettor) {
-    var s = style.suspicion;
+    var s = suspicion;
     if (bettor == null) return s;
     final r = reads?.players[seats[bettor]];
     if (r != null && r.aggressiveShowdowns > 0) {
-      final conf = min(1.0, r.aggressiveShowdowns / 5) * style.adapt * reading;
+      final conf = min(1.0, r.aggressiveShowdowns / 5) * adapt * reading;
       s += (r.bluffRate - 0.25) * conf;
     }
     return s;
@@ -917,6 +1104,14 @@ class _Spot {
     return shorter ? 0.06 : 0.02;
   }
 
+  /// Whether this bot acts last on this street (after the flop): on the
+  /// button, or everyone left to its left has folded.
+  bool _actsLast() {
+    final n = h.players.length;
+    int order(int k) => (k - h.button - 1) % n;
+    return opponents.every((k) => h.players[k].stack == 0 || order(k) < order(i));
+  }
+
   bool _previous(Street? s) => s != null && s.index == h.street.index - 1;
 
   /// A board with nothing much going on (no pairs, no flush or straight
@@ -940,15 +1135,26 @@ class _Spot {
     final seat = seats[k];
     final r = reads?.players[seat];
     final n = h.players.length;
-    final conf = r == null ? 0.0 : min(1.0, r.hands / 25) * style.adapt * reading;
-    final vpip = (n <= 3 ? 0.55 : 0.35) * (1 - conf) + (r?.vpipRate ?? 0) * conf;
-    final pfr = 0.18 * (1 - conf) + (r?.pfrRate ?? 0) * conf;
+    // Hard bots know short tables play wider, and learn faster.
+    final sharp = bot.difficulty.sharpReads;
+    final conf = r == null ? 0.0 : min(1.0, r.hands / (sharp ? 15 : 25)) * adapt * reading;
+    final vpip0 = sharp ? (n == 2 ? 0.75 : (n <= 4 ? 0.5 : 0.35)) : (n <= 3 ? 0.55 : 0.35);
+    final pfr0 = sharp ? (n == 2 ? 0.5 : (n <= 4 ? 0.28 : 0.18)) : 0.18;
+    final vpip = vpip0 * (1 - conf) + (r?.vpipRate ?? 0) * conf;
+    final pfr = pfr0 * (1 - conf) + (r?.pfrRate ?? 0) * conf;
     final acts = _preflopActs(k);
     final raises = acts.where(
       (l) => l == ActionLabel.raise || l == ActionLabel.bet || l == ActionLabel.allIn,
     );
-    if (raises.length >= 2 || (raises.isNotEmpty && _raisesBefore(k) > 0)) return max(0.04, pfr * 0.35);
-    if (raises.isNotEmpty) return max(0.06, pfr);
+    // A short stack's shove is a wide range.
+    final p = h.players[k];
+    final shoveWidth = sharp && acts.contains(ActionLabel.allIn) && p.startStack <= bb * 15
+        ? (n == 2 ? 0.55 : 0.3)
+        : 0.0;
+    if (raises.length >= 2 || (raises.isNotEmpty && _raisesBefore(k) > 0)) {
+      return max(max(0.04, pfr * 0.35), shoveWidth * 0.6);
+    }
+    if (raises.isNotEmpty) return max(max(0.06, pfr), shoveWidth);
     if (acts.contains(ActionLabel.call)) return max(0.1, vpip);
     return 1.0;
   }
@@ -981,56 +1187,74 @@ class _Spot {
   /// range, narrowed by how they've played since (bets keep strong hands,
   /// draws and their share of bluffs; calls drop the junk; checks drop
   /// some of the monsters). Null: any two cards.
-  List<double>? _range(int k, Map<int, Made> made) {
+  ///
+  /// Hard bots read sharper: each action is judged on the board as it was
+  /// then (a flop bet says what they had on the flop), raises apart from
+  /// bets, all by how often players really take each line with each kind
+  /// of hand ([_lines]).
+  List<double>? _range(int k) {
     if (reading == 0) return null;
     final width = _preflopWidth(k);
     final seat = seats[k];
     final r = reads?.players[seat];
-    final conf = r == null ? 0.0 : min(1.0, r.aggressiveShowdowns / 5) * style.adapt * reading;
-    final bluffy = 0.25 * (1 - conf) + (r?.bluffRate ?? 0.25) * conf + style.suspicion * 0.5;
+    final conf = r == null ? 0.0 : min(1.0, r.aggressiveShowdowns / 5) * adapt * reading;
+    final bluffy = 0.25 * (1 - conf) + (r?.bluffRate ?? 0.25) * conf + suspicion * 0.5;
     // Their sizing tell, once seen: big bets mean strength (or don't).
-    final tellConf = r == null ? 0.0 : min(1.0, r.bigBetsShown / 4) * style.adapt * reading;
+    final tellConf = r == null ? 0.0 : min(1.0, r.bigBetsShown / 4) * adapt * reading;
     final bigHonest = r == null || r.bigBetsShown == 0 ? 0.5 : r.bigBetsStrong / r.bigBetsShown;
-    final acts = <({ActionLabel label, bool big})>[];
+    final sharp = bot.difficulty.sharpReads;
+    final acts = <({_Line line, bool big, int cards})>[];
     if (reads case final reads?) {
-      for (final a in reads.actionsOf(seat)) {
-        if (a.street != Street.preflop) acts.add((label: a.label, big: a.to > a.pot * 0.7));
+      // Who had bet on each street so far, to tell a raise from a bet.
+      var street = Street.preflop;
+      var top = 0;
+      for (final a in reads.actions) {
+        if (a.street != street) (street, top) = (a.street, 0);
+        if (a.street == Street.preflop) continue;
+        final line = switch (a.label) {
+          ActionLabel.check => _Line.check,
+          ActionLabel.call => _Line.call,
+          ActionLabel.bet => _Line.bet,
+          ActionLabel.raise => _Line.raise,
+          ActionLabel.allIn => a.to <= top ? _Line.call : (top == 0 ? _Line.bet : _Line.raise),
+          _ => null,
+        };
+        if (a.seat == seat && line != null) {
+          acts.add((line: line, big: a.to > a.pot * 0.7, cards: a.street.index + 2));
+        }
+        top = max(top, a.to);
       }
     } else if (h.players[k].lastAction case final l? when h.street != Street.preflop) {
-      acts.add((label: l.label, big: l.amount > pot * 0.5));
+      final line = switch (l.label) {
+        ActionLabel.check => _Line.check,
+        ActionLabel.call => _Line.call,
+        ActionLabel.bet || ActionLabel.raise || ActionLabel.allIn => _Line.bet,
+        _ => null,
+      };
+      if (line != null) acts.add((line: line, big: l.amount > pot * 0.5, cards: h.board.length));
     }
+    final made = h.board.isEmpty ? const <Made?>[] : _madeOn(h.board);
+    final then = {
+      for (final a in acts)
+        if (sharp && a.cards < h.board.length) a.cards: _madeOn(h.board.sublist(0, a.cards)),
+    };
     final out = List<double>.filled(_combos.length, 0);
     for (var c = 0; c < _combos.length; c++) {
       final rank = _comboRank[c];
       var w = rank <= width ? 1.0 : exp(-(rank - width) / 0.07);
       if (h.board.isNotEmpty) {
-        final m = made[c] ?? Made.air;
         for (final a in acts) {
+          final m = ((then[a.cards] ?? made)[c]) ?? Made.air;
           final strong = m.index >= Made.strong.index;
-          w *= switch (a.label) {
-            ActionLabel.bet || ActionLabel.raise || ActionLabel.allIn =>
-              switch (m) {
-                    Made.monster || Made.strong => 1.0,
-                    Made.goodPair => 0.7,
-                    Made.weakPair => 0.4,
-                    Made.draw => 0.6,
-                    Made.air => bluffy,
-                  } *
-                  (a.big
-                      ? (strong ? 1 + (bigHonest - 0.5) * tellConf : 1 - (bigHonest - 0.5) * tellConf)
-                      : 1.0),
-            ActionLabel.call => switch (m) {
-              Made.monster => 0.5,
-              Made.air => 0.25,
-              _ => 1.0,
-            },
-            ActionLabel.check => switch (m) {
-              Made.monster => 0.45,
-              Made.strong => 0.7,
-              _ => 1.0,
-            },
-            _ => 1.0,
-          };
+          final aggressive = a.line == _Line.bet || a.line == _Line.raise;
+          final likely = m == Made.air && aggressive
+              ? bluffy * (a.line == _Line.raise && sharp ? 0.2 : 1)
+              : (sharp ? _lines[a.line]![m.index] : _roughLines[a.line]![m.index]);
+          w *=
+              likely *
+              (aggressive && a.big
+                  ? (strong ? 1 + (bigHonest - 0.5) * tellConf : 1 - (bigHonest - 0.5) * tellConf)
+                  : 1.0);
         }
       }
       out[c] = w;
@@ -1045,19 +1269,91 @@ class _Spot {
   }
 
   double _equity({required int sims}) {
-    final made = <int, Made>{};
-    if (reading > 0 && h.board.isNotEmpty) {
-      final dead = {...me.hole, ...h.board};
+    final ranges = _ranges = [for (final k in opponents) _range(k)];
+    return equityVsRanges(me.hole, h.board, ranges, sims, rng);
+  }
+
+  /// The opponents' ranges from the last [_equity].
+  List<List<double>?> _ranges = const [];
+
+  /// What a bet would run into (Hard bots plan their bets): its equity
+  /// against the hands that would call it, and how often everyone folds.
+  /// Who calls what is judged by how players call in general, scaled by
+  /// how often each opponent has been seen to fold to bets.
+  ({double eq, double folds}) _ifBet({double size = 0.7, List<double> calls = _calls}) {
+    final made = _madeOn(h.board);
+    final dead = {...me.hole, ...h.board};
+    final callers = <List<double>>[];
+    var folds = 1.0;
+    for (var j = 0; j < opponents.length; j++) {
+      final w = j < _ranges.length ? _ranges[j] : null;
+      final r = reads?.players[seats[opponents[j]]];
+      final conf = r == null ? 0.0 : min(1.0, r.facedBets / 10) * adapt;
+      // Bigger bets fold more hands.
+      final scale = ((1 - conf) + conf * (r?.foldToBetRate ?? 0.38) / 0.38) * (0.6 + 0.6 * size);
+      final out = List<double>.filled(_combos.length, 0);
+      var all = 0.0, called = 0.0;
       for (var c = 0; c < _combos.length; c++) {
         final (a, b) = _combos[c];
         if (dead.contains(a) || dead.contains(b)) continue;
-        made[c] = classify([a, b], h.board);
+        final weight = w == null ? 1.0 : w[c];
+        final m = made[c] ?? Made.air;
+        final pCall = (1 - (1 - calls[m.index]) * scale).clamp(0.02, 1.0);
+        out[c] = weight * pCall;
+        all += weight;
+        called += out[c];
       }
+      folds *= all == 0 ? 0 : 0.9 * (1 - called / all);
+      callers.add(out);
     }
-    final ranges = [for (final k in opponents) _range(k, made)];
-    return equityVsRanges(me.hole, h.board, ranges, sims, rng);
+    final eq = equityVsRanges(me.hole, h.board, callers, bot.difficulty.simulations ~/ 2, rng);
+    return (eq: eq, folds: folds);
   }
 }
+
+/// A line someone took after the flop, for reading their hand.
+enum _Line { check, bet, call, raise }
+
+/// How likely each kind of hand ([Made] order: air, draw, weak pair, good
+/// pair, strong, monster) takes each line, relative to the likeliest:
+/// measured over bot Sit & Gos (Normal and Hard, heads-up and six-handed). Bets
+/// and raises with air go by the player's bluffing instead.
+const _lines = {
+  _Line.check: [1.0, 0.8, 1.0, 0.42, 0.15, 0.14],
+  _Line.bet: [0.26, 0.42, 0.25, 0.75, 1.0, 1.0],
+  _Line.call: [0.34, 0.95, 0.8, 1.0, 0.8, 0.8],
+  _Line.raise: [0.05, 0.17, 0.03, 0.12, 1.0, 1.0],
+};
+
+/// How often each kind of hand calls a bet (or raises), by [Made] order:
+/// players in general, measured over bot Sit & Gos (a half-pot bet or so).
+const _calls = [0.3, 0.88, 0.7, 0.9, 1.0, 1.0];
+
+/// The rule of thumb Normal bots read by (raises like bets).
+const _roughLines = {
+  _Line.check: [1.0, 1.0, 1.0, 1.0, 0.7, 0.45],
+  _Line.bet: [0.25, 0.6, 0.4, 0.7, 1.0, 1.0],
+  _Line.call: [0.25, 1.0, 1.0, 1.0, 1.0, 0.5],
+  _Line.raise: [0.25, 0.6, 0.4, 0.7, 1.0, 1.0],
+};
+
+/// Every two-card hand's [classify] on [board] (null where they share a
+/// card), kept for the boards of the hand being played: each bot at the
+/// table reads the same boards many times a hand.
+List<Made?> _madeOn(List<PlayingCard> board) {
+  final key = board.map((c) => '${c.rank}${c.suit.index}').join(',');
+  if (_madeCache[key] case final hit?) return hit;
+  final out = List<Made?>.filled(_combos.length, null);
+  for (var c = 0; c < _combos.length; c++) {
+    final (a, b) = _combos[c];
+    if (board.contains(a) || board.contains(b)) continue;
+    out[c] = classify([a, b], board);
+  }
+  if (_madeCache.length >= 6) _madeCache.clear();
+  return _madeCache[key] = out;
+}
+
+final _madeCache = <String, List<Made?>>{};
 
 // --- Hand strength helpers (also used by the app's stats) -------------------
 

@@ -41,7 +41,7 @@ void main() {
 
   /// Plays calls / checks until the turn is someone in [who] (or it's over).
   Future<Map<String, Object?>> playUntil(Map<String, Object?> m, Set<String> who) async {
-    for (var i = 0; i < 200 && m['status'] == 'live' && !who.contains(turn(m).uid); i++) {
+    for (var i = 0; i < 1500 && m['status'] == 'live' && !who.contains(turn(m).uid); i++) {
       final p = turn(m);
       m = await ref
           .move(p, m['id']! as String, m['version']! as int, {'kind': 'check'})

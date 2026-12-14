@@ -156,7 +156,10 @@ void main() {
         3 => 1800,
         _ => 0,
       };
-      expect(account.balance, 500 + prize);
+      // The prize, plus any achievement won on the way (an all in won as the
+      // underdog, say).
+      final earned = account.earned.keys.fold(0, (s, a) => s + a.reward);
+      expect(account.balance, 500 + prize + earned);
       expect(account.loungeGame, isNull);
       expect(tester.takeException(), isNull);
       // Back in the lobby: the freeroll, then it's gone for the day.
@@ -166,7 +169,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('play freeroll')));
       await tester.tap(find.byKey(const Key('play freeroll')));
       await _open(tester);
-      expect(account.balance, 500 + prize, reason: 'free');
+      expect(account.balance, 500 + prize + earned, reason: 'free');
       expect(account.freerollPlayed, isTrue);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
