@@ -122,7 +122,10 @@ class BsMemory {
 /// A BS bot. Lies when it has to (with the cards it needs least), now and
 /// then pads an honest play with an extra card; calls when its read of the
 /// odds says the claim's more likely a lie than the pile's worth risking.
-/// Easy forgets what it saw and misreads; Hard remembers everything.
+/// Easy forgets what it saw, misreads and bluffs with any old card; Hard
+/// remembers everything, weighs each call by what the pile would cost
+/// either side, always calls a last play (free: true, they've won anyway)
+/// and doesn't pad its honest plays where they're easy to check.
 class BsBot {
   BsBot({required this.me, required this.difficulty, this.style = BsStyle.honest, Random? rng})
     : rng = rng ?? Random();
@@ -206,13 +209,19 @@ class BsBot {
     if (real + 1 >= 3) chance *= 0.4;
     if (g.pileSize <= 3) chance *= 1.5;
     if (difficulty == Difficulty.easy) chance *= 1.3;
+    // Hard knows a padded claim is easy to check where hands are big: it
+    // only pads at a crowded table (five or six), where each hand is small.
+    if (difficulty == Difficulty.hard) chance *= ((g.players - 4) * 0.5).clamp(0.0, 1.0);
     return rng.nextDouble() < chance;
   }
 
   /// Cards to bluff with, best first: ranks it won't be asked for for the
-  /// longest, singles before pairs.
+  /// longest, singles before pairs. Easy often grabs any card (the more
+  /// players, the more it loses track), giving away ones it'll need.
   List<PlayingCard> _junk(BsGame g, List<PlayingCard> cards) {
-    if (difficulty == Difficulty.easy) return [...cards]..shuffle(rng);
+    if (difficulty == Difficulty.easy && rng.nextDouble() < min(0.8, 0.3 + 0.25 * (g.players - 2))) {
+      return [...cards]..shuffle(rng);
+    }
     final copies = <int, int>{};
     for (final c in cards) {
       copies[c.rank] = (copies[c.rank] ?? 0) + 1;
@@ -220,7 +229,10 @@ class BsBot {
     double score(PlayingCard c) =>
         g.turnsUntil(me, c.rank) * 10.0 -
         copies[c.rank]! * 4 +
-        (difficulty == Difficulty.normal ? rng.nextDouble() * 8 : 0);
+        switch (difficulty) {
+          Difficulty.hard => 0,
+          _ => rng.nextDouble() * 8,
+        };
     return [...cards]..sort((a, b) => score(b).compareTo(score(a)));
   }
 
@@ -292,6 +304,37 @@ class BsBot {
     return total == 0 ? 0 : choose(succ, k) * choose(pop - succ, n - k) / total;
   }
 
+  /// Hard weighs a call: what the pile would cost them if it's a lie
+  /// against what it'd cost us if it's true (a pile hurts more the fewer
+  /// cards you hold), and leans to letting it go: a wrong call is all
+  /// yours, a lie let go still has to get past the others.
+  bool _weighCall(BsGame g, double odds) {
+    final play = g.last!;
+    final q = play.player;
+    final theirs = g.hands[q].length;
+    bool done(bool yes) {
+      tempo = (yes ? 0.35 : 0.15) + rng.nextDouble() * 0.45;
+      return yes;
+    }
+
+    // Going out: if it's true they've won anyway, so a call costs nothing.
+    if (theirs == 0) return done(true);
+    final pile = g.pileSize, mine = g.hands[me].length;
+    double cost(int h) => log(1 + h + pile) - log(1 + h);
+    var gain = cost(theirs), loss = cost(mine);
+    if (g.players > 2) {
+      // Punishing them matters most when they're the one to beat.
+      var fewest = 99;
+      for (var p = 0; p < g.players; p++) {
+        if (p != q && p != me) fewest = min(fewest, g.hands[p].length);
+      }
+      if (theirs > fewest) gain *= 0.7;
+      // Someone after us in line may call it anyway.
+      loss *= 1 + 0.1 * (g.players - 2 - g.after(q).indexOf(me));
+    }
+    return done(odds * gain > (1 - odds) * loss * 1.5);
+  }
+
   /// Call BS on the play being answered?
   bool call(BsGame g) {
     final play = g.last!;
@@ -302,6 +345,7 @@ class BsBot {
       Difficulty.normal => 0.16,
       Difficulty.hard => 0.06,
     });
+    if (difficulty == Difficulty.hard) return _weighCall(g, odds);
     final n = g.players;
     var bar = switch (n) {
       2 => 0.56,
@@ -315,8 +359,7 @@ class BsBot {
     if (goingOut) {
       bar = switch (difficulty) {
         Difficulty.easy => 0.4,
-        Difficulty.normal => 0.18,
-        Difficulty.hard => 0.1,
+        _ => 0.18,
       };
     } else {
       if (theirs <= 2) bar -= 0.08;

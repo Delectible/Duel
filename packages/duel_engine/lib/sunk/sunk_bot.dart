@@ -29,10 +29,13 @@ class SunkChoice {
   Map<String, Object?> toJson() => {'kind': kind, 'target': ?target, 'take': ?take};
 }
 
-/// Plays Sunk: draws while what it stands to gain beats what it risks
-/// (Normal and Hard count the sea; Easy guesses from the bag's size),
-/// pushes harder when behind and near the end, aims Hooks and Cut Lines
-/// at whoever hurts most, and reads Maps.
+/// Plays Sunk. Normal draws while what it stands to gain beats what it
+/// risks (counting the sea), pushes harder when behind and near the end,
+/// aims Hooks and Cut Lines at whoever hurts most, and reads Maps. Easy
+/// comes up once its bag feels big enough, whatever the sea holds, and
+/// aims anywhere. Hard weighs every card left in the sea, the others'
+/// specials while it stays down, and passes a Map's card that would sink
+/// the next diver.
 class SunkBot {
   SunkBot({required this.me, required this.difficulty, required this.style, Random? rng})
     : _rng = rng ?? Random();
@@ -51,33 +54,15 @@ class SunkBot {
   /// The chance the next card busts us, as this bot sees it.
   double _risk(SunkGame g) {
     if (g.air[me] > 0) return 0;
-    if (difficulty == Difficulty.easy) {
-      // A rough guess: about one card in eight per treasure held.
-      return (g.bags[me].length * 0.11).clamp(0.0, 0.9);
-    }
     return g.bustChance(me);
-  }
-
-  /// What a safe draw adds, on average (Hard knows what's left).
-  double _gain(SunkGame g) {
-    if (difficulty != Difficulty.hard) return 4.0;
-    final left = g.unseen();
-    var sum = 0.0, n = 0;
-    left.forEach((id, count) {
-      if (count <= 0 || !id.startsWith('t')) return;
-      final v = int.parse(id.substring(1));
-      if (g.holds(me, v)) return;
-      sum += v * count;
-      n += count;
-    });
-    return n == 0 ? 0 : sum / n;
   }
 
   bool wantsToDraw(SunkGame g) {
     final bag = g.worth(me);
     if (bag == 0) return true;
-    final risk = _risk(g);
-    var gain = _gain(g);
+    if (difficulty == Difficulty.hard) return _hardDraws(g, bag);
+    // What a safe draw adds, on average.
+    var gain = 4.0;
     // Close to five different (the haul bonus) or a run: the next card's worth more.
     final kinds = {for (final c in g.bags[me]) c.value}.length;
     if (kinds == sunkHaulSize - 1) gain += sunkHaulBonus * 0.8;
@@ -95,9 +80,88 @@ class SunkBot {
       // We'd win by surfacing now.
       if (g.scores[me] + bag >= g.target && g.scores[me] + bag > leader) return false;
     }
-    if (difficulty == Difficulty.easy) nerve *= 0.7 + _rng.nextDouble() * 0.7;
+    if (difficulty == Difficulty.easy) {
+      // Easy comes up once the bag feels big enough (more at a bigger
+      // table, to keep up), whatever the sea holds.
+      var enough = min(23, 11 + 4 * (g.players - 2)) * nerve * (0.7 + _rng.nextDouble() * 0.6);
+      if (kinds == sunkHaulSize - 1) enough += 8;
+      return bag < enough;
+    }
     // Draw if what we'd add beats what we'd lose.
+    final risk = _risk(g);
     return (1 - risk) * gain * nerve > risk * bag;
+  }
+
+  /// What Spare Air is worth to Hard (a bust it won't suffer).
+  static const _airWorth = 3.0;
+
+  /// Hard plays for the win: it weighs every card that could come up (by
+  /// what's left in the sea, which everyone can count): treasure, a bust
+  /// (Spare Air spends instead), the run and six-different bonuses,
+  /// specials (good for us, or bad for a rival still under), the risk of
+  /// the others' Hooks, Cut Lines and Boo!s while we stay down; at the end
+  /// it must beat whoever has already got there.
+  bool _hardDraws(SunkGame g, int bag) {
+    final my = g.scores[me];
+    // Who's already up this round with enough to win, and with how much.
+    var mustBeat = -1, best = 0;
+    for (var q = 0; q < g.players; q++) {
+      if (q == me) continue;
+      best = max(best, g.scores[q]);
+      if (!g.diving(q) && g.scores[q] >= g.target) mustBeat = max(mustBeat, g.scores[q]);
+    }
+    if (mustBeat >= 0) {
+      // Short of it, surfacing loses: dive on. Past it, take it.
+      return my + bag <= mustBeat;
+    }
+    // Surfacing now gets there first: take it.
+    if (my + bag >= g.target && my + bag > best) return false;
+    final left = g.unseen();
+    final total = left.values.fold(0, (a, b) => a + max(0, b));
+    if (total == 0) return false;
+    final held = {for (final c in g.bags[me]) c.value};
+    final run = g.hasRun(me);
+    // Hurting one rival is worth a share of what it's worth to us.
+    final rivals = [
+      for (var q = 0; q < g.players; q++)
+        if (q != me && g.diving(q)) q,
+    ];
+    final share = 1 / max(1, g.players - 1);
+    int bestOf(int q, {bool notHeld = false}) =>
+        g.bags[q].where((c) => !notHeld || !held.contains(c.value)).fold(0, (a, c) => max(a, c.value));
+    var hookGain = 0.0, cutGain = 0.0, booGain = 0.0;
+    for (final q in rivals) {
+      final v = bestOf(q, notHeld: true);
+      hookGain = max(hookGain, v * (1 + share));
+      cutGain = max(cutGain, bestOf(q) * share);
+      booGain += g.bustChance(q) * g.worth(q) * share;
+    }
+    double p(String id) => max(0, left[id] ?? 0) / total;
+    var ev = 0.0;
+    left.forEach((id, n) {
+      if (n <= 0 || !id.startsWith('t')) return;
+      final v = int.parse(id.substring(1));
+      if (held.contains(v)) {
+        ev -= p(id) * (g.air[me] > 0 ? _airWorth : bag);
+      } else {
+        final more = {...held, v};
+        var add = v.toDouble();
+        if (!run && more.any((x) => more.contains(x + 1) && more.contains(x + 2))) add += sunkRunBonus;
+        if (more.length >= sunkHaulSize) add += sunkHaulBonus;
+        ev += p(id) * add;
+      }
+    });
+    ev +=
+        p('air') * _airWorth + p('hook') * hookGain + p('cut') * cutGain + p('boo') * booGain + p('map') * 2;
+    // Staying under: the others still down draw before our next turn; each
+    // Hook or Cut Line finds one of the divers, a Boo! makes us draw.
+    if (rivals.isNotEmpty) {
+      ev -= (p('hook') + p('cut')) * bestOf(me) + rivals.length * p('boo') * g.bustChance(me) * bag;
+    }
+    // Behind with the end in sight: worth more risk.
+    if (best >= g.target * 0.8 && best > my) ev += bag * 0.15;
+    // A touch bold: one card's worth undersells the draws that may follow.
+    return ev > -1.5;
   }
 
   SunkChoice decide(SunkGame g) {
@@ -114,7 +178,15 @@ class SunkBot {
         final c = g.peeked;
         if (c == null) return const SunkChoice.chart(take: false);
         final bad = c.isTreasure && g.holds(me, c.value) && g.air[me] == 0;
-        return SunkChoice.chart(take: !bad);
+        if (bad || difficulty != Difficulty.hard || !c.isTreasure) return SunkChoice.chart(take: !bad);
+        // Hard leaves a treasure on top when it'd sink the next diver and
+        // that's worth more than having it.
+        final next = [
+          for (var i = 1; i < g.players; i++)
+            if (g.diving((me + i) % g.players)) (me + i) % g.players,
+        ].firstOrNull;
+        final sinks = next != null && g.holds(next, c.value) && g.air[next] == 0;
+        return SunkChoice.chart(take: !(sinks && g.worth(next) / max(1, g.players - 1) > c.value));
       default:
         return wantsToDraw(g) ? const SunkChoice.draw() : const SunkChoice.surface();
     }
