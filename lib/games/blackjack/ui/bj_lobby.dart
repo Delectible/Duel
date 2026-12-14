@@ -11,11 +11,15 @@ import '../../../core/help/home_guide.dart';
 import '../../../core/online/bj_service.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
+import '../../../core/recap/recap.dart';
+import '../../../core/recap/recap_view.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/felts.dart';
+import '../../../core/theme/sheet.dart';
 import '../../../core/theme/toon.dart';
 import '../at_home.dart';
+import '../bj_notes.dart';
 import 'bj_screen.dart';
 import 'bj_tables.dart';
 
@@ -106,11 +110,12 @@ class _BjLobbyState extends State<BjLobby> {
     try {
       final doc = _mine == t.id ? _docs![t.id]! : await service.sit(t.id);
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+      final recap = await Navigator.of(context).push(
+        MaterialPageRoute<GameRecap?>(
           builder: (_) => BjScreen.online(service: service, doc: doc, pace: widget.pace),
         ),
       );
+      if (recap != null && mounted) unawaited(showBjSession(context, recap, t));
     } on OnlineError catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -149,13 +154,14 @@ class _BjLobbyState extends State<BjLobby> {
 
   Future<void> _sit(BjTable t, List<BjSitter?> seated) async {
     Sound.play(Sfx.tap, gain: 0.6);
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final recap = await Navigator.of(context).push(
+      MaterialPageRoute<GameRecap?>(
         builder: (_) => BjScreen(table: t, seated: seated, pace: widget.pace, seed: widget.seed),
       ),
     );
     // Back on the floor: the crowd may have moved on.
     if (mounted) setState(() => _tables = LocalBjTables.at(_now()));
+    if (recap != null && mounted) unawaited(showBjSession(context, recap, t));
   }
 
   @override
@@ -210,7 +216,17 @@ class _BjLobbyState extends State<BjLobby> {
                         onTap: () => showGameGuide(context, title: 'Blackjack', stages: blackjackGuide),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _FloorButton(
+                        key: const Key('bj leaderboard'),
+                        icon: Icons.leaderboard_rounded,
+                        label: 'Leaderboard',
+                        onTap: () =>
+                            showLeaderboard(context, bjGameId, 'Blackjack Tables', notes: const BjNotes()),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _FloorButton(
                         key: const Key('play at home'),
@@ -842,3 +858,51 @@ class _FloorButton extends StatelessWidget {
     ),
   );
 }
+
+/// Back on the floor after a sitting: how it went (everyone's chips and
+/// play, feats, Improve your game), written down once it shows. On its
+/// side: the title and Back on the left, the recap on the right.
+Future<void> showBjSession(BuildContext context, GameRecap r, BjTable t) => showToonSheet<void>(
+  context,
+  height: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height ? 0.85 : 0.7,
+  builder: (context) {
+    final s = MediaQuery.sizeOf(context);
+    final head = [
+      Text(r.youWon ? 'You left up!' : 'Your session', style: Toon.text(24, weight: FontWeight.w800)),
+      const SizedBox(height: 2),
+      Text(
+        '${t.name} · ${r.you?.traits['rounds'] ?? 0} rounds · ${r.you?.line ?? ''}',
+        style: Toon.text(14, weight: FontWeight.w600, color: Toon.muted),
+      ),
+      const SizedBox(height: 12),
+    ];
+    final done = ToonButton(
+      key: const Key('bj session done'),
+      color: Toon.green,
+      onPressed: () => Navigator.of(context).pop(),
+      child: const FittedBox(child: Text('Back to the floor', maxLines: 1)),
+    );
+    if (s.width > s.height) {
+      return Padding(
+        key: const Key('bj session'),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 2,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, done]),
+            ),
+            const SizedBox(width: 16),
+            Expanded(flex: 3, child: SingleChildScrollView(child: RecapBoard(r))),
+          ],
+        ),
+      );
+    }
+    return ListView(
+      key: const Key('bj session'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      children: [...head, RecapBoard(r), const SizedBox(height: 12), done],
+    );
+  },
+);

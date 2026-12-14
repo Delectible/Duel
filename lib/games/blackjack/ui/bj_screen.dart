@@ -154,7 +154,8 @@ class _BjScreenState extends State<BjScreen> {
       return;
     }
     await _c.leaveTable();
-    if (mounted) Navigator.of(context).pop();
+    // The floor shows how the session went (after a few rounds).
+    if (mounted) Navigator.of(context).pop(_c.endSession());
   }
 
   @override

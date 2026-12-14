@@ -9,7 +9,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../bank_notes.dart';
 import 'bank_bits.dart';
 
 enum BankPhase { rolling, roundOver, over }
@@ -52,6 +54,9 @@ class BankController extends ChangeNotifier {
   late BankGame game;
   late List<BankBot?> _bots;
 
+  /// Who did what this game, for the recap.
+  late BankTally _tally;
+
   BankPhase phase = BankPhase.rolling;
 
   /// Bumped on each roll (dice tumble, pops).
@@ -83,6 +88,38 @@ class BankController extends ChangeNotifier {
 
   bool get canBank => phase == BankPhase.rolling && !tumbling && !_sent && game.canBank(0);
 
+  GameRecap? _recap;
+  BankGame? _recapOf;
+
+  /// The finished game for the end card: places, scores, how everyone
+  /// played (made once per game, so it's written down once).
+  GameRecap? get recap {
+    if (phase != BankPhase.over) return null;
+    final r = _recap;
+    if (r != null && identical(_recapOf, game)) return r;
+    final traits = _tally.finish(game);
+    final places = placesFrom(game.scores);
+    _recapOf = game;
+    return _recap = GameRecap(
+      gameId: 'bank',
+      title: 'Bank!',
+      difficulty: link == null ? difficulty : null,
+      online: link != null,
+      notes: const BankNotes(),
+      players: [
+        for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b])))
+          RecapPlayer(
+            who: personas[p],
+            place: places[p],
+            line: '${game.scores[p]}',
+            traits: traits[p],
+            you: p == 0,
+            bot: link == null ? p != 0 : link!.isBot(p),
+          ),
+      ],
+    );
+  }
+
   void _start() {
     final l = link;
     game = l == null
@@ -92,6 +129,7 @@ class BankController extends ChangeNotifier {
             rounds: l.state['rounds']! as int,
             firstRoller: l.local(l.state['first']! as int),
           );
+    _tally = BankTally(game.players);
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0
@@ -109,9 +147,12 @@ class BankController extends ChangeNotifier {
         l.cursor++;
         if (game.roundOver && !game.isOver) game.nextRound();
         if (m['k'] == 'roll') {
-          game.roll(m['a']! as int, m['b']! as int);
+          final roller = game.roller;
+          _tally.rolled(game, roller, game.roll(m['a']! as int, m['b']! as int));
         } else {
-          game.bankFor(m['p']! as int);
+          final p = m['p']! as int;
+          game.bankFor(p);
+          _tally.banked(game, p);
         }
       }
       if (game.roundOver && !game.isOver) game.nextRound();
@@ -215,7 +256,9 @@ class BankController extends ChangeNotifier {
     rollId++;
     speech.clear();
     final a = da ?? 1 + _rng.nextInt(6), b = db ?? 1 + _rng.nextInt(6);
+    final roller = game.roller;
     final r = game.roll(a, b);
+    _tally.rolled(game, roller, r);
     Sound.play(Sfx.shuffle);
     _notify();
     // The dice land, then the news.
@@ -310,6 +353,7 @@ class BankController extends ChangeNotifier {
   void _bank(int p) {
     final wasRoller = game.roller == p;
     game.bankFor(p);
+    _tally.banked(game, p);
     bankedAtRoll[p] = game.rolls;
     if (p == 0) {
       Sound.play(Sfx.pot);

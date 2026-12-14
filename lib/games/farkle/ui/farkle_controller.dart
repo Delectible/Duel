@@ -8,8 +8,11 @@ import 'package:duel_engine/farkle/farkle_bot.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/theme/toon.dart' show chips;
 import '../../bank/thrown_dice.dart';
+import '../farkle_notes.dart';
 
 enum FarklePhase {
   /// Waiting for a roll (yours: swipe; a bot's: in a moment).
@@ -50,6 +53,9 @@ class FarkleController extends ChangeNotifier {
   late List<Persona> personas;
   late FarkleGame game;
   late List<FarkleBot?> _bots;
+
+  /// Who did what this game, for the recap.
+  late FarkleTally _tally;
 
   FarklePhase phase = FarklePhase.ready;
 
@@ -105,8 +111,40 @@ class FarkleController extends ChangeNotifier {
     return best.toSet();
   }
 
+  GameRecap? _recap;
+  FarkleGame? _recapOf;
+
+  /// The finished game for the end card: places, scores, how everyone
+  /// played (made once per game, so it's written down once).
+  GameRecap? get recap {
+    if (phase != FarklePhase.over) return null;
+    final r = _recap;
+    if (r != null && identical(_recapOf, game)) return r;
+    final traits = _tally.finish(game);
+    final places = placesFrom(game.scores);
+    _recapOf = game;
+    return _recap = GameRecap(
+      gameId: 'farkle',
+      title: 'Farkle',
+      difficulty: difficulty,
+      notes: const FarkleNotes(),
+      players: [
+        for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b])))
+          RecapPlayer(
+            who: personas[p],
+            place: places[p],
+            line: chips(game.scores[p]),
+            traits: traits[p],
+            you: p == 0,
+            bot: p != 0,
+          ),
+      ],
+    );
+  }
+
   void _start() {
     game = FarkleGame(players: personas.length, target: target, first: _rng.nextInt(personas.length));
+    _tally = FarkleTally(game.players);
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0
@@ -170,6 +208,7 @@ class FarkleController extends ChangeNotifier {
   void _throw() {
     if (game.isOver) return _finish();
     picked.clear();
+    _tally.rolling(game);
     game.roll(game.rollFor(_rng));
     rollId++;
     phase = FarklePhase.tumbling;
@@ -181,6 +220,7 @@ class FarkleController extends ChangeNotifier {
   void _landed() {
     Sound.play(Sfx.drop);
     if (game.farkled) {
+      _tally.farkled(game);
       phase = FarklePhase.farkle;
       Sound.later(game.turnPoints >= 500 ? Sfx.loseMedium : Sfx.loseSmall, 150);
       if (!yours && _rng.nextDouble() < 0.7) {
@@ -230,6 +270,7 @@ class FarkleController extends ChangeNotifier {
 
   void _keep() {
     shelf.add([for (final i in picked.toList()..sort()) game.rolled[i]]);
+    _tally.keeping(game, {...picked});
     game.keep(picked);
     picked.clear();
     Sound.play(Sfx.chips, gain: 0.6);
@@ -240,6 +281,7 @@ class FarkleController extends ChangeNotifier {
 
   void _bank() {
     final pts = game.turnPoints;
+    _tally.banking(game);
     lastTurn = game.bank();
     shelf.clear();
     Sound.play(Sfx.pot);

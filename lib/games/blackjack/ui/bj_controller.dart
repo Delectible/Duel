@@ -13,7 +13,9 @@ import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/bj_service.dart';
 import '../../../core/online/party.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../bj_notes.dart';
 import 'bj_tables.dart';
 import 'bj_talk.dart';
 
@@ -23,10 +25,13 @@ enum BjPhase { betting, dealing, insurance, playing, dealer, paid }
 
 /// A bot at the table: who, how it plays, its chips.
 class BjSeat {
-  BjSeat(this.persona, this.bot, this.chips) : open = false;
+  BjSeat(this.persona, this.bot, this.chips, {this.person = false}) : open = false;
+
+  /// Online: someone else at the table (the referee plays the bots).
+  final bool person;
 
   /// An empty seat.
-  BjSeat.empty() : persona = BjController.dealer, bot = null, chips = 0, open = true;
+  BjSeat.empty() : persona = BjController.dealer, bot = null, chips = 0, open = true, person = false;
 
   final bool open;
 
@@ -132,6 +137,19 @@ class BjController extends ChangeNotifier {
   int bet = 0;
 
   BjRound? round;
+
+  /// This sitting: what everyone did and how your play matched the book.
+  final session = BjSession();
+  GameRecap? _sessionRecap;
+
+  /// Leaving: the session as one game for the recap, once you've played
+  /// [bjSessionRounds] rounds (made once).
+  GameRecap? endSession() => _sessionRecap ??= session.recap(
+    me: account.persona,
+    money: account.money,
+    difficulty: table.difficulty,
+    online: !_local,
+  );
 
   /// Cards shown so far, per seat per hand (the round's events are played
   /// back one at a time).
@@ -492,6 +510,7 @@ class BjController extends ChangeNotifier {
   void insure(bool yes) {
     final r = round;
     if (r == null || !r.insuring || phase != BjPhase.insurance) return;
+    if (canInsure) session.insured(yes && canAffordInsurance, trueCount: shoe.trueCount);
     final buyers = <int>{
       if (yes && you.bet != null && canAffordInsurance && insuranceCost > 0) youSeat,
       for (final (i, s) in seats.indexed)
@@ -507,6 +526,7 @@ class BjController extends ChangeNotifier {
   /// Your move.
   void act(BjMove m) {
     if (!moves.contains(m)) return;
+    session.decided(round!.current, round!.upCard, moves, m);
     round!.act(m);
     _notify();
     _playBack();
@@ -519,6 +539,9 @@ class BjController extends ChangeNotifier {
     phase = BjPhase.paid;
     final staked = r.staked(youSeat);
     final net = r.net(youSeat);
+    session.settled(r, youSeat, [
+      for (final (i, s) in seats.indexed) i == youSeat || s.open ? null : (who: s.persona, bot: !s.person),
+    ]);
     _paid(staked, net);
     lastNet = net;
     lastBlackjack = r.hands[youSeat].any((h) => h.result == BjResult.blackjack);

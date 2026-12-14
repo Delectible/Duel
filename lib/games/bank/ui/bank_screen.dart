@@ -193,6 +193,7 @@ class _BankScreenState extends State<BankScreen> {
           : '$top to your $mine.',
       ticket: _ticket,
       won: won,
+      recap: _c.recap,
       onAgain: widget.link != null
           ? widget.link!.rematch
           : () {

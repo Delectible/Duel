@@ -137,6 +137,7 @@ class OnlineBjController extends BjController {
               ),
               BjBot(style: BjStyle.bookie, difficulty: table.difficulty, rng: _rng),
               0,
+              person: true,
             ),
       ]);
   }
@@ -264,13 +265,16 @@ class OnlineBjController extends BjController {
   @override
   void act(BjMove m) {
     if (!moves.contains(m) || _sending) return;
-    _send(() => service.move(table.id, _version, m.name));
+    final r = round!, allowed = moves;
+    final h = r.current, up = r.upCard;
+    _send(() => service.move(table.id, _version, m.name), then: () => session.decided(h, up, allowed, m));
   }
 
   @override
   void insure(bool yes) {
     if (!canInsure || _sending) return;
-    _send(() => service.insure(table.id, yes));
+    // The count isn't kept here: insurance is off the book.
+    _send(() => service.insure(table.id, yes), then: () => session.insured(yes));
   }
 
   void _send(Future<Doc> Function() call, {VoidCallback? then}) {

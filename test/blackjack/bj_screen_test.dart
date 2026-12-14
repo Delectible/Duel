@@ -92,6 +92,35 @@ void main() {
       expect(account.stats('blackjack').played, greaterThanOrEqualTo(5));
       expect(account.balance, isNot(1000), reason: 'money moved');
       expect(account.balance - 1000, account.stats('blackjack').net);
+      // Leaving after five rounds: the floor shows how the session went,
+      // and writes it down.
+      await tester.tap(find.byTooltip('Leave game'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(has(const Key('bj session')), isTrue);
+      expect(has(const Key('recap')), isTrue);
+      await shot(tester, 'bj_session_$phone');
+      expect(account.notebook.record('blackjack').played, 1);
+      expect(account.notebook.record('blackjack').traits['rounds'], greaterThanOrEqualTo(5));
+      await tester.ensureVisible(find.byKey(const Key('improve')));
+      await tester.tap(find.byKey(const Key('improve')));
+      await tester.pumpAndSettle();
+      expect(has(const Key('tips')), isTrue);
+      await shot(tester, 'bj_tips_$phone');
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('bj session done')));
+      await tester.tap(find.byKey(const Key('bj session done')));
+      await tester.pumpAndSettle();
+      expect(has(const Key('bj session')), isFalse);
+      await tester.scrollUntilVisible(find.byKey(const Key('bj leaderboard')), -120, scrollable: list);
+      await tester.ensureVisible(find.byKey(const Key('bj leaderboard')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bj leaderboard')));
+      await tester.pumpAndSettle();
+      expect(has(const Key('leaderboard sheet')), isTrue);
+      await shot(tester, 'bj_leaderboard_$phone');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
     });

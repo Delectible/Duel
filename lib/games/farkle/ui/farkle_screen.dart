@@ -188,6 +188,7 @@ class _FarkleScreenState extends State<FarkleScreen> {
           : '${chips(g.scores[w.first])} to your ${chips(g.scores[0])}.',
       ticket: _ticket,
       won: won,
+      recap: _c.recap,
       onAgain: () {
         setState(() => _ticket = _ticket.again());
         _c.playAgain();
