@@ -494,7 +494,7 @@ List<({String key, IconData icon, Color color, String title, String text})> _bad
       color: Toon.orange,
       title: 'Your rival',
       text:
-          '${c.personas[1].name} keeps coming back, plays a level harder than the table and remembers how you play. '
+          '${c.personas[1].name} keeps coming back and remembers how you play. '
           '${r.yours + r.theirs == 0 ? 'Your first game against them.' : 'Your record: ${r.yours}–${r.theirs}.'}',
     ));
   }

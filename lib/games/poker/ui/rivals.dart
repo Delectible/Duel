@@ -6,8 +6,8 @@ import '../../../core/avatars/characters.dart';
 import '../../../core/avatars/faces.dart';
 
 /// A bot who keeps coming back: same name, face and way of playing every
-/// game, remembers how it's gone against you and says so. A rival plays a
-/// level harder than the table.
+/// game, remembers how it's gone against you and says so (and plays on
+/// what it remembers of you).
 class Rival {
   const Rival(
     this.name,

@@ -585,7 +585,7 @@ class _StakePickerState extends State<_StakePicker> {
                     ? "You're out of money: play free, or stake 1 on credit (it adds to your debt)."
                     : 'Free game: nothing to lose, nothing to win.')
               : 'Stake ${account.money(stake)}: win +${account.money(win)}, lose −${account.money(stake)}'
-                    '${difficulty == Difficulty.normal ? '' : ' (${difficulty.label} bots pay ${difficulty == Difficulty.easy ? 'half' : '1.5×'})'}',
+                    '${difficulty == Difficulty.normal ? '' : ' (${difficulty.label} bots pay ${difficulty == Difficulty.easy ? 'less' : 'more'})'}',
           key: const Key('stake line'),
           textAlign: TextAlign.center,
           style: Toon.text(14, weight: FontWeight.w600, color: stake == 0 ? Toon.muted : Toon.fg),

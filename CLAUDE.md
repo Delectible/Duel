@@ -278,7 +278,7 @@ weights cut from the variable font.
   negative: debt; synced with the server's wallet, see Online), currency display, theme, per-game stats; saved by
   `PrefsStore`), `stake.dart` (`StakeTicket`: the stake is taken at Play!
   and settled once per game; `StakeBadge`, `StakeResult`, `confirmLeave`
-  forfeits). Win = stake back + stake x opponents x difficulty rate.
+  forfeits). Win = stake back + stake x opponents x difficulty rate (0.6 / 1.25 / 1.75).
 - `lib/core/avatars/faces.dart`: `Avatar` (skin, head, eyes, nose,
   mouth, hat (hair and hats), extra; all open for now; `withPart` /
   `partValue` by `FacePart`; `Avatar.random`, `Avatar.forName` (online
@@ -496,7 +496,7 @@ weights cut from the variable font.
   (`waitingForYou` / `nextHand()`; Show / Muck: `canShowCards`,
   `showCards()` / `muckCards()`); `resultTimeout` (online: 10 s) moves
   on by itself with a countdown. Bot games only: `rivals.dart` (`Rival`:
-  recurring named bots in seat 1, a level harder, records in
+  recurring named bots in seat 1, the table's level, records in
   `Account.rivalRecord`), `bountySeat` / `bountyBy` (screen pays half the
   stake via `Account.bonus`), `found` achievements
   (`core/account/achievements.dart`, `Account.earn`, toast in the screen,

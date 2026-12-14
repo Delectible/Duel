@@ -52,7 +52,7 @@ void main() {
     final stake = luca.placeStake(10);
     luca.settle(gameId: 'x', stake: stake, outcome: Outcome.win, opponents: 2, difficulty: Difficulty.normal);
     await settle();
-    expect(await serverBalance(srv, 'luca'), 120);
+    expect(await serverBalance(srv, 'luca'), 125);
 
     srv.offline = true;
     luca.settle(
@@ -63,15 +63,15 @@ void main() {
       difficulty: Difficulty.normal,
     );
     await settle();
-    expect(luca.balance, 110, reason: 'shown at once');
-    expect(await serverBalance(srv, 'luca'), 120);
+    expect(luca.balance, 115, reason: 'shown at once');
+    expect(await serverBalance(srv, 'luca'), 125);
     expect(luca.walletDue, isTrue);
 
     srv.offline = false;
     luca.sound = false; // any change tries again
     await settle();
-    expect(await serverBalance(srv, 'luca'), 110);
-    expect(luca.balance, 110);
+    expect(await serverBalance(srv, 'luca'), 115);
+    expect(luca.balance, 115);
     expect(luca.walletDue, isFalse);
   });
 

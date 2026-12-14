@@ -11,18 +11,18 @@ const blindLevels = <(int, int)>[
   (1200, 2400), (2000, 4000), (3000, 6000), (5000, 10000),
 ];
 
-/// House rules for a table of [players]: everyone starts with 1,500.
+/// House rules for a table of [players]: everyone starts with 1,500
+/// (heads-up 2,000: 100 big blinds).
 ///
-/// Heads-up hands come round fast, so the blinds go up every 6 hands (3
-/// orbits). Bigger tables go slower, about two orbits a level, so a full
-/// table doesn't blind out before anyone has played a real hand. Bots-only
-/// runs (tool/poker/simulate.dart) last about 15 hands heads-up and 50
-/// six-handed.
+/// Heads-up hands come round fast, so the blinds go up every 8 hands (4
+/// orbits) from a deeper stack, long enough for skill to show over the
+/// cards. Bigger tables go slower, about two orbits a level, so a full
+/// table doesn't blind out before anyone has played a real hand.
 class SitAndGoConfig {
   const SitAndGoConfig({required this.startingStack, required this.handsPerLevel});
 
   factory SitAndGoConfig.forPlayers(int players) => switch (players) {
-    2 => const SitAndGoConfig(startingStack: 1500, handsPerLevel: 6),
+    2 => const SitAndGoConfig(startingStack: 2000, handsPerLevel: 8),
     3 || 4 => const SitAndGoConfig(startingStack: 1500, handsPerLevel: 8),
     _ => const SitAndGoConfig(startingStack: 1500, handsPerLevel: 10),
   };

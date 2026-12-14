@@ -17,18 +17,18 @@ void main() {
     final win = game(10);
     expect(a.balance, 90, reason: 'the stake is taken at the start');
     win.settle(Outcome.win);
-    expect(a.balance, 130);
-    expect(win.result, 30);
-    game(10, d: Difficulty.easy).settle(Outcome.win); // half: +15
-    expect(a.balance, 145);
-    game(10, opponents: 1, d: Difficulty.hard).settle(Outcome.win); // +15
-    expect(a.balance, 160);
+    expect(a.balance, 137);
+    expect(win.result, 37, reason: '10 x 3 x 1.25');
+    game(10, d: Difficulty.easy).settle(Outcome.win); // x0.6: +18
+    expect(a.balance, 155);
+    game(10, opponents: 1, d: Difficulty.hard).settle(Outcome.win); // x1.75: +17
+    expect(a.balance, 172);
     game(20).settle(Outcome.loss);
-    expect(a.balance, 140);
+    expect(a.balance, 152);
     game(20).settle(Outcome.tie);
-    expect(a.balance, 140);
+    expect(a.balance, 152);
     final s = a.stats('g');
-    expect([s.played, s.won, s.lost, s.tied, s.net], [6, 4, 1, 1, 40]);
+    expect([s.played, s.won, s.lost, s.tied, s.net], [6, 4, 1, 1, 52]);
   });
 
   test("out of money: stake 1 on credit, debt is paid off by winnings", () {
@@ -86,7 +86,7 @@ void main() {
     final c = Account(store: store)..music = null;
     expect(Account(store: store).music, isNull, reason: 'music off is kept');
     expect(c.music, isNull);
-    expect(b.balance, 130);
+    expect(b.balance, 135);
     expect(b.stats('gofish').won, 1);
     expect(b.money(-1240), '−€1,240');
     expect(CurrencyChoice.pips.format(1), '1 pip');

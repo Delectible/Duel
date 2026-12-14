@@ -95,10 +95,8 @@ class TournamentController extends PokerController {
       final memory = rival == null ? null : memoryOf(e.name);
       _bots[l] = PokerBot(
         style: e.botStyle,
-        // A rival plays a level up and remembers you.
-        difficulty: rival == null
-            ? difficulty
-            : Difficulty.values[min(difficulty.index + 1, Difficulty.values.length - 1)],
+        // A rival remembers you.
+        difficulty: difficulty,
         rng: _rng,
         memory: memory,
         memoryWeight: rivalMemoryWeight(difficulty),

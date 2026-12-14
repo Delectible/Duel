@@ -135,10 +135,8 @@ class PokerController extends ChangeNotifier {
               )
             : PokerBot(
                 style: s,
-                // A rival plays a level up, and remembers you.
-                difficulty: i == 1 && rival != null
-                    ? Difficulty.values[min(difficulty.index + 1, Difficulty.values.length - 1)]
-                    : difficulty,
+                // A rival plays at the table's level, and remembers you.
+                difficulty: difficulty,
                 rng: _rng,
                 memory: i == 1 ? rivalMemory : null,
                 memoryWeight: i == 1 ? rivalMemoryWeight(difficulty) : 0,

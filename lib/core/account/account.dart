@@ -664,9 +664,11 @@ class Account extends ChangeNotifier {
   static int winnings(int stake, int opponents, Difficulty difficulty) {
     if (stake <= 0) return 0;
     final rate = switch (difficulty) {
-      Difficulty.easy => 0.5,
-      Difficulty.normal => 1.0,
-      Difficulty.hard => 1.5,
+      // A bit over even money on Normal: an average player comes out
+      // ahead (the time spent playing is the cost); Hard pays for skill.
+      Difficulty.easy => 0.6,
+      Difficulty.normal => 1.25,
+      Difficulty.hard => 1.75,
     };
     return (stake * opponents * rate).floor().clamp(1, 1 << 40);
   }
