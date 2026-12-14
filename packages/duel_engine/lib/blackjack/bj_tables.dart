@@ -39,8 +39,8 @@ class BjTable {
 }
 
 /// The tables, cheapest first. Online, the cheap table plays the cheap
-/// casino's rules (6:5, H17, 8 decks) and the high-limit rooms the
-/// friendlier ones (fewer decks, surrender).
+/// casino's rules (H17, 8 decks; blackjack still pays 3:2) and the
+/// high-limit rooms the friendlier ones (fewer decks, surrender).
 const bjTables = [
   BjTable(
     'corner',
@@ -48,7 +48,7 @@ const bjTables = [
     10,
     100,
     Difficulty.easy,
-    BjRules(decks: 8, hitSoft17: true, sixToFive: true),
+    BjRules(decks: 8, hitSoft17: true),
   ),
   BjTable('main', 'Main floor', 50, 500, Difficulty.normal, BjRules()),
   BjTable('high', 'High limit', 250, 2500, Difficulty.hard, BjRules(decks: 2, surrender: true)),

@@ -421,6 +421,21 @@ extension BjTables on Referee {
       _bjOpenBetting(table, doc);
       return;
     }
+    // Alone at the table (but for bots) after a cold run: now and then a
+    // losing deal is quietly passed over (its cards burnt).
+    final people = seats.where((x) => x != null && x['bot'] != true).length;
+    if (anyPerson.length == 1 && people == 1) {
+      final s = anyPerson.single;
+      final burn = secondChanceBurn(
+        trial: _bjShoe(table, secret),
+        bets: bets,
+        rules: table.onlineRules,
+        seat: s,
+        streak: _bjMap(secret['lost'])[seats[s]!['id']] as int? ?? 0,
+        rng: _rng,
+      );
+      if (burn > 0) secret['pos'] = (secret['pos']! as int) + burn;
+    }
     doc['bets'] = bets;
     doc['phase'] = 'playing';
     await _bjPlayOn(tx, table, doc, secret);
@@ -517,6 +532,14 @@ extension BjTables on Referee {
         final uid = seat['id']! as String;
         final w = await tx.get('wallets/$uid');
         if (w != null) _setWallet(tx, uid, {...w, 'balance': (w['balance']! as int) + _bjBet(doc, s)! + net});
+        // Losses in a row, for the second chance.
+        final lost = {..._bjMap(secret['lost'])};
+        if (net < 0) {
+          lost[uid] = (lost[uid] as int? ?? 0) + 1;
+        } else if (net > 0) {
+          lost.remove(uid);
+        }
+        secret['lost'] = lost;
       }
     }
     doc

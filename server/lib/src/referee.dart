@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel_engine/blackjack/bj_bot.dart';
 import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
+import 'package:duel_engine/blackjack/second_chance.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/names.dart';
 import 'package:duel_engine/poker/bot.dart';

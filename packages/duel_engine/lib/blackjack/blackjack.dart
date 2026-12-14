@@ -132,6 +132,21 @@ class Shoe {
     if (stacked != null) _cards.insertAll(0, stacked);
   }
 
+  /// A copy in the same place, to try a deal out on.
+  Shoe.copyOf(Shoe s) : _rng = Random(s._cards.length + s._dealt), decks = s.decks {
+    _cards.addAll(s._cards);
+    _dealt = s._dealt;
+    _cut = s._cut;
+    runningCount = s.runningCount;
+  }
+
+  /// Passes over [n] cards (counted, as if seen).
+  void burn(int n) {
+    for (var i = 0; i < n; i++) {
+      draw();
+    }
+  }
+
   final Random _rng;
   final int decks;
   final List<PlayingCard> _cards = [];
@@ -148,7 +163,8 @@ class Shoe {
       ..shuffle(_rng);
     _dealt = 0;
     runningCount = 0;
-    _cut = (_cards.length * (0.7 + _rng.nextDouble() * 0.1)).round();
+    // Deep: a counter gets a good long look at the shoe.
+    _cut = (_cards.length * (0.8 + _rng.nextDouble() * 0.08)).round();
   }
 
   /// Past the cut card: shuffle before the next round.

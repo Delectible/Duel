@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:duel_engine/blackjack/bj_bot.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
+import 'package:duel_engine/blackjack/second_chance.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 List<PlayingCard> c(String s) => PlayingCard.parseAll(s);
 
 void main() {
+  secondChanceTests();
+
   test('totals: Aces count 11 until that busts', () {
     expect(bjTotal(c('As Kd')), (total: 21, soft: true));
     expect(bjTotal(c('As 6d 9c')), (total: 16, soft: false));
@@ -171,6 +174,67 @@ void main() {
         BjRules.fromJson(const BjRules(decks: 2, hitSoft17: true).toJson()),
         const BjRules(decks: 2, hitSoft17: true),
       );
+    });
+  });
+}
+
+class _Always implements Random {
+  _Always(this.value);
+  final double value;
+  @override
+  double nextDouble() => value;
+  @override
+  int nextInt(int max) => 0;
+  @override
+  bool nextBool() => false;
+}
+
+void secondChanceTests() {
+  group('second chance', () {
+    // You 10 + 6 against the dealer's 10 + 10: a loser by the book.
+    Shoe losing() => Shoe(Random(1), stacked: c('Ts Th 6d Tc 2s 3s 4s 5s'));
+
+    test('after four losses in a row a losing deal is passed over (half the time)', () {
+      final shoe = losing();
+      final burn = secondChanceBurn(
+        trial: Shoe.copyOf(shoe),
+        bets: [10],
+        rules: const BjRules(),
+        seat: 0,
+        streak: 4,
+        rng: _Always(0.1),
+      );
+      expect(burn, greaterThanOrEqualTo(4));
+      expect(shoe.left, Shoe.copyOf(shoe).left, reason: 'the real shoe is untouched');
+      shoe.burn(burn);
+      final r = BjRound(shoe: shoe, bets: [10]);
+      expect(r.hands[0].single.cards, isNot(c('Ts 6d')));
+    });
+
+    test('not before four, not when the coin says no, not on a winner', () {
+      int burn({int streak = 4, double roll = 0.1, Shoe? shoe}) => secondChanceBurn(
+        trial: shoe ?? losing(),
+        bets: [10],
+        rules: const BjRules(),
+        seat: 0,
+        streak: streak,
+        rng: _Always(roll),
+      );
+      expect(burn(streak: 3), 0);
+      expect(burn(roll: 0.6), 0);
+      expect(burn(shoe: Shoe(Random(1), stacked: c('Ts 9h Kd 8c'))), 0, reason: '20 beats 17');
+    });
+
+    test('a shoe deals deep: the cut card sits past 80%', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final shoe = Shoe(Random(seed), decks: 6);
+        var dealt = 0;
+        while (!shoe.due) {
+          shoe.draw();
+          dealt++;
+        }
+        expect(dealt / 312, greaterThanOrEqualTo(0.79));
+      }
     });
   });
 }

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:duel_engine/blackjack/bj_bot.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
+import 'package:duel_engine/blackjack/second_chance.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/foundation.dart';
@@ -99,6 +100,9 @@ class BjController extends ChangeNotifier {
   final Account account;
   final double pace;
   final Random _rng;
+
+  /// Your losses in a row (for the house's hidden second chance).
+  int _lostRun = 0;
   final Shoe shoe;
 
   static final dealer = Persona.bot('Dot', Look.shades);
@@ -299,7 +303,19 @@ class BjController extends ChangeNotifier {
       if (s.bet != null) s.chips -= s.bet!;
     }
     Sound.play(Sfx.chips);
-    round = BjRound(shoe: shoe, bets: [for (final s in seats) s.bet], rules: rules);
+    final bets = [for (final s in seats) s.bet];
+    // After a cold run, now and then a losing deal is quietly passed over.
+    shoe.burn(
+      secondChanceBurn(
+        trial: Shoe.copyOf(shoe),
+        bets: bets,
+        rules: rules,
+        seat: youSeat,
+        streak: _lostRun,
+        rng: _rng,
+      ),
+    );
+    round = BjRound(shoe: shoe, bets: bets, rules: rules);
     shown = [for (final h in round!.hands) List.filled(h.length, 0, growable: true)];
     dealerShown = 0;
     holeUp = false;
@@ -506,7 +522,14 @@ class BjController extends ChangeNotifier {
     _paid(staked, net);
     lastNet = net;
     lastBlackjack = r.hands[youSeat].any((h) => h.result == BjResult.blackjack);
-    if (r.hands[youSeat].isNotEmpty) account.bjRound(blackjack: lastBlackjack, net: net);
+    if (r.hands[youSeat].isNotEmpty) {
+      account.bjRound(blackjack: lastBlackjack, net: net);
+      if (net < 0) {
+        _lostRun++;
+      } else if (net > 0) {
+        _lostRun = 0;
+      }
+    }
     for (final (i, s) in seats.indexed) {
       if (i == youSeat || s.bet == null) continue;
       s.chips += r.staked(i) + r.net(i);
