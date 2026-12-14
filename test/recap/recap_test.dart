@@ -99,10 +99,10 @@ void views() {
           account: a,
           child: MaterialApp(
             theme: Toon.theme(),
-            home: DailyStreak(
+            home: const DailyStreak(
               on: true,
               child: Scaffold(
-                body: Leaderboard(gameId: 'crazy8', title: 'Crazy Eights', notes: const EightsNotes()),
+                body: Leaderboard(gameId: 'crazy8', title: 'Crazy Eights', notes: EightsNotes()),
               ),
             ),
           ),
