@@ -11,6 +11,7 @@ import 'core/online/firebase_backend.dart';
 import 'core/online/firebase_config.dart';
 import 'core/online/online.dart';
 import 'core/online/party.dart';
+import 'core/session/away.dart';
 import 'core/session/play_setup.dart';
 import 'core/startup/launch_curtain.dart';
 import 'core/theme/rotation_fade.dart';
@@ -109,13 +110,17 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     Music.set(widget.account.music, widget.account.musicVolume);
   }
 
-  /// No music while the app is in the background.
+  /// In the background nothing plays: no music, no sounds, and games
+  /// hold their timers (online tables see the phone as away).
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => Music.away(
-    state == AppLifecycleState.paused ||
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final away =
+        state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.detached,
-  );
+        state == AppLifecycleState.detached;
+    Away.set(away);
+    Music.away(away);
+  }
 
   bool _wantDark() => switch (widget.account.theme) {
     ThemeChoice.light => false,

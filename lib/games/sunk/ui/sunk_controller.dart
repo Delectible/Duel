@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/away.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -152,7 +153,7 @@ class SunkController extends ChangeNotifier {
 
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
       if (!_disposed) f();
     });
   }

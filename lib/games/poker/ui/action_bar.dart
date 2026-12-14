@@ -185,7 +185,7 @@ class _ActionBarState extends State<ActionBar> {
             ? _sittingOut()
             : c.phase == TablePhase.shuffle
             ? _dealButton()
-            : (c.yourTurn ? (_raising ? _raisePanel() : _buttons()) : _status()),
+            : (c.yourTurn ? _withClock(_raising ? _raisePanel() : _buttons()) : _status()),
       ),
     );
   }
@@ -212,6 +212,21 @@ class _ActionBarState extends State<ActionBar> {
     ),
   );
 
+  /// Online, on your turn: the time you have left, as a bar running down
+  /// over the buttons (red for the last ten seconds).
+  Widget _withClock(Widget buttons) {
+    final left = c.turnSecondsLeft;
+    if (left == null) return buttons;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _TurnClock(left: left, of: c.turnSeconds),
+        const SizedBox(height: 6),
+        buttons,
+      ],
+    );
+  }
+
   /// After a showdown: the table waits for this (online: counts down).
   Widget _nextHandButton() {
     final left = c.secondsLeft;
@@ -234,13 +249,7 @@ class _ActionBarState extends State<ActionBar> {
               const Icon(Icons.arrow_forward_rounded),
               if (left != null) ...[
                 const SizedBox(width: 10),
-                Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: Toon.box(Toon.card, radius: 15, shadow: 0),
-                  child: Text('$left', style: Toon.text(15, weight: FontWeight.w700)),
-                ),
+                _Countdown(left: left, of: c.resultTimeout?.inSeconds ?? left),
               ],
             ],
           ),
@@ -497,4 +506,102 @@ class _ActionBarState extends State<ActionBar> {
       ],
     );
   }
+}
+
+/// Your turn's clock (online): a bar running down and the seconds.
+class _TurnClock extends StatelessWidget {
+  const _TurnClock({required this.left, required this.of});
+
+  final int left;
+  final int of;
+
+  @override
+  Widget build(BuildContext context) {
+    final urgent = left <= 10;
+    final color = urgent ? Toon.red : Toon.yellow;
+    return Row(
+      key: const Key('turn clock'),
+      children: [
+        Expanded(
+          child: Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: Toon.grey,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: Toon.ink, width: 1.5),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: TweenAnimationBuilder<double>(
+                // Slides smoothly from one second to the next.
+                tween: Tween(end: of <= 0 ? 0 : (left / of).clamp(0.0, 1.0)),
+                duration: const Duration(seconds: 1),
+                builder: (context, t, _) => FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: t,
+                  child: ColoredBox(color: color),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 34,
+          child: Text(
+            '${left}s',
+            textAlign: TextAlign.right,
+            style: Toon.text(15, weight: FontWeight.w700, color: urgent ? Toon.red : Toon.fg),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Next hand's countdown: the seconds in a white disc, a ring running out
+/// round it. Readable on the green button in light and dark.
+class _Countdown extends StatelessWidget {
+  const _Countdown({required this.left, required this.of});
+
+  final int left;
+  final int of;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const Key('next hand countdown'),
+    width: 32,
+    height: 32,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: Toon.cardFace,
+            shape: BoxShape.circle,
+            border: Border.all(color: Toon.inkLight, width: 1.5),
+          ),
+        ),
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: of <= 0 ? 0 : (left / of).clamp(0.0, 1.0)),
+              duration: const Duration(seconds: 1),
+              builder: (context, t, _) => CircularProgressIndicator(
+                value: t,
+                strokeWidth: 3,
+                color: Toon.red,
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+          ),
+        ),
+        Text(
+          '$left',
+          style: Toon.text(14, weight: FontWeight.w700, color: Toon.inkLight),
+        ),
+      ],
+    ),
+  );
 }

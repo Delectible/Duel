@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/away.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -98,7 +99,7 @@ class GopsController extends ChangeNotifier {
 
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
       if (!_disposed) f();
     });
   }
@@ -194,7 +195,7 @@ class GopsController extends ChangeNotifier {
     for (var p = 1; p < players; p++) {
       final think = 700 + _rng.nextInt(big ? 2200 : 1400);
       _botTimers.add(
-        Timer(Duration(milliseconds: (think * pace).round()), () {
+        GameTimer(Duration(milliseconds: (think * pace).round()), () {
           if (_disposed || phase != GopsPhase.bidding) return;
           ready.add(p);
           Sound.play(Sfx.deal);

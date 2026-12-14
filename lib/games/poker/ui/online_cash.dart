@@ -304,10 +304,12 @@ class OnlineCashController extends PokerController {
     final raw = _playedMoves[_cursor];
     final youBet = _youAreAggressor(h);
     final tempo = raw.length > 2 ? (raw[2]! as int) / 100 : null;
+    // Bots take their time even when you've folded or sat out (you're
+    // watching the table); only a phone that's fallen behind hurries.
     final think = seat == 0
         ? 0
-        : !youAreIn
-        ? 250 + _rng.nextInt(200)
+        : _movedOn
+        ? 150
         : tempo != null
         ? onlineThinkMs(tempo)
         : 400;
@@ -471,7 +473,7 @@ class OnlineCashController extends PokerController {
 
   @override
   void start() {
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _second());
+    _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
     _newHand();
   }
 

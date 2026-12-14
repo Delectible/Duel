@@ -135,6 +135,7 @@ class TableView extends StatelessWidget {
         }
 
         // Seats.
+        final seatsAt = children.length;
         for (var s = 0; s < seats; s++) {
           children.add(
             _At(
@@ -167,22 +168,24 @@ class TableView extends StatelessWidget {
 
         // Table talk, on its own layer (never faded with a folded seat):
         // beside the avatar along the top, above it down the sides,
-        // leaning inwards so it stays on screen.
+        // leaning inwards so it stays on screen. While the hands are up
+        // with their odds, the talk goes under the seats: the odds and
+        // cards stay readable.
+        final talkUnder = c.odds.isNotEmpty;
         for (final MapEntry(key: s, value: said) in c.talk.entries) {
           final spot = spots[s];
           final at = px(spot);
           final top = spot.dy <= 0.2;
           final lean = spot.dx < 0.35 ? 0.0 : (spot.dx > 0.65 ? -1.0 : -0.5);
-          children.add(
-            Positioned(
-              left: top ? at.dx + 36 : at.dx + (lean == 0 ? -40 : (lean < -0.9 ? 40 : 0)),
-              top: top ? at.dy - 46 : at.dy - 78,
-              child: FractionalTranslation(
-                translation: Offset(top ? 0 : lean, 0),
-                child: IgnorePointer(child: SpeechBubble(said.text, key: ValueKey('talk${said.id}'))),
-              ),
+          final bubble = Positioned(
+            left: top ? at.dx + 36 : at.dx + (lean == 0 ? -40 : (lean < -0.9 ? 40 : 0)),
+            top: top ? at.dy - 46 : at.dy - 78,
+            child: FractionalTranslation(
+              translation: Offset(top ? 0 : lean, 0),
+              child: IgnorePointer(child: SpeechBubble(said.text, key: ValueKey('talk${said.id}'))),
             ),
           );
+          talkUnder ? children.insert(seatsAt, bubble) : children.add(bubble);
         }
 
         if (h != null) {

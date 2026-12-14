@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/away.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -428,7 +429,7 @@ class PokerController extends ChangeNotifier {
   void _showLine(int seat, String text, {bool real = false}) {
     talk[seat] = (text: text, id: ++_talkId);
     _talkTimers[seat]?.cancel();
-    _talkTimers[seat] = Timer(Duration(milliseconds: real ? 4500 : (4500 * pace).round()), () {
+    _talkTimers[seat] = GameTimer(Duration(milliseconds: real ? 4500 : (4500 * pace).round()), () {
       if (_disposed) return;
       talk.remove(seat);
       _notify();
@@ -574,7 +575,7 @@ class PokerController extends ChangeNotifier {
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
     final d = Duration(milliseconds: (ms * pace).round());
-    _timer = Timer(d, () {
+    _timer = GameTimer(d, () {
       if (!_disposed) f();
     });
   }
@@ -691,7 +692,7 @@ class PokerController extends ChangeNotifier {
     if (talk.length >= 2 && !talk.containsKey(seat)) return;
     talk[seat] = (text: talkLine(style, what, rng), id: ++_talkId);
     _talkTimers[seat]?.cancel();
-    _talkTimers[seat] = Timer(Duration(milliseconds: (3200 * pace).round()), () {
+    _talkTimers[seat] = GameTimer(Duration(milliseconds: (3200 * pace).round()), () {
       if (_disposed) return;
       talk.remove(seat);
       _notify();
@@ -733,6 +734,9 @@ class PokerController extends ChangeNotifier {
 
   /// Seconds left for whoever is acting (online), or null.
   int? get turnSecondsLeft => null;
+
+  /// A person's whole turn (online), for the clock's bar.
+  int get turnSeconds => 30;
 
   /// Waiting for something to arrive before [_parked] can go on.
   VoidCallback? _parked;
@@ -911,7 +915,7 @@ class PokerController extends ChangeNotifier {
     final timeout = resultTimeout;
     if (timeout != null) {
       secondsLeft = timeout.inSeconds;
-      _countdown = Timer.periodic(Duration(milliseconds: (1000 * pace).round().clamp(1, 1000)), (t) {
+      _countdown = awakeTimer(Duration(milliseconds: (1000 * pace).round().clamp(1, 1000)), (t) {
         if (_disposed) return;
         secondsLeft = secondsLeft! - 1;
         if (secondsLeft! <= 0) {

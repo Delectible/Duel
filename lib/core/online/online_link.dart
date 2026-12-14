@@ -9,6 +9,7 @@ import '../account/stake.dart';
 import '../avatars/faces.dart';
 import '../table/table_bits.dart';
 import 'party.dart';
+import '../session/away.dart';
 
 /// A card game played with the party (Crazy Eights, Go Fish, Spades): the
 /// server keeps the seed, the seating and the log of moves; every phone
@@ -18,7 +19,7 @@ import 'party.dart';
 class OnlineLink {
   OnlineLink(this.party) : _matchId = party.match!['id']! as String {
     party.addListener(_changed);
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _second());
+    _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
   }
 
   final PartyService party;

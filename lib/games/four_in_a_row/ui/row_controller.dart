@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/away.dart';
 import 'dart:isolate';
 import 'dart:math';
 
@@ -96,7 +97,7 @@ class RowController extends ChangeNotifier implements RowTable {
     thinking = true;
     _notify();
     final wait = Duration(milliseconds: ((500 + _rng.nextInt(400)) * pace).round());
-    _timer = Timer(wait, () async {
+    _timer = GameTimer(wait, () async {
       if (_disposed) return;
       int col;
       if (pace >= 1 && difficulty != Difficulty.easy) {

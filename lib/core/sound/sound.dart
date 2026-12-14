@@ -2,8 +2,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:audio_session/audio_session.dart' as ja show AndroidAudioAttributes, AndroidAudioContentType, AndroidAudioUsage;
+import 'package:audio_session/audio_session.dart'
+    as ja
+    show AndroidAudioAttributes, AndroidAudioContentType, AndroidAudioUsage;
 import 'package:just_audio/just_audio.dart' as ja;
+
+import '../session/away.dart';
 
 /// Every sound in the app (Kenney's CC0 packs, `assets/sounds`).
 enum Sfx {
@@ -93,7 +97,7 @@ abstract final class Sound {
   /// Plays [s] at [gain] (of the volume). The same sound twice within
   /// 40 ms plays once.
   static void play(Sfx s, {double gain = 1}) {
-    if (!_started || !on || volume <= 0) return;
+    if (!_started || !on || volume <= 0 || Away.now) return;
     final now = DateTime.now();
     final last = _last[s];
     if (last != null && now.difference(last).inMilliseconds < 40) return;
@@ -302,6 +306,11 @@ abstract final class Music {
           if (_playing != want || _want != want) return;
         }
         await p.setVolume(fade ? 0 : volume);
+        // Gone to the background (or another pick) meanwhile.
+        if (_playing != want || _want != want) {
+          if (_playing == want) _playing = null;
+          return;
+        }
         // play() only finishes when the music stops, so it isn't awaited.
         unawaited(p.play().catchError((Object _) {}));
         if (fade) {

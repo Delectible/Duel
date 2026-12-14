@@ -645,15 +645,9 @@ class _Hud extends StatelessWidget {
               color: Toon.card,
               shadow: 3,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              // While you shuffle, the coming hand's number; online, on
-              // your turn, the time you have left.
-              child: c.yourTurn && c.turnSecondsLeft != null
-                  ? Text(
-                      '${c.turnSecondsLeft}s',
-                      key: const Key('your clock'),
-                      style: Toon.text(14, color: c.turnSecondsLeft! <= 10 ? Toon.red : null),
-                    )
-                  : Text('Hand $hand', style: Toon.text(14)),
+              // While you shuffle, the coming hand's number (online, your
+              // turn's clock runs over the buttons).
+              child: Text('Hand $hand', style: Toon.text(14)),
             ),
           ],
           const SizedBox(width: 8),

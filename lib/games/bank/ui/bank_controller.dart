@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/away.dart';
 import 'dart:math';
 
 import 'package:duel_engine/bank/bank.dart';
@@ -130,7 +131,7 @@ class BankController extends ChangeNotifier {
 
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
       if (!_disposed) f();
     });
   }
@@ -278,7 +279,7 @@ class BankController extends ChangeNotifier {
     for (final p in order) {
       t += 150 + _rng.nextInt(400);
       _quick.add(
-        Timer(Duration(milliseconds: (t * pace).round()), () {
+        GameTimer(Duration(milliseconds: (t * pace).round()), () {
           if (_disposed || game.roundOver || !game.canBank(p)) return;
           if (_bots[p]!.wantsToBank(game)) _bank(p);
         }),

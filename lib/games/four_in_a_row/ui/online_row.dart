@@ -4,6 +4,7 @@ import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
+import '../../../core/session/away.dart';
 import '../../../core/online/party.dart';
 import 'row_controller.dart';
 
@@ -14,7 +15,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   OnlineRowController(this.party, {required this.you, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now {
     party.addListener(_changed);
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _second());
+    _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
     _changed();
   }
 

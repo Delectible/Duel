@@ -320,7 +320,7 @@ class OnlinePokerController extends PokerController {
 
   @override
   void start() {
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _second());
+    _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
     if (game.isOver || game.players[0].stack == 0 || matchOver && _hands.length <= game.handsPlayed) {
       phase = TablePhase.finished;
       _notify();
@@ -393,6 +393,9 @@ class OnlinePokerController extends PokerController {
     if (d == null || at == null || m?['status'] != 'live') return 0;
     return (d - at) - _clock().difference(_heard).inMilliseconds;
   }
+
+  @override
+  int get turnSeconds => 45;
 
   /// Seconds left for the person whose turn it is on the server.
   @override

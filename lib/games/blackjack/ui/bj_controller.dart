@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/away.dart';
 import 'dart:math';
 
 import 'package:duel_engine/blackjack/bj_bot.dart';
@@ -186,7 +187,7 @@ class BjController extends ChangeNotifier {
     // Skip: everything goes quickly until it's your move (or the round's
     // over).
     final wait = hurrying ? min(ms, 120) : ms;
-    _timer = Timer(Duration(milliseconds: (wait * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (wait * pace).round()), () {
       if (!_disposed) f();
     });
   }

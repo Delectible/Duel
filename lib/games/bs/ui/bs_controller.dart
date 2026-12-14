@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/away.dart';
 import 'dart:math';
 
 import 'package:duel_engine/bs/bs.dart';
@@ -257,7 +258,7 @@ class BsController extends ChangeNotifier {
 
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
       if (!_disposed) f();
     });
   }
@@ -471,7 +472,7 @@ class BsController extends ChangeNotifier {
     if (_answerTimer != null) return;
     window++;
     Sound.play(Sfx.yourTurn, gain: 0.45);
-    _answerTimer = Timer(answerTime, () {
+    _answerTimer = GameTimer(answerTime, () {
       _answerTimer = null;
       if (canAnswer) believe();
     });
@@ -563,7 +564,7 @@ class BsController extends ChangeNotifier {
         _notify();
         var wait = 900;
         for (final (i, b) in books.indexed) {
-          Timer(Duration(milliseconds: ((700 + i * 1300) * pace).round()), () {
+          GameTimer(Duration(milliseconds: ((700 + i * 1300) * pace).round()), () {
             if (_disposed) return;
             _showBook(b);
             _notify();

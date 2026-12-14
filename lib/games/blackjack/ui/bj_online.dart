@@ -16,7 +16,7 @@ class OnlineBjController extends BjController {
       if (d != null) _apply(d);
     });
     // Any phone at the table moves it on when something's due.
-    _ticker = Timer.periodic(const Duration(seconds: 3), (_) => _tick());
+    _ticker = awakeTimer(const Duration(seconds: 3), (_) => _tick());
   }
 
   final BjService service;
