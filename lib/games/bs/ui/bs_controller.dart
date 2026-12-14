@@ -12,7 +12,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../bs_notes.dart';
 
 enum BsStage {
   dealing,
@@ -142,6 +144,44 @@ class BsController extends ChangeNotifier {
   bool get online => link != null;
   bool isBot(int p) => _botSeats.contains(p);
 
+  /// Plays your own hand proved were lies (more claimed than you left
+  /// out there), for the recap.
+  final Set<BsPlay> _proven = {};
+
+  GameRecap? _recap;
+  BsGame? _recapOf;
+
+  /// The finished game for the end card: the winner, then fewest cards
+  /// left; how everyone played (made once per game, so it's written down
+  /// once).
+  GameRecap? get recap {
+    if (!game.isOver) return null;
+    final r = _recap;
+    if (r != null && identical(_recapOf, game)) return r;
+    final traits = bsTraits(game, told: stats.told, proven: _proven);
+    final left = [for (final h in game.hands) h.length];
+    final places = placesFrom(left, lowWins: true, winner: game.winner);
+    _recapOf = game;
+    return _recap = GameRecap(
+      gameId: 'bs',
+      title: 'BS',
+      difficulty: online ? null : difficulty,
+      online: online,
+      notes: const BsNotes(),
+      players: [
+        for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b])))
+          RecapPlayer(
+            who: personas[p],
+            place: places[p],
+            line: p == game.winner ? 'Out' : '${left[p]} ${left[p] == 1 ? 'card' : 'cards'} left',
+            traits: traits[p],
+            you: p == 0,
+            bot: isBot(p),
+          ),
+      ],
+    );
+  }
+
   /// Online: moves waiting to be shown (it isn't really your turn yet).
   bool get _pending => link != null && link!.next() != null;
 
@@ -184,6 +224,7 @@ class BsController extends ChangeNotifier {
   }
 
   void _dealt() {
+    _proven.clear();
     round++;
     stage = BsStage.dealing;
     selected.clear();
@@ -441,6 +482,7 @@ class BsController extends ChangeNotifier {
       return _after(1100, _step);
     }
     final play = game.last!;
+    if (p != 0 && game.count(0, play.rank) + play.count > 4) _proven.add(play);
     flights.add(BsFlight(_flightId++, from: p, to: bsPileSeat, count: play.count));
     Sound.deal(play.count, gapMs: 90);
     speech.remove(bsGhostSeat);

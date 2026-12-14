@@ -4,6 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../core/recap/recap.dart';
 import 'crazy_eights/eights_notes.dart';
+import 'bank/bank_notes.dart';
+import 'farkle/farkle_notes.dart';
+import 'blackjack/bj_notes.dart';
+import 'bs/bs_notes.dart';
+import 'go_fish/fish_notes.dart';
+import 'liars/liars_notes.dart';
+import 'spades/spades_notes.dart';
+import 'poker/poker_notes.dart';
+import 'blitz/blitz_notes.dart';
+import 'goofspiel/gops_notes.dart';
+import 'four_in_a_row/row_notes.dart';
+import 'sunk/sunk_notes.dart';
 
 import '../core/account/stake.dart';
 import '../core/online/party.dart';
@@ -243,6 +255,7 @@ class GameChoice {
 final games = <GameInfo>[
   GameInfo(
     id: 'holdem',
+    notes: const PokerNotes(),
     // Lives in the Poker Lounge (not on home's grid).
     name: "Hold'em Sit & Go",
     blurb: 'Sit & Go poker',
@@ -268,6 +281,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'blackjack',
+    notes: const BjNotes(),
     name: 'Blackjack Tables',
     blurb: 'Get to 21, beat the dealer',
     minPlayers: 1,
@@ -291,6 +305,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'spades',
+    notes: const SpadesNotes(),
     name: 'Spades',
     blurb: 'Bid your tricks, spades trump',
     minPlayers: 2,
@@ -328,6 +343,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'gofish',
+    notes: const FishNotes(),
     name: 'Go Fish',
     blurb: 'Got any sevens?',
     minPlayers: 2,
@@ -351,6 +367,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'bs',
+    notes: const BsNotes(),
     name: 'BS',
     blurb: 'Lie with a straight face',
     minPlayers: 2,
@@ -401,6 +418,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'gops',
+    notes: const GopsNotes(),
     name: 'Goofspiel',
     blurb: 'Bid for the prizes',
     minPlayers: 2,
@@ -428,6 +446,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'blitz',
+    notes: const BlitzNotes(),
     name: 'Blitz',
     blurb: 'Knock down every castle but yours',
     minPlayers: 2,
@@ -463,6 +482,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'bank',
+    notes: const BankNotes(),
     name: 'Bank!',
     blurb: 'Push your luck with two dice',
     minPlayers: 2,
@@ -498,6 +518,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'farkle',
+    notes: const FarkleNotes(),
     name: 'Farkle',
     blurb: 'Six dice, keep the scorers, don\'t push too far',
     minPlayers: 2,
@@ -529,6 +550,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'liars',
+    notes: const LiarsNotes(),
     name: 'Liar\'s Dice',
     blurb: 'Bluff about what\'s under the cups',
     minPlayers: 2,
@@ -567,6 +589,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'sunk',
+    notes: const SunkNotes(),
     name: 'Sunk',
     blurb: 'Dive Captain Boo\'s wreck for treasure',
     minPlayers: 2,
@@ -599,6 +622,7 @@ final games = <GameInfo>[
   ),
   GameInfo(
     id: 'connect4',
+    notes: const RowNotes(),
     name: 'Four in a Row',
     blurb: 'Drop discs, line up four',
     minPlayers: 2,

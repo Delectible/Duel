@@ -10,7 +10,9 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/spades/spades.dart';
 import 'package:duel_engine/spades/spades_bot.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../spades_notes.dart';
 
 enum SpadesStage {
   /// Cards going out (four players).
@@ -57,6 +59,40 @@ class SpadesController extends ChangeNotifier {
 
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
+
+  GameRecap? _recap;
+  Spades? _recapOf;
+
+  /// The finished game for the end card: the winning side first (partners
+  /// share a place), how everyone bid and played (made once per game, so
+  /// it's written down once).
+  GameRecap? get recap {
+    if (!game.isOver) return null;
+    final r = _recap;
+    if (r != null && identical(_recapOf, game)) return r;
+    final traits = spadesTraits(game);
+    // Two sides: the winners (partners together) and the rest.
+    final place = [for (var p = 0; p < players; p++) game.team(p) == game.winner ? 1 : 2];
+    _recapOf = game;
+    return _recap = GameRecap(
+      gameId: 'spades',
+      title: 'Spades',
+      difficulty: link == null ? difficulty : null,
+      online: link != null,
+      notes: const SpadesNotes(),
+      players: [
+        for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => place[a].compareTo(place[b])))
+          RecapPlayer(
+            who: personas[p],
+            place: place[p],
+            line: '${game.scores[game.team(p)]} pts',
+            traits: traits[p],
+            you: p == 0,
+            bot: link == null ? p != 0 : link!.isBot(p),
+          ),
+      ],
+    );
+  }
 
   /// Online: partners came down to a coin toss.
   bool get tossed => link?.state['tossed'] == true;

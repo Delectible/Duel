@@ -1,0 +1,157 @@
+import 'package:duel_engine/bs/bs.dart';
+
+import '../../core/recap/recap.dart';
+
+/// What each player did in a game of BS, from what the table saw: 'plays'
+/// (and 'cards' put down, 'bigPlays' of three or four), Ghost 'feeds',
+/// 'answers' (others' plays they could call), 'calls' ('callsRight' /
+/// 'callsWrong'), lies 'caught' (and 'bigCaught' on a pile of 8 or
+/// more), pile 'pickups' and cards 'picked'. [told] is each seat's plays
+/// with a lie (the end-of-game stats show everyone's), giving 'lies' and
+/// 'escapes'. [proven]: plays you could prove were lies from your own
+/// hand (more claimed than you left out there); called or not, they
+/// give your 'proven' and 'provenCalled'.
+List<Traits> bsTraits(BsGame g, {List<int>? told, Set<BsPlay> proven = const {}}) {
+  final n = g.players;
+  final t = [for (var p = 0; p < n; p++) <String, int>{}];
+  void add(int p, String k, [int by = 1]) => t[p][k] = (t[p][k] ?? 0) + by;
+  for (final e in g.events) {
+    switch (e) {
+      case BsPlayed(:final play):
+        add(play.player, 'plays');
+        add(play.player, 'cards', play.count);
+        if (play.count >= 3) add(play.player, 'bigPlays');
+      case BsFed(:final player):
+        add(player, 'feeds');
+      case BsResolved(:final play, :final callers, :final lied, :final taker, :final pile):
+        for (var p = 0; p < n; p++) {
+          if (p != play.player) add(p, 'answers');
+        }
+        if (proven.contains(play)) {
+          add(0, 'proven');
+          if (callers.contains(0)) add(0, 'provenCalled');
+        }
+        for (final c in callers) {
+          add(c, 'calls');
+          add(c, lied! ? 'callsRight' : 'callsWrong');
+        }
+        if (taker != null) {
+          add(taker, 'pickups');
+          add(taker, 'picked', pile);
+        }
+        if (lied == true) {
+          add(play.player, 'caught');
+          if (pile >= 8) add(play.player, 'bigCaught');
+        }
+      case BsBooked() || BsWon():
+        break;
+    }
+  }
+  for (var p = 0; p < n; p++) {
+    final lies = told?[p] ?? g.liesTold[p];
+    t[p]['lies'] = lies;
+    t[p]['escapes'] = (lies - (t[p]['caught'] ?? 0)).clamp(0, 99);
+    t[p]['left'] = g.hands[p].length;
+    t[p]['games'] = 1;
+    if (g.winner == p) t[p]['wins'] = 1;
+  }
+  return t;
+}
+
+class BsNotes extends GameNotes {
+  const BsNotes();
+
+  @override
+  List<String> notes(Traits t, {required int players}) {
+    final plays = t['plays'] ?? 0, answers = t['answers'] ?? 0;
+    if (plays < 3 && answers < 6) return const [];
+    final calls = t['calls'] ?? 0, right = t['callsRight'] ?? 0, wrong = t['callsWrong'] ?? 0;
+    final lies = t['lies'] ?? 0, caught = t['caught'] ?? 0, escapes = t['escapes'] ?? 0;
+    final games = t['games'] ?? 1;
+    return [
+      if (calls >= 3 && right >= calls * 0.65) 'Calls are usually right',
+      if (calls >= 3 && wrong >= calls * 0.65) 'Calls BS on honest plays',
+      if (answers >= 6 && calls >= answers * 0.3) 'Calls BS a lot',
+      if (answers >= 10 && calls <= answers * 0.05) 'Rarely calls BS',
+      if (plays >= 3 && lies >= plays * 0.55) 'Lies a lot',
+      if (plays >= 5 && lies <= plays * 0.15) 'Mostly honest',
+      if (lies >= 3 && escapes >= lies * 0.8) 'Lies with a straight face',
+      if (lies >= 2 && caught >= lies * 0.5) 'Gets caught lying',
+      if (plays >= 4 && (t['bigPlays'] ?? 0) >= plays * 0.4) 'Puts down a lot at once',
+      if (games >= 3 && (t['wins'] ?? 0) * players >= games * 2) 'Wins more than their share',
+    ];
+  }
+
+  @override
+  List<CoachTip> tips(Traits t, {required int players, required bool won}) {
+    final plays = t['plays'] ?? 0;
+    if (plays < 2) return const [];
+    final calls = t['calls'] ?? 0, right = t['callsRight'] ?? 0, wrong = t['callsWrong'] ?? 0;
+    final lies = t['lies'] ?? 0, caught = t['caught'] ?? 0, escapes = t['escapes'] ?? 0;
+    final proven = t['proven'] ?? 0, provenCalled = t['provenCalled'] ?? 0;
+    return [
+      if (provenCalled > 0)
+        const CoachTip(
+          'Did the maths',
+          'You called a claim your own hand proved was a lie. A sure thing: well spotted.',
+          good: true,
+        ),
+      if (proven > provenCalled)
+        CoachTip(
+          'Count the cards',
+          'There are only four of each rank. ${proven - provenCalled == 1 ? 'Once' : '${proven - provenCalled} times'} '
+              'someone claimed more than could be out there, counting the ones in your hand, and you let it '
+              'go. That\'s a sure call.',
+        ),
+      if (right >= 2 && right > wrong)
+        CoachTip('Sharp eye', 'You caught $right lies.', good: true)
+      else if (calls >= 2 && wrong > right)
+        const CoachTip(
+          'Pick your calls',
+          'Most of your calls were on honest plays, and you took the pile. Call when the count can\'t work, '
+              'on three or four cards claimed, or when someone\'s down to their last cards.',
+        ),
+      if (caught >= 2 && caught * 2 >= lies)
+        const CoachTip(
+          'Lie early',
+          'Your lies got caught. Lie while the pile is small (getting caught costs little), lie with one '
+              'card rather than three, and keep real cards for when the pile is big.',
+        )
+      else if (escapes >= 3)
+        CoachTip('Straight face', '$escapes lies got past the table.', good: true),
+      if ((t['bigCaught'] ?? 0) > 0 && caught < 2)
+        const CoachTip(
+          'Big pile, honest play',
+          'You were caught lying on a big pile and picked it all up. When the pile is big, everyone\'s '
+              'ready to call: play true cards there if you have them.',
+        ),
+      if (won && (t['games'] ?? 1) == 1)
+        const CoachTip('Empty hand', 'Every card down and nobody caught the last one: a win.', good: true),
+    ];
+  }
+
+  @override
+  List<GameFeat> feats(String gameId) => [
+    GameFeat(
+      '$gameId.honest',
+      'Clean hands',
+      'Win a game of BS without telling a lie.',
+      100,
+      (g, _) => g.youWon && (g.you!.traits['lies'] ?? 0) == 0,
+    ),
+    GameFeat(
+      '$gameId.eye',
+      'Eagle eye',
+      'Catch three lies in one game of BS.',
+      75,
+      (g, _) => (g.you!.traits['callsRight'] ?? 0) >= 3,
+    ),
+    GameFeat(
+      '$gameId.poker',
+      'Poker face',
+      'Get away with five lies in one game of BS.',
+      75,
+      (g, _) => (g.you!.traits['escapes'] ?? 0) >= 5,
+    ),
+  ];
+}

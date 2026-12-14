@@ -200,6 +200,7 @@ class _LiarsScreenState extends State<LiarsScreen> {
           : 'You came ${_ordinal(place)} of ${g.players}.',
       ticket: _ticket,
       won: won,
+      recap: _c.recap,
       onAgain: widget.link == null
           ? () {
               setState(() => _ticket = _ticket.again());

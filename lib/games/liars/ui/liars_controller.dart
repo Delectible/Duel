@@ -9,7 +9,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../liars_notes.dart';
 
 enum LiarsPhase {
   /// Cups rattling: a new round.
@@ -153,6 +155,51 @@ class LiarsController extends ChangeNotifier {
   }
 
   bool isBot(int p) => _botSeats.contains(p);
+
+  GameRecap? _recap;
+  LiarsGame? _recapOf;
+
+  /// The finished game for the end card: the last cup first, then the
+  /// last out; how everyone bid and called (made once per game, so it's
+  /// written down once).
+  GameRecap? get recap {
+    final w = game.winner;
+    if (w == null) return null;
+    final r = _recap;
+    if (r != null && identical(_recapOf, game)) return r;
+    final traits = liarsTraits(game);
+    final order = [...game.outOrder.reversed];
+    for (var p = 0; p < players; p++) {
+      if (!order.contains(p)) order.add(p);
+    }
+    final outIn = <int, int>{};
+    var round = 0;
+    for (final e in game.events) {
+      if (e is LiarsRolled) round = e.round;
+      if (e is LiarsOut) outIn[e.player] = round;
+    }
+    _recapOf = game;
+    return _recap = GameRecap(
+      gameId: 'liars',
+      title: 'Liar\'s Dice',
+      difficulty: online ? null : difficulty,
+      online: online,
+      notes: const LiarsNotes(),
+      players: [
+        for (final (i, p) in order.indexed)
+          RecapPlayer(
+            who: personas[p],
+            place: i + 1,
+            line: p == w
+                ? '${game.counts[p]} ${game.counts[p] == 1 ? 'die' : 'dice'} left'
+                : 'Out in round ${outIn[p] ?? game.round}',
+            traits: traits[p],
+            you: p == 0,
+            bot: isBot(p),
+          ),
+      ],
+    );
+  }
 
   /// Online, back at a game already going: straight to where it is (the
   /// finished rounds from the public cups, this one with your cup).

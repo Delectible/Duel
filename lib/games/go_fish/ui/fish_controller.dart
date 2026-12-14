@@ -10,7 +10,9 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/go_fish/fish_bot.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../fish_notes.dart';
 
 enum FishPhase { dealing, playing, over }
 
@@ -82,6 +84,39 @@ class FishController extends ChangeNotifier {
 
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
+
+  GameRecap? _recap;
+  GoFish? _recapOf;
+
+  /// The finished game for the end card: places by books, how everyone
+  /// played (made once per game, so it's written down once).
+  GameRecap? get recap {
+    if (!game.isOver) return null;
+    final r = _recap;
+    if (r != null && identical(_recapOf, game)) return r;
+    final traits = fishTraits(game);
+    final books = [for (final b in game.books) b.length];
+    final places = placesFrom(books);
+    _recapOf = game;
+    return _recap = GameRecap(
+      gameId: 'gofish',
+      title: 'Go Fish',
+      difficulty: link == null ? difficulty : null,
+      online: link != null,
+      notes: const FishNotes(),
+      players: [
+        for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b])))
+          RecapPlayer(
+            who: personas[p],
+            place: places[p],
+            line: '${books[p]} ${books[p] == 1 ? 'book' : 'books'}',
+            traits: traits[p],
+            you: p == 0,
+            bot: link == null ? p != 0 : link!.isBot(p),
+          ),
+      ],
+    );
+  }
 
   void _start(int bots) {
     final link = this.link;

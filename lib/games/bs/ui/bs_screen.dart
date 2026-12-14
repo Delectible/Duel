@@ -206,15 +206,20 @@ class _BsScreenState extends State<BsScreen> {
     final won = w == 0;
     final left = _c.game.hands[0].length;
     final awards = _c.awards;
+    final size = MediaQuery.sizeOf(context);
+    final side = size.width > size.height;
     return GameOverCard(
       face: _c.personas[w],
       title: won ? 'You won!' : '${_c.personas[w].name} won',
       subtitle: won
           ? 'Your last card went down and nobody caught it.'
+          : side
+          ? 'You had $left left.'
           : '${_c.personas[w].name} got rid of every card. You had $left left.',
       extra: awards.isEmpty ? null : _Awards(c: _c, awards: awards),
       ticket: _ticket,
       won: won,
+      recap: _c.recap,
       onAgain: widget.link == null ? _playAgain : widget.link!.rematch,
       againLabel: widget.link?.rematchLabel ?? 'Play again',
       leaveLabel: widget.link == null ? 'Games' : 'Back to party',
@@ -402,7 +407,43 @@ class _Awards extends StatelessWidget {
   final List<(String, int, String)> awards;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    // On its side the recap sits beside them: one short line each, so Play
+    // again stays on screen.
+    if (size.width > size.height) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, (title, seat, why)) in awards.indexed)
+            DealIn(
+              delay: 200 + i * 220,
+              from: const Offset(0, 20),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '$title: ${seat == 0 ? 'You' : c.personas[seat].name}',
+                      style: Toon.text(13, weight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text: '  $why',
+                      style: Toon.text(12, color: Toon.muted),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      );
+    }
+    return _cards();
+  }
+
+  Widget _cards() => Column(
     children: [
       for (final (i, (title, seat, why)) in awards.indexed)
         Padding(

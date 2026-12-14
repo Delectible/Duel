@@ -439,7 +439,7 @@ class GameOverCard extends StatelessWidget {
                   padding: const EdgeInsets.all(20),
                   child: EndCardBody(
                     recap: recap,
-                    split: extra != null ? 5 : 4,
+                    split: extra != null ? 6 : 5,
                     main: [
                       Face(face, size: 72),
                       const SizedBox(height: 10),
