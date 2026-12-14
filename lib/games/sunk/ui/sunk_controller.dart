@@ -9,7 +9,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../sunk_notes.dart';
 
 /// What the ghost (Captain Boo, keeper of the wreck) is doing.
 enum GhostMood { idle, watching, laughing, spooking, sulking, cheering }
@@ -51,6 +53,8 @@ class SunkController extends ChangeNotifier {
         l.cursor++;
         _apply(m);
       }
+      // (kept for the end card's recap)
+      _caughtUp = [...game.events];
       game.events.clear();
     } else {
       personas = [you, ...Persona.bots(bots, _rng)];
@@ -101,6 +105,43 @@ class SunkController extends ChangeNotifier {
   Timer? _timer;
   var _disposed = false;
 
+  /// Events of a game rejoined online, before this table caught up.
+  List<SunkEvent> _caughtUp = const [];
+
+  GameRecap? _recap;
+  SunkGame? _recapOf;
+
+  /// The finished game for the end card: places, points, how everyone
+  /// dived (made once per game, so it's written down once).
+  GameRecap? get recap {
+    final g = game;
+    if (!g.isOver) return null;
+    if (_recap != null && identical(_recapOf, g)) return _recap;
+    final traits = sunkTraits(g, before: _caughtUp);
+    final places = placesFrom(g.scores);
+    final seats = [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b]));
+    _recapOf = g;
+    return _recap = GameRecap(
+      gameId: 'sunk',
+      title: 'Sunk',
+      difficulty: online ? null : difficulty,
+      online: online,
+      drawn: g.winners.length > 1,
+      notes: const SunkNotes(),
+      players: [
+        for (final p in seats)
+          RecapPlayer(
+            who: personas[p],
+            place: places[p],
+            line: '${g.scores[p]} pts',
+            traits: traits[p],
+            you: p == 0,
+            bot: isBot(p),
+          ),
+      ],
+    );
+  }
+
   int get players => game.players;
   bool get online => link != null;
   bool isBot(int p) => _botSeats.contains(p);
@@ -118,6 +159,7 @@ class SunkController extends ChangeNotifier {
   bool get charting => yourTurn && game.pending == SunkKind.map;
 
   void _start() {
+    _caughtUp = const [];
     game = SunkGame(
       players: personas.length,
       sea: sunkDeck()..shuffle(_rng),

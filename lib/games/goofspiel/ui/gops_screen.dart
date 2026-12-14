@@ -205,6 +205,7 @@ class _GopsScreenState extends State<GopsScreen> {
           : '$top points to your $mine.',
       ticket: _ticket,
       won: won,
+      recap: _c.recap,
       onAgain: widget.link == null ? _playAgain : widget.link!.rematch,
       againLabel: widget.link?.rematchLabel ?? 'Play again',
       leaveLabel: widget.link == null ? 'Games' : 'Back to party',

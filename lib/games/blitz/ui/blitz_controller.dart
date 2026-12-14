@@ -10,7 +10,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../blitz_notes.dart';
 
 enum BlitzPhase {
   /// Castles going up.
@@ -146,6 +148,39 @@ class BlitzController extends ChangeNotifier {
   void throwAway() {
     final s = selected;
     if (mustDiscard && s != null) _you(Discard(s));
+  }
+
+  GameRecap? _recap;
+  Blitz? _recapOf;
+
+  /// The finished game for the end card: places, castles left, how
+  /// everyone played (made once per game, so it's written down once).
+  GameRecap? get recap {
+    final g = game;
+    if (!g.isOver) return null;
+    if (_recap != null && identical(_recapOf, g)) return _recap;
+    final traits = blitzTraits(g);
+    final seats = [for (var p = 0; p < players; p++) p]
+      ..sort((a, b) => (g.places[a] ?? players).compareTo(g.places[b] ?? players));
+    _recapOf = g;
+    return _recap = GameRecap(
+      gameId: 'blitz',
+      title: 'Blitz',
+      difficulty: link == null ? difficulty : null,
+      online: link != null,
+      notes: const BlitzNotes(),
+      players: [
+        for (final p in seats)
+          RecapPlayer(
+            who: personas[p],
+            place: g.places[p] ?? players,
+            line: g.castles[p].isEmpty ? 'Out' : 'Castle ${g.castles[p].length}',
+            traits: traits[p],
+            you: p == 0,
+            bot: link == null ? p != 0 : link!.isBot(p),
+          ),
+      ],
+    );
   }
 
   void _start(int bots) {

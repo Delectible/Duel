@@ -4,6 +4,7 @@ import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/session/away.dart';
 import '../../../core/online/party.dart';
 import 'row_controller.dart';
@@ -84,6 +85,19 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   bool get draw => _result['draw'] == true;
   @override
   bool get youWon => _result['winner'] == _seat;
+
+  GameRecap? _recap;
+  String? _recapOf;
+
+  @override
+  GameRecap? get recap {
+    if (!over || matchId == null) return null;
+    if (_recap != null && _recapOf == matchId) return _recap;
+    final bots = (_m?['bots'] as List?) ?? const [];
+    final other = 1 - _seat;
+    _recapOf = matchId;
+    return _recap = rowRecap(this, online: true, otherBot: other < bots.length && bots[other] is Map);
+  }
 
   /// Milliseconds left on the turn (below 0: over time). Counted from when
   /// this phone heard of the turn, so a phone's clock being off doesn't

@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
+import '../../../core/recap/recap.dart';
+import '../row_notes.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 
@@ -27,6 +29,37 @@ abstract interface class RowTable implements Listenable {
 
   void drop(int col);
   String commentary();
+
+  /// The finished game for the end card (null while it's on).
+  GameRecap? get recap;
+}
+
+/// The end card's recap of [t]'s finished game: [youWon] / [draw] as the
+/// table says (online, a game can end by time or by giving up).
+GameRecap rowRecap(RowTable t, {Difficulty? difficulty, bool online = false, bool otherBot = true}) {
+  final g = t.game;
+  final winner = t.draw ? null : (t.youWon ? 0 : 1);
+  final traits = rowTraits(g, winner: winner);
+  final count = [for (var p = 0; p < 2; p++) traits[p]['moves'] ?? 0];
+  RecapPlayer line(int p) => RecapPlayer(
+    who: p == 0 ? t.you : t.bot,
+    place: winner == null || winner == p ? 1 : 2,
+    line: '${count[p]} move${count[p] == 1 ? '' : 's'}',
+    traits: traits[p],
+    you: p == 0,
+    bot: p == 0 ? false : otherBot,
+  );
+  return GameRecap(
+    gameId: 'connect4',
+    title: 'Four in a Row',
+    difficulty: online ? null : difficulty,
+    online: online,
+    drawn: t.draw,
+    notes: const RowNotes(),
+    players: [
+      if (winner == 1) ...[line(1), line(0)] else ...[line(0), line(1)],
+    ],
+  );
 }
 
 /// Runs Four in a Row against one bot. You're red (player 0).
@@ -64,6 +97,17 @@ class RowController extends ChangeNotifier implements RowTable {
   bool get draw => game.draw;
   @override
   bool get youWon => game.winner == 0;
+
+  GameRecap? _recap;
+  FourInARow? _recapOf;
+
+  @override
+  GameRecap? get recap {
+    if (!game.isOver) return null;
+    if (_recap != null && identical(_recapOf, game)) return _recap;
+    _recapOf = game;
+    return _recap = rowRecap(this, difficulty: difficulty);
+  }
 
   void _start(int first) {
     game = FourInARow(first: first);

@@ -194,6 +194,7 @@ class _SunkScreenState extends State<SunkScreen> with SingleTickerProviderStateM
           ? 'You brought up ${g.scores[0]} in ${g.round} rounds.'
           : '${g.scores[w.first]} to your ${g.scores[0]}.',
       ticket: _ticket,
+      recap: _c.recap,
       won: won,
       onAgain: widget.link == null
           ? () {

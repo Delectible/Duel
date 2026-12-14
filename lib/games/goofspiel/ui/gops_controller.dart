@@ -9,7 +9,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../gops_notes.dart';
 
 enum GopsPhase { dealing, bidding, revealing, over }
 
@@ -72,6 +74,40 @@ class GopsController extends ChangeNotifier {
   int get players => game.players;
 
   bool get canBid => phase == GopsPhase.bidding && yourBid == null;
+
+  GameRecap? _recap;
+  Goofspiel? _recapOf;
+
+  /// The finished game for the end card: places, points, how everyone bid
+  /// (made once per game, so it's written down once).
+  GameRecap? get recap {
+    final g = game;
+    if (phase != GopsPhase.over || !g.isOver) return null;
+    if (_recap != null && identical(_recapOf, g)) return _recap;
+    final traits = gopsTraits(g);
+    final places = placesFrom(g.scores);
+    final seats = [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b]));
+    _recapOf = g;
+    return _recap = GameRecap(
+      gameId: 'gops',
+      title: 'Goofspiel',
+      difficulty: link == null ? difficulty : null,
+      online: link != null,
+      drawn: g.winners.length > 1,
+      notes: const GopsNotes(),
+      players: [
+        for (final p in seats)
+          RecapPlayer(
+            who: personas[p],
+            place: places[p],
+            line: '${g.scores[p]} pts',
+            traits: traits[p],
+            you: p == 0,
+            bot: link == null ? p != 0 : link!.isBot(p),
+          ),
+      ],
+    );
+  }
 
   void _start() {
     final l = link;

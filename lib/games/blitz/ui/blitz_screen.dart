@@ -239,15 +239,15 @@ class _BlitzScreenState extends State<BlitzScreen> {
     final g = _c.game;
     final place = g.places[0] ?? 1;
     final won = g.winner == 0;
-    final order = g.places.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     return GameOverCard(
       face: won ? _c.you : _c.personas[g.winner!],
       title: won ? 'You won!' : 'Out in ${_ordinal(place)}',
-      subtitle: [
-        for (final e in order) '${_ordinal(e.value)} ${e.key == 0 ? 'You' : _c.personas[e.key].name}',
-      ].join('  ·  '),
+      subtitle: won
+          ? 'Yours is the last castle standing.'
+          : '${_c.personas[g.winner!].name}\'s castle stood last.',
       ticket: _ticket,
       won: won,
+      recap: _c.recap,
       onAgain: widget.link == null ? _playAgain : widget.link!.rematch,
       againLabel: widget.link?.rematchLabel ?? 'Play again',
       leaveLabel: widget.link == null ? 'Games' : 'Back to party',

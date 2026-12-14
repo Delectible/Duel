@@ -311,6 +311,7 @@ class _RowScreenState extends State<RowScreen> {
       subtitle: subtitle,
       ticket: _ticket,
       won: won,
+      recap: _c.recap,
       onAgain: online == null ? _playAgain : (online.askedRematch || !online.friendHere ? null : _playAgain),
       againLabel: online == null
           ? 'Play again'
