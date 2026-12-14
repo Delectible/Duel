@@ -901,50 +901,51 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 61. Balance, fair odds, game recaps, background pause (requested 2026-12-14)
 
-- [~] **61.1 Quiet in the background**: swiped away, nothing plays: no
+- [x] **61.1 Quiet in the background**: swiped away, nothing plays: no
   music, no sounds, and games' timers hold until you're back (`Away`,
   `GameTimer`, `awakeTimer` in `core/session/away.dart`). Online heartbeats
   stop, so shared tables sit you out after 15 s; party games' clocks keep
-  running (Luca's pick).
+  running (Luca's pick). → 1.6.0 · 2026-12-14 · 2af6569
 
-- [~] **61.2 Sitting out at a cash table doesn't speed it up**: online cash
+- [x] **61.2 Sitting out at a cash table doesn't speed it up**: online cash
   bots keep their pace when you've folded or sat out; only a phone that's
-  fallen behind hurries.
+  fallen behind hurries. → 1.6.0 · 2026-12-14 · 2af6569
 
-- [~] **61.3 Poker UI**: the dark circle on Next hand was the online
+- [x] **61.3 Poker UI**: the dark circle on Next hand was the online
   countdown drawn dark-on-dark in dark mode; now a white disc with a red
   ring. Your online turn shows a clock bar over the buttons on every phone
   (it was only in the top bar, and not on narrow phones). Table talk goes
-  under the seats while the showdown odds are up.
+  under the seats while the showdown odds are up. → 1.6.0 · 2026-12-14 · 2af6569
 
-- [~] **61.4 Blackjack odds for the player**: the Corner table pays 3:2 (was
+- [x] **61.4 Blackjack odds for the player**: the Corner table pays 3:2 (was
   6:5); shoes are dealt deeper (cut card at 80–88%) so counting pays; a
   hidden second chance: after four losses in a row, half the time a deal
   that would lose by the book is passed over (local tables; online when
-  you're the only person at the table).
+  you're the only person at the table). → 1.6.0 · 2026-12-14 · 2af6569
 
-- [~] **61.5 Bots rebalanced in every game**: aiming for an average player
+- [x] **61.5 Bots rebalanced in every game**: aiming for an average player
   to win about 1.4x their share against Easy, even against Normal and
   0.75x against Hard (tool/balance/*.dart). Fixes: Spades games with both
   sides under -200 never ended; Go Fish's memory wiped itself; Liar's Dice
   spot-on calls. Heads-up Sit & Go: 2,000 chips, blinds up every 8 hands;
-  rivals play at the table's level.
+  rivals play at the table's level. Sunk is mostly luck: Hard plays about
+  like Normal there. → 1.6.0 · 2026-12-14 · 2af6569
 
-- [~] **61.6 Wins pay more**: bot games pay the stake x opponents x 0.6 /
+- [x] **61.6 Wins pay more**: bot games pay the stake x opponents x 0.6 /
   1.25 / 1.75 (Easy / Normal / Hard; was 0.5 / 1 / 1.5), so an average
-  player comes out ahead on Normal. First guesses.
+  player comes out ahead on Normal. First guesses. → 1.6.0 · 2026-12-14 · 2af6569
 
-- [~] **61.7 Every game ends like the Poker Lounge**: a board with
+- [x] **61.7 Every game ends like the Poker Lounge**: a board with
   everyone's place and a note on how they played, Improve your game tips,
   and the game's leaderboard (also in the preview): your record and
   streaks, everyone you've played with your record against them and what
-  they tend to do, remembered across games (`core/recap/`).
+  they tend to do, remembered across games (`core/recap/`). → 1.6.0 · 2026-12-14 · 2af6569
 
-- [~] **61.8 Achievements pay, daily streak**: every game has feats paying
+- [x] **61.8 Achievements pay, daily streak**: every game has feats paying
   pips once (first win, beat Hard, three in a row, ten wins, full table,
   plus its own); Hold'em's achievements now pay too. Opening the app each
   day pays a streak bonus: 25, 50, 75, 100, 150, 200, then 300 a day;
-  miss a day and it starts again. First guesses.
+  miss a day and it starts again. First guesses. → 1.6.0 · 2026-12-14 · 2af6569
 
 ### 60. Touches (requested 2026-12-08)
 
