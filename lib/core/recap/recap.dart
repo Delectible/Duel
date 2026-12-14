@@ -82,7 +82,12 @@ class GameRecap {
     this.difficulty,
     this.online = false,
     this.notes,
+    this.drawn = false,
   });
+
+  /// Nobody won (Four in a Row's full board): everyone shares 1st, but it
+  /// isn't a win.
+  final bool drawn;
 
   final String gameId;
 
@@ -104,7 +109,7 @@ class GameRecap {
 
   RecapPlayer? get you => players.where((p) => p.you).firstOrNull;
 
-  bool get youWon => you?.place == 1;
+  bool get youWon => !drawn && you?.place == 1;
 
   int get size => players.length;
 
@@ -114,7 +119,7 @@ class GameRecap {
   List<CoachTip> get tips {
     final me = you;
     if (me == null || notes == null) return const [];
-    return notes!.tips(me.traits, players: size, won: me.place == 1);
+    return notes!.tips(me.traits, players: size, won: youWon);
   }
 }
 
@@ -273,7 +278,7 @@ class Notebook {
     if (me != null) {
       final r = record(game.gameId)..played += 1;
       _add(r.traits, me.traits);
-      if (me.place == 1) {
+      if (game.youWon) {
         r
           ..won += 1
           ..streak += 1;
