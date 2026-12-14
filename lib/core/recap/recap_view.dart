@@ -297,6 +297,36 @@ class Leaderboard extends StatelessWidget {
           )
         else
           for (final (i, r) in rows.indexed) _BoardRow(rank: i + 1, row: r, notes: notes),
+        if (featsFor(gameId, title, notes) case final feats when feats.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('Feats', style: Toon.text(18, weight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          for (final f in feats)
+            Padding(
+              key: ValueKey('feat ${f.id}'),
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    book.feats.containsKey(f.id) ? Icons.emoji_events_rounded : Icons.lock_outline_rounded,
+                    color: book.feats.containsKey(f.id) ? Toon.orange : Toon.muted,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(f.title, style: Toon.text(14, weight: FontWeight.w800)),
+                        Text(f.text, style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted)),
+                      ],
+                    ),
+                  ),
+                  Text('+${account.money(f.reward)}', style: Toon.text(13, weight: FontWeight.w700)),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }

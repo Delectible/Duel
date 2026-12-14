@@ -103,10 +103,7 @@ class GameRecap {
   List<GameFeat>? earned;
 
   /// Every feat there is in this game.
-  List<GameFeat> get allFeats => [
-    if (notes?.standard ?? true) ...standardFeats(gameId, title),
-    ...?notes?.feats(gameId),
-  ];
+  List<GameFeat> get allFeats => featsFor(gameId, title, notes);
 
   /// Bots' level (null: people only, online).
   final Difficulty? difficulty;
@@ -223,6 +220,12 @@ List<int> placesFrom(List<num> scores, {bool lowWins = false, int? winner}) => [
                 for (var q = 0; q < scores.length; q++)
                   if (q != p && q != winner && (lowWins ? scores[q] < scores[p] : scores[q] > scores[p])) q,
               ].length,
+];
+
+/// Every feat in a game.
+List<GameFeat> featsFor(String gameId, String title, GameNotes? notes) => [
+  if (notes?.standard ?? true) ...standardFeats(gameId, title),
+  ...?notes?.feats(gameId),
 ];
 
 /// Feats every game has.
