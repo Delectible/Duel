@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart' show chips;
 import '../../bank/thrown_dice.dart';
@@ -31,7 +32,7 @@ enum FarklePhase {
 }
 
 /// Runs Farkle against bots. Seat 0 is you.
-class FarkleController extends ChangeNotifier {
+class FarkleController extends ChangeNotifier implements Resumable {
   FarkleController({
     required int bots,
     required this.difficulty,
@@ -39,9 +40,52 @@ class FarkleController extends ChangeNotifier {
     Random? rng,
     this.pace = 1,
     this.you = const Persona.you(),
+    this._saved,
   }) : _rng = rng ?? Random() {
-    personas = [you, ...Persona.bots(bots, _rng)];
+    final saved = _saved;
+    personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
     _start();
+  }
+
+  /// A game picked up again ([snapshot]), used by the first game.
+  Map<String, Object?>? _saved;
+
+  /// Every roll, keep, bank and farkle so far: the whole game, to play back.
+  final List<Map<String, Object?>> _moves = [];
+
+  @override
+  int get saveMark => Object.hash(rollId, _moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => game.isOver
+      ? null
+      : {
+          'personas': personasToJson(personas),
+          'first': _lastFirst,
+          'styles': [for (final b in _bots) b?.style.name],
+          'moves': [..._moves],
+        };
+
+  /// A saved move, played straight onto the table.
+  void _replay(Map<String, Object?> m) {
+    switch (m['k']) {
+      case 'roll':
+        _tally.rolling(game);
+        game.roll([for (final d in m['dice']! as List) d as int]);
+      case 'keep':
+        final keep = {for (final i in m['i']! as List) i as int};
+        shelf.add([for (final i in keep.toList()..sort()) game.rolled[i]]);
+        _tally.keeping(game, keep);
+        game.keep(keep);
+      case 'bank':
+        _tally.banking(game);
+        lastTurn = game.bank();
+        shelf.clear();
+      case 'pass':
+        _tally.farkled(game);
+        lastTurn = game.pass();
+        shelf.clear();
+    }
   }
 
   final Difficulty difficulty;
@@ -151,7 +195,12 @@ class FarkleController extends ChangeNotifier {
   int? _lastFirst;
 
   void _start() {
-    final first = _lastFirst == null ? _rng.nextInt(personas.length) : (_lastFirst! + 1) % personas.length;
+    final saved = _saved;
+    _saved = null;
+    final styles = (saved?['styles'] as List?) ?? const [];
+    final first =
+        saved?['first'] as int? ??
+        (_lastFirst == null ? _rng.nextInt(personas.length) : (_lastFirst! + 1) % personas.length);
     _lastFirst = first;
     game = FarkleGame(players: personas.length, target: target, first: first);
     _tally = FarkleTally(game.players);
@@ -162,7 +211,9 @@ class FarkleController extends ChangeNotifier {
             : FarkleBot(
                 me: p,
                 difficulty: difficulty,
-                style: FarkleStyle.values[(p + _rng.nextInt(3)) % 3],
+                style: p < styles.length
+                    ? FarkleStyle.values.asNameMap()[styles[p]] ?? FarkleStyle.values[p % 3]
+                    : FarkleStyle.values[(p + _rng.nextInt(3)) % 3],
                 rng: _rng,
               ),
     ];
@@ -171,6 +222,22 @@ class FarkleController extends ChangeNotifier {
     picked.clear();
     speech.clear();
     lastTurn = null;
+    _moves.clear();
+    if (saved != null) {
+      // Picked up again: everything so far, then on from there (dice just
+      // thrown are looked at again).
+      final moves = movesOf(saved);
+      for (final m in moves) {
+        _replay(m);
+        _moves.add(m);
+      }
+      if (moves.lastOrNull?['k'] == 'roll') {
+        phase = FarklePhase.tumbling;
+        rollId++;
+        _after(throwMs + 40, _landed);
+        return;
+      }
+    }
     _after(700, _turn);
   }
 
@@ -227,7 +294,9 @@ class FarkleController extends ChangeNotifier {
     if (game.isOver) return _finish();
     picked.clear();
     _tally.rolling(game);
-    game.roll(game.rollFor(_rng));
+    final dice = game.rollFor(_rng);
+    game.roll(dice);
+    _moves.add({'k': 'roll', 'dice': dice});
     rollId++;
     phase = FarklePhase.tumbling;
     Sound.play(Sfx.shuffle);
@@ -251,6 +320,7 @@ class FarkleController extends ChangeNotifier {
       }
       _notify();
       _after(2000, () {
+        _moves.add({'k': 'pass'});
         lastTurn = game.pass();
         shelf.clear();
         _turn();
@@ -292,6 +362,7 @@ class FarkleController extends ChangeNotifier {
   void _keep() {
     shelf.add([for (final i in picked.toList()..sort()) game.rolled[i]]);
     _tally.keeping(game, {...picked});
+    _moves.add({'k': 'keep', 'i': [...picked]});
     game.keep(picked);
     picked.clear();
     Sound.play(Sfx.chips, gain: 0.6);
@@ -303,6 +374,7 @@ class FarkleController extends ChangeNotifier {
   void _bank() {
     final pts = game.turnPoints;
     _tally.banking(game);
+    _moves.add({'k': 'bank'});
     lastTurn = game.bank();
     shelf.clear();
     Sound.play(Sfx.pot);

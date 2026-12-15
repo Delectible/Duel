@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -141,6 +142,10 @@ class _BlitzScreenState extends State<BlitzScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final BlitzController _c = BlitzController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -149,7 +154,14 @@ class _BlitzScreenState extends State<BlitzScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   /// Win only for the last castle standing.
   void _settle() {
@@ -166,6 +178,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }

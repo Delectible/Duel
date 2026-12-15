@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -100,6 +101,10 @@ class _FishScreenState extends State<FishScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final FishController _c = FishController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -107,7 +112,14 @@ class _FishScreenState extends State<FishScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   void _settle() {
     if (_c.phase == FishPhase.over && !_ticket.settled) {
@@ -129,6 +141,7 @@ class _FishScreenState extends State<FishScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }

@@ -11,6 +11,7 @@ import 'package:duel_engine/go_fish/fish_bot.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../fish_notes.dart';
 
@@ -30,7 +31,7 @@ class Flight {
 }
 
 /// Runs a game of Go Fish against bots. Seat 0 is you.
-class FishController extends ChangeNotifier {
+class FishController extends ChangeNotifier implements Resumable {
   FishController({
     required int bots,
     required this.difficulty,
@@ -38,10 +39,26 @@ class FishController extends ChangeNotifier {
     this.pace = 1,
     this.you = const Persona.you(),
     this.link,
+    this._saved,
   }) : _rng = rng ?? Random(),
        assert(bots >= 1 && bots <= 5) {
     _start(bots);
   }
+
+  /// A game picked up again ([snapshot]), used by the first deal.
+  Map<String, Object?>? _saved;
+
+  /// The deck's seed and every ask and fish so far (bot games).
+  int _seed = 0;
+  final List<Map<String, Object?>> _moves = [];
+
+  @override
+  int get saveMark => Object.hash(round, _moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => link != null || game.isOver
+      ? null
+      : {'seed': _seed, 'personas': personasToJson(personas), 'moves': [..._moves]};
 
   final Difficulty difficulty;
   final double pace;
@@ -146,11 +163,26 @@ class FishController extends ChangeNotifier {
       _after(1400, _step);
       return;
     }
-    personas = [you, ...Persona.bots(bots, _rng)];
-    game = GoFish(players: bots + 1, rng: _rng);
+    final saved = _saved;
+    _saved = null;
+    personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+    _seed = saved?['seed'] as int? ?? newSeed(_rng);
+    game = GoFish(players: personas.length, rng: Random(_seed));
     _bots = [
-      for (var p = 0; p <= bots; p++) p == 0 ? null : FishBot(me: p, difficulty: difficulty, rng: _rng),
+      for (var p = 0; p < personas.length; p++) p == 0 ? null : FishBot(me: p, difficulty: difficulty, rng: _rng),
     ];
+    _moves.clear();
+    if (saved != null) {
+      // Picked up again: everything so far, at once.
+      for (final m in movesOf(saved)) {
+        if (m['kind'] == 'ask') {
+          game.ask(m['p']! as int, m['target']! as int, m['rank']! as int);
+        } else {
+          game.fish(m['p']! as int);
+        }
+        _moves.add(m);
+      }
+    }
     selected = null;
     asking = null;
     speech.clear();
@@ -159,6 +191,10 @@ class FishController extends ChangeNotifier {
     round++;
     phase = FishPhase.dealing;
     _seenEvents = game.events.length;
+    if (saved != null) {
+      _after(300, _step);
+      return;
+    }
     Sound.deal(bots <= 2 ? 7 : 5);
     _after(1400, _step);
   }
@@ -263,6 +299,7 @@ class FishController extends ChangeNotifier {
     _after(900, () {
       asking = null;
       final got = game.ask(p, target, rank);
+      if (link == null) _moves.add({'p': p, 'kind': 'ask', 'target': target, 'rank': rank});
       if (got > 0) {
         _say(target, got == 1 ? 'Here, one ${rankName(rank)}.' : 'Here, $got ${rankPlural(rank)}.');
       } else {
@@ -276,6 +313,7 @@ class FishController extends ChangeNotifier {
 
   void _fish(int p) {
     game.fish(p);
+    if (link == null) _moves.add({'p': p, 'kind': 'fish'});
     _readEvents();
     _notify();
     _after(800, _step);

@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:duel_engine/cards.dart';
@@ -98,6 +99,10 @@ class _GopsScreenState extends State<GopsScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final GopsController _c = GopsController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -105,7 +110,14 @@ class _GopsScreenState extends State<GopsScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   void _settle() {
     if (_c.phase == GopsPhase.over && !_ticket.settled) {
@@ -127,6 +139,7 @@ class _GopsScreenState extends State<GopsScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }

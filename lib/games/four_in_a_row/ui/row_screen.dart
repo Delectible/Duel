@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -86,6 +87,9 @@ class _RowScreenState extends State<RowScreen> {
         opponents: 1,
         difficulty: widget.difficulty,
       );
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.party == null ? BotGameSlot.of(context) : null;
+
   late final RowTable _c =
       (widget.party != null
             ? OnlineRowController(widget.party!, you: _account.persona)
@@ -94,6 +98,7 @@ class _RowScreenState extends State<RowScreen> {
                 pace: widget.pace,
                 rng: widget.seed == null ? null : Random(widget.seed),
                 you: _account.persona,
+                saved: _slot?.take(),
               ))
         ..addListener(_settle);
 
@@ -109,6 +114,7 @@ class _RowScreenState extends State<RowScreen> {
   void initState() {
     super.initState();
     widget.party?.showing(this, 'connect4');
+    if (_c case final RowController c) _slot?.follow(c, () => _ticket);
     WidgetsBinding.instance.addPostFrameCallback((_) => _settle());
   }
 
@@ -180,6 +186,7 @@ class _RowScreenState extends State<RowScreen> {
   @override
   void dispose() {
     widget.party?.hidden(this);
+    _slot?.stop();
     (_c as ChangeNotifier).dispose();
     super.dispose();
   }
