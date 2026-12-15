@@ -63,6 +63,7 @@ class _AdminTabState extends State<AdminTab> {
     'kick' => 'kicked a player',
     'clearLingering' => 'cleared lingering games',
     'forgetUnnamed' => 'removed unnamed players',
+    'sweep' => 'closed idle parties and games',
     'revokeMod' => 'revoked a moderator',
     'notice' => 'changed the notice',
     'wallet' => 'changed a wallet',
@@ -73,7 +74,7 @@ class _AdminTabState extends State<AdminTab> {
     final d = doc(e['detail']);
     return switch (e['kind']) {
       'wallet' => '${chips(asInt(d['before']) ?? 0)} → ${chips(asInt(d['balance']) ?? 0)} pips',
-      'clearLingering' => '${d['games'] ?? 0} games, ${d['parties'] ?? 0} parties',
+      'clearLingering' || 'sweep' => '${d['games'] ?? 0} games, ${d['parties'] ?? 0} parties',
       'forgetUnnamed' => '${d['forgotten'] ?? 0} removed, ${d['kept'] ?? 0} kept',
       'endParty' => 'code ${d['code'] ?? '?'}${d['endedMatch'] != null ? ', its game ended' : ''}',
       'notice' =>

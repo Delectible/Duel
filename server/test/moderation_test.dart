@@ -385,6 +385,39 @@ void main() {
       expect(await balance('luca'), 1000);
     });
 
+    test('the sweep: idle parties and games close after an hour, used ones stay', () async {
+      Future<void> put(String path, Map<String, Object?> doc) =>
+          store.transaction((tx) async => tx.set(path, doc));
+      // A party whose game sat still, one with a member looking at it, a
+      // fresh one, and a scoreboard whose party has gone.
+      final (idleParty, idleMatch) = await game();
+      final watched = await ref.createParty(const Player(uid: 'kim', name: 'Kim'));
+      await put('boards/gone', {'expireAt': now.add(Referee.partyLife)});
+      now = now.add(const Duration(minutes: 70));
+      await put('players/kim', {
+        'name': 'Kim',
+        'seen': now.millisecondsSinceEpoch - 60000,
+        'doing': {'kind': 'party', 'id': watched['id']},
+      });
+      final fresh = await ref.createParty(const Player(uid: 'ann', name: 'Ann'));
+
+      final r = await handler(Request('POST', Uri.parse('http://referee/v1/sweep')));
+      expect(r.statusCode, 200);
+      final out = jsonDecode(await r.readAsString()) as Map;
+      expect(out, allOf(containsPair('swept', true), containsPair('games', 1), containsPair('parties', 1)));
+      expect(store.docs['matches/$idleMatch']!['status'], 'over');
+      expect(store.docs['parties/$idleParty'], isNull);
+      expect(store.docs['parties/${watched['id']}'], isNotNull);
+      expect(store.docs['parties/${fresh['id']}'], isNotNull);
+      expect(store.docs['boards/gone'], isNull);
+      expect(await balance('luca'), 1000);
+
+      // At most every few minutes, whoever asks.
+      expect(await desk.sweep(), containsPair('swept', false));
+      now = now.add(ModDesk.sweepEvery);
+      expect(await desk.sweep(), containsPair('swept', true));
+    });
+
     test('forget unnamed players: robots go, the named, recent and friended stay', () async {
       final t = now.millisecondsSinceEpoch;
       Future<void> put(String path, Map<String, Object?> doc) =>

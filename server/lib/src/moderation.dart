@@ -60,6 +60,7 @@ extension Moderation on Referee {
   Future<Doc> modEndParty(String id) => store.transaction((tx) async {
     final party = await tx.get('parties/$id');
     if (party == null) throw const RefereeError(404, 'No such party');
+    final deck = await tx.get('deck/$id');
     final matchId = party['matchId'] as String?;
     final match = matchId == null ? null : await tx.get('matches/$matchId');
     var ended = false;
@@ -70,6 +71,7 @@ extension Moderation on Referee {
     }
     tx.delete('parties/$id');
     tx.delete('codes/${party['code']}');
+    _dropTools(tx, id, party['members'], deck);
     return {
       'party': id,
       'code': party['code'],
@@ -77,6 +79,25 @@ extension Moderation on Referee {
       'endedMatch': ended ? matchId : null,
     };
   });
+
+  /// A party's scoreboard and shared deck (and everyone's hand of it).
+  void _dropTools(Tx tx, String id, Object? members, Doc? deck) {
+    tx.delete('boards/$id');
+    tx.delete('deck/$id');
+    tx.delete('deckSecrets/$id');
+    final hands = {
+      ...((members as List?) ?? const []).whereType<String>(),
+      ...((deck?['members'] as List?) ?? const []).whereType<String>(),
+    };
+    for (final m in hands) {
+      tx.delete('deck/$id/hands/$m');
+    }
+  }
+
+  /// A scoreboard or deck left behind by a party that's gone ([doc] is
+  /// what was found: a deck lists its members).
+  Future<void> forgetPartyTools(String id, Doc doc) =>
+      store.transaction((tx) async => _dropTools(tx, id, doc['members'], await tx.get('deck/$id')));
 
   /// Ends a live game as its host can ([endMatch]): stakes back for those
   /// still in.

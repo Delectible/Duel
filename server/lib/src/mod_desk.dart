@@ -728,10 +728,104 @@ class ModDesk {
       if (page.length < 50) break;
       after = (null, page.last.id);
     }
+    var kept = 0;
     for (final f in old) {
-      await referee.modEndParty(f.id);
-      parties++;
+      if (await _inUse(f.id, linger)) {
+        kept++;
+        continue;
+      }
+      try {
+        await referee.modEndParty(f.id);
+        parties++;
+      } on RefereeError {
+        // Gone meanwhile.
+      }
     }
-    return {'games': games, 'parties': parties};
+    // Scoreboards and shared decks whose party has gone.
+    var tools = 0;
+    for (final kind in const ['boards', 'deck']) {
+      final stale = await browser.list(
+        DocQuery(
+          kind,
+          where: [
+            (
+              'expireAt',
+              '<',
+              DateTime.fromMillisecondsSinceEpoch(
+                now + Referee.partyLife.inMilliseconds - linger,
+                isUtc: true,
+              ),
+            ),
+          ],
+          orderBy: 'expireAt',
+          limit: maxClear,
+        ),
+      );
+      for (final f in stale) {
+        if (await store.get('parties/${f.id}') != null) continue;
+        await referee.forgetPartyTools(f.id, f.doc);
+        tools++;
+      }
+    }
+    return {'games': games, 'parties': parties, 'kept': kept, 'tools': tools};
+  }
+
+  /// A party someone is still using: its game had a move within [linger],
+  /// or a member is looking at it (or its game) right now.
+  Future<bool> _inUse(String id, int linger) async {
+    final party = await store.get('parties/$id');
+    if (party == null) return false;
+    final matchId = party['matchId'];
+    if (matchId is String) {
+      final match = await store.get('matches/$matchId');
+      final last = match == null ? null : _last(match, Referee.gameLife);
+      if (match?['status'] == 'live' && last != null && _now - last <= linger) return true;
+    }
+    for (final uid in ((party['members'] as List?) ?? const []).whereType<String>()) {
+      final p = await store.get('players/$uid');
+      final seen = p?['seen'];
+      final doing = (p?['doing'] as Map?) ?? const {};
+      final here = doing['id'] == id || (matchId is String && doing['id'] == matchId);
+      if (here && p?['away'] != true && seen is int && _now - seen < lookingFor.inMilliseconds) return true;
+    }
+    return false;
+  }
+
+  /// A member seen this recently, on the party's screen or in its game,
+  /// keeps it open.
+  static const lookingFor = Duration(minutes: 10);
+
+  // --- The regular sweep ---------------------------------------------------------
+
+  /// How idle a party or game may sit before the sweep closes it.
+  static const idleFor = Duration(hours: 1);
+
+  /// The sweep runs at most this often (across all instances).
+  static const sweepEvery = Duration(minutes: 10);
+
+  /// `POST /v1/sweep` (Cloud Scheduler, every 15 minutes; anyone may call
+  /// it, it runs at most every [sweepEvery]): ends games and closes
+  /// parties idle for [idleFor], and forgets their scoreboards and decks.
+  Future<Doc> sweep() async {
+    final now = _now;
+    final go = await store.transaction((tx) async {
+      final last = (await tx.get('sweeps/last'))?['at'];
+      if (last is int && now - last < sweepEvery.inMilliseconds) return false;
+      tx.set('sweeps/last', {'at': now});
+      return true;
+    });
+    if (!go) return {'swept': false};
+    final result = await _clear(idleFor.inHours);
+    _cache.clear();
+    if (result['games'] != 0 || result['parties'] != 0 || result['tools'] != 0) {
+      await _log(
+        'sweep',
+        const {'name': 'Sweep'},
+        'sweep',
+        target: 'idle ${idleFor.inHours} h',
+        detail: result,
+      );
+    }
+    return {'swept': true, ...result};
   }
 }
