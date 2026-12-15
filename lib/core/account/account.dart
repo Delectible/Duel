@@ -225,6 +225,14 @@ class Account extends ChangeNotifier {
     if (v != _partyId) _change(() => _partyId = v);
   }
 
+  /// This device's player is a moderator (the referee keeps the real list
+  /// in `mods/`; this only skips the password screen).
+  bool _moderator = false;
+  bool get moderator => _moderator;
+  set moderator(bool v) {
+    if (v != _moderator) _change(() => _moderator = v);
+  }
+
   bool get inDebt => balance < 0;
 
   // --- Achievements and rivals (Hold'em against bots) -------------------------
@@ -823,6 +831,7 @@ class Account extends ChangeNotifier {
       _currency = CurrencyChoice.values.asNameMap()[j['currency']] ?? CurrencyChoice.pips;
       _theme = ThemeChoice.values.asNameMap()[j['theme']] ?? ThemeChoice.system;
       _partyId = j['party'] as String?;
+      _moderator = j['mod'] == true;
       _pokerOdds = j['odds'] as bool? ?? true;
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
@@ -904,6 +913,7 @@ class Account extends ChangeNotifier {
       'theme': _theme.name,
       'stats': {for (final e in _stats.entries) e.key: e.value.toJson()},
       'party': ?_partyId,
+      if (_moderator) 'mod': true,
       if (!_pokerOdds) 'odds': false,
       if (!_sound) 'sound': false,
       'volume': _volume,

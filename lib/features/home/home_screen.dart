@@ -14,6 +14,7 @@ import '../../games/catalog.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
 import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
+import '../moderator/notice_banner.dart';
 import '../party/version_notice.dart';
 import '../preview/game_preview_screen.dart';
 import '../profile/profile_screen.dart';
@@ -36,6 +37,7 @@ class HomeScreen extends StatelessWidget {
     final header = [
       const _TopBar(),
       const SizedBox(height: 12),
+      const NoticeBanner(),
       const ConnectionBar(),
       const SizedBox(height: 18),
       Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),

@@ -40,7 +40,7 @@ class FakeServer {
       final bool visible;
       if (w.path.contains('/hands/') || w.path.startsWith('wallets/')) {
         visible = doc != null && w.path.endsWith('/${w.uid}');
-      } else if (w.path.startsWith('cash/') || w.path.startsWith('bj/')) {
+      } else if (w.path.startsWith('cash/') || w.path.startsWith('bj/') || w.path == 'config/notice') {
         visible = doc != null;
       } else {
         final key =
