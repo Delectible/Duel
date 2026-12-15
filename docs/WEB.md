@@ -56,7 +56,7 @@ join a friend in one tap, no install, no sign-up.
    "Get the app", `web/` (index, icons, manifest), CI deploy. Waiting on
    Luca: the Firebase web app (until then the browser plays bots only).
 3. [x] One link to join: party Share (link + QR), `/j/CODE` in the browser,
-   Android App Links (waiting on the SHA-256 below); iOS Universal Links
+   Android App Links (Play's app signing SHA-256 is in); iOS Universal Links
    later.
 4. Desktop polish: hover, keyboard shortcuts, wide layout, install as an
    app.
@@ -98,9 +98,8 @@ join a friend in one tap, no install, no sign-up.
 3. Cloudflare: an API token with Cloudflare Pages: Edit; repo secrets
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Point the custom
    domain `duel.darkroomcamera.app` at the Pages project `duel`.
-4. Play Console > App integrity: the app signing SHA-256 goes in
-   `web/.well-known/assetlinks.json` (replace
-   `PLAY_APP_SIGNING_SHA256_GOES_HERE`; add the upload key's too if
+4. [x] Play Console > App integrity: the app signing SHA-256 is in
+   `web/.well-known/assetlinks.json` (add the upload key's too if
    sideloaded builds should open links). Until then links open the
    browser.
 5. Play Data safety and docs/PRIVACY.md: the profile on the server and

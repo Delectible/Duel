@@ -379,7 +379,7 @@ weights cut from the variable font.
   QR on the party screen), `JoinLinkWatcher` under the welcome screen joins
   via `openInvite`; Android App Links in `AndroidManifest.xml` (Flutter
   deep linking hands the path over as a route); `assetlinks.json` needs
-  Play's app signing SHA-256. Referee CORS: `server/lib/src/cors.dart`.
+  Play's app signing SHA-256 (in). Referee CORS: `server/lib/src/cors.dart`.
 
 ## App layout
 
