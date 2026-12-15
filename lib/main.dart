@@ -246,7 +246,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
         child: PlaySetupScope(
           setup: widget.setup,
           // The debug menu's graphs and layer checkerboard (Settings,
-          // long-press About).
+          // hold About 5 s).
           child: ListenableBuilder(
             listenable: Perf.instance,
             builder: (context, _) => MaterialApp(

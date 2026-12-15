@@ -19,7 +19,7 @@ import 'diagnostics.dart';
 import 'web_info.dart';
 import '../theme/toon.dart';
 
-/// The hidden debug menu's switches (long-press About in Settings). Kept
+/// The hidden debug menu's switches (hold About in Settings 5 s). Kept
 /// for this run of the app only.
 class Perf extends ChangeNotifier {
   Perf._();

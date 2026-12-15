@@ -23,7 +23,10 @@ Future<void> showContextMenuAt(BuildContext context, Offset position, List<Conte
   final at = overlay.globalToLocal(position);
   final picked = await showMenu<int>(
     context: context,
-    position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
+    // Opening rightwards and down from the pointer, like a desktop's menus
+    // (equal left and right make showMenu follow the text direction; it
+    // keeps the menu on screen by itself).
+    position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, overlay.size.height - at.dy),
     color: Toon.card,
     surfaceTintColor: Colors.transparent,
     elevation: 0,

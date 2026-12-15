@@ -8,6 +8,7 @@ import '../../../core/recap/recap.dart';
 import '../../../core/session/away.dart';
 import '../../../core/online/party.dart';
 import 'row_controller.dart';
+import '../../../core/web/desktop.dart';
 
 /// Four in a Row with a friend: the referee's game, seen from your seat.
 /// Whoever you are on the server, here you're red (player 0). Your drop
@@ -208,7 +209,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     if (_pending != null) return 'Sending your move…';
     final theirs = g.moves.isEmpty ? null : g.moves.last;
     final start = theirs == null ? '' : '$name dropped in column ${theirs + 1}. ';
-    return '${start}Your turn: tap a column to drop a red disc.';
+    return '${start}Your turn: ${Desktop.hints ? 'click a column (or press 1–7)' : 'tap a column'} to drop a red disc.';
   }
 
   void _notify() {

@@ -11,6 +11,7 @@ import '../../../core/session/bot_game_save.dart';
 import '../row_notes.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
+import '../../../core/web/desktop.dart';
 
 /// What the Four in a Row screen draws: against a bot ([RowController]) or
 /// a friend online (`OnlineRowController`). You're always red, player 0.
@@ -213,7 +214,7 @@ class RowController extends ChangeNotifier implements RowTable, Resumable {
     // On your turn the last move was the bot's.
     final botLast = g.moves.isEmpty ? null : g.moves.last;
     final start = botLast == null ? '' : '${bot.name} dropped in column ${botLast + 1}. ';
-    return '${start}Your turn: tap a column to drop a red disc.';
+    return '${start}Your turn: ${Desktop.hints ? 'click a column (or press 1–7)' : 'tap a column'} to drop a red disc.';
   }
 
   @override

@@ -414,6 +414,18 @@ weights cut from the variable font.
   web push (`web/firebase-messaging-sw.js`, Firebase JS 13.0.0 like the
   plugins; `FcmPush.token` only once allowed; `WebPushButton` in
   Settings; FCM `webpush.fcm_options.link` = the join link).
+- Desktop (`core/web/desktop.dart`, `core/theme/context_menu.dart`):
+  `.clickable` / `.lifts` / `.tileLift` on tap `GestureDetector`s (hand
+  cursor, hover lift; always wrapped, so toggling `onTap` keeps the tree),
+  `ContextMenuRegion` for right-click menus (the browser's is off on the
+  web), `GameKeys` per game screen (one per screen: it autofocuses; plain
+  keys only, not while typing), `Desktop.keyTip` (key hints in tooltips,
+  desktop browsers only), `MouseDragScroll` for sideways lists,
+  `WheelStep`. `ToonButton`: Tab / Enter / Space, right click = its
+  `onLongPress`. Debug menu: hold About in Settings 5 s, or right-click
+  it twice on desktop (`DebugDoor`). index.html: Ctrl + wheel zooms the
+  page, no overscroll / selection, `beforeinstallprompt` kept for
+  `WebPage.install`; the tab title follows `Doing` (`tabTitle`).
 - Join links `/j/CODE`: `JoinLink` (`core/online/join_link.dart`; Share +
   QR on the party screen), `JoinLinkWatcher` under the welcome screen joins
   via `openInvite`; Android App Links in `AndroidManifest.xml` (Flutter
@@ -562,7 +574,8 @@ weights cut from the variable font.
   (mode id + rate, on create and resume; opts out of Android 15's
   power-saving rate cap) and answers `duel/display` `info`; iOS opts in
   via `CADisableMinimumFrameDurationOnPhone`. Debug menu: hold About in
-  Settings (`core/debug/perf.dart`: `Perf` switches, `PerfOverlay`
+  Settings 5 s, or right-click it twice on desktop (`core/debug/perf.dart`:
+  `DebugDoor`, `Perf` switches, `PerfOverlay`
   frame-rate badge, frame graphs, offscreen-layer checkerboard, screen
   info, smoothness test; device info, Ping server, Log and Copy report
   from `core/debug/diagnostics.dart` (`Diagnostics`: recent debugPrint
