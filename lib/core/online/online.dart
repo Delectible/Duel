@@ -16,7 +16,7 @@ abstract final class Online {
   static bool get ready => _ready;
 
   static FirebaseOptions? get _options => switch (defaultTargetPlatform) {
-    // The browser (on any device): its own web app, if made yet.
+    // The browser (on any device): its own web app.
     _ when kIsWeb => FirebaseConfig.web,
     TargetPlatform.android => FirebaseConfig.android,
     TargetPlatform.iOS => FirebaseConfig.ios,
