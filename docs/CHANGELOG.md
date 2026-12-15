@@ -931,6 +931,20 @@ Bots first; online with a party comes later (each needs the referee).
   (and the sweep clears old ones); Firestore auto-deletes scoreboards,
   decks and the moderators' log (after 90 days) too.
 
+- [~] **64.8 Moderator desk: overview first**: the desk opens on Overview:
+  one coloured line ("All good", or what needs a look: stuck games or
+  tables, new games paused, over or near the free tier, server errors),
+  big numbers (online now, in a game, parties open, live games, played
+  today, players), the free tier in a line each, the last sweep and what
+  it did, and who's online; versions and platforms folded under More.
+  Parties get their own tab: a card each with the host crowned, the live
+  game (End game), every member (here / away, what they're doing) with
+  Kick, and End party; Clear idle at the top. Tables keeps the cash and
+  blackjack tables (check-ins, dealers and scoreboards under More); the
+  server's details sit folded at the bottom of Usage. Live and Server
+  tabs gone (their calls still answer older apps). Cheap on reads: counts
+  by aggregation, lists shared and cached 30 s.
+
 - [~] **64.3 A new player's first day**: the daily streak says "Welcome to
   Duel!" instead of "Welcome back!".
 

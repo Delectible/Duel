@@ -6,8 +6,8 @@ import '../../core/online/party.dart';
 import '../../core/theme/toon.dart';
 import 'mod_bits.dart';
 
-/// Usage against Google's free tier: the outlook, a bar per limit, and
-/// the last 14 days.
+/// Usage against Google's free tier: the outlook, a bar per limit, the
+/// last 14 days, and (folded away) the server's own details.
 class UsageTab extends StatelessWidget {
   const UsageTab({super.key, required this.data});
 
@@ -82,6 +82,12 @@ class UsageTab extends StatelessWidget {
           days: docs(data['daily']),
           series: const [('requests', 'Requests')],
         ),
+        if (data['server'] is Map)
+          ModMore(
+            title: 'Server details',
+            note: 'instances, speed, errors',
+            children: [ServerTab(data: doc(data['server']))],
+          ),
       ],
     );
   }
@@ -415,7 +421,8 @@ class _ChartPainter extends CustomPainter {
   bool shouldRepaint(_ChartPainter old) => true;
 }
 
-/// This instance, every instance (from Monitoring) and the latest errors.
+/// This instance, every instance (from Monitoring) and the latest errors:
+/// the bottom of Usage.
 class ServerTab extends StatelessWidget {
   const ServerTab({super.key, required this.data});
 

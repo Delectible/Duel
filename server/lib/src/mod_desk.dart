@@ -22,12 +22,19 @@ import 'usage.dart';
 ///
 /// - register {password, name}  -> {mod, since, name}   (rate-limited)
 /// - me                          -> {mod, since, name}
+/// - overview                    -> what needs attention, the main counts,
+///                                  the free tier in a line each, the last
+///                                  sweep, who's online
+/// - parties {hours}             -> each party, its members and live game
 /// - usage                       -> each number against the free tier
+///                                  (and, under `server`, what `server` says)
 /// - server                      -> this instance, every instance, errors
 /// - live                        -> who's online and what they're doing
+///                                  (older apps; the overview has it)
 /// - players {q, after}          -> 50 players a page (newest seen first)
 /// - player {uid}                -> one player, their wallet, where they are
-/// - tables {hours}              -> parties, live games, shared tables
+/// - tables {hours, lean}        -> the shared tables (and, unless lean, the
+///                                  parties and live games, for older apps)
 /// - admin {after}               -> the log, the moderators, the notice
 /// - action {kind, …, reason}    -> does it, logs it
 ///
@@ -139,12 +146,14 @@ class ModDesk {
       if (me == null) return _json(403, {'error': 'Moderators only'});
       final answer = switch (what) {
         'me' => Future.value({'mod': true, 'uid': uid, ...me}),
-        'usage' => usageTab(),
+        'overview' => overviewTab(),
+        'parties' => partiesTab(hours: _int(body['hours']) ?? 6),
+        'usage' => usageTab().then((u) async => {...u, 'server': await serverTab()}),
         'server' => serverTab(),
         'live' => liveTab(),
         'players' => playersTab(q: _str(body['q']), after: body['after']),
         'player' => playerDetail(_need(body, 'uid')),
-        'tables' => tablesTab(hours: _int(body['hours']) ?? 6),
+        'tables' => tablesTab(hours: _int(body['hours']) ?? 6, lean: body['lean'] == true),
         'admin' => adminTab(after: body['after']),
         'action' => action(uid, me, body),
         _ => throw const RefereeError(404, 'No such moderator call'),
@@ -265,6 +274,100 @@ class ModDesk {
       'push': Outbox.tokens(d).isNotEmpty,
     };
   }
+
+  // --- Overview ---------------------------------------------------------------------
+
+  /// The first tab: what needs attention in a line, the main counts, the
+  /// free tier in a line per resource, the last sweep, and who's online.
+  /// Reads: one per person online and per live game (each list at most
+  /// 100 / 50), a few counts (one read per 1,000), the shared tables (one
+  /// each) and the last sweep; the lists are shared with the other tabs'
+  /// caches, and usage comes from its own (Cloud Monitoring, no reads).
+  Future<Doc> overviewTab() => _cached('overview', const Duration(seconds: 30), () async {
+    final now = _now;
+    final live = await liveTab();
+    final games = await _games();
+    final tables = await _sharedTables();
+    final usage = await usageTab();
+    final notice = await referee.notice();
+    final sweep = await store.get('sweeps/last');
+    final matches = (games['matches']! as List).cast<Doc>();
+    final online = (live['online']! as List).cast<Doc>();
+    final stuckGames = matches.where((m) => m['stuck'] == true).length;
+    final stuckTables = [
+      for (final kind in const ['cash', 'bj']) ...(tables[kind]! as List).cast<Doc>(),
+    ].where((t) => t['stuck'] == true).length;
+    final errors = stats.errors.where((e) => now - ((e['at'] as int?) ?? 0) < _hour).length;
+
+    // Each free limit: today's (or this month's) share so far, and where
+    // it's heading. The main ones always; the rest once they matter.
+    final free = <Doc>[];
+    for (final m in ((usage['metrics'] as List?) ?? const []).cast<Doc>()) {
+      final used = m['used'], limit = m['limit'];
+      if (used is! num || limit is! num || limit <= 0) continue;
+      final ahead = m['projected'] is num ? m['projected']! as num : used;
+      final line = {
+        'id': m['id'],
+        'label': m['label'],
+        'period': m['period'],
+        'used': used,
+        'limit': limit,
+        'unit': m['unit'],
+        'share': used / limit,
+        'heading': ahead / limit,
+        'exact': m['exact'] == true,
+      };
+      if (const {'reads', 'writes', 'stored', 'requests'}.contains(m['id']) || ahead / limit >= 0.4) {
+        free.add(line);
+      }
+    }
+
+    final attention = <Doc>[
+      if (notice?['paused'] == true)
+        {'text': 'New games paused: ${'${notice?['message'] ?? ''}'.trim()}', 'level': 'red'},
+      if (stuckGames > 0) {'text': '$stuckGames stuck ${stuckGames == 1 ? 'game' : 'games'}', 'level': 'red'},
+      if (stuckTables > 0)
+        {'text': '$stuckTables stuck ${stuckTables == 1 ? 'table' : 'tables'}', 'level': 'red'},
+      for (final f in free)
+        if ((f['heading']! as num) >= 1)
+          {'text': 'Over the free tier on ${'${f['label']}'.toLowerCase()}', 'level': 'red'}
+        else if ((f['heading']! as num) >= 0.8)
+          {'text': '${f['label']} near the free limit', 'level': 'orange'},
+      if (errors > 0)
+        {'text': '$errors server ${errors == 1 ? 'error' : 'errors'} in the last hour', 'level': 'orange'},
+    ];
+
+    final lastSweep = sweep?['at'];
+    return {
+      'attention': attention,
+      'notice': notice == null || notice['paused'] == true ? null : notice['message'],
+      'online': online.length,
+      'playing': online.where((p) => const {'match', 'cash', 'bj', 'bot'}.contains(_kind(p))).length,
+      'parties': await browser.count(const DocQuery('parties')),
+      'liveGames': games['liveCount'],
+      'stuckGames': stuckGames,
+      'playedToday': await browser.count(
+        DocQuery('matches', where: [('createdAt', '>=', pacificMidnight(_clock()).millisecondsSinceEpoch)]),
+      ),
+      'total': live['total'],
+      'seenToday': live['seenToday'],
+      'free': free,
+      'freeExact': usage['exact'] == true,
+      'outlook': usage['outlook'],
+      'sweep': lastSweep is int ? {'at': lastSweep, 'result': sweep?['result']} : null,
+      'nextSweep': lastSweep is int ? lastSweep + sweepEvery.inMilliseconds : null,
+      'players': online,
+      'byKind': live['byKind'],
+      'byGame': live['byGame'],
+      'versions': live['versions'],
+      'platforms': live['platforms'],
+      'seenDay': live['seenDay'],
+    };
+  });
+
+  static const _hour = 3600000;
+
+  static Object? _kind(Doc player) => (player['doing'] as Map?)?['kind'];
 
   Future<Doc> liveTab() => _cached('live', const Duration(seconds: 30), () async {
     final now = _now;
@@ -402,80 +505,162 @@ class ModDesk {
     return at == null ? null : at - life.inMilliseconds;
   }
 
-  Future<Doc> tablesTab({int hours = 6}) => _cached('tables:$hours', const Duration(seconds: 60), () async {
+  /// Live games (the 50 latest) and how many there are; the overview and
+  /// the parties share it.
+  Future<Doc> _games() => _cached('games', const Duration(seconds: 30), () async {
     final now = _now;
-    final linger = Duration(hours: hours.clamp(1, 24 * 30)).inMilliseconds;
-    final matches = [
-      for (final f in await browser.list(
-        const DocQuery('matches', where: [('status', '==', 'live')], limit: 50),
-      ))
-        _match(f, now, linger),
-    ]..sort((a, b) => ((b['last'] as int?) ?? 0).compareTo((a['last'] as int?) ?? 0));
-    final liveIn = {for (final m in matches) m['party']: m['game']};
-    final parties = [
-      for (final f in await browser.list(
-        const DocQuery('parties', orderBy: 'expireAt', descending: true, limit: 50),
-      ))
-        _party(f, now, linger, liveIn),
-    ];
-    final partyCutoff = DateTime.fromMillisecondsSinceEpoch(
-      now + Referee.partyLife.inMilliseconds - linger,
-      isUtc: true,
-    );
     return {
-      'hours': hours,
-      'parties': parties,
-      'partyCount': await browser.count(const DocQuery('parties')),
-      'lingeringParties': await browser.count(DocQuery('parties', where: [('expireAt', '<', partyCutoff)])),
-      'matches': matches,
+      'matches': [
+        for (final f in await browser.list(
+          const DocQuery('matches', where: [('status', '==', 'live')], limit: 50),
+        ))
+          _match(f, now),
+      ]..sort((a, b) => ((b['last'] as int?) ?? 0).compareTo((a['last'] as int?) ?? 0)),
       'liveCount': await browser.count(const DocQuery('matches', where: [('status', '==', 'live')])),
-      'matchCount': await browser.count(const DocQuery('matches')),
+    };
+  });
+
+  /// The cash and blackjack tables: one read each.
+  Future<Doc> _sharedTables() => _cached('shared', const Duration(seconds: 30), () async {
+    final now = _now;
+    return {
       'cash': [
         for (final stake in CashStake.values) _cash(stake, await store.get('cash/${stake.name}'), now),
       ],
       'bj': [for (final t in bjTables) _bj(t, await store.get('bj/${t.id}'), now)],
-      'here': [
-        for (final f in await browser.list(const DocQuery('here', limit: 50)))
-          {
-            'id': f.id,
-            'phones': {
-              for (final e in f.doc.entries)
-                if (e.value is int) e.key: now - (e.value! as int),
-            },
-          },
-      ],
-      'decks': [
-        for (final f in await browser.list(const DocQuery('deck', limit: 50))) _shared(f, now, linger),
-      ],
-      'boards': [
-        for (final f in await browser.list(const DocQuery('boards', limit: 50))) _shared(f, now, linger),
-      ],
     };
   });
 
-  static Doc _party(Found f, int now, int linger, Map<Object?, Object?> liveIn) {
+  /// The newest change a party or game may be this old and still not linger.
+  static int _lingerMs(int hours) => Duration(hours: hours.clamp(1, 24 * 30)).inMilliseconds;
+
+  /// Parties whose expiry says they're untouched for [linger].
+  DocQuery _lingering(String collection, int now, int linger) => DocQuery(
+    collection,
+    where: [
+      (
+        'expireAt',
+        '<',
+        DateTime.fromMillisecondsSinceEpoch(now + Referee.partyLife.inMilliseconds - linger, isUtc: true),
+      ),
+    ],
+  );
+
+  Future<Doc> tablesTab({int hours = 6, bool lean = false}) =>
+      _cached('tables:$hours:$lean', const Duration(seconds: 60), () async {
+        final now = _now;
+        final linger = _lingerMs(hours);
+        return {
+          'hours': hours,
+          if (!lean) ...await _partiesAndGames(now, linger, online: const {}),
+          ...await _sharedTables(),
+          'here': [
+            for (final f in await browser.list(const DocQuery('here', limit: 50)))
+              {
+                'id': f.id,
+                'phones': {
+                  for (final e in f.doc.entries)
+                    if (e.value is int) e.key: now - (e.value! as int),
+                },
+              },
+          ],
+          'decks': [
+            for (final f in await browser.list(const DocQuery('deck', limit: 50))) _shared(f, now, linger),
+          ],
+          'boards': [
+            for (final f in await browser.list(const DocQuery('boards', limit: 50))) _shared(f, now, linger),
+          ],
+        };
+      });
+
+  /// Every party (the 50 changed last) with its members and live game, the
+  /// live games whose party isn't among them, and the counts. Who's doing
+  /// what comes from the overview's list of who's online (no extra reads
+  /// while that's cached).
+  Future<Doc> partiesTab({int hours = 6}) => _cached('parties:$hours', const Duration(seconds: 30), () async {
+    final online = {
+      for (final p in (((await liveTab())['online'] as List?) ?? const [])) (p as Map)['uid']: p,
+    };
+    return {'hours': hours, ...await _partiesAndGames(_now, _lingerMs(hours), online: online)};
+  });
+
+  Future<Doc> _partiesAndGames(int now, int linger, {required Map<Object?, Object?> online}) async {
+    final games = await _games();
+    final matches = [
+      for (final m in (games['matches']! as List).cast<Doc>())
+        {...m, 'lingering': m['last'] is int && now - (m['last']! as int) > linger},
+    ];
+    final liveIn = {for (final m in matches) m['party']: m};
+    final parties = [
+      for (final f in await browser.list(
+        const DocQuery('parties', orderBy: 'expireAt', descending: true, limit: 50),
+      ))
+        _party(f, now, linger, liveIn, online),
+    ];
+    final listed = {for (final p in parties) p['id']};
+    return {
+      'parties': parties,
+      'partyCount': await browser.count(const DocQuery('parties')),
+      'lingeringParties': await browser.count(_lingering('parties', now, linger)),
+      'matches': matches,
+      'others': [
+        for (final m in matches)
+          if (!listed.contains(m['party'])) m,
+      ],
+      'liveCount': games['liveCount'],
+      'matchCount': await browser.count(const DocQuery('matches')),
+    };
+  }
+
+  static Doc _party(Found f, int now, int linger, Map<Object?, Doc> liveIn, Map<Object?, Object?> online) {
     final d = f.doc;
-    final names = ((d['names'] as Map?) ?? const {}).cast<String, Object?>();
-    final members = ((d['members'] as List?) ?? const []).cast<String>();
+    Map<Object?, Object?> map(String key) => (d[key] as Map?) ?? const {};
+    final names = map('names'), avatars = map('avatars'), versions = map('versions'), seen = map('seen');
+    final away = ((d['away'] as List?) ?? const []).toSet();
+    final members = ((d['members'] as List?) ?? const []).whereType<String>();
+    final bots = ((d['bots'] as List?) ?? const []).whereType<Map<Object?, Object?>>();
     final last = _last(d, Referee.partyLife);
+    final playing = d['playing'] is Map ? d['playing']! as Map : null;
+    final game =
+        liveIn[f.id] ??
+        (playing?['match'] is String
+            ? {'id': playing!['match'], 'game': playing['game'], 'party': f.id}
+            : null);
     return {
       'id': f.id,
       'code': d['code'],
       'host': d['host'],
       'hostName': names[d['host']],
       'members': [
-        for (final m in members) {'uid': m, 'name': names[m] ?? 'Player'},
+        for (final m in members)
+          {
+            'uid': m,
+            'name': names[m] ?? 'Player',
+            'face': avatars[m],
+            'version': versions[m],
+            'host': m == d['host'],
+            'away': away.contains(m),
+            'seen': seen[m],
+            if (online[m] case final Map<Object?, Object?> p) ...{
+              'online': true,
+              'doing': p['doing'],
+              'platform': p['platform'],
+            },
+          },
       ],
-      'bots': ((d['bots'] as List?) ?? const []).length,
+      'bots': bots.length,
+      'botNames': [for (final b in bots) b['name']],
+      'mode': d['mode'],
       'createdAt': d['createdAt'],
       'last': last,
       'matchId': d['matchId'],
-      'live': liveIn[f.id],
+      'live': game?['game'],
+      'game': game,
       'lingering': last != null && now - last > linger,
     };
   }
 
-  static Doc _match(Found f, int now, int linger) {
+  static Doc _match(Found f, int now) {
     final d = f.doc;
     final names = ((d['names'] as List?) ?? const []).map((n) => '$n').toList();
     final bots = (d['bots'] as List?) ?? const [];
@@ -495,7 +680,6 @@ class ModDesk {
       'createdAt': d['createdAt'],
       'last': last,
       'stuck': last != null && now - last > stuckAfter.inMilliseconds,
-      'lingering': last != null && now - last > linger,
     };
   }
 
@@ -855,6 +1039,8 @@ class ModDesk {
     });
     if (!go) return {'swept': false};
     final result = {...await _clear(idleFor.inHours), 'hands': await _staleHands()};
+    // What it did, for the overview (the claim above stays as it was).
+    await store.transaction((tx) async => tx.set('sweeps/last', {'at': now, 'result': result}));
     _cache.clear();
     if (result['games'] != 0 || result['parties'] != 0 || result['tools'] != 0 || result['hands'] != 0) {
       await _log(

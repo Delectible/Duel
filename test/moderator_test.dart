@@ -161,6 +161,147 @@ class FakeModApi implements ModApi {
         {'at': now - 50 * min, 'route': '/v1/cash/kitchen/tick', 'status': 500, 'message': 'HTTP 500'},
       ],
     },
+    'overview': {
+      'at': now,
+      'reads': 14,
+      'attention': [
+        {'text': '1 stuck game', 'level': 'red'},
+        {'text': '2 server errors in the last hour', 'level': 'orange'},
+      ],
+      'notice': null,
+      'online': 3,
+      'playing': 2,
+      'parties': 14,
+      'liveGames': 2,
+      'stuckGames': 1,
+      'playedToday': 23,
+      'total': 41,
+      'seenToday': 8,
+      'seenDay': 9,
+      'free': [
+        {
+          'id': 'reads',
+          'label': 'Document reads',
+          'period': 'day',
+          'share': 0.04,
+          'heading': 0.09,
+          'exact': false,
+        },
+        {
+          'id': 'writes',
+          'label': 'Document writes',
+          'period': 'day',
+          'share': 0.002,
+          'heading': 0.004,
+          'exact': false,
+        },
+        {'id': 'stored', 'label': 'Data stored', 'period': 'now', 'share': 0.003, 'heading': 0.003},
+        {'id': 'requests', 'label': 'Requests', 'period': 'month', 'share': 0.1, 'heading': 0.45},
+      ],
+      'freeExact': false,
+      'sweep': {
+        'at': now - 23 * min,
+        'result': {'games': 1, 'parties': 2, 'kept': 0, 'tools': 0, 'hands': 0},
+      },
+      'nextSweep': now + 37 * min,
+      'players': [
+        player('u1', 'Luca', doing: {'kind': 'match', 'game': 'spades', 'id': 'm1'}),
+        player('u2', 'Sam', doing: {'kind': 'cash', 'id': 'kitchen'}, platform: 'ios'),
+        player('u3', 'Kit', doing: {'kind': 'home'}),
+      ],
+      'byKind': {'match': 1, 'cash': 1, 'home': 1},
+      'byGame': {'spades': 1},
+      'versions': {'1.6.0': 7, '1.5.2': 2},
+      'platforms': {'android': 6, 'ios': 3},
+    },
+    'parties': {
+      'at': now,
+      'reads': 21,
+      'hours': 6,
+      'parties': [
+        {
+          'id': 'p1',
+          'code': 'KX7Q2M',
+          'host': 'u1',
+          'hostName': 'Luca',
+          'members': [
+            {
+              'uid': 'u1',
+              'name': 'Luca',
+              'face': {'hat': 'cap'},
+              'version': '1.8.1',
+              'host': true,
+              'away': false,
+              'seen': now - min,
+              'online': true,
+              'doing': {'kind': 'match', 'game': 'spades', 'id': 'm1'},
+              'platform': 'android',
+            },
+            {
+              'uid': 'u2',
+              'name': 'Sam',
+              'version': '1.8.0',
+              'host': false,
+              'away': true,
+              'seen': now - 12 * min,
+            },
+          ],
+          'bots': 2,
+          'botNames': ['Ace', 'Bo'],
+          'last': now - 3 * min,
+          'live': 'spades',
+          'game': {
+            'id': 'm1',
+            'game': 'spades',
+            'party': 'p1',
+            'names': ['Luca', 'Sam', 'Ace', 'Bo'],
+            'bots': 2,
+            'turn': 'Sam',
+            'stake': 50,
+            'last': now - min,
+            'stuck': false,
+          },
+          'lingering': false,
+        },
+        {
+          'id': 'p2',
+          'code': 'AB34CD',
+          'host': 'u4',
+          'hostName': 'Jo',
+          'members': [
+            {'uid': 'u4', 'name': 'Jo', 'host': true, 'away': false},
+          ],
+          'bots': 0,
+          'botNames': <String>[],
+          'last': now - 30 * 3600000,
+          'lingering': true,
+        },
+      ],
+      'partyCount': 14,
+      'lingeringParties': 9,
+      'liveCount': 2,
+      'matchCount': 30,
+      'matches': [
+        {'id': 'm1', 'game': 'spades', 'party': 'p1', 'stuck': false},
+        {'id': 'm2', 'game': 'connect4', 'party': 'p3', 'stuck': true},
+      ],
+      'others': [
+        {
+          'id': 'm2',
+          'game': 'connect4',
+          'party': 'p3',
+          'names': ['Kit', 'Jo'],
+          'people': 2,
+          'bots': 0,
+          'left': 1,
+          'turn': 'Jo',
+          'stake': 0,
+          'paused': true,
+          'last': now - 70 * min,
+          'stuck': true,
+        },
+      ],
+    },
     'live': {
       'at': now,
       'reads': 9,
@@ -352,6 +493,7 @@ class FakeModApi implements ModApi {
       };
     }
     if (what == 'action') return {'ok': true};
+    if (what == 'usage') return {...answers['usage']!, 'server': answers['server']};
     return answers[what] ?? (throw OnlineError('No $what'));
   }
 }
@@ -375,6 +517,13 @@ void main() {
 
   setUp(() => account = Account()..name = 'Luca');
 
+  Future<void> open(WidgetTester tester, Key key) async {
+    await tester.ensureVisible(find.byKey(key));
+    await settle(tester);
+    await tester.tap(find.byKey(key));
+    await settle(tester);
+  }
+
   for (final dark in [false, true]) {
     for (final MapEntry(key: phone, value: size) in phones.entries) {
       testWidgets('dashboard ${dark ? 'dark' : 'light'} on $phone: every tab reads', (tester) async {
@@ -395,7 +544,7 @@ void main() {
         }
         expect(
           api.calls.map((c) => c.$1).toSet(),
-          containsAll(['usage', 'server', 'live', 'players', 'tables', 'admin']),
+          containsAll(['overview', 'parties', 'players', 'tables', 'usage', 'admin']),
         );
         await tester.pumpWidget(const SizedBox());
       });
@@ -406,6 +555,7 @@ void main() {
     usePhone(tester, phones['pixel9pro']!);
     await tester.pumpWidget(app(ModDashboard(api: FakeModApi(), every: const Duration(hours: 1))));
     await settle(tester);
+    await open(tester, const Key('mod tab usage'));
     expect(find.textContaining('Needing to go paid: Medium'), findsOneWidget);
     expect(find.byKey(const Key('mod usage reads')), findsOneWidget);
     expect(find.text('Estimates'), findsOneWidget);
@@ -428,10 +578,11 @@ void main() {
     final api = FakeModApi();
     await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
     await settle(tester);
-    await tester.tap(find.byKey(const Key('mod tab tables')));
+    await tester.tap(find.byKey(const Key('mod tab parties')));
     await settle(tester);
     final end = find.descendant(of: find.byKey(const Key('mod match m2')), matching: find.text('End'));
     await tester.ensureVisible(end);
+    await settle(tester);
     await tester.tap(end);
     await settle(tester);
     expect(find.byKey(const Key('mod confirm')), findsOneWidget);
@@ -445,10 +596,8 @@ void main() {
     });
 
     // A player: change their pips.
-    await tester.tap(find.byKey(const Key('mod tab live')));
-    await settle(tester);
-    await tester.tap(find.byKey(const Key('mod player u2')));
-    await settle(tester);
+    await open(tester, const Key('mod tab overview'));
+    await open(tester, const Key('mod player u2'));
     expect(find.byKey(const Key('mod player sheet')), findsOneWidget);
     await tester.tap(find.text('Change pips'));
     await settle(tester);
@@ -466,6 +615,79 @@ void main() {
       'delta': 500,
       'reason': 'refund',
     });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('overview: what needs a look first, the numbers, the free tier, the sweep; More unfolds', (
+    tester,
+  ) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final api = FakeModApi();
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    expect(api.calls.first.$1, 'overview', reason: 'the first tab');
+    expect(find.text('1 stuck game · 2 server errors in the last hour'), findsOneWidget);
+    expect(find.text('Played today'), findsOneWidget);
+    expect(find.text('Document reads today: 4% of free · on course for 9%'), findsOneWidget);
+    expect(find.text('Data stored: under 1% of free'), findsOneWidget);
+    expect(find.text('Last sweep 23m ago: 1 game ended, 2 parties closed'), findsOneWidget);
+    expect(find.textContaining('Next sweep in about 3'), findsOneWidget);
+    expect(find.text('Platforms (last day)'), findsNothing, reason: 'folded away');
+    final more = find.byKey(const Key('mod more More'));
+    await tester.ensureVisible(more);
+    await settle(tester);
+    await tester.tap(more);
+    await settle(tester);
+    expect(find.text('Platforms (last day)'), findsOneWidget);
+
+    // All good: green, in so many words.
+    api.answers['overview'] = {...api.answers['overview']!, 'attention': <Doc>[]};
+    await tester.tap(find.byKey(const Key('mod refresh')));
+    await settle(tester);
+    expect(find.text('All good'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mod to usage')));
+    await settle(tester);
+    expect(find.textContaining('Needing to go paid'), findsOneWidget);
+    expect(find.text('Every instance'), findsNothing, reason: 'server details folded away');
+    final details = find.byKey(const Key('mod more Server details'));
+    await tester.scrollUntilVisible(details, 300, scrollable: find.byType(Scrollable).last);
+    await settle(tester);
+    await tester.tap(details);
+    await settle(tester);
+    expect(find.text('Every instance'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('parties: each with its members; kick one, end its game, end the party', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final api = FakeModApi();
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('mod tab parties')));
+    await settle(tester);
+    expect(api.calls.last.$1, 'parties');
+    expect(api.calls.last.$2, {'hours': 6});
+    final p1 = find.byKey(const Key('mod party p1'));
+    expect(find.descendant(of: p1, matching: find.text('Luca')), findsOneWidget);
+    expect(find.descendant(of: p1, matching: find.text('Sam')), findsOneWidget);
+    expect(find.descendant(of: p1, matching: find.text('away')), findsOneWidget);
+    expect(find.descendant(of: p1, matching: find.textContaining('Playing spades')), findsOneWidget);
+
+    Future<Doc> confirm(Key key) async {
+      await open(tester, key);
+      expect(find.byKey(const Key('mod confirm')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mod go')));
+      await settle(tester);
+      return api.calls.where((c) => c.$1 == 'action').last.$2;
+    }
+
+    expect(await confirm(const Key('mod kick p1 u2')), {'kind': 'kick', 'party': 'p1', 'uid': 'u2'});
+    expect(await confirm(const Key('mod end game m1')), {'kind': 'endMatch', 'match': 'm1'});
+    expect(await confirm(const Key('mod end party p2')), {'kind': 'endParty', 'party': 'p2'});
+
+    // Idle after 24 h: the parties are asked again with it.
+    await open(tester, const Key('mod hours 24'));
+    expect(api.calls.where((c) => c.$1 == 'parties').last.$2, {'hours': 24});
     expect(tester.takeException(), isNull);
   });
 
@@ -502,7 +724,7 @@ void main() {
       await tester.tap(find.byKey(const Key('mod unlock')));
       await settle(tester);
       expect(account.moderator, isTrue);
-      expect(find.byKey(const Key('mod outlook')), findsOneWidget);
+      expect(find.byKey(const Key('mod status line')), findsOneWidget);
       expect(api.calls.where((c) => c.$1 == 'register').last.$2, {'password': 'open sesame', 'name': 'Luca'});
 
       // Next time: straight in (once the login has slid away).
@@ -513,7 +735,7 @@ void main() {
       await tester.tap(find.text('open'));
       await settle(tester);
       expect(find.byKey(const Key('mod login')), findsNothing);
-      expect(find.byKey(const Key('mod outlook')), findsOneWidget);
+      expect(find.byKey(const Key('mod status line')), findsOneWidget);
 
       // Revoked: back to the password.
       api.revoked = true;

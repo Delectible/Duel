@@ -165,6 +165,8 @@ void main() {
       await becomeMod('luca');
       for (final what in [
         'me',
+        'overview',
+        'parties',
         'usage',
         'server',
         'live',
@@ -415,6 +417,11 @@ void main() {
       expect(store.docs['boards/gone'], isNull);
       expect(store.docs['cash/${CashStake.values.first.name}/hands/left'], isNull);
       expect(await balance('luca'), 1000);
+      // What it did is kept for the overview.
+      expect(store.docs['sweeps/last'], {
+        'at': now.millisecondsSinceEpoch,
+        'result': allOf(containsPair('games', 1), containsPair('parties', 1), containsPair('hands', 1)),
+      });
 
       // At most hourly, whoever asks.
       expect(await desk.sweep(), containsPair('swept', false));
@@ -517,6 +524,93 @@ void main() {
       expect(again['cached'], isTrue, reason: 'cached: no reads twice in a row');
     });
 
+    test(
+      'overview: what needs attention, the counts, the free tier, the last sweep, who is online',
+      () async {
+        final (_, match) = await game();
+        await player(
+          'luca',
+          name: 'Luca',
+          seenAgo: 5000,
+          doing: {'kind': 'match', 'game': 'connect4', 'id': match},
+        );
+        await player('sam', name: 'Sam', seenAgo: 8000, doing: {'kind': 'home'});
+        await player('old', name: 'Old', seenAgo: 2 * 86400000);
+        final (s, o) = await post('overview', as: 'mod');
+        expect(s, 200);
+        expect(o['attention'], isEmpty, reason: 'all good');
+        expect(o, allOf(containsPair('online', 2), containsPair('playing', 1), containsPair('parties', 1)));
+        expect(
+          o,
+          allOf(containsPair('liveGames', 1), containsPair('playedToday', 1), containsPair('total', 3)),
+        );
+        expect([for (final p in o['players']! as List) (p as Map)['name']], ['Luca', 'Sam']);
+        expect([for (final f in o['free']! as List) (f as Map)['id']], containsAll(['reads', 'writes']));
+        expect(o['sweep'], isNull, reason: 'none yet');
+        expect(o['reads'], greaterThan(0));
+        final (_, again) = await post('overview', as: 'mod');
+        expect(again['cached'], isTrue);
+
+        // Twenty minutes on: the game is stuck, new games are paused, and a
+        // sweep has run.
+        now = now.add(const Duration(minutes: 20));
+        await post('action', as: 'mod', body: {'kind': 'notice', 'message': 'Back soon', 'paused': true});
+        await desk.sweep();
+        final (_, later) = await post('overview', as: 'mod');
+        expect(
+          [for (final a in later['attention']! as List) (a as Map)['text']],
+          ['New games paused: Back soon', '1 stuck game'],
+        );
+        expect(later['sweep'], containsPair('at', now.millisecondsSinceEpoch));
+        expect((later['sweep']! as Map)['result'], containsPair('games', 0));
+        expect(later['nextSweep'], now.add(ModDesk.sweepEvery).millisecondsSinceEpoch);
+      },
+    );
+
+    test('parties: each with its members (here or away, what they are doing) and its live game', () async {
+      final (party, match) = await game();
+      await player(
+        'luca',
+        name: 'Luca',
+        seenAgo: 5000,
+        doing: {'kind': 'match', 'game': 'connect4', 'id': match},
+      );
+      await store.transaction((tx) async {
+        final p = (await tx.get('parties/$party'))!;
+        tx.set('parties/$party', {
+          ...p,
+          'away': ['sam'],
+        });
+      });
+      final (s, r) = await post('parties', as: 'mod', body: {'hours': 6});
+      expect(s, 200);
+      final p = (r['parties']! as List).single as Map;
+      expect(p, allOf(containsPair('host', 'luca'), containsPair('live', 'connect4')));
+      expect(p['game'], containsPair('id', match));
+      final members = {for (final m in p['members']! as List) (m as Map)['uid']: m};
+      expect(members['luca'], allOf(containsPair('host', true), containsPair('online', true)));
+      expect(members['luca']!['doing'], containsPair('kind', 'match'));
+      expect(members['sam'], allOf(containsPair('away', true), isNot(contains('online'))));
+      expect(r, allOf(containsPair('partyCount', 1), containsPair('liveCount', 1)));
+      expect(r['others'], isEmpty);
+
+      // Kick Sam, then end the party.
+      await post('action', as: 'mod', body: {'kind': 'kick', 'party': party, 'uid': 'sam'});
+      final (_, after) = await post('parties', as: 'mod', body: {'hours': 6});
+      expect(
+        [for (final m in ((after['parties']! as List).single as Map)['members']! as List) (m as Map)['uid']],
+        ['luca'],
+      );
+      await post('action', as: 'mod', body: {'kind': 'endParty', 'party': party});
+      final (_, gone) = await post('parties', as: 'mod');
+      expect(gone['parties'], isEmpty);
+
+      // The tables tab, lean, leaves the parties out.
+      final (_, tables) = await post('tables', as: 'mod', body: {'hours': 6, 'lean': true});
+      expect(tables.containsKey('parties'), isFalse);
+      expect(tables['cash'], hasLength(4));
+    });
+
     test('players: 50 a page, newest first; search by name, friend code or uid', () async {
       for (var i = 0; i < 60; i++) {
         await player('uid$i', name: 'P$i', seenAgo: i * 1000);
@@ -543,6 +637,8 @@ void main() {
     test('server: this instance, its revision, and recent errors', () async {
       final (s, server) = await post('server', as: 'mod');
       expect(s, 200);
+      final (_, usage) = await post('usage', as: 'mod');
+      expect((usage['server']! as Map)['instance'], containsPair('revision', 'duel-referee-00042'));
       final instance = server['instance']! as Map;
       expect(instance['revision'], 'duel-referee-00042');
       expect(instance['requests'], greaterThan(0));

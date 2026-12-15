@@ -9,6 +9,8 @@ import '../../core/theme/toon.dart';
 import 'mod_admin.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
+import 'mod_overview.dart';
+import 'mod_parties.dart';
 import 'mod_people.dart';
 import 'mod_tables.dart';
 import 'mod_usage.dart';
@@ -176,9 +178,10 @@ class _ModLoginScreenState extends State<ModLoginScreen> {
   );
 }
 
-/// The moderator dashboard: usage against the free tier, the server,
-/// who's online, players, parties and tables, and the log. Pull to
-/// refresh; the open tab refreshes itself every 30 seconds.
+/// The moderator dashboard: an overview first (anything needing a look,
+/// the main numbers, who's online), then parties, players, the shared
+/// tables, usage against the free tier (and the server), and the log.
+/// Pull to refresh; the open tab refreshes itself every 30 seconds.
 class ModDashboard extends StatefulWidget {
   const ModDashboard({super.key, required this.api, this.every = const Duration(seconds: 30)});
 
@@ -267,11 +270,11 @@ class _ModDashboardState extends State<ModDashboard> {
             ),
           ),
         switch (_c.tab) {
-          ModTab.usage => UsageTab(data: d),
-          ModTab.server => ServerTab(data: d),
-          ModTab.live => LiveTab(data: d, controller: _c),
+          ModTab.overview => OverviewTab(data: d, controller: _c),
+          ModTab.parties => PartiesTab(data: d, controller: _c),
           ModTab.players => PlayersTab(controller: _c),
           ModTab.tables => TablesTab(data: d, controller: _c),
+          ModTab.usage => UsageTab(data: d),
           ModTab.admin => AdminTab(
             key: ValueKey('notice ${doc(d['notice'])['at']}'),
             data: d,
