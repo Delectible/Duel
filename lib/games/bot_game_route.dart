@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/poker/cash.dart';
 
 import '../core/account/account.dart';
 import '../core/account/stake.dart';
@@ -8,7 +10,10 @@ import '../core/online/doing.dart';
 import '../core/session/bot_game_save.dart';
 import '../core/session/play_setup.dart';
 import '../core/session/seats.dart';
+import 'blackjack/ui/bj_lobby.dart';
 import 'catalog.dart';
+import 'poker/lounge/cash_lobby.dart';
+import 'poker/ui/cash_screen.dart';
 
 /// A bot game's screen as the preview opens it (Play!) and as launch
 /// reopens it: the seat it holds, what you're doing, and its
@@ -47,13 +52,33 @@ Widget botGameScreen(
 Widget? savedBotGame(Account account) {
   final save = account.botGame;
   if (save == null) return null;
+  // A local table: back in your seat (Blackjack through the floor, so
+  // leaving shows how the session went).
+  if (save['game'] == 'blackjack') {
+    if (BjTable.byId('${save['table']}') == null) return _drop(account);
+    return DoingMark(
+      doing: const DoingNow('bj', game: 'blackjack'),
+      child: BjLobby(resume: save),
+    );
+  }
+  if (save['game'] == 'cash') {
+    final stake = CashStake.values.asNameMap()[save['stake']];
+    final chips = account.cashTableChips;
+    if (stake == null || chips == null) return _drop(account);
+    // The chips you had after the last hand, at that stake's table as it
+    // is now.
+    final table = LocalCashTables.at(DateTime.now().millisecondsSinceEpoch)[stake.index];
+    return DoingMark(
+      doing: DoingNow('cash', game: 'holdem', id: stake.name),
+      child: CashScreen(table: table, buyIn: chips),
+    );
+  }
   final game = games.where((g) => g.id == save['game'] && g.open != null).firstOrNull;
   final data = (save['data'] as Map?)?.cast<String, Object?>();
   final bots = save['bots'], stake = save['stake'], opponents = save['opponents'];
   final difficulty = Difficulty.values.asNameMap()[save['difficulty']];
   if (game == null || data == null || bots is! int || stake is! int || opponents is! int || difficulty == null) {
-    account.saveBotGame(null);
-    return null;
+    return _drop(account);
   }
   final setup = PlaySetup()
     ..botCount = bots
@@ -67,6 +92,13 @@ Widget? savedBotGame(Account account) {
     difficulty: difficulty,
   );
   return botGameScreen(game, setup, ticket, save['choice'] as int?, resume: data);
+}
+
+/// A save that can't be picked up: dropped (cash chips go back).
+Widget? _drop(Account account) {
+  account.saveBotGame(null);
+  if (account.cashTableChips case final chips?) account.cashOut(chips);
+  return null;
 }
 
 /// Opens [savedBotGame] over home, if there is one.

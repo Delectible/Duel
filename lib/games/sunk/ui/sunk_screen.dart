@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -94,6 +95,10 @@ class _SunkScreenState extends State<SunkScreen> with SingleTickerProviderStateM
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final SunkController _c = SunkController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -102,7 +107,14 @@ class _SunkScreenState extends State<SunkScreen> with SingleTickerProviderStateM
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   /// The sea's slow loop (rays, weed, bubbles, the ghost's bob).
   late final AnimationController _sea = AnimationController(vsync: this, duration: const Duration(seconds: 7))
@@ -117,6 +129,7 @@ class _SunkScreenState extends State<SunkScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    _slot?.stop();
     _sea.dispose();
     _c.dispose();
     super.dispose();

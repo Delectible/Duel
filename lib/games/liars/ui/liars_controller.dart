@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../liars_notes.dart';
 
@@ -28,7 +29,7 @@ enum LiarsPhase {
 
 /// Runs Liar's Dice: with your party (the referee rolls and keeps the log;
 /// this table plays it back) or against bots here. Seat 0 is you.
-class LiarsController extends ChangeNotifier {
+class LiarsController extends ChangeNotifier implements Resumable {
   LiarsController({
     int bots = 2,
     this.difficulty = Difficulty.normal,
@@ -37,6 +38,7 @@ class LiarsController extends ChangeNotifier {
     this.you = const Persona.you(),
     Random? rng,
     this.link,
+    Map<String, Object?>? saved,
   }) : _rng = rng ?? Random() {
     final l = link;
     if (l != null) {
@@ -51,9 +53,9 @@ class LiarsController extends ChangeNotifier {
       l.party.addListener(_heard);
       _catchUp();
     } else {
-      personas = [you, ...Persona.bots(bots, _rng)];
+      personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
       rulesNow = rules;
-      _start();
+      _start(saved);
     }
     _after(600, _step);
   }
@@ -110,8 +112,32 @@ class LiarsController extends ChangeNotifier {
   /// Online: moves are waiting to be shown (it isn't really your turn yet).
   bool get _pending => link != null && link!.next() != null;
 
-  void _start() {
-    game = LiarsGame(players: personas.length, rules: rulesNow, first: _rng.nextInt(personas.length));
+  /// Who went first, the bots' styles and every roll, bid and call so far
+  /// (bot games): the whole game, to play back.
+  int _first = 0;
+  final List<Map<String, Object?>> _moves = [];
+
+  void _record(Map<String, Object?> m) {
+    if (link == null) _moves.add(m);
+  }
+
+  @override
+  int get saveMark => Object.hash(shakes, _moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => online || game.isOver
+      ? null
+      : {
+          'personas': personasToJson(personas),
+          'first': _first,
+          'styles': [for (final b in _bots) b?.style.name],
+          'moves': [..._moves],
+        };
+
+  void _start([Map<String, Object?>? saved]) {
+    _first = saved?['first'] as int? ?? _rng.nextInt(personas.length);
+    final styles = (saved?['styles'] as List?) ?? const [];
+    game = LiarsGame(players: personas.length, rules: rulesNow, first: _first);
     _reads = LiarsReads(personas.length);
     _bots = [
       for (var p = 0; p < personas.length; p++)
@@ -120,12 +146,33 @@ class LiarsController extends ChangeNotifier {
             : LiarsBot(
                 me: p,
                 difficulty: difficulty,
-                style: LiarsStyle.values[(p + _rng.nextInt(3)) % 3],
+                style: p < styles.length
+                    ? LiarsStyle.values.asNameMap()[styles[p]] ?? LiarsStyle.values[p % 3]
+                    : LiarsStyle.values[(p + _rng.nextInt(3)) % 3],
                 rng: _rng,
                 reads: _reads,
               ),
     ];
     _botSeats = {for (var p = 1; p < personas.length; p++) p};
+    _moves.clear();
+    if (saved == null) return;
+    // Picked up again: every roll, bid and call so far, at once.
+    for (final m in movesOf(saved)) {
+      _moves.add(m);
+      if (m['kind'] == 'roll') {
+        game.roll([
+          for (final cup in m['cups']! as List) [for (final d in cup as List) d as int],
+        ]);
+      } else if (m['kind'] == 'bid') {
+        game.raise(m['p']! as int, LiarsBid(m['count']! as int, m['face']! as int));
+      } else {
+        _reads.saw(game.challenge(m['p']! as int, LiarsCall.values.byName(m['kind']! as String)));
+      }
+    }
+    if (!game.needsRoll) {
+      phase = LiarsPhase.bidding;
+      shakes++;
+    }
   }
 
   void playAgain() {
@@ -334,6 +381,7 @@ class LiarsController extends ChangeNotifier {
       }
     } else {
       cups = game.rollFor(_rng);
+      _record({'kind': 'roll', 'cups': cups});
     }
     game.roll(cups);
     phase = LiarsPhase.shaking;
@@ -358,6 +406,7 @@ class LiarsController extends ChangeNotifier {
   /// Plays a move (any seat's, local seat numbers).
   void _apply(int p, Map<String, Object?> m) {
     final kind = m['kind'];
+    _record({...m, 'p': p});
     if (kind == 'bid') {
       final b = LiarsBid(m['count']! as int, m['face']! as int);
       game.raise(p, b);

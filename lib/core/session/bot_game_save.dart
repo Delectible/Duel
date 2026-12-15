@@ -25,26 +25,25 @@ abstract interface class Resumable implements Listenable {
 /// shifts are 32-bit on the web.
 int newSeed(Random rng) => rng.nextInt(0x7fffffff);
 
+/// A player at the table, as a save keeps them.
+Map<String, Object?> personaToJson(Persona p) => {'name': p.name, 'look': p.look.name, 'face': p.avatar.toJson()};
+
+Persona personaFromJson(Object? j) {
+  final e = (j! as Map).cast<String, Object?>();
+  return Persona(
+    name: '${e['name']}',
+    look: Look.values.asNameMap()[e['look']] ?? Look.cap,
+    avatar: Avatar.fromJson((e['face']! as Map).cast<String, dynamic>()),
+  );
+}
+
 /// The players at the table, as a save keeps them.
-List<Map<String, Object?>> personasToJson(List<Persona> personas) => [
-  for (final p in personas) {'name': p.name, 'look': p.look.name, 'face': p.avatar.toJson()},
-];
+List<Map<String, Object?>> personasToJson(List<Persona> personas) => [for (final p in personas) personaToJson(p)];
 
 /// [personasToJson] read back; seat 0 is always [you] (this device's face).
-List<Persona> personasFromJson(Object? j, Persona you) {
-  final list = (j as List?) ?? const [];
-  return [
-    for (final (i, e) in list.indexed)
-      if (i == 0)
-        you
-      else
-        Persona(
-          name: '${(e as Map)['name']}',
-          look: Look.values.asNameMap()[e['look']] ?? Look.cap,
-          avatar: Avatar.fromJson((e['face'] as Map).cast<String, dynamic>()),
-        ),
-  ];
-}
+List<Persona> personasFromJson(Object? j, Persona you) => [
+  for (final (i, e) in ((j as List?) ?? const []).indexed) i == 0 ? you : personaFromJson(e),
+];
 
 /// The moves of a saved game ([Resumable.snapshot]'s `moves`).
 List<Map<String, Object?>> movesOf(Map<String, Object?> saved) => [
@@ -99,7 +98,14 @@ class BotGameSlot {
     if (c.saveMark == _mark) return;
     _mark = c.saveMark;
     final data = c.snapshot();
-    if (data == null) return;
+    if (data != null) keep(ticket, data);
+  }
+
+  /// Saves the game as it stands now ([data]), unless [ticket] is settled.
+  /// ([follow] does this after every move; a game that saves at its own
+  /// moments, like Hold'em between hands, calls it itself.)
+  void keep(StakeTicket ticket, Map<String, Object?> data) {
+    if (ticket.settled) return;
     account.saveBotGame({
       'game': game,
       'bots': bots,

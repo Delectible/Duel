@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/theme/toon.dart';
@@ -126,6 +127,9 @@ class _PokerScreenState extends State<PokerScreen> {
   late StakeTicket _ticket;
   late Account _account;
 
+  /// A bot game: saved after every hand (and maybe picked up again).
+  BotGameSlot? _slot;
+
   /// Online: the match this table (and its stake) is for.
   String? _matchId;
 
@@ -133,6 +137,7 @@ class _PokerScreenState extends State<PokerScreen> {
   void initState() {
     super.initState();
     _account = AccountScope.maybeRead(context) ?? Account();
+    if (widget.party == null && widget.lounge == null) _slot = BotGameSlot.of(context);
     final party = widget.party;
     if (party != null) {
       party.showing(this, 'holdem');
@@ -235,12 +240,18 @@ class _PokerScreenState extends State<PokerScreen> {
     // A rival sits in (the one you've played least) and one bot carries a
     // bounty.
     final extras = widget.seed == null ? Random() : Random(widget.seed! + 7);
-    final rival = Rival.pick(extras, (name) {
-      final r = _account.rivalRecord(name);
-      return r.wins + r.losses;
-    });
+    // A game picked up again: the same rival and bounty, the stacks as
+    // they were after the last hand.
+    final saved = _slot?.take();
+    final rival =
+        Rival.all.where((r) => r.name == saved?['rival']).firstOrNull ??
+        Rival.pick(extras, (name) {
+          final r = _account.rivalRecord(name);
+          return r.wins + r.losses;
+        });
     final record = _account.rivalRecord(rival.name);
     _bountyPaid = _rivalDone = false;
+    final bounty = saved?['bounty'] as int? ?? (widget.bots == 1 ? 1 : 2 + extras.nextInt(widget.bots - 1));
     final c = _c = PokerController(
       bots: widget.bots,
       difficulty: widget.difficulty,
@@ -251,11 +262,16 @@ class _PokerScreenState extends State<PokerScreen> {
       rival: rival,
       rivalRecord: (theirs: record.losses, yours: record.wins),
       rivalMemory: _account.memoryOf(rival.name),
-      bountySeat: widget.bots == 1 ? 1 : 2 + extras.nextInt(widget.bots - 1),
+      bountySeat: bounty,
+      saved: (saved?['table'] as Map?)?.cast<String, Object?>(),
     );
+    // Saved after every hand, to pick up again if the app closes.
+    void save() => _slot?.keep(_ticket, {'rival': rival.name, 'bounty': bounty, 'table': c.snapshot()});
     c
+      ..afterHand = save
       ..addListener(_settle)
       ..start();
+    save();
     return c;
   }
 

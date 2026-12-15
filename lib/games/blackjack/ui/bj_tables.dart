@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:duel_engine/blackjack/bj_tables.dart';
@@ -13,6 +14,16 @@ class BjSitter {
 
   final Persona persona;
   final bool bot;
+
+  /// A table's crowd as a save keeps it (null: an open seat).
+  static List<Object?> crowdToJson(List<BjSitter?> seated) => [
+    for (final s in seated) s == null ? null : personaToJson(s.persona),
+  ];
+
+  static List<BjSitter?> crowdFromJson(Object? j) => [
+    for (final s in (j as List?) ?? const [])
+      s == null ? null : BjSitter(personaFromJson(s)),
+  ];
 }
 
 /// The tables as this phone sees them: who's sitting where, changing every

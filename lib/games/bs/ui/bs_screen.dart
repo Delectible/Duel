@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:duel_engine/bs/bs.dart';
@@ -103,6 +104,10 @@ class _BsScreenState extends State<BsScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final BsController _c = BsController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -111,7 +116,14 @@ class _BsScreenState extends State<BsScreen> {
     you: _account.persona,
     link: widget.link,
     wantsIntro: (id) => !_account.sawTip('bs.$id'),
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   void _introRead() {
     if (_c.intro case final id?) _account.tipShown('bs.$id');
@@ -131,6 +143,7 @@ class _BsScreenState extends State<BsScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }

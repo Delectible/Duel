@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../sunk_notes.dart';
 
@@ -20,7 +21,7 @@ enum GhostMood { idle, watching, laughing, spooking, sulking, cheering }
 /// sea; this table replays its log from the cards drawn so far). Seat 0 is
 /// you. Every move's events are shown one at a time: a card rising from
 /// the wreck, a bust, the ghost's Boo!, a hook, a cut line.
-class SunkController extends ChangeNotifier {
+class SunkController extends ChangeNotifier implements Resumable {
   SunkController({
     int bots = 2,
     this.difficulty = Difficulty.normal,
@@ -29,6 +30,7 @@ class SunkController extends ChangeNotifier {
     this.you = const Persona.you(),
     Random? rng,
     this.link,
+    Map<String, Object?>? saved,
   }) : _rng = rng ?? Random() {
     final l = link;
     if (l != null) {
@@ -57,8 +59,8 @@ class SunkController extends ChangeNotifier {
       _caughtUp = [...game.events];
       game.events.clear();
     } else {
-      personas = [you, ...Persona.bots(bots, _rng)];
-      _start();
+      personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+      _start(saved);
     }
     _after(700, _step);
   }
@@ -158,14 +160,51 @@ class SunkController extends ChangeNotifier {
   bool get aiming => yourTurn && (game.pending == SunkKind.hook || game.pending == SunkKind.cut);
   bool get charting => yourTurn && game.pending == SunkKind.map;
 
-  void _start() {
+  /// The sea's seed, who went first, the bots' styles and every move so
+  /// far (bot games): the whole game, to play back.
+  int _seed = 0, _first = 0;
+  final List<Map<String, Object?>> _moves = [];
+
+  @override
+  int get saveMark => _moves.length;
+
+  @override
+  Map<String, Object?>? snapshot() => online || game.isOver
+      ? null
+      : {
+          'seed': _seed,
+          'first': _first,
+          'personas': personasToJson(personas),
+          'styles': [for (final b in _bots) b?.style.name],
+          'moves': [..._moves],
+        };
+
+  /// Plays [c] for whoever's turn it is (and keeps it, in a bot game).
+  void _choose(SunkChoice c) {
+    if (!online) _moves.add(c.toJson());
+    sunkPlay(game, c);
+  }
+
+  static SunkChoice _choiceOf(Map<String, Object?> m) => switch (m['kind']) {
+    'draw' => const SunkChoice.draw(),
+    'surface' => const SunkChoice.surface(),
+    'aim' => SunkChoice.aim(m['target']! as int),
+    _ => SunkChoice.chart(take: m['take'] == true),
+  };
+
+  void _start([Map<String, Object?>? saved]) {
     _caughtUp = const [];
+    _seed = saved?['seed'] as int? ?? newSeed(_rng);
+    _first = saved?['first'] as int? ?? _rng.nextInt(personas.length);
+    final styles = (saved?['styles'] as List?) ?? const [];
+    // The sea's own shuffles, so a game played back deals the same cards.
+    final sea = Random(_seed);
     game = SunkGame(
       players: personas.length,
-      sea: sunkDeck()..shuffle(_rng),
+      sea: sunkDeck()..shuffle(sea),
       target: target,
-      first: _rng.nextInt(personas.length),
-    )..reshuffle = (c) => c.shuffle(_rng);
+      first: _first,
+    )..reshuffle = (c) => c.shuffle(sea);
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0
@@ -173,11 +212,18 @@ class SunkController extends ChangeNotifier {
             : SunkBot(
                 me: p,
                 difficulty: difficulty,
-                style: SunkStyle.values[(p + _rng.nextInt(3)) % 3],
+                style: p < styles.length
+                    ? SunkStyle.values.asNameMap()[styles[p]] ?? SunkStyle.values[p % 3]
+                    : SunkStyle.values[(p + _rng.nextInt(3)) % 3],
                 rng: _rng,
               ),
     ];
     _botSeats = {for (var p = 1; p < personas.length; p++) p};
+    _moves.clear();
+    // Picked up again: every move so far, at once.
+    for (final m in saved == null ? const <Map<String, Object?>>[] : movesOf(saved)) {
+      _choose(_choiceOf(m));
+    }
     speech.clear();
     reveal = null;
     showing = null;
@@ -300,7 +346,7 @@ class SunkController extends ChangeNotifier {
         _speak(p, _pick(['I\'m out!', 'Up I go.', 'Enough for me.']));
       }
       final before = game.events.length;
-      sunkPlay(game, choice);
+      _choose(choice);
       _play(before);
     });
   }
@@ -439,12 +485,7 @@ class SunkController extends ChangeNotifier {
     final l = link;
     if (l == null) {
       final before = game.events.length;
-      sunkPlay(game, switch (m['kind']) {
-        'draw' => const SunkChoice.draw(),
-        'surface' => const SunkChoice.surface(),
-        'aim' => SunkChoice.aim(m['target']! as int),
-        _ => SunkChoice.chart(take: m['take'] == true),
-      });
+      _choose(_choiceOf(m));
       _play(before);
       return;
     }

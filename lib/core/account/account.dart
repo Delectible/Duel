@@ -106,8 +106,9 @@ class Account extends ChangeNotifier {
     _markSaved();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
-    // The app closed at a cash table: those chips come back now.
-    if (_cashChips case final chips?) cashOut(chips);
+    // The app closed at a cash table: those chips come back now (unless
+    // the table's reopened: a bot game picked up again).
+    if (_cashChips case final chips? when _botGame?['game'] != 'cash') cashOut(chips);
   }
 
   static const startingBalance = 100;
@@ -799,6 +800,9 @@ class Account extends ChangeNotifier {
   /// At a local cash table now.
   bool get atCashTable => _cashChips != null;
 
+  /// Your chips at the local cash table (null: not at one).
+  int? get cashTableChips => _cashChips;
+
   /// Sits down or tops up with [pips] from your balance.
   void cashIn(int pips) {
     if (pips <= 0) return;
@@ -828,6 +832,7 @@ class Account extends ChangeNotifier {
       if (net > 0) stats('cash').won++;
       _cashChips = null;
       _cashIn = 0;
+      if (_botGame?['game'] == 'cash') _botGame = null;
     });
     return net;
   }
