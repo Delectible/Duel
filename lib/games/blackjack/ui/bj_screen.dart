@@ -167,7 +167,8 @@ class _BjScreenState extends State<BjScreen> {
   void _keepSeat() {
     if (_c.phase != BjPhase.betting || _kept == '') return;
     final crowd = BjSitter.crowdToJson([
-      for (final (i, s) in _c.seats.indexed) i == _c.youSeat || s.open || s.bot == null ? null : BjSitter(s.persona),
+      for (final (i, s) in _c.seats.indexed)
+        i == _c.youSeat || s.open || s.bot == null ? null : BjSitter(s.persona),
     ]);
     final key = '$crowd';
     if (key == _kept) return;

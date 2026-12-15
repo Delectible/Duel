@@ -99,6 +99,7 @@ class _EightsScreenState extends State<EightsScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
   /// A bot game: saved after every move (and maybe picked up again).
   late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
 

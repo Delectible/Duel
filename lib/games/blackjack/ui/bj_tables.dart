@@ -21,8 +21,7 @@ class BjSitter {
   ];
 
   static List<BjSitter?> crowdFromJson(Object? j) => [
-    for (final s in (j as List?) ?? const [])
-      s == null ? null : BjSitter(personaFromJson(s)),
+    for (final s in (j as List?) ?? const []) s == null ? null : BjSitter(personaFromJson(s)),
   ];
 }
 

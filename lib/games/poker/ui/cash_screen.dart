@@ -174,7 +174,11 @@ class _CashScreenState extends State<CashScreen> {
     if (_onlineTable) {
       _account.seatedAt = 'cash:${stake.name}';
     } else {
-      _account.saveBotGame({'game': 'cash', 'stake': stake.name, 'at': DateTime.now().millisecondsSinceEpoch});
+      _account.saveBotGame({
+        'game': 'cash',
+        'stake': stake.name,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      });
     }
   }
 

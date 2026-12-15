@@ -87,6 +87,7 @@ class _RowScreenState extends State<RowScreen> {
         opponents: 1,
         difficulty: widget.difficulty,
       );
+
   /// A bot game: saved after every move (and maybe picked up again).
   late final BotGameSlot? _slot = widget.party == null ? BotGameSlot.of(context) : null;
 

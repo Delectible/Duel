@@ -53,7 +53,9 @@ class LiarsController extends ChangeNotifier implements Resumable {
       l.party.addListener(_heard);
       _catchUp();
     } else {
-      personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+      personas = saved == null
+          ? [you, ...Persona.bots(bots, _rng)]
+          : personasFromJson(saved['personas'], you);
       rulesNow = rules;
       _start(saved);
     }

@@ -69,7 +69,9 @@ class BsController extends ChangeNotifier implements Resumable {
       l.party.addListener(_heard);
       _startOnline();
     } else {
-      personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+      personas = saved == null
+          ? [you, ...Persona.bots(bots, _rng)]
+          : personasFromJson(saved['personas'], you);
       _start(saved);
     }
   }

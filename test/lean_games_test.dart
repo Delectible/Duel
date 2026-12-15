@@ -5,6 +5,7 @@ import 'package:duel/games/bank/ui/bank_controller.dart';
 import 'package:duel/games/farkle/ui/farkle_controller.dart';
 import 'package:duel/games/goofspiel/ui/gops_controller.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Leaving a game mid-way leaves nothing running: every timer a game's
@@ -28,7 +29,7 @@ void main() {
 
   testWidgets('Farkle, Bank! and Goofspiel disposed at any moment leave no timers', (tester) async {
     for (final ms in [200, 900, 2300, 4700]) {
-      final controllers = [
+      final controllers = <ChangeNotifier>[
         FarkleController(bots: 2, difficulty: Difficulty.normal, rng: Random(ms)),
         BankController(bots: 3, difficulty: Difficulty.normal, rounds: 10, rng: Random(ms)),
         GopsController(bots: 2, difficulty: Difficulty.normal, rng: Random(ms)),

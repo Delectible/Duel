@@ -62,7 +62,11 @@ class BlitzController extends ChangeNotifier implements Resumable {
   @override
   Map<String, Object?>? snapshot() => link != null || game.isOver
       ? null
-      : {'seed': _seed, 'personas': personasToJson(personas), 'moves': [..._moves]};
+      : {
+          'seed': _seed,
+          'personas': personasToJson(personas),
+          'moves': [..._moves],
+        };
 
   /// Plays [move] on the engine (and keeps it, in a bot game).
   void _apply(BlitzMove move) {

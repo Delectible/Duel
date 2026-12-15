@@ -77,7 +77,12 @@ Widget? savedBotGame(Account account) {
   final data = (save['data'] as Map?)?.cast<String, Object?>();
   final bots = save['bots'], stake = save['stake'], opponents = save['opponents'];
   final difficulty = Difficulty.values.asNameMap()[save['difficulty']];
-  if (game == null || data == null || bots is! int || stake is! int || opponents is! int || difficulty == null) {
+  if (game == null ||
+      data == null ||
+      bots is! int ||
+      stake is! int ||
+      opponents is! int ||
+      difficulty == null) {
     return _drop(account);
   }
   final setup = PlaySetup()

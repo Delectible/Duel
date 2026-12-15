@@ -26,7 +26,11 @@ abstract interface class Resumable implements Listenable {
 int newSeed(Random rng) => rng.nextInt(0x7fffffff);
 
 /// A player at the table, as a save keeps them.
-Map<String, Object?> personaToJson(Persona p) => {'name': p.name, 'look': p.look.name, 'face': p.avatar.toJson()};
+Map<String, Object?> personaToJson(Persona p) => {
+  'name': p.name,
+  'look': p.look.name,
+  'face': p.avatar.toJson(),
+};
 
 Persona personaFromJson(Object? j) {
   final e = (j! as Map).cast<String, Object?>();
@@ -38,7 +42,9 @@ Persona personaFromJson(Object? j) {
 }
 
 /// The players at the table, as a save keeps them.
-List<Map<String, Object?>> personasToJson(List<Persona> personas) => [for (final p in personas) personaToJson(p)];
+List<Map<String, Object?>> personasToJson(List<Persona> personas) => [
+  for (final p in personas) personaToJson(p),
+];
 
 /// [personasToJson] read back; seat 0 is always [you] (this device's face).
 List<Persona> personasFromJson(Object? j, Persona you) => [

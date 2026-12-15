@@ -63,7 +63,11 @@ class EightsController extends ChangeNotifier implements Resumable {
   @override
   Map<String, Object?>? snapshot() => link != null || game.isOver
       ? null
-      : {'seed': _seed, 'personas': personasToJson(personas), 'moves': [..._moves]};
+      : {
+          'seed': _seed,
+          'personas': personasToJson(personas),
+          'moves': [..._moves],
+        };
 
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;

@@ -76,7 +76,12 @@ class SpadesController extends ChangeNotifier implements Resumable {
   @override
   Map<String, Object?>? snapshot() => link != null || game.isOver
       ? null
-      : {'seed': _seed, 'dealer': _dealer, 'personas': personasToJson(personas), 'moves': [..._moves]};
+      : {
+          'seed': _seed,
+          'dealer': _dealer,
+          'personas': personasToJson(personas),
+          'moves': [..._moves],
+        };
 
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
@@ -221,7 +226,11 @@ class SpadesController extends ChangeNotifier implements Resumable {
       _apply(m);
       _moves.add(m);
     }
-    _newHand();
+    if (_moves.isEmpty) return _newHand();
+    // On from where it was (the table settles a moment first).
+    round++;
+    stage = SpadesStage.dealing;
+    _after(300, _step);
   }
 
   void _newHand() {

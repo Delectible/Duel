@@ -59,7 +59,9 @@ class SunkController extends ChangeNotifier implements Resumable {
       _caughtUp = [...game.events];
       game.events.clear();
     } else {
-      personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+      personas = saved == null
+          ? [you, ...Persona.bots(bots, _rng)]
+          : personasFromJson(saved['personas'], you);
       _start(saved);
     }
     _after(700, _step);
@@ -199,12 +201,8 @@ class SunkController extends ChangeNotifier implements Resumable {
     final styles = (saved?['styles'] as List?) ?? const [];
     // The sea's own shuffles, so a game played back deals the same cards.
     final sea = Random(_seed);
-    game = SunkGame(
-      players: personas.length,
-      sea: sunkDeck()..shuffle(sea),
-      target: target,
-      first: _first,
-    )..reshuffle = (c) => c.shuffle(sea);
+    game = SunkGame(players: personas.length, sea: sunkDeck()..shuffle(sea), target: target, first: _first)
+      ..reshuffle = (c) => c.shuffle(sea);
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0

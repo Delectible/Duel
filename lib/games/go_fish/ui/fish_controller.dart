@@ -58,7 +58,11 @@ class FishController extends ChangeNotifier implements Resumable {
   @override
   Map<String, Object?>? snapshot() => link != null || game.isOver
       ? null
-      : {'seed': _seed, 'personas': personasToJson(personas), 'moves': [..._moves]};
+      : {
+          'seed': _seed,
+          'personas': personasToJson(personas),
+          'moves': [..._moves],
+        };
 
   final Difficulty difficulty;
   final double pace;
@@ -169,7 +173,8 @@ class FishController extends ChangeNotifier implements Resumable {
     _seed = saved?['seed'] as int? ?? newSeed(_rng);
     game = GoFish(players: personas.length, rng: Random(_seed));
     _bots = [
-      for (var p = 0; p < personas.length; p++) p == 0 ? null : FishBot(me: p, difficulty: difficulty, rng: _rng),
+      for (var p = 0; p < personas.length; p++)
+        p == 0 ? null : FishBot(me: p, difficulty: difficulty, rng: _rng),
     ];
     _moves.clear();
     if (saved != null) {

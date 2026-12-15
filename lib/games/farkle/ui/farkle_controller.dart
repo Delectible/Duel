@@ -362,7 +362,10 @@ class FarkleController extends ChangeNotifier implements Resumable {
   void _keep() {
     shelf.add([for (final i in picked.toList()..sort()) game.rolled[i]]);
     _tally.keeping(game, {...picked});
-    _moves.add({'k': 'keep', 'i': [...picked]});
+    _moves.add({
+      'k': 'keep',
+      'i': [...picked],
+    });
     game.keep(picked);
     picked.clear();
     Sound.play(Sfx.chips, gain: 0.6);
