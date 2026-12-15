@@ -1,11 +1,14 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.dingo.duel",
       "sha256_cert_fingerprints": [
-        "EA:C1:16:06:B7:38:72:F6:E5:B3:48:D3:64:22:EC:BD:49:1F:36:8E:25:07:55:25:E5:27:AF:40:11:7A:12:0F"
+        "EA:C1:16:06:B7:38:72:F6:E5:B3:48:D3:64:22:EC:BD:49:1F:36:8E:25:07:55:25:E5:27:AF:40:11:7A:12:0F",
+        "53:15:D0:A6:29:6F:63:18:B5:A7:10:F1:88:78:1B:FE:09:EF:0B:B7:B6:6F:35:64:98:EA:D2:59:2C:25:9D:EC"
       ]
     }
   }

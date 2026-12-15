@@ -99,8 +99,7 @@ join a friend in one tap, no install, no sign-up.
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Point the custom
    domain `duel.darkroomcamera.app` at the Pages project `duel`.
 4. [x] Play Console > App integrity: the app signing SHA-256 is in
-   `web/.well-known/assetlinks.json` (add the upload key's too if
-   sideloaded builds should open links). Until then links open the
-   browser.
+   `web/.well-known/assetlinks.json`, with the upload key's (so builds
+   installed from GitHub open links too).
 5. Play Data safety and docs/PRIVACY.md: the profile on the server and
    the browser version (PRIVACY.md has the browser line).
