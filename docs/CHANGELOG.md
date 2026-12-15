@@ -911,6 +911,29 @@ Bots first; online with a party comes later (each needs the referee).
   Normal vs Hard heads-up 0.98x -> 0.90x; at 6 players Sunk stays mostly
   luck (about 1.0x).
 
+- [~] **62.3 Online never freezes or drops you**: claims retried, a
+  watchdog refetches a quiet game, "Reconnecting…" instead of errors,
+  moves resent, a locked phone gets a bot until it's back, Blackjack sits
+  you out instead of standing you up, reopening the app takes you back to
+  your table, one seat at a time, a party game starting while you're
+  elsewhere asks first, versions checked at start, away members left out
+  and the crown handed on, "Now playing" for joiners, ended codes say so.
+
+- [~] **62.4 Keep your player; move to a new phone**: a reinstall signs
+  you back in as the same player (restore key); Settings > Move to a new
+  phone gives a code that brings pips, purchases, notebook and stats.
+
+- [~] **62.5 Friends, invites, notifications**: friend codes, one tap on
+  people you've played, mutual; invite a friend: a push they tap to join;
+  pushes when your party starts a game or it's your turn while away.
+
+- [~] **62.6 Moderator dashboard** (debug menu, password once): usage vs
+  the free tier, server health, who's online, devices, parties and
+  tables, actions (logged).
+
+- [~] **62.7 Welcome screen**: the first open asks for a name, offers to
+  move from another phone, and says pips are play money.
+
 ### 61. Balance, fair odds, game recaps, background pause (requested 2026-12-14)
 
 - [x] **61.1 Quiet in the background**: swiped away, nothing plays: no

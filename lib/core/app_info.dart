@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.6.0';
+  static const version = '1.7.0';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,14 +24,23 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Every game now ends with a board: how everyone played, tips to improve your game, and a '
-      'leaderboard of everyone you\'ve played. Achievements in every game pay pips, and a daily '
-      'streak bonus grows each day you play. Bots rebalanced in every game; wins pay more. '
-      'Blackjack is friendlier. The app goes fully quiet in the background, and online turns '
-      'show a clear countdown.';
+      'Add friends with one tap or a friend code, and invite them: they get a notification and '
+      'join your game in one tap. Moving to a new phone keeps your pips and progress (a code in '
+      'Settings), and reinstalling keeps you too. Online play is much steadier: it reconnects by '
+      'itself, never freezes on a missed turn, and a locked phone gets a bot until you\'re back. '
+      'Fairer starts in Farkle, smarter Sunk bots, and a welcome screen for new players.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
+    (
+      '1.7',
+      [
+        'Friends, invites and notifications',
+        'Move to a new phone with a code',
+        'Steadier online play',
+        'Welcome screen',
+      ],
+    ),
     (
       '1.6',
       [
