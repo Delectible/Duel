@@ -154,8 +154,9 @@ class _PartyScreenState extends State<PartyScreen> {
           key: const Key('party friends'),
           color: Toon.card,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          onPressed: () =>
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen())),
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen(fromParty: true))),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

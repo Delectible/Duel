@@ -333,7 +333,10 @@ weights cut from the variable font.
   turn while away (once per turn, never bots). Invites and new friends
   also land in `inbox/{uid}` (latest only, a day; `note` id in both),
   which an open app shows as a banner (`Social._watchInbox`), push or
-  not. `players/{uid}.party` (set on create / join, checked by hello)
+  not. Invites also wait in `invites/{uid}` (5 min standing, kept an hour:
+  a second invite into the same party is `Push.inboxOnly`, no second
+  notification); `/v1/friends` answers `invites`, shown in Friends
+  (`PendingInvite`, Join); `openInvite` refuses one older than 5 min. `players/{uid}.party` (set on create / join, checked by hello)
   lets a player's other devices `adopt` their party; devices keep their
   own `doing` (`standAside` skips when another device plays the match). App: `identity.dart`
   (`IdentityBackend`: restore on a changed uid, `PrefsIdentityStore`;

@@ -21,7 +21,10 @@ import 'invites.dart';
 /// notification that brings them straight into your party), your friend
 /// code to share, and adding someone by theirs.
 class FriendsScreen extends StatefulWidget {
-  const FriendsScreen({super.key, this.refreshEvery = const Duration(seconds: 30)});
+  const FriendsScreen({super.key, this.refreshEvery = const Duration(seconds: 30), this.fromParty = false});
+
+  /// Opened from the party screen: an invite goes back there.
+  final bool fromParty;
 
   /// How often the list is fetched again while it's showing.
   final Duration refreshEvery;
@@ -226,7 +229,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       for (final f in friends)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: _FriendTile(friend: f, social: social, say: _say),
+          child: _FriendTile(friend: f, social: social, say: _say, fromParty: widget.fromParty),
         ),
       const SizedBox(height: 16),
     ];
@@ -324,7 +327,9 @@ String friendStatus(Friend f, {DateTime? now}) {
 }
 
 class _FriendTile extends StatelessWidget {
-  const _FriendTile({required this.friend, required this.social, required this.say});
+  const _FriendTile({required this.friend, required this.social, required this.say, this.fromParty = false});
+
+  final bool fromParty;
 
   final Friend friend;
   final Social social;
@@ -402,6 +407,7 @@ class _FriendTile extends StatelessWidget {
     );
     if (!context.mounted) return;
     // Over to your party, to wait for them.
+    if (fromParty) return Navigator.of(context).pop();
     unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
   }
 
