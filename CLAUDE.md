@@ -502,6 +502,18 @@ weights cut from the variable font.
   `core/theme/split_page.dart` (`SplitPage`: two columns on its side) for
   menus; `core/theme/rotation_fade.dart` fades the layout in on a turn.
   `test/sweep_test.dart` renders every screen light / dark, both ways.
+- **Desktop windows** (the browser): `core/theme/desktop.dart`. `Zoom.app`
+  (main.dart's builder) draws the whole app larger past ~1440 x 900;
+  `Zoom.game` wraps every game screen's body (Scaffold body, so end cards
+  and overlays scale with the table) for ~1200 x 700 at most. Both keep the
+  same widgets at any zoom (resizing never rebuilds the navigator) and do
+  nothing on phones. Pages cap their width with `gutter(width, max)` as
+  the scroll view's side padding (wheel works anywhere): `SplitPage.maxOne`
+  720 upright, `maxTwo` 1160 side by side; `MaxWidth` for non-scrolling
+  ones. Never cap below 915 for a layout phones use on their side. A new
+  game screen: `body: Zoom.game(child: SafeArea(...))`. Check with
+  `test/desktop_test.dart` (`desktops` in `test/screens.dart`, eight
+  windows; `DESKTOPS=hd,qhd` for a few, `SHOTS=dir` for pictures).
 - `lib/features/profile/`, `lib/features/settings/`, `lib/features/store/`:
   the buttons atop home (Profile, Store, Settings).
 - **Store** (`core/store/`: `shop.dart` `Shop` prices per face part /

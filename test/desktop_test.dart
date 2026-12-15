@@ -2,6 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/account/stake.dart';
+import 'package:duel/core/avatars/faces.dart';
+import 'package:duel/core/help/home_guide.dart';
+import 'package:duel/core/table/table_bits.dart';
+import 'package:duel/features/moderator/mod_controller.dart';
+import 'package:duel/features/moderator/moderator.dart';
+import 'package:duel/games/poker/ui/cash_screen.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/desktop.dart';
 import 'package:duel/core/theme/toon.dart';
@@ -36,7 +43,9 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'moderator_test.dart' show FakeModApi;
 import 'online/social_fakes.dart';
+import 'recap/recap_test.dart' show game;
 import 'screens.dart';
 
 /// The browser build in desktop windows: every screen and game at every
@@ -100,6 +109,82 @@ void main() {
         });
       }
 
+      testWidgets('tabletop tools, $look, $desk', (tester) async {
+        useDesktop(tester, size);
+        await tester.pumpWidget(_wrap(const TabletopScreen(), Account()));
+        await _frames(tester, 10);
+        for (final tool in ['first', 'teams', 'dice', 'coin', 'wheel', 'dealer', 'chips']) {
+          await tester.ensureVisible(find.byKey(Key('tool $tool')));
+          await _frames(tester, 10);
+          await tester.tap(find.byKey(Key('tool $tool')));
+          await _frames(tester, 20);
+          await shot(tester, 'desktop_tool_${tool}_${look}_$desk');
+          expect(tester.takeException(), isNull, reason: tool);
+          await tester.pageBack();
+          await _frames(tester, 20);
+        }
+      });
+
+      testWidgets('moderator, $look, $desk', (tester) async {
+        useDesktop(tester, size);
+        await tester.pumpWidget(
+          _wrap(ModDashboard(api: FakeModApi(), every: const Duration(hours: 1)), Account()),
+        );
+        await _frames(tester, 8);
+        for (final t in ModTab.values) {
+          await tester.ensureVisible(find.byKey(Key('mod tab ${t.name}')));
+          await tester.tap(find.byKey(Key('mod tab ${t.name}')));
+          await _frames(tester, 8);
+          await shot(tester, 'desktop_mod_${t.name}_${look}_$desk');
+          expect(tester.takeException(), isNull, reason: t.name);
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('end card, $look, $desk', (tester) async {
+        useDesktop(tester, size);
+        final a = Account();
+        await tester.pumpWidget(
+          _wrap(
+            Scaffold(
+              body: Zoom.game(
+                child: GameOverCard(
+                  face: const Persona.you(),
+                  title: 'You win!',
+                  subtitle: 'Crazy Eights · first to empty your hand',
+                  ticket: StakeTicket(
+                    account: a,
+                    gameId: 'crazy8',
+                    stake: 10,
+                    opponents: 1,
+                    difficulty: Difficulty.normal,
+                  ),
+                  won: true,
+                  onAgain: () {},
+                  onLeave: () {},
+                  recap: game(myPlace: 1),
+                ),
+              ),
+            ),
+            a,
+          ),
+        );
+        await _frames(tester, 20);
+        await shot(tester, 'desktop_endcard_${look}_$desk');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('cash table, $look, $desk', (tester) async {
+        useDesktop(tester, size);
+        final a = Account()..cashIn(50);
+        await tester.pumpWidget(
+          _wrap(CashScreen(table: LocalCashTables.at(0)[0], buyIn: 50, pace: 0.2, seed: 1), a),
+        );
+        await _frames(tester, 60);
+        await shot(tester, 'desktop_cash_${look}_$desk');
+        expect(tester.takeException(), isNull);
+      });
+
       for (final (name, screen) in [
         ('poker', const PokerScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
         ('eights', const EightsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
@@ -120,6 +205,14 @@ void main() {
           await tester.pumpWidget(_wrap(screen, Account()));
           await _frames(tester, 80);
           await shot(tester, 'desktop_${name}_${look}_$desk');
+          if (name == 'poker' && find.byKey(const Key('hand chart')).evaluate().isNotEmpty) {
+            await tester.tap(find.byKey(const Key('hand chart')));
+            await _frames(tester, 20);
+            await shot(tester, 'desktop_hand_chart_${look}_$desk');
+            expect(tester.takeException(), isNull);
+            Navigator.of(tester.element(find.byType(PokerScreen))).pop();
+            await _frames(tester, 20);
+          }
           if (find.byKey(const Key('intro ok')).evaluate().isNotEmpty) {
             await tester.tap(find.byKey(const Key('intro ok')));
             await _frames(tester, 10);
@@ -146,6 +239,14 @@ void main() {
           await openFromHome(tester, game.id, game.name);
           await shot(tester, 'desktop_preview_${game.id}_${look}_$desk');
           expect(tester.takeException(), isNull, reason: game.name);
+          if (game.id == 'spades') {
+            await tester.tap(find.byKey(const Key('play at home')));
+            await tester.pumpAndSettle();
+            await shot(tester, 'desktop_athome_${look}_$desk');
+            expect(tester.takeException(), isNull);
+            Navigator.of(tester.element(find.byType(HomeGuideScreen))).pop();
+            await tester.pumpAndSettle();
+          }
           await tester.ensureVisible(find.byKey(const Key('nevermind')));
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(const Key('nevermind')));
@@ -156,6 +257,20 @@ void main() {
             await tester.pumpAndSettle();
           }
         }
+      });
+
+      testWidgets('welcome, $look, $desk', (tester) async {
+        useDesktop(tester, size);
+        await tester.pumpWidget(
+          DuelApp(
+            account: Account()..theme = dark ? ThemeChoice.dark : ThemeChoice.light,
+            setup: PlaySetup(),
+            welcome: true,
+          ),
+        );
+        await _frames(tester, 20);
+        await shot(tester, 'desktop_welcome_${look}_$desk');
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('friends and party, $look, $desk', (tester) async {
