@@ -913,6 +913,9 @@ Bots first; online with a party comes later (each needs the referee).
   check also asks Android whether it's a test harness or an automated
   tapper (`isRunningInUserTestHarness`, `isUserAMonkey`).
 
+- [~] **64.3 A new player's first day**: the daily streak says "Welcome to
+  Duel!" instead of "Welcome back!".
+
 - [~] **64.4 Remove unnamed players** (moderator, Players tab): forgets
   everyone still called "Player" (player, friend code, wallet, profile),
   keeping anyone seen in the last 30 minutes, in a game or with friends
@@ -931,23 +934,6 @@ Bots first; online with a party comes later (each needs the referee).
   (and the sweep clears old ones); Firestore auto-deletes scoreboards,
   decks and the moderators' log (after 90 days) too.
 
-- [~] **64.8 Moderator desk: overview first**: the desk opens on Overview:
-  one coloured line ("All good", or what needs a look: stuck games or
-  tables, new games paused, over or near the free tier, server errors),
-  big numbers (online now, in a game, parties open, live games, played
-  today, players), the free tier in a line each, the last sweep and what
-  it did, and who's online; versions and platforms folded under More.
-  Parties get their own tab: a card each with the host crowned, the live
-  game (End game), every member (here / away, what they're doing) with
-  Kick, and End party; Clear idle at the top. Tables keeps the cash and
-  blackjack tables (check-ins, dealers and scoreboards under More); the
-  server's details sit folded at the bottom of Usage. Live and Server
-  tabs gone (their calls still answer older apps). Cheap on reads: counts
-  by aggregation, lists shared and cached 30 s.
-
-- [~] **64.3 A new player's first day**: the daily streak says "Welcome to
-  Duel!" instead of "Welcome back!".
-
 - [~] **64.7 Leaner app: no leaks**: nothing keeps running or asking the
   server after its screen is gone. The cash and Blackjack lobbies and the
   friends list refresh only while you're looking at them (not from under
@@ -963,6 +949,20 @@ Bots first; online with a party comes later (each needs the referee).
   down; the scorer's timer stops ticking when paused; in-app banners and
   the party call are disposed; a burst of account changes (a volume
   slider) is saved once, a moment later (at once in the background).
+
+- [~] **64.8 Moderator desk: overview first**: the desk opens on Overview:
+  one coloured line ("All good", or what needs a look: stuck games or
+  tables, new games paused, over or near the free tier, server errors),
+  big numbers (online now, in a game, parties open, live games, played
+  today, players), the free tier in a line each, the last sweep and what
+  it did, and who's online; versions and platforms folded under More.
+  Parties get their own tab: a card each with the host crowned, the live
+  game (End game), every member (here / away, what they're doing) with
+  Kick, and End party; Clear idle at the top. Tables keeps the cash and
+  blackjack tables (check-ins, dealers and scoreboards under More); the
+  server's details sit folded at the bottom of Usage. Live and Server
+  tabs gone (their calls still answer older apps). Cheap on reads: counts
+  by aggregation, lists shared and cached 30 s.
 
 ### 63. Browser version, linked devices (requested 2026-12-15)
 

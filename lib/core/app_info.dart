@@ -24,8 +24,9 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Duel in the browser runs smoother (a faster engine where your browser supports it), and new '
-      "players get a proper welcome on their first day.";
+      'Duel in the browser runs smoother, new players get a proper welcome on their first day, the app '
+      "is leaner (less battery and data in the background), and a paused game's countdown now brings "
+      'in a bot on time.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
