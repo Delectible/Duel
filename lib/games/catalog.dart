@@ -24,6 +24,7 @@ import '../core/theme/toon.dart';
 import '../core/help/home_guide.dart';
 import 'crazy_eights/at_home.dart';
 import 'crazy_eights/ui/eights_screen.dart';
+import 'package:duel_engine/blackjack/showdown.dart';
 import 'package:duel_engine/blitz/blitz.dart';
 
 import 'blitz/at_home.dart';
@@ -41,6 +42,7 @@ import 'goofspiel/at_home.dart';
 import 'goofspiel/ui/gops_screen.dart';
 import 'blackjack/at_home.dart';
 import 'blackjack/ui/bj_lobby.dart';
+import 'blackjack/ui/bj_screen.dart';
 import 'bank/at_home.dart';
 import 'bank/ui/bank_screen.dart';
 import 'bank/ui/bank_companion.dart';
@@ -168,12 +170,14 @@ class GameInfo {
   (String, String)? blocked(PlaySetup setup) {
     final players = setup.players;
     if (!available) return ('Soon', '$name is coming soon.');
-    if (players < minPlayers) {
+    // With friends it's 2 or more (Blackjack's Showdown too).
+    final least = setup.mode == PlayMode.friends ? max(2, minPlayers) : minPlayers;
+    if (players < least) {
       return (
-        'Needs $minPlayers+',
+        'Needs $least+',
         setup.mode == PlayMode.friends
-            ? 'Needs $minPlayers+ players: invite a friend, or switch to Bots.'
-            : 'Needs $minPlayers+ players: add a bot.',
+            ? 'Needs $least+ players: invite a friend, or switch to Bots.'
+            : 'Needs $least+ players: add a bot.',
       );
     }
     if (players > maxPlayers) {
@@ -296,12 +300,27 @@ final games = <GameInfo>[
       'Hit for another card or stand. Double: twice the bet, one more card. Split two of a kind into two hands.',
       'The dealer draws to 17, then stops. Beat them to double your bet; an Ace and a 10 first up is Blackjack, '
           'paying 3 to 2. Set the house rules (soft 17, payout, decks, insurance, surrender) in the lobby.',
+      'With your party it\'s a Showdown: everyone stakes in and starts with 1,000 chips at one table. Play the '
+          'rounds against the dealer (no insurance); most chips at the end takes the pot.',
     ],
     minutes: (players) => 8 + players,
     atHome: blackjackAtHome,
     staked: false,
     direct: true,
     open: (_, _, _) => const BjLobby(),
+    // With the party: Showdown (the preview's stake and rounds).
+    choice: const GameChoice(
+      label: 'Rounds',
+      values: showdownRoundChoices,
+      names: ['Quick', 'Normal', 'Long'],
+      initial: 1,
+      online: 'rounds',
+    ),
+    openOnline: (party) => OnlineGameFrame(
+      party: party,
+      gameId: 'blackjack',
+      builder: (link, ticket) => BjScreen.party(link: link, stake: ticket),
+    ),
   ),
   GameInfo(
     id: 'spades',

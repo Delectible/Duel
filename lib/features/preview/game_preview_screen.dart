@@ -200,7 +200,8 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (game.choice != null) ...[
+          // A direct game's choice is for its party game (Blackjack's Showdown).
+          if (game.choice != null && (online || !game.direct)) ...[
             _ChoicePicker(
               choice: game.choice!,
               value: _choice!,
@@ -208,7 +209,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
             ),
             const SizedBox(height: 8),
           ],
-          if (blocked == null && game.staked) ...[
+          if (blocked == null && (game.staked || online)) ...[
             _StakePicker(
               stake: _stake,
               account: account,

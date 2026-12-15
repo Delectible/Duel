@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:duel_engine/blackjack/bj_bot.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/blackjack/second_chance.dart';
+import 'package:duel_engine/blackjack/showdown.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/foundation.dart';
@@ -12,14 +13,17 @@ import 'package:flutter/foundation.dart';
 import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/bj_service.dart';
+import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/theme/toon.dart' show chips;
 import '../bj_notes.dart';
 import 'bj_tables.dart';
 import 'bj_talk.dart';
 
 part 'bj_online.dart';
+part 'bj_showdown.dart';
 
 enum BjPhase { betting, dealing, insurance, playing, dealer, paid }
 
@@ -122,6 +126,13 @@ class BjController extends ChangeNotifier {
 
   /// Bets come off your balance here; online the referee moves the pips.
   bool get _local => true;
+
+  /// Bets are pips (Showdown: the game's own chips, kept out of your
+  /// Blackjack record).
+  bool get _pips => true;
+
+  /// An amount as the table counts it (your currency; Showdown: chips).
+  String money(int n) => account.money(n);
 
   /// The shoe as shown.
   int get shoeLeft => shoe.left;
@@ -545,7 +556,7 @@ class BjController extends ChangeNotifier {
     _paid(staked, net);
     lastNet = net;
     lastBlackjack = r.hands[youSeat].any((h) => h.result == BjResult.blackjack);
-    if (r.hands[youSeat].isNotEmpty) {
+    if (r.hands[youSeat].isNotEmpty && _pips) {
       account.bjRound(blackjack: lastBlackjack, net: net);
       if (net < 0) {
         _lostRun++;
@@ -690,14 +701,14 @@ class BjController extends ChangeNotifier {
       case BjPhase.betting:
         final n = news;
         final base = bet < table.min
-            ? 'Place a bet: ${account.money(table.min)} to ${account.money(table.max)}.'
-            : 'Betting ${account.money(bet)}. Tap Deal, or change it with the chips.';
+            ? 'Place a bet: ${money(table.min)} to ${money(table.max)}.'
+            : 'Betting ${money(bet)}. Tap Deal, or change it with the chips.';
         return n == null ? base : '$n $base';
       case BjPhase.dealing:
         return 'Dealing…';
       case BjPhase.insurance:
         return canInsure
-            ? 'The dealer shows an Ace. Insurance costs ${account.money(insuranceCost)} and pays 2 to 1 if the '
+            ? 'The dealer shows an Ace. Insurance costs ${money(insuranceCost)} and pays 2 to 1 if the '
                   'dealer has blackjack.'
             : 'Insurance?';
       case BjPhase.playing:
@@ -721,9 +732,9 @@ class BjController extends ChangeNotifier {
       case BjPhase.paid:
         final net = lastNet ?? 0;
         if (r!.hands[youSeat].isEmpty) return 'Round over.';
-        if (lastBlackjack && net > 0) return 'Blackjack! You win ${account.money(net)}.';
-        if (net > 0) return 'You win ${account.money(net)}!';
-        if (net < 0) return 'You lose ${account.money(-net)}.';
+        if (lastBlackjack && net > 0) return 'Blackjack! You win ${money(net)}.';
+        if (net > 0) return 'You win ${money(net)}!';
+        if (net < 0) return 'You lose ${money(-net)}.';
         return 'Push: your bet comes back.';
     }
   }
