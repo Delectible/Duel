@@ -58,7 +58,9 @@ together, GamePigeon-easy. Let it guide design and development choices.
   feat rewards and the daily streak ladder (`streakRewards`) are first
   guesses; Play's Data safety form still needs the online pips balance
   (App activity > Other actions) and User IDs as required; the release
-  checklist artifact is https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1.
+  checklist artifact is https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1
+  (db collection `items`; Luca's standing OK: tick, add and update items
+  whenever work lands or new to-dos come up, no need to ask).
 - **Release roadmap:** `docs/RELEASE.md` is the checklist to the public
   Play / App Store release, including the one-time Play Console setup;
   tick items as they land.
