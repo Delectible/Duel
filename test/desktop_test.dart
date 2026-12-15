@@ -1,0 +1,225 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:duel/core/account/account.dart';
+import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/core/theme/desktop.dart';
+import 'package:duel/core/theme/toon.dart';
+import 'package:duel/features/friends/friends_screen.dart';
+import 'package:duel/features/home/home_screen.dart';
+import 'package:duel/features/party/party_screen.dart';
+import 'package:duel/features/profile/profile_screen.dart';
+import 'package:duel/features/settings/settings_screen.dart';
+import 'package:duel/features/store/store_screen.dart';
+import 'package:duel/features/tabletop/scorer/scorer_screen.dart';
+import 'package:duel/features/tabletop/tabletop_screen.dart';
+import 'package:duel/games/bank/ui/bank_screen.dart';
+import 'package:duel/games/blackjack/ui/bj_lobby.dart';
+import 'package:duel/games/blackjack/ui/bj_screen.dart';
+import 'package:duel/games/blitz/ui/blitz_screen.dart';
+import 'package:duel/games/bs/ui/bs_screen.dart';
+import 'package:duel/games/catalog.dart';
+import 'package:duel/games/crazy_eights/ui/eights_screen.dart';
+import 'package:duel/games/farkle/ui/farkle_screen.dart';
+import 'package:duel/games/four_in_a_row/ui/row_screen.dart';
+import 'package:duel/games/go_fish/ui/fish_screen.dart';
+import 'package:duel/games/goofspiel/ui/gops_screen.dart';
+import 'package:duel/games/liars/ui/liars_screen.dart';
+import 'package:duel/games/poker/lounge/cash_lobby.dart';
+import 'package:duel/games/poker/lounge/lounge_screen.dart';
+import 'package:duel/games/poker/ui/poker_screen.dart';
+import 'package:duel/games/spades/ui/spades_screen.dart';
+import 'package:duel/games/sunk/ui/sunk_screen.dart';
+import 'package:duel/main.dart';
+import 'package:duel_engine/blackjack/bj_tables.dart';
+import 'package:duel_engine/difficulty.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'online/social_fakes.dart';
+import 'screens.dart';
+
+/// The browser build in desktop windows: every screen and game at every
+/// size in [desktops], light and dark, with no layout errors; SHOTS=dir
+/// saves a picture of each (`desktop_<screen>_<look>_<size>.png`).
+/// DESKTOPS=hd,qhd runs only those sizes.
+Widget _wrap(Widget home, Account a) => AccountScope(
+  account: a,
+  child: PlaySetupScope(
+    setup: PlaySetup(),
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: Toon.theme(),
+      // As in DuelApp.
+      builder: (context, child) => Zoom.app(child: child!),
+      home: home,
+    ),
+  ),
+);
+
+Map<String, Size> get _sizes {
+  final only = Platform.environment['DESKTOPS']?.split(',');
+  return {
+    for (final e in desktops.entries)
+      if (only == null || only.contains(e.key)) e.key: e.value,
+  };
+}
+
+Future<void> _frames(WidgetTester tester, int n) async {
+  for (var i = 0; i < n; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+void main() {
+  for (final dark in [false, true]) {
+    final look = dark ? 'dark' : 'light';
+    setUp(() => Toon.dark = dark);
+    tearDown(() => Toon.dark = false);
+
+    for (final MapEntry(key: desk, value: size) in _sizes.entries) {
+      for (final (name, screen) in [
+        ('home', const HomeScreen()),
+        ('profile', const ProfileScreen()),
+        ('settings', const SettingsScreen()),
+        ('store', const StoreScreen(tab: StoreTab.face)),
+        ('store_music', const StoreScreen(tab: StoreTab.music)),
+        ('lounge', const LoungeScreen()),
+        ('cash_lobby', CashLobbyScreen(now: () => 0)),
+        ('bj_lobby', BjLobby(seed: 2, now: () => 0)),
+        ('tabletop', const TabletopScreen()),
+        ('scorer', const ScorerHome()),
+        ('scorer_setup', const ScorerSetup()),
+      ]) {
+        testWidgets('$name, $look, $desk', (tester) async {
+          useDesktop(tester, size);
+          await tester.pumpWidget(_wrap(screen, Account()));
+          await _frames(tester, 40);
+          await shot(tester, 'desktop_${name}_${look}_$desk');
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      for (final (name, screen) in [
+        ('poker', const PokerScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('eights', const EightsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('fish', const FishScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('row', const RowScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('spades', const SpadesScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('blackjack', BjScreen(table: bjTables.first, bots: 4, pace: 0.2, seed: 2)),
+        ('bank', const BankScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('gops', const GopsScreen(bots: 2, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('blitz', const BlitzScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('farkle', const FarkleScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('liars', const LiarsScreen(bots: 3, pace: 0.2, seed: 2)),
+        ('sunk', const SunkScreen(bots: 3, pace: 0.2, seed: 2)),
+        ('bs', const BsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+      ]) {
+        testWidgets('$name, $look, $desk', (tester) async {
+          useDesktop(tester, size);
+          await tester.pumpWidget(_wrap(screen, Account()));
+          await _frames(tester, 80);
+          await shot(tester, 'desktop_${name}_${look}_$desk');
+          if (find.byKey(const Key('intro ok')).evaluate().isNotEmpty) {
+            await tester.tap(find.byKey(const Key('intro ok')));
+            await _frames(tester, 10);
+          }
+          await tester.tap(find.byKey(const Key('guide')));
+          await _frames(tester, 20);
+          expect(find.text('You are here'), findsWidgets);
+          await shot(tester, 'desktop_${name}_guide_${look}_$desk');
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      // Previews (rules, sample board) open from home in the whole app.
+      testWidgets('previews, $look, $desk', (tester) async {
+        useDesktop(tester, size);
+        await tester.pumpWidget(
+          DuelApp(
+            account: Account()..theme = dark ? ThemeChoice.dark : ThemeChoice.light,
+            setup: PlaySetup()..botCount = 1,
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (final game in games.where((g) => !g.direct && !g.tabletop)) {
+          await openFromHome(tester, game.id, game.name);
+          await shot(tester, 'desktop_preview_${game.id}_${look}_$desk');
+          expect(tester.takeException(), isNull, reason: game.name);
+          await tester.ensureVisible(find.byKey(const Key('nevermind')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('nevermind')));
+          await tester.pumpAndSettle();
+          // Hold'em comes back to the lounge.
+          if (game.id == 'holdem') {
+            Navigator.of(tester.element(find.byType(LoungeScreen))).pop();
+            await tester.pumpAndSettle();
+          }
+        }
+      });
+
+      testWidgets('friends and party, $look, $desk', (tester) async {
+        useDesktop(tester, size);
+        final srv = socialServer();
+        final account = Account()
+          ..name = 'Luca'
+          ..theme = dark ? ThemeChoice.dark : ThemeChoice.light;
+        final luca = Phone(srv, account: account);
+        final sam = Phone(srv, account: Account()..name = 'Sam');
+        Future<void> wait([int ms = 600]) async {
+          for (var i = 0; i < 6; i++) {
+            unawaited(srv.publish());
+            await tester.pump(Duration(milliseconds: ms ~/ 6));
+          }
+        }
+
+        Future<void> run(Future<Object?> Function() f) async {
+          var done = false;
+          unawaited(f().then((_) => done = true));
+          for (var i = 0; i < 200 && !done; i++) {
+            unawaited(srv.publish());
+            await tester.pump(const Duration(milliseconds: 20));
+          }
+        }
+
+        for (final p in [luca, sam]) {
+          p.social.start();
+          await run(() => p.social.hello(force: true));
+        }
+        await run(() => sam.social.friends.addByCode(luca.social.friendCode!));
+        await tester.pumpWidget(
+          DuelApp(
+            account: luca.account,
+            setup: PlaySetup(party: luca.party),
+            party: luca.party,
+          ),
+        );
+        await wait();
+        Future<void> go(Widget screen) async {
+          unawaited(
+            Navigator.of(
+              tester.element(find.byType(HomeScreen)),
+            ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+          );
+          await wait();
+        }
+
+        await go(const FriendsScreen());
+        await shot(tester, 'desktop_friends_${look}_$desk');
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(find.byType(FriendsScreen))).pop();
+        await wait();
+        await run(luca.party.create);
+        await run(() => sam.party.join(luca.party.code!));
+        await go(const PartyScreen());
+        await wait();
+        await shot(tester, 'desktop_party_${look}_$desk');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        luca.dispose();
+        sam.dispose();
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
+  }
+}

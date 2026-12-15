@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -167,32 +168,34 @@ class _GopsScreenState extends State<GopsScreen> {
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: GameTopBar(
-                  title: 'Goofspiel',
-                  subtitle: widget.link != null
-                      ? 'With your party${_c.canBid ? ' · ${widget.link!.secondsLeft}s' : ''}'
-                      : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
-                  onLeave: _leave,
-                  ticket: _ticket,
-                  guide: goofspielGuide,
-                  stage: _stage,
+      body: Zoom.game(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: GameTopBar(
+                    title: 'Goofspiel',
+                    subtitle: widget.link != null
+                        ? 'With your party${_c.canBid ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                        : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
+                    onLeave: _leave,
+                    ticket: _ticket,
+                    guide: goofspielGuide,
+                    stage: _stage,
+                  ),
+                  commentary: CommentaryStrip(
+                    text: _c.commentary(),
+                    yourMove: _c.canBid,
+                    leading: _Leaders(c: _c),
+                  ),
+                  table: _Table(c: _c),
+                  controls: _Actions(c: _c),
                 ),
-                commentary: CommentaryStrip(
-                  text: _c.commentary(),
-                  yourMove: _c.canBid,
-                  leading: _Leaders(c: _c),
-                ),
-                table: _Table(c: _c),
-                controls: _Actions(c: _c),
-              ),
-              if (_c.phase == GopsPhase.over) Positioned.fill(child: _over(context)),
-            ],
+                if (_c.phase == GopsPhase.over) Positioned.fill(child: _over(context)),
+              ],
+            ),
           ),
         ),
       ),

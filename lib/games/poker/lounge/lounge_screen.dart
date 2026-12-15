@@ -6,6 +6,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/help/home_guide.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/home/connection_bar.dart';
 import '../../../features/preview/game_preview_screen.dart';
@@ -73,21 +74,24 @@ class LoungeScreen extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, box) {
                 if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
+                  // Big windows: centred, not a mile wide.
+                  final side = gutter(box.maxWidth, SplitPage.maxTwo);
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 8, 24), children: left),
+                        child: ListView(padding: EdgeInsets.fromLTRB(side, 12, 8, 24), children: left),
                       ),
                       Expanded(
-                        child: ListView(padding: const EdgeInsets.fromLTRB(8, 12, 16, 24), children: right),
+                        child: ListView(padding: EdgeInsets.fromLTRB(8, 12, side, 24), children: right),
                       ),
                     ],
                   );
                 }
+                final side = gutter(box.maxWidth, SplitPage.maxOne);
                 return ListView(
                   key: const Key('lounge'),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                   children: [...left, const SizedBox(height: 18), ...right],
                 );
               },

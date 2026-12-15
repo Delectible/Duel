@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -176,37 +177,39 @@ class _BsScreenState extends State<BsScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: GameTopBar(
-                    title: 'BS',
-                    subtitle: widget.link != null
-                        ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
-                        : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
-                    onLeave: _leave,
-                    ticket: _ticket,
-                    guide: bsGuide,
-                    stage: _stage,
+        body: Zoom.game(
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => Stack(
+                children: [
+                  GameLayout(
+                    top: GameTopBar(
+                      title: 'BS',
+                      subtitle: widget.link != null
+                          ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                          : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
+                      onLeave: _leave,
+                      ticket: _ticket,
+                      guide: bsGuide,
+                      stage: _stage,
+                    ),
+                    commentary: CommentaryStrip(
+                      text: _c.commentary(),
+                      yourMove: _c.yourTurn || _c.canAnswer,
+                      leading: _CardsLeft(c: _c),
+                    ),
+                    table: _Table(c: _c),
+                    controls: _Controls(c: _c),
+                    panelExtra: _ComingUp(c: _c),
                   ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourTurn || _c.canAnswer,
-                    leading: _CardsLeft(c: _c),
-                  ),
-                  table: _Table(c: _c),
-                  controls: _Controls(c: _c),
-                  panelExtra: _ComingUp(c: _c),
-                ),
-                if (_c.intro != null && _c.stage != BsStage.over)
-                  Positioned.fill(
-                    child: _GhostIntro(c: _c, onDone: _introRead),
-                  ),
-                if (_c.stage == BsStage.over) Positioned.fill(child: _over(context)),
-              ],
+                  if (_c.intro != null && _c.stage != BsStage.over)
+                    Positioned.fill(
+                      child: _GhostIntro(c: _c, onDone: _introRead),
+                    ),
+                  if (_c.stage == BsStage.over) Positioned.fill(child: _over(context)),
+                ],
+              ),
             ),
           ),
         ),

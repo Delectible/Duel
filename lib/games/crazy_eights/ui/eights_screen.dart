@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -163,38 +164,40 @@ class _EightsScreenState extends State<EightsScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: GameTopBar(
-                    title: 'Crazy Eights',
-                    subtitle: widget.link != null
-                        ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
-                        : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
-                    onLeave: _leave,
-                    ticket: _ticket,
-                    guide: eightsGuide,
-                    stage: _stage,
-                  ),
-                  commentary: _Commentary(c: _c),
-                  table: _Table(c: _c),
-                  controls: _Actions(c: _c),
-                ),
-                if (_c.phase == EightsPhase.over)
-                  Positioned.fill(
-                    child: _GameOver(
-                      c: _c,
+        body: Zoom.game(
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => Stack(
+                children: [
+                  GameLayout(
+                    top: GameTopBar(
+                      title: 'Crazy Eights',
+                      subtitle: widget.link != null
+                          ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                          : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
+                      onLeave: _leave,
                       ticket: _ticket,
-                      onAgain: widget.link == null ? _playAgain : widget.link!.rematch,
-                      againLabel: widget.link?.rematchLabel ?? 'Play again',
-                      leaveLabel: widget.link == null ? 'Games' : 'Back to party',
-                      onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
+                      guide: eightsGuide,
+                      stage: _stage,
                     ),
+                    commentary: _Commentary(c: _c),
+                    table: _Table(c: _c),
+                    controls: _Actions(c: _c),
                   ),
-              ],
+                  if (_c.phase == EightsPhase.over)
+                    Positioned.fill(
+                      child: _GameOver(
+                        c: _c,
+                        ticket: _ticket,
+                        onAgain: widget.link == null ? _playAgain : widget.link!.rematch,
+                        againLabel: widget.link?.rematchLabel ?? 'Play again',
+                        leaveLabel: widget.link == null ? 'Games' : 'Back to party',
+                        onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

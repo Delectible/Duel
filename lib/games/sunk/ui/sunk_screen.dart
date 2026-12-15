@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -161,32 +162,34 @@ class _SunkScreenState extends State<SunkScreen> with SingleTickerProviderStateM
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: GameTopBar(
-                  title: 'Sunk',
-                  subtitle: widget.link != null
-                      ? 'To ${_c.game.target} · round ${_c.game.round} · with your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
-                      : 'To ${_c.game.target} · round ${_c.game.round} · ${widget.difficulty.label}',
-                  onLeave: _leave,
-                  ticket: _ticket,
-                  guide: sunkGuide,
-                  stage: _stage,
+      body: Zoom.game(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: GameTopBar(
+                    title: 'Sunk',
+                    subtitle: widget.link != null
+                        ? 'To ${_c.game.target} · round ${_c.game.round} · with your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                        : 'To ${_c.game.target} · round ${_c.game.round} · ${widget.difficulty.label}',
+                    onLeave: _leave,
+                    ticket: _ticket,
+                    guide: sunkGuide,
+                    stage: _stage,
+                  ),
+                  commentary: CommentaryStrip(
+                    text: _c.commentary(),
+                    yourMove: _c.yourTurn,
+                    leading: _Score(points: _c.game.scores[0]),
+                  ),
+                  table: _Table(c: _c, sea: _sea),
+                  controls: _Controls(c: _c),
                 ),
-                commentary: CommentaryStrip(
-                  text: _c.commentary(),
-                  yourMove: _c.yourTurn,
-                  leading: _Score(points: _c.game.scores[0]),
-                ),
-                table: _Table(c: _c, sea: _sea),
-                controls: _Controls(c: _c),
-              ),
-              if (_c.game.isOver) Positioned.fill(child: _over(context)),
-            ],
+                if (_c.game.isOver) Positioned.fill(child: _over(context)),
+              ],
+            ),
           ),
         ),
       ),

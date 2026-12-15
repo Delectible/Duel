@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:async';
 import 'dart:math';
@@ -211,36 +212,38 @@ class _BlitzScreenState extends State<BlitzScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: GameTopBar(
-                    title: 'Blitz',
-                    subtitle:
-                        '${widget.link != null ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}' : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}'}'
-                        ' · $decks deck${decks == 1 ? '' : 's'}${widget.wars ? ' · Wars' : ''}',
-                    onLeave: _leave,
-                    ticket: _ticket,
-                    guide: blitzGuide,
-                    stage: _stage,
-                  ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourTurn,
-                    leading: Icon(
-                      _c.phase == BlitzPhase.blitzTarget ? Icons.flash_on_rounded : Icons.fort_rounded,
-                      size: 28,
-                      color: _c.yourTurn ? Toon.inkLight : Toon.fg,
+        body: Zoom.game(
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => Stack(
+                children: [
+                  GameLayout(
+                    top: GameTopBar(
+                      title: 'Blitz',
+                      subtitle:
+                          '${widget.link != null ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}' : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}'}'
+                          ' · $decks deck${decks == 1 ? '' : 's'}${widget.wars ? ' · Wars' : ''}',
+                      onLeave: _leave,
+                      ticket: _ticket,
+                      guide: blitzGuide,
+                      stage: _stage,
                     ),
+                    commentary: CommentaryStrip(
+                      text: _c.commentary(),
+                      yourMove: _c.yourTurn,
+                      leading: Icon(
+                        _c.phase == BlitzPhase.blitzTarget ? Icons.flash_on_rounded : Icons.fort_rounded,
+                        size: 28,
+                        color: _c.yourTurn ? Toon.inkLight : Toon.fg,
+                      ),
+                    ),
+                    table: _Table(c: _c),
+                    controls: _Controls(c: _c),
                   ),
-                  table: _Table(c: _c),
-                  controls: _Controls(c: _c),
-                ),
-                if (_c.phase == BlitzPhase.over) Positioned.fill(child: _over(context)),
-              ],
+                  if (_c.phase == BlitzPhase.over) Positioned.fill(child: _over(context)),
+                ],
+              ),
             ),
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -481,70 +482,72 @@ class _PokerScreenState extends State<PokerScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
-                  commentary: TableInfo(c: _c),
-                  table: TableView(c: _c),
-                  controls: ActionBar(c: _c),
-                ),
-                if (widget.party case final party?) ReconnectingBar(on: party.trouble),
-                // Someone left: the host decides (bot or end).
-                if (widget.party?.paused != null && _endedEarly == null)
-                  Positioned.fill(child: PausedCard(party: widget.party!)),
-                if (_endedEarly != null && _c.phase != TablePhase.finished)
-                  Positioned.fill(child: _endedCard()),
-                if (_c.phase == TablePhase.finished)
-                  Positioned.fill(
-                    child: _GameOver(
-                      c: _c,
-                      ticket: _ticket,
-                      onAgain: widget.party == null ? _again : _rematch(),
-                      againLabel: _againLabel(),
-                      leaveLabel: widget.lounge != null
-                          ? 'Lounge'
-                          : widget.party == null
-                          ? 'Games'
-                          : 'Back to party',
-                      onLeave: widget.party == null ? () => Navigator.of(context).pop() : _leave,
-                    ),
+        body: Zoom.game(
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => Stack(
+                children: [
+                  GameLayout(
+                    top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
+                    commentary: TableInfo(c: _c),
+                    table: TableView(c: _c),
+                    controls: ActionBar(c: _c),
                   ),
-                if (_showing case final t?)
-                  Positioned(
-                    top: 8,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Pop(
-                          key: ValueKey(t),
-                          child: Container(
-                            key: const Key('toast'),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: Toon.box(Toon.yellow, radius: 14, shadow: 3),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  t.title,
-                                  style: Toon.text(13, weight: FontWeight.w800, color: Toon.inkLight),
-                                ),
-                                Text(
-                                  t.text,
-                                  style: Toon.text(17, weight: FontWeight.w700, color: Toon.inkLight),
-                                ),
-                              ],
+                  if (widget.party case final party?) ReconnectingBar(on: party.trouble),
+                  // Someone left: the host decides (bot or end).
+                  if (widget.party?.paused != null && _endedEarly == null)
+                    Positioned.fill(child: PausedCard(party: widget.party!)),
+                  if (_endedEarly != null && _c.phase != TablePhase.finished)
+                    Positioned.fill(child: _endedCard()),
+                  if (_c.phase == TablePhase.finished)
+                    Positioned.fill(
+                      child: _GameOver(
+                        c: _c,
+                        ticket: _ticket,
+                        onAgain: widget.party == null ? _again : _rematch(),
+                        againLabel: _againLabel(),
+                        leaveLabel: widget.lounge != null
+                            ? 'Lounge'
+                            : widget.party == null
+                            ? 'Games'
+                            : 'Back to party',
+                        onLeave: widget.party == null ? () => Navigator.of(context).pop() : _leave,
+                      ),
+                    ),
+                  if (_showing case final t?)
+                    Positioned(
+                      top: 8,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Pop(
+                            key: ValueKey(t),
+                            child: Container(
+                              key: const Key('toast'),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: Toon.box(Toon.yellow, radius: 14, shadow: 3),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    t.title,
+                                    style: Toon.text(13, weight: FontWeight.w800, color: Toon.inkLight),
+                                  ),
+                                  Text(
+                                    t.text,
+                                    style: Toon.text(17, weight: FontWeight.w700, color: Toon.inkLight),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

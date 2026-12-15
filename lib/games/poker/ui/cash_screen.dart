@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -318,95 +319,97 @@ class _CashScreenState extends State<CashScreen> {
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: _CashHud(
-                  c: _c,
-                  name: stake.label,
-                  online: _onlineTable,
-                  trouble: _online?.trouble ?? false,
-                  pending: _pendingTopUp,
-                  onLeave: _leave,
-                  onTopUp: _account.balance > 0 && _maxTopUp > 0 ? _topUp : null,
+      body: Zoom.game(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: _CashHud(
+                    c: _c,
+                    name: stake.label,
+                    online: _onlineTable,
+                    trouble: _online?.trouble ?? false,
+                    pending: _pendingTopUp,
+                    onLeave: _leave,
+                    onTopUp: _account.balance > 0 && _maxTopUp > 0 ? _topUp : null,
+                  ),
+                  commentary: TableInfo(c: _c),
+                  table: Builder(
+                    builder: (context) {
+                      final felt = Felt.forLevel(stake.index, CashStake.values.length);
+                      return GoldCards(
+                        on: felt.gold,
+                        child: TableView(c: _c, felt: felt),
+                      );
+                    },
+                  ),
+                  controls: ActionBar(c: _c),
                 ),
-                commentary: TableInfo(c: _c),
-                table: Builder(
-                  builder: (context) {
-                    final felt = Felt.forLevel(stake.index, CashStake.values.length);
-                    return GoldCards(
-                      on: felt.gold,
-                      child: TableView(c: _c, felt: felt),
-                    );
-                  },
-                ),
-                controls: ActionBar(c: _c),
-              ),
-              if (_c.phase == TablePhase.finished)
-                Positioned.fill(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: ToonBox(
-                          key: const Key('busted'),
-                          color: Toon.paper,
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('Out of chips', style: Toon.text(24, weight: FontWeight.w700)),
-                              const SizedBox(height: 6),
-                              Text(
-                                _account.balance >= stake.bigBlind
-                                    ? 'Buy back in, or call it a night.'
-                                    : 'Not enough ${_account.currency.noun} to buy back in here.',
-                                textAlign: TextAlign.center,
-                                style: Toon.text(15, weight: FontWeight.w500),
-                              ),
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ToonButton(
-                                      key: const Key('busted leave'),
-                                      color: Toon.card,
-                                      onPressed: () {
-                                        Seats.release(this);
-                                        if (_online case final online?) {
-                                          _account.seatedAt = null;
-                                          unawaited(online.leave());
-                                        } else {
-                                          _account.cashOut(0);
-                                        }
-                                        Navigator.of(context).pop();
-                                      },
-                                      child: const Text('Leave'),
+                if (_c.phase == TablePhase.finished)
+                  Positioned.fill(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: ToonBox(
+                            key: const Key('busted'),
+                            color: Toon.paper,
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('Out of chips', style: Toon.text(24, weight: FontWeight.w700)),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _account.balance >= stake.bigBlind
+                                      ? 'Buy back in, or call it a night.'
+                                      : 'Not enough ${_account.currency.noun} to buy back in here.',
+                                  textAlign: TextAlign.center,
+                                  style: Toon.text(15, weight: FontWeight.w500),
+                                ),
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ToonButton(
+                                        key: const Key('busted leave'),
+                                        color: Toon.card,
+                                        onPressed: () {
+                                          Seats.release(this);
+                                          if (_online case final online?) {
+                                            _account.seatedAt = null;
+                                            unawaited(online.leave());
+                                          } else {
+                                            _account.cashOut(0);
+                                          }
+                                          Navigator.of(context).pop();
+                                        },
+                                        child: const Text('Leave'),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: ToonButton(
-                                      key: const Key('rebuy'),
-                                      color: Toon.green,
-                                      onPressed: _account.balance >= stake.bigBlind ? _rebuy : null,
-                                      child: const Text('Buy in'),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: ToonButton(
+                                        key: const Key('rebuy'),
+                                        color: Toon.green,
+                                        onPressed: _account.balance >= stake.bigBlind ? _rebuy : null,
+                                        child: const Text('Buy in'),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

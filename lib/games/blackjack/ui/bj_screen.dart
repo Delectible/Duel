@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import 'dart:math';
 
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -278,48 +279,50 @@ class _BjScreenState extends State<BjScreen> {
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([_c, _account]),
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: GameTopBar(
-                  title: _showdown != null ? 'Blackjack Showdown' : 'Blackjack',
-                  subtitle: _showdown != null
-                      ? 'Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
-                      : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
-                  onLeave: _leave,
-                  ticket: widget.stake,
-                  guide: blackjackGuide,
-                  stage: _stage,
-                ),
-                commentary: CommentaryStrip(
-                  text: _c.commentary(),
-                  yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
-                  leading: _showdown != null ? _ChipsPill(n: _c.balance) : BalancePill(account: _c.account),
-                ),
-                table: Stack(
-                  children: [
-                    Positioned.fill(child: _Table(c: _c)),
-                    if (_online case final o?) ...[
-                      Positioned(
-                        top: 4,
-                        left: 0,
-                        right: 0,
-                        child: Center(child: Reconnecting(on: o.trouble)),
-                      ),
-                      if (!o.seated)
-                        Positioned.fill(
-                          child: _StoodUp(c: o, onLeave: _leave),
+      body: Zoom.game(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_c, _account]),
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: GameTopBar(
+                    title: _showdown != null ? 'Blackjack Showdown' : 'Blackjack',
+                    subtitle: _showdown != null
+                        ? 'Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
+                        : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
+                    onLeave: _leave,
+                    ticket: widget.stake,
+                    guide: blackjackGuide,
+                    stage: _stage,
+                  ),
+                  commentary: CommentaryStrip(
+                    text: _c.commentary(),
+                    yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
+                    leading: _showdown != null ? _ChipsPill(n: _c.balance) : BalancePill(account: _c.account),
+                  ),
+                  table: Stack(
+                    children: [
+                      Positioned.fill(child: _Table(c: _c)),
+                      if (_online case final o?) ...[
+                        Positioned(
+                          top: 4,
+                          left: 0,
+                          right: 0,
+                          child: Center(child: Reconnecting(on: o.trouble)),
                         ),
+                        if (!o.seated)
+                          Positioned.fill(
+                            child: _StoodUp(c: o, onLeave: _leave),
+                          ),
+                      ],
                     ],
-                  ],
+                  ),
+                  controls: _Controls(c: _c),
                 ),
-                controls: _Controls(c: _c),
-              ),
-              if (_showdown case final s? when s.over) Positioned.fill(child: _over(s)),
-            ],
+                if (_showdown case final s? when s.over) Positioned.fill(child: _over(s)),
+              ],
+            ),
           ),
         ),
       ),

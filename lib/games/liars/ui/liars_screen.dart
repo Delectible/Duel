@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -168,32 +169,34 @@ class _LiarsScreenState extends State<LiarsScreen> {
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: GameTopBar(
-                  title: 'Liar\'s Dice',
-                  subtitle: widget.link != null
-                      ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
-                      : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
-                  onLeave: _leave,
-                  ticket: _ticket,
-                  guide: liarsGuide,
-                  stage: _stage,
+      body: Zoom.game(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: GameTopBar(
+                    title: 'Liar\'s Dice',
+                    subtitle: widget.link != null
+                        ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                        : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
+                    onLeave: _leave,
+                    ticket: _ticket,
+                    guide: liarsGuide,
+                    stage: _stage,
+                  ),
+                  commentary: CommentaryStrip(
+                    text: _c.commentary(),
+                    yourMove: _c.yourTurn,
+                    leading: _DiceLeft(c: _c),
+                  ),
+                  table: _Table(c: _c),
+                  controls: _Controls(c: _c),
                 ),
-                commentary: CommentaryStrip(
-                  text: _c.commentary(),
-                  yourMove: _c.yourTurn,
-                  leading: _DiceLeft(c: _c),
-                ),
-                table: _Table(c: _c),
-                controls: _Controls(c: _c),
-              ),
-              if (_c.phase == LiarsPhase.over) Positioned.fill(child: _over(context)),
-            ],
+                if (_c.phase == LiarsPhase.over) Positioned.fill(child: _over(context)),
+              ],
+            ),
           ),
         ),
       ),

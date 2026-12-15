@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -221,47 +222,49 @@ class _RowScreenState extends State<RowScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: GameTopBar(
-                    title: 'Four in a Row',
-                    subtitle: _online != null
-                        ? 'You vs ${_c.bot.name} · Online'
-                        : 'You vs ${_c.bot.name} · ${widget.difficulty.label}',
-                    onLeave: _leave,
-                    ticket: _ticket,
-                    guide: rowGuide,
-                    stage: _stage,
+        body: Zoom.game(
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => Stack(
+                children: [
+                  GameLayout(
+                    top: GameTopBar(
+                      title: 'Four in a Row',
+                      subtitle: _online != null
+                          ? 'You vs ${_c.bot.name} · Online'
+                          : 'You vs ${_c.bot.name} · ${widget.difficulty.label}',
+                      onLeave: _leave,
+                      ticket: _ticket,
+                      guide: rowGuide,
+                      stage: _stage,
+                    ),
+                    commentary: CommentaryStrip(
+                      text: _c.commentary(),
+                      yourMove: _c.yourTurn,
+                      leading: _Disc(color: _c.yourTurn ? Toon.red : Toon.yellow, size: 28),
+                    ),
+                    table: Builder(
+                      builder: (context) => GameLayout.wide(context)
+                          ? _Board(c: _c)
+                          : Column(
+                              children: [
+                                _botRow(),
+                                Expanded(child: _Board(c: _c)),
+                              ],
+                            ),
+                    ),
+                    panelExtra: Column(mainAxisSize: MainAxisSize.min, children: [_botRow(), _youRow()]),
+                    controls: Builder(
+                      builder: (context) => GameLayout.wide(context)
+                          ? const SizedBox(height: 8)
+                          : Padding(padding: const EdgeInsets.only(bottom: 8), child: _youRow()),
+                    ),
                   ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourTurn,
-                    leading: _Disc(color: _c.yourTurn ? Toon.red : Toon.yellow, size: 28),
-                  ),
-                  table: Builder(
-                    builder: (context) => GameLayout.wide(context)
-                        ? _Board(c: _c)
-                        : Column(
-                            children: [
-                              _botRow(),
-                              Expanded(child: _Board(c: _c)),
-                            ],
-                          ),
-                  ),
-                  panelExtra: Column(mainAxisSize: MainAxisSize.min, children: [_botRow(), _youRow()]),
-                  controls: Builder(
-                    builder: (context) => GameLayout.wide(context)
-                        ? const SizedBox(height: 8)
-                        : Padding(padding: const EdgeInsets.only(bottom: 8), child: _youRow()),
-                  ),
-                ),
-                if (_online != null) ReconnectingBar(on: widget.party!.trouble),
-                if (_showOver) Positioned.fill(child: _over(context)),
-              ],
+                  if (_online != null) ReconnectingBar(on: widget.party!.trouble),
+                  if (_showOver) Positioned.fill(child: _over(context)),
+                ],
+              ),
             ),
           ),
         ),
