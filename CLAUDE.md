@@ -257,6 +257,36 @@ weights cut from the variable font.
   after the last move, parties 30 days); Firestore TTL deletes them.
   Matches are written with `_save` (pays out the pot); wallets never
   expire.
+- Players, friends, push (no accounts, ever: anonymous uids). Referee
+  `players.dart` / `friends.dart` (parts of referee.dart), routes in
+  `social_api.dart`: `POST /v1/hello` (name, face, version, platform,
+  doing, away, installId, fcm, restoreKey once) writes `players/{uid}`
+  only on a change or when `seen` is ≥ 100 s old (present = not away and
+  seen < 4 min: `Outbox.present`), answers `friendCode` and `owner`
+  (false: another install took the player over). `/v1/restore` (saved
+  uid + key → custom token, `TokenMinter`: `IamTokenMinter` signs with
+  the referee's own SA, tests `FakeMinter`), `/v1/transfer/start|claim`
+  (8-char code, 10 min, data as JSON text; claim rotates the key, sets
+  `installId`, old installs in `formerInstalls`), wrong codes limited
+  (`limits/{uid}`, 5 per 10 min). `friends/{uid}` (mutual at once; by
+  code via `friendCodes/{CODE}` or by uid if in the same party / match),
+  `/v1/invite` (friends only; makes a party). Push: `push.dart`
+  (`Outbox` wraps the Store, queues `Push`es per transaction, sends
+  after commit through `FcmPusher` (FCM v1), drops dead tokens;
+  `onlyIfAway`): invite, friend added, game started (away members), your
+  turn while away (once per turn, never bots). App: `identity.dart`
+  (`IdentityBackend`: restore on a changed uid, `PrefsIdentityStore`;
+  Android Auto Backup keeps `FlutterSharedPreferences.xml`), `social.dart`
+  (`Social.of(party)`: hello on launch / away / `Doing` changes /
+  2 min heartbeat, `moveOut` / `moveIn`, moved-away notice),
+  `doing.dart` (`DoingMark` per screen, `Doing.observer`), `push.dart`
+  (`FcmPush`, `NoPush`), `friends_service.dart`; UI in
+  `features/friends/` (`FriendsScreen`, `AddFriendButton` on party
+  members and recaps, `SocialWatcher` around home: taps, banners,
+  `openInvite`; `move_phone.dart`). Tests: `test/online/social_fakes.dart`
+  (`Phone`, `FakeAuth`, `FakePush`), `server/test/social_test.dart`.
+  iOS push: `ios/Runner/Runner.entitlements`, signed in by the
+  TestFlight export (falls back to an export without push).
 - `firebase/`: `firestore.rules` (+ emulator config). Test locally from
   `firebase/`: `firebase emulators:exec --only firestore --project
   demo-duel "cd ../server && dart test"`.

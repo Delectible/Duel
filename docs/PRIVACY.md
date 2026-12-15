@@ -1,6 +1,6 @@
 # Duel privacy policy
 
-_Last updated: 13 November 2026_
+_Last updated: 15 December 2026_
 
 Duel is an app for playing card games against other people online or
 against a bot. To run online games it keeps a small amount of data about
@@ -8,7 +8,9 @@ you. It does not sell your data, show ads, or use advertising or analytics
 trackers.
 
 **Games against the bot** run on your phone. Your profile (name and
-face), your game record and your settings are saved on your phone only.
+face), your game record and your settings are saved on your phone (and,
+on Android, in the phone's own backup to your Google account if that's
+on).
 
 **Your account.** Duel signs you in anonymously when it starts (no email,
 no password), so your pips can be kept online and you can play with
@@ -22,6 +24,17 @@ friends. We keep:
 - the **name and face** you chose in your profile, shown to the people in
   your party, and to anyone looking at a cash table while you sit at it
   (cash tables are shared by everyone with the app);
+- your **app version, platform** (Android / iOS), whether the app is
+  **open**, **when it was last open** and **what you're doing in it**
+  (home, a party, which game), so friends can see you're around and
+  notifications only go out when you're away;
+- a **friend code** and your **friends list** (their account IDs, names
+  and faces). Friends see your name, face, whether you're online and
+  which game you're in; nobody else does;
+- a **restore key** (only a scrambled fingerprint of it on the server) and
+  a random **install ID** for this copy of the app. The key also sits in
+  the app's settings, which Android's own backup (to your Google account)
+  may keep, so a reinstall gets you back as the same player;
 
 If sign-in with email or with a Google or Apple account arrives later,
 your **email address** would be kept only to sign you in and recover your
@@ -33,9 +46,17 @@ result, and when. This is needed to run the game between
 two phones, settle results and show your match history and stats. Your
 opponent sees your username and your moves in games you play together.
 
-**Notifications.** If you turn on notifications (for example "it's your
-turn"), your phone gives us a notification token so we can send them. You
-can turn them off in the app or in your phone's settings.
+**Notifications.** If you allow notifications (invites, "X added you as
+a friend", "your game is starting", "it's your turn" while you're away),
+your phone gives us a notification token so we can send them through
+Google's Firebase Cloud Messaging (and, on iPhone, Apple's push service).
+The message says who and which game; it goes nowhere else. You can turn
+them off in your phone's settings; a token that stops working is deleted.
+
+**Moving to a new phone.** Settings > Move to a new phone uploads a copy
+of your profile, record, settings and the things you own, kept for at
+most 10 minutes behind a one-time code you type into your new phone, then
+deleted. Your old phone then starts afresh as a new player.
 
 **Where it's kept.** Account and game data is stored on the servers of the
 cloud provider that runs Duel's online games, which processes it only on
