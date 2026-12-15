@@ -3,6 +3,7 @@ package com.dingo.duel
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.app.ActivityManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -65,7 +66,15 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 null
             }
-            result.success(flag == "true")
+            // Test Lab's flag, plus Android's own signs of a test harness
+            // or an automated tapper.
+            val harness = try {
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ActivityManager.isRunningInUserTestHarness()) ||
+                    ActivityManager.isUserAMonkey()
+            } catch (e: Exception) {
+                false
+            }
+            result.success(flag == "true" || harness)
         }
     }
 

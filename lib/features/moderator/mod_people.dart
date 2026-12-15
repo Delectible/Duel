@@ -175,6 +175,19 @@ class _PlayersTabState extends State<PlayersTab> {
           c.query.isEmpty ? 'Players' : 'Found',
           note: c.query.isEmpty ? 'last seen first' : 'names start with what you typed (capitals count)',
         ),
+        if (c.query.isEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ToonButton(
+              key: const Key('mod forget unnamed'),
+              color: Toon.red,
+              radius: 10,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              onPressed: () => unawaited(_forgetUnnamed(context, c)),
+              child: Text('Remove unnamed players', style: Toon.text(14)),
+            ),
+          ),
+        const SizedBox(height: 8),
         if (c.players.isEmpty && !c.loading.contains(ModTab.players))
           Text('Nobody.', style: Toon.text(15, color: Toon.muted)),
         for (final p in c.players) PlayerRow(player: p, controller: c),
@@ -190,6 +203,26 @@ class _PlayersTabState extends State<PlayersTab> {
       ],
     );
   }
+}
+
+/// Forgets everyone still called "Player" (never chose a name): test
+/// robots and installs left on the welcome screen.
+Future<void> _forgetUnnamed(BuildContext context, ModController c) async {
+  final reason = await confirmAction(
+    context,
+    title: 'Remove unnamed players?',
+    text:
+        'Everyone still called "Player" who never chose a name: Google\'s test robots and installs '
+        'left on the welcome screen. Their player, friend code, pips and progress go. Anyone seen in '
+        'the last 30 minutes, in a game or with friends is kept.',
+    go: 'Remove',
+  );
+  if (reason == null || !context.mounted) return;
+  await runAction(
+    context,
+    () => c.act({'kind': 'forgetUnnamed', if (reason.isNotEmpty) 'reason': reason}),
+    'Removed',
+  );
 }
 
 /// One player: who, which device, their pips, where they are; and what a

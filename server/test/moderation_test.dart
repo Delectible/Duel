@@ -384,6 +384,32 @@ void main() {
       expect(store.docs['parties/${fresh['id']}'], isNotNull);
       expect(await balance('luca'), 1000);
     });
+
+    test('forget unnamed players: robots go, the named, recent and friended stay', () async {
+      final t = now.millisecondsSinceEpoch;
+      Future<void> put(String path, Map<String, Object?> doc) =>
+          store.transaction((tx) async => tx.set(path, doc));
+      await put('players/robot', {'name': 'Player', 'seen': t - 3600000, 'friendCode': 'ROBOT01'});
+      await put('friendCodes/ROBOT01', {'uid': 'robot'});
+      await put('wallets/robot', {'balance': 1000});
+      await put('profiles/robot', {'data': '{}', 'version': 1});
+      await put('players/fresh', {'name': 'Player', 'seen': t - 60000});
+      await put('players/pal', {'name': 'Player', 'seen': t - 3600000});
+      await put('friends/pal', {
+        'list': {'luca': 1},
+      });
+      await put('players/sam', {'name': 'Sam', 'seen': t - 3600000});
+
+      final (s, r) = await post('action', as: 'mod', body: {'kind': 'forgetUnnamed'});
+      expect(s, 200);
+      expect(r, allOf(containsPair('forgotten', 1), containsPair('kept', 2)));
+      for (final gone in ['players/robot', 'friendCodes/ROBOT01', 'wallets/robot', 'profiles/robot']) {
+        expect(store.docs[gone], isNull, reason: gone);
+      }
+      for (final kept in ['players/fresh', 'players/pal', 'players/sam']) {
+        expect(store.docs[kept], isNotNull, reason: kept);
+      }
+    });
   });
 
   group('views', () {

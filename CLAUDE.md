@@ -289,7 +289,8 @@ weights cut from the variable font.
   aggregation); usage (`usage.dart`) from Cloud Monitoring, else the
   referee's own counts (`ServerStats` + `CountingStore`, "Estimates") vs
   `FreeTier`. Actions in `moderation.dart` (part of the referee): end
-  party / match, kick, stand up, reset table, wallet, notice
+  party / match, kick, stand up, reset table, wallet, forget unnamed
+  players (`ModDesk._forgetUnnamed`), notice
   (`config/notice`, public read: `NoticeBanner` on home; `paused` makes
   `_modGate` refuse new matches and seats). App: `ModController` over a
   `ModApi` (tests: a fake), refresh every 30 s while open.

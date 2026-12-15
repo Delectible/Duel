@@ -618,6 +618,7 @@ class ModDesk {
         'older than ${_int(body['hours']) ?? 6} h',
         await _clear(_int(body['hours']) ?? 6),
       ),
+      'forgetUnnamed' => ('unnamed players', await _forgetUnnamed()),
       'revokeMod' => (_need(body, 'uid'), await _revoke(_need(body, 'uid'))),
       'notice' => (
         'notice',
@@ -653,6 +654,40 @@ class ModDesk {
     _mods.remove(uid);
     return {'uid': uid, 'name': mod['name']};
   }
+
+  /// Players who never chose a name (shown as "Player": Play's pre-launch
+  /// robots, installs left on the welcome screen) are forgotten: their
+  /// player, friend code, wallet and profile. Anyone seen in the last
+  /// [unnamedQuiet], in a game or at a table, or with friends is kept.
+  Future<Doc> _forgetUnnamed() async {
+    final now = _now;
+    final found = await browser.list(
+      const DocQuery('players', where: [('name', '==', 'Player')], limit: maxClear),
+    );
+    var forgotten = 0, kept = 0;
+    for (final f in found) {
+      final p = f.doc;
+      final seen = p['seen'];
+      final doing = (p['doing'] as Map?)?['kind'];
+      final busy = seen is int && now - seen < unnamedQuiet.inMilliseconds;
+      final friends = ((await store.get('friends/${f.id}'))?['list'] as Map?)?.isNotEmpty ?? false;
+      if (busy || friends || const {'party', 'match', 'cash', 'bj'}.contains(doing)) {
+        kept++;
+        continue;
+      }
+      await store.transaction((tx) async {
+        tx.delete('players/${f.id}');
+        tx.delete('wallets/${f.id}');
+        tx.delete('profiles/${f.id}');
+        if (p['friendCode'] case final String code) tx.delete('friendCodes/$code');
+      });
+      forgotten++;
+    }
+    return {'forgotten': forgotten, 'kept': kept};
+  }
+
+  /// Unnamed players seen this recently are left alone.
+  static const unnamedQuiet = Duration(minutes: 30);
 
   /// Ends live games and closes parties untouched for [hours] (stakes
   /// back as when a host ends a game).

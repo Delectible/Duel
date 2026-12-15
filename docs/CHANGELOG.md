@@ -909,7 +909,14 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **64.2 No hello before a name**: the referee hears nothing from a
   first open until the welcome screen is done (`Account.newPlayer`), so
   Play's pre-launch robots (which got past the Test Lab check as
-  "Player") and unfinished installs don't count as players.
+  "Player") and unfinished installs don't count as players. The robot
+  check also asks Android whether it's a test harness or an automated
+  tapper (`isRunningInUserTestHarness`, `isUserAMonkey`).
+
+- [~] **64.4 Remove unnamed players** (moderator, Players tab): forgets
+  everyone still called "Player" (player, friend code, wallet, profile),
+  keeping anyone seen in the last 30 minutes, in a game or with friends
+  (`forgetUnnamed`, logged).
 
 - [~] **64.3 A new player's first day**: the daily streak says "Welcome to
   Duel!" instead of "Welcome back!".
