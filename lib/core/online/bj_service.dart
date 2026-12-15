@@ -16,12 +16,17 @@ class BjService {
 
   /// Every table and the one you're at; throws (offline, server down) or
   /// times out after [limit].
-  Future<({List<Doc> tables, String? mine})> lobby({Duration limit = const Duration(seconds: 5)}) async {
+  /// [elsewhere]: the other kind of table you're sitting at ({kind, id,
+  /// name}): one seat at a time, so it's left first.
+  Future<({List<Doc> tables, String? mine, Doc? elsewhere})> lobby({
+    Duration limit = const Duration(seconds: 5),
+  }) async {
     await party.signedIn().timeout(limit);
     final r = await backend.call('/v1/bj').timeout(limit);
     return (
       tables: [for (final t in (r['tables'] as List?) ?? const []) (t as Map).cast<String, Object?>()],
       mine: r['mine'] as String?,
+      elsewhere: (r['elsewhere'] as Map?)?.cast<String, Object?>(),
     );
   }
 

@@ -12,11 +12,40 @@ class OnlineBjController extends BjController {
       super(table: BjTable.byId(doc['table']! as String) ?? bjTables.first, bots: 0, rules: _rulesOf(doc)) {
     _applySeats(doc);
     _apply(doc, first: true);
-    _sub = service.watch(table.id).listen((d) {
-      if (d != null) _apply(d);
-    });
+    _listen();
     // Any phone at the table moves it on when something's due.
     _ticker = awakeTimer(const Duration(seconds: 3), (_) => _tick());
+  }
+
+  /// Follows the table; a listener that breaks is picked up again (the
+  /// ticks fetch the table meanwhile).
+  void _listen() {
+    _sub?.cancel();
+    _sub = service
+        .watch(table.id)
+        .listen(
+          (d) {
+            if (d != null) _apply(d);
+          },
+          onError: (Object _) {
+            _troubled();
+            _relisten?.cancel();
+            _relisten = Timer(const Duration(seconds: 3), () {
+              if (!_disposed) _listen();
+            });
+          },
+        );
+  }
+
+  Timer? _relisten;
+
+  /// A call to the table isn't getting through: "Reconnecting…".
+  bool trouble = false;
+
+  void _troubled() {
+    if (_disposed || trouble) return;
+    trouble = true;
+    _notify();
   }
 
   final BjService service;
@@ -45,10 +74,42 @@ class OnlineBjController extends BjController {
 
   List<Map<Object?, Object?>?> get _seatDocs => [for (final s in (_doc['seats']! as List)) s as Map?];
 
+  int get _mine => [for (final s in (_doc['seats']! as List)) (s as Map?)?['id']].indexOf(service.uid);
+
+  /// Still seated here, as the referee has it (stood up after a long
+  /// quiet spell, or too many rounds sat out: the screen offers to sit
+  /// again).
+  bool get seated => _mine >= 0;
+
+  /// The referee is sitting you out: your phone went quiet (back on its
+  /// next check-in, which is now).
+  bool get away => seated && (_seatDocs[_mine]?['away'] == true);
+
+  /// Your seat (where you last sat, once you're stood up: the table keeps
+  /// its place).
   @override
   int get youSeat {
-    final i = [for (final s in (_doc['seats']! as List)) (s as Map?)?['id']].indexOf(service.uid);
-    return i < 0 ? 2 : i;
+    final i = _mine;
+    if (i >= 0) _lastSeat = i;
+    return _lastSeat;
+  }
+
+  int _lastSeat = 2;
+
+  /// Sits you down again (stood up while away).
+  Future<String?> sitAgain() async {
+    try {
+      final d = await service.sit(table.id, seat: _lastSeat);
+      news = null;
+      _apply(d);
+      service.party.account.seatedAt = 'bj:${table.id}';
+      return null;
+    } on OnlineError catch (e) {
+      return e.message;
+    } on Object {
+      _troubled();
+      return "Couldn't reach the table. Try again.";
+    }
   }
 
   @override
@@ -67,11 +128,13 @@ class OnlineBjController extends BjController {
   double get decksLeft => max(0.5, shoeLeft / 52);
 
   @override
-  bool get canDeal => super.canDeal && !betIn && !_sending && _doc['phase'] == 'betting';
+  bool get canDeal => super.canDeal && seated && !betIn && !_sending && _doc['phase'] == 'betting';
 
   // --- The table doc -----------------------------------------------------------
 
   void _apply(Doc d, {bool first = false}) {
+    if (!first && (d['version'] as int? ?? 0) < _version) return;
+    trouble = false;
     // Still playing back the last round (or showing how it went): a newer
     // round waits for it.
     final later = (d['no'] as int? ?? 0) > _roundNo && round != null;
@@ -252,14 +315,24 @@ class OnlineBjController extends BjController {
   @override
   void deal() {
     if (!canDeal) return;
-    _send(() => service.bet(table.id, bet), then: () => betIn = true);
+    final no = _doc['no'];
+    _send(
+      () => service.bet(table.id, bet),
+      then: () => betIn = true,
+      still: () => _doc['phase'] == 'betting' && _doc['no'] == no,
+    );
     Sound.play(Sfx.chips);
   }
 
   /// Sit this round out.
   void skip() {
     if (_doc['phase'] != 'betting' || betIn) return;
-    _send(() => service.bet(table.id, 0), then: () => betIn = true);
+    final no = _doc['no'];
+    _send(
+      () => service.bet(table.id, 0),
+      then: () => betIn = true,
+      still: () => _doc['phase'] == 'betting' && _doc['no'] == no,
+    );
   }
 
   @override
@@ -267,42 +340,76 @@ class OnlineBjController extends BjController {
     if (!moves.contains(m) || _sending) return;
     final r = round!, allowed = moves;
     final h = r.current, up = r.upCard;
-    _send(() => service.move(table.id, _version, m.name), then: () => session.decided(h, up, allowed, m));
+    final version = _version;
+    // Resent only while the table is where it was (the referee checks
+    // the version, so a move that did land can't land twice).
+    _send(
+      () => service.move(table.id, version, m.name),
+      then: () => session.decided(h, up, allowed, m),
+      still: () => _version == version,
+    );
   }
 
   @override
   void insure(bool yes) {
     if (!canInsure || _sending) return;
+    final no = _doc['no'];
     // The count isn't kept here: insurance is off the book.
-    _send(() => service.insure(table.id, yes), then: () => session.insured(yes));
+    _send(
+      () => service.insure(table.id, yes),
+      then: () => session.insured(yes),
+      still: () => _doc['phase'] == 'insurance' && _doc['no'] == no,
+    );
   }
 
-  void _send(Future<Doc> Function() call, {VoidCallback? then}) {
+  /// Sends a bet, an answer or a move. A dropped connection: tried again
+  /// (a few times, "Reconnecting…") while [still] holds; turned down (out
+  /// of date, betting closed): the table is fetched afresh, nothing shown.
+  void _send(Future<Doc> Function() call, {VoidCallback? then, required bool Function() still}) {
     _sending = true;
     _notify();
-    call().then(
-      (d) {
+    Future<void> go(int attempt) async {
+      try {
+        final d = await call();
         _sending = false;
+        if (_disposed) return;
         then?.call();
         _apply(d);
-      },
-      onError: (Object e) {
+      } on OnlineError {
         _sending = false;
-        news = e is OnlineError ? e.message : 'Lost the connection: trying again…';
+        _tick();
         _notify();
-      },
-    );
+      } on Object {
+        if (_disposed) return;
+        _troubled();
+        if (attempt < 4 && still()) {
+          await Future<void>.delayed(Duration(milliseconds: 800 * (1 << attempt)));
+          if (!_disposed && still()) return go(attempt + 1);
+        }
+        _sending = false;
+        _notify();
+      }
+    }
+
+    unawaited(go(0));
   }
 
   void _tick() {
     if (_disposed) return;
     service.tick(table.id).then((d) {
-      if (!_disposed && (d['version'] as int? ?? 0) > _version) _apply(d);
-    }, onError: (Object _) {});
+      if (_disposed) return;
+      if ((d['version'] as int? ?? 0) > _version) {
+        _apply(d);
+      } else if (trouble) {
+        trouble = false;
+        _notify();
+      }
+    }, onError: (Object _) => _troubled());
   }
 
   @override
   Future<void> leaveTable() async {
+    service.party.account.seatedAt = null;
     try {
       await service.leave(table.id);
     } on Object {
@@ -312,6 +419,7 @@ class OnlineBjController extends BjController {
 
   @override
   String commentary() {
+    if (!seated) return "You're not at the table any more.";
     if (phase == BjPhase.betting) {
       final n = news;
       if (n != null) return n;
@@ -328,6 +436,7 @@ class OnlineBjController extends BjController {
   @override
   void dispose() {
     _sub?.cancel();
+    _relisten?.cancel();
     _ticker?.cancel();
     super.dispose();
   }

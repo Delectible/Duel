@@ -6,14 +6,20 @@ import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
 import '../../core/app_info.dart';
 import '../../core/avatars/faces.dart';
+import '../../core/online/bj_service.dart';
+import '../../core/online/cash_service.dart';
 import '../../core/online/party.dart';
+import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
+import '../../games/blackjack/ui/bj_screen.dart';
 import '../../games/catalog.dart';
+import '../../games/poker/ui/cash_screen.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
 import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
+import '../party/party_call.dart';
 import '../party/version_notice.dart';
 import '../preview/game_preview_screen.dart';
 import '../profile/profile_screen.dart';
@@ -437,8 +443,10 @@ void showAboutSheet(BuildContext context) {
   );
 }
 
-/// When the host starts a game, every phone in the party goes to it (over
-/// whatever screen is open), once.
+/// When the host starts a game, every phone in the party goes to it, once.
+/// Sitting at a table (cash, Blackjack, a game against bots), it asks first
+/// ([PartyCall]) and gets you up from that table properly. On launch it
+/// also takes you back to a cash or Blackjack table you're still seated at.
 class _MatchWatcher extends StatefulWidget {
   const _MatchWatcher({required this.child});
 
@@ -451,6 +459,13 @@ class _MatchWatcher extends StatefulWidget {
 class _MatchWatcherState extends State<_MatchWatcher> {
   PartyService? _party;
 
+  /// The party game you were asked to join, and the call on screen.
+  String? _called;
+  OverlayEntry? _call;
+
+  /// You said Not now to this match: it isn't opened by itself.
+  String? _declined;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -460,11 +475,13 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     _party?.removeListener(_check);
     _party = party?..addListener(_check);
     _check();
+    if (party != null) unawaited(_backToTable(party));
   }
 
   @override
   void dispose() {
     _party?.removeListener(_check);
+    _call?.remove();
     super.dispose();
   }
 
@@ -480,14 +497,21 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     }
     // Open the game for everyone playing it (not for someone who left it:
     // they come back through Game In Progress).
-    if (party == null || !party.inGame) return;
+    if (party == null || !party.inGame) return _hangUp();
     final game = games.where((g) => g.id == party.match!['game']).firstOrNull;
     final open = game?.openOnline;
-    if (open == null) return;
+    if (open == null) return _hangUp();
     // Still showing the last game (its result, say) while the party has
     // moved on to another: close it, then open the new one.
     final stale = party.screenGame != null && party.screenGame != game!.id;
-    if (party.onScreen && !stale) return;
+    final id = party.match!['id'] as String?;
+    if (party.onScreen && !stale) {
+      if (_declined == id) _declined = null;
+      return _hangUp();
+    }
+    // Sitting at a table, or said Not now: ask (the call stays up).
+    if (!stale && (Seats.current != null || _declined == id)) return _ring(party, id);
+    _hangUp();
     party.screenGame = null;
     party.onScreen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -497,6 +521,91 @@ class _MatchWatcherState extends State<_MatchWatcher> {
       if (stale) nav.popUntil((r) => r.isFirst);
       nav.push(MaterialPageRoute<void>(builder: (_) => open(party)));
     });
+  }
+
+  /// "Your party started …" over whatever you're at.
+  void _ring(PartyService party, String? id) {
+    if (_call != null && _called == id) return;
+    _hangUp();
+    _called = id;
+    final entry = OverlayEntry(
+      builder: (_) => PartyCall(
+        party: party,
+        aside: _declined == id,
+        onJoin: () => unawaited(_join(party)),
+        onAside: () {
+          _declined = id;
+          unawaited(party.standAside());
+        },
+      ),
+    );
+    _call = entry;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _call != entry) return;
+      Overlay.of(context, rootOverlay: true).insert(entry);
+    });
+  }
+
+  void _hangUp() {
+    final call = _call;
+    _call = null;
+    _called = null;
+    if (call != null && call.mounted) call.remove();
+  }
+
+  /// Join: up from the table you're at (its own leave: chips back, a bot
+  /// game settled as a loss), then the party's game.
+  Future<void> _join(PartyService party) async {
+    _hangUp();
+    final nav = Navigator.of(context);
+    party.onScreen = true;
+    await Seats.leaveAll();
+    if (!mounted) return;
+    _declined = null;
+    nav.popUntil((r) => r.isFirst);
+    final open = games.where((g) => g.id == party.match?['game']).firstOrNull?.openOnline;
+    if (open == null || !party.inGame) {
+      party.onScreen = false;
+      return;
+    }
+    PlaySetupScope.read(context)?.mode = PlayMode.friends;
+    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => open(party))));
+  }
+
+  /// Reopening the app: back to the cash or Blackjack table you were
+  /// seated at, if the referee still has you there (a party game comes
+  /// first: [_check] opens it).
+  Future<void> _backToTable(PartyService party) async {
+    final account = AccountScope.read(context);
+    final at = account.seatedAt;
+    if (at == null) return;
+    try {
+      if (at.startsWith('cash:')) {
+        final service = CashService(party);
+        final r = await service.lobby(limit: const Duration(seconds: 25));
+        if (r.mine == null) return account.seatedAt = null;
+        final doc = r.tables.where((t) => t['stake'] == r.mine).firstOrNull;
+        if (!mounted || doc == null || party.onScreen || party.inGame) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CashScreen.online(service: service, doc: doc),
+          ),
+        );
+      } else if (at.startsWith('bj:')) {
+        final service = BjService(party);
+        final r = await service.lobby(limit: const Duration(seconds: 25));
+        if (r.mine == null) return account.seatedAt = null;
+        final doc = r.tables.where((t) => t['table'] == r.mine).firstOrNull;
+        if (!mounted || doc == null || party.onScreen || party.inGame) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => BjScreen.online(service: service, doc: doc),
+          ),
+        );
+      }
+    } on Object {
+      // Offline: the table stands you up before long; nothing to reopen.
+    }
   }
 
   @override

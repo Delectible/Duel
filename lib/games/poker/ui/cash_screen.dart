@@ -8,6 +8,7 @@ import '../../../core/account/account.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
+import '../../../core/session/seats.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/table/table_bits.dart';
@@ -156,9 +157,39 @@ class _CashScreenState extends State<CashScreen> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   @override
+  void initState() {
+    super.initState();
+    // One seat at a time: what takes you elsewhere (your party's game)
+    // cashes you out here first.
+    Seats.hold(
+      this,
+      HeldSeat(
+        name: stake.label.startsWith('The ') ? stake.label : 'the ${stake.label}',
+        cost: () => '${chips(_chips)} chips go back to your balance.',
+        leave: _standUp,
+      ),
+    );
+    // Reopening the app comes back here while you're seated.
+    if (_onlineTable) _account.seatedAt = 'cash:${stake.name}';
+  }
+
+  @override
   void dispose() {
+    Seats.release(this);
     _c.dispose();
     super.dispose();
+  }
+
+  /// Gets up: chips back to your balance (online: the referee's, after
+  /// the hand you're in).
+  Future<void> _standUp() async {
+    Seats.release(this);
+    if (_online case final online?) {
+      _account.seatedAt = null;
+      await online.leave();
+      return;
+    }
+    _account.cashOut(_chips);
   }
 
   Future<void> _leave() async {
@@ -210,16 +241,17 @@ class _CashScreenState extends State<CashScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    if (_online case final online?) {
+    if (_online != null) {
       final messenger = ScaffoldMessenger.of(context);
       final navigator = Navigator.of(context);
-      await online.leave();
+      await _standUp();
       navigator.pop();
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(midHand ? 'Cashing out after this hand.' : 'Cashed out.')));
       return;
     }
+    Seats.release(this);
     final net = _account.cashOut(_chips);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
@@ -335,7 +367,9 @@ class _CashScreenState extends State<CashScreen> {
                                       key: const Key('busted leave'),
                                       color: Toon.card,
                                       onPressed: () {
+                                        Seats.release(this);
                                         if (_online case final online?) {
+                                          _account.seatedAt = null;
                                           unawaited(online.leave());
                                         } else {
                                           _account.cashOut(0);

@@ -225,6 +225,18 @@ class Account extends ChangeNotifier {
     if (v != _partyId) _change(() => _partyId = v);
   }
 
+  /// The shared table you're sitting at (`cash:<stake>`, `bj:<table>`), so
+  /// reopening the app takes you back to it.
+  String? get seatedAt => _seatedAt;
+  String? _seatedAt;
+  set seatedAt(String? v) {
+    // Saved quietly: nothing on screen shows it (and tables set it as they
+    // open, mid-build).
+    if (v == _seatedAt) return;
+    _seatedAt = v;
+    _save();
+  }
+
   bool get inDebt => balance < 0;
 
   // --- Achievements and rivals (Hold'em against bots) -------------------------
@@ -823,6 +835,7 @@ class Account extends ChangeNotifier {
       _currency = CurrencyChoice.values.asNameMap()[j['currency']] ?? CurrencyChoice.pips;
       _theme = ThemeChoice.values.asNameMap()[j['theme']] ?? ThemeChoice.system;
       _partyId = j['party'] as String?;
+      _seatedAt = j['seatedAt'] as String?;
       _pokerOdds = j['odds'] as bool? ?? true;
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
@@ -904,6 +917,7 @@ class Account extends ChangeNotifier {
       'theme': _theme.name,
       'stats': {for (final e in _stats.entries) e.key: e.value.toJson()},
       'party': ?_partyId,
+      'seatedAt': ?_seatedAt,
       if (!_pokerOdds) 'odds': false,
       if (!_sound) 'sound': false,
       'volume': _volume,

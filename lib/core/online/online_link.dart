@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../features/party/lobby.dart';
+import '../../features/party/party_call.dart';
 import '../account/account.dart';
 import '../account/stake.dart';
 import '../avatars/faces.dart';
@@ -172,7 +173,7 @@ class OnlineLink {
       if (!await confirmLeave(context, ticket, online: leaveNote(party))) return;
       await party.forfeit(stake: ticket.stake);
     }
-    if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    if (context.mounted) await toParty(context);
   }
 
   /// Rematch (null once you've asked, or while it's still going).
@@ -292,7 +293,7 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
                 onAgain: link.rematch,
                 againLabel: link.rematchLabel,
                 leaveLabel: 'Back to party',
-                onLeave: () => Navigator.of(context).popUntil((route) => route.isFirst),
+                onLeave: () => toParty(context),
               ),
             ),
           ),

@@ -11,6 +11,8 @@ import '../../../core/cards/card_view.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/bj_service.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/reconnecting.dart';
+import '../../../core/session/seats.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
@@ -128,8 +130,30 @@ class _BjScreenState extends State<BjScreen> {
           rng: widget.seed == null ? null : Random(widget.seed),
         );
 
+  OnlineBjController? get _online => _c is OnlineBjController ? _c : null;
+
+  @override
+  void initState() {
+    super.initState();
+    // One seat at a time: what takes you elsewhere (your party's game)
+    // gets you up from here properly first.
+    Seats.hold(
+      this,
+      HeldSeat(
+        name: 'the Blackjack ${widget.table.name.toLowerCase()}',
+        cost: () => _c.midHand && _c.round != null
+            ? 'The dealer stands for you this round; your ${_account.money(_c.round!.staked(_c.youSeat))} stays in.'
+            : null,
+        leave: _c.leaveTable,
+      ),
+    );
+    // Reopening the app comes back here while you're seated.
+    if (widget.doc != null) _account.seatedAt = 'bj:${widget.table.id}';
+  }
+
   @override
   void dispose() {
+    Seats.release(this);
     _c.dispose();
     super.dispose();
   }
@@ -153,6 +177,7 @@ class _BjScreenState extends State<BjScreen> {
         )) {
       return;
     }
+    Seats.release(this);
     await _c.leaveTable();
     // The floor shows how the session went (after a few rounds).
     if (mounted) Navigator.of(context).pop(_c.endSession());
@@ -182,8 +207,104 @@ class _BjScreenState extends State<BjScreen> {
               yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
               leading: BalancePill(account: _c.account),
             ),
-            table: _Table(c: _c),
+            table: Stack(
+              children: [
+                Positioned.fill(child: _Table(c: _c)),
+                if (_online case final o?) ...[
+                  Positioned(
+                    top: 4,
+                    left: 0,
+                    right: 0,
+                    child: Center(child: Reconnecting(on: o.trouble)),
+                  ),
+                  if (!o.seated)
+                    Positioned.fill(
+                      child: _StoodUp(c: o, onLeave: _leave),
+                    ),
+                ],
+              ],
+            ),
             controls: _Controls(c: _c),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Online, stood up (the phone was away a long while, or sat out too many
+/// rounds): say so, and offer the seat again.
+class _StoodUp extends StatefulWidget {
+  const _StoodUp({required this.c, required this.onLeave});
+
+  final OnlineBjController c;
+  final VoidCallback onLeave;
+
+  @override
+  State<_StoodUp> createState() => _StoodUpState();
+}
+
+class _StoodUpState extends State<_StoodUp> {
+  var _busy = false;
+  String? _error;
+
+  Future<void> _sit() async {
+    setState(() => _busy = true);
+    final e = await widget.c.sitAgain();
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = e;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black.withValues(alpha: 0.45),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: ToonBox(
+            key: const Key('stood up'),
+            color: Toon.paper,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text("You're not at the table", style: Toon.text(20, weight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(
+                  _error ?? 'Your seat was given up while you were away. Sit back down?',
+                  textAlign: TextAlign.center,
+                  style: Toon.text(15, weight: FontWeight.w500),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ToonButton(
+                        key: const Key('stood up leave'),
+                        color: Toon.card,
+                        onPressed: widget.onLeave,
+                        child: const FittedBox(child: Text('Leave')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ToonButton(
+                        key: const Key('sit again'),
+                        color: Toon.green,
+                        onPressed: _busy ? null : _sit,
+                        child: const FittedBox(child: Text('Sit down')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

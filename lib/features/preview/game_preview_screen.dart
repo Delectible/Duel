@@ -7,6 +7,8 @@ import '../../core/help/home_guide.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../core/online/party.dart';
 import '../party/lobby.dart';
+import '../party/party_call.dart';
+import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/recap/recap_view.dart';
 import '../../core/theme/toon.dart';
@@ -297,7 +299,10 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                   Navigator.of(context).pop();
                                 }
                               }
-                            : () {
+                            : () async {
+                                // One seat at a time: a party game you're in
+                                // is left first (it asks).
+                                if (!await takeSeat(context, game.name) || !context.mounted) return;
                                 // The stake is taken now; the game settles it.
                                 final ticket = StakeTicket(
                                   account: account,
@@ -307,7 +312,18 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                   difficulty: setup.difficulty,
                                 );
                                 Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute<void>(builder: (_) => game.open!(setup, ticket, _choice)),
+                                  MaterialPageRoute<void>(
+                                    // Held while it's on: your party starting a
+                                    // game asks before settling it as a loss.
+                                    builder: (_) => SeatHolder(
+                                      seat: HeldSeat(
+                                        name: 'your ${game.name} game',
+                                        cost: () => leaveCost(ticket.latest),
+                                        leave: () async => ticket.latest.forfeit(),
+                                      ),
+                                      child: game.open!(setup, ticket, _choice),
+                                    ),
+                                  ),
                                 );
                               },
                         child: Text(

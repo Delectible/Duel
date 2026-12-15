@@ -16,6 +16,7 @@ import 'package:duel_engine/spades/spades.dart';
 import 'spades_controller.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
+import '../../../features/party/party_call.dart';
 
 /// How to play Spades, by stage (the ? button).
 const spadesGuide = [
@@ -284,7 +285,7 @@ class PartnerPicker extends StatelessWidget {
                     const SizedBox(height: 10),
                     ToonButton(
                       color: Toon.card,
-                      onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                      onPressed: () => toParty(context),
                       child: const Text('Back to party'),
                     ),
                   ],

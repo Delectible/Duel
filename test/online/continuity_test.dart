@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/core/session/seats.dart';
 import 'package:duel/features/party/party_screen.dart';
 import 'package:duel/games/crazy_eights/ui/eights_screen.dart';
 import 'package:duel/games/four_in_a_row/ui/row_screen.dart';
 import 'package:duel/games/poker/ui/table_view.dart';
 import 'package:duel/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../screens.dart';
@@ -96,5 +98,75 @@ void main() {
     expect(find.byType(PartyScreen), findsNothing, reason: 'home, with the party still on');
     expect(samP.inParty, isTrue);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('busy at a table: the party calls; Not now, a bot keeps the seat; Join gets up first', (
+    tester,
+  ) async {
+    t = tester;
+    usePhone(tester, phones['pixel9pro']!);
+    srv = FakeServer(seed: 3);
+    final sam = Account()..name = 'Sam';
+    final luca = PartyService(srv.player('luca'), account: Account()..name = 'Luca');
+    final samP = PartyService(srv.player('sam'), account: sam);
+    await tester.pumpWidget(
+      DuelApp(
+        account: sam,
+        setup: PlaySetup(party: samP),
+        party: samP,
+      ),
+    );
+    await wait();
+    expect(await run(luca.create), isNull);
+    expect(await run(() => samP.join(luca.code!)), isNull);
+
+    // Sam is playing the bots.
+    var gotUp = false;
+    unawaited(
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => SeatHolder(
+                seat: HeldSeat(
+                  name: 'your Crazy Eights game',
+                  cost: () => 'It counts as a loss.',
+                  leave: () async => gotUp = true,
+                ),
+                child: const Scaffold(body: Center(child: Text('at the bots'))),
+              ),
+            ),
+          ),
+    );
+    await wait(600);
+
+    // Luca starts a game: Sam is asked, not pulled out.
+    expect(await run(() => luca.start('connect4')), isNull);
+    await wait(1500);
+    expect(find.byKey(const Key('party call')), findsOneWidget);
+    expect(find.textContaining('Joining gets you up from your Crazy Eights game'), findsOneWidget);
+    expect(find.text('at the bots'), findsOneWidget);
+    expect(find.byType(RowScreen), findsNothing);
+
+    // Not now: a bot keeps Sam's seat; the call shrinks to a chip.
+    await tester.tap(find.byKey(const Key('call not now')));
+    await wait(1500);
+    final seat = samP.seat;
+    expect((samP.match!['standIns'] as Map?)?['$seat'], containsPair('away', isA<int>()));
+    expect(samP.leftSeats, isEmpty, reason: 'still in the game');
+    expect(find.textContaining('a bot keeps your seat'), findsOneWidget);
+    expect(find.text('at the bots'), findsOneWidget);
+
+    // Join: up from the bots properly, then the game, seat back.
+    await tester.tap(find.byKey(const Key('call join')));
+    await wait(2000);
+    expect(gotUp, isTrue);
+    expect(find.text('at the bots'), findsNothing);
+    expect(find.byType(RowScreen), findsOneWidget);
+    await wait(7000);
+    expect((samP.match!['standIns'] as Map?)?['$seat'], isNull, reason: 'back in the seat');
+    expect(find.byKey(const Key('party call')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await wait();
   });
 }

@@ -128,14 +128,26 @@ class StakeTicket {
   }
 
   /// Another game at the same stake (capped at what you can stake now).
-  StakeTicket again() => StakeTicket(
+  StakeTicket again() => _next = StakeTicket(
     account: account,
     gameId: gameId,
     stake: account.placeStake(stake),
     opponents: opponents,
     difficulty: difficulty,
   );
+
+  StakeTicket? _next;
+
+  /// The game being played now: this one, or the last [again].
+  StakeTicket get latest => _next?.latest ?? this;
 }
+
+/// What leaving a game now costs, in plain words.
+String leaveCost(StakeTicket ticket, {bool online = false}) => ticket.stake > 0 && !ticket.settled
+    ? "Leaving now counts as a loss: you'll lose your ${ticket.account.money(ticket.stake)} stake."
+    : online
+    ? 'Leaving now counts as a loss.'
+    : "This game won't count.";
 
 /// "Stake 10 pips" for a game's top bar.
 class StakeBadge extends StatelessWidget {
@@ -249,11 +261,7 @@ Future<bool> askToon(
 
 /// The leave-game question; with a stake it says what leaving costs.
 Future<bool> confirmLeave(BuildContext context, StakeTicket ticket, {String? online}) async {
-  final cost = ticket.stake > 0 && !ticket.settled
-      ? "Leaving now counts as a loss: you'll lose your ${ticket.account.money(ticket.stake)} stake."
-      : online != null
-      ? 'Leaving now counts as a loss.'
-      : "This game won't count.";
+  final cost = leaveCost(ticket, online: online != null);
   final leave = await askToon(
     context,
     title: 'Leave the game?',
