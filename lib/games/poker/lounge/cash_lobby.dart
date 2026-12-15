@@ -10,6 +10,7 @@ import '../../../core/online/cash_service.dart';
 import '../../../core/online/doing.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
+import '../../../core/session/away.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
@@ -91,8 +92,12 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
       _want = true;
     }
     unawaited(_load(first: true));
-    // The tables move on while you watch; offline, it keeps trying.
-    _refresh = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_load()));
+    // The tables move on while you watch; offline, it keeps trying. Only
+    // while you're looking: not from the background, nor from under the
+    // table you sat down at (coming back from it loads afresh).
+    _refresh = awakeTimer(const Duration(seconds: 15), (_) {
+      if (mounted && (ModalRoute.isCurrentOf(context) ?? true)) unawaited(_load());
+    });
   }
 
   Future<void> _load({bool first = false}) async {

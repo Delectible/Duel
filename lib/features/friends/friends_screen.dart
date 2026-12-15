@@ -9,6 +9,7 @@ import '../../core/online/doing.dart';
 import '../../core/online/friends_service.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
+import '../../core/session/away.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
@@ -41,7 +42,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
     _refresh?.cancel();
     if (social == null) return;
     unawaited(social.friends.refresh());
-    _refresh = Timer.periodic(widget.refreshEvery, (_) => unawaited(social.friends.refresh()));
+    // Only while you're looking (not from the background, nor from under
+    // a party screen you went on to).
+    _refresh = awakeTimer(widget.refreshEvery, (_) {
+      if (mounted && (ModalRoute.isCurrentOf(context) ?? true)) unawaited(social.friends.refresh());
+    });
   }
 
   @override

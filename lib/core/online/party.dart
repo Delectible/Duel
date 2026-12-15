@@ -459,6 +459,7 @@ class PartyService extends ChangeNotifier {
             }
             party = p;
             trouble = false;
+            _partyWait = _firstWait;
             final m = p['matchId'] as String?;
             if (m != null && m != _matchId) _watchMatch(m);
             _notify();
@@ -479,7 +480,10 @@ class PartyService extends ChangeNotifier {
     unawaited(_matchSub?.cancel());
     _matchSub = backend.watch('matches/$id').listen(
       (m) {
-        if (m != null && m['id'] == _matchId) _take(m);
+        if (m != null && m['id'] == _matchId) {
+          _matchWait = _firstWait;
+          _take(m);
+        }
       },
       // Broke: fetch it now, and listen again in a moment.
       onError: (Object _) => _matchBroke(id),
@@ -700,12 +704,24 @@ class PartyService extends ChangeNotifier {
     }
   }
 
+  /// How long a broken listener waits before listening again: 3 s at
+  /// first, doubling each time it breaks again (at most a minute), back to
+  /// 3 s once it hears something. A listener that keeps breaking (offline
+  /// for hours, say) mustn't ask the referee every 3 s all that time.
+  static const _firstWait = Duration(seconds: 3);
+  static const _longestWait = Duration(minutes: 1);
+  Duration _matchWait = _firstWait, _partyWait = _firstWait;
+
+  static Duration _longer(Duration d) => d * 2 > _longestWait ? _longestWait : d * 2;
+
   /// The match's listener broke: fetch it now, listen again shortly.
   void _matchBroke(String id) {
     _troubled();
     unawaited(refresh());
     _relistenMatch?.cancel();
-    _relistenMatch = Timer(const Duration(seconds: 3), () {
+    final wait = _matchWait;
+    _matchWait = _longer(wait);
+    _relistenMatch = Timer(wait, () {
       if (!_disposed && _matchId == id) _watchMatch(id, again: true);
     });
   }
@@ -733,7 +749,9 @@ class PartyService extends ChangeNotifier {
       _asking = false;
     }
     _relistenParty?.cancel();
-    _relistenParty = Timer(const Duration(seconds: 3), () {
+    final wait = _partyWait;
+    _partyWait = _longer(wait);
+    _relistenParty = Timer(wait, () {
       if (!_disposed && _partyWatched == id) _watchParty(id);
     });
   }
@@ -814,6 +832,18 @@ class PartyService extends ChangeNotifier {
     }
     unawaited(hello());
     if (playing) unawaited(refresh());
+    // A listener waiting to try again (maybe a long wait by now): at once.
+    final watchedParty = _partyWatched, watchedMatch = _matchId;
+    if (_relistenParty?.isActive ?? false) {
+      _relistenParty!.cancel();
+      _partyWait = _firstWait;
+      if (watchedParty != null) _watchParty(watchedParty);
+    }
+    if (_relistenMatch?.isActive ?? false) {
+      _relistenMatch!.cancel();
+      _matchWait = _firstWait;
+      if (watchedMatch != null) _watchMatch(watchedMatch, again: true);
+    }
   }
 
   void _notify() {

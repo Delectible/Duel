@@ -76,6 +76,10 @@ class FarkleController extends ChangeNotifier {
   FarkleTurn? lastTurn;
 
   Timer? _timer;
+
+  /// A bot picking its dice one by one (cancelled with the rest: a new
+  /// game or leaving mustn't leave picks landing later).
+  final List<Timer> _picks = [];
   var _disposed = false;
 
   int get players => game.players;
@@ -171,9 +175,17 @@ class FarkleController extends ChangeNotifier {
   }
 
   void playAgain() {
-    _timer?.cancel();
+    _cancel();
     _start();
     _notify();
+  }
+
+  void _cancel() {
+    _timer?.cancel();
+    for (final t in _picks) {
+      t.cancel();
+    }
+    _picks.clear();
   }
 
   void _after(int ms, VoidCallback f) {
@@ -251,14 +263,17 @@ class FarkleController extends ChangeNotifier {
     // A bot picks its dice, one by one, then rolls on or banks.
     final c = _bots[game.turn]!.decide(game);
     var t = 500;
+    _picks.removeWhere((p) => !p.isActive);
     for (final i in c.keep) {
       t += 260;
-      GameTimer(Duration(milliseconds: (t * pace).round()), () {
-        if (_disposed || phase != FarklePhase.choosing) return;
-        picked.add(i);
-        Sound.play(Sfx.place, gain: 0.5);
-        _notify();
-      });
+      _picks.add(
+        GameTimer(Duration(milliseconds: (t * pace).round()), () {
+          if (_disposed || phase != FarklePhase.choosing) return;
+          picked.add(i);
+          Sound.play(Sfx.place, gain: 0.5);
+          _notify();
+        }),
+      );
     }
     _after(t + 600, () {
       picked
@@ -380,7 +395,7 @@ class FarkleController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _timer?.cancel();
+    _cancel();
     super.dispose();
   }
 }

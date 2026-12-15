@@ -228,6 +228,7 @@ class GopsController extends ChangeNotifier {
     Sound.later(Sfx.yourTurn, 350, gain: 0.7);
     if (link != null) return _onServer();
     final big = game.potWorth >= 15;
+    _botTimers.removeWhere((t) => !t.isActive);
     for (var p = 1; p < players; p++) {
       final think = 700 + _rng.nextInt(big ? 2200 : 1400);
       _botTimers.add(

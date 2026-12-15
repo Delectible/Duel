@@ -13,16 +13,39 @@ abstract final class Away {
   static void set(bool away) => notifier.value = away;
 
   /// Runs [then] once the app is back (at once if it already is).
-  static void whenBack(VoidCallback then) {
-    if (!now) return then();
-    void back() {
-      if (now) return;
-      notifier.removeListener(back);
+  /// Returns a call that forgets it (nothing left listening).
+  static VoidCallback whenBack(VoidCallback then) {
+    if (!now) {
       then();
+      return _nothing;
+    }
+    var waiting = true;
+    late final VoidCallback back;
+    void forget() {
+      if (!waiting) return;
+      waiting = false;
+      _waiting--;
+      notifier.removeListener(back);
     }
 
+    back = () {
+      if (now) return;
+      forget();
+      then();
+    };
+
+    _waiting++;
     notifier.addListener(back);
+    return forget;
   }
+
+  static void _nothing() {}
+  static var _waiting = 0;
+
+  /// Callers still waiting for the app to come back (tests: none left
+  /// behind by cancelled timers).
+  @visibleForTesting
+  static int get waiting => _waiting;
 }
 
 /// A [Timer] for game pacing that never fires while the app is away: due
@@ -35,12 +58,13 @@ class GameTimer implements Timer {
 
   final VoidCallback _fire;
   late Timer _timer;
+  VoidCallback? _forget;
   var _active = true;
   var _ticks = 0;
 
   void _due() {
     if (!_active) return;
-    Away.whenBack(() {
+    _forget = Away.whenBack(() {
       if (!_active) return;
       _active = false;
       _ticks = 1;
@@ -52,6 +76,10 @@ class GameTimer implements Timer {
   void cancel() {
     _active = false;
     _timer.cancel();
+    // Due while away: stop waiting for the app to come back (the listener
+    // would keep this timer, and whatever it calls, alive until then).
+    _forget?.call();
+    _forget = null;
   }
 
   @override
