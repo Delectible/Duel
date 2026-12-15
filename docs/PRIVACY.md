@@ -44,7 +44,8 @@ friends. We keep:
 **The browser version** (duel.darkroomcamera.app) works the same way:
 it signs in anonymously and keeps the same anonymous player in the
 browser's own storage (clearing the site's data, or a private window,
-makes a new player). It gets no notifications.
+makes a new player). It gets notifications only if you turn them on in
+its Settings (the browser asks you).
 
 Duel has no accounts and never asks for an email address or a sign-in:
 linking another device uses a short code from Settings instead.
@@ -59,8 +60,11 @@ opponent sees your username and your moves in games you play together.
 a friend", "your game is starting", "it's your turn" while you're away),
 your phone gives us a notification token so we can send them through
 Google's Firebase Cloud Messaging (and, on iPhone, Apple's push service).
-The message says who and which game; it goes nowhere else. You can turn
-them off in your phone's settings; a token that stops working is deleted.
+In a browser, the token comes from the browser's own push service. The
+message says who and which game; it goes nowhere else. Your latest
+invite or new friend is also kept for a day, so the app shows it while
+it's open even without notifications. You can turn them off in your
+phone's or browser's settings; a token that stops working is deleted.
 
 **Your account on all your devices.** So that your phone, a tablet and
 a browser can all be you, the server keeps a copy of your account: your

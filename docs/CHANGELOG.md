@@ -922,6 +922,28 @@ Bots first; online with a party comes later (each needs the referee).
   browser keeps its sign-in in local storage, not IndexedDB (which
   iPhone Safari can lose in the background).
 
+- [~] **65.6 Playing across a browser and a phone** (Luca's test,
+  Pixel app + friend's iPhone browser):
+  - Moves arriving 20 s+ late: a live game that's gone quiet is fetched
+    after 4 s (`PartyService.quietFetch`, then less often), and the
+    browser uses Firestore long polling.
+  - Invites didn't arrive in the browser: the latest invite / new friend
+    also goes to `inbox/{uid}` (a day, TTL), shown as a banner by any
+    open app (`Social._watchInbox`, deduped with push by `note`).
+  - Web push: `web/firebase-messaging-sw.js`, a token once allowed,
+    Settings' Notifications button (`WebPushButton`; iPhone: Add to Home
+    Screen first); a tap opens the invite's join link.
+  - Refresh / relaunch picks up where you were: the party screen
+    (`Account.partyScreen`), Friend mode, the party's game (as before),
+    the cash / Blackjack table (as before). A refresh or closed tab
+    isn't leaving: the seat is held (as before); only Leave leaves.
+  - One player on two devices: the other device finds the party
+    (`players/{uid}.party`, hello's answer → `PartyService.adopt`), can
+    move in the game; Not now there doesn't hand the seat to a bot while
+    one device plays (`_playingElsewhere`, per-device `doing`).
+  - Two browser tabs: the newest is Duel; older ones stop saving and
+    say so (`WebPage.guardTabs`, `OtherTab`).
+
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 
 - [x] **64.1 The browser runs smoother** → 1.8.1 · 2026-12-15 · 4f42cd1 ·: the site is built with

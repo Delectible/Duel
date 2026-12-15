@@ -285,7 +285,7 @@ weights cut from the variable font.
   its game: `_inUse`), with their `boards/` and `deck/`; cash-table cards
   of people who've gone (`forgetCashHands`; leaving deletes them too). TTL
   groups (online.yml): matches, secrets, hands, parties, codes, transfers,
-  links, limits, boards, deck, deckSecrets, modlog (90 days).
+  links, limits, boards, deck, deckSecrets, inbox, modlog (90 days).
 - Moderators (`lib/features/moderator/`, debug menu > Moderator): the
   password once (`ModLoginScreen` → `POST /v1/mod/register`; server
   `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then
@@ -330,7 +330,12 @@ weights cut from the variable font.
   (`Outbox` wraps the Store, queues `Push`es per transaction, sends
   after commit through `FcmPusher` (FCM v1), drops dead tokens;
   `onlyIfAway`): invite, friend added, game started (away members), your
-  turn while away (once per turn, never bots). App: `identity.dart`
+  turn while away (once per turn, never bots). Invites and new friends
+  also land in `inbox/{uid}` (latest only, a day; `note` id in both),
+  which an open app shows as a banner (`Social._watchInbox`), push or
+  not. `players/{uid}.party` (set on create / join, checked by hello)
+  lets a player's other devices `adopt` their party; devices keep their
+  own `doing` (`standAside` skips when another device plays the match). App: `identity.dart`
   (`IdentityBackend`: restore on a changed uid, `PrefsIdentityStore`;
   Android Auto Backup keeps `FlutterSharedPreferences.xml`), `social.dart`
   (`Social.of(party)`: hello on launch / away / `Doing` changes /
@@ -400,6 +405,12 @@ weights cut from the variable font.
   Home shows `GetTheApp` in the browser; Escape goes back (main.dart).
 - Friend links `/f/CODE` (`FriendLink`, same file as `JoinLink`; friend
   code Share / Copy send it): `JoinLinkWatcher` adds them (`addByCode`).
+- Browser specifics: Firestore long polling and sign-in in local storage
+  (`Online.start`); one tab at a time (`WebPage.guardTabs` /
+  `elsewhere`: older tabs show `OtherTab`, `PrefsStore` stops saving);
+  web push (`web/firebase-messaging-sw.js`, Firebase JS 13.0.0 like the
+  plugins; `FcmPush.token` only once allowed; `WebPushButton` in
+  Settings; FCM `webpush.fcm_options.link` = the join link).
 - Join links `/j/CODE`: `JoinLink` (`core/online/join_link.dart`; Share +
   QR on the party screen), `JoinLinkWatcher` under the welcome screen joins
   via `openInvite`; Android App Links in `AndroidManifest.xml` (Flutter
@@ -465,6 +476,9 @@ weights cut from the variable font.
   lifecycle); `Sound` and `Music` stay quiet while away; game controllers
   pace with `GameTimer` (holds until back) and online heartbeats use
   `awakeTimer` (skip while away, so shared tables sit you out).
+  Relaunch / refresh: home's `_backToParty` (party screen via
+  `Account.partyScreen`, Friend mode), `_backToTable` (`seatedAt`), and
+  the watcher reopens the party's game.
 - **Landscape:** every screen must work both ways (tests run each phone
   upright and on its side: `phones` in `test/screens.dart`).
   `core/theme/split_page.dart` (`SplitPage`: two columns on its side) for
