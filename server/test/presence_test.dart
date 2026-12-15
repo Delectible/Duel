@@ -154,6 +154,24 @@ void main() {
     await expectLater(ref.getMatch(kit, mid), throwsA(isA<RefereeError>()));
   });
 
+  test('Not now (busy at a table): a bot keeps the seat and plays at once, until rejoin', () async {
+    final id = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'connect4');
+    final mid = m['id']! as String;
+    final seats = (m['seats']! as List).cast<String>();
+    final first = m['turn']! as int;
+    final busy = seats[first] == 'luca' ? luca : sam;
+    m = await ref.standAside(busy, mid);
+    expect((m['standIns']! as Map)['$first'], containsPair('away', isA<int>()));
+    expect(m['turn'], 1 - first, reason: 'the bot played their turn');
+    expect(m['left'], isEmpty, reason: 'still in: the stake rides with the bot');
+    final again = await ref.standAside(busy, mid);
+    expect(again['version'], m['version'], reason: 'twice is once');
+    m = await ref.rejoin(busy, mid);
+    expect(m['standIns'], isEmpty);
+    expect(m['status'], 'live');
+  });
+
   test('one seat at a time: a cash seat stops a blackjack seat (and the other way round)', () async {
     await ref.wallet(luca, carry: 100000);
     await ref.cashSit(luca, 'kitchen', 500);

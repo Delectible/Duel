@@ -51,7 +51,8 @@ extension Presence on Referee {
       if (except == 'cash.${stake.name}') continue;
       final o = await tx.get('cash/${stake.name}');
       if (o != null && CashTableState.fromJson(o).people.any((s) => s.id == uid)) {
-        return {'kind': 'cash', 'id': stake.name, 'name': stake.label};
+        final name = stake.label.startsWith('The ') ? stake.label : 'the ${stake.label}';
+        return {'kind': 'cash', 'id': stake.name, 'name': name};
       }
     }
     for (final table in bjTables) {

@@ -21,6 +21,7 @@ import 'store.dart';
 /// - POST /v1/matches/<id>/forfeit                           -> match
 /// - POST /v1/matches/<id>/rematch                           -> match
 /// - POST /v1/matches/<id>/get                               -> {match, mine}
+/// - POST /v1/matches/<id>/away                              -> match (a bot keeps your seat)
 /// - POST /v1/wallet                 {carry, id, delta}      -> wallet
 /// - POST /v1/cash                                           -> {tables, mine}
 /// - POST /v1/cash/<stake>/sit       {buyIn, seat, name, avatar} -> table
@@ -130,6 +131,7 @@ Handler api(Referee referee, TokenVerifier verifier) {
     ..post('/v1/matches/<id>/rejoin', (Request q, String id) => call(q, (p, _) => referee.rejoin(p, id)))
     ..post('/v1/matches/<id>/end', (Request q, String id) => call(q, (p, _) => referee.endMatch(p, id)))
     ..post('/v1/matches/<id>/get', (Request q, String id) => call(q, (p, _) => referee.getMatch(p, id)))
+    ..post('/v1/matches/<id>/away', (Request q, String id) => call(q, (p, _) => referee.standAside(p, id)))
     ..post('/v1/cash', (Request q) => call(q, (p, _) => referee.cashLobby(p)))
     ..post(
       '/v1/cash/<stake>/sit',

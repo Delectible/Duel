@@ -77,6 +77,26 @@ extension PartyPresence on Referee {
     return {'match': match, 'mine': await tx.get('matches/$id/hands/${p.uid}')};
   });
 
+  /// [p] isn't coming to the table just now (busy elsewhere in the app): a
+  /// bot keeps their seat, as for a locked phone, until they're back
+  /// ([rejoin]). Their stake rides with it.
+  Future<Doc> standAside(Player p, String id) => store.transaction((tx) async {
+    final match = await _match(tx, id);
+    final seat = _seat(match, p);
+    if (match['status'] != 'live' || Referee._left(match).contains(seat) || _awayStandIn(match, seat)) {
+      return match;
+    }
+    _graceStandIn(match, seat);
+    final state = await Referee._state(tx, id);
+    if (match['paused'] != null) {
+      match['version'] = (match['version']! as int) + 1;
+      await _save(tx, match);
+    } else {
+      await _commit(tx, match, onlineGames[match['game']]!, state, state, keepClock: match['turn'] != seat);
+    }
+    return match;
+  });
+
   /// Notes that [uid]'s phone is here (at most once an hour). True if the
   /// party changed.
   bool _seen(Doc party, String uid) {
