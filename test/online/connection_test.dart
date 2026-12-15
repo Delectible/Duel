@@ -59,10 +59,10 @@ void main() {
     final heard = other.match!['version'];
     other.watchdog();
     await settle();
-    expect(other.match!['version'], heard, reason: 'not overdue yet: nothing fetched');
+    expect(other.match!['version'], heard, reason: 'just heard from: nothing fetched');
 
-    // Long past the turn's clock with nothing heard: it asks the referee.
-    now = now.add(const Duration(seconds: 60));
+    // A few quiet seconds: it asks the referee (not waiting for the clock).
+    now = now.add(PartyService.quietFetch + const Duration(seconds: 1));
     other.watchdog();
     await settle();
     expect(other.match!['version'], mover.match!['version']);

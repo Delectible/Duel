@@ -688,7 +688,12 @@ class PartyService extends ChangeNotifier {
     final overdue = at != null && until != null && quiet > (until - at) + 8000;
     final fetched = _fetchedAt;
     final since = fetched == null ? 1 << 30 : now.difference(fetched).inMilliseconds;
-    if ((overdue || trouble) && since > 5000) unawaited(refresh());
+    // A listener can stall without a word (a browser on an iPhone): while
+    // nothing comes, the match is fetched after a few quiet seconds, then
+    // less and less often (every half the quiet time, at most 20 s apart).
+    final stalled =
+        quiet > quietFetch.inMilliseconds && since > (quiet ~/ 2).clamp(quietFetch.inMilliseconds, 20000);
+    if ((overdue || trouble) && since > 5000 || stalled) unawaited(refresh());
     final s = seat;
     final standIn = (m['standIns'] as Map?)?['$s'];
     if (s >= 0 && standIn is Map && standIn['away'] != null && !leftSeats.contains(s)) {
@@ -699,6 +704,9 @@ class PartyService extends ChangeNotifier {
       }
     }
   }
+
+  /// Quiet this long in a live match: fetch it, in case the listener stalled.
+  static const quietFetch = Duration(seconds: 4);
 
   /// How long a broken listener waits before listening again: 3 s at
   /// first, doubling each time it breaks again soon after (at most a

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -43,6 +44,9 @@ abstract final class Online {
       // Safari can lose its IndexedDB (Firebase's default) in the
       // background, and with it who you are.
       if (kIsWeb) {
+        // Long polling: Safari's streaming connection can stall without an
+        // error, and moves then arrive late.
+        FirebaseFirestore.instance.settings = const Settings(webExperimentalForceLongPolling: true);
         unawaited(FirebaseAuth.instance.setPersistence(Persistence.LOCAL).catchError((Object _) {}));
       }
     } on Object catch (e) {
