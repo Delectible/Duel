@@ -156,6 +156,8 @@ class Social extends ChangeNotifier {
   void _note(PushNote n) {
     final id = n.data['note'];
     if (id != null && !_notes.add(id)) return;
+    // An invite: it waits in the Friends screen too.
+    if (n.data['kind'] == 'invite') unawaited(friends.refresh());
     _received.add(n);
   }
 

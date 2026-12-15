@@ -15,6 +15,7 @@ import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 import '../party/party_screen.dart';
+import 'invites.dart';
 
 /// Your friends: who's online and what they're doing, Invite (they get a
 /// notification that brings them straight into your party), your friend
@@ -199,7 +200,18 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   List<Widget> _list(Social social) {
     final friends = [...social.friends.list]..sort((a, b) => a.online == b.online ? 0 : (a.online ? -1 : 1));
+    final invites = social.friends.invites;
     return [
+      if (invites.isNotEmpty) ...[
+        Text('Invites', style: Toon.text(18, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        for (final i in invites)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _InviteTile(invite: i, social: social),
+          ),
+        const SizedBox(height: 8),
+      ],
       Text('Your friends', style: Toon.text(18, weight: FontWeight.w700)),
       const SizedBox(height: 8),
       if (friends.isEmpty)
@@ -383,7 +395,11 @@ class _FriendTile extends StatelessWidget {
   Future<void> _invite(BuildContext context) async {
     final error = await social.friends.invite(friend.uid);
     if (error != null) return say(error);
-    say('Invited ${friend.name}. They get a notification to join you.');
+    say(
+      social.friends.reminded
+          ? 'Reminded ${friend.name} (no second notification).'
+          : 'Invited ${friend.name}. They get a notification to join you.',
+    );
     if (!context.mounted) return;
     // Over to your party, to wait for them.
     unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
@@ -416,6 +432,46 @@ class _FriendTile extends StatelessWidget {
   }
 }
 
+/// A friend's invite, still standing: Join.
+class _InviteTile extends StatelessWidget {
+  const _InviteTile({required this.invite, required this.social});
+
+  final PendingInvite invite;
+  final Social social;
+
+  @override
+  Widget build(BuildContext context) => ToonBox(
+    key: Key('invite from ${invite.from}'),
+    color: Toon.yellow,
+    padding: const EdgeInsets.all(10),
+    child: Row(
+      children: [
+        Face(invite.persona, size: 46),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            '${invite.from} invites you to play',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Toon.text(16, color: Toon.inkLight),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ToonButton(
+          key: Key('join ${invite.from}'),
+          color: Toon.green,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          onPressed: () => unawaited(openInvite(context, social.party, invite.data)),
+          child: Text(
+            'Join',
+            style: Toon.text(15, weight: FontWeight.w700, color: Toon.on(Toon.green)),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Profile's way to your friends: one button (the code, Share and the
 /// list are on [FriendsScreen]). Nothing offline.
 class FriendsCard extends StatelessWidget {
@@ -429,6 +485,7 @@ class FriendsCard extends StatelessWidget {
       listenable: social.friends,
       builder: (context, _) {
         final n = social.friends.list.length;
+        final invites = social.friends.invites.length;
         return Padding(
           padding: const EdgeInsets.only(top: 16),
           child: ToonButton(
@@ -442,7 +499,14 @@ class FriendsCard extends StatelessWidget {
               children: [
                 Icon(Icons.group_rounded, size: 22, color: Toon.on(Toon.purple)),
                 const SizedBox(width: 8),
-                Text(n == 0 ? 'Friends' : 'Friends ($n)', style: Toon.text(18, color: Toon.on(Toon.purple))),
+                Text(
+                  invites > 0
+                      ? 'Friends · $invites invite${invites == 1 ? '' : 's'}'
+                      : n == 0
+                      ? 'Friends'
+                      : 'Friends ($n)',
+                  style: Toon.text(18, color: Toon.on(Toon.purple)),
+                ),
               ],
             ),
           ),

@@ -957,6 +957,21 @@ Bots first; online with a party comes later (each needs the referee).
   local Blackjack reopens your table with its crowd (a round cut off is
   lost, as when you leave mid-hand); a local cash table keeps your chips
   (after the last hand) and reopens instead of cashing out.
+- [~] **65.11 Friend invites that hold up**: an invite waits in the
+  invitee's Friends screen (Invites, with Join; the profile's button says
+  "Friends · 1 invite") for five minutes, then runs out (an old
+  notification says so). Asking the same friend again into the same party
+  only reminds them in the app (the inbox banner), never a second
+  notification. Referee: `invites/{uid}` (kept an hour, TTL), `friendsOf`
+  answers `invites`, `Push.inboxOnly`. Works for the browser (inbox) and
+  the app alike.
+- [~] **65.12 iPhone browser: Add to Home Screen**: until Duel is in the
+  App Store, the browser's Get the app line on an iPhone / iPad offers
+  "Put Duel on your Home Screen" with the steps (How); gone once it's
+  opened from there.
+- [~] **65.13 Join links in one go**: checked (and tested) that a first
+  open from a join link asks the name, then goes straight into the party
+  with nothing to confirm.
 
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 

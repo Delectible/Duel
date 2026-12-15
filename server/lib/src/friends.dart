@@ -10,6 +10,11 @@ part of 'referee.dart';
 extension Friends on Referee {
   static const maxFriends = 100;
 
+  /// How long an invite stands (`invites/{uid}`; the doc itself is kept an
+  /// hour, so a second invite to the same party doesn't notify again).
+  static const inviteLife = Duration(minutes: 5);
+  static const _invitesKept = Duration(hours: 1);
+
   /// Your friends, each with what their phone last said: {code (yours),
   /// friends: [{uid, name, face, since, online, away, seen, doing: {kind,
   /// game?}}]}.
@@ -35,7 +40,25 @@ extension Friends on Referee {
         }),
     ]);
     friends.sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
-    return {'code': me?['friendCode'], 'friends': friends};
+    return {'code': me?['friendCode'], 'friends': friends, 'invites': await _invites(p.uid)};
+  }
+
+  /// Invites to [uid] still standing (younger than [inviteLife], the party
+  /// still there with whoever sent it), newest first: [{uid, from, face,
+  /// party, code, at}].
+  Future<List<Doc>> _invites(String uid) async {
+    final d = await store.get('invites/$uid');
+    final since = _now - inviteLife.inMilliseconds;
+    final out = <Doc>[];
+    for (final MapEntry(key: from, value: v) in ((d?['list'] as Map?) ?? const {}).entries) {
+      if (v is! Map || v['at'] is! int || (v['at'] as int) < since) continue;
+      final party = await store.get('parties/${v['party']}');
+      if (!((party?['members'] as List?) ?? const []).contains(from)) continue;
+      if (((party?['members'] as List?) ?? const []).contains(uid)) continue;
+      out.add({'uid': from, ...v.cast<String, Object?>()});
+    }
+    out.sort((a, b) => (b['at']! as int).compareTo(a['at']! as int));
+    return out;
   }
 
   /// Adds a friend: by their friend [code], or by [uid] if you're both in
@@ -114,8 +137,10 @@ extension Friends on Referee {
   });
 
   /// Invites friend [to] to your party ([party]; a new one if you're not in
-  /// one): their phone gets a notification that opens Duel in the party.
-  /// Answers {party}.
+  /// one): their phone gets a notification that opens Duel in the party,
+  /// and the invite waits in their Friends screen for [inviteLife]. Asking
+  /// again into the same party only reminds them in the app (no second
+  /// notification). Answers {party}.
   Future<Doc> invite(Player p, String to, {String? party}) async {
     if (!(await _list(null, p.uid)).containsKey(to)) {
       throw const RefereeError(403, 'Add them as a friend first');
@@ -127,14 +152,29 @@ extension Friends on Referee {
     if ((doc['members']! as List).contains(to)) return {'party': doc, 'already': true};
     final me = await store.get('players/${p.uid}');
     final name = '${me?['name'] ?? Referee.cleanName(p.name)}';
+    final now = _clock();
+    final id = '${doc['id']}', code = '${doc['code']}';
+    final again = await store.transaction((tx) async {
+      final d = await tx.get('invites/$to');
+      final kept = now.millisecondsSinceEpoch - _invitesKept.inMilliseconds;
+      final list = {
+        for (final MapEntry(:key, :value) in ((d?['list'] as Map?) ?? const {}).entries)
+          if (value is Map && value['at'] is int && (value['at'] as int) >= kept) '$key': value,
+      };
+      final before = list[p.uid];
+      list[p.uid] = {'from': name, 'face': me?['face'] ?? p.avatar, 'party': id, 'code': code, 'at': _now};
+      tx.set('invites/$to', {'list': list, 'expireAt': now.toUtc().add(_invitesKept)});
+      return before is Map && before['party'] == id;
+    });
     final push = Push(
       uid: to,
       title: '$name invites you to play',
-      body: 'Tap to join their party.',
-      data: {'kind': 'invite', 'code': '${doc['code']}', 'party': '${doc['id']}', 'from': name},
+      body: again ? 'Still waiting for you. Tap to join their party.' : 'Tap to join their party.',
+      data: {'kind': 'invite', 'code': code, 'party': id, 'from': name, 'at': '$_now'},
+      inboxOnly: again,
     );
     if (store case final Outbox out) await out.deliver([push]);
-    return {'party': doc};
+    return {'party': doc, if (again) 'reminded': true};
   }
 
   Future<Map<String, Object?>> _list(Tx? tx, String uid) async {

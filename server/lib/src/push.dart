@@ -15,6 +15,7 @@ class Push {
     required this.body,
     this.data = const {},
     this.onlyIfAway = false,
+    this.inboxOnly = false,
   });
 
   final String uid;
@@ -25,9 +26,19 @@ class Push {
   /// Only if they're not in the app right now (see [Outbox.present]).
   final bool onlyIfAway;
 
+  /// Only to `inbox/{uid}` (an open app shows it), no notification: a
+  /// reminder of something already sent.
+  final bool inboxOnly;
+
   /// The same, with its inbox `note` id in [data].
-  Push withNote(String id) =>
-      Push(uid: uid, title: title, body: body, data: {...data, 'note': id}, onlyIfAway: onlyIfAway);
+  Push withNote(String id) => Push(
+    uid: uid,
+    title: title,
+    body: body,
+    data: {...data, 'note': id},
+    onlyIfAway: onlyIfAway,
+    inboxOnly: inboxOnly,
+  );
 
   @override
   String toString() => 'Push($uid: $title / $body $data)';
@@ -230,6 +241,7 @@ class Outbox implements Store {
             });
           });
         }
+        if (p.inboxOnly) return;
         final player = await inner.get('players/${p.uid}');
         if (p.onlyIfAway && present(player, now)) return;
         await Future.wait([

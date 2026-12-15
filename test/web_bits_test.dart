@@ -48,4 +48,26 @@ void main() {
     expect(find.byKey(const Key('get the app')), findsNothing);
     expect(account.sawTip(GetTheApp.tip), isTrue);
   });
+
+  testWidgets('Get the app on an iPhone: add to the Home Screen, with the steps', (tester) async {
+    usePhone(tester, phones['small']!);
+    final account = Account();
+    Widget app({required bool standalone}) => AccountScope(
+      account: account,
+      child: MaterialApp(
+        home: Scaffold(body: GetTheApp(web: true, onApple: true, atHome: standalone)),
+      ),
+    );
+    await tester.pumpWidget(app(standalone: true));
+    expect(find.byKey(const Key('get the app')), findsNothing, reason: 'opened from the Home Screen');
+    await tester.pumpWidget(app(standalone: false));
+    expect(find.text('Put Duel on your Home Screen.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('get the app go')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home screen steps')), findsOneWidget);
+    await shot(tester, 'home_screen_steps');
+    await tester.tap(find.byKey(const Key('home screen steps ok')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home screen steps')), findsNothing);
+  });
 }

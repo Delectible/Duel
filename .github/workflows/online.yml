@@ -86,7 +86,7 @@ jobs:
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT }}
         run: |
-          for group in matches secrets hands parties codes transfers links limits boards deck deckSecrets modlog inbox; do
+          for group in matches secrets hands parties codes transfers links limits boards deck deckSecrets modlog inbox invites; do
             gcloud firestore fields ttls update expireAt --collection-group="$group" \
               --enable-ttl --async --quiet --project "$PROJECT" ||
               echo "::warning::Couldn't turn on auto-delete for $group"

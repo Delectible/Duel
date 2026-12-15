@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/online/doing.dart';
+import '../../core/online/friends_service.dart';
 import '../../core/online/party.dart';
 import '../../core/online/push.dart';
 import '../../core/online/social.dart';
@@ -248,6 +249,11 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
     if (!context.mounted) return;
   }
   if (!there()) {
+    final at = int.tryParse(data['at'] ?? '');
+    if (at != null &&
+        DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)) > PendingInvite.life) {
+      return say('That invite has run out. Ask $from to invite you again.');
+    }
     if (party.inParty) {
       final yours = party.isHost ? 'your party' : "${party.hostName}'s party";
       final leave = await showDialog<bool>(

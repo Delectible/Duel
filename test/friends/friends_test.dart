@@ -240,6 +240,24 @@ void main() {
     await close();
   });
 
+  testWidgets('a join link on a first open: name, then straight into the party', (tester) async {
+    await open(tester, phones['small']!, friends: false, welcome: true);
+    expect(await run(() => sam.party.create()), isNull);
+    JoinLink.arrived('/j/${sam.party.code!}');
+    await wait(600);
+    expect(find.text('Welcome to Duel'), findsOneWidget, reason: 'the name first');
+    expect(luca.party.inParty, isFalse);
+    await tester.enterText(find.byKey(const Key('welcome name')), 'Ana');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('welcome go')));
+    await tester.tap(find.byKey(const Key('welcome go')));
+    await wait(1500);
+    expect(luca.party.partyId, sam.party.partyId);
+    expect(find.byType(PartyScreen), findsOneWidget);
+    expect(find.byKey(const Key('leave and join')), findsNothing, reason: 'nothing to confirm');
+    await close();
+  });
+
   testWidgets('a friend link (/f/CODE) adds them and says so', (tester) async {
     await open(tester, phones['small']!);
     expect(FriendLink.arrived(FriendLink.url(sam.social.friendCode!)), isTrue);
@@ -291,6 +309,40 @@ void main() {
     await tester.tap(find.byKey(const Key('banner open')));
     await wait(1200);
     expect(luca.party.partyId, sam.party.partyId);
+    await close();
+  });
+
+  testWidgets('an invite waits in Friends with Join; asking again only reminds', (tester) async {
+    await open(tester, phones['small']!);
+    expect(await run(() => sam.social.friends.invite(luca.auth.currentUid!)), isNull);
+    expect(sam.social.friends.reminded, isFalse);
+    expect(await run(() => sam.social.friends.invite(luca.auth.currentUid!)), isNull);
+    expect(sam.social.friends.reminded, isTrue, reason: 'same party: no second notification');
+    await wait();
+    await go(const FriendsScreen());
+    expect(find.byKey(const Key('invite from Sam')), findsOneWidget);
+    await shot(tester, 'friends_invite');
+    await tester.tap(find.byKey(const Key('join Sam')));
+    await wait(1200);
+    expect(luca.party.partyId, sam.party.partyId);
+    expect(find.byType(PartyScreen), findsOneWidget);
+    await close();
+  });
+
+  testWidgets('an invite older than five minutes has run out', (tester) async {
+    await open(tester, phones['small']!);
+    expect(await run(() => sam.social.friends.invite(luca.auth.currentUid!)), isNull);
+    final old = DateTime.now().subtract(const Duration(minutes: 6)).millisecondsSinceEpoch;
+    luca.push.tap({
+      'kind': 'invite',
+      'code': sam.party.code!,
+      'party': sam.party.partyId!,
+      'from': 'Sam',
+      'at': '$old',
+    });
+    await wait(600);
+    expect(luca.party.partyId, isNot(sam.party.partyId));
+    expect(find.textContaining('run out'), findsOneWidget);
     await close();
   });
 

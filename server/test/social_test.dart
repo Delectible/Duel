@@ -579,6 +579,7 @@ void main() {
         'code': party['code'],
         'party': party['id'],
         'from': 'Luca',
+        'at': '${now.millisecondsSinceEpoch}',
         'note': note,
       });
       // The same note waits in Sam's inbox, for an app with no push.
@@ -587,10 +588,28 @@ void main() {
       expect((inbox['data']! as Map)['kind'], 'invite');
       expect(inbox['expireAt'], isNotNull);
 
-      // In a party already: that one.
+      // It waits in Sam's friends list.
+      final waiting = (await ref.friendsOf(sam))['invites']! as List;
+      expect([for (final i in waiting) (i as Map)['from']], ['Luca']);
+      expect((waiting.single as Map)['code'], party['code']);
+
+      // In a party already: that one. Asking again only reminds (the
+      // inbox), no second notification.
       pusher.sent.clear();
+      final before = memory.docs['inbox/sam']!['note'];
       final again = await ref.invite(luca, 'sam', party: party['id']! as String);
       expect((again['party']! as Map)['id'], party['id']);
+      expect(again['reminded'], isTrue);
+      expect(pusher.sent, isEmpty);
+      expect(memory.docs['inbox/sam']!['note'], isNot(before), reason: 'a new reminder in the app');
+
+      // Five minutes on it's gone from the list.
+      now = now.add(const Duration(minutes: 6));
+      expect((await ref.friendsOf(sam))['invites'], isEmpty);
+      // Asked again into the same party: still no second notification.
+      await ref.invite(luca, 'sam', party: party['id']! as String);
+      expect(pusher.sent, isEmpty);
+      expect(((await ref.friendsOf(sam))['invites']! as List).length, 1);
       // Sam joins; inviting again sends nothing.
       await ref.joinParty(sam, party['code']! as String);
       pusher.sent.clear();

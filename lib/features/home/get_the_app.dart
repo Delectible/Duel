@@ -5,15 +5,24 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/account/account.dart';
+import '../../core/debug/web_info.dart';
 import '../../core/theme/toon.dart';
 
 /// In the browser: a small line on home saying Duel is an app too (Google
-/// Play; the App Store later). Closed once, gone for good.
+/// Play). On an iPhone or iPad, until Duel is in the App Store: add it to
+/// the Home Screen (it then opens full screen, and can notify), with the
+/// steps; not shown once it's opened from there. Closed once, gone for
+/// good.
 class GetTheApp extends StatefulWidget {
-  const GetTheApp({super.key, this.web = kIsWeb});
+  const GetTheApp({super.key, this.web = kIsWeb, this.onApple, this.atHome});
 
   /// Shown only in the browser (tests say so).
   final bool web;
+
+  /// An iPhone or iPad, and opened from its Home Screen (tests say so).
+  final bool? onApple, atHome;
+  bool get apple => onApple ?? (WebInfo.apple || defaultTargetPlatform == TargetPlatform.iOS);
+  bool get standalone => atHome ?? WebInfo.standalone;
 
   static const tip = 'web.getApp';
   static final play = Uri.parse('https://play.google.com/store/apps/details?id=com.dingo.duel');
@@ -32,7 +41,9 @@ class _GetTheAppState extends State<GetTheApp> {
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
     if (!widget.web || account.sawTip(GetTheApp.tip)) return const SizedBox.shrink();
-    final iphone = defaultTargetPlatform == TargetPlatform.iOS;
+    final iphone = widget.apple;
+    // Already on the Home Screen.
+    if (iphone && widget.standalone) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: ToonBox(
@@ -44,11 +55,17 @@ class _GetTheAppState extends State<GetTheApp> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                iphone ? 'Duel is coming to the App Store.' : 'Duel is an app too (iPhone soon).',
+                iphone ? 'Put Duel on your Home Screen.' : 'Duel is an app too (iPhone soon).',
                 style: Toon.text(15),
               ),
             ),
-            if (!iphone)
+            if (iphone)
+              TextButton(
+                key: const Key('get the app go'),
+                onPressed: () => unawaited(_homeScreenSteps(context)),
+                child: Text('How', style: Toon.text(15, color: Toon.purple)),
+              )
+            else
               TextButton(
                 key: const Key('get the app go'),
                 onPressed: () => unawaited(launchUrl(GetTheApp.play, webOnlyWindowName: '_blank')),
@@ -66,3 +83,45 @@ class _GetTheAppState extends State<GetTheApp> {
     );
   }
 }
+
+/// How to add Duel to an iPhone's Home Screen (Safari, or Chrome on iOS).
+Future<void> _homeScreenSteps(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (context) {
+    Widget step(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 26),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: Toon.text(16, weight: FontWeight.w500)),
+          ),
+        ],
+      ),
+    );
+    return AlertDialog(
+      key: const Key('home screen steps'),
+      backgroundColor: Toon.card,
+      title: Text('Add Duel to your Home Screen', style: Toon.text(20, weight: FontWeight.w700)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          step(Icons.ios_share_rounded, 'Tap Share (the square with an arrow, at the bottom or top).'),
+          step(Icons.add_box_outlined, 'Scroll down, tap Add to Home Screen, then Add.'),
+          step(
+            Icons.touch_app_rounded,
+            'Open Duel from its icon: full screen, and it can tell you when friends invite you.',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const Key('home screen steps ok'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Got it', style: Toon.text(16, color: Toon.purple)),
+        ),
+      ],
+    );
+  },
+);

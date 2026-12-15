@@ -49,6 +49,54 @@ class Friend {
   }
 }
 
+/// An invite to a friend's party that's still standing (five minutes).
+@immutable
+class PendingInvite {
+  const PendingInvite({
+    required this.uid,
+    required this.from,
+    required this.party,
+    required this.code,
+    required this.at,
+    this.avatar = const Avatar(),
+  });
+
+  /// Who sent it.
+  final String uid;
+  final String from;
+  final Avatar avatar;
+  final String party;
+  final String code;
+  final DateTime at;
+
+  /// How long an invite stands (as the referee's `inviteLife`).
+  static const life = Duration(minutes: 5);
+
+  Persona get persona => Persona(name: from, look: Look.headband, avatar: avatar);
+
+  /// What a notification or banner carries, for `openInvite`.
+  Map<String, String> get data => {
+    'kind': 'invite',
+    'code': code,
+    'party': party,
+    'from': from,
+    'at': '${at.millisecondsSinceEpoch}',
+  };
+
+  static PendingInvite fromJson(Map<Object?, Object?> j) {
+    final face = j['face'];
+    final at = j['at'];
+    return PendingInvite(
+      uid: '${j['uid']}',
+      from: '${j['from'] ?? 'A friend'}',
+      avatar: face is Map && face.isNotEmpty ? Avatar.fromJson(face.cast<String, dynamic>()) : const Avatar(),
+      party: '${j['party']}',
+      code: '${j['code']}',
+      at: DateTime.fromMillisecondsSinceEpoch(at is int ? at : 0),
+    );
+  }
+}
+
 /// Your friends: the list (with who's online), adding by code or from a
 /// party, removing, and inviting a friend into your party. All through the
 /// referee (nobody reads anyone else's documents).
@@ -62,6 +110,18 @@ class FriendsService extends ChangeNotifier {
   final VoidCallback? onFriendAdded;
 
   List<Friend> list = const [];
+
+  /// Invites to friends' parties still standing, newest first (not the
+  /// party you're in).
+  List<PendingInvite> get invites => [
+    for (final i in _invites)
+      if (i.party != party.partyId && DateTime.now().difference(i.at) < PendingInvite.life) i,
+  ];
+  var _invites = const <PendingInvite>[];
+
+  /// The last [invite] only reminded them (they'd been asked into this
+  /// party already: no second notification).
+  var reminded = false;
 
   /// The list has been fetched at least once.
   var loaded = false;
@@ -87,6 +147,7 @@ class FriendsService extends ChangeNotifier {
     final r = await party.backend.call('/v1/friends');
     list = [for (final f in (r['friends'] as List?) ?? const []) Friend.fromJson(f as Map)];
     code = r['code'] as String? ?? code;
+    _invites = [for (final i in (r['invites'] as List?) ?? const []) PendingInvite.fromJson(i as Map)];
     loaded = true;
     _added.removeWhere((uid) => list.any((f) => f.uid == uid));
   }, quiet: true);
@@ -129,6 +190,7 @@ class FriendsService extends ChangeNotifier {
   Future<String?> invite(String uid) => _run(() async {
     await party.signedIn();
     final r = await party.backend.call('/v1/invite', {..._me, 'to': uid, 'party': ?party.partyId});
+    reminded = r['reminded'] == true;
     final p = r['party'];
     if (p is Map && p['id'] != party.partyId) party.followParty(p.cast<String, Object?>());
     onFriendAdded?.call();
