@@ -5,6 +5,7 @@ export 'src/api.dart';
 export 'src/auth.dart';
 export 'src/browse.dart';
 export 'src/card_games.dart';
+export 'src/cors.dart';
 export 'src/firestore_store.dart';
 export 'src/games.dart';
 export 'src/mod_desk.dart';

@@ -4,6 +4,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'auth.dart';
+import 'cors.dart';
 import 'mod_desk.dart';
 import 'referee.dart';
 import 'social_api.dart';
@@ -240,7 +241,8 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     );
 
   socialRoutes(r, referee, call);
-  final pipeline = const Pipeline().addMiddleware(_errors);
+  // CORS outermost, so even a 500 reaches the browser readable.
+  final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors);
   return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware)).addHandler(r.call);
 }
 
