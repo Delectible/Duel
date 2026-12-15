@@ -42,4 +42,33 @@ extension Presence on Referee {
     final t = here[uid];
     return t is int && _now - t > after.inMilliseconds;
   }
+
+  /// Where [uid] is sitting at a shared table, other than [except] (a
+  /// check-in key: `cash.<stake>` / `bj.<table>`): {kind, id, name}, or
+  /// null. One seat at a time: a phone asks to leave it first.
+  Future<Doc?> _seatedElsewhere(Tx tx, String uid, {String? except}) async {
+    for (final stake in CashStake.values) {
+      if (except == 'cash.${stake.name}') continue;
+      final o = await tx.get('cash/${stake.name}');
+      if (o != null && CashTableState.fromJson(o).people.any((s) => s.id == uid)) {
+        return {'kind': 'cash', 'id': stake.name, 'name': stake.label};
+      }
+    }
+    for (final table in bjTables) {
+      if (except == 'bj.${table.id}') continue;
+      final o = await tx.get('bj/${table.id}');
+      final seats = (o?['seats'] as List?) ?? const [];
+      if (seats.any((s) => s is Map && s['id'] == uid)) {
+        return {'kind': 'bj', 'id': table.id, 'name': 'the Blackjack ${table.name.toLowerCase()}'};
+      }
+    }
+    return null;
+  }
+
+  /// One seat at a time: refuses to sit [uid] while they're at another
+  /// table (the app asks to leave that one first).
+  Future<void> _oneSeat(Tx tx, String uid, String here) async {
+    final at = await _seatedElsewhere(tx, uid, except: here);
+    if (at != null) throw RefereeError(409, "You're still at ${at['name']}: leave it first");
+  }
 }

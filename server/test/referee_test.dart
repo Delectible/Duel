@@ -106,7 +106,7 @@ void main() {
     final slow = whoseTurn(m);
     final other = slow == luca ? sam : luca;
     await expectLater(ref.claimTimeout(other, id), throwsA(isA<RefereeError>()), reason: 'still time');
-    now = now.add(const Duration(seconds: 46));
+    now = now.add(const Duration(minutes: 6)); // long gone: no grace
     m = await ref.claimTimeout(other, id);
     expect((m['state']! as Map)['moves'], hasLength(1), reason: 'an auto move');
     m = await ref.move(other, id, m['version']! as int, {'column': 6});

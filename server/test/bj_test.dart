@@ -144,20 +144,44 @@ void main() {
     },
   );
 
-  test('a phone that goes quiet is stood up at once; one that checks in stays', () async {
-    const table = 'main';
-    await ref.bjSit(luca, table);
-    var t = await ref.bjSit(sam, table);
-    await ref.bjTick(luca, table, here: true);
-    await ref.bjTick(sam, table, here: true);
-    // Sam's app has closed; Luca's checks in every 5 s.
-    for (var i = 0; i < 4; i++) {
-      now = now.add(const Duration(seconds: 5));
-      t = await ref.bjTick(luca, table, here: true);
-    }
-    expect(seatOf(t, 'sam'), isNull, reason: 'stood up: nobody waits on a phone that has gone');
-    expect(seatOf(t, 'luca'), isNotNull);
-  });
+  test(
+    'a phone that goes quiet is sat out at once, back when it checks in, stood up after a while',
+    () async {
+      const table = 'main';
+      await ref.bjSit(luca, table);
+      var t = await ref.bjSit(sam, table);
+      await ref.bjTick(luca, table, here: true);
+      await ref.bjTick(sam, table, here: true);
+      // Sam's phone is locked; Luca's checks in every 5 s.
+      for (var i = 0; i < 4; i++) {
+        now = now.add(const Duration(seconds: 5));
+        t = await ref.bjTick(luca, table, here: true);
+      }
+      expect(seatOf(t, 'sam'), isNotNull, reason: 'a quiet spell keeps the seat');
+      expect(((t['seats']! as List)[seatOf(t, 'sam')!]! as Map)['away'], isTrue);
+      // Nobody waits on Sam: Luca's bet alone deals.
+      if (t['phase'] == 'betting') t = await ref.bjBet(luca, table, 50);
+      expect(t['phase'], isNot('betting'), reason: 'dealt without waiting for Sam');
+      // Sam's phone is back: dealt in again.
+      t = await ref.bjTick(sam, table, here: true);
+      expect(((t['seats']! as List)[seatOf(t, 'sam')!]! as Map)['away'], isNull);
+      // Then it goes for good: stood up after two minutes.
+      for (var i = 0; i < 30; i++) {
+        now = now.add(const Duration(seconds: 5));
+        t = await ref.bjTick(luca, table, here: true);
+        if (t['phase'] == 'betting' &&
+            !((t['wants'] as Map?) ?? const {}).containsKey('${seatOf(t, 'luca')}')) {
+          t = await ref.bjBet(luca, table, 50);
+        }
+        if (t['phase'] == 'insurance') t = await ref.bjInsure(luca, table, false);
+        if (t['phase'] == 'playing' && t['turn'] == seatOf(t, 'luca')) {
+          t = await ref.bjMove(luca, table, t['version']! as int, 'stand');
+        }
+      }
+      expect(seatOf(t, 'sam'), isNull, reason: 'gone for good');
+      expect(seatOf(t, 'luca'), isNotNull);
+    },
+  );
 
   test('bets out of range, or more than you have, are turned down', () async {
     await ref.bjSit(luca, 'main');
@@ -211,11 +235,17 @@ void main() {
         (t) => t['table'] == 'main',
       );
       expect(seatOf(main, 'luca'), isNull);
-      // Sitting at a new table while still at another: you get up from it.
+      // One seat at a time: sitting at another table while still at one is
+      // turned down (the app asks to leave it first), and the lobby says.
       await ref.bjSit(luca, 'main');
+      await expectLater(
+        ref.bjSit(luca, 'corner'),
+        throwsA(isA<RefereeError>().having((e) => e.message, 'message', contains('leave it first'))),
+      );
+      expect((await ref.cashLobby(luca))['elsewhere'], containsPair('id', 'main'));
+      await ref.bjLeave(luca, 'main');
       final corner = await ref.bjSit(luca, 'corner');
       expect(seatOf(corner, 'luca'), isNotNull);
-      expect(seatOf((await store.get('bj/main'))!, 'luca'), isNull);
     },
   );
 }

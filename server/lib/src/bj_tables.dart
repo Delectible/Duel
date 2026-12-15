@@ -58,7 +58,9 @@ extension BjTables on Referee {
       if (_bjPeople(doc).any((s) => s['id'] == p.uid)) mine = table.id;
       tables.add(doc);
     }
-    return {'tables': tables, 'mine': mine};
+    // Sitting at a cash table: the app asks to leave it first.
+    final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
+    return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere};
   });
 
   /// Sits [p] at [tableId], in [seat] if it's open (else any open seat, or
@@ -68,19 +70,8 @@ extension BjTables on Referee {
     tx,
   ) async {
     final table = _bjTableOf(tableId);
-    for (final other in bjTables) {
-      if (other == table) continue;
-      final o = await tx.get('bj/${other.id}');
-      // Still seated at another table (the app closed there): you get up
-      // from it first, paid for any round in play.
-      final at = o == null ? -1 : _bjSeats(o).indexWhere((s) => s?['id'] == p.uid);
-      if (o != null && at >= 0) {
-        final os = await _bjSecret(tx, other);
-        await _bjStandUp(tx, other, o, os, at);
-        _bump(o);
-        _bjPut(tx, other, o, os);
-      }
-    }
+    // One seat at a time: the app asks to leave another table first.
+    await _oneSeat(tx, p.uid, 'bj.${table.id}');
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seats = _bjSeats(doc);
@@ -135,6 +126,7 @@ extension BjTables on Referee {
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seat = _bjSeatOf(doc, p.uid);
+    _bjBack(doc, seat);
     if (doc['phase'] != 'betting') {
       throw const RefereeError(409, 'Betting is closed: wait for the next round');
     }
@@ -148,9 +140,7 @@ extension BjTables on Referee {
     final wants = _bjMap(doc['wants']);
     wants['$seat'] = amount;
     doc['wants'] = wants;
-    if (_bjPeople(doc).every((s) => wants.containsKey('${_bjSeatOf(doc, s['id']! as String)}'))) {
-      await _bjDeal(tx, table, doc, secret);
-    }
+    if (_bjAllBet(doc)) await _bjDeal(tx, table, doc, secret);
     _bump(doc);
     _bjPut(tx, table, doc, secret);
     return doc;
@@ -163,15 +153,12 @@ extension BjTables on Referee {
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seat = _bjSeatOf(doc, p.uid);
+    _bjBack(doc, seat);
     if (doc['phase'] != 'insurance') throw const RefereeError(409, 'No insurance on offer');
     final answers = _bjMap(doc['answers']);
     answers['$seat'] = yes;
     doc['answers'] = answers;
-    final waiting = [
-      for (var s = 0; s < bjSeatCount; s++)
-        if (_bjSeats(doc)[s]?['id'] != null && _bjBet(doc, s) != null && !answers.containsKey('$s')) s,
-    ];
-    if (waiting.isEmpty) await _bjResolveInsurance(tx, table, doc, secret);
+    if (_bjAllInsured(doc)) await _bjResolveInsurance(tx, table, doc, secret);
     _bump(doc);
     _bjPut(tx, table, doc, secret);
     return doc;
@@ -185,6 +172,7 @@ extension BjTables on Referee {
     final secret = await _bjSecret(tx, table);
     if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
     final seat = _bjSeatOf(doc, p.uid);
+    _bjBack(doc, seat);
     if (doc['phase'] != 'playing' || doc['turn'] != seat) throw const RefereeError(409, 'Not your turn');
     final m = BjMove.values.where((v) => v.name == move).firstOrNull;
     if (m == null) throw const RefereeError(400, 'Not a move');
@@ -213,8 +201,13 @@ extension BjTables on Referee {
     final secret = await _bjSecret(tx, table);
     if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
     final checkIns = await _hereAt(tx, 'bj.${table.id}');
-    if (here) _checkIn(tx, 'bj.${table.id}', checkIns, p.uid);
-    var changed = await _bjDropQuiet(tx, table, doc, secret, checkIns);
+    var changed = false;
+    if (here) {
+      _checkIn(tx, 'bj.${table.id}', checkIns, p.uid);
+      // Back from a quiet spell: dealt in again from the next round.
+      changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
+    }
+    if (await _bjDropQuiet(tx, table, doc, secret, checkIns)) changed = true;
     if (await _bjStep(tx, table, doc, secret)) changed = true;
     if (!changed) return doc;
     _bump(doc);
@@ -222,26 +215,70 @@ extension BjTables on Referee {
     return doc;
   });
 
-  /// Stands up everyone whose phone has gone quiet; then, if everyone
-  /// left has bet, the cards go out.
+  /// People whose phones have gone quiet are sat out (`away`: no bet,
+  /// the dealer stands for them, insurance declined) so nobody waits on
+  /// them; back on their next check-in; stood up once they've been quiet
+  /// for [Presence.goneForGood]. Then, if everyone still here has bet, the
+  /// cards go out.
   Future<bool> _bjDropQuiet(Tx tx, BjTable table, Doc doc, Doc secret, Doc here) async {
     var changed = false;
     for (var s = 0; s < bjSeatCount; s++) {
-      final id = _bjSeats(doc)[s]?['id'] as String?;
+      final seat = _bjSeats(doc)[s];
+      final id = seat?['id'] as String?;
       if (id == null || !_quiet(here, id)) continue;
-      await _bjStandUp(tx, table, doc, secret, s);
-      changed = true;
+      if (_quiet(here, id, after: Presence.goneForGood)) {
+        await _bjStandUp(tx, table, doc, secret, s);
+        changed = true;
+      } else if (seat!['away'] != true) {
+        seat['away'] = true;
+        doc['seats'] = [for (final (i, x) in _bjSeats(doc).indexed) i == s ? seat : x];
+        changed = true;
+        if (doc['phase'] == 'playing' && doc['turn'] == s) {
+          _bjMoves(doc).add([s, BjMove.stand.name]);
+          await _bjPlayOn(tx, table, doc, secret);
+        }
+      }
     }
     if (!changed) return false;
     if (_bjPeople(doc).isEmpty) {
       if (doc['phase'] == 'betting') doc['phase'] = 'idle';
-    } else if (doc['phase'] == 'betting') {
-      final wants = _bjMap(doc['wants']);
-      if (_bjPeople(doc).every((p) => wants.containsKey('${_bjSeatOf(doc, p['id']! as String)}'))) {
-        await _bjDeal(tx, table, doc, secret);
-      }
+    } else if (doc['phase'] == 'betting' && _bjAllBet(doc)) {
+      await _bjDeal(tx, table, doc, secret);
+    } else if (doc['phase'] == 'insurance' && _bjAllInsured(doc)) {
+      await _bjResolveInsurance(tx, table, doc, secret);
     }
     return true;
+  }
+
+  /// [seat] is back (it checked in, or bet / moved): no longer away. True
+  /// if it had been.
+  bool _bjBack(Doc doc, int seat) {
+    final s = _bjSeats(doc)[seat];
+    if (s == null || s['away'] != true) return false;
+    s.remove('away');
+    s['skips'] = 0;
+    doc['seats'] = [for (final (i, x) in _bjSeats(doc).indexed) i == seat ? s : x];
+    return true;
+  }
+
+  /// Everyone here (not away) has bet or passed.
+  bool _bjAllBet(Doc doc) {
+    final wants = _bjMap(doc['wants']);
+    final seats = _bjSeats(doc);
+    return [
+      for (var s = 0; s < bjSeatCount; s++)
+        if (seats[s]?['id'] != null && seats[s]!['away'] != true) s,
+    ].every((s) => wants.containsKey('$s'));
+  }
+
+  /// Everyone here (not away) with a bet has answered insurance.
+  bool _bjAllInsured(Doc doc) {
+    final answers = _bjMap(doc['answers']);
+    final seats = _bjSeats(doc);
+    return [
+      for (var s = 0; s < bjSeatCount; s++)
+        if (seats[s]?['id'] != null && seats[s]!['away'] != true && _bjBet(doc, s) != null) s,
+    ].every((s) => answers.containsKey('$s'));
   }
 
   /// Stands [p] up: now, or (mid-round, with cards) once the round's over.
@@ -278,11 +315,7 @@ extension BjTables on Referee {
         final answers = _bjMap(doc['answers']);
         answers['$seat'] = false;
         doc['answers'] = answers;
-        final waiting = [
-          for (var s = 0; s < bjSeatCount; s++)
-            if (_bjSeats(doc)[s]?['id'] != null && _bjBet(doc, s) != null && !answers.containsKey('$s')) s,
-        ];
-        if (waiting.isEmpty) await _bjResolveInsurance(tx, table, doc, secret);
+        if (_bjAllInsured(doc)) await _bjResolveInsurance(tx, table, doc, secret);
       } else if (doc['turn'] == seat) {
         await _bjPlayOn(tx, table, doc, secret);
       }
@@ -405,6 +438,8 @@ extension BjTables on Referee {
         bets[s] = want;
         _setWallet(tx, uid, {...w!, 'balance': balance - want});
         seat['skips'] = 0;
+      } else if (seat['away'] == true && seat['leaving'] != true) {
+        // Sat out while their phone is quiet: no bet, no skip counted.
       } else {
         seat['skips'] = (seat['skips'] as int? ?? 0) + 1;
         if ((seat['skips']! as int) >= bjMaxSkips || seat['leaving'] == true) seats[s] = null;
@@ -484,8 +519,9 @@ extension BjTables on Referee {
       }
       final (s, _) = round.turn!;
       final seat = _bjSeats(doc)[s];
-      // Someone who got up mid-round: the dealer stands for them.
-      if (seat == null) {
+      // Someone who got up mid-round (or whose phone is quiet): the dealer
+      // stands for them.
+      if (seat == null || seat['away'] == true) {
         _bjMoves(doc).add([s, BjMove.stand.name]);
         continue;
       }
