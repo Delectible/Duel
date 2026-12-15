@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:duel/games/farkle/ui/farkle_controller.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/farkle/farkle.dart';
 import 'package:duel_engine/farkle/farkle_bot.dart';
@@ -93,5 +94,18 @@ void main() {
       }
     }
     expect(hard, greaterThan(games * 0.55), reason: 'Hard won $hard of $games');
+  });
+
+  test('going first goes round the table, game after game', () {
+    final c = FarkleController(bots: 2, difficulty: Difficulty.normal, rng: Random(3));
+    final starts = [c.game.turn];
+    for (var i = 0; i < 3; i++) {
+      c.playAgain();
+      starts.add(c.game.turn);
+    }
+    for (var i = 1; i < starts.length; i++) {
+      expect(starts[i], (starts[i - 1] + 1) % 3);
+    }
+    c.dispose();
   });
 }

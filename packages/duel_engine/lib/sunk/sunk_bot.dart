@@ -54,8 +54,29 @@ class SunkBot {
   /// The chance the next card busts us, as this bot sees it.
   double _risk(SunkGame g) {
     if (g.air[me] > 0) return 0;
-    return g.bustChance(me);
+    final exact = g.bustChance(me);
+    if (difficulty == Difficulty.hard) return exact;
+    // Normal plays like most people: a rough feel for the sea, not a
+    // count. It half remembers what's gone and guesses the rest as if the
+    // sea were full, give or take.
+    var full = 0;
+    for (final c in g.bags[me]) {
+      full += sunkTreasureCounts[c.value] ?? 0;
+    }
+    final rough = full / _seaSize;
+    final feel = roughWeight * rough + (1 - roughWeight) * exact;
+    return (feel * (1 + (_rng.nextDouble() - 0.5) * roughNoise)).clamp(0.0, 1.0);
   }
+
+  /// How much Normal goes by feel rather than the count, and how far its
+  /// feel wobbles (tuned by tool/balance/sunk.dart).
+  static const roughWeight = 0.6;
+  static const roughNoise = 0.5;
+
+  /// How much bolder Hard dives for each player past two.
+  static const hardBold = 1.0;
+
+  static final _seaSize = sunkDeck().length;
 
   bool wantsToDraw(SunkGame g) {
     final bag = g.worth(me);
@@ -160,8 +181,9 @@ class SunkBot {
     }
     // Behind with the end in sight: worth more risk.
     if (best >= g.target * 0.8 && best > my) ev += bag * 0.15;
-    // A touch bold: one card's worth undersells the draws that may follow.
-    return ev > -1.5;
+    // A touch bold: one card's worth undersells the draws that may follow,
+    // and at a bigger table only a big haul beats everyone.
+    return ev > -1.5 - hardBold * (g.players - 2);
   }
 
   SunkChoice decide(SunkGame g) {

@@ -899,6 +899,18 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 62. Fair starts, Sunk's Hard, online solidity (requested 2026-12-15)
+
+- [~] **62.1 Farkle: going first goes round the table**: the first game's
+  starter is random, then it moves one seat on each game (the starter
+  won 52.6%).
+
+- [~] **62.2 Sunk: Hard counts, Normal goes by feel**: Normal judges the
+  sea roughly (as if it were fuller than it is, give or take), as most
+  people do; Hard counts every card and dives bolder at bigger tables.
+  Normal vs Hard heads-up 0.98x -> 0.90x; at 6 players Sunk stays mostly
+  luck (about 1.0x).
+
 ### 61. Balance, fair odds, game recaps, background pause (requested 2026-12-14)
 
 - [x] **61.1 Quiet in the background**: swiped away, nothing plays: no

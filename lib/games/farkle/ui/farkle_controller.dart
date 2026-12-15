@@ -142,8 +142,14 @@ class FarkleController extends ChangeNotifier {
     );
   }
 
+  /// Who started the last game: the next one starts with the player after
+  /// (going first is worth a little, so it goes round the table).
+  int? _lastFirst;
+
   void _start() {
-    game = FarkleGame(players: personas.length, target: target, first: _rng.nextInt(personas.length));
+    final first = _lastFirst == null ? _rng.nextInt(personas.length) : (_lastFirst! + 1) % personas.length;
+    _lastFirst = first;
+    game = FarkleGame(players: personas.length, target: target, first: first);
     _tally = FarkleTally(game.players);
     _bots = [
       for (var p = 0; p < personas.length; p++)
