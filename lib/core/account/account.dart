@@ -272,6 +272,7 @@ class Account extends ChangeNotifier {
     'volume',
     'musicVolume',
     'seatedAt',
+    'partyScreen',
   };
 
   /// One-time tips that belong to the phone (asked about notifications).
@@ -421,6 +422,7 @@ class Account extends ChangeNotifier {
     _recentStakes.clear();
     _moderator = false;
     _seatedAt = null;
+    _partyScreen = false;
   }
 
   /// The shared table you're sitting at (`cash:<stake>`, `bj:<table>`), so
@@ -432,6 +434,15 @@ class Account extends ChangeNotifier {
     // open, mid-build).
     if (v == _seatedAt) return;
     _seatedAt = v;
+    _save();
+  }
+
+  /// On the party screen when the app last closed: it opens again there.
+  bool get partyScreen => _partyScreen;
+  var _partyScreen = false;
+  set partyScreen(bool v) {
+    if (v == _partyScreen) return;
+    _partyScreen = v;
     _save();
   }
 
@@ -1041,6 +1052,7 @@ class Account extends ChangeNotifier {
       _partyId = j['party'] as String?;
       _moderator = j['mod'] == true;
       _seatedAt = j['seatedAt'] as String?;
+      _partyScreen = j['partyScreen'] == true;
       _pokerOdds = j['odds'] as bool? ?? true;
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
@@ -1139,6 +1151,7 @@ class Account extends ChangeNotifier {
     'party': ?_partyId,
     if (_moderator) 'mod': true,
     'seatedAt': ?_seatedAt,
+    if (_partyScreen) 'partyScreen': true,
     if (!_pokerOdds) 'odds': false,
     if (!_sound) 'sound': false,
     'volume': _volume,

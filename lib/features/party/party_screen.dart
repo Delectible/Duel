@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
@@ -44,6 +45,8 @@ class _PartyScreenState extends State<PartyScreen> {
     // Coming to look at the party: catch it up on your name, face and
     // version if it's behind (and hand the crown on if the host's gone).
     unawaited(PartyScope.read(context)?.hello());
+    // Closed (or the page refreshed) while here: it opens here again.
+    AccountScope.read(context).partyScreen = true;
   }
 
   @override
@@ -80,7 +83,14 @@ class _PartyScreenState extends State<PartyScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) AccountScope.read(context).partyScreen = false;
+    },
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) {
     final party = PartyScope.of(context);
     final header = Row(
       children: [

@@ -22,6 +22,7 @@ import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
 import '../moderator/notice_banner.dart';
 import '../party/party_call.dart';
+import '../party/party_screen.dart';
 import '../party/version_notice.dart';
 import '../preview/game_preview_screen.dart';
 import '../profile/profile_screen.dart';
@@ -504,6 +505,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
         if (mounted) unawaited(showVersionNotice(context, party, newer));
       });
     }
+    _backToParty(party);
     // Open the game for everyone playing it (not for someone who left it:
     // they come back through Game In Progress).
     if (party == null || !party.inGame) return _hangUp();
@@ -584,6 +586,31 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     }
     PlaySetupScope.read(context)?.mode = PlayMode.friends;
     unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => open(party))));
+  }
+
+  var _partyChecked = false;
+
+  /// Reopening the app (a refresh in the browser): back on the party
+  /// screen if that's where you were, once the party is back (a game the
+  /// party is playing opens over it).
+  void _backToParty(PartyService? party) {
+    if (_partyChecked || party == null) return;
+    final account = AccountScope.read(context);
+    if (account.partyId == null) {
+      _partyChecked = true;
+      return;
+    }
+    if (!party.inParty) return;
+    _partyChecked = true;
+    final screen = account.partyScreen;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Back in your party: the bar says so (not Bots, as a fresh start).
+      PlaySetupScope.read(context)?.mode = PlayMode.friends;
+      final nav = Navigator.of(context);
+      if (!screen || nav.canPop()) return;
+      unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
+    });
   }
 
   /// Reopening the app: back to the cash or Blackjack table you were

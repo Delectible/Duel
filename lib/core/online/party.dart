@@ -521,7 +521,9 @@ class PartyService extends ChangeNotifier {
     _partySub = _matchSub = _mineSub = null;
     party = match = mine = null;
     _matchId = null;
-    account.partyId = null;
+    account
+      ..partyId = null
+      ..partyScreen = false;
     _notify();
   }
 
