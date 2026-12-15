@@ -11,6 +11,7 @@ import 'package:duel_engine/crazy_eights/crazy_eights.dart';
 import 'package:duel_engine/crazy_eights/eights_bot.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../eights_notes.dart';
 
@@ -30,7 +31,7 @@ enum EightsPhase {
 
 /// Runs a game of Crazy Eights against bots for the table screen. Seat 0 is
 /// you.
-class EightsController extends ChangeNotifier {
+class EightsController extends ChangeNotifier implements Resumable {
   EightsController({
     required int bots,
     required this.difficulty,
@@ -38,10 +39,31 @@ class EightsController extends ChangeNotifier {
     this.pace = 1,
     this.you = const Persona.you(),
     this.link,
+    this._saved,
   }) : _rng = rng ?? Random(),
        assert(bots >= 1 && bots <= 3) {
     _start(bots);
   }
+
+  /// A game picked up again ([snapshot]), used by the first deal.
+  Map<String, Object?>? _saved;
+
+  /// The deck's seed and every move so far (bot games): enough to deal
+  /// the same game again and replay it.
+  int _seed = 0;
+  final List<Map<String, Object?>> _moves = [];
+
+  void _record(Map<String, Object?> m) {
+    if (link == null) _moves.add(m);
+  }
+
+  @override
+  int get saveMark => Object.hash(round, _moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => link != null || game.isOver
+      ? null
+      : {'seed': _seed, 'personas': personasToJson(personas), 'moves': [..._moves]};
 
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
@@ -134,13 +156,30 @@ class EightsController extends ChangeNotifier {
       _after(caughtUp ? 300 : 1400, _step);
       return;
     }
-    personas = [you, ...Persona.bots(bots, _rng)];
-    game = CrazyEights(players: bots + 1, rng: _rng);
-    _bots = [for (var p = 0; p <= bots; p++) p == 0 ? null : EightsBot(difficulty: difficulty, rng: _rng)];
-    draws.clear();
+    final saved = _saved;
+    _saved = null;
+    personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+    _seed = saved?['seed'] as int? ?? newSeed(_rng);
+    game = CrazyEights(players: personas.length, rng: Random(_seed));
+    _bots = [
+      for (var p = 0; p < personas.length; p++) p == 0 ? null : EightsBot(difficulty: difficulty, rng: _rng),
+    ];
+    _moves.clear();
     pendingEight = null;
     round++;
     phase = EightsPhase.dealing;
+    if (saved != null) {
+      // Picked up again: everything so far, at once.
+      for (final m in movesOf(saved)) {
+        _apply(m);
+        _moves.add(m);
+      }
+      draws.clear();
+      _heard = game.events.length;
+      _after(300, _step);
+      return;
+    }
+    draws.clear();
     _heard = game.events.length;
     // Your cards come in 110 ms apart.
     Sound.deal(bots == 1 ? 7 : 5, gapMs: 110);
@@ -192,15 +231,13 @@ class EightsController extends ChangeNotifier {
     final bot = _bots[p];
     if (bot == null) return; // your turn
     _after(700 + _rng.nextInt(600), () {
-      switch (bot.decide(game, p)) {
-        case PlayCard(:final card, :final suit):
-          game.play(p, card, chose: suit);
-        case DrawCard():
-          game.draw(p);
-          draws.add((game.events.length, p));
-        case PassTurn():
-          game.pass(p);
-      }
+      final m = switch (bot.decide(game, p)) {
+        PlayCard(:final card, :final suit) => {'p': p, 'kind': 'play', 'card': '$card', 'suit': ?suit?.index},
+        DrawCard() => {'p': p, 'kind': 'draw'},
+        PassTurn() => {'p': p, 'kind': 'pass'},
+      };
+      _apply(m);
+      _record(m);
       _afterMove();
     });
   }
@@ -246,6 +283,7 @@ class EightsController extends ChangeNotifier {
     }
     game.play(0, card);
     link?.send({'kind': 'play', 'card': '$card'});
+    _record({'p': 0, 'kind': 'play', 'card': '$card'});
     _afterMove();
   }
 
@@ -256,6 +294,7 @@ class EightsController extends ChangeNotifier {
     phase = EightsPhase.playing;
     game.play(0, eight, chose: suit);
     link?.send({'kind': 'play', 'card': '$eight', 'suit': suit.index});
+    _record({'p': 0, 'kind': 'play', 'card': '$eight', 'suit': suit.index});
     _afterMove();
   }
 
@@ -270,6 +309,7 @@ class EightsController extends ChangeNotifier {
     if (!yourTurn || !game.canDraw) return;
     game.draw(0);
     link?.send({'kind': 'draw'});
+    _record({'p': 0, 'kind': 'draw'});
     draws.add((game.events.length, 0));
     if (game.turn == 0) {
       _heard = game.events.length;
@@ -285,6 +325,7 @@ class EightsController extends ChangeNotifier {
     if (!yourTurn || !game.canPass) return;
     game.pass(0);
     link?.send({'kind': 'pass'});
+    _record({'p': 0, 'kind': 'pass'});
     _afterMove();
   }
 
