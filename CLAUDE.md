@@ -398,6 +398,8 @@ weights cut from the variable font.
   (`duel_engine/hash.dart`). Sound: Web Audio (`web_sfx_web.dart`),
   unlocked by the first tap or key; music off for new players there.
   Home shows `GetTheApp` in the browser; Escape goes back (main.dart).
+- Friend links `/f/CODE` (`FriendLink`, same file as `JoinLink`; friend
+  code Share / Copy send it): `JoinLinkWatcher` adds them (`addByCode`).
 - Join links `/j/CODE`: `JoinLink` (`core/online/join_link.dart`; Share +
   QR on the party screen), `JoinLinkWatcher` under the welcome screen joins
   via `openInvite`; Android App Links in `AndroidManifest.xml` (Flutter

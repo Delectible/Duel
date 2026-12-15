@@ -875,7 +875,8 @@ class GameSummary extends StatelessWidget {
                 color: Toon.card,
                 radius: 12,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                onPressed: () => showLeaderboard(context, 'holdem', "Texas Hold'em", notes: const PokerNotes()),
+                onPressed: () =>
+                    showLeaderboard(context, 'holdem', "Texas Hold'em", notes: const PokerNotes()),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

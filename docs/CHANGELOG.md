@@ -911,6 +911,11 @@ Bots first; online with a party comes later (each needs the referee).
   player's sheet (refused for moderators and people playing right now);
   the sheet lists their devices (added, last seen, push).
 
+- [~] **65.4 Friends in the profile, friend links**: the profile's
+  friends corner is one Friends button (code and Share on the Friends
+  screen); Share / Copy send a link (`/f/CODE`) that opens Duel and adds
+  you as a friend (Android app or the browser; iPhone opens the browser).
+
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 
 - [x] **64.1 The browser runs smoother** → 1.8.1 · 2026-12-15 · 4f42cd1 ·: the site is built with

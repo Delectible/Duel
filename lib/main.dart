@@ -37,6 +37,7 @@ Future<void> main() async {
   Diagnostics.start();
   // Opened by a join link (/j/CODE): that party, once you've a name.
   JoinLink.fromLaunch();
+  FriendLink.fromLaunch();
   final account = Account(store: await _store());
   final setup = PlaySetup();
   // The app shows straight away; online joins in when Firebase has started
@@ -198,13 +199,14 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     return KeyEventResult.handled;
   }
 
-  /// A join link opened the app while it was running (Android App Links):
-  /// [JoinLinkWatcher] takes it from there. Anything else: not ours.
+  /// A join or friend link opened the app while it was running (Android App
+  /// Links): [JoinLinkWatcher] takes it from there. Anything else: not ours.
   @override
-  Future<bool> didPushRouteInformation(RouteInformation info) async => JoinLink.arrived(info.uri.toString());
+  Future<bool> didPushRouteInformation(RouteInformation info) async =>
+      JoinLink.arrived(info.uri.toString()) || FriendLink.arrived(info.uri.toString());
 
   /// Home, whatever the app was opened with (a join link's `/j/CODE` is
-  /// [JoinLink]'s, not a screen).
+  /// [JoinLink]'s, a friend link's `/f/CODE` [FriendLink]'s, not screens).
   late final Widget _home = SocialWatcher(
     child: FirstRun(
       on: widget.welcome,

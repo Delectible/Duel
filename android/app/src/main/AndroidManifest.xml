@@ -32,7 +32,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Join links (https://duel.darkroomcamera.app/j/CODE) open the
+            <!-- Join links (https://duel.darkroomcamera.app/j/CODE) and friend
+                 links (/f/CODE) open the
                  app once Android has checked the site's
                  .well-known/assetlinks.json (web/; Play's app signing
                  SHA-256). Flutter hands the path to the app as a route
@@ -44,6 +45,7 @@
                 <data android:scheme="https" />
                 <data android:host="duel.darkroomcamera.app" />
                 <data android:pathPrefix="/j/" />
+                <data android:pathPrefix="/f/" />
             </intent-filter>
             <meta-data
                 android:name="flutter_deeplinking_enabled"

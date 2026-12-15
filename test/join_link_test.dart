@@ -20,4 +20,12 @@ void main() {
     expect(JoinLink.take(), 'AB12CD');
     expect(JoinLink.pending.value, isNull);
   });
+
+  test('friend links: /f/ and a 7-character code', () {
+    expect(FriendLink.codeIn('/f/ab12cd3'), 'AB12CD3');
+    expect(FriendLink.codeIn(FriendLink.url('XY34ZW5')), 'XY34ZW5');
+    expect(FriendLink.codeIn('/j/AB12CD'), isNull);
+    expect(JoinLink.codeIn('/f/AB12CD3'), isNull);
+    expect(FriendLink.message('XY34ZW5'), contains('https://duel.darkroomcamera.app/f/XY34ZW5'));
+  });
 }

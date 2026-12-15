@@ -381,45 +381,45 @@ class _Preview extends StatelessWidget {
                     child: _RecordScene(track: track, felt: felt, art: art, playing: hearing == track),
                   )
                 : Stack(
-              alignment: Alignment.center,
-              children: [
-                // A table in the felt, a card in the back, your face.
-                Positioned.fill(child: _FeltSwatch(felt: felt, radius: 22)),
-                Positioned(
-                  left: 22,
-                  child: Transform.rotate(
-                    angle: -0.18,
-                    child: _BackSwatch(back: back, width: art * 0.39),
-                  ),
-                ),
-                Positioned(
-                  left: 22 + art * 0.2,
-                  child: Transform.rotate(
-                    angle: 0.08,
-                    child: _BackSwatch(back: back, width: art * 0.39),
-                  ),
-                ),
-                Positioned(
-                  right: 20,
-                  child: TweenAnimationBuilder<double>(
-                    key: ValueKey(avatar),
-                    tween: Tween(begin: 0.85, end: 1),
-                    duration: const Duration(milliseconds: 380),
-                    curve: Curves.elasticOut,
-                    builder: (context, t, child) => Transform.scale(scale: t, child: child),
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Toon.cardFace,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Toon.inkLight, width: 3),
+                    alignment: Alignment.center,
+                    children: [
+                      // A table in the felt, a card in the back, your face.
+                      Positioned.fill(child: _FeltSwatch(felt: felt, radius: 22)),
+                      Positioned(
+                        left: 22,
+                        child: Transform.rotate(
+                          angle: -0.18,
+                          child: _BackSwatch(back: back, width: art * 0.39),
+                        ),
                       ),
-                      child: Face.of(avatar, size: art * 0.64),
-                    ),
+                      Positioned(
+                        left: 22 + art * 0.2,
+                        child: Transform.rotate(
+                          angle: 0.08,
+                          child: _BackSwatch(back: back, width: art * 0.39),
+                        ),
+                      ),
+                      Positioned(
+                        right: 20,
+                        child: TweenAnimationBuilder<double>(
+                          key: ValueKey(avatar),
+                          tween: Tween(begin: 0.85, end: 1),
+                          duration: const Duration(milliseconds: 380),
+                          curve: Curves.elasticOut,
+                          builder: (context, t, child) => Transform.scale(scale: t, child: child),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Toon.cardFace,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Toon.inkLight, width: 3),
+                            ),
+                            child: Face.of(avatar, size: art * 0.64),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: 12),
           if (i == null)
@@ -497,7 +497,10 @@ class _ListenButton extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Text(on ? 'Stop' : 'Listen', style: Toon.text(16, weight: FontWeight.w700, color: Toon.on(fill))),
+          Text(
+            on ? 'Stop' : 'Listen',
+            style: Toon.text(16, weight: FontWeight.w700, color: Toon.on(fill)),
+          ),
         ],
       ),
     );
@@ -519,14 +522,11 @@ class _BuyButton extends StatelessWidget {
         key: const Key('wear'),
         color: on ? Toon.card : Toon.blue,
         onPressed: on ? null : () => account.wear(item),
-        child: Text(
-          switch (item.kind) {
-            ItemKind.face => on ? 'Wearing' : 'Wear',
-            ItemKind.music => on ? 'Playing' : 'Play',
-            _ => on ? 'In use' : 'Use',
-          },
-          style: Toon.text(18, weight: FontWeight.w700),
-        ),
+        child: Text(switch (item.kind) {
+          ItemKind.face => on ? 'Wearing' : 'Wear',
+          ItemKind.music => on ? 'Playing' : 'Play',
+          _ => on ? 'In use' : 'Use',
+        }, style: Toon.text(18, weight: FontWeight.w700)),
       );
     }
     final short = item.price - account.balance;
@@ -1061,7 +1061,11 @@ class _MusicShelf extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-              decoration: Toon.box(i == picked ? Toon.yellow : Toon.card, radius: 14, shadow: i == picked ? 0 : 3),
+              decoration: Toon.box(
+                i == picked ? Toon.yellow : Toon.card,
+                radius: 14,
+                shadow: i == picked ? 0 : 3,
+              ),
               child: Row(
                 children: [
                   Record(color: Color(i.track!.color), size: 44),
@@ -1070,15 +1074,16 @@ class _MusicShelf extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          i.name,
-                          style: Toon.text(16, color: i == picked ? Toon.inkLight : null),
-                        ),
+                        Text(i.name, style: Toon.text(16, color: i == picked ? Toon.inkLight : null)),
                         Text(
                           i.track!.blurb,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Toon.text(12, weight: FontWeight.w500, color: i == picked ? Toon.inkLight : Toon.muted),
+                          style: Toon.text(
+                            12,
+                            weight: FontWeight.w500,
+                            color: i == picked ? Toon.inkLight : Toon.muted,
+                          ),
                         ),
                       ],
                     ),
@@ -1093,7 +1098,11 @@ class _MusicShelf extends StatelessWidget {
                   else
                     Text(
                       account.money(i.price),
-                      style: Toon.text(14, weight: FontWeight.w700, color: i == picked ? Toon.inkLight : null),
+                      style: Toon.text(
+                        14,
+                        weight: FontWeight.w700,
+                        color: i == picked ? Toon.inkLight : null,
+                      ),
                     ),
                 ],
               ),

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/friends_service.dart';
+import '../../core/online/join_link.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
 import '../../core/session/away.dart';
@@ -220,13 +221,14 @@ class _FriendsScreenState extends State<FriendsScreen> {
   }
 }
 
-/// Copy and Share for your friend code.
+/// Copy and Share for your friend code: both send a friend link
+/// ([FriendLink]) that opens Duel and adds you.
 class FriendCodeButtons extends StatelessWidget {
   const FriendCodeButtons({super.key, required this.code});
 
   final String code;
 
-  String get _message => 'Add me on Duel! My friend code: $code';
+  String get _message => FriendLink.message(code);
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -414,8 +416,8 @@ class _FriendTile extends StatelessWidget {
   }
 }
 
-/// Profile's friends corner: your friend code (copy, share) and the way to
-/// your friends. Nothing offline.
+/// Profile's way to your friends: one button (the code, Share and the
+/// list are on [FriendsScreen]). Nothing offline.
 class FriendsCard extends StatelessWidget {
   const FriendsCard({super.key});
 
@@ -426,58 +428,21 @@ class FriendsCard extends StatelessWidget {
     return ListenableBuilder(
       listenable: social.friends,
       builder: (context, _) {
-        final code = social.friends.code;
+        final n = social.friends.list.length;
         return Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: ToonBox(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: ToonButton(
+            key: const Key('open friends'),
+            color: Toon.purple,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen())),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text('Friends', style: Toon.text(18, weight: FontWeight.w700)),
-                    ),
-                    ToonButton(
-                      key: const Key('open friends'),
-                      color: Toon.purple,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      onPressed: () => Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen())),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.group_rounded, size: 20, color: Toon.on(Toon.purple)),
-                          const SizedBox(width: 6),
-                          Text(
-                            social.friends.list.isEmpty
-                                ? 'Friends'
-                                : 'Friends (${social.friends.list.length})',
-                            style: Toon.text(16, color: Toon.on(Toon.purple)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if (code != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Your friend code',
-                    style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                  ),
-                  Text(
-                    code,
-                    key: const Key('profile friend code'),
-                    style: Toon.text(26, weight: FontWeight.w700).copyWith(letterSpacing: 4),
-                  ),
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: FriendCodeButtons(code: code),
-                  ),
-                ],
+                Icon(Icons.group_rounded, size: 22, color: Toon.on(Toon.purple)),
+                const SizedBox(width: 8),
+                Text(n == 0 ? 'Friends' : 'Friends ($n)', style: Toon.text(18, color: Toon.on(Toon.purple))),
               ],
             ),
           ),

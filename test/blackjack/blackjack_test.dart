@@ -222,7 +222,11 @@ void secondChanceTests() {
       );
       expect(burn(streak: 3), 0);
       expect(burn(roll: 0.6), 0);
-      expect(burn(shoe: Shoe(Random(1), stacked: c('Ts 9h Kd 8c'))), 0, reason: '20 beats 17');
+      expect(
+        burn(shoe: Shoe(Random(1), stacked: c('Ts 9h Kd 8c'))),
+        0,
+        reason: '20 beats 17',
+      );
     });
 
     test('a shoe deals deep: the cut card sits past 80%', () {

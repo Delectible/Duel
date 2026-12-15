@@ -240,6 +240,16 @@ void main() {
     await close();
   });
 
+  testWidgets('a friend link (/f/CODE) adds them and says so', (tester) async {
+    await open(tester, phones['small']!);
+    expect(FriendLink.arrived(FriendLink.url(sam.social.friendCode!)), isTrue);
+    await wait(1200);
+    expect(FriendLink.pending.value, isNull, reason: 'taken');
+    expect(luca.social.friends.isFriend(sam.auth.currentUid!), isTrue);
+    expect(find.textContaining('friends now'), findsOneWidget);
+    await close();
+  });
+
   testWidgets('a join link while in another party asks first', (tester) async {
     await open(tester, phones['pixel9pro']!);
     expect(await run(() => luca.party.create()), isNull);

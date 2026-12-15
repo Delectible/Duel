@@ -84,7 +84,12 @@ void main() {
       expect(out['at'], {'name': 9});
       // Settings follow you: set elsewhere, they're set here.
       final off = ProfileMerge.apply(
-        {'music': 'tiki', 'volume': 0.1, 'sound': false, 'lounge': {'boss': 1}},
+        {
+          'music': 'tiki',
+          'volume': 0.1,
+          'sound': false,
+          'lounge': {'boss': 1},
+        },
         {
           'music': 'off',
           'volume': 0.5,

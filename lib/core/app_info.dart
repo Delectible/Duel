@@ -30,15 +30,7 @@ class AppInfo {
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
-    (
-      '1.8',
-      [
-        'Link your devices',
-        'Join links to share',
-        'Duel in the browser',
-        'Settings follow you',
-      ],
-    ),
+    ('1.8', ['Link your devices', 'Join links to share', 'Duel in the browser', 'Settings follow you']),
     (
       '1.7',
       [
