@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/cash_service.dart';
+import '../../../core/online/doing.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
 import '../../../core/session/play_setup.dart';
@@ -133,7 +134,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
   Future<void> _open(Doc doc) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CashScreen.online(service: _service!, doc: doc, pace: widget.pace),
+        builder: (_) => DoingMark(
+          doing: DoingNow('cash', game: 'holdem', id: '${doc['stake'] ?? ''}'),
+          child: CashScreen.online(service: _service!, doc: doc, pace: widget.pace),
+        ),
       ),
     );
     if (mounted) unawaited(_load());
@@ -173,7 +177,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     account.cashIn(pips);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CashScreen(table: table, buyIn: pips, seat: seat, pace: widget.pace),
+        builder: (_) => DoingMark(
+          doing: DoingNow('cash', game: 'holdem', id: table.stake.name),
+          child: CashScreen(table: table, buyIn: pips, seat: seat, pace: widget.pace),
+        ),
       ),
     );
     if (mounted) unawaited(_load());

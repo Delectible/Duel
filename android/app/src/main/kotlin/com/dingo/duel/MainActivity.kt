@@ -1,5 +1,7 @@
 package com.dingo.duel
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +18,17 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         preferFastestRefreshRate()
+        makeNotificationChannel()
+    }
+
+    // The channel Duel's notifications arrive on (invites, friends, your
+    // turn): named in AndroidManifest.xml and by the referee (FcmPusher).
+    private fun makeNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val channel = NotificationChannel("duel", "Friends and games", NotificationManager.IMPORTANCE_HIGH)
+        channel.description = "Invites from friends, new friends, and your turn while you're away"
+        manager.createNotificationChannel(channel)
     }
 
     // Asked again whenever the app comes back: some phones drop the request

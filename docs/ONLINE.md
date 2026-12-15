@@ -108,6 +108,28 @@ Everything after this deploys by itself from `main`.
    get to push notifications ("your turn", invites) and TestFlight. App
    Check (stops fake clients) comes with it.
 
+9. **Friends, notifications, moving phones** (once, after this lands on
+   `main`):
+   - Cloud Shell, Duel project: run `setup_gcp.sh` again (step 6; it's
+     safe to re-run). It turns on the IAM Credentials and FCM APIs, gives
+     the referee `roles/firebasecloudmessaging.admin` (sending
+     notifications) and lets it sign as itself
+     (`roles/iam.serviceAccountTokenCreator` on `duel-referee`: the custom
+     sign-in tokens for reinstalls and moved phones). Ignore the new key it
+     prints; the GitHub secret stays as it is. Then Actions > Online > Run
+     workflow (deploys the referee, rules and the new TTLs: `transfers`,
+     `limits`).
+   - Android needs nothing more (FCM uses the app already registered).
+   - iPhone: developer.apple.com > Certificates, IDs & Profiles >
+     Identifiers > `com.dingo.duel` > tick **Push Notifications** > Save.
+     Then Keys > + > name "Duel push", tick **Apple Push Notifications
+     service (APNs)** > Continue > Register > download the `.p8` (only
+     once) and note its **Key ID** and your **Team ID** (top right).
+     Firebase console > Project settings > Cloud Messaging > Apple app
+     configuration > APNs authentication key > Upload: the `.p8`, Key ID,
+     Team ID. One key works for TestFlight and the App Store.
+   - Sideloaded builds (Sideloadly) have no push; everything else works.
+
 What's already done on my side: the shared rules package, the referee
 (parties, moves, timeouts, rematch) tested against a local Firestore,
 the security rules, the deploy pipeline, Firebase in the app (switched

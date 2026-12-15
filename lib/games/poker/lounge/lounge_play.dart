@@ -5,6 +5,7 @@ import 'package:duel_engine/poker/tournament.dart';
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
+import '../../../core/online/doing.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
 import '../ui/lounge_games.dart';
@@ -27,7 +28,10 @@ Future<void> openLoungeGame(BuildContext context, LoungeGame game, {int? stake, 
   Sound.play(Sfx.tap, gain: 0.6);
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => PokerScreen.lounge(lounge: game, stake: ticket, pace: pace, seed: seed),
+      builder: (_) => DoingMark(
+        doing: const DoingNow('bot', game: 'holdem'),
+        child: PokerScreen.lounge(lounge: game, stake: ticket, pace: pace, seed: seed),
+      ),
     ),
   );
 }

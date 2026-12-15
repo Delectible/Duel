@@ -195,8 +195,25 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
+          # Push notifications: the archive is unsigned, so nothing in it asks
+          # for push yet. Ad-hoc sign it with ios/Runner/Runner.entitlements
+          # (aps-environment); the export then signs for the App Store with a
+          # profile that has push. Should that export fail, the plain archive
+          # (as before, no push) goes up instead.
+          cp -R "$RUNNER_TEMP/Runner.xcarchive" "$RUNNER_TEMP/Plain.xcarchive"
+          APP="$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+          for f in "$APP/Frameworks/"*.framework "$APP/Frameworks/"*.dylib; do
+            if [ -e "$f" ]; then codesign --force --sign - --timestamp=none "$f"; fi
+          done
+          codesign --force --sign - --timestamp=none --entitlements ios/Runner/Runner.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>/dev/null | grep -q aps-environment && echo "asks for push"
+          if ! xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"; then
+            echo "::warning title=No push::The export with push failed: uploading the build without push notifications."
+            rm -rf "$RUNNER_TEMP/export"
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Plain.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
+          fi
       - name: Forget the key
         if: always() && steps.asc.outputs.ok == 'true'
         run: rm -rf "$RUNNER_TEMP/asc"

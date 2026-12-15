@@ -1,0 +1,483 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/avatars/faces.dart';
+import '../../core/online/doing.dart';
+import '../../core/online/friends_service.dart';
+import '../../core/online/party.dart';
+import '../../core/online/social.dart';
+import '../../core/theme/split_page.dart';
+import '../../core/theme/toon.dart';
+import '../../games/catalog.dart';
+import '../party/party_screen.dart';
+
+/// Your friends: who's online and what they're doing, Invite (they get a
+/// notification that brings them straight into your party), your friend
+/// code to share, and adding someone by theirs.
+class FriendsScreen extends StatefulWidget {
+  const FriendsScreen({super.key, this.refreshEvery = const Duration(seconds: 30)});
+
+  /// How often the list is fetched again while it's showing.
+  final Duration refreshEvery;
+
+  @override
+  State<FriendsScreen> createState() => _FriendsScreenState();
+}
+
+class _FriendsScreenState extends State<FriendsScreen> {
+  final _code = TextEditingController();
+  Timer? _refresh;
+  Social? _social;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final social = Social.of(PartyScope.of(context));
+    if (social == _social) return;
+    _social = social;
+    _refresh?.cancel();
+    if (social == null) return;
+    unawaited(social.friends.refresh());
+    _refresh = Timer.periodic(widget.refreshEvery, (_) => unawaited(social.friends.refresh()));
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _say(String? message) {
+    if (message == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final social = _social;
+    final header = Row(
+      children: [
+        ToonButton(
+          color: Toon.card,
+          padding: const EdgeInsets.all(8),
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Icon(Icons.arrow_back_rounded),
+        ),
+        const SizedBox(width: 12),
+        Text('Friends', style: Toon.text(26, weight: FontWeight.w700)),
+      ],
+    );
+    if (social == null) {
+      return Scaffold(
+        body: SplitPage(
+          left: [
+            header,
+            const SizedBox(height: 16),
+            ToonBox(
+              child: Text(
+                'Friends need the internet. Connect, then close and reopen Duel.',
+                style: Toon.text(16, weight: FontWeight.w500),
+              ),
+            ),
+          ],
+          right: const [],
+        ),
+      );
+    }
+    return DoingMark(
+      doing: DoingNow.menu,
+      child: Scaffold(
+        body: ListenableBuilder(
+          listenable: social.friends,
+          builder: (context, _) => SplitPage(
+            left: [header, const SizedBox(height: 16), ..._yourCode(social), ..._add(social)],
+            right: _list(social),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _yourCode(Social social) {
+    final code = social.friends.code;
+    return [
+      ToonBox(
+        color: Toon.yellow,
+        child: Column(
+          children: [
+            Text('Your friend code', style: Toon.text(15, color: Toon.inkLight)),
+            FittedBox(
+              child: Text(
+                code ?? '…',
+                key: const Key('friend code'),
+                style: Toon.text(
+                  40,
+                  weight: FontWeight.w700,
+                  color: Toon.inkLight,
+                ).copyWith(letterSpacing: 6),
+              ),
+            ),
+            const SizedBox(height: 6),
+            if (code != null) FriendCodeButtons(code: code),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+    ];
+  }
+
+  List<Widget> _add(Social social) => [
+    ToonBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Add a friend', style: Toon.text(18, weight: FontWeight.w700)),
+          Text(
+            "Type in their friend code. You're friends straight away (they get told).",
+            style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: Toon.box(Toon.paper, radius: 12, shadow: 0),
+                  child: TextField(
+                    key: const Key('friend code field'),
+                    controller: _code,
+                    maxLength: 7,
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: Toon.text(22, weight: FontWeight.w700).copyWith(letterSpacing: 3),
+                    cursorColor: Toon.fg,
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      counterText: '',
+                      hintText: 'ABC1234',
+                    ),
+                    onSubmitted: (_) => _addNow(social),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ToonButton(
+                key: const Key('add friend'),
+                color: Toon.green,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                onPressed: social.friends.busy ? null : () => _addNow(social),
+                child: Text('Add', style: Toon.text(18, weight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 16),
+  ];
+
+  Future<void> _addNow(Social social) async {
+    FocusScope.of(context).unfocus();
+    final error = await social.friends.addByCode(_code.text);
+    if (error == null) _code.clear();
+    _say(error ?? 'Friends now!');
+  }
+
+  List<Widget> _list(Social social) {
+    final friends = [...social.friends.list]..sort((a, b) => a.online == b.online ? 0 : (a.online ? -1 : 1));
+    return [
+      Text('Your friends', style: Toon.text(18, weight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      if (friends.isEmpty)
+        ToonBox(
+          child: Text(
+            social.friends.loaded
+                ? 'No friends yet. Share your code, type in theirs, or tap + on someone in your party.'
+                : 'Looking…',
+            style: Toon.text(15, weight: FontWeight.w500),
+          ),
+        ),
+      for (final f in friends)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _FriendTile(friend: f, social: social, say: _say),
+        ),
+      const SizedBox(height: 16),
+    ];
+  }
+}
+
+/// Copy and Share for your friend code.
+class FriendCodeButtons extends StatelessWidget {
+  const FriendCodeButtons({super.key, required this.code});
+
+  final String code;
+
+  String get _message => 'Add me on Duel! My friend code: $code';
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      ToonButton(
+        key: const Key('copy friend code'),
+        color: Toon.card,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: _message));
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text('Copied. Paste it to your friend.')));
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.copy_rounded, size: 20),
+            const SizedBox(width: 6),
+            Text('Copy', style: Toon.text(16)),
+          ],
+        ),
+      ),
+      ToonButton(
+        key: const Key('share friend code'),
+        color: Toon.card,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        onPressed: () async {
+          final box = context.findRenderObject() as RenderBox?;
+          try {
+            await SharePlus.instance.share(
+              ShareParams(
+                text: _message,
+                sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+              ),
+            );
+          } on Object {
+            // No share sheet here (tests): Copy still works.
+          }
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.ios_share_rounded, size: 20),
+            const SizedBox(width: 6),
+            Text('Share', style: Toon.text(16)),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// What a friend is up to, in words.
+String friendStatus(Friend f, {DateTime? now}) {
+  if (!f.online) {
+    final seen = f.seen;
+    if (seen == null) return 'Offline';
+    final ago = (now ?? DateTime.now()).difference(seen);
+    return 'Last seen ${switch (ago) {
+      _ when ago.inMinutes < 1 => 'just now',
+      _ when ago.inHours < 1 => '${ago.inMinutes} min ago',
+      _ when ago.inDays < 1 => '${ago.inHours} h ago',
+      _ when ago.inDays == 1 => 'yesterday',
+      _ => '${ago.inDays} days ago',
+    }}';
+  }
+  final game = games.where((g) => g.id == f.game).firstOrNull?.name;
+  return switch (f.doing) {
+    'match' => game == null ? 'Playing online' : 'Playing $game',
+    'bot' => game == null ? 'Playing the bots' : 'Playing $game with bots',
+    'party' => 'In a party',
+    'cash' => "At a Hold'em table",
+    'bj' => 'At a Blackjack table',
+    _ => 'Online',
+  };
+}
+
+class _FriendTile extends StatelessWidget {
+  const _FriendTile({required this.friend, required this.social, required this.say});
+
+  final Friend friend;
+  final Social social;
+  final void Function(String?) say;
+
+  @override
+  Widget build(BuildContext context) => ToonBox(
+    key: Key('friend ${friend.name}'),
+    padding: const EdgeInsets.all(10),
+    child: Row(
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Face(friend.persona, size: 46),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                key: Key('online ${friend.name} ${friend.online}'),
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: friend.online ? Toon.green : Toon.grey,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Toon.card, width: 3),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(friend.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Toon.text(18)),
+              Text(
+                friendStatus(friend),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        ToonButton(
+          key: Key('invite ${friend.name}'),
+          color: Toon.green,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          onPressed: social.friends.busy ? null : () => _invite(context),
+          child: Text(
+            'Invite',
+            style: Toon.text(15, weight: FontWeight.w700, color: Toon.on(Toon.green)),
+          ),
+        ),
+        IconButton(
+          key: Key('remove ${friend.name}'),
+          tooltip: 'Remove',
+          icon: Icon(Icons.more_vert_rounded, color: Toon.muted),
+          onPressed: () => _remove(context),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _invite(BuildContext context) async {
+    final error = await social.friends.invite(friend.uid);
+    if (error != null) return say(error);
+    say('Invited ${friend.name}. They get a notification to join you.');
+    if (!context.mounted) return;
+    // Over to your party, to wait for them.
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
+  }
+
+  Future<void> _remove(BuildContext context) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Toon.card,
+        title: Text('Remove ${friend.name}?', style: Toon.text(20, weight: FontWeight.w700)),
+        content: Text(
+          "You'll be off each other's lists. You can add each other again any time.",
+          style: Toon.text(15, weight: FontWeight.w500),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Keep', style: Toon.text(16)),
+          ),
+          TextButton(
+            key: const Key('confirm remove'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Remove', style: Toon.text(16, color: Toon.red)),
+          ),
+        ],
+      ),
+    );
+    if (sure == true) say(await social.friends.remove(friend.uid));
+  }
+}
+
+/// Profile's friends corner: your friend code (copy, share) and the way to
+/// your friends. Nothing offline.
+class FriendsCard extends StatelessWidget {
+  const FriendsCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final social = Social.of(PartyScope.of(context));
+    if (social == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: social.friends,
+      builder: (context, _) {
+        final code = social.friends.code;
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: ToonBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Friends', style: Toon.text(18, weight: FontWeight.w700)),
+                    ),
+                    ToonButton(
+                      key: const Key('open friends'),
+                      color: Toon.purple,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen())),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.group_rounded, size: 20, color: Toon.on(Toon.purple)),
+                          const SizedBox(width: 6),
+                          Text(
+                            social.friends.list.isEmpty
+                                ? 'Friends'
+                                : 'Friends (${social.friends.list.length})',
+                            style: Toon.text(16, color: Toon.on(Toon.purple)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (code != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your friend code',
+                    style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                  Text(
+                    code,
+                    key: const Key('profile friend code'),
+                    style: Toon.text(26, weight: FontWeight.w700).copyWith(letterSpacing: 4),
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FriendCodeButtons(code: code),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

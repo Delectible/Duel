@@ -6,8 +6,9 @@
 # - Turns on the services the referee needs.
 # - A home for the referee's images (Artifact Registry, Northern Virginia).
 # - duel-referee: the account the referee runs as. It may read and write
-#   Firestore and read Cloud Monitoring (the moderator dashboard's usage
-#   numbers), nothing else.
+#   Firestore, read Cloud Monitoring (the moderator dashboard's usage
+#   numbers), send notifications (FCM), and sign as itself (custom tokens:
+#   getting your player back after a reinstall or a move to a new phone).
 # - duel-deploy: the account GitHub deploys with. Its key is printed at
 #   the end: paste it into the repo secret GCP_DEPLOY_KEY.
 # Safe to run twice.
@@ -20,7 +21,7 @@ gcloud config set project "$PROJECT" >/dev/null
 
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   firestore.googleapis.com firebaserules.googleapis.com iam.googleapis.com \
-  cloudresourcemanager.googleapis.com monitoring.googleapis.com
+  cloudresourcemanager.googleapis.com monitoring.googleapis.com iamcredentials.googleapis.com fcm.googleapis.com
 
 gcloud artifacts repositories describe duel --location "$REGION" >/dev/null 2>&1 ||
   gcloud artifacts repositories create duel --location "$REGION" --repository-format docker \
@@ -45,6 +46,11 @@ account duel-referee "Duel referee (Cloud Run)"
 account duel-deploy "Duel deploy (GitHub Actions)"
 grant duel-referee roles/datastore.user
 grant duel-referee roles/monitoring.viewer
+grant duel-referee roles/firebasecloudmessaging.admin
+# The referee signs custom tokens as itself (IAM Credentials signJwt).
+gcloud iam service-accounts add-iam-policy-binding "duel-referee@$PROJECT.iam.gserviceaccount.com" \
+  --member "serviceAccount:duel-referee@$PROJECT.iam.gserviceaccount.com" \
+  --role roles/iam.serviceAccountTokenCreator >/dev/null
 for role in roles/run.admin roles/artifactregistry.writer roles/firebaserules.admin \
   roles/datastore.indexAdmin roles/datastore.viewer roles/serviceusage.serviceUsageConsumer roles/firebase.viewer; do
   grant duel-deploy "$role"

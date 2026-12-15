@@ -12,6 +12,7 @@ import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
+import '../friends/move_phone.dart';
 import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
 import '../moderator/notice_banner.dart';
@@ -36,6 +37,8 @@ class HomeScreen extends StatelessWidget {
     final setup = PlaySetupScope.of(context);
     final header = [
       const _TopBar(),
+      // A new phone (the real app): "Moving from another phone?"
+      if (dailyStreak) const MoveOffer(),
       const SizedBox(height: 12),
       const NoticeBanner(),
       const ConnectionBar(),

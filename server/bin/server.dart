@@ -23,16 +23,21 @@ Future<void> main() async {
     exit(64);
   }
   final emulator = env['FIRESTORE_EMULATOR_HOST'];
+  // cloud-platform: Firestore, and also signing custom tokens (IAM
+  // Credentials) and sending notifications (FCM).
   final http.Client client = emulator != null
       ? _EmulatorClient()
       : await clientViaApplicationDefaultCredentials(
-          scopes: [fs.FirestoreApi.datastoreScope, _monitoringScope],
+          scopes: [fs.FirestoreApi.datastoreScope, 'https://www.googleapis.com/auth/cloud-platform'],
         );
   // Counts its own requests and Firestore use for the moderator dashboard.
   final stats = ServerStats(env: env);
-  final store = CountingStore(FirestoreStore(client, projectId: project, emulatorHost: emulator), stats);
+  final firestore = CountingStore(FirestoreStore(client, projectId: project, emulatorHost: emulator), stats);
   final verifier = emulator != null ? const TrustingVerifier() : FirebaseTokenVerifier(project);
-  final referee = Referee(store);
+  // Notifications go out once the move (or invite) that made them is saved.
+  final store = Outbox(firestore, emulator != null ? const NoPusher() : FcmPusher(client, project));
+  final referee = Referee(store)
+    ..tokens = emulator != null ? const FakeMinter() : IamTokenMinter(client, email: env['REFEREE_ACCOUNT']);
   final mod = ModDesk.fromEnv(
     referee: referee,
     browser: FirestoreBrowser(client, projectId: project, emulatorHost: emulator, stats: stats),
@@ -46,9 +51,6 @@ Future<void> main() async {
   );
   stdout.writeln('Duel referee for $project on :${server.port}${emulator != null ? ' (emulator)' : ''}');
 }
-
-/// Reading Cloud Monitoring (the dashboard's usage numbers).
-const _monitoringScope = 'https://www.googleapis.com/auth/monitoring.read';
 
 /// The Firestore emulator wants "Bearer owner" for full access.
 class _EmulatorClient extends http.BaseClient {

@@ -2,11 +2,19 @@
 
     <!-- Online play (the template only adds it to debug builds). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Notifications (Android 13+ asks; the app asks at the first party,
+         friend or invite, not at launch). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Auto Backup keeps only the app's settings (your account and the
+         key that gets your online player back after a reinstall). -->
     <application
         android:label="Duel"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -25,6 +33,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Notifications from Duel's server (FCM): the channel MainActivity
+             makes, the small icon, Duel's yellow. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="duel" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/launch_background" />
         <!-- Don't delete: used by the Flutter tool to generate GeneratedPluginRegistrant. -->
         <meta-data
             android:name="flutterEmbedding"

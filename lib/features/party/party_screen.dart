@@ -5,7 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/avatars/faces.dart';
+import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
+import '../../core/online/social.dart';
+import '../friends/add_friend.dart';
+import '../friends/friends_screen.dart';
 import 'lobby.dart';
 import '../../core/table/table_bits.dart';
 import '../../core/theme/split_page.dart';
@@ -74,12 +78,46 @@ class _PartyScreenState extends State<PartyScreen> {
         ),
       );
     }
-    return Scaffold(
-      body: SplitPage(
-        left: [header, const SizedBox(height: 16), ...party.inParty ? _inParty(party) : _start(party)],
-        right: party.inParty ? _members(party) : _join(party),
+    return DoingMark(
+      doing: const DoingNow('party'),
+      child: Scaffold(
+        body: SplitPage(
+          left: [
+            header,
+            const SizedBox(height: 16),
+            ...party.inParty ? _inParty(party) : _start(party),
+            ..._friends(party),
+          ],
+          right: party.inParty ? _members(party) : _join(party),
+        ),
       ),
     );
+  }
+
+  /// Invite a friend (a notification brings them straight in).
+  List<Widget> _friends(PartyService party) {
+    if (Social.of(party) == null) return const [];
+    return [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: ToonButton(
+          key: const Key('party friends'),
+          color: Toon.card,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          onPressed: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen())),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.group_add_rounded, size: 20),
+              const SizedBox(width: 6),
+              Text('Invite friends', style: Toon.text(16)),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+    ];
   }
 
   // --- Not in a party yet ----------------------------------------------------
@@ -298,6 +336,7 @@ class _PartyScreenState extends State<PartyScreen> {
                 const SizedBox(width: 12),
                 Expanded(child: Text(m.persona.name, style: Toon.text(18))),
                 if (m.host) Text('Host', style: Toon.text(14, color: Toon.muted)),
+                if (!m.you) AddFriendButton(uid: m.uid),
               ],
             ),
           ),
