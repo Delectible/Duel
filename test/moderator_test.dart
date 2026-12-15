@@ -1,0 +1,546 @@
+import 'package:duel/core/account/account.dart';
+import 'package:duel/core/online/party.dart';
+import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/core/theme/toon.dart';
+import 'package:duel/features/moderator/mod_controller.dart';
+import 'package:duel/features/moderator/moderator.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'screens.dart';
+
+/// The referee's answers, made up (shaped as server/lib/src/mod_desk.dart
+/// answers them), and every call made.
+class FakeModApi implements ModApi {
+  FakeModApi({this.password = 'open sesame'});
+
+  final String password;
+  final calls = <(String, Doc)>[];
+  var revoked = false;
+
+  static final now = DateTime.now().millisecondsSinceEpoch;
+  static const min = 60000;
+
+  static Doc metric(
+    String id,
+    String group,
+    String label,
+    num? used,
+    num limit, {
+    String period = 'day',
+    String unit = 'count',
+    num? projected,
+    bool exact = true,
+  }) => {
+    'id': id,
+    'group': group,
+    'label': label,
+    'period': period,
+    'used': used,
+    'limit': limit,
+    'unit': unit,
+    'exact': exact,
+    'projected': projected,
+    'busiest': period == 'day' ? 30500 : null,
+    'busiestDay': '2026-12-10',
+    'average': 9000,
+    'ratio': used == null ? null : (projected ?? used) / limit,
+    'crossOn': id == 'reads' ? now + 20 * 86400000 : null,
+  };
+
+  static Doc player(
+    String uid,
+    String name, {
+    int seenAgo = 30000,
+    Doc? doing,
+    String platform = 'android',
+  }) => {
+    'uid': uid,
+    'name': name,
+    'face': {'hat': 'crown'},
+    'platform': platform,
+    'version': '1.6.0',
+    'seen': now - seenAgo,
+    'away': false,
+    'doing': doing,
+    'created': now - 9 * 86400000,
+    'friendCode': 'DUEL-${name.toUpperCase()}',
+    'friends': 3,
+  };
+
+  final answers = <String, Doc>{
+    'usage': {
+      'at': now,
+      'reads': 12,
+      'exact': false,
+      'note':
+          "Couldn't read Cloud Monitoring. These are this server's own counts from the last 3 h: estimates.",
+      'metrics': [
+        metric('reads', 'Firestore', 'Document reads', 14200, 50000, projected: 30500),
+        metric('writes', 'Firestore', 'Document writes', 3100, 20000, projected: 6200),
+        metric('deletes', 'Firestore', 'Document deletes', 40, 20000, projected: 80),
+        metric('stored', 'Firestore', 'Data stored', 3 << 20, 1 << 30, period: 'now', unit: 'bytes'),
+        metric('firestoreEgress', 'Firestore', 'Data sent', null, 10 << 30, period: 'now', unit: 'bytes'),
+        metric('requests', 'Cloud Run', 'Requests', 210000, 2000000, period: 'month', projected: 450000),
+        metric(
+          'vcpu',
+          'Cloud Run',
+          'vCPU time',
+          41000,
+          180000,
+          period: 'month',
+          unit: 'seconds',
+          projected: 88000,
+        ),
+        metric(
+          'memory',
+          'Cloud Run',
+          'Memory time',
+          20500,
+          360000,
+          period: 'month',
+          unit: 'gibSeconds',
+          projected: 44000,
+        ),
+        metric(
+          'runEgress',
+          'Cloud Run',
+          'Data sent',
+          90 << 20,
+          1 << 30,
+          period: 'month',
+          unit: 'bytes',
+          projected: 190 << 20,
+        ),
+      ],
+      'daily': [
+        for (var i = 0; i < 14; i++)
+          {
+            'day': '2026-12-${(i + 2).toString().padLeft(2, '0')}',
+            'reads': 2000 + i * 1800 + (i == 8 ? 12000 : 0),
+            'writes': 600 + i * 300,
+            'deletes': 10,
+            'requests': 5000 + i * 900,
+          },
+      ],
+      'outlook': {
+        'level': 'medium',
+        'reason': 'Reads at 61% of the daily limit on the busiest day (Dec 10) (estimate)',
+      },
+    },
+    'server': {
+      'at': now,
+      'instance': {
+        'startedAt': now - 3 * 3600000,
+        'uptimeMs': 3 * 3600000 + 12 * min,
+        'revision': 'duel-referee-00042-xyz',
+        'service': 'duel-referee',
+        'region': 'us-east4',
+        'requests': 18234,
+        'clientErrors': 41,
+        'serverErrors': 2,
+        'p50': 38,
+        'p95': 210,
+      },
+      'fleet': {
+        'instances': 1,
+        'coldStarts': 4,
+        'p50': 41,
+        'p95': 260,
+        'requests': 52000,
+        'errors': 3,
+        'errorRate': 3 / 52000,
+      },
+      'errors': [
+        {
+          'at': now - 5 * min,
+          'route': '/v1/matches/:id/move',
+          'status': 500,
+          'message': 'StateError: Bad state: no element',
+        },
+        {'at': now - 50 * min, 'route': '/v1/cash/kitchen/tick', 'status': 500, 'message': 'HTTP 500'},
+      ],
+    },
+    'live': {
+      'at': now,
+      'reads': 9,
+      'online': [
+        player('u1', 'Luca', doing: {'kind': 'match', 'game': 'spades', 'id': 'm1'}),
+        player('u2', 'Sam', doing: {'kind': 'cash', 'id': 'kitchen'}, platform: 'ios'),
+        player('u3', 'Kit', doing: {'kind': 'home'}),
+      ],
+      'byKind': {'match': 1, 'cash': 1, 'home': 1},
+      'byGame': {'spades': 1},
+      'versions': {'1.6.0': 7, '1.5.2': 2},
+      'platforms': {'android': 6, 'ios': 3},
+      'seenDay': 9,
+      'seenToday': 8,
+      'total': 41,
+    },
+    'players': {
+      'players': [
+        for (var i = 0; i < 12; i++)
+          player('uid$i', ['Luca', 'Sam', 'Kit', 'Jo'][i % 4], seenAgo: i * 3600000),
+      ],
+      'next': {'seen': 1, 'id': 'uid11'},
+    },
+    'tables': {
+      'at': now,
+      'reads': 23,
+      'hours': 6,
+      'parties': [
+        {
+          'id': 'p1',
+          'code': 'KX7Q2M',
+          'host': 'u1',
+          'hostName': 'Luca',
+          'members': [
+            {'uid': 'u1', 'name': 'Luca'},
+            {'uid': 'u2', 'name': 'Sam'},
+          ],
+          'bots': 2,
+          'last': now - 3 * min,
+          'live': 'spades',
+          'lingering': false,
+        },
+        {
+          'id': 'p2',
+          'code': 'AB34CD',
+          'hostName': 'Jo',
+          'members': [
+            {'uid': 'u4', 'name': 'Jo'},
+          ],
+          'bots': 0,
+          'last': now - 30 * 3600000,
+          'lingering': true,
+        },
+      ],
+      'partyCount': 14,
+      'lingeringParties': 9,
+      'matches': [
+        {
+          'id': 'm1',
+          'game': 'spades',
+          'party': 'p1',
+          'names': ['Luca', 'Sam', 'Ace', 'Bo'],
+          'people': 2,
+          'bots': 2,
+          'left': 0,
+          'turn': 'Sam',
+          'stake': 50,
+          'paused': false,
+          'last': now - min,
+          'stuck': false,
+          'lingering': false,
+        },
+        {
+          'id': 'm2',
+          'game': 'connect4',
+          'party': 'p3',
+          'names': ['Kit', 'Jo'],
+          'people': 2,
+          'bots': 0,
+          'left': 1,
+          'turn': 'Jo',
+          'stake': 0,
+          'paused': true,
+          'last': now - 70 * min,
+          'stuck': true,
+          'lingering': false,
+        },
+      ],
+      'liveCount': 2,
+      'matchCount': 30,
+      'cash': [
+        {
+          'table': 'cash:kitchen',
+          'name': 'Kitchen Table',
+          'people': [
+            {'uid': 'u2', 'name': 'Sam', 'stack': 1200, 'away': false, 'out': false},
+          ],
+          'bots': 4,
+          'hands': 1834,
+          'handLive': true,
+          'last': now - 20000,
+          'stuck': false,
+        },
+        {
+          'table': 'cash:backRoom',
+          'name': 'Back Room',
+          'people': <Doc>[],
+          'bots': 5,
+          'hands': 902,
+          'handLive': false,
+          'stuck': false,
+        },
+      ],
+      'bj': [
+        {
+          'table': 'bj:main',
+          'name': 'Main floor',
+          'people': [
+            {'uid': 'u5', 'name': 'Ann'},
+          ],
+          'bots': 2,
+          'phase': 'playing',
+          'round': 77,
+          'last': now - 9 * min,
+          'stuck': true,
+        },
+      ],
+      'here': [
+        {
+          'id': 'cash.kitchen',
+          'phones': {'u2': 4000},
+        },
+      ],
+      'decks': [
+        {'id': 'p1', 'members': 2, 'last': now - 3 * min, 'lingering': false},
+      ],
+      'boards': <Doc>[],
+    },
+    'admin': {
+      'at': now,
+      'notice': {'message': 'Updating the server: back in 10 minutes', 'paused': true, 'at': now - 4 * min},
+      'mods': [
+        {'uid': 'u1', 'name': 'Luca', 'since': now - 20 * 86400000},
+        {'uid': 'u9', 'name': 'Rae', 'since': now - 2 * 86400000},
+      ],
+      'log': [
+        {
+          'id': 'l1',
+          'at': now - 3 * min,
+          'by': 'u1',
+          'byName': 'Luca',
+          'kind': 'wallet',
+          'target': 'u2',
+          'detail': {'before': 100, 'balance': 600},
+          'reason': 'lost a pot to a bug',
+        },
+        {
+          'id': 'l2',
+          'at': now - 30 * min,
+          'by': 'u1',
+          'byName': 'Luca',
+          'kind': 'endMatch',
+          'target': 'm7',
+          'detail': {'ended': true},
+        },
+      ],
+      'next': null,
+    },
+  };
+
+  @override
+  Future<Doc> call(String what, [Doc body = const {}]) async {
+    calls.add((what, body));
+    if (what == 'register') {
+      if (body['password'] != password) throw const OnlineError("That's not the password");
+      return {'mod': true};
+    }
+    if (revoked) throw const OnlineError('Moderators only');
+    if (what == 'player') {
+      return {
+        'player': {
+          ...player('${body['uid']}', 'Sam', doing: {'kind': 'cash', 'id': 'kitchen'}),
+          'known': true,
+        },
+        'balance': 1200,
+        'mod': false,
+        'table': 'cash:kitchen',
+        'party': 'p1',
+      };
+    }
+    if (what == 'action') return {'ok': true};
+    return answers[what] ?? (throw OnlineError('No $what'));
+  }
+}
+
+void main() {
+  late Account account;
+
+  Widget app(Widget home) => AccountScope(
+    account: account,
+    child: PlaySetupScope(
+      setup: PlaySetup(),
+      child: MaterialApp(debugShowCheckedModeBanner: false, theme: Toon.theme(), home: home),
+    ),
+  );
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  setUp(() => account = Account()..name = 'Luca');
+
+  for (final dark in [false, true]) {
+    for (final MapEntry(key: phone, value: size) in phones.entries) {
+      testWidgets('dashboard ${dark ? 'dark' : 'light'} on $phone: every tab reads', (tester) async {
+        usePhone(tester, size);
+        Toon.dark = dark;
+        addTearDown(() => Toon.dark = false);
+        final api = FakeModApi();
+        await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+        await settle(tester);
+        for (final t in ModTab.values) {
+          await tester.ensureVisible(find.byKey(Key('mod tab ${t.name}')));
+          await tester.tap(find.byKey(Key('mod tab ${t.name}')));
+          await settle(tester);
+          expect(find.byKey(const Key('mod error')), findsNothing, reason: t.name);
+          expect(find.byKey(Key('mod body ${t.name}')), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: '${t.name} on $phone');
+          await shot(tester, 'mod_${t.name}_${phone}_${dark ? 'dark' : 'light'}');
+        }
+        expect(
+          api.calls.map((c) => c.$1).toSet(),
+          containsAll(['usage', 'server', 'live', 'players', 'tables', 'admin']),
+        );
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  testWidgets('usage: the outlook, a bar per limit, the chart; a tap picks a day', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    await tester.pumpWidget(app(ModDashboard(api: FakeModApi(), every: const Duration(hours: 1))));
+    await settle(tester);
+    expect(find.textContaining('Needing to go paid: Medium'), findsOneWidget);
+    expect(find.byKey(const Key('mod usage reads')), findsOneWidget);
+    expect(find.text('Estimates'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('mod chart firestore')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('Dec 15:'), findsWidgets, reason: 'the latest day');
+    final chart = find.byKey(const Key('mod chart firestore'));
+    await settle(tester); // let the scroll come to rest, or it swallows the tap
+    await tester.tapAt(tester.getTopLeft(chart) + const Offset(60, 80));
+    await tester.pump();
+    expect(find.textContaining('Dec 2:'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('actions: confirm, then the referee is asked (and a wallet needs a reason)', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final api = FakeModApi();
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('mod tab tables')));
+    await settle(tester);
+    final end = find.descendant(of: find.byKey(const Key('mod match m2')), matching: find.text('End'));
+    await tester.ensureVisible(end);
+    await tester.tap(end);
+    await settle(tester);
+    expect(find.byKey(const Key('mod confirm')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('mod reason')), 'stuck for an hour');
+    await tester.tap(find.byKey(const Key('mod go')));
+    await settle(tester);
+    expect(api.calls.where((c) => c.$1 == 'action').single.$2, {
+      'kind': 'endMatch',
+      'match': 'm2',
+      'reason': 'stuck for an hour',
+    });
+
+    // A player: change their pips.
+    await tester.tap(find.byKey(const Key('mod tab live')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('mod player u2')));
+    await settle(tester);
+    expect(find.byKey(const Key('mod player sheet')), findsOneWidget);
+    await tester.tap(find.text('Change pips'));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('mod wallet amount')), '500');
+    await tester.pump();
+    final go = find.byKey(const Key('mod go'));
+    expect(tester.widget<TextButton>(go).onPressed, isNull, reason: 'no reason yet');
+    await tester.enterText(find.byKey(const Key('mod reason')), 'refund');
+    await tester.pump();
+    await tester.tap(go);
+    await settle(tester);
+    expect(api.calls.where((c) => c.$1 == 'action').last.$2, {
+      'kind': 'wallet',
+      'uid': 'u2',
+      'delta': 500,
+      'reason': 'refund',
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final MapEntry(key: phone, value: size) in phones.entries) {
+    testWidgets('$phone: the password once; wrong says so, right opens the dashboard for good', (
+      tester,
+    ) async {
+      usePhone(tester, size);
+      final api = FakeModApi();
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => openModerator(context, api: api),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await settle(tester);
+      expect(find.byKey(const Key('mod login')), findsOneWidget);
+      await shot(tester, 'mod_login_$phone');
+      await tester.enterText(find.byKey(const Key('mod password')), 'nope');
+      await tester.tap(find.byKey(const Key('mod unlock')));
+      await settle(tester);
+      expect(find.byKey(const Key('mod login error')), findsOneWidget);
+      expect(account.moderator, isFalse);
+      await tester.enterText(find.byKey(const Key('mod password')), 'open sesame');
+      await tester.tap(find.byKey(const Key('mod unlock')));
+      await settle(tester);
+      expect(account.moderator, isTrue);
+      expect(find.byKey(const Key('mod outlook')), findsOneWidget);
+      expect(api.calls.where((c) => c.$1 == 'register').last.$2, {'password': 'open sesame', 'name': 'Luca'});
+
+      // Next time: straight in (once the login has slid away).
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('mod login')), findsNothing);
+      await tester.pageBack();
+      await settle(tester);
+      await tester.tap(find.text('open'));
+      await settle(tester);
+      expect(find.byKey(const Key('mod login')), findsNothing);
+      expect(find.byKey(const Key('mod outlook')), findsOneWidget);
+
+      // Revoked: back to the password.
+      api.revoked = true;
+      await tester.tap(find.byKey(const Key('mod refresh')));
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('mod login')), findsOneWidget);
+      expect(account.moderator, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('offline (no party service): the moderator entry says so', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(onPressed: () => openModerator(context), child: const Text('open')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(find.textContaining('Online is off'), findsOneWidget);
+  });
+}

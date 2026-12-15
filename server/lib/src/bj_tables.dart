@@ -85,6 +85,7 @@ extension BjTables on Referee {
     final secret = await _bjSecret(tx, table);
     final seats = _bjSeats(doc);
     if (seats.any((s) => s?['id'] == p.uid)) return doc;
+    await _modGate();
     final w = await tx.get('wallets/${p.uid}');
     if (w == null) throw const RefereeError(409, 'Your balance is still being set up: try again in a moment');
     final balance = w['balance']! as int;

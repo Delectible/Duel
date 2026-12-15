@@ -68,6 +68,7 @@ extension CashTables on Referee {
         final doc = await _cashTable(tx, stake);
         final t = CashTableState.fromJson(doc);
         if (t.people.any((s) => s.id == p.uid)) return doc;
+        await _modGate();
         final w = await tx.get('wallets/${p.uid}');
         if (w == null) {
           throw const RefereeError(409, 'Your balance is still being set up: try again in a moment');

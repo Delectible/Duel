@@ -50,6 +50,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('debug sheet')), findsOneWidget);
       expect(find.byKey(const Key('debug screen')), findsOneWidget);
+      expect(find.byKey(const Key('debug moderator')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('debug fps')));
       await tester.pump(const Duration(seconds: 1));

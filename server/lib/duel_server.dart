@@ -3,10 +3,14 @@ library;
 
 export 'src/api.dart';
 export 'src/auth.dart';
+export 'src/browse.dart';
 export 'src/card_games.dart';
 export 'src/firestore_store.dart';
 export 'src/games.dart';
+export 'src/mod_desk.dart';
+export 'src/mod_password.dart';
 export 'src/party_games.dart';
 export 'src/poker_game.dart';
 export 'src/referee.dart';
 export 'src/store.dart';
+export 'src/usage.dart';

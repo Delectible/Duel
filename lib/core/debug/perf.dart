@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/moderator/moderator.dart';
 import '../account/account.dart';
 import '../theme/toon.dart';
 
@@ -250,7 +251,27 @@ class _DebugSheetState extends State<_DebugSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Debug', style: Toon.text(24, weight: FontWeight.w700)),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Debug', style: Toon.text(24, weight: FontWeight.w700)),
+              ),
+              ToonButton(
+                key: const Key('debug moderator'),
+                color: Toon.purple,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  unawaited(openModerator(nav.context));
+                },
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [Icon(Icons.shield_rounded, size: 18), SizedBox(width: 6), Text('Moderator')],
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           Text('Performance', style: Toon.text(18, weight: FontWeight.w700)),
           _switch(

@@ -4,6 +4,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'auth.dart';
+import 'mod_desk.dart';
 import 'referee.dart';
 import 'store.dart';
 
@@ -37,10 +38,12 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/move        {version, move}         -> table
 /// - POST /v1/bj/<table>/tick                                -> table
 /// - POST /v1/bj/<table>/leave                               -> table
+/// - POST /v1/mod/<what>                                     -> see [ModDesk]
 ///
 /// Errors: {error: "…"} with 400 (bad move), 401 (sign in), 403, 404, 409.
-Handler api(Referee referee, TokenVerifier verifier) {
+Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
   final r = Router()..get('/health', (Request _) => Response.ok('ok'));
+  if (mod != null) r.post('/v1/mod/<what>', (Request q, String what) => mod.handle(q, what, verifier));
 
   Future<Response> call(Request req, Future<Object?> Function(Player p, Doc body) body) async {
     final auth = req.headers['authorization'] ?? '';
@@ -227,7 +230,8 @@ Handler api(Referee referee, TokenVerifier verifier) {
       (Request q, String id) => call(q, (p, b) => referee.decide(p, id, '${b['choice'] ?? ''}')),
     );
 
-  return const Pipeline().addMiddleware(_errors).addHandler(r.call);
+  final pipeline = const Pipeline().addMiddleware(_errors);
+  return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware)).addHandler(r.call);
 }
 
 Response _json(int status, Object? body) => Response(

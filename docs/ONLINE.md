@@ -173,6 +173,26 @@ checked with Firebase.
       a day after the last move; parties and codes 30 days after the last
       change. Stats and pips live on the phones, so nothing is lost.
 
+### Moderator dashboard
+- [x] Debug menu (hold About in Settings) > Moderator: the password once
+      (`POST /v1/mod/register`, PBKDF2 hash in `mod_password.dart`, env
+      `MOD_PASSWORD_HASH` may replace it; backoff per player and overall),
+      then `mods/{uid}` makes that player a moderator on any phone until
+      another moderator revokes it. Tabs: Usage (Firestore and Cloud Run
+      against the free tier, projection, how likely we'd need to pay, 14
+      days), Server, Live, Players, Tables (lingering / stuck), Admin
+      (moderators, log, maintenance notice: a banner on home, and Pause
+      refuses new games and seats). Every action asks first, is logged in
+      `modlog`, and wallet changes need a reason.
+- Numbers come from Cloud Monitoring (exact, a few minutes behind,
+  hourly buckets) when the referee may read it; otherwise from the
+  referee's own counts since it started, marked "Estimates". Needs, once:
+  `gcloud services enable monitoring.googleapis.com --project dingo-duel`
+  and `gcloud projects add-iam-policy-binding dingo-duel --member
+  serviceAccount:duel-referee@dingo-duel.iam.gserviceaccount.com --role
+  roles/monitoring.viewer --condition None` (`setup_gcp.sh` does both for
+  new projects). Firestore's outbound data isn't measured.
+
 ### Phase 4: the party flow
 - [ ] Host pick / vote / first come; coin toss decided on the server.
 - [ ] Moving between games together.

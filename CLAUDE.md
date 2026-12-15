@@ -257,6 +257,21 @@ weights cut from the variable font.
   after the last move, parties 30 days); Firestore TTL deletes them.
   Matches are written with `_save` (pays out the pot); wallets never
   expire.
+- Moderators (`lib/features/moderator/`, debug menu > Moderator): the
+  password once (`ModLoginScreen` → `POST /v1/mod/register`; server
+  `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then
+  `mods/{uid}` (checked on every `/v1/mod/<what>`, cached 3 min;
+  `Account.moderator` only skips the password screen). `ModDesk`
+  (`server/lib/src/mod_desk.dart`): tabs usage / server / live / players /
+  tables / admin and `action` (logged in `modlog`), cached per instance;
+  lists through `Browser` (`browse.dart`, 50 a page, counts by
+  aggregation); usage (`usage.dart`) from Cloud Monitoring, else the
+  referee's own counts (`ServerStats` + `CountingStore`, "Estimates") vs
+  `FreeTier`. Actions in `moderation.dart` (part of the referee): end
+  party / match, kick, stand up, reset table, wallet, notice
+  (`config/notice`, public read: `NoticeBanner` on home; `paused` makes
+  `_modGate` refuse new matches and seats). App: `ModController` over a
+  `ModApi` (tests: a fake), refresh every 30 s while open.
 - `firebase/`: `firestore.rules` (+ emulator config). Test locally from
   `firebase/`: `firebase emulators:exec --only firestore --project
   demo-duel "cd ../server && dart test"`.
