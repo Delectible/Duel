@@ -901,28 +901,28 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 
-- [~] **65.1 Your devices on one screen**: Settings has one "Your devices"
+- [x] **65.1 Your devices on one screen** → 1.8.2 · 2026-12-15 · c4dd0cd ·: Settings has one "Your devices"
   button; its screen lists your devices (Remove), shows a link code on
   "Show a code" (with Copy and the QR) and takes another device's code.
-- [~] **65.2 Debug menu in the browser**: hold About works on the web too;
+- [x] **65.2 Debug menu in the browser** → 1.8.2 · 2026-12-15 · c4dd0cd ·: hold About works on the web too;
   new device info (engine, browser, own thread, sound, online, ids,
   errors), Ping server, Log, Copy report, Reload page (web).
-- [~] **65.3 Remove a player** (moderator): Remove player in each
+- [x] **65.3 Remove a player** → 1.8.2 · 2026-12-15 · c4dd0cd · (moderator): Remove player in each
   player's sheet (refused for moderators and people playing right now);
   the sheet lists their devices (added, last seen, push).
 
-- [~] **65.4 Friends in the profile, friend links**: the profile's
+- [x] **65.4 Friends in the profile, friend links** → 1.8.2 · 2026-12-15 · c4dd0cd ·: the profile's
   friends corner is one Friends button (code and Share on the Friends
   screen); Share / Copy send a link (`/f/CODE`) that opens Duel and adds
   you as a friend (Android app or the browser; iPhone opens the browser).
 
-- [~] **65.5 Browser on iPhone: "not signed in"** (no friend code, can't
+- [x] **65.5 Browser on iPhone: "not signed in"** → 1.8.2 · 2026-12-15 · c4dd0cd · (no friend code, can't
   add friends): a call refused for want of a sign-in signs in again as
   the same player (`IdentityBackend.call`, restore key) and retries; the
   browser keeps its sign-in in local storage, not IndexedDB (which
   iPhone Safari can lose in the background).
 
-- [~] **65.6 Playing across a browser and a phone** (Luca's test,
+- [x] **65.6 Playing across a browser and a phone** → 1.8.2 · 2026-12-15 · c4dd0cd · (Luca's test,
   Pixel app + friend's iPhone browser):
   - Moves arriving 20 s+ late: a live game that's gone quiet is fetched
     after 4 s (`PartyService.quietFetch`, then less often), and the
@@ -943,7 +943,7 @@ Bots first; online with a party comes later (each needs the referee).
     one device plays (`_playingElsewhere`, per-device `doing`).
   - Two browser tabs: the newest is Duel; older ones stop saving and
     say so (`WebPage.guardTabs`, `OtherTab`).
-- [~] **65.7 Bot games resume**: refresh the browser or reopen the app and
+- [x] **65.7 Bot games resume** → 1.8.2 · 2026-12-15 · c4dd0cd ·: refresh the browser or reopen the app and
   a bot game picks up where it was, its stake still riding; leaving it
   (Leave, with its question) settles the stake as before. Saved after
   every move in `Account.botGame` (this device only, not synced:
@@ -957,7 +957,7 @@ Bots first; online with a party comes later (each needs the referee).
   local Blackjack reopens your table with its crowd (a round cut off is
   lost, as when you leave mid-hand); a local cash table keeps your chips
   (after the last hand) and reopens instead of cashing out.
-- [~] **65.8 Blackjack Showdown (party)**: Blackjack no longer says
+- [x] **65.8 Blackjack Showdown (party)** → 1.8.2 · 2026-12-15 · c4dd0cd ·: Blackjack no longer says
   "Online soon" with friends. In a party the tile opens its preview
   (stake + Rounds 5 / 10 / 15); everyone stakes in, starts with 1,000
   chips at one table (bets 10–200, all in when short; 6 decks, S17, 3:2,
@@ -973,7 +973,7 @@ Bots first; online with a party comes later (each needs the referee).
   (`BjShowdown`), app `ShowdownController` (`ui/bj_showdown.dart`,
   `BjScreen.party`). Apps older than 1.8.2 are asked to update
   (`PartyPresence.gameSince`); version bumped to 1.8.2.
-- [~] **65.9 Online robustness**: a live game never goes out of step
+- [x] **65.9 Online robustness** → 1.8.2 · 2026-12-15 · c4dd0cd ·: a live game never goes out of step
   (tests in `test/online/robust_test.dart`, `left_elsewhere_test.dart`
   for Four in a Row, Crazy Eights and Hold'em; `FakeServer` gained
   per-phone `cut` / `stalled` and `loseAnswers`):
@@ -991,14 +991,14 @@ Bots first; online with a party comes later (each needs the referee).
     the party every 30 s while its listener is quiet; the watchdog runs
     every second while any party game is on screen
     (`PartyService.showing`).
-- [~] **65.10 Screen stays on in live games**: while an online party game
+- [x] **65.10 Screen stays on in live games** → 1.8.2 · 2026-12-15 · c4dd0cd ·: while an online party game
   is live and you're in it, or you're at a shared online cash or
   Blackjack table, the screen doesn't dim or lock; normal again once it's
   over or you leave (`core/session/screen_awake.dart`: `ScreenAwake`,
   `KeepAwake`; wakelock_plus: Android, iOS (Swift Package) and the
   browser's wake lock).
 
-- [~] **65.11 Friend invites that hold up**: an invite waits in the
+- [x] **65.11 Friend invites that hold up** → 1.8.2 · 2026-12-15 · c4dd0cd ·: an invite waits in the
   invitee's Friends screen (Invites, with Join; the profile's button says
   "Friends · 1 invite") for five minutes, then runs out (an old
   notification says so). Asking the same friend again into the same party
@@ -1006,14 +1006,14 @@ Bots first; online with a party comes later (each needs the referee).
   notification. Referee: `invites/{uid}` (kept an hour, TTL), `friendsOf`
   answers `invites`, `Push.inboxOnly`. Works for the browser (inbox) and
   the app alike.
-- [~] **65.12 iPhone browser: Add to Home Screen**: until Duel is in the
+- [x] **65.12 iPhone browser: Add to Home Screen** → 1.8.2 · 2026-12-15 · c4dd0cd ·: until Duel is in the
   App Store, the browser's Get the app line on an iPhone / iPad offers
   "Put Duel on your Home Screen" with the steps (How); gone once it's
   opened from there.
-- [~] **65.13 Join links in one go**: checked (and tested) that a first
+- [x] **65.13 Join links in one go** → 1.8.2 · 2026-12-15 · c4dd0cd ·: checked (and tested) that a first
   open from a join link asks the name, then goes straight into the party
   with nothing to confirm.
-- [~] **65.14 Desktop browser layout**: big browser windows no longer
+- [x] **65.14 Desktop browser layout** → 1.8.2 · 2026-12-15 · c4dd0cd ·: big browser windows no longer
   stretch the phone layout thin. The whole app is drawn larger past about
   1440 x 900 (`Zoom.app` in main.dart: a 1920 x 1080 window is laid out
   at 1600 x 900, 2560 x 1440 at 1600 x 900 too), and game tables more
@@ -1026,7 +1026,7 @@ Bots first; online with a party comes later (each needs the referee).
   screen and game at eight window sizes (1024 x 640 to 2560 x 1440, a tall
   half screen, an ultrawide, a short 1280 x 600), light and dark, with no
   overflow; `SHOTS=dir` saves them.
-- [~] **65.15 Desktop browser: mouse, right click, keys**: a pointing hand
+- [x] **65.15 Desktop browser: mouse, right click, keys** → 1.8.2 · 2026-12-15 · c4dd0cd ·: a pointing hand
   on everything clickable (`.clickable` on tap detectors), cards in your
   hand and home's / the lounge's / the tables' tiles lift under the mouse
   (`HoverLift`; touch never hovers, phones unchanged). Right click: the
