@@ -110,6 +110,7 @@ class Referee {
   static const modes = {'host', 'vote', 'first'};
 
   Future<Doc> createParty(Player host, {String mode = 'host'}) => store.transaction((tx) async {
+    final player = await tx.get('players/${host.uid}');
     String code;
     do {
       code = List.generate(6, (_) => _codeChars[_rng.nextInt(_codeChars.length)]).join();
@@ -131,11 +132,19 @@ class Referee {
     };
     _put(tx, 'parties/$id', party);
     _put(tx, 'codes/$code', {'party': id});
+    _inParty(tx, host.uid, player, id);
     return party;
   });
 
+  /// Notes on `players/{uid}` the party [uid] is in, so their other
+  /// devices find it (the hello's answer: [PlayerRecords.hello]).
+  void _inParty(Tx tx, String uid, Doc? player, String id) {
+    if (player != null && player['party'] != id) tx.set('players/$uid', {...player, 'party': id});
+  }
+
   /// Joins the party with [code]. Joining twice is fine.
   Future<Doc> joinParty(Player p, String code) => store.transaction((tx) async {
+    final player = await tx.get('players/${p.uid}');
     final c = await tx.get('codes/${code.trim().toUpperCase()}');
     if (c == null) throw const RefereeError(404, 'No party with that code');
     final id = c['party']! as String;
@@ -156,6 +165,7 @@ class Referee {
     _seen(party, p.uid);
     await _tidyParty(tx, party, by: p.uid);
     _put(tx, 'parties/$id', party);
+    _inParty(tx, p.uid, player, id);
     return party;
   });
 

@@ -143,10 +143,21 @@ extension Players on Referee {
         : was?['platform'] ?? 'android';
     next['platform'] = platform;
     next['doing'] = _doing(b['doing']);
+    // The party this player is in, if it's still on (their other devices
+    // join it too). A party that's over is forgotten.
+    var party = old?['party'] as String?;
+    if (party != null) {
+      final doc = await tx.get('parties/$party');
+      if (!((doc?['members'] as List?) ?? const []).contains(p.uid)) {
+        next.remove('party');
+        party = null;
+      }
+    }
     final device = <String, Object?>{
       ...?was,
       'platform': platform,
       'away': b['away'] == true,
+      'doing': next['doing'],
       'added': was?['added'] ?? _now,
       'seen': was?['seen'] ?? 0,
     };
@@ -171,7 +182,7 @@ extension Players on Referee {
       updated['seen'] = _now;
       tx.set(path, updated);
     }
-    return {'owner': true, 'friendCode': updated['friendCode']};
+    return {'owner': true, 'friendCode': updated['friendCode'], 'party': ?party};
   });
 
   /// In the app on this device right now (see [Outbox.present]).

@@ -86,6 +86,9 @@ extension PartyPresence on Referee {
     if (match['status'] != 'live' || Referee._left(match).contains(seat) || _awayStandIn(match, seat)) {
       return match;
     }
+    // Their other device (a browser, a tablet) is playing it: the seat is
+    // theirs already.
+    if (_playingElsewhere(await tx.get('players/${p.uid}'), id)) return match;
     _graceStandIn(match, seat);
     final state = await Referee._state(tx, id);
     if (match['paused'] != null) {
@@ -96,6 +99,22 @@ extension PartyPresence on Referee {
     }
     return match;
   });
+
+  /// One of [player]'s devices is in the app, at match [id].
+  bool _playingElsewhere(Doc? player, String id) {
+    final devices = player?['devices'];
+    if (devices is! Map) return false;
+    return devices.values.any((d) {
+      if (d is! Map || d['away'] == true) return false;
+      final seen = d['seen'];
+      final doing = d['doing'];
+      return seen is int &&
+          _now - seen < Outbox.presentFor.inMilliseconds &&
+          doing is Map &&
+          doing['kind'] == 'match' &&
+          doing['id'] == id;
+    });
+  }
 
   /// Notes that [uid]'s phone is here (at most once an hour). True if the
   /// party changed.

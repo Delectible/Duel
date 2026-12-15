@@ -241,6 +241,8 @@ class Social extends ChangeNotifier {
       _lastSent = text;
       if (r['owner'] == false) return await _movedAway();
       if (body.containsKey('restoreKey') && body['restoreKey'] == _ids.key) _ids.keySent = true;
+      // In a party on another of your devices: here too.
+      if (r['party'] case final String id) party.adopt(id);
       final code = r['friendCode'];
       if (code is String && code != friends.code) {
         friends.code = code;

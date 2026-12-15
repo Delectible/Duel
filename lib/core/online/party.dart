@@ -327,6 +327,14 @@ class PartyService extends ChangeNotifier {
     }
   });
 
+  /// The party this player is in, as the referee says (joined on another
+  /// of their devices): followed here too, unless this one is in a party.
+  void adopt(String id) {
+    if (_disposed || partyId != null || _partyWatched != null || account.partyId != null) return;
+    account.partyId = id;
+    unawaited(_resume(id));
+  }
+
   Future<void> _resume(String id) async {
     try {
       await _signIn();

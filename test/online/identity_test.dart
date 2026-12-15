@@ -158,6 +158,58 @@ void main() {
     b.dispose();
   });
 
+  test('one player on two devices: both in the party and its game; either moves; no bot sits in', () async {
+    final srv = socialServer();
+    Future<void> sync() async {
+      for (var i = 0; i < 6; i++) {
+        await srv.publish();
+        await settle();
+      }
+    }
+
+    final a = Phone(srv, account: Account()..name = 'Luca');
+    await online(a);
+    final (:code, until: _) = await a.social.linkOut();
+    final b = Phone(srv, account: Account()..name = 'Guest', label: 'Browser');
+    await online(b);
+    expect(await b.social.linkIn(code), isNull);
+    await sync();
+    final sam = Phone(srv, account: Account()..name = 'Sam');
+    await online(sam);
+
+    expect(await a.party.create(), isNull);
+    expect(await sam.party.join(a.party.code!), isNull);
+    // The browser hears of it on its next hello (launch, or the heartbeat).
+    await b.social.hello(force: true);
+    await sync();
+    expect(b.party.partyId, a.party.partyId);
+
+    expect(await a.party.start('connect4'), isNull);
+    await sync();
+    expect(b.party.inGame, isTrue);
+    expect(b.party.seat, a.party.seat);
+    // Luca's turn: the browser makes the move, the phone sees it.
+    if (sam.party.match!['turn'] == sam.party.seat) {
+      expect(await sam.party.move({'column': 0}), isNull);
+      await sync();
+    }
+    expect(await b.party.move({'column': 3}), isNull);
+    await sync();
+    expect(a.party.match!['version'], b.party.match!['version']);
+
+    // The phone's on the game; the browser says Not now (busy elsewhere):
+    // the seat stays Luca's, no bot sits in.
+    a.party.screenGame = 'connect4';
+    a.party.onScreen = true;
+    await a.social.hello(force: true);
+    expect(await b.party.standAside(), isNull);
+    await sync();
+    expect((a.party.match!['standIns'] as Map?)?['${a.party.seat}'], isNull);
+    for (final p in [a, b, sam]) {
+      p.dispose();
+    }
+  });
+
   test('two devices saving at once: the later one merges and saves again', () async {
     final srv = socialServer();
     final a = Phone(srv, account: Account()..name = 'Luca');
