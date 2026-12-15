@@ -10,24 +10,30 @@ import 'doing.dart';
 import 'friends_service.dart';
 import 'identity.dart';
 import 'party.dart';
+import 'profile_sync.dart';
 import 'push.dart';
 
 /// The social side of being online, next to the [PartyService]: saying
 /// hello to the referee (who you are, whether the app is open, what you're
-/// doing), your friends, notifications, and moving to a new phone.
-/// [Social.of] finds it from the party (main.dart starts it with online).
+/// doing), your friends, notifications, your linked devices and your
+/// account kept on the server ([profile]). [Social.of] finds it from the
+/// party (main.dart starts it with online).
 class Social extends ChangeNotifier {
   Social({
     required this.party,
     required this.identity,
     this.push = const NoPush(),
     String? platform,
+    String? label,
     @visibleForTesting this.heartbeat = const Duration(minutes: 2),
     @visibleForTesting this.settle = const Duration(milliseconds: 1500),
-  }) : platform = platform ?? _platform {
+    @visibleForTesting Duration profileSettle = const Duration(seconds: 5),
+  }) : platform = platform ?? _platform,
+       label = label ?? _label(platform ?? _platform) {
     _of[party] = this;
     identity.onNewPlayer ??= () => account.restartWallet();
     friends = FriendsService(party, onFriendAdded: askForNotifications);
+    profile = ProfileSync(party, settle: profileSettle);
   }
 
   static final _of = Expando<Social>();
@@ -40,6 +46,10 @@ class Social extends ChangeNotifier {
   final PushChannel push;
   final String platform;
 
+  /// What this device is called in your devices list ("Android phone",
+  /// "iPad", "Browser").
+  final String label;
+
   /// How often an open app says it's still here.
   final Duration heartbeat;
 
@@ -47,6 +57,9 @@ class Social extends ChangeNotifier {
   final Duration settle;
 
   late final FriendsService friends;
+
+  /// Your account on the server, the same on every linked device.
+  late final ProfileSync profile;
 
   Account get account => party.account;
   IdentityStore get _ids => identity.store;
@@ -57,11 +70,22 @@ class Social extends ChangeNotifier {
     _ => 'android',
   };
 
+  static String _label(String platform) {
+    if (platform == 'web') return 'Browser';
+    final views = PlatformDispatcher.instance.views;
+    final view = views.isEmpty ? null : views.first;
+    final tablet = view != null && (view.physicalSize / view.devicePixelRatio).shortestSide >= 600;
+    return switch (platform) {
+      'ios' => tablet ? 'iPad' : 'iPhone',
+      _ => tablet ? 'Android tablet' : 'Android phone',
+    };
+  }
+
   /// Your friend code (from the referee).
   String? get friendCode => friends.code;
 
-  /// Something to tell you once (and then [noticeSeen]): "Duel moved to
-  /// your new phone".
+  /// Something to tell you once (and then [noticeSeen]): "This device was
+  /// removed from your player".
   String? notice;
 
   void noticeSeen() {
@@ -118,6 +142,7 @@ class Social extends ChangeNotifier {
       await hello(force: true);
       await friends.refresh();
     }());
+    profile.start();
   }
 
   void _tap(Map<String, String> data) {
@@ -151,6 +176,7 @@ class Social extends ChangeNotifier {
     'face': account.avatar.toJson(),
     'version': AppInfo.version,
     'platform': platform,
+    'label': label,
     'doing': doing,
     'away': Away.now,
     'installId': _ids.installId,
@@ -242,35 +268,53 @@ class Social extends ChangeNotifier {
     }
   }
 
-  // --- Moving to a new phone -------------------------------------------------
+  // --- Linked devices ------------------------------------------------------------
 
-  /// On the old phone: uploads this account and gets the code for the new
-  /// phone ({code, until}).
-  Future<({String code, DateTime until})> moveOut() async {
+  /// On a device already playing: a code for the device to link
+  /// ({code, until}). Your account goes up to the server first.
+  Future<({String code, DateTime until})> linkOut() async {
     await party.signedIn();
-    // The referee needs to know this install first.
+    // The referee needs to know this install, and the other device needs
+    // this account.
     await hello(force: true);
-    final r = await party.backend.call('/v1/transfer/start', {'data': account.moveOut()});
+    await profile.save();
+    final r = await party.backend.call('/v1/link/start');
     return (code: '${r['code']}', until: DateTime.fromMillisecondsSinceEpoch(r['until']! as int));
   }
 
-  /// On the new phone: becomes the player the old phone's [code] names and
-  /// loads its account (replacing this phone's). Returns an error to show,
-  /// or null.
-  Future<String?> moveIn(String code) async {
+  /// On the device being linked: becomes the player another device's
+  /// [code] names, and takes its account (this device's own is left
+  /// behind). A 1.7 phone's move code works too. Returns an error to
+  /// show, or null.
+  Future<String?> linkIn(String code) async {
     try {
       final c = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
       if (c.length != 8) throw const OnlineError('Codes are 8 letters and numbers.');
       await party.signedIn();
       final key = randomKey();
-      final r = await party.backend.call('/v1/transfer/claim', {
+      final r = await party.backend.call('/v1/link/claim', {
         'code': c,
         'installId': _ids.installId,
         'restoreKey': key,
+        'label': label,
+        'platform': platform,
       });
-      final data = jsonDecode('${r['data']}');
       await identity.become('${r['token']}', key: key);
-      account.moveIn(data is Map ? data.cast<String, Object?>() : null);
+      if (r['moved'] == true) {
+        // A 1.7 phone moving here: its account came with the code.
+        final data = jsonDecode('${r['data']}');
+        account.moveIn(data is Map ? data.cast<String, Object?>() : null);
+      } else {
+        Map<String, Object?>? data;
+        try {
+          final p = await party.backend.call('/v1/profile/get');
+          final d = p['data'] is String ? jsonDecode(p['data']! as String) : null;
+          data = d is Map ? d.cast<String, Object?>() : null;
+        } on Object {
+          // It arrives with the profile's listener.
+        }
+        account.linkedIn(data);
+      }
       await _restart();
       return null;
     } on OnlineError catch (e) {
@@ -280,11 +324,30 @@ class Social extends ChangeNotifier {
     }
   }
 
-  /// This phone's player has moved to another phone: start afresh here.
+  /// Your devices, this one marked, latest seen first.
+  Future<List<LinkedDevice>> devices() async {
+    await party.signedIn();
+    final r = await party.backend.call('/v1/devices', {'installId': _ids.installId});
+    return LinkedDevice.list(r['devices']);
+  }
+
+  /// Takes device [id] off your player (it starts afresh there). Returns
+  /// the devices left.
+  Future<List<LinkedDevice>> removeDevice(String id) async {
+    await party.signedIn();
+    final r = await party.backend.call('/v1/devices/remove', {'id': id, 'installId': _ids.installId});
+    final left = LinkedDevice.list(r['devices']);
+    // This device itself: start afresh now.
+    if (id == _ids.installId) await _movedAway();
+    return left;
+  }
+
+  /// This device was removed from its player (or the player moved to
+  /// another phone): start afresh here.
   Future<void> _movedAway() async {
     await identity.startAfresh();
     account.moveIn(null);
-    notice = 'Duel moved to your new phone. This one starts afresh.';
+    notice = 'This device was removed from your player, so it starts afresh as a new one.';
     await _restart();
   }
 
@@ -295,6 +358,7 @@ class Social extends ChangeNotifier {
       ..code = null
       ..loaded = false;
     await party.restart();
+    await profile.restart();
     _changed();
     unawaited(hello(force: true));
     unawaited(friends.refresh());
@@ -317,8 +381,47 @@ class Social extends ChangeNotifier {
     party.removeListener(_partyChanged);
     account.removeListener(_accountChanged);
     friends.dispose();
+    profile.dispose();
     unawaited(_received.close());
     unawaited(_opened.close());
     super.dispose();
   }
+}
+
+/// One of your devices (Settings > Your devices).
+class LinkedDevice {
+  const LinkedDevice({
+    required this.id,
+    required this.label,
+    required this.platform,
+    required this.seen,
+    this.you = false,
+    this.away = false,
+  });
+
+  final String id;
+  final String label;
+  final String platform;
+
+  /// Last heard from (null: not yet).
+  final DateTime? seen;
+
+  /// This device.
+  final bool you;
+  final bool away;
+
+  static List<LinkedDevice> list(Object? devices) => [
+    for (final d in (devices is List ? devices : const []))
+      if (d is Map && d['id'] is String)
+        LinkedDevice(
+          id: d['id'] as String,
+          label: d['label'] is String ? d['label'] as String : 'Device',
+          platform: d['platform'] is String ? d['platform'] as String : 'android',
+          seen: d['seen'] is int && (d['seen'] as int) > 0
+              ? DateTime.fromMillisecondsSinceEpoch(d['seen'] as int)
+              : null,
+          you: d['you'] == true,
+          away: d['away'] == true,
+        ),
+  ];
 }

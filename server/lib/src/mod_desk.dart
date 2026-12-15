@@ -9,6 +9,7 @@ import 'package:shelf/shelf.dart';
 import 'auth.dart';
 import 'browse.dart';
 import 'mod_password.dart';
+import 'push.dart';
 import 'referee.dart';
 import 'store.dart';
 import 'usage.dart';
@@ -255,7 +256,7 @@ class ModDesk {
       'created': d['created'] is int ? d['created'] : null,
       'friendCode': d['friendCode'],
       'friends': friends is List ? friends.length : (d['friendCount'] is int ? d['friendCount'] : null),
-      'push': d['fcm'] is String && (d['fcm']! as String).isNotEmpty,
+      'push': Outbox.tokens(d).isNotEmpty,
     };
   }
 

@@ -66,7 +66,7 @@ class _SocialWatcherState extends State<SocialWatcher> {
     super.dispose();
   }
 
-  /// Duel moved to another phone: say so once.
+  /// This device was removed from its player: say so once.
   void _changed() {
     final social = _social;
     final notice = social?.notice;
@@ -77,7 +77,7 @@ class _SocialWatcherState extends State<SocialWatcher> {
         context: context,
         builder: (context) => AlertDialog(
           backgroundColor: Toon.card,
-          title: Text('Moved', style: Toon.text(20, weight: FontWeight.w700)),
+          title: Text('Starting afresh', style: Toon.text(20, weight: FontWeight.w700)),
           content: Text(notice, style: Toon.text(16, weight: FontWeight.w500)),
           actions: [
             TextButton(

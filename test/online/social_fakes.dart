@@ -102,13 +102,22 @@ class Phone {
     Account? account,
     FakePush? push,
     Duration settle = Duration.zero,
+    Duration profileSettle = Duration.zero,
+    String label = 'Android phone',
   }) : auth = FakeAuth(srv, currentUid: uid),
        ids = ids ?? MemoryIdentityStore(),
        account = account ?? Account(),
        push = push ?? FakePush() {
     identity = IdentityBackend(auth, this.ids, onNewPlayer: this.account.restartWallet);
     party = PartyService(identity, account: this.account);
-    social = Social(party: party, identity: identity, push: this.push, settle: settle);
+    social = Social(
+      party: party,
+      identity: identity,
+      push: this.push,
+      label: label,
+      settle: settle,
+      profileSettle: profileSettle,
+    );
   }
 
   final FakeAuth auth;

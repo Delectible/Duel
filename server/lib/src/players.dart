@@ -1,29 +1,34 @@
 part of 'referee.dart';
 
-/// Who plays Duel, without accounts: each phone is an anonymous Firebase
-/// user (uid). The referee keeps one document per player, `players/{uid}`
-/// (only the referee writes it; only its owner reads it):
+/// Who plays Duel, without accounts: a player is an anonymous Firebase
+/// user (uid), on one device or several (linked). The referee keeps one
+/// document per player, `players/{uid}` (only the referee writes it; only
+/// its owner reads it):
 ///
 /// - `name`, `face` (Avatar JSON), `version`, `platform` (android / ios /
-///   web): from the app's hello;
-/// - `seen` (ms: the last hello while in the app), `away` (the app went to
-///   the background), `doing` ({kind: home / party / match / cash / bj /
+///   web): from the latest hello;
+/// - `seen` (ms: the latest hello from any device), `away` (every device
+///   is away or quiet), `doing` ({kind: home / party / match / cash / bj /
 ///   bot / menu, game?, id?});
 /// - `friendCode`: how friends add you (`friendCodes/{CODE}` -> {uid});
-/// - `fcm`: the phone's push token;
-/// - `installId`: the install that owns this uid; `formerInstalls`: ones
-///   that moved away (their hello answers `owner: false`);
-/// - `restoreHash`: sha256 of the phone's restore key (a reinstall gets its
-///   uid back with the key, [restore]);
-/// - `created` (ms), `moveCode` (a move in progress).
+/// - `devices`: installId -> {platform, label?, fcm?, restoreHash?, seen,
+///   added, away}: each install playing as this player (at most
+///   [maxDevices]); `formerInstalls`: ones removed or moved away (their
+///   hello answers `owner: false`). Before devices there was one install
+///   (`installId`, `fcm`, `restoreHash` at the top): the next hello turns
+///   them into a device;
+/// - `created` (ms), `moveCode` (a 1.7 move in progress), `linkCode`.
 ///
-/// Moving to a new phone: the old phone uploads its account
-/// (`transfers/{CODE}`, 10 minutes, [moveStart]); the new one claims it
-/// ([moveClaim]) and signs in as the same uid with a custom token.
+/// Linking a device: a signed-in device asks for a code (`links/{CODE}`,
+/// 10 minutes, [linkStart]); the other device claims it ([linkClaim]) and
+/// signs in as the same uid with a custom token. Moving (1.7 apps): the old
+/// phone uploads its account (`transfers/{CODE}`, [moveStart]); the new
+/// one claims it ([moveClaim]) and the old one starts afresh.
 extension Players on Referee {
   static final _minters = Expando<TokenMinter>();
 
-  /// Makes the custom tokens for [restore] and [moveClaim] (none: both off).
+  /// Makes the custom tokens for [restore], [linkClaim] and [moveClaim]
+  /// (none: all off).
   TokenMinter get tokens => _minters[this] ?? const NoMinter();
   set tokens(TokenMinter m) => _minters[this] = m;
 
@@ -34,7 +39,7 @@ extension Players on Referee {
   static const doingKinds = {'home', 'party', 'match', 'cash', 'bj', 'bot', 'menu'};
   static const platforms = {'android', 'ios', 'web'};
 
-  /// A move code works this long.
+  /// A move or link code works this long.
   static const moveLife = Duration(minutes: 10);
 
   /// Wrong codes (or keys) allowed per player in [guessWindow].
@@ -44,18 +49,86 @@ extension Players on Referee {
   /// Biggest account a phone can move (Firestore's document limit is 1 MiB).
   static const maxMoveData = 900000;
 
+  /// Most devices one player can have: one more drops the one seen
+  /// longest ago.
+  static const maxDevices = 8;
+
+  /// Removed installs remembered (so they hear they were removed).
+  static const keepFormer = 20;
+
   static String hashKey(String key) => sha256.convert(utf8.encode(key)).toString();
 
+  /// What a device is called when the app didn't say.
+  static String labelFor(Object? platform) => switch (platform) {
+    'ios' => 'iPhone',
+    'web' => 'Browser',
+    _ => 'Android phone',
+  };
+
+  /// [player]'s devices (installId -> device), the old single install made
+  /// into one. A copy: change it freely.
+  static Map<String, Doc> devicesOf(Doc? player) {
+    if (player == null) return {};
+    final d = player['devices'];
+    if (d is Map) {
+      return {
+        for (final e in d.entries)
+          if (e.value is Map) '${e.key}': {...(e.value as Map).cast<String, Object?>()},
+      };
+    }
+    final install = player['installId'];
+    if (install is! String) return {};
+    return {
+      install: {
+        'platform': player['platform'] ?? 'android',
+        'fcm': ?player['fcm'],
+        'restoreHash': ?player['restoreHash'],
+        'seen': player['seen'] ?? 0,
+        'added': player['created'] ?? player['seen'] ?? 0,
+        'away': player['away'] == true,
+      },
+    };
+  }
+
+  static List<String> _formerOf(Doc? player) => [
+    ...((player?['formerInstalls'] as List?) ?? const []).whereType<String>(),
+  ];
+
+  /// [player] with [devices] and [former] in place of the old fields.
+  static Doc _withDevices(Doc player, Map<String, Doc> devices, List<String> former) => {
+    ...player,
+    'devices': devices,
+    'formerInstalls': former.skip(max(0, former.length - keepFormer)).toList(),
+  }..removeWhere((k, _) => k == 'installId' || k == 'fcm' || k == 'restoreHash');
+
+  /// Over [maxDevices]: the ones seen longest ago (never [keep]) go to
+  /// [former].
+  static void _trim(Map<String, Doc> devices, List<String> former, String keep) {
+    while (devices.length > maxDevices) {
+      final oldest =
+          (devices.entries.where((e) => e.key != keep).toList()
+                ..sort((a, b) => ((a.value['seen'] as int?) ?? 0).compareTo((b.value['seen'] as int?) ?? 0)))
+              .first
+              .key;
+      devices.remove(oldest);
+      former
+        ..remove(oldest)
+        ..add(oldest);
+    }
+  }
+
   /// The app is open (or just went away): who you are, what you're doing.
-  /// Writes only when something changed, or `seen` is over [fresh] old.
-  /// Answers {owner, friendCode}; `owner: false` means this install moved
-  /// its player to another phone (the app starts afresh).
+  /// Writes only when something changed, or this device's `seen` is over
+  /// [fresh] old. Answers {owner, friendCode}; `owner: false` means this
+  /// install was removed from its player (or moved it to another phone):
+  /// the app starts afresh.
   Future<Doc> hello(Player p, Doc b) => store.transaction((tx) async {
     final path = 'players/${p.uid}';
     final old = await tx.get(path);
-    final install = _text(b['installId'], 64);
-    final former = ((old?['formerInstalls'] as List?) ?? const []).cast<String>();
-    if (install != null && former.contains(install)) return {'owner': false};
+    final install = _text(b['installId'], 64) ?? 'phone';
+    final former = _formerOf(old);
+    if (former.contains(install)) return {'owner': false};
+    final devices = devicesOf(old);
     final next = <String, Object?>{...?old};
     if (old == null) {
       next['created'] = _now;
@@ -64,34 +137,189 @@ extension Players on Referee {
     next['name'] = Referee.cleanName(b['name'] is String ? b['name']! as String : p.name);
     if (b['face'] is Map) next['face'] = (b['face']! as Map).cast<String, Object?>();
     if (_text(b['version'], 20) case final v?) next['version'] = v;
-    if (platforms.contains(b['platform'])) next['platform'] = b['platform'];
-    next['away'] = b['away'] == true;
+    final was = devices[install];
+    final platform = platforms.contains(b['platform'])
+        ? b['platform']! as String
+        : was?['platform'] ?? 'android';
+    next['platform'] = platform;
     next['doing'] = _doing(b['doing']);
-    if (install != null) next['installId'] = install;
-    if (_text(b['fcm'], 4096) case final token?) next['fcm'] = token;
-    if (_text(b['restoreKey'], 200) case final key? when key.length >= 16) next['restoreHash'] = hashKey(key);
-    final seen = old?['seen'];
-    final stale = seen is! int || _now - seen >= fresh.inMilliseconds;
-    if (stale || _canon({...?old}..remove('seen')) != _canon({...next}..remove('seen'))) {
-      next['seen'] = _now;
-      tx.set(path, next);
+    final device = <String, Object?>{
+      ...?was,
+      'platform': platform,
+      'away': b['away'] == true,
+      'added': was?['added'] ?? _now,
+      'seen': was?['seen'] ?? 0,
+    };
+    if (_text(b['label'], 30) case final label?) device['label'] = label;
+    if (_text(b['fcm'], 4096) case final token?) device['fcm'] = token;
+    if (_text(b['restoreKey'], 200) case final key? when key.length >= 16) {
+      final hash = hashKey(key);
+      device['restoreHash'] = hash;
+      // The same phone reinstalled under a new install id: its old self goes.
+      devices.removeWhere((id, d) => id != install && d['restoreHash'] == hash);
     }
-    return {'owner': true, 'friendCode': next['friendCode']};
+    devices[install] = device;
+    _trim(devices, former, install);
+    final seen = was?['seen'];
+    final stale = seen is! int || _now - seen >= fresh.inMilliseconds;
+    // Away only if no other device is here either.
+    final here = device['away'] != true || devices.entries.any((e) => e.key != install && _here(e.value));
+    next['away'] = !here;
+    final updated = _withDevices(next, devices, former);
+    if (stale || _canon(_quiet(old)) != _canon(_quiet(updated))) {
+      device['seen'] = _now;
+      updated['seen'] = _now;
+      tx.set(path, updated);
+    }
+    return {'owner': true, 'friendCode': updated['friendCode']};
   });
 
+  /// In the app on this device right now (see [Outbox.present]).
+  bool _here(Doc device) {
+    final seen = device['seen'];
+    return device['away'] != true && seen is int && _now - seen < Outbox.presentFor.inMilliseconds;
+  }
+
+  /// [player] without its `seen` times (to see whether a hello changes
+  /// anything else).
+  static Doc _quiet(Doc? player) {
+    final p = {...?player}..remove('seen');
+    if (p['devices'] case final Map<Object?, Object?> devices) {
+      p['devices'] = {
+        for (final e in devices.entries) e.key: {...(e.value as Map)}..remove('seen'),
+      };
+    }
+    return p;
+  }
+
   /// A reinstalled phone asks for its old player back ([uid]) with the
-  /// restore key it kept (Android's backup of the app's settings). Answers
-  /// {uid, token}: a custom token to sign in as [uid].
+  /// restore key it kept (Android's backup of the app's settings): any of
+  /// the player's devices' keys. Answers {uid, token}: a custom token to
+  /// sign in as [uid].
   Future<Doc> restore(Player p, String uid, String key) async {
     await _checkGuesses(p.uid);
     final player = await store.get('players/$uid');
-    final hash = player?['restoreHash'];
-    if (hash is! String || hash != hashKey(key)) {
+    final hash = hashKey(key);
+    final known = {
+      for (final d in devicesOf(player).values) d['restoreHash'],
+      player?['restoreHash'],
+    }.whereType<String>();
+    if (!known.contains(hash)) {
       await _wrongGuess(p.uid);
       throw const RefereeError(403, "That key doesn't match");
     }
     return {'uid': uid, 'token': await tokens.customToken(uid)};
   }
+
+  // --- Linked devices ---------------------------------------------------------
+
+  /// Linking another device, on one already signed in: a fresh 8-character
+  /// code for [moveLife] (a new code replaces the last one).
+  Future<Doc> linkStart(Player p) => store.transaction((tx) async {
+    final path = 'players/${p.uid}';
+    final player = await tx.get(path);
+    if (player == null || devicesOf(player).isEmpty) {
+      throw const RefereeError(409, 'Duel is still connecting. Try again in a moment.');
+    }
+    if (player['linkCode'] case final String old) tx.delete('links/$old');
+    final until = _now + moveLife.inMilliseconds;
+    final code = await _newCode(tx, 'links', 8, {
+      'uid': p.uid,
+      'until': until,
+      'expireAt': _clock().toUtc().add(moveLife),
+    });
+    tx.set(path, {...player, 'linkCode': code});
+    return {'code': code, 'until': until};
+  });
+
+  /// On the device being linked: [code] from one already linked. This
+  /// install ([installId], with its [restoreKey]) joins the player's
+  /// devices; the others stay. Answers {uid, token}: sign in with the
+  /// token. A 1.7 phone's move code works here too: then it's a move
+  /// ([moveClaim]; the answer has `data` and `moved: true`).
+  Future<Doc> linkClaim(
+    Player p,
+    String code, {
+    String? installId,
+    String? restoreKey,
+    String? label,
+    String? platform,
+  }) async {
+    final c = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    final install = _text(installId, 64);
+    if (install == null) throw const RefereeError(400, 'Send {code, installId}');
+    await _checkGuesses(p.uid);
+    final link = c.length == 8 ? await store.get('links/$c') : null;
+    if (link == null || (link['until']! as int) < _now) {
+      final move = c.length == 8 ? await store.get('transfers/$c') : null;
+      if (move != null && (move['until']! as int) >= _now) {
+        return {...await moveClaim(p, c, installId: install, restoreKey: restoreKey), 'moved': true};
+      }
+      await _wrongGuess(p.uid);
+      throw const RefereeError(404, 'No device with that code. Codes last 10 minutes.');
+    }
+    final uid = link['uid']! as String;
+    if (uid == p.uid) throw const RefereeError(409, "That's this device's own code");
+    final token = await tokens.customToken(uid);
+    await store.transaction((tx) async {
+      if (await tx.get('links/$c') == null) throw const RefereeError(409, 'That code was just used');
+      tx.delete('links/$c');
+      final player = await tx.get('players/$uid') ?? {};
+      final devices = devicesOf(player);
+      final former = _formerOf(player)..remove(install);
+      final kind = platforms.contains(platform) ? platform! : devices[install]?['platform'] ?? 'android';
+      devices[install] = {
+        ...?devices[install],
+        'platform': kind,
+        if (_text(label, 30) case final l?) 'label': l,
+        if (restoreKey != null && restoreKey.length >= 16) 'restoreHash': hashKey(restoreKey),
+        'added': _now,
+        'seen': _now,
+        'away': false,
+      };
+      _trim(devices, former, install);
+      tx.set('players/$uid', _withDevices(player, devices, former)..remove('linkCode'));
+    });
+    return {'uid': uid, 'token': token};
+  }
+
+  /// Your devices, the one asking ([installId]) marked `you`, latest seen
+  /// first: [{id, label, platform, seen, added, away, you}].
+  Future<Doc> devices(Player p, {String? installId}) async {
+    final player = await store.get('players/${p.uid}');
+    return {'devices': _deviceList(player, installId)};
+  }
+
+  static List<Doc> _deviceList(Doc? player, String? installId) => [
+    for (final MapEntry(key: id, value: d) in devicesOf(player).entries)
+      {
+        'id': id,
+        'label': d['label'] ?? labelFor(d['platform']),
+        'platform': d['platform'] ?? 'android',
+        'seen': d['seen'] ?? 0,
+        'added': d['added'] ?? 0,
+        'away': d['away'] == true,
+        'you': id == installId,
+      },
+  ]..sort((a, b) => (b['seen']! as int).compareTo(a['seen']! as int));
+
+  /// Takes device [id] off your player: its next hello hears it, and it
+  /// starts afresh as a new player. Answers the devices left.
+  Future<Doc> removeDevice(Player p, String id, {String? installId}) => store.transaction((tx) async {
+    final path = 'players/${p.uid}';
+    final player = await tx.get(path);
+    final devices = devicesOf(player);
+    if (player == null || !devices.containsKey(id)) throw const RefereeError(404, 'No such device');
+    devices.remove(id);
+    final former = _formerOf(player)
+      ..remove(id)
+      ..add(id);
+    final next = _withDevices(player, devices, former);
+    tx.set(path, next);
+    return {'devices': _deviceList(next, installId)};
+  });
+
+  // --- Moving (1.7 apps) --------------------------------------------------------
 
   /// Moving to a new phone, on the old one: keeps [data] (the account the
   /// phone saved, as JSON text) under a fresh 8-character code for
@@ -100,7 +328,7 @@ extension Players on Referee {
     if (data.length > maxMoveData) throw const RefereeError(413, 'Too much to move in one go');
     final path = 'players/${p.uid}';
     final player = await tx.get(path);
-    if (player == null || player['installId'] == null) {
+    if (player == null || devicesOf(player).isEmpty) {
       throw const RefereeError(409, 'Duel is still connecting. Try again in a moment.');
     }
     if (player['moveCode'] case final String old) tx.delete('transfers/$old');
@@ -116,9 +344,9 @@ extension Players on Referee {
   });
 
   /// Moving to a new phone, on the new one: [code] from the old phone.
-  /// This install ([installId], with its new [restoreKey]) owns the player
-  /// from now on; the old install's next hello hears it moved. Answers
-  /// {uid, token, data}: sign in with the token, load the data.
+  /// This install ([installId], with its new [restoreKey]) is the player's
+  /// one device from now on; the others' next hello hears they moved.
+  /// Answers {uid, token, data}: sign in with the token, load the data.
   Future<Doc> moveClaim(Player p, String code, {String? installId, String? restoreKey}) async {
     final c = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
     await _checkGuesses(p.uid);
@@ -130,22 +358,28 @@ extension Players on Referee {
     final uid = t['uid']! as String;
     if (uid == p.uid) throw const RefereeError(409, "That's this phone's own code");
     final token = await tokens.customToken(uid);
+    final install = _text(installId, 64) ?? 'phone';
     await store.transaction((tx) async {
       if (await tx.get('transfers/$c') == null) throw const RefereeError(409, 'That code was just used');
       tx.delete('transfers/$c');
       final player = await tx.get('players/$uid') ?? {};
-      final was = player['installId'] as String?;
-      final former = {...((player['formerInstalls'] as List?) ?? const []).cast<String>(), ?was}
-        ..remove(installId);
+      final former = [
+        for (final id in [..._formerOf(player), ...devicesOf(player).keys])
+          if (id != install) id,
+      ];
+      final device = <String, Object?>{
+        'platform': 'android',
+        if (restoreKey != null && restoreKey.length >= 16) 'restoreHash': hashKey(restoreKey),
+        'added': _now,
+        'seen': 0,
+        'away': true,
+      };
       tx.set(
         'players/$uid',
         {
-          ...player,
-          'installId': installId,
-          'formerInstalls': former.skip(max(0, former.length - 5)).toList(),
-          if (restoreKey != null && restoreKey.length >= 16) 'restoreHash': hashKey(restoreKey),
+          ..._withDevices(player, {install: device}, former.toSet().toList()),
           'movedAt': _now,
-        }..removeWhere((k, _) => k == 'fcm' || k == 'moveCode'),
+        }..remove('moveCode'),
       );
     });
     return {'uid': uid, 'token': token, 'data': t['data']};

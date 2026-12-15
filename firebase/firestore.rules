@@ -34,14 +34,21 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Your account (purchases, record, name, face, choices), shared by your
+    // linked devices: only you read it; the referee saves it.
+    match /profiles/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // Your friends list: only you read it; the referee keeps it.
     match /friends/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
 
-    // friendCodes, transfers (moving phones) and limits are the referee's
-    // alone (the catch-all at the end says no).
+    // friendCodes, links (linking devices), transfers (moving phones) and
+    // limits are the referee's alone (the catch-all at the end says no).
 
     // The shared cash tables: anyone signed in can watch; your own cards
     // only you.

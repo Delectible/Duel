@@ -17,7 +17,7 @@ import '../../games/blackjack/ui/bj_screen.dart';
 import '../../games/catalog.dart';
 import '../../games/poker/ui/cash_screen.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
-import '../friends/move_phone.dart';
+import '../friends/link_device.dart';
 import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
 import '../moderator/notice_banner.dart';
@@ -43,8 +43,8 @@ class HomeScreen extends StatelessWidget {
     final setup = PlaySetupScope.of(context);
     final header = [
       const _TopBar(),
-      // A new phone (the real app): "Moving from another phone?"
-      if (dailyStreak) const MoveOffer(),
+      // A new device (the real app): "Already play on another device?"
+      if (dailyStreak) const LinkOffer(),
       const SizedBox(height: 12),
       const NoticeBanner(),
       const ConnectionBar(),

@@ -31,6 +31,10 @@ void main() {
     )..tokens = const FakeMinter();
   });
 
+  /// [uid]'s device [install], as the referee keeps it.
+  Doc device(String uid, String install) =>
+      ((memory.docs['players/$uid']!['devices']! as Map)[install]! as Map).cast<String, Object?>();
+
   Doc hello(
     String install, {
     String name = 'Luca',
@@ -68,9 +72,9 @@ void main() {
       expect(doc['name'], 'Luca');
       expect(doc['face'], {'color': 'gold'});
       expect(doc['platform'], 'android');
-      expect(doc['fcm'], 'tok-1');
-      expect(doc['installId'], 'phone-1');
-      expect(doc['restoreHash'], Players.hashKey('k' * 32));
+      expect(device('luca', 'phone-1')['fcm'], 'tok-1');
+      expect(device('luca', 'phone-1')['restoreHash'], Players.hashKey('k' * 32));
+      expect(device('luca', 'phone-1')['seen'], now.millisecondsSinceEpoch);
       expect(doc['seen'], now.millisecondsSinceEpoch);
       expect(doc['doing'], {'kind': 'home'});
       expect(memory.docs['friendCodes/$code'], {'uid': 'luca'});
@@ -80,7 +84,7 @@ void main() {
       now = now.add(const Duration(minutes: 1));
       expect((await ref.hello(luca, hello('phone-1')))['friendCode'], code);
       expect(writes, before);
-      expect(memory.docs['players/luca']!['fcm'], 'tok-1', reason: 'a hello without a token keeps it');
+      expect(device('luca', 'phone-1')['fcm'], 'tok-1', reason: 'a hello without a token keeps it');
 
       // Something changed: written.
       await ref.hello(luca, hello('phone-1', doing: {'kind': 'match', 'game': 'crazy8', 'id': 'm1'}));
@@ -165,10 +169,10 @@ void main() {
       expect(claim['data'], data);
       expect(memory.docs['transfers/$code'], isNull, reason: 'used once');
       final player = memory.docs['players/luca']!;
-      expect(player['installId'], 'new-phone');
+      expect((player['devices']! as Map).keys, ['new-phone']);
       expect(player['formerInstalls'], ['old-phone']);
-      expect(player['fcm'], isNull, reason: 'the new phone sends its own');
-      expect(player['restoreHash'], Players.hashKey('new-key-0123456789'));
+      expect(device('luca', 'new-phone')['fcm'], isNull, reason: 'the new phone sends its own');
+      expect(device('luca', 'new-phone')['restoreHash'], Players.hashKey('new-key-0123456789'));
 
       // The code can't be used twice.
       await expectLater(ref.moveClaim(eve, code), throwsA(isA<RefereeError>()));
@@ -177,7 +181,7 @@ void main() {
       final w = writes;
       expect((await ref.hello(luca, hello('old-phone', fcm: 'old-token')))['owner'], isFalse);
       expect(writes, w);
-      expect(memory.docs['players/luca']!['fcm'], isNull);
+      expect(Outbox.tokens(memory.docs['players/luca']), isEmpty);
       // The new phone carries on as Luca.
       expect((await ref.hello(luca, hello('new-phone', fcm: 'new-token')))['owner'], isTrue);
       // The old key no longer restores.
@@ -221,6 +225,283 @@ void main() {
         ref.moveStart(sam, 'x' * (Players.maxMoveData + 1)),
         throwsA(isA<RefereeError>().having((e) => e.status, 'status', 413)),
       );
+    });
+  });
+
+  group('linked devices', () {
+    Future<String> link(
+      Player p,
+      String install, {
+      String platform = 'web',
+      String? label,
+      String? key,
+    }) async {
+      final code = (await ref.linkStart(p))['code']! as String;
+      final r = await ref.linkClaim(
+        Player(uid: 'anon-$install', name: 'Player'),
+        code,
+        installId: install,
+        restoreKey: key,
+        label: label,
+        platform: platform,
+      );
+      expect(r['uid'], p.uid);
+      expect(FakeMinter.uidOf(r['token']! as String), p.uid);
+      return code;
+    }
+
+    test('an old single-phone player becomes one device on the next hello', () async {
+      await memory.transaction((tx) async {
+        tx.set('players/luca', {
+          'name': 'Luca',
+          'installId': 'old-phone',
+          'fcm': 'tok',
+          'restoreHash': Players.hashKey('k' * 20),
+          'platform': 'ios',
+          'seen': 5,
+          'created': 1,
+          'friendCode': 'ABCDEFG',
+        });
+      });
+      expect(Outbox.tokens(memory.docs['players/luca']), {'tok'}, reason: 'before the hello too');
+      await ref.hello(luca, {...hello('old-phone'), 'platform': 'ios'});
+      final doc = memory.docs['players/luca']!;
+      expect(doc.containsKey('installId'), isFalse);
+      expect(doc.containsKey('fcm'), isFalse);
+      expect(doc.containsKey('restoreHash'), isFalse);
+      final d = device('luca', 'old-phone');
+      expect(d['fcm'], 'tok');
+      expect(d['platform'], 'ios');
+      expect(d['added'], 1);
+      expect(d['restoreHash'], Players.hashKey('k' * 20));
+      expect((await ref.devices(luca, installId: 'old-phone'))['devices'], [
+        {
+          'id': 'old-phone',
+          'label': 'iPhone',
+          'platform': 'ios',
+          'seen': now.millisecondsSinceEpoch,
+          'added': 1,
+          'away': false,
+          'you': true,
+        },
+      ]);
+    });
+
+    test('a code links a second device; both stay this player', () async {
+      await ref.hello(luca, hello('phone', fcm: 'phone-token'));
+      await expectLater(ref.linkStart(sam), throwsA(isA<RefereeError>()), reason: 'no hello yet');
+      final code = await link(luca, 'laptop', label: 'Browser', key: 'laptop-key-0123456789');
+      expect(memory.docs['links/$code'], isNull, reason: 'used once');
+      await expectLater(
+        ref.linkClaim(eve, code, installId: 'eve'),
+        throwsA(isA<RefereeError>().having((e) => e.status, 'status', 404)),
+      );
+      expect((await ref.hello(luca, hello('phone')))['owner'], isTrue);
+      expect((await ref.hello(luca, {...hello('laptop'), 'platform': 'web'}))['owner'], isTrue);
+      final list = ((await ref.devices(luca, installId: 'laptop'))['devices']! as List)
+          .cast<Map<String, Object?>>();
+      expect(list.map((d) => (d['id'], d['label'], d['you'])), {
+        ('phone', 'Android phone', false),
+        ('laptop', 'Browser', true),
+      });
+      // Either device's key restores the player.
+      expect((await ref.restore(eve, 'luca', 'laptop-key-0123456789'))['uid'], 'luca');
+      // A device can't claim its own player's code.
+      final own = (await ref.linkStart(luca))['code']! as String;
+      await expectLater(ref.linkClaim(luca, own, installId: 'phone'), throwsA(isA<RefereeError>()));
+    });
+
+    test('a new code replaces the last; codes run out; wrong guesses are limited', () async {
+      await ref.hello(luca, hello('phone'));
+      final first = (await ref.linkStart(luca))['code']! as String;
+      final second = (await ref.linkStart(luca))['code']! as String;
+      expect(memory.docs['links/$first'], isNull);
+      expect(memory.docs['links/$second']!['expireAt'], isNotNull, reason: 'Firestore TTL');
+      for (var i = 0; i < Players.maxGuesses; i++) {
+        await expectLater(ref.linkClaim(eve, 'ZZZZZZZZ', installId: 'e'), throwsA(isA<RefereeError>()));
+      }
+      await expectLater(
+        ref.linkClaim(eve, second, installId: 'e'),
+        throwsA(isA<RefereeError>().having((e) => e.status, 'status', 429)),
+      );
+      now = now.add(const Duration(minutes: 11));
+      await expectLater(
+        ref.linkClaim(sam, second, installId: 's'),
+        throwsA(isA<RefereeError>().having((e) => e.status, 'status', 404)),
+      );
+    });
+
+    test("a 1.7 phone's move code works in the link box", () async {
+      await ref.hello(luca, hello('old-phone'));
+      final code = (await ref.moveStart(luca, '{"name":"Luca"}'))['code']! as String;
+      final r = await ref.linkClaim(eve, code, installId: 'new-phone', restoreKey: 'new-key-0123456789');
+      expect(r['uid'], 'luca');
+      expect(r['moved'], isTrue);
+      expect(r['data'], '{"name":"Luca"}');
+      expect((await ref.hello(luca, hello('old-phone')))['owner'], isFalse);
+    });
+
+    test('removing a device: it hears so and starts afresh; the others carry on', () async {
+      await ref.hello(luca, hello('phone'));
+      await link(luca, 'laptop');
+      final left = await ref.removeDevice(luca, 'laptop', installId: 'phone');
+      expect((left['devices']! as List).map((d) => (d as Map)['id']), ['phone']);
+      expect((await ref.hello(luca, hello('laptop')))['owner'], isFalse);
+      expect((await ref.hello(luca, hello('phone')))['owner'], isTrue);
+      await expectLater(ref.removeDevice(luca, 'laptop'), throwsA(isA<RefereeError>()));
+      // Linked again later: it's back.
+      await link(luca, 'laptop');
+      expect((await ref.hello(luca, hello('laptop')))['owner'], isTrue);
+      // Removing yourself is allowed.
+      await ref.removeDevice(luca, 'phone', installId: 'phone');
+      expect((await ref.hello(luca, hello('phone')))['owner'], isFalse);
+    });
+
+    test('at most eight devices: one more drops the one seen longest ago', () async {
+      await ref.hello(luca, hello('d0'));
+      for (var i = 1; i < Players.maxDevices; i++) {
+        now = now.add(const Duration(minutes: 1));
+        await link(luca, 'd$i');
+      }
+      now = now.add(const Duration(minutes: 1));
+      await ref.hello(luca, hello('d0'));
+      now = now.add(const Duration(minutes: 1));
+      await link(luca, 'd8');
+      final ids = (memory.docs['players/luca']!['devices']! as Map).keys.toSet();
+      expect(ids, hasLength(Players.maxDevices));
+      expect(ids, isNot(contains('d1')), reason: 'd0 said hello lately');
+      expect(ids, containsAll(['d0', 'd8']));
+      expect((await ref.hello(luca, hello('d1')))['owner'], isFalse);
+    });
+
+    test('a reinstall under a new install id replaces its old self', () async {
+      await ref.hello(luca, hello('phone', key: 'phone-key-0123456789'));
+      await link(luca, 'laptop');
+      await ref.hello(luca, hello('phone-again', key: 'phone-key-0123456789'));
+      expect((memory.docs['players/luca']!['devices']! as Map).keys.toSet(), {'laptop', 'phone-again'});
+    });
+
+    test('away only when every device is', () async {
+      await ref.hello(luca, hello('phone'));
+      await link(luca, 'laptop');
+      await ref.hello(luca, hello('laptop'));
+      await ref.hello(luca, hello('phone', away: true));
+      var doc = memory.docs['players/luca']!;
+      expect(doc['away'], isFalse, reason: 'the laptop is here');
+      expect(Outbox.present(doc, now), isTrue);
+      await ref.hello(luca, hello('laptop', away: true));
+      doc = memory.docs['players/luca']!;
+      expect(doc['away'], isTrue);
+      expect(Outbox.present(doc, now), isFalse);
+      // The laptop comes back, then goes quiet (closed without a word).
+      await ref.hello(luca, hello('laptop'));
+      expect(Outbox.present(memory.docs['players/luca'], now), isTrue);
+      now = now.add(Outbox.presentFor);
+      expect(Outbox.present(memory.docs['players/luca'], now), isFalse);
+    });
+
+    test('notifications go to every device; a dead token is dropped from its device only', () async {
+      await ref.hello(luca, hello('phone', fcm: 'phone-token', away: true));
+      await link(luca, 'tablet');
+      await ref.hello(luca, hello('tablet', fcm: 'tablet-token', away: true));
+      await sayHello(sam);
+      pusher.bad.add('tablet-token');
+      await ref.addFriend(sam, code: memory.docs['players/luca']!['friendCode']! as String);
+      expect(pusher.sent.map((s) => s.token), ['phone-token']);
+      expect(device('luca', 'tablet')['fcm'], isNull);
+      expect(device('luca', 'phone')['fcm'], 'phone-token');
+
+      // Your turn: only if no device is in the app.
+      final party = await ref.createParty(sam);
+      await ref.joinParty(luca, party['code']! as String);
+      await ref.hello(luca, hello('tablet'));
+      pusher.sent.clear();
+      await ref.startMatch(sam, party['id']! as String, 'connect4');
+      expect(pusher.sent, isEmpty, reason: 'Luca has the tablet open');
+    });
+
+    test('over HTTP', () async {
+      final handler = api(ref, const TrustingVerifier());
+      Future<(int, Doc)> post(String uid, String path, Doc body) async {
+        final res = await handler(
+          Request(
+            'POST',
+            Uri.parse('http://referee$path'),
+            headers: {'authorization': 'Bearer $uid'},
+            body: jsonEncode(body),
+          ),
+        );
+        return (res.statusCode, (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>());
+      }
+
+      expect((await post('luca', '/v1/hello', hello('phone'))).$1, 200);
+      final (_, start) = await post('luca', '/v1/link/start', {});
+      final (status, claim) = await post('anon', '/v1/link/claim', {
+        'code': start['code'],
+        'installId': 'laptop',
+        'restoreKey': 'laptop-key-0123456789',
+        'label': 'Browser',
+        'platform': 'web',
+      });
+      expect(status, 200);
+      expect(claim['uid'], 'luca');
+      final (_, list) = await post('luca', '/v1/devices', {'installId': 'phone'});
+      expect((list['devices'] as List).length, 2);
+      final (_, after) = await post('luca', '/v1/devices/remove', {'id': 'laptop', 'installId': 'phone'});
+      expect((after['devices'] as List).length, 1);
+    });
+  });
+
+  group('profile', () {
+    test('saved over the version read; a stale save gets the current one', () async {
+      expect(await ref.profile(luca), {'version': 0});
+      final first = await ref.saveProfile(luca, '{"name":"Luca"}', 0);
+      expect(first['version'], 1);
+      expect(memory.docs['profiles/luca'], {
+        'data': '{"name":"Luca"}',
+        'version': 1,
+        'at': now.millisecondsSinceEpoch,
+      });
+      expect(memory.docs['profiles/luca']!.containsKey('expireAt'), isFalse, reason: 'kept for good');
+      await ref.saveProfile(luca, '{"name":"Luca 2"}', 1);
+      await expectLater(
+        ref.saveProfile(luca, '{"name":"Stale"}', 1),
+        throwsA(
+          isA<RefereeError>()
+              .having((e) => e.status, 'status', 409)
+              .having((e) => e.extra?['data'], 'current', '{"name":"Luca 2"}'),
+        ),
+      );
+      expect((await ref.profile(luca))['version'], 2);
+      expect(await ref.profile(sam), {'version': 0}, reason: 'each their own');
+      await expectLater(
+        ref.saveProfile(luca, 'x' * (Profiles.maxData + 1), 2),
+        throwsA(isA<RefereeError>().having((e) => e.status, 'status', 413)),
+      );
+    });
+
+    test('over HTTP: 409 carries the current profile', () async {
+      final handler = api(ref, const TrustingVerifier());
+      Future<(int, Doc)> post(String path, Doc body) async {
+        final res = await handler(
+          Request(
+            'POST',
+            Uri.parse('http://referee$path'),
+            headers: {'authorization': 'Bearer luca'},
+            body: jsonEncode(body),
+          ),
+        );
+        return (res.statusCode, (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>());
+      }
+
+      expect((await post('/v1/profile', {'data': '{}', 'version': 0})).$1, 200);
+      final (status, body) = await post('/v1/profile', {'data': '{"a":1}', 'version': 0});
+      expect(status, 409);
+      expect(body['version'], 1);
+      expect(body['data'], '{}');
+      expect(body['error'], isA<String>());
+      expect((await post('/v1/profile/get', {})).$2['version'], 1);
+      expect((await post('/v1/profile', {'data': 3})).$1, 400);
     });
   });
 
@@ -355,7 +636,7 @@ void main() {
       await sayHello(luca);
       pusher.bad.add('dead-token');
       await ref.addFriend(luca, code: memory.docs['players/sam']!['friendCode']! as String);
-      expect(memory.docs['players/sam']!['fcm'], isNull);
+      expect(device('sam', 'phone-sam')['fcm'], isNull);
     });
 
     test('bots get no notifications', () async {

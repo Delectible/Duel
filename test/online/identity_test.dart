@@ -1,12 +1,15 @@
+import 'dart:convert';
+
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/identity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'social_fakes.dart';
 
-/// Keeping who you are online: a reinstall restores the saved player, a
-/// move hands it to a new phone and starts the old one afresh, friends add
-/// each other and invite.
+/// Keeping who you are online: a reinstall restores the saved player,
+/// linked devices share one player and one account (kept on the server),
+/// a removed device starts afresh, 1.7's move codes still work, friends
+/// add each other and invite.
 void main() {
   test('a reinstall with the saved key gets the old player back', () async {
     final srv = socialServer();
@@ -15,7 +18,8 @@ void main() {
     final uid = await first.party.signedIn();
     await first.social.hello(force: true);
     expect(first.ids.keySent, isTrue, reason: 'the referee has the key');
-    expect((await srv.store.get('players/$uid'))!['restoreHash'], isNotNull);
+    final devices = (await srv.store.get('players/$uid'))!['devices']! as Map;
+    expect((devices[first.ids.installId]! as Map)['restoreHash'], isNotNull);
     first.dispose();
 
     // Reinstalled: Firebase hands out a new anonymous player, the backup
@@ -52,38 +56,169 @@ void main() {
     again.dispose();
   });
 
-  test('moving to a new phone: the account goes along, the old phone starts afresh', () async {
+  /// Lets zero-length timers, calls and live documents run.
+  Future<void> settle() async {
+    for (var i = 0; i < 6; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
+  /// [phone] started and said hello.
+  Future<String> online(Phone phone) async {
+    phone.social.start();
+    final uid = await phone.party.signedIn();
+    await phone.social.hello(force: true);
+    await settle();
+    return uid;
+  }
+
+  test("an existing player's account becomes the profile on the first sync", () async {
     final srv = socialServer();
-    final old = Phone(srv, account: Account()..name = 'Luca');
-    old.social.start();
-    final uid = await old.party.signedIn();
-    await old.social.hello(force: true);
-    final (:code, :until) = await old.social.moveOut();
+    final phone = Phone(srv, account: Account()..name = 'Luca');
+    phone.account.rivalResult('Bob', won: true);
+    final uid = await online(phone);
+    final doc = await srv.store.get('profiles/$uid');
+    expect(doc!['version'], 1);
+    final data = jsonDecode(doc['data']! as String) as Map;
+    expect(data['name'], 'Luca');
+    expect(data['rivals'], {
+      'Bob': [1, 0],
+    });
+    expect(data.containsKey('balance'), isFalse, reason: 'the pips are the wallet');
+    expect(data.containsKey('volume'), isFalse, reason: "the device's own");
+    phone.dispose();
+  });
+
+  test('linking a device: one player, one account, kept the same both ways', () async {
+    final srv = socialServer();
+    final a = Phone(srv, account: Account()..name = 'Luca');
+    a.account
+      ..rivalResult('Bob', won: true)
+      ..volume = 0.3;
+    final uid = await online(a);
+    final (:code, :until) = await a.social.linkOut();
     expect(code, hasLength(8));
     expect(until.isAfter(srv.now), isTrue);
 
+    final b = Phone(srv, account: Account()..name = 'Guest', label: 'Browser');
+    b.account.volume = 0.9;
+    await online(b);
+    expect(await b.social.linkIn('nope'), isNotNull, reason: 'codes are 8 long');
+    expect(await b.social.linkIn(code.toLowerCase()), isNull);
+    await settle();
+    expect(b.auth.currentUid, uid);
+    expect(b.ids.uid, uid);
+    expect(b.account.name, 'Luca', reason: "the player's account, not the guest's");
+    expect(b.account.rivalRecord('Bob').wins, 1);
+    expect(b.account.volume, 0.9, reason: 'volumes stay with the device');
+    expect(await b.social.linkIn(code), isNotNull, reason: 'a code works once');
+
+    // Both are this player's devices.
+    final list = await a.social.devices();
+    expect(list.map((d) => (d.label, d.you)), unorderedEquals([('Android phone', true), ('Browser', false)]));
+    await a.social.hello(force: true);
+    await settle();
+    expect(a.auth.currentUid, uid, reason: 'the first device stays linked');
+
+    // A change on either reaches the other.
+    b.account.name = 'Luca B';
+    b.account.rivalResult('Ann', won: false);
+    await settle();
+    expect(a.account.name, 'Luca B');
+    expect(a.account.rivalRecord('Ann').losses, 1);
+    a.account.rivalResult('Bob', won: true);
+    await settle();
+    expect(b.account.rivalRecord('Bob').wins, 2);
+    expect(a.account.volume, 0.3);
+    // Settled: nobody saves again and again.
+    final version = (await srv.store.get('profiles/$uid'))!['version'];
+    await settle();
+    await a.social.profile.save();
+    await b.social.profile.save();
+    await settle();
+    expect((await srv.store.get('profiles/$uid'))!['version'], version);
+    a.dispose();
+    b.dispose();
+  });
+
+  test('two devices saving at once: the later one merges and saves again', () async {
+    final srv = socialServer();
+    final a = Phone(srv, account: Account()..name = 'Luca');
+    await online(a);
+    final (:code, until: _) = await a.social.linkOut();
+    final b = Phone(srv);
+    await online(b);
+    expect(await b.social.linkIn(code), isNull);
+    await settle();
+
+    // Both play while the network is down.
+    srv.offline = true;
+    a.account.rivalResult('Bob', won: true);
+    b.account.rivalResult('Ann', won: true);
+    b.account.rivalResult('Bob', won: false);
+    await settle();
+    srv.offline = false;
+    await Future.wait([a.social.profile.save(), b.social.profile.save()]);
+    await settle();
+    for (final p in [a, b]) {
+      expect(p.account.rivalRecord('Bob'), (wins: 1, losses: 1));
+      expect(p.account.rivalRecord('Ann'), (wins: 1, losses: 0));
+    }
+    final doc = await srv.store.get('profiles/${a.auth.currentUid}');
+    expect(doc!['version'], greaterThanOrEqualTo(3));
+    a.dispose();
+    b.dispose();
+  });
+
+  test('a removed device hears it and starts afresh', () async {
+    final srv = socialServer();
+    final a = Phone(srv, account: Account()..name = 'Luca');
+    final uid = await online(a);
+    final (:code, until: _) = await a.social.linkOut();
+    final b = Phone(srv);
+    await online(b);
+    expect(await b.social.linkIn(code), isNull);
+    await settle();
+
+    final left = await a.social.removeDevice(b.ids.installId);
+    expect(left.map((d) => d.you), [true]);
+    await b.social.hello(force: true);
+    await settle();
+    expect(b.auth.currentUid, isNot(uid));
+    expect(b.account.name, 'You');
+    expect(b.social.notice, contains('removed'));
+    expect(a.auth.currentUid, uid);
+    a.dispose();
+    b.dispose();
+  });
+
+  test("a 1.7 phone's move code works in the link box; the old phone starts afresh", () async {
+    final srv = socialServer();
+    final old = Phone(srv, account: Account()..name = 'Luca');
+    final uid = await online(old);
+    // What 1.7's "Move to a new phone" sends.
+    final r = await old.party.backend.call('/v1/transfer/start', {
+      'data': jsonEncode({
+        'name': 'Luca',
+        'rivals': {
+          'Bob': [3, 1],
+        },
+      }),
+    });
+
     final now = Phone(srv);
-    now.social.start();
-    await now.party.signedIn();
-    expect(await now.social.moveIn('nope'), isNotNull, reason: 'codes are 8 long');
-    expect(await now.social.moveIn(code.toLowerCase()), isNull);
+    await online(now);
+    expect(await now.social.linkIn('${r['code']}'), isNull);
+    await settle();
     expect(now.auth.currentUid, uid);
     expect(now.account.name, 'Luca');
-    expect(now.ids.uid, uid);
-    expect(now.ids.keySent, isTrue);
-    expect(await now.social.moveIn(code), isNotNull, reason: 'a code works once');
+    expect(now.account.rivalRecord('Bob').wins, 3);
 
-    // The old phone says hello and hears it's no longer this player.
     await old.social.hello(force: true);
-    await pumpEventQueue();
+    await settle();
     expect(old.auth.currentUid, isNot(uid));
-    expect(old.ids.uid, old.auth.currentUid);
     expect(old.account.name, 'You');
-    expect(old.social.notice, contains('moved'));
-
-    // The new phone's restore key works for a reinstall there.
-    final hash = (await srv.store.get('players/$uid'))!['restoreHash'];
-    expect(hash, isNotNull);
+    expect(old.social.notice, isNotNull);
     old.dispose();
     now.dispose();
   });
