@@ -29,6 +29,25 @@ void main() {
     expect(t.isActive, isFalse);
   });
 
+  testWidgets('cancelled while away, nothing is left listening for the app to come back', (tester) async {
+    final before = Away.waiting;
+    final timers = [for (var i = 0; i < 5; i++) GameTimer(const Duration(seconds: 1), () {})];
+    Away.set(true);
+    await tester.pump(const Duration(seconds: 2));
+    expect(Away.waiting, before + 5);
+    for (final t in timers) {
+      t.cancel();
+    }
+    expect(Away.waiting, before);
+    // One that fires when back lets go too.
+    var fired = 0;
+    GameTimer(const Duration(seconds: 1), () => fired++);
+    await tester.pump(const Duration(seconds: 2));
+    Away.set(false);
+    expect(fired, 1);
+    expect(Away.waiting, before);
+  });
+
   testWidgets('a heartbeat skips its ticks while away', (tester) async {
     var ticks = 0;
     final t = awakeTimer(const Duration(seconds: 1), (_) => ticks++);

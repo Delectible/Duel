@@ -138,8 +138,11 @@ class _SocialWatcherState extends State<SocialWatcher> {
   void _hideBanner() {
     _bannerTimer?.cancel();
     _bannerTimer = null;
-    _banner?.remove();
+    final banner = _banner;
     _banner = null;
+    banner
+      ?..remove()
+      ..dispose();
   }
 
   @override

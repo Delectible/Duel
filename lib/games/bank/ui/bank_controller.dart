@@ -320,6 +320,8 @@ class BankController extends ChangeNotifier {
         if (p != 0) p,
     ]..shuffle(_rng);
     var t = 250;
+    // Last roll's moments are over: let them go (a long round rolls a lot).
+    _quick.removeWhere((q) => !q.isActive);
     for (final p in order) {
       t += 150 + _rng.nextInt(400);
       _quick.add(

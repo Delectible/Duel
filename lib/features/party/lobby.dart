@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/online/party.dart';
+import '../../core/session/away.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 
@@ -131,7 +132,16 @@ class PausedCard extends StatefulWidget {
 }
 
 class _PausedCardState extends State<PausedCard> {
-  late final Timer _tick = Timer.periodic(const Duration(seconds: 1), (_) => _second());
+  // Started here: a lazy `late final` timer only ever started in dispose,
+  // so the countdown stood still and no phone asked for the bot. Skips
+  // its ticks in the background (the phones in front ask).
+  late final Timer _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
+  }
 
   /// When this phone first saw this pause (server clocks differ from ours).
   Object? _pauseAt;

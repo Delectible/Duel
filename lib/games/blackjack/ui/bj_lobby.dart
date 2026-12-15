@@ -14,6 +14,7 @@ import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/recap/recap_view.dart';
+import '../../../core/session/away.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/felts.dart';
@@ -79,8 +80,10 @@ class _BjLobbyState extends State<BjLobby> {
     if (party != null) _service = BjService(party);
     super.initState();
     if (_online) unawaited(_load());
-    _refresh = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (_online) unawaited(_load());
+    // Only while you're looking: not from the background, nor from under
+    // a table (coming back from one loads afresh).
+    _refresh = awakeTimer(const Duration(seconds: 15), (_) {
+      if (_online && mounted && (ModalRoute.isCurrentOf(context) ?? true)) unawaited(_load());
     });
   }
 

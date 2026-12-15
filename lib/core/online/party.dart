@@ -700,12 +700,31 @@ class PartyService extends ChangeNotifier {
     }
   }
 
+  /// How long a broken listener waits before listening again: 3 s at
+  /// first, doubling each time it breaks again soon after (at most a
+  /// minute); one that stayed up a couple of minutes starts at 3 s again.
+  /// A listener that keeps breaking (offline for hours, say, or refused
+  /// right after the phone's cached copy) mustn't ask the referee every
+  /// 3 s all that time.
+  static const _firstWait = Duration(seconds: 3);
+  static const _longestWait = Duration(minutes: 1);
+  Duration _matchWait = _firstWait, _partyWait = _firstWait;
+  DateTime? _matchBrokeAt, _partyBrokeAt;
+
+  /// The wait after a break, given the last wait and when it last broke.
+  Duration _backoff(Duration wait, DateTime? brokeAt) {
+    if (brokeAt == null || _clock().difference(brokeAt) > _longestWait * 2) return _firstWait;
+    return wait * 2 > _longestWait ? _longestWait : wait * 2;
+  }
+
   /// The match's listener broke: fetch it now, listen again shortly.
   void _matchBroke(String id) {
     _troubled();
     unawaited(refresh());
     _relistenMatch?.cancel();
-    _relistenMatch = Timer(const Duration(seconds: 3), () {
+    final wait = _matchWait = _backoff(_matchWait, _matchBrokeAt);
+    _matchBrokeAt = _clock();
+    _relistenMatch = Timer(wait, () {
       if (!_disposed && _matchId == id) _watchMatch(id, again: true);
     });
   }
@@ -733,7 +752,9 @@ class PartyService extends ChangeNotifier {
       _asking = false;
     }
     _relistenParty?.cancel();
-    _relistenParty = Timer(const Duration(seconds: 3), () {
+    final wait = _partyWait = _backoff(_partyWait, _partyBrokeAt);
+    _partyBrokeAt = _clock();
+    _relistenParty = Timer(wait, () {
       if (!_disposed && _partyWatched == id) _watchParty(id);
     });
   }
@@ -780,9 +801,16 @@ class PartyService extends ChangeNotifier {
     if (((p['versions'] as Map?) ?? const {})[uid] != AppInfo.version) return true;
     if (((p['names'] as Map?) ?? const {})[uid] != _cleanName('${me['name']}')) return true;
     if (!_same(((p['avatars'] as Map?) ?? const {})[uid], me['avatar'])) return true;
-    if (((p['away'] as List?) ?? const []).contains(p['host'])) return true;
     final at = _helloAt;
-    return at == null || _clock().difference(at) > const Duration(minutes: 30);
+    final since = at == null ? null : _clock().difference(at);
+    // The host has gone: a hello hands the crown on. At most once a minute:
+    // if nobody here can take it, it stays due, and the account changes
+    // all the time (every game settles) — each mustn't call the referee.
+    if (((p['away'] as List?) ?? const []).contains(p['host']) &&
+        (since == null || since > const Duration(minutes: 1))) {
+      return true;
+    }
+    return since == null || since > const Duration(minutes: 30);
   }
 
   /// As the referee keeps names.
@@ -814,6 +842,18 @@ class PartyService extends ChangeNotifier {
     }
     unawaited(hello());
     if (playing) unawaited(refresh());
+    // A listener waiting to try again (maybe a long wait by now): at once.
+    final watchedParty = _partyWatched, watchedMatch = _matchId;
+    if (_relistenParty?.isActive ?? false) {
+      _relistenParty!.cancel();
+      _partyBrokeAt = null;
+      if (watchedParty != null) _watchParty(watchedParty);
+    }
+    if (_relistenMatch?.isActive ?? false) {
+      _relistenMatch!.cancel();
+      _matchBrokeAt = null;
+      if (watchedMatch != null) _watchMatch(watchedMatch, again: true);
+    }
   }
 
   void _notify() {

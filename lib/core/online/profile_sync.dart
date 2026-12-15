@@ -41,6 +41,14 @@ class ProfileSync {
   Timer? _soon, _retry;
   var _saving = false, _again = false, _applying = false, _started = false, _disposed = false;
 
+  /// A broken listener listens again after [firstWait], doubling each
+  /// time it breaks again soon after, up to [maxWait]; one that stayed up
+  /// a while starts at [firstWait] again.
+  static const firstWait = Duration(seconds: 10);
+  static const maxWait = Duration(minutes: 5);
+  var _wait = firstWait;
+  DateTime? _brokeAt;
+
   /// Most saves in a minute.
   static const maxSaves = 12;
   final _saves = <DateTime>[];
@@ -88,7 +96,15 @@ class ProfileSync {
               unawaited(_sub?.cancel());
               _sub = null;
               _retry?.cancel();
-              _retry = Timer(const Duration(seconds: 10), () => unawaited(_follow()));
+              // Longer each time it breaks again soon after (10 s, 20 s…
+              // 5 min), so a listener that can't stay up doesn't fetch
+              // every 10 s all day.
+              final broke = _brokeAt, now = DateTime.now();
+              _brokeAt = now;
+              _wait = broke == null || now.difference(broke) > maxWait * 2
+                  ? firstWait
+                  : (_wait * 2 > maxWait ? maxWait : _wait * 2);
+              _retry = Timer(_wait, () => unawaited(_follow()));
               unawaited(_fetch());
             },
           );
@@ -178,6 +194,8 @@ class ProfileSync {
       // chance).
       unawaited(save());
     } else if (_sub == null) {
+      _retry?.cancel();
+      _brokeAt = null;
       unawaited(_follow());
     }
   }
