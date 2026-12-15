@@ -491,6 +491,19 @@ class ModDesk {
       'mod': mod != null,
       'party': party,
       'table': table,
+      'devices': [
+        for (final MapEntry(key: id, value: v) in ((doc?['devices'] as Map?) ?? const {}).entries)
+          if (v is Map)
+            {
+              'id': '$id',
+              'label': v['label'],
+              'platform': v['platform'],
+              'version': v['version'],
+              'added': v['added'],
+              'seen': v['seen'],
+              'push': v['fcm'] is String,
+            },
+      ],
       'at': _now,
     };
   }
@@ -814,6 +827,7 @@ class ModDesk {
         await _clear(_int(body['hours']) ?? 6),
       ),
       'forgetUnnamed' => ('unnamed players', await _forgetUnnamed()),
+      'forgetPlayer' => (_need(body, 'uid'), await _forgetPlayer(_need(body, 'uid'))),
       'revokeMod' => (_need(body, 'uid'), await _revoke(_need(body, 'uid'))),
       'notice' => (
         'notice',
@@ -870,15 +884,53 @@ class ModDesk {
         kept++;
         continue;
       }
-      await store.transaction((tx) async {
-        tx.delete('players/${f.id}');
-        tx.delete('wallets/${f.id}');
-        tx.delete('profiles/${f.id}');
-        if (p['friendCode'] case final String code) tx.delete('friendCodes/$code');
-      });
+      await _forget(f.id, p);
       forgotten++;
     }
     return {'forgotten': forgotten, 'kept': kept};
+  }
+
+  /// A player gone for good: their player, friend code, wallet, profile
+  /// and friends list (and they leave their friends' lists).
+  Future<void> _forget(String uid, Doc p) async {
+    final friends = await store.get('friends/$uid');
+    final others = ((friends?['list'] as Map?) ?? const {}).keys.map((k) => '$k').toList();
+    await store.transaction((tx) async {
+      final theirs = {for (final o in others) o: await tx.get('friends/$o')};
+      tx.delete('players/$uid');
+      tx.delete('wallets/$uid');
+      tx.delete('profiles/$uid');
+      tx.delete('friends/$uid');
+      if (p['friendCode'] case final String code) tx.delete('friendCodes/$code');
+      for (final MapEntry(key: o, value: d) in theirs.entries) {
+        final list = d?['list'];
+        if (list is Map && list.containsKey(uid)) {
+          tx.set('friends/$o', {
+            ...d!,
+            'list': {...list}..remove(uid),
+          });
+        }
+      }
+    });
+  }
+
+  /// Removes one player for good (a robot with a name, a test player).
+  /// Refused for a moderator, or someone in a party, game or at a table.
+  Future<Doc> _forgetPlayer(String uid) async {
+    final p = await store.get('players/$uid');
+    if (p == null) throw const RefereeError(404, 'No such player');
+    if (await store.get('mods/$uid') != null) {
+      throw const RefereeError(409, 'Revoke them as a moderator first');
+    }
+    final doing = (p['doing'] as Map?)?['kind'];
+    final seen = p['seen'];
+    if (const {'party', 'match', 'cash', 'bj'}.contains(doing) &&
+        seen is int &&
+        _now - seen < unnamedQuiet.inMilliseconds) {
+      throw const RefereeError(409, "They're in a party, game or at a table right now");
+    }
+    await _forget(uid, p);
+    return {'uid': uid, 'name': p['name']};
   }
 
   /// Unnamed players seen this recently are left alone.

@@ -1,0 +1,7 @@
+/// Not in a browser: nothing to say.
+abstract final class WebInfo {
+  static String? get userAgent => null;
+  static bool? get isolated => null;
+  static String? get address => null;
+  static void reload() {}
+}

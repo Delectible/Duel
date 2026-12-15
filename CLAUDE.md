@@ -306,7 +306,8 @@ weights cut from the variable font.
   referee's own counts (`ServerStats` + `CountingStore`, "Estimates") vs
   `FreeTier`. Actions in `moderation.dart` (part of the referee): end
   party / match, kick, stand up, reset table, wallet, forget unnamed
-  players (`ModDesk._forgetUnnamed`), notice
+  players (`ModDesk._forgetUnnamed`), remove one player (`forgetPlayer`;
+  the player sheet also lists their devices), notice
   (`config/notice`, public read: `NoticeBanner` on home; `paused` makes
   `_modGate` refuse new matches and seats). App: `ModController` over a
   `ModApi` (tests: a fake), refresh every 30 s while open.
@@ -387,8 +388,9 @@ weights cut from the variable font.
   `_headers` sets COOP / COEP credentialless so it gets its own thread;
   the JS build is the fallback) and deploys it with
   wrangler when `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` exist.
-- `kIsWeb` guards the phone-only bits: method channels, push (`NoPush`),
-  the debug menu (and so the moderator desk); `FirebaseConfig.web` null =
+- `kIsWeb` guards the phone-only bits: method channels, push (`NoPush`);
+  the debug menu works there too (`WebInfo`: user agent, isolation,
+  reload); `FirebaseConfig.web` null =
   offline in the browser. No isolates there: Four in a Row's bot uses
   `RowBot.decideSliced` (the same move, yielding every few ms). **JS ints:**
   shifts and `&` are 32-bit on the web (`1 << 40` is 0): write big
@@ -528,7 +530,9 @@ weights cut from the variable font.
   via `CADisableMinimumFrameDurationOnPhone`. Debug menu: hold About in
   Settings (`core/debug/perf.dart`: `Perf` switches, `PerfOverlay`
   frame-rate badge, frame graphs, offscreen-layer checkerboard, screen
-  info, smoothness test).
+  info, smoothness test; device info, Ping server, Log and Copy report
+  from `core/debug/diagnostics.dart` (`Diagnostics`: recent debugPrint
+  lines and errors, started in main)).
 - `lib/core/theme/toon.dart`: the cartoon look (`Toon` colours, `ToonBox`,
   `ToonButton` with hold-to-repeat, `chips()` formatting).
   **Money words follow the player's currency** (`Account.money(n)` for

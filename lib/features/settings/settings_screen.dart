@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
@@ -225,9 +224,8 @@ class SettingsScreen extends StatelessWidget {
             key: const Key('about'),
             color: Toon.card,
             onPressed: () => showAboutSheet(context),
-            // Hidden: the debug menu (and the moderator's desk). Not in
-            // the browser.
-            onLongPress: kIsWeb ? null : () => showDebugSheet(context),
+            // Hidden: the debug menu (and the moderator's desk).
+            onLongPress: () => showDebugSheet(context),
             child: const Text('About ${AppInfo.name} ${AppInfo.version}'),
           ),
           const SizedBox(height: 24),

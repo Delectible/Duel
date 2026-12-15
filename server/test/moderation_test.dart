@@ -473,6 +473,41 @@ void main() {
         expect(store.docs[kept], isNotNull, reason: kept);
       }
     });
+
+    test('remove one player: their docs and friendships go; moderators and people playing stay', () async {
+      final t = now.millisecondsSinceEpoch;
+      Future<void> put(String path, Map<String, Object?> doc) =>
+          store.transaction((tx) async => tx.set(path, doc));
+      await put('players/alex', {'name': 'Alex', 'seen': t - 3600000, 'friendCode': 'ALEX0001'});
+      await put('friendCodes/ALEX0001', {'uid': 'alex'});
+      await put('wallets/alex', {'balance': 125});
+      await put('friends/alex', {
+        'list': {'luca': 1},
+      });
+      await put('friends/luca', {
+        'list': {'alex': 1, 'sam': 1},
+      });
+      await put('players/busy', {
+        'name': 'Busy',
+        'seen': t - 60000,
+        'doing': {'kind': 'match'},
+      });
+
+      final (s, _) = await post('action', as: 'mod', body: {'kind': 'forgetPlayer', 'uid': 'alex'});
+      expect(s, 200);
+      for (final gone in ['players/alex', 'friendCodes/ALEX0001', 'wallets/alex', 'friends/alex']) {
+        expect(store.docs[gone], isNull, reason: gone);
+      }
+      expect((store.docs['friends/luca']!['list'] as Map).keys, ['sam']);
+
+      expect((await post('action', as: 'mod', body: {'kind': 'forgetPlayer', 'uid': 'busy'})).$1, 409);
+      expect(
+        (await post('action', as: 'mod', body: {'kind': 'forgetPlayer', 'uid': 'mod'})).$1,
+        anyOf(404, 409),
+      );
+      expect((await post('action', as: 'mod', body: {'kind': 'forgetPlayer', 'uid': 'nobody'})).$1, 404);
+      expect(store.docs['players/busy'], isNotNull);
+    });
   });
 
   group('views', () {

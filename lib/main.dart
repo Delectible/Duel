@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/account/account.dart';
 import 'core/account/prefs_store.dart';
 import 'core/app_info.dart';
+import 'core/debug/diagnostics.dart';
 import 'core/debug/perf.dart';
 import 'core/online/firebase_backend.dart';
 import 'core/online/doing.dart';
@@ -32,6 +33,8 @@ import 'core/sound/sound.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The debug menu's log: the app's own lines and errors, on this device.
+  Diagnostics.start();
   // Opened by a join link (/j/CODE): that party, once you've a name.
   JoinLink.fromLaunch();
   final account = Account(store: await _store());

@@ -178,6 +178,31 @@ class _PlayerSheetState extends State<_PlayerSheet> {
     if (mounted) _reload();
   }
 
+  /// For a robot with a name or a test player: gone for good, then back to
+  /// the list.
+  Future<void> _remove(String name) async {
+    final reason = await confirmAction(
+      context,
+      title: 'Remove $name for good?',
+      text:
+          'Their player, pips, friend code, synced account and friends go. If a real person is behind it, '
+          'their app starts again online as a new player.',
+      go: 'Remove',
+    );
+    if (reason == null || !mounted) return;
+    final nav = Navigator.of(context);
+    await runAction(
+      context,
+      () => widget.controller.act({
+        'kind': 'forgetPlayer',
+        'uid': widget.uid,
+        if (reason.isNotEmpty) 'reason': reason,
+      }),
+      'Removed',
+    );
+    if (mounted) nav.pop();
+  }
+
   Future<void> _wallet(String name) async {
     final amount = TextEditingController();
     final why = TextEditingController();
@@ -298,6 +323,20 @@ class _PlayerSheetState extends State<_PlayerSheet> {
                 ],
               ),
             ),
+          if (docs(d['devices']).isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Devices', style: Toon.text(16, weight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            for (final dv in docs(d['devices']))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '${dv['label'] ?? dv['platform'] ?? '?'} · added ${when(dv['added'])} · seen ${when(dv['seen'])}'
+                  '${dv['push'] == true ? ' · push on' : ''}',
+                  style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                ),
+              ),
+          ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 10,
@@ -308,6 +347,13 @@ class _PlayerSheetState extends State<_PlayerSheet> {
                 color: Toon.yellow,
                 onPressed: d['balance'] == null ? null : () => unawaited(_wallet(name)),
               ),
+              if (p['known'] != false && d['mod'] != true)
+                RowButton(
+                  'Remove player',
+                  key: const Key('mod forget player'),
+                  color: Toon.red,
+                  onPressed: () => unawaited(_remove(name)),
+                ),
               if (table != null)
                 RowButton(
                   'Stand up from ${table.split(':').last}',

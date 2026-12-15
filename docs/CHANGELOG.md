@@ -904,6 +904,12 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **65.1 Your devices on one screen**: Settings has one "Your devices"
   button; its screen lists your devices (Remove), shows a link code on
   "Show a code" (with Copy and the QR) and takes another device's code.
+- [~] **65.2 Debug menu in the browser**: hold About works on the web too;
+  new device info (engine, browser, own thread, sound, online, ids,
+  errors), Ping server, Log, Copy report, Reload page (web).
+- [~] **65.3 Remove a player** (moderator): Remove player in each
+  player's sheet (refused for moderators and people playing right now);
+  the sheet lists their devices (added, last seen, push).
 
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 

@@ -1,4 +1,5 @@
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/debug/diagnostics.dart';
 import 'package:duel/core/debug/perf.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
@@ -58,6 +59,21 @@ void main() {
       await tester.tap(find.byKey(const Key('debug fps')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('fps badge')), findsNothing);
+
+      // This device, the log and a report to copy (the browser has these too).
+      Diagnostics.add('Duel: a test line');
+      final copy = find.byKey(const Key('debug copy report'));
+      await tester.ensureVisible(copy);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Errors this run'), findsOneWidget);
+      await tester.tap(copy);
+      await tester.pump();
+      expect(find.text('Report copied'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('debug show log')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Duel: a test line'), findsWidgets);
+      Navigator.of(tester.element(find.byKey(const Key('debug log')))).pop();
+      await tester.pumpAndSettle();
 
       // Any amount of money.
       await tester.scrollUntilVisible(

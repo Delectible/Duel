@@ -63,6 +63,7 @@ class _AdminTabState extends State<AdminTab> {
     'kick' => 'kicked a player',
     'clearLingering' => 'cleared lingering games',
     'forgetUnnamed' => 'removed unnamed players',
+    'forgetPlayer' => 'removed a player',
     'sweep' => 'closed idle parties and games',
     'revokeMod' => 'revoked a moderator',
     'notice' => 'changed the notice',

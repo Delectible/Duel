@@ -9,6 +9,13 @@ import 'package:flutter/services.dart';
 
 import '../../features/moderator/moderator.dart';
 import '../account/account.dart';
+import '../app_info.dart';
+import '../online/online.dart';
+import '../online/party.dart';
+import '../online/social.dart';
+import '../sound/web_sfx.dart';
+import 'diagnostics.dart';
+import 'web_info.dart';
 import '../theme/toon.dart';
 
 /// The hidden debug menu's switches (long-press About in Settings). Kept
@@ -305,6 +312,8 @@ class _DebugSheetState extends State<_DebugSheet> {
           const SizedBox(height: 16),
           const _SmoothnessTest(),
           const SizedBox(height: 18),
+          const _DeviceInfo(),
+          const SizedBox(height: 18),
           Text('Money', style: Toon.text(18, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           const _SetMoney(),
@@ -485,4 +494,174 @@ class _SetMoneyState extends State<_SetMoney> {
       ],
     );
   }
+}
+
+/// What this device is and how it's connected, a server ping, the recent
+/// log, and a report to copy (for bug reports). Works in the browser too.
+class _DeviceInfo extends StatefulWidget {
+  const _DeviceInfo();
+
+  @override
+  State<_DeviceInfo> createState() => _DeviceInfoState();
+}
+
+class _DeviceInfoState extends State<_DeviceInfo> {
+  String? _ping;
+  var _pinging = false;
+
+  List<(String, String)> _facts(BuildContext context) {
+    final view = View.of(context);
+    final size = view.physicalSize / view.devicePixelRatio;
+    final party = PartyScope.of(context);
+    final social = party == null ? null : Social.of(party);
+    final uid = social?.identity.store.uid;
+    return [
+      ('App', '${AppInfo.name} ${AppInfo.version} (${Diagnostics.engine}${kDebugMode ? ', debug' : ''})'),
+      ('Platform', kIsWeb ? 'browser' : defaultTargetPlatform.name),
+      if (WebInfo.userAgent case final ua?) ('Browser', ua),
+      if (WebInfo.isolated case final iso?)
+        ('Own drawing thread', iso ? 'yes' : 'no (the page lacks its isolation headers: slower)'),
+      if (kIsWeb) ('Sound unlocked', WebSfx.unlocked ? 'yes' : 'no (tap anywhere first)'),
+      (
+        'Screen',
+        '${size.width.round()} x ${size.height.round()} at ${view.devicePixelRatio.toStringAsFixed(2)}x',
+      ),
+      ('Online', Online.ready ? (party?.trouble == true ? 'reconnecting' : 'on') : 'off'),
+      if (uid != null) ('Player', uid),
+      if (social != null) ('This device', social.identity.store.installId),
+      ('Errors this run', '${Diagnostics.errors}'),
+    ];
+  }
+
+  Future<void> _doPing() async {
+    final party = PartyScope.read(context);
+    final social = party == null ? null : Social.of(party);
+    if (social == null) {
+      setState(() => _ping = 'Online is off here.');
+      return;
+    }
+    setState(() => _pinging = true);
+    final watch = Stopwatch()..start();
+    try {
+      await social.hello(force: true).timeout(const Duration(seconds: 20));
+      _ping = 'Server answered in ${watch.elapsedMilliseconds} ms.';
+    } on Object catch (e) {
+      _ping = 'No answer after ${watch.elapsedMilliseconds} ms: $e';
+    }
+    if (mounted) setState(() => _pinging = false);
+  }
+
+  String _report(BuildContext context) => [
+    for (final (k, v) in _facts(context)) '$k: $v',
+    if (WebInfo.address case final a?) 'Address: $a',
+    if (_ping != null) 'Ping: $_ping',
+    '',
+    'Log:',
+    ...Diagnostics.lines,
+  ].join('\n');
+
+  void _copy(BuildContext context) {
+    unawaited(Clipboard.setData(ClipboardData(text: _report(context))));
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Report copied')));
+  }
+
+  void _showLog(BuildContext context) => unawaited(
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Toon.paper,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.8,
+          child: ListView(
+            key: const Key('debug log'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            children: [
+              Text('Recent log', style: Toon.text(22, weight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              if (Diagnostics.lines.isEmpty) Text('Nothing yet.', style: Toon.text(14, color: Toon.muted)),
+              for (final line in Diagnostics.lines.toList().reversed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: SelectableText(
+                    line,
+                    style: Toon.text(
+                      12,
+                      weight: FontWeight.w500,
+                      color: line.contains(' ERROR ') ? Toon.red : null,
+                    ).copyWith(fontFamily: 'monospace'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _button(String key, IconData icon, String text, VoidCallback? onPressed) => ToonButton(
+    key: Key(key),
+    color: Toon.card,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    onPressed: onPressed,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 6),
+        Text(text, style: Toon.text(15)),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('This device', style: Toon.text(18, weight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      for (final (k, v) in _facts(context))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: SelectableText.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '$k: ', style: Toon.text(14)),
+                TextSpan(
+                  text: v,
+                  style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (_ping != null) ...[
+        const SizedBox(height: 4),
+        Text(_ping!, key: const Key('debug ping result'), style: Toon.text(14)),
+      ],
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _button(
+            'debug ping',
+            Icons.network_ping_rounded,
+            _pinging ? 'Pinging…' : 'Ping server',
+            _pinging ? null : _doPing,
+          ),
+          _button(
+            'debug show log',
+            Icons.receipt_long_rounded,
+            'Log (${Diagnostics.lines.length})',
+            () => _showLog(context),
+          ),
+          _button('debug copy report', Icons.copy_rounded, 'Copy report', () => _copy(context)),
+          if (kIsWeb) _button('debug reload', Icons.refresh_rounded, 'Reload page', WebInfo.reload),
+        ],
+      ),
+    ],
+  );
 }
