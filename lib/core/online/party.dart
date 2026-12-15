@@ -562,6 +562,10 @@ class PartyService extends ChangeNotifier {
     return error;
   }
 
+  /// Not coming to the table just now (busy elsewhere in the app): a bot
+  /// keeps your seat until you're back (opening the game takes it back).
+  Future<String?> standAside() => _matchCall('away', quiet: true);
+
   /// While [paused] (you're [deciding], or the time is up): `bot` or `end`.
   /// [quiet]: the phone asking by itself once the time is up.
   Future<String?> decide(String choice, {bool quiet = false}) =>
@@ -633,7 +637,7 @@ class PartyService extends ChangeNotifier {
   DateTime _matchHeard = DateTime.now();
   DateTime? _fetchedAt;
   DateTime? _backAt;
-  Timer? _relisten;
+  Timer? _relistenMatch, _relistenParty;
 
   /// Fetches the match afresh (the match and your own part), for when the
   /// live documents may have missed something.
@@ -686,8 +690,8 @@ class PartyService extends ChangeNotifier {
   void _matchBroke(String id) {
     _troubled();
     unawaited(refresh());
-    _relisten?.cancel();
-    _relisten = Timer(const Duration(seconds: 3), () {
+    _relistenMatch?.cancel();
+    _relistenMatch = Timer(const Duration(seconds: 3), () {
       if (!_disposed && _matchId == id) _watchMatch(id, again: true);
     });
   }
@@ -714,8 +718,8 @@ class PartyService extends ChangeNotifier {
     } finally {
       _asking = false;
     }
-    _relisten?.cancel();
-    _relisten = Timer(const Duration(seconds: 3), () {
+    _relistenParty?.cancel();
+    _relistenParty = Timer(const Duration(seconds: 3), () {
       if (!_disposed && _partyWatched == id) _watchParty(id);
     });
   }
@@ -805,7 +809,8 @@ class PartyService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _relisten?.cancel();
+    _relistenMatch?.cancel();
+    _relistenParty?.cancel();
     Away.notifier.removeListener(_awayChanged);
     account.removeListener(_accountChanged);
     unawaited(_walletSub?.cancel());
