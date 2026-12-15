@@ -253,7 +253,7 @@ extension CashTables on Referee {
       // Nobody else here to move it along: settle up now.
       if (!_handLive(doc) && t.people.every((s) => s.leaving)) await _cashNextHand(tx, stake, doc, t);
     } else {
-      await _cashOut(tx, t.seats[seat]!);
+      await _cashOut(tx, stake, t.seats[seat]!);
       t.seats[seat] = null;
       doc.addAll(t.toJson());
       if (t.people.isEmpty) _cashRest(doc, t);
@@ -497,7 +497,7 @@ extension CashTables on Referee {
         final away = s.sittingOut && _now - s.outSince! > cashAway.inMilliseconds;
         final gone = _quiet(here, s.id, after: Presence.goneForGood);
         if (s.leaving || s.stack + s.topUp == 0 || away || gone) {
-          await _cashOut(tx, s);
+          await _cashOut(tx, stake, s);
           t.seats[i] = null;
           continue;
         }
@@ -584,8 +584,10 @@ extension CashTables on Referee {
     doc['endedAt'] = null;
   }
 
-  Future<void> _cashOut(Tx tx, CashSeat s) async {
+  /// Pays [s]'s chips back to their wallet and forgets their last cards.
+  Future<void> _cashOut(Tx tx, CashStake stake, CashSeat s) async {
     final w = await tx.get('wallets/${s.id}');
+    tx.delete('cash/${stake.name}/hands/${s.id}');
     if (w == null) return;
     _setWallet(tx, s.id, {...w, 'balance': (w['balance']! as int) + s.stack + s.topUp});
   }

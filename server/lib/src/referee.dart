@@ -185,8 +185,10 @@ class Referee {
     }
     final members = (party['members']! as List).cast<String>()..remove(p.uid);
     if (members.isEmpty) {
+      final deck = await tx.get('deck/$id');
       tx.delete('parties/$id');
       tx.delete('codes/${party['code']}');
+      _dropTools(tx, id, [p.uid], deck);
       return;
     }
     (party['names']! as Map).remove(p.uid);

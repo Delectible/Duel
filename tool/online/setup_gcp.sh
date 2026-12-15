@@ -21,8 +21,7 @@ gcloud config set project "$PROJECT" >/dev/null
 
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   firestore.googleapis.com firebaserules.googleapis.com iam.googleapis.com \
-  cloudresourcemanager.googleapis.com monitoring.googleapis.com iamcredentials.googleapis.com fcm.googleapis.com \
-  cloudscheduler.googleapis.com
+  cloudresourcemanager.googleapis.com monitoring.googleapis.com iamcredentials.googleapis.com fcm.googleapis.com
 
 gcloud artifacts repositories describe duel --location "$REGION" >/dev/null 2>&1 ||
   gcloud artifacts repositories create duel --location "$REGION" --repository-format docker \
@@ -60,16 +59,6 @@ done
 gcloud iam service-accounts add-iam-policy-binding "duel-referee@$PROJECT.iam.gserviceaccount.com" \
   --member "serviceAccount:duel-deploy@$PROJECT.iam.gserviceaccount.com" \
   --role roles/iam.serviceAccountUser >/dev/null
-
-# The sweep: idle parties and games close after an hour (ModDesk.sweep).
-# Cloud Scheduler wakes the referee every 15 minutes (3 jobs are free).
-URL=$(gcloud run services describe duel-referee --region us-east4 --project "$PROJECT" \
-  --format 'value(status.url)' 2>/dev/null || true)
-if [ -n "$URL" ]; then
-  gcloud scheduler jobs describe duel-sweep --location us-east4 --project "$PROJECT" >/dev/null 2>&1 ||
-    gcloud scheduler jobs create http duel-sweep --location us-east4 --project "$PROJECT" \
-      --schedule '*/15 * * * *' --uri "$URL/v1/sweep" --http-method POST --attempt-deadline 120s
-fi
 
 gcloud iam service-accounts keys create duel-deploy-key.json \
   --iam-account "duel-deploy@$PROJECT.iam.gserviceaccount.com"

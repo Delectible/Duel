@@ -164,7 +164,7 @@ class FirestoreBrowser implements Browser {
     final direction = q.descending ? 'DESCENDING' : 'ASCENDING';
     final after = q.after;
     return fs.StructuredQuery(
-      from: [fs.CollectionSelector(collectionId: q.collection)],
+      from: [fs.CollectionSelector(collectionId: q.collection.split('/').last)],
       where: filters.isEmpty
           ? null
           : filters.length == 1
@@ -198,11 +198,17 @@ class FirestoreBrowser implements Browser {
     );
   }
 
+  /// A subcollection (`cash/micro/hands`) is queried under its parent.
+  String _parent(DocQuery q) {
+    final cut = q.collection.lastIndexOf('/');
+    return cut < 0 ? '$_db/documents' : '$_db/documents/${q.collection.substring(0, cut)}';
+  }
+
   @override
   Future<List<Found>> list(DocQuery q) async {
     final res = await _api.projects.databases.documents.runQuery(
       fs.RunQueryRequest(structuredQuery: _query(q)),
-      '$_db/documents',
+      _parent(q),
     );
     final found = [
       for (final r in res)
@@ -221,7 +227,7 @@ class FirestoreBrowser implements Browser {
           aggregations: [fs.Aggregation(alias: 'n', count: fs.Count())],
         ),
       ),
-      '$_db/documents',
+      _parent(q),
     );
     final n = int.tryParse(
       res.map((r) => r.result?.aggregateFields?['n']?.integerValue).nonNulls.firstOrNull ?? '0',

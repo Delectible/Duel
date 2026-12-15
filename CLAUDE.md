@@ -278,11 +278,14 @@ weights cut from the variable font.
   after the last move, parties 30 days); Firestore TTL deletes them.
   Matches are written with `_save` (pays out the pot); wallets never
   expire.
-  **The sweep** (`POST /v1/sweep`, no sign-in, `ModDesk.sweep`; Cloud
-  Scheduler job `duel-sweep` every 15 min from `setup_gcp.sh`; runs at
-  most every 10 min via `sweeps/last`): games with no move for an hour
-  end, parties untouched for an hour close (kept while a member is on its
-  screen or in its game: `_inUse`), with their `boards/` and `deck/`.
+  **The sweep** (`ModDesk.sweep`, at most hourly via `sweeps/last`; no
+  scheduler: `maybeSweep` rides on phones' `/v1/hello` and the mod desk,
+  `POST /v1/sweep` too): games with no move for an hour end, parties
+  untouched for an hour close (kept while a member is on its screen or in
+  its game: `_inUse`), with their `boards/` and `deck/`; cash-table cards
+  of people who've gone (`forgetCashHands`; leaving deletes them too). TTL
+  groups (online.yml): matches, secrets, hands, parties, codes, transfers,
+  links, limits, boards, deck, deckSecrets, modlog (90 days).
 - Moderators (`lib/features/moderator/`, debug menu > Moderator): the
   password once (`ModLoginScreen` → `POST /v1/mod/register`; server
   `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then

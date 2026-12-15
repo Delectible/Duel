@@ -918,12 +918,18 @@ Bots first; online with a party comes later (each needs the referee).
   keeping anyone seen in the last 30 minutes, in a game or with friends
   (`forgetUnnamed`, logged).
 
-- [~] **64.5 Idle parties close after an hour**: `POST /v1/sweep`
-  (`ModDesk.sweep`, Cloud Scheduler every 15 minutes, runs at most every
-  10 minutes) ends live games with no move for an hour (stakes back) and
-  closes parties untouched for an hour, unless a member is on the party's
-  screen or in its game right now; their scoreboards and shared decks go
-  with them, and ones left by a party that's gone. Logged as "sweep".
+- [~] **64.5 Idle parties close after an hour**: the sweep
+  (`ModDesk.sweep`, at most hourly, no scheduler: it rides on phones'
+  background hello and the moderator's desk) ends live games with no move
+  for an hour (stakes back) and closes parties untouched for an hour,
+  unless a member is on the party's screen or in its game right now;
+  their scoreboards and shared decks go with them, and ones left by a
+  party that's gone. Logged as "sweep".
+
+- [~] **64.6 Nothing left lying around**: the last one out of a party takes
+  its scoreboard and deck with them; cash-table cards go when you stand up
+  (and the sweep clears old ones); Firestore auto-deletes scoreboards,
+  decks and the moderators' log (after 90 days) too.
 
 - [~] **64.3 A new player's first day**: the daily streak says "Welcome to
   Duel!" instead of "Welcome back!".

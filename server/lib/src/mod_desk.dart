@@ -42,6 +42,7 @@ class ModDesk {
     String? passwordHash,
     DateTime Function()? clock,
     AttemptLimiter? limiter,
+    this.autoSweep = true,
   }) : stats = stats ?? ServerStats(clock: clock),
        _hash = PasswordHash.parse(passwordHash ?? modPasswordHash),
        _clock = clock ?? DateTime.now,
@@ -63,6 +64,10 @@ class ModDesk {
 
   final Referee referee;
   final Browser browser;
+
+  /// Whether [maybeSweep] does anything (tests that move the clock by
+  /// hours turn it off).
+  final bool autoSweep;
   final ServerStats stats;
   final UsageSource? usage;
   final PasswordHash _hash;
@@ -575,6 +580,9 @@ class ModDesk {
         };
       });
 
+  /// How long the moderators' log keeps an entry.
+  static const logLife = Duration(days: 90);
+
   Future<void> _log(String uid, Doc me, String kind, {String? target, Object? detail, String? reason}) async {
     final at = _now;
     final id = '${at.toString().padLeft(14, '0')}-${Random().nextInt(1 << 30).toRadixString(36)}';
@@ -587,6 +595,8 @@ class ModDesk {
         'target': ?target,
         'detail': ?detail,
         'reason': ?reason,
+        // Firestore's TTL deletes it then (online.yml).
+        'expireAt': DateTime.fromMillisecondsSinceEpoch(at, isUtc: true).add(logLife),
       }),
     );
   }
@@ -770,6 +780,17 @@ class ModDesk {
     return {'games': games, 'parties': parties, 'kept': kept, 'tools': tools};
   }
 
+  /// Cards left at cash tables by people no longer sitting there.
+  Future<int> _staleHands() async {
+    var n = 0;
+    for (final stake in CashStake.values) {
+      final hands = await browser.list(DocQuery('cash/${stake.name}/hands', limit: maxClear));
+      if (hands.isEmpty) continue;
+      n += await referee.forgetCashHands(stake, [for (final f in hands) f.id]);
+    }
+    return n;
+  }
+
   /// A party someone is still using: its game had a move within [linger],
   /// or a member is looking at it (or its game) right now.
   Future<bool> _inUse(String id, int linger) async {
@@ -801,23 +822,40 @@ class ModDesk {
   static const idleFor = Duration(hours: 1);
 
   /// The sweep runs at most this often (across all instances).
-  static const sweepEvery = Duration(minutes: 10);
+  static const sweepEvery = Duration(hours: 1);
 
-  /// `POST /v1/sweep` (Cloud Scheduler, every 15 minutes; anyone may call
-  /// it, it runs at most every [sweepEvery]): ends games and closes
-  /// parties idle for [idleFor], and forgets their scoreboards and decks.
+  /// When this instance next tries a sweep (no Firestore read before then).
+  int _nextSweep = 0;
+
+  /// Sweeps if this instance hasn't tried within [sweepEvery]: called on
+  /// traffic that already happens (a phone's background hello, the
+  /// moderator's desk), so there's no scheduler to pay for. Never throws.
+  Future<void> maybeSweep() async {
+    if (!autoSweep || _now < _nextSweep) return;
+    _nextSweep = _now + sweepEvery.inMilliseconds;
+    try {
+      await sweep();
+    } on Object catch (e) {
+      stderr.writeln('Sweep failed: $e');
+    }
+  }
+
+  /// `POST /v1/sweep` or [maybeSweep] (anyone may call it; it runs at most
+  /// every [sweepEvery] across instances): ends games and closes parties
+  /// idle for [idleFor], forgets their scoreboards and decks, and cards
+  /// left at cash tables by people who've gone.
   Future<Doc> sweep() async {
     final now = _now;
     final go = await store.transaction((tx) async {
       final last = (await tx.get('sweeps/last'))?['at'];
-      if (last is int && now - last < sweepEvery.inMilliseconds) return false;
+      if (last is int && now - last < sweepEvery.inMilliseconds - 60000) return false;
       tx.set('sweeps/last', {'at': now});
       return true;
     });
     if (!go) return {'swept': false};
-    final result = await _clear(idleFor.inHours);
+    final result = {...await _clear(idleFor.inHours), 'hands': await _staleHands()};
     _cache.clear();
-    if (result['games'] != 0 || result['parties'] != 0 || result['tools'] != 0) {
+    if (result['games'] != 0 || result['parties'] != 0 || result['tools'] != 0 || result['hands'] != 0) {
       await _log(
         'sweep',
         const {'name': 'Sweep'},

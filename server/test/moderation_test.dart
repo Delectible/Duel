@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:duel_engine/poker/cash.dart';
 import 'package:duel_server/duel_server.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -46,6 +47,7 @@ void main() {
       usage: usage,
       passwordHash: PasswordHash.of(password, iterations: 50).toString(),
       clock: () => now,
+      autoSweep: false,
     );
     handler = api(ref, const TrustingVerifier(), mod: desk);
   });
@@ -393,6 +395,7 @@ void main() {
       final (idleParty, idleMatch) = await game();
       final watched = await ref.createParty(const Player(uid: 'kim', name: 'Kim'));
       await put('boards/gone', {'expireAt': now.add(Referee.partyLife)});
+      await put('cash/${CashStake.values.first.name}/hands/left', {'no': 3, 'cards': <String>[]});
       now = now.add(const Duration(minutes: 70));
       await put('players/kim', {
         'name': 'Kim',
@@ -410,12 +413,32 @@ void main() {
       expect(store.docs['parties/${watched['id']}'], isNotNull);
       expect(store.docs['parties/${fresh['id']}'], isNotNull);
       expect(store.docs['boards/gone'], isNull);
+      expect(store.docs['cash/${CashStake.values.first.name}/hands/left'], isNull);
       expect(await balance('luca'), 1000);
 
-      // At most every few minutes, whoever asks.
+      // At most hourly, whoever asks.
       expect(await desk.sweep(), containsPair('swept', false));
       now = now.add(ModDesk.sweepEvery);
       expect(await desk.sweep(), containsPair('swept', true));
+
+      // No scheduler: a phone's hello an hour on sweeps by itself.
+      final auto = api(
+        ref,
+        const TrustingVerifier(),
+        mod: ModDesk(referee: ref, browser: MemoryBrowser(store), clock: () => now),
+      );
+      await put('boards/gone2', {'expireAt': now.add(Referee.partyLife)});
+      now = now.add(ModDesk.sweepEvery + const Duration(minutes: 1));
+      final hello = await auto(
+        Request(
+          'POST',
+          Uri.parse('http://referee/v1/hello'),
+          headers: {'authorization': 'Bearer kim'},
+          body: jsonEncode({'name': 'Kim'}),
+        ),
+      );
+      expect(hello.statusCode, 200);
+      expect(store.docs['boards/gone2'], isNull);
     });
 
     test('forget unnamed players: robots go, the named, recent and friended stay', () async {

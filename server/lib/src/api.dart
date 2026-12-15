@@ -44,7 +44,7 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/tick                                -> table
 /// - POST /v1/bj/<table>/leave                               -> table
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
-/// - POST /v1/sweep (no sign-in; Cloud Scheduler)            -> see [ModDesk.sweep]
+/// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
 ///
 /// Who you are, friends and invites: see [socialRoutes].
 ///
@@ -53,8 +53,8 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
   final r = Router()..get('/health', (Request _) => Response.ok('ok'));
   if (mod != null) {
     r.post('/v1/mod/<what>', (Request q, String what) => mod.handle(q, what, verifier));
-    // Idle parties and games close: harmless to call, it runs at most every
-    // few minutes whoever asks.
+    // Idle parties and games close: harmless to call, it runs at most
+    // hourly whoever asks (it also runs by itself, see [_sweeps]).
     r.post('/v1/sweep', (Request _) async {
       try {
         return _json(200, await mod.sweep());
@@ -255,7 +255,8 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
   socialRoutes(r, referee, call);
   // CORS outermost, so even a 500 reaches the browser readable.
   final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors);
-  return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware)).addHandler(r.call);
+  return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware).addMiddleware(_sweeps(mod)))
+      .addHandler(r.call);
 }
 
 Response _json(int status, Object? body) => Response(
@@ -275,3 +276,19 @@ Handler _errors(Handler inner) => (req) async {
     return _json(500, {'error': 'Something went wrong'});
   }
 };
+
+/// The hourly sweep rides on calls that already happen and aren't waited
+/// on: a phone's background hello and the moderator's desk. No scheduler,
+/// nothing to pay for while nobody plays (and then there's nothing to
+/// sweep either).
+Middleware _sweeps(ModDesk mod) =>
+    (inner) => (req) async {
+      final path = req.url.path;
+      if (req.method == 'POST' && path.startsWith('v1/mod/')) {
+        await mod.maybeSweep();
+      } else if (req.method == 'POST' && path == 'v1/hello') {
+        // A big clear-out finishes after the answer rather than hold it up.
+        await mod.maybeSweep().timeout(const Duration(seconds: 2), onTimeout: () {});
+      }
+      return inner(req);
+    };

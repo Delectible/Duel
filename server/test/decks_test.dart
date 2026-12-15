@@ -31,5 +31,12 @@ void main() {
     expect(t['counts'], {'luca': 6, 'sam': 4});
     t = await ref.deckTable(luca, id, {'op': 'take'});
     expect((t['mine']! as List), contains(samHand.first));
+
+    // The last one out takes the table with them.
+    await ref.leaveParty(sam, id);
+    await ref.leaveParty(luca, id);
+    for (final path in ['deck/$id', 'deckSecrets/$id', 'deck/$id/hands/sam', 'deck/$id/hands/luca']) {
+      expect(await ref.store.get(path), isNull, reason: path);
+    }
   });
 }

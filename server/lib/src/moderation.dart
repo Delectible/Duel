@@ -99,6 +99,22 @@ extension Moderation on Referee {
   Future<void> forgetPartyTools(String id, Doc doc) =>
       store.transaction((tx) async => _dropTools(tx, id, doc['members'], await tx.get('deck/$id')));
 
+  /// Forgets the cash-table cards of whoever in [ids] isn't seated at
+  /// [stake] any more; how many.
+  Future<int> forgetCashHands(CashStake stake, List<String> ids) => store.transaction((tx) async {
+    final doc = await tx.get('cash/${stake.name}');
+    final seated = doc == null
+        ? const <String>{}
+        : {for (final s in CashTableState.fromJson(doc).seats.nonNulls) s.id};
+    var n = 0;
+    for (final id in ids) {
+      if (seated.contains(id)) continue;
+      tx.delete('cash/${stake.name}/hands/$id');
+      n++;
+    }
+    return n;
+  });
+
   /// Ends a live game as its host can ([endMatch]): stakes back for those
   /// still in.
   Future<Doc> modEndMatch(String id) => store.transaction((tx) async {
@@ -166,7 +182,7 @@ extension Moderation on Referee {
           final s = t.seats[i];
           if (s == null || s.bot) continue;
           // Mid-hand a seat's stack is still what it was dealt in with.
-          await _cashOut(tx, s);
+          await _cashOut(tx, stake, s);
           people.add(s.id);
           t.seats[i] = null;
         }

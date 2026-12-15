@@ -81,6 +81,8 @@ void main() {
       t = await play(1);
     }
     expect((t['seats']! as List).whereType<Map<Object?, Object?>>().any((s) => s['id'] == 'luca'), isFalse);
+    // Their last cards go with them.
+    expect(await store.get('cash/kitchen/hands/luca'), isNull);
     expect(await balance('luca'), greaterThanOrEqualTo(2000));
     expect(lucaSeat['stack'], isA<int>());
     // The lobby shows Sam still there.
