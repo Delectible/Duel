@@ -434,6 +434,9 @@ class Referee {
       throw const RefereeError(409, 'Out of date: the game moved on');
     }
     final seat = _seat(match, p);
+    // Left (maybe on another of their devices): the seat isn't theirs to
+    // play until they rejoin (a bot may be playing it).
+    if (_left(match).contains(seat)) throw const RefereeError(409, 'You left this game');
     _active(match, seat);
     // Back from a locked phone: the bot gets up.
     if (_awayStandIn(match, seat)) match['standIns'] = Referee._standIns(match)..remove('$seat');

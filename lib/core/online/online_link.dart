@@ -12,6 +12,7 @@ import '../table/table_bits.dart';
 import 'party.dart';
 import 'reconnecting.dart';
 import '../session/away.dart';
+import '../session/screen_awake.dart';
 
 /// A card game played with the party (Crazy Eights, Go Fish, Spades): the
 /// server keeps the seed, the seating and the log of moves; every phone
@@ -273,31 +274,46 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
     final r = (m?['result'] as Map?) ?? const {};
     final early =
         m?['id'] == _matchId && m?['status'] == 'over' && r['reason'] != 'won' && r['reason'] != 'draw';
-    return Stack(
-      children: [
-        KeyedSubtree(key: ValueKey('$_matchId-$_resets'), child: widget.builder(link, ticket)),
-        ReconnectingBar(on: party.trouble),
-        if (party.paused != null && !early) Positioned.fill(child: PausedCard(party: party)),
-        if (early)
-          Positioned.fill(
-            child: Material(
-              type: MaterialType.transparency,
-              child: GameOverCard(
-                face: (AccountScope.maybeRead(context) ?? Account()).persona,
-                title: r['reason'] == 'ended' ? 'Game ended' : 'Game over',
-                subtitle: r['reason'] == 'ended'
-                    ? 'The game was ended.${ticket.stake > 0 ? ' Your stake is back.' : ''}'
-                    : (r['winner'] == party.seat ? 'Everyone else left: you win.' : 'You ran out of time.'),
-                ticket: ticket,
-                won: r['winner'] == party.seat,
-                onAgain: link.rematch,
-                againLabel: link.rematchLabel,
-                leaveLabel: 'Back to party',
-                onLeave: () => toParty(context),
+    final left = m?['id'] == _matchId && party.leftGame;
+    // Still playing it: the screen stays on.
+    return KeepAwake(
+      on: m?['id'] == _matchId && party.inGame,
+      child: Stack(
+        children: [
+          KeyedSubtree(key: ValueKey('$_matchId-$_resets'), child: widget.builder(link, ticket)),
+          ReconnectingBar(on: party.trouble),
+          // Left on another device (or timed out for good): not yours to play.
+          if (left)
+            Positioned.fill(
+              child: LeftCard(party: party, onLeave: () => toParty(context)),
+            )
+          else if (party.paused != null && !early)
+            Positioned.fill(child: PausedCard(party: party)),
+          if (early)
+            Positioned.fill(
+              child: Material(
+                type: MaterialType.transparency,
+                child: GameOverCard(
+                  face: (AccountScope.maybeRead(context) ?? Account()).persona,
+                  title: r['reason'] == 'ended' ? 'Game ended' : 'Game over',
+                  subtitle: r['reason'] == 'ended'
+                      ? 'The game was ended.${ticket.stake > 0 ? ' Your stake is back.' : ''}'
+                      : r['winner'] == party.seat
+                      ? 'Everyone else left: you win.'
+                      : r['reason'] == 'forfeit'
+                      ? 'You left the game.'
+                      : 'You ran out of time.',
+                  ticket: ticket,
+                  won: r['winner'] == party.seat,
+                  onAgain: link.rematch,
+                  againLabel: link.rematchLabel,
+                  leaveLabel: 'Back to party',
+                  onLeave: () => toParty(context),
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

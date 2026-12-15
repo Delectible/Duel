@@ -18,6 +18,7 @@ import '../../../core/online/reconnecting.dart';
 import '../../../core/sound/sound.dart';
 import 'online_row.dart';
 import 'row_controller.dart';
+import '../../../core/session/screen_awake.dart';
 
 const rowGuide = [
   GuideStage(
@@ -215,6 +216,17 @@ class _RowScreenState extends State<RowScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final party = widget.party;
+    if (party == null) return _screen(context);
+    // Online and still playing: the screen stays on.
+    return ListenableBuilder(
+      listenable: party,
+      builder: (context, child) => KeepAwake(on: party.inGame, child: child!),
+      child: _screen(context),
+    );
+  }
+
+  Widget _screen(BuildContext context) {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {

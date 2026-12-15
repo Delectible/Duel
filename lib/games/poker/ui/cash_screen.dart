@@ -18,6 +18,7 @@ import 'poker_controller.dart';
 import 'poker_guide.dart';
 import 'table_stats.dart';
 import 'table_view.dart';
+import '../../../core/session/screen_awake.dart';
 
 /// How many pips to sit down (or buy back in, or top up) with: from the
 /// table's minimum (or [least]) up to its full buy-in, never more than
@@ -312,7 +313,10 @@ class _CashScreenState extends State<CashScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  // At a shared table online: the screen stays on.
+  Widget build(BuildContext context) => KeepAwake(on: widget.service != null, child: _screen(context));
+
+  Widget _screen(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _leave();

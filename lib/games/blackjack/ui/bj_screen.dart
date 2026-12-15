@@ -21,6 +21,7 @@ import '../../../core/theme/toon.dart';
 import '../../poker/ui/chips.dart';
 import 'bj_controller.dart';
 import 'bj_tables.dart';
+import '../../../core/session/screen_awake.dart';
 
 const blackjackGuide = [
   GuideStage(
@@ -272,7 +273,10 @@ class _BjScreenState extends State<BjScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  // At a shared table online: the screen stays on.
+  Widget build(BuildContext context) => KeepAwake(on: widget.service != null, child: _screen(context));
+
+  Widget _screen(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _leave();

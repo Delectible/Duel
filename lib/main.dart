@@ -20,6 +20,7 @@ import 'core/online/push.dart';
 import 'core/online/social.dart';
 import 'core/session/away.dart';
 import 'core/session/play_setup.dart';
+import 'core/session/screen_awake.dart';
 import 'core/startup/launch_curtain.dart';
 import 'core/theme/rotation_fade.dart';
 import 'core/theme/toon.dart';
@@ -52,6 +53,8 @@ Future<void> main() async {
   Startup.track(_goOnline(account, setup));
   // Never waited for either: no audio just means no sounds.
   Startup.track(Sound.start());
+  // Live online games keep the screen on (tests never start it).
+  ScreenAwake.start();
 }
 
 /// The phone's saved account; if that can't be read the app still opens

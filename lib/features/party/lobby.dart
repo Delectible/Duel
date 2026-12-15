@@ -358,3 +358,79 @@ void openGame(BuildContext context, PartyService party) {
 void _snack(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text)));
+
+/// Over the table when your seat was left while this screen still shows
+/// it (you left on another of your devices, or timed out for good): the
+/// server has given the seat up, so this phone stops playing it. Rejoin
+/// takes it back as it stands; [onLeave] goes back to the party.
+class LeftCard extends StatelessWidget {
+  const LeftCard({super.key, required this.party, required this.onLeave});
+
+  final PartyService party;
+  final VoidCallback onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final bot = party.standIn(party.seat);
+    return ColoredBox(
+      color: Colors.black.withValues(alpha: 0.55),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 420),
+          padding: const EdgeInsets.all(20),
+          child: ToonBox(
+            key: const Key('left game'),
+            color: Toon.paper,
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.logout_rounded, size: 40),
+                const SizedBox(height: 6),
+                Text(
+                  'You left this game',
+                  textAlign: TextAlign.center,
+                  style: Toon.text(22, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${bot ? 'A bot is playing your seat' : 'Your seat is waiting'}: '
+                  'rejoin to take it back as it stands.',
+                  textAlign: TextAlign.center,
+                  style: Toon.text(15, weight: FontWeight.w500),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ToonButton(
+                        key: const Key('left back to party'),
+                        color: Toon.card,
+                        onPressed: onLeave,
+                        child: const FittedBox(child: Text('Back to party')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ToonButton(
+                        key: const Key('left rejoin'),
+                        color: Toon.green,
+                        onPressed: party.busy
+                            ? null
+                            : () async {
+                                final error = await party.rejoin();
+                                if (error != null && context.mounted) _snack(context, error);
+                              },
+                        child: const FittedBox(child: Text('Rejoin')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
