@@ -221,6 +221,38 @@ extension PartyPresence on Referee {
     );
   }
 
+  /// The first app version that plays each game added since online play
+  /// began (older apps don't have it: they're asked to update).
+  static const gameSince = {'blackjack': (1, 8, 2)};
+
+  /// [gameId] is newer than someone's app: it won't start for them.
+  void _gameVersionCheck(Doc party, List<String> people, String gameId) {
+    final since = gameSince[gameId];
+    if (since == null) return;
+    final versions = (party['versions'] as Map?) ?? const {};
+    bool old(Object? v) {
+      final p = [for (final x in '${v ?? ''}'.split('.')) int.tryParse(x) ?? 0];
+      if (p.length < 3) return true;
+      final (a, b, c) = since;
+      return p[0] != a ? p[0] < a : (p[1] != b ? p[1] < b : p[2] < c);
+    }
+
+    final names = party['names']! as Map;
+    final behind = [
+      for (final uid in people)
+        if (old(versions[uid])) '${names[uid] ?? 'Player'}',
+    ];
+    if (behind.isEmpty) return;
+    final who = behind.length == 1
+        ? behind.single
+        : '${behind.sublist(0, behind.length - 1).join(', ')} and ${behind.last}';
+    throw RefereeError(
+      409,
+      '$who ${behind.length == 1 ? 'needs' : 'need'} the latest Duel (${since.$1}.${since.$2}.${since.$3}) for '
+      'this game: update from the store, then try again',
+    );
+  }
+
   /// What the party is playing, for members not seated in it.
   void _nowPlaying(Doc party, Doc match) => party['playing'] = {
     'match': match['id'],

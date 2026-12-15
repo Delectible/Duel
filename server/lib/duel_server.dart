@@ -3,6 +3,7 @@ library;
 
 export 'src/api.dart';
 export 'src/auth.dart';
+export 'src/bj_showdown.dart';
 export 'src/browse.dart';
 export 'src/card_games.dart';
 export 'src/cors.dart';

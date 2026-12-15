@@ -463,6 +463,7 @@ extension Players on Referee {
     'liars': "Liar's Dice",
     'sunk': 'Sunk',
     'bs': 'BS',
+    'blackjack': 'Blackjack Showdown',
   };
 
   /// A party game has started: tell the people in it who aren't in the app.

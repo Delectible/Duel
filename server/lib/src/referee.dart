@@ -336,6 +336,7 @@ class Referee {
       throw RefereeError(409, '${game.id} is for ${(ok.toList()..sort()).join(' or ')} players');
     }
     _versionCheck(party, members);
+    _gameVersionCheck(party, members, gameId);
     final names = <Object?, Object?>{...party['names']! as Map, for (final b in bots) b['id']: b['name']};
     final seats = [...members, for (final b in bots) b['id']! as String]..shuffle(_rng);
     final botSeats = {for (final b in bots) b['id']: b.cast<String, Object?>()};
