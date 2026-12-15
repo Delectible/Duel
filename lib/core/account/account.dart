@@ -833,7 +833,8 @@ class Account extends ChangeNotifier {
       Difficulty.normal => 1.25,
       Difficulty.hard => 1.75,
     };
-    return (stake * opponents * rate).floor().clamp(1, 1 << 40);
+    // 2^40 as a literal: `1 << 40` is 0 on the web.
+    return (stake * opponents * rate).floor().clamp(1, 1099511627776);
   }
 
   /// Takes the stake as a game starts. Returns the stake actually taken

@@ -41,6 +41,7 @@ class Perf extends ChangeNotifier {
 /// running at, the ones it offers, and the one the app asked for. Null
 /// where the phone doesn't say (iOS, tests).
 Future<Map<String, Object?>?> displayInfo() async {
+  if (kIsWeb) return null;
   try {
     final info = await const MethodChannel('duel/display').invokeMapMethod<String, Object?>('info');
     return info;

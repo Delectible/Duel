@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,7 +66,8 @@ Future<void> _goOnline(Account account, PlaySetup setup) async {
   );
   final party = PartyService(backend, account: account);
   // Hello, friends, notifications (before the party shows, so home finds it).
-  Social(party: party, identity: backend, push: FcmPush()).start();
+  // (None in the browser: web push needs a service worker; phones only.)
+  Social(party: party, identity: backend, push: kIsWeb ? const NoPush() : FcmPush()).start();
   setup.party = party;
 }
 

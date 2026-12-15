@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:duel_engine/hash.dart';
 import 'package:duel_engine/names.dart' as names;
 
 import 'package:flutter/material.dart';
@@ -173,10 +174,7 @@ class Avatar {
 
   /// The same face for the same [name] on every phone (online bots).
   factory Avatar.forName(String name) {
-    var h = 0x811c9dc5;
-    for (final u in name.codeUnits) {
-      h = ((h ^ u) * 0x01000193) & 0xffffffff;
-    }
+    final h = fnv1a32(name);
     return Avatar.random(Random(h));
   }
 
