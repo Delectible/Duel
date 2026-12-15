@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto Backup (Android 11 and older): only the app's settings
+     file, which holds your account and the key that gets your online
+     player back after a reinstall (lib/core/online/identity.dart). Nothing
+     of Firebase's own: a restored phone signs in afresh and asks for its
+     player back. -->
+<full-backup-content>
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+</full-backup-content>

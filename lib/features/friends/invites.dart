@@ -1,0 +1,294 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/online/doing.dart';
+import '../../core/online/party.dart';
+import '../../core/online/push.dart';
+import '../../core/online/social.dart';
+import '../../core/theme/toon.dart';
+import '../party/party_screen.dart';
+import 'friends_screen.dart';
+
+/// Wraps home (the bottom screen, so it's there all the time): opens what a
+/// tapped notification is about (an invite: straight into the party),
+/// shows notifications that arrive while the app is open as a banner, and
+/// says so when Duel has moved to another phone.
+class SocialWatcher extends StatefulWidget {
+  const SocialWatcher({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<SocialWatcher> createState() => _SocialWatcherState();
+}
+
+class _SocialWatcherState extends State<SocialWatcher> {
+  Social? _social;
+  final _subs = <StreamSubscription<Object?>>[];
+  OverlayEntry? _banner;
+  Timer? _bannerTimer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Online can come up after home is showing.
+    final social = Social.of(PartyScope.of(context));
+    if (social == _social) return;
+    _unwatch();
+    _social = social;
+    if (social == null) return;
+    social.addListener(_changed);
+    _subs
+      ..add(social.opened.listen((data) => unawaited(_open(data))))
+      ..add(social.received.listen(_show));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final first = social.pendingTap;
+      social.pendingTap = null;
+      if (first != null) unawaited(_open(first));
+      _changed();
+    });
+  }
+
+  void _unwatch() {
+    _social?.removeListener(_changed);
+    for (final s in _subs) {
+      unawaited(s.cancel());
+    }
+    _subs.clear();
+  }
+
+  @override
+  void dispose() {
+    _unwatch();
+    _hideBanner();
+    super.dispose();
+  }
+
+  /// Duel moved to another phone: say so once.
+  void _changed() {
+    final social = _social;
+    final notice = social?.notice;
+    if (social == null || notice == null || !mounted) return;
+    social.noticeSeen();
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: Toon.card,
+          title: Text('Moved', style: Toon.text(20, weight: FontWeight.w700)),
+          content: Text(notice, style: Toon.text(16, weight: FontWeight.w500)),
+          actions: [
+            TextButton(
+              key: const Key('notice ok'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('OK', style: Toon.text(16)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A notification was tapped.
+  Future<void> _open(Map<String, String> data) async {
+    final party = _social?.party;
+    if (party == null || !mounted) return;
+    switch (data['kind']) {
+      case 'invite':
+        await openInvite(context, party, data);
+      case 'friend':
+        _push(const FriendsScreen());
+      case 'start' || 'turn':
+        // In that party: its game opens by itself (home's watcher).
+        if (party.partyId != data['party'] && party.account.partyId != data['party']) {
+          _push(const PartyScreen());
+        }
+    }
+  }
+
+  void _push(Widget screen) {
+    if (!mounted) return;
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)));
+  }
+
+  /// A notification while the app is open: a banner at the top (invites
+  /// get Join; games about to start open by themselves).
+  void _show(PushNote note) {
+    final kind = note.data['kind'];
+    if (kind == 'start' || kind == 'turn' || !mounted) return;
+    _hideBanner();
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    _banner = OverlayEntry(
+      builder: (context) => InviteBanner(
+        note: note,
+        onOpen: () {
+          _hideBanner();
+          unawaited(_open(note.data));
+        },
+        onClose: _hideBanner,
+      ),
+    );
+    overlay.insert(_banner!);
+    _bannerTimer = Timer(const Duration(seconds: 10), _hideBanner);
+  }
+
+  void _hideBanner() {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    _banner?.remove();
+    _banner = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// A notification shown inside the app.
+class InviteBanner extends StatelessWidget {
+  const InviteBanner({super.key, required this.note, required this.onOpen, required this.onClose});
+
+  final PushNote note;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final invite = note.data['kind'] == 'invite';
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Material(
+                type: MaterialType.transparency,
+                child: ToonBox(
+                  key: const Key('push banner'),
+                  color: Toon.yellow,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        invite ? Icons.celebration_rounded : Icons.person_add_alt_1_rounded,
+                        color: Toon.inkLight,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              note.title ?? 'Duel',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Toon.text(16, weight: FontWeight.w700, color: Toon.inkLight),
+                            ),
+                            if (note.body != null)
+                              Text(
+                                note.body!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Toon.text(13, weight: FontWeight.w500, color: Toon.inkLight),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ToonButton(
+                        key: const Key('banner open'),
+                        color: invite ? Toon.green : Toon.card,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        onPressed: onOpen,
+                        child: Text(invite ? 'Join' : 'See', style: Toon.text(16, weight: FontWeight.w700)),
+                      ),
+                      IconButton(
+                        key: const Key('banner close'),
+                        tooltip: 'Close',
+                        onPressed: onClose,
+                        icon: const Icon(Icons.close_rounded, color: Toon.inkLight),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Into the party an invite is for ([data]: code, party, from): straight
+/// in, or (in another party) after asking whether to leave that one. Then
+/// the party screen.
+Future<void> openInvite(BuildContext context, PartyService party, Map<String, String> data) async {
+  final code = data['code'], id = data['party'];
+  final from = data['from'] ?? 'your friend';
+  if (code == null) return;
+  void say(String message) => ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  // Just opened: the party you were in may still be on its way.
+  if (!party.inParty && party.account.partyId != null && party.account.partyId != id) {
+    await _until(party, () => party.inParty, const Duration(seconds: 4));
+    if (!context.mounted) return;
+  }
+  if (party.partyId != id && party.account.partyId != id) {
+    if (party.inParty) {
+      final yours = party.isHost ? 'your party' : "${party.hostName}'s party";
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: Toon.card,
+          title: Text('Join $from?', style: Toon.text(20, weight: FontWeight.w700)),
+          content: Text(
+            'Leave $yours to join $from’s?${party.inGame ? ' You’ll leave the game you’re in.' : ''}',
+            style: Toon.text(16, weight: FontWeight.w500),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('stay in party'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text('Stay', style: Toon.text(16)),
+            ),
+            TextButton(
+              key: const Key('leave and join'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text('Leave and join', style: Toon.text(16, color: Toon.purple)),
+            ),
+          ],
+        ),
+      );
+      if (leave != true || !context.mounted) return;
+      if (await party.leave() case final error?) return say(error);
+    }
+    if (await party.join(code) case final error?) return say(error);
+  }
+  if (!context.mounted || Doing.now.kind == 'party') return;
+  // Out of any menus, then the party.
+  final nav = Navigator.of(context);
+  if (!party.inGame) nav.popUntil((r) => r.isFirst);
+  unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
+}
+
+/// Waits (at most [most]) until [ok] says so, checking as [party] changes.
+Future<void> _until(PartyService party, bool Function() ok, Duration most) {
+  if (ok()) return Future.value();
+  final done = Completer<void>();
+  void check() {
+    if (ok() && !done.isCompleted) done.complete();
+  }
+
+  party.addListener(check);
+  return done.future.timeout(most, onTimeout: () {}).whenComplete(() => party.removeListener(check));
+}

@@ -225,6 +225,117 @@ class Account extends ChangeNotifier {
     if (v != _partyId) _change(() => _partyId = v);
   }
 
+  /// This phone is a new player online (its old one couldn't be got back):
+  /// the next report carries the phone's balance over again.
+  void restartWallet() => _change(() {
+    if (_sending case final s?) _unsynced += s.delta;
+    _sending = null;
+    _synced = false;
+  });
+
+  // --- Moving to a new phone -------------------------------------------------
+
+  /// Saved keys that stay with this phone on a move: the pips are the
+  /// server's, and the party, table chips and volumes are the phone's.
+  static const _phoneOnly = {
+    'balance',
+    'unsynced',
+    'wallet',
+    'sending',
+    'party',
+    'cashChips',
+    'cashIn',
+    'left',
+    'volume',
+    'musicVolume',
+  };
+
+  /// One-time tips that belong to the phone (asked about notifications).
+  static const _phoneTips = {'push.asked'};
+
+  /// This account as JSON text for a new phone (see [moveIn]).
+  String moveOut() {
+    _save();
+    final j = jsonDecode(_store.load() ?? '{}') as Map<String, dynamic>;
+    j.removeWhere((k, _) => _phoneOnly.contains(k));
+    if (j['tips'] case final List<Object?> tips) {
+      j['tips'] = tips.where((t) => !_phoneTips.contains(t)).toList();
+    }
+    return jsonEncode(j);
+  }
+
+  /// Replaces this account with [data] from the old phone ([moveOut]); its
+  /// pips come from the server's wallet. Null: a fresh start (this phone's
+  /// player moved away). This phone's volumes stay.
+  void moveIn(Map<String, Object?>? data) {
+    final volume = _volume, musicVolume = _musicVolume;
+    _clearAll();
+    _store.save(
+      jsonEncode({
+        if (data != null) ...({...data}..removeWhere((k, _) => _phoneOnly.contains(k))),
+        // Moved in: the server has this player's pips already.
+        if (data != null) 'wallet': true,
+        'volume': volume,
+        'musicVolume': musicVolume,
+      }),
+    );
+    _read();
+    _tips.removeAll(_phoneTips);
+    CardBack.chosen = _back;
+    TableFelt.chosen = _felt;
+    _save();
+    notifyListeners();
+  }
+
+  /// Everything back to a new account's (for [moveIn]; keep it in step
+  /// with [_read]).
+  void _clearAll() {
+    _name = 'You';
+    _avatar = const Avatar();
+    _base = startingBalance;
+    _unsynced = 0;
+    _sending = null;
+    _synced = false;
+    _currency = CurrencyChoice.pips;
+    _theme = ThemeChoice.system;
+    _pokerOdds = true;
+    _sound = true;
+    _music = Track.lounge;
+    _stats.clear();
+    _partyId = null;
+    _leftGames.clear();
+    _earned.clear();
+    notebook
+      ..records.clear()
+      ..people.clear()
+      ..feats.clear()
+      ..streakDays = 0
+      ..lastDay = null;
+    _rivals.clear();
+    _memory.clear();
+    _boards.clear();
+    _tools.clear();
+    _loungeGame = null;
+    _tips.clear();
+    _bosses = 0;
+    _tourneys.clear();
+    _freeroll = null;
+    _owned.clear();
+    _back = CardBack.classic;
+    _felt = TableFelt.classic;
+    _setsDone.clear();
+    _day = null;
+    _dailyProgress = [0, 0, 0];
+    _dailyClaimed.clear();
+    _dailyPlayed.clear();
+    _cashChips = null;
+    _cashIn = 0;
+    _bjRules = const BjRules();
+    _bjBlackjacks = 0;
+    _bjBest = 0;
+    _recentStakes.clear();
+  }
+
   bool get inDebt => balance < 0;
 
   // --- Achievements and rivals (Hold'em against bots) -------------------------

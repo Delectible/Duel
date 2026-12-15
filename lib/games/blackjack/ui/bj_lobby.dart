@@ -9,6 +9,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/help/home_guide.dart';
 import '../../../core/online/bj_service.dart';
+import '../../../core/online/doing.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
 import '../../../core/recap/recap.dart';
@@ -112,7 +113,10 @@ class _BjLobbyState extends State<BjLobby> {
       if (!mounted) return;
       final recap = await Navigator.of(context).push(
         MaterialPageRoute<GameRecap?>(
-          builder: (_) => BjScreen.online(service: service, doc: doc, pace: widget.pace),
+          builder: (_) => DoingMark(
+            doing: DoingNow('bj', game: 'blackjack', id: t.id),
+            child: BjScreen.online(service: service, doc: doc, pace: widget.pace),
+          ),
         ),
       );
       if (recap != null && mounted) unawaited(showBjSession(context, recap, t));
@@ -156,7 +160,10 @@ class _BjLobbyState extends State<BjLobby> {
     Sound.play(Sfx.tap, gain: 0.6);
     final recap = await Navigator.of(context).push(
       MaterialPageRoute<GameRecap?>(
-        builder: (_) => BjScreen(table: t, seated: seated, pace: widget.pace, seed: widget.seed),
+        builder: (_) => DoingMark(
+          doing: DoingNow('bj', game: 'blackjack', id: t.id),
+          child: BjScreen(table: t, seated: seated, pace: widget.pace, seed: widget.seed),
+        ),
       ),
     );
     // Back on the floor: the crowd may have moved on.

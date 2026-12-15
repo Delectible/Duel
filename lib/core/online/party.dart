@@ -396,6 +396,20 @@ class PartyService extends ChangeNotifier {
     );
   }
 
+  /// A party the referee made or found for you elsewhere (an invite you
+  /// sent): followed live from now on.
+  void followParty(Doc p) => _follow(p);
+
+  /// Signed in as someone else now (moved here from another phone, or this
+  /// phone's player moved away): starts over as whoever is signed in.
+  Future<void> restart() async {
+    _clear();
+    unawaited(_walletSub?.cancel());
+    _walletSub = null;
+    uid = null;
+    await _signIn();
+  }
+
   void _follow(Doc p) {
     party = p;
     account.partyId = p['id'] as String?;

@@ -5,6 +5,7 @@ import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
 import '../../core/help/home_guide.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
 import '../party/lobby.dart';
 import '../../core/session/play_setup.dart';
@@ -307,7 +308,12 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                   difficulty: setup.difficulty,
                                 );
                                 Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute<void>(builder: (_) => game.open!(setup, ticket, _choice)),
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => DoingMark(
+                                      doing: DoingNow('bot', game: game.id),
+                                      child: game.open!(setup, ticket, _choice),
+                                    ),
+                                  ),
                                 );
                               },
                         child: Text(

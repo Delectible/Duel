@@ -8,6 +8,7 @@ import '../../core/store/shop.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
+import '../friends/friends_screen.dart';
 import '../store/store_screen.dart';
 
 /// Your name, your face, your money and how each game has gone.
@@ -87,6 +88,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onChanged: (v) => account.name = v,
             ),
           ),
+          // Online: your friend code and your friends.
+          const FriendsCard(),
           const SizedBox(height: 16),
           if (account.collectionsDone.isNotEmpty) ...[
             Text('Badges', style: Toon.text(16)),

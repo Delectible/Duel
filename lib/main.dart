@@ -8,14 +8,19 @@ import 'core/account/prefs_store.dart';
 import 'core/app_info.dart';
 import 'core/debug/perf.dart';
 import 'core/online/firebase_backend.dart';
+import 'core/online/doing.dart';
 import 'core/online/firebase_config.dart';
+import 'core/online/identity.dart';
 import 'core/online/online.dart';
 import 'core/online/party.dart';
+import 'core/online/push.dart';
+import 'core/online/social.dart';
 import 'core/session/away.dart';
 import 'core/session/play_setup.dart';
 import 'core/startup/launch_curtain.dart';
 import 'core/theme/rotation_fade.dart';
 import 'core/theme/toon.dart';
+import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
 import 'core/theme/system_bars.dart';
 import 'core/sound/sound.dart';
@@ -49,7 +54,26 @@ Future<AccountStore> _store() async {
 Future<void> _goOnline(Account account, PlaySetup setup) async {
   await Online.start();
   debugPrint(Online.ready ? 'Duel: online ready' : 'Duel: online off');
-  if (Online.ready) setup.party = PartyService(FirebaseBackend(FirebaseConfig.referee), account: account);
+  if (!Online.ready) return;
+  // Keeps your player across a reinstall (the restore key in the phone's
+  // settings, which Android backs up).
+  final backend = IdentityBackend(
+    FirebaseBackend(FirebaseConfig.referee),
+    await _identityStore(),
+    onNewPlayer: account.restartWallet,
+  );
+  final party = PartyService(backend, account: account);
+  // Hello, friends, notifications (before the party shows, so home finds it).
+  Social(party: party, identity: backend, push: FcmPush()).start();
+  setup.party = party;
+}
+
+Future<IdentityStore> _identityStore() async {
+  try {
+    return PrefsIdentityStore(await SharedPreferences.getInstance().timeout(const Duration(seconds: 5)));
+  } catch (e) {
+    return MemoryIdentityStore();
+  }
 }
 
 class DuelApp extends StatefulWidget {
@@ -164,7 +188,10 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                 );
                 return widget.curtain ? LaunchCurtain(child: app) : app;
               },
-              home: HomeScreen(dailyStreak: widget.curtain),
+              // What you're doing (for friends): follows the screens.
+              navigatorObservers: [Doing.observer],
+              // Tapped notifications and invites open from here.
+              home: SocialWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
             ),
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../features/friends/add_friend.dart';
 import '../account/account.dart';
 import '../avatars/faces.dart';
 import '../theme/sheet.dart';
@@ -172,6 +173,8 @@ class _Row extends StatelessWidget {
           const SizedBox(width: 6),
           Text(p.line, style: Toon.text(13, weight: FontWeight.w700)),
         ],
+        // Online: people you played with, one tap to be friends.
+        if (!p.you && !p.bot) AddFriendButton(name: p.who.name, size: 20),
       ],
     ),
   );
@@ -410,6 +413,8 @@ class _BoardRow extends StatelessWidget {
               ],
             ),
           ),
+          // A person in your party now: one tap to be friends.
+          if (!row.you && a != null && !a.bot) AddFriendButton(name: row.who.name, size: 20),
         ],
       ),
     );

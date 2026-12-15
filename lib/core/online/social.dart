@@ -1,0 +1,324 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../account/account.dart';
+import '../app_info.dart';
+import '../session/away.dart';
+import 'doing.dart';
+import 'friends_service.dart';
+import 'identity.dart';
+import 'party.dart';
+import 'push.dart';
+
+/// The social side of being online, next to the [PartyService]: saying
+/// hello to the referee (who you are, whether the app is open, what you're
+/// doing), your friends, notifications, and moving to a new phone.
+/// [Social.of] finds it from the party (main.dart starts it with online).
+class Social extends ChangeNotifier {
+  Social({
+    required this.party,
+    required this.identity,
+    this.push = const NoPush(),
+    String? platform,
+    @visibleForTesting this.heartbeat = const Duration(minutes: 2),
+    @visibleForTesting this.settle = const Duration(milliseconds: 1500),
+  }) : platform = platform ?? _platform {
+    _of[party] = this;
+    identity.onNewPlayer ??= () => account.restartWallet();
+    friends = FriendsService(party, onFriendAdded: askForNotifications);
+  }
+
+  static final _of = Expando<Social>();
+
+  /// The social side of [party] (null: offline, or not started).
+  static Social? of(PartyService? party) => party == null ? null : _of[party];
+
+  final PartyService party;
+  final IdentityBackend identity;
+  final PushChannel push;
+  final String platform;
+
+  /// How often an open app says it's still here.
+  final Duration heartbeat;
+
+  /// Changes (screens, name) are sent once things settle for this long.
+  final Duration settle;
+
+  late final FriendsService friends;
+
+  Account get account => party.account;
+  IdentityStore get _ids => identity.store;
+
+  static String get _platform => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS => 'ios',
+    _ when kIsWeb => 'web',
+    _ => 'android',
+  };
+
+  /// Your friend code (from the referee).
+  String? get friendCode => friends.code;
+
+  /// Something to tell you once (and then [noticeSeen]): "Duel moved to
+  /// your new phone".
+  String? notice;
+
+  void noticeSeen() {
+    notice = null;
+    _changed();
+  }
+
+  final _received = StreamController<PushNote>.broadcast();
+  final _opened = StreamController<Map<String, String>>.broadcast();
+
+  /// Notifications that came in while the app was open.
+  Stream<PushNote> get received => _received.stream;
+
+  /// Notifications tapped (the app was in the background, or closed: then
+  /// it waits in [pendingTap] until the app is ready for it).
+  Stream<Map<String, String>> get opened => _opened.stream;
+  Map<String, String>? pendingTap;
+
+  String? _token;
+  Timer? _beat, _soon;
+  final _subs = <StreamSubscription<Object?>>[];
+  var _started = false, _disposed = false;
+
+  /// Starts saying hello and listening for notifications.
+  void start() {
+    if (_started) return;
+    _started = true;
+    Away.notifier.addListener(_awayChanged);
+    Doing.notifier.addListener(_later);
+    party.addListener(_partyChanged);
+    account.addListener(_accountChanged);
+    _lastName = _nameFace;
+    _beat = Timer.periodic(heartbeat, (_) async {
+      if (Away.now) return;
+      // An iPhone's token can come late (after its APNs registration).
+      _token ??= await push.token();
+      unawaited(hello(force: true));
+    });
+    _subs
+      ..add(
+        push.tokens.listen((t) {
+          _token = t;
+          unawaited(hello(force: true));
+        }),
+      )
+      ..add(push.received.listen(_received.add))
+      ..add(push.opened.listen(_tap));
+    unawaited(() async {
+      final first = await push.initial();
+      if (first != null) _tap(first);
+    }());
+    unawaited(() async {
+      _token = await push.token();
+      await hello(force: true);
+      await friends.refresh();
+    }());
+  }
+
+  void _tap(Map<String, String> data) {
+    if (_opened.hasListener) {
+      _opened.add(data);
+    } else {
+      pendingTap = data;
+    }
+  }
+
+  // --- Hello -----------------------------------------------------------------
+
+  /// What you're doing: the party's game on screen, else the screens'.
+  Map<String, Object?> get doing {
+    final game = party.screenGame;
+    if (game != null) return DoingNow('match', game: game, id: party.match?['id'] as String?).toJson();
+    final now = Doing.now;
+    if (now.kind == 'party' && party.partyId != null) return DoingNow('party', id: party.partyId).toJson();
+    return now.toJson();
+  }
+
+  String? _lastSent;
+  var _sending = false, _again = false;
+  String? _lastGame;
+  String _lastName = '';
+
+  String get _nameFace => '${account.name}|${jsonEncode(account.avatar.toJson())}';
+
+  Map<String, Object?> _body() => {
+    'name': account.name == 'You' ? 'Player' : account.name,
+    'face': account.avatar.toJson(),
+    'version': AppInfo.version,
+    'platform': platform,
+    'doing': doing,
+    'away': Away.now,
+    'installId': _ids.installId,
+    'fcm': ?_token,
+    if (!_ids.keySent) 'restoreKey': ?_ids.key,
+  };
+
+  /// Tells the referee who you are and what you're doing (if anything
+  /// changed since the last time, or [force]: the heartbeat).
+  Future<void> hello({bool force = false}) async {
+    if (_disposed) return;
+    if (_sending) {
+      _again = true;
+      return;
+    }
+    _soon?.cancel();
+    _sending = true;
+    try {
+      await party.signedIn();
+      final body = _body();
+      final text = jsonEncode(body);
+      if (!force && text == _lastSent) return;
+      final r = await party.backend.call('/v1/hello', body);
+      _lastSent = text;
+      if (r['owner'] == false) return await _movedAway();
+      if (body.containsKey('restoreKey') && body['restoreKey'] == _ids.key) _ids.keySent = true;
+      final code = r['friendCode'];
+      if (code is String && code != friends.code) {
+        friends.code = code;
+        _changed();
+      }
+    } on Object catch (e) {
+      // Offline: the next change or heartbeat tries again.
+      debugPrint('Hello failed: $e');
+    } finally {
+      _sending = false;
+      if (_again && !_disposed) {
+        _again = false;
+        unawaited(hello());
+      }
+    }
+  }
+
+  /// Something changed: say so once things settle.
+  void _later() {
+    if (_disposed) return;
+    _soon?.cancel();
+    _soon = Timer(settle, () => unawaited(hello()));
+  }
+
+  /// Going away or coming back: at once (a phone going to the background
+  /// may not get another chance).
+  void _awayChanged() => unawaited(hello());
+
+  String? _lastParty;
+
+  void _partyChanged() {
+    if (party.screenGame != _lastGame) {
+      _lastGame = party.screenGame;
+      _later();
+    }
+    final id = party.partyId;
+    if (id != _lastParty) {
+      _lastParty = id;
+      if (id != null) unawaited(askForNotifications());
+      _later();
+    }
+  }
+
+  void _accountChanged() {
+    final now = _nameFace;
+    if (now == _lastName) return;
+    _lastName = now;
+    _later();
+  }
+
+  // --- Notifications -----------------------------------------------------------
+
+  /// Asks to show notifications, once (the first party, friend or invite),
+  /// then sends the phone's token.
+  Future<void> askForNotifications() async {
+    if (account.sawTip('push.asked')) return;
+    account.tipShown('push.asked');
+    await push.ask();
+    final t = await push.token();
+    if (t != null && t != _token) {
+      _token = t;
+      await hello(force: true);
+    }
+  }
+
+  // --- Moving to a new phone -------------------------------------------------
+
+  /// On the old phone: uploads this account and gets the code for the new
+  /// phone ({code, until}).
+  Future<({String code, DateTime until})> moveOut() async {
+    await party.signedIn();
+    // The referee needs to know this install first.
+    await hello(force: true);
+    final r = await party.backend.call('/v1/transfer/start', {'data': account.moveOut()});
+    return (code: '${r['code']}', until: DateTime.fromMillisecondsSinceEpoch(r['until']! as int));
+  }
+
+  /// On the new phone: becomes the player the old phone's [code] names and
+  /// loads its account (replacing this phone's). Returns an error to show,
+  /// or null.
+  Future<String?> moveIn(String code) async {
+    try {
+      final c = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+      if (c.length != 8) throw const OnlineError('Codes are 8 letters and numbers.');
+      await party.signedIn();
+      final key = randomKey();
+      final r = await party.backend.call('/v1/transfer/claim', {
+        'code': c,
+        'installId': _ids.installId,
+        'restoreKey': key,
+      });
+      final data = jsonDecode('${r['data']}');
+      await identity.become('${r['token']}', key: key);
+      account.moveIn(data is Map ? data.cast<String, Object?>() : null);
+      await _restart();
+      return null;
+    } on OnlineError catch (e) {
+      return e.message;
+    } on Object {
+      return "Couldn't reach the server. Check your connection and try again.";
+    }
+  }
+
+  /// This phone's player has moved to another phone: start afresh here.
+  Future<void> _movedAway() async {
+    await identity.startAfresh();
+    account.moveIn(null);
+    notice = 'Duel moved to your new phone. This one starts afresh.';
+    await _restart();
+  }
+
+  Future<void> _restart() async {
+    _lastSent = null;
+    friends
+      ..list = const []
+      ..code = null
+      ..loaded = false;
+    await party.restart();
+    _changed();
+    unawaited(hello(force: true));
+    unawaited(friends.refresh());
+  }
+
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _beat?.cancel();
+    _soon?.cancel();
+    for (final s in _subs) {
+      unawaited(s.cancel());
+    }
+    Away.notifier.removeListener(_awayChanged);
+    Doing.notifier.removeListener(_later);
+    party.removeListener(_partyChanged);
+    account.removeListener(_accountChanged);
+    friends.dispose();
+    unawaited(_received.close());
+    unawaited(_opened.close());
+    super.dispose();
+  }
+}

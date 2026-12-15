@@ -73,7 +73,15 @@ extension Friends on Referee {
       if (them == null) throw const RefereeError(404, 'No such player');
       final mine = await _list(tx, p.uid);
       final theirs = await _list(tx, target);
-      final entry = {'uid': target, 'name': them['name'], 'face': them['face']};
+      final doing = (them['doing'] as Map?) ?? const {};
+      final entry = {
+        'uid': target,
+        'name': them['name'],
+        'face': them['face'],
+        'online': Outbox.present(them, _clock()),
+        'seen': them['seen'],
+        'doing': {'kind': doing['kind'] ?? 'home', if (doing['game'] != null) 'game': doing['game']},
+      };
       if (mine.containsKey(target) && theirs.containsKey(p.uid)) return {'friend': entry, 'already': true};
       if (mine.length >= maxFriends || theirs.length >= maxFriends) {
         throw const RefereeError(409, 'Friend lists hold $maxFriends');

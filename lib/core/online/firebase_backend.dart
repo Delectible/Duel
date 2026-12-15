@@ -4,12 +4,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+import 'identity.dart';
 import 'nested_lists.dart';
 import 'party.dart';
 
 /// [OnlineBackend] on Firebase: anonymous sign-in, Firestore for the live
-/// party and game, HTTPS calls to the referee on Cloud Run.
-class FirebaseBackend implements OnlineBackend {
+/// party and game, HTTPS calls to the referee on Cloud Run. Switching
+/// players ([AuthSwitch]): custom tokens from the referee (a reinstall, a
+/// move to a new phone).
+class FirebaseBackend implements OnlineBackend, AuthSwitch {
   FirebaseBackend(this.referee, {http.Client? client}) : _http = client ?? http.Client();
 
   /// The referee's address (FirebaseConfig.referee).
@@ -22,6 +25,22 @@ class FirebaseBackend implements OnlineBackend {
     final user = auth.currentUser ?? (await auth.signInAnonymously()).user;
     if (user == null) throw const OnlineError("Couldn't sign in. Try again in a moment.");
     return user.uid;
+  }
+
+  @override
+  String? get currentUid => FirebaseAuth.instance.currentUser?.uid;
+
+  @override
+  Future<String> signInWithToken(String token) async {
+    final user = (await FirebaseAuth.instance.signInWithCustomToken(token)).user;
+    if (user == null) throw const OnlineError("Couldn't sign in. Try again in a moment.");
+    return user.uid;
+  }
+
+  @override
+  Future<String> signInFresh() async {
+    await FirebaseAuth.instance.signOut();
+    return signIn();
   }
 
   @override
