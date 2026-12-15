@@ -8,8 +8,9 @@ import '../../core/theme/toon.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
 
-/// Parties, live games and the shared tables; what's lingering or stuck,
-/// and the buttons to clear it.
+/// The shared cash and blackjack tables: who's sitting, what's stuck, and
+/// the buttons to stand someone up or reset a table. Check-ins, card
+/// dealers and scoreboards are folded away under More.
 class TablesTab extends StatelessWidget {
   const TablesTab({super.key, required this.data, required this.controller});
 
@@ -59,9 +60,7 @@ class TablesTab extends StatelessWidget {
                 await _do(
                   context,
                   title: '$verb ${p['name']}?',
-                  text: verb == 'Kick'
-                      ? 'As if they left the party: a game they’re in carries on without them.'
-                      : 'Their chips go back to their pips (mid-hand: once it’s over).',
+                  text: 'Their chips go back to their pips (mid-hand: once it’s over).',
                   body: body(p),
                   done: 'Done',
                 );
@@ -75,143 +74,32 @@ class TablesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final matches = docs(data['matches']);
-    final parties = docs(data['parties']);
-    final hours = asInt(data['hours']) ?? controller.hours;
     String last(Object? ms) => ago(asInt(ms), now: now);
+    final people = [
+      for (final kind in const ['cash', 'bj'])
+        for (final t in docs(data[kind])) ...docs(t['people']),
+    ].length;
+    final stuck = [
+      for (final kind in const ['cash', 'bj'])
+        for (final t in docs(data[kind]))
+          if (t['stuck'] == true) t,
+    ].length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('Lingering after', style: Toon.text(15)),
-            for (final h in const [1, 6, 24, 72])
-              ToonButton(
-                key: Key('mod hours $h'),
-                color: h == hours ? Toon.yellow : Toon.card,
-                radius: 10,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                onPressed: () => controller.lingerHours(h),
-                child: Text('$h h', style: Toon.text(14)),
-              ),
-            ToonButton(
-              key: const Key('mod clear lingering'),
-              color: Toon.red,
-              radius: 10,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              onPressed: () => unawaited(
-                _do(
-                  context,
-                  title: 'Clear everything idle for $hours h?',
-                  text:
-                      'Live games nobody has touched for $hours hours end (stakes back to those still in), '
-                      'and parties unchanged for $hours hours close.',
-                  body: {'kind': 'clearLingering', 'hours': hours},
-                  done: 'Cleared',
-                  go: 'Clear',
-                ),
-              ),
-              child: Text('Clear lingering', style: Toon.text(14)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
         StatGrid(
           tiles: [
-            ('Parties', compact(asNum(data['partyCount']) ?? 0), null),
-            (
-              'Lingering parties',
-              compact(asNum(data['lingeringParties']) ?? 0),
-              (asInt(data['lingeringParties']) ?? 0) > 0 ? Toon.orange : null,
-            ),
-            ('Live games', compact(asNum(data['liveCount']) ?? 0), null),
-            (
-              'Stuck games',
-              '${matches.where((m) => m['stuck'] == true).length}',
-              matches.any((m) => m['stuck'] == true) ? Toon.red : null,
-            ),
-            ('All games kept', compact(asNum(data['matchCount']) ?? 0), null),
+            ('People sitting', '$people', null),
+            ('Stuck tables', '$stuck', stuck > 0 ? Toon.red : null),
           ],
         ),
-        ModHeading('Live games', note: matches.length >= 50 ? 'the 50 latest' : null),
-        if (matches.isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
-        for (final m in matches)
-          ModRow(
-            key: Key('mod match ${m['id']}'),
-            title: '${m['game']}',
-            color: m['stuck'] == true ? Toon.red.withValues(alpha: 0.25) : null,
-            tags: [
-              if (m['stuck'] == true) const Tag('stuck', color: Toon.red),
-              if (m['paused'] == true) const Tag('paused', color: Toon.orange),
-              if (m['lingering'] == true) const Tag('lingering', color: Toon.orange),
-              if ((asInt(m['stake']) ?? 0) > 0) Tag('stake ${chips(asInt(m['stake'])!)}', color: Toon.yellow),
-            ],
-            lines: [
-              ((m['names'] as List?) ?? const []).join(', '),
-              '${m['turn'] != null ? '${m['turn']} to move · ' : ''}last move ${last(m['last'])}'
-                  '${(asInt(m['left']) ?? 0) > 0 ? ' · ${m['left']} left' : ''} · ${m['bots']} bots',
-            ],
-            trailing: RowButton(
-              'End',
-              onPressed: () => unawaited(
-                _do(
-                  context,
-                  title: 'End this ${m['game']} game?',
-                  text: 'Everyone still in gets their stake back, as when the host ends it.',
-                  body: {'kind': 'endMatch', 'match': m['id']},
-                  done: 'Game ended',
-                  go: 'End it',
-                ),
-              ),
-            ),
-          ),
-        ModHeading('Parties', note: parties.length >= 50 ? 'the 50 latest · tap to kick' : 'tap to kick'),
-        if (parties.isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
-        for (final p in parties)
-          ModRow(
-            key: Key('mod party ${p['id']}'),
-            title: '${p['code']}',
-            tags: [
-              if (p['live'] != null) Tag('${p['live']}', color: Toon.green),
-              if (p['lingering'] == true) const Tag('lingering', color: Toon.orange),
-            ],
-            lines: [
-              docs(p['members']).map((x) => x['name']).join(', '),
-              'host ${p['hostName'] ?? '?'} · ${p['bots']} bots · changed ${last(p['last'])}',
-            ],
-            onTap: () => unawaited(
-              _people(
-                context,
-                'Party ${p['code']}',
-                docs(p['members']),
-                (x) => {'kind': 'kick', 'party': p['id'], 'uid': x['uid']},
-                'Kick',
-              ),
-            ),
-            trailing: RowButton(
-              'End',
-              onPressed: () => unawaited(
-                _do(
-                  context,
-                  title: 'End party ${p['code']}?',
-                  text: 'Its live game ends (stakes back) and the party closes: its code stops working.',
-                  body: {'kind': 'endParty', 'party': p['id']},
-                  done: 'Party ended',
-                  go: 'End it',
-                ),
-              ),
-            ),
-          ),
         for (final (title, kind) in const [('Cash tables', 'cash'), ('Blackjack tables', 'bj')]) ...[
           ModHeading(title, note: 'tap to stand someone up'),
           for (final t in docs(data[kind]))
             ModRow(
               key: Key('mod table ${t['table']}'),
               title: '${t['name']}',
-              color: t['stuck'] == true ? Toon.red.withValues(alpha: 0.25) : null,
+              color: t['stuck'] == true ? stuckTint() : null,
               tags: [
                 if (t['stuck'] == true) const Tag('stuck', color: Toon.red),
                 if (t['handLive'] == true) const Tag('hand on', color: Toon.green),
@@ -256,29 +144,35 @@ class TablesTab extends StatelessWidget {
               ),
             ),
         ],
-        const ModHeading('Check-ins', note: 'phones at the shared tables'),
-        if (docs(data['here']).isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
-        for (final h in docs(data['here']))
-          ModRow(
-            title: '${h['id']}',
-            lines: [
-              doc(h['phones']).isEmpty
-                  ? 'No phones'
-                  : doc(
-                      h['phones'],
-                    ).entries.map((e) => '${short(e.key)} ${ago(asInt(e.value), span: true)}').join(', '),
+        ModMore(
+          title: 'More',
+          note: 'check-ins, card dealers, scoreboards',
+          children: [
+            const ModHeading('Check-ins', note: 'phones at the shared tables'),
+            if (docs(data['here']).isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
+            for (final h in docs(data['here']))
+              ModRow(
+                title: '${h['id']}',
+                lines: [
+                  doc(h['phones']).isEmpty
+                      ? 'No phones'
+                      : doc(
+                          h['phones'],
+                        ).entries.map((e) => '${short(e.key)} ${ago(asInt(e.value), span: true)}').join(', '),
+                ],
+              ),
+            for (final (title, key) in const [('Card dealers', 'decks'), ('Scoreboards', 'boards')]) ...[
+              ModHeading(title, note: 'Tabletop tools shared in a party'),
+              if (docs(data[key]).isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
+              for (final d in docs(data[key]))
+                ModRow(
+                  title: short(d['id']),
+                  tags: [if (d['lingering'] == true) const Tag('idle', color: Toon.orange)],
+                  lines: ['${d['members']} members · changed ${last(d['last'])}'],
+                ),
             ],
-          ),
-        for (final (title, key) in const [('Card dealers', 'decks'), ('Scoreboards', 'boards')]) ...[
-          ModHeading(title),
-          if (docs(data[key]).isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
-          for (final d in docs(data[key]))
-            ModRow(
-              title: short(d['id']),
-              tags: [if (d['lingering'] == true) const Tag('lingering', color: Toon.orange)],
-              lines: ['${d['members']} members · changed ${last(d['last'])}'],
-            ),
-        ],
+          ],
+        ),
       ],
     );
   }

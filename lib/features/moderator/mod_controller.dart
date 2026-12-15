@@ -24,13 +24,13 @@ class RefereeModApi implements ModApi {
   }
 }
 
-/// The dashboard's tabs.
+/// The dashboard's tabs, most used first. Each is a `/v1/mod/<name>` call.
 enum ModTab {
-  usage('Usage'),
-  server('Server'),
-  live('Live'),
+  overview('Overview'),
+  parties('Parties'),
   players('Players'),
   tables('Tables'),
+  usage('Usage'),
   admin('Admin');
 
   const ModTab(this.label);
@@ -46,7 +46,7 @@ class ModController extends ChangeNotifier {
   final ModApi api;
   final Duration every;
 
-  ModTab _tab = ModTab.usage;
+  ModTab _tab = ModTab.overview;
   ModTab get tab => _tab;
   set tab(ModTab t) {
     if (t == _tab) return;
@@ -67,7 +67,7 @@ class ModController extends ChangeNotifier {
   final players = <Doc>[];
   Object? nextPlayers;
 
-  /// Tables: what counts as lingering.
+  /// Parties: what counts as lingering (idle).
   int hours = 6;
 
   /// The log so far (pages of 50).
@@ -86,7 +86,9 @@ class ModController extends ChangeNotifier {
 
   Doc _bodyFor(ModTab t) => switch (t) {
     ModTab.players => {if (query.isNotEmpty) 'q': query},
-    ModTab.tables => {'hours': hours},
+    ModTab.parties => {'hours': hours},
+    // Lean: the parties and games have their own tab now.
+    ModTab.tables => {'hours': hours, 'lean': true},
     _ => const {},
   };
 
@@ -154,7 +156,7 @@ class ModController extends ChangeNotifier {
 
   void lingerHours(int h) {
     hours = h;
-    unawaited(refresh(ModTab.tables));
+    unawaited(refresh(ModTab.parties));
   }
 
   /// One player's details.

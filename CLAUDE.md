@@ -291,8 +291,16 @@ weights cut from the variable font.
   `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then
   `mods/{uid}` (checked on every `/v1/mod/<what>`, cached 3 min;
   `Account.moderator` only skips the password screen). `ModDesk`
-  (`server/lib/src/mod_desk.dart`): tabs usage / server / live / players /
-  tables / admin and `action` (logged in `modlog`), cached per instance;
+  (`server/lib/src/mod_desk.dart`): tabs overview (default: the
+  `attention` status line, main counts, free tier a line each, last sweep
+  from `sweeps/last` {at, result}, who's online; More: versions,
+  platforms) / parties (a `PartyCard` each: members with Kick, live game
+  with End game, End party, Clear idle) / players / tables (lean: cash
+  and blackjack; More: check-ins, dealers, scoreboards) / usage (Server
+  details folded at the bottom) / admin, and `action` (logged in
+  `modlog`); `live` / `server` and full `tables` still answer older apps;
+  answers cached per instance (`_games`, `_sharedTables`, `liveTab`
+  shared by overview and parties); `ModMore` folds the less-used bits;
   lists through `Browser` (`browse.dart`, 50 a page, counts by
   aggregation); usage (`usage.dart`) from Cloud Monitoring, else the
   referee's own counts (`ServerStats` + `CountingStore`, "Estimates") vs

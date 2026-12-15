@@ -87,6 +87,10 @@ String doing(Object? d) {
   };
 }
 
+/// A row's fill when something's stuck: a solid pink, so its text stays
+/// readable (a see-through fill shows the box's shadow through it).
+Color stuckTint() => Color.alphaBlend(Toon.red.withValues(alpha: 0.3), Toon.card);
+
 // --- Widgets ------------------------------------------------------------------------
 
 /// A heading inside a tab, with an optional note beside it.
@@ -117,6 +121,133 @@ class ModHeading extends StatelessWidget {
         ],
       ],
     ),
+  );
+}
+
+/// Details that matter less, folded away under a plain heading until
+/// tapped (open from the start with [open]).
+class ModMore extends StatefulWidget {
+  const ModMore({super.key, required this.title, this.note, required this.children, this.open = false});
+
+  final String title;
+  final String? note;
+  final List<Widget> children;
+  final bool open;
+
+  @override
+  State<ModMore> createState() => _ModMoreState();
+}
+
+class _ModMoreState extends State<ModMore> {
+  late var _open = widget.open;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 14),
+      GestureDetector(
+        key: Key('mod more ${widget.title}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _open = !_open),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: Toon.grey, width: 1.5)),
+          ),
+          child: Row(
+            children: [
+              Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Toon.muted),
+              const SizedBox(width: 4),
+              Text(
+                widget.title,
+                style: Toon.text(16, weight: FontWeight.w700, color: Toon.muted),
+              ),
+              if (widget.note != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.note!,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      if (_open) ...widget.children,
+    ],
+  );
+}
+
+/// Counts by name as small chips, most first ("android 6", "1.8.1 4").
+class CountChips extends StatelessWidget {
+  const CountChips({super.key, required this.title, required this.counts, this.name});
+
+  final String title;
+  final Object? counts;
+  final String Function(String)? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = doc(counts).entries.toList()
+      ..sort((a, b) => (asInt(b.value) ?? 0).compareTo(asInt(a.value) ?? 0));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ModHeading(title),
+        if (entries.isEmpty)
+          Text('—', style: Toon.text(14, color: Toon.muted))
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final e in entries)
+                ToonBox(
+                  shadow: 2,
+                  radius: 10,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  child: Text('${name?.call(e.key) ?? e.key}  ${e.value}', style: Toon.text(14)),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Parts side by side in pairs when there's room (on its side), else one
+/// under another.
+class ModPairs extends StatelessWidget {
+  const ModPairs({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (box.maxWidth < 560) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+      }
+      return Column(
+        children: [
+          for (var i = 0; i < children.length; i += 2)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: children[i]),
+                const SizedBox(width: 16),
+                Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
+              ],
+            ),
+        ],
+      );
+    },
   );
 }
 
