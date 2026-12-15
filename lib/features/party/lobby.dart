@@ -136,7 +136,7 @@ class _PausedCardState extends State<PausedCard> {
   /// When this phone first saw this pause (server clocks differ from ours).
   Object? _pauseAt;
   DateTime _heard = DateTime.now();
-  var _asked = false;
+  DateTime _askedAt = DateTime(2000);
 
   PartyService get party => widget.party;
 
@@ -146,7 +146,7 @@ class _PausedCardState extends State<PausedCard> {
     if (p['at'] != _pauseAt) {
       _pauseAt = p['at'];
       _heard = DateTime.now();
-      _asked = false;
+      _askedAt = DateTime(2000);
     }
     final total = (p['until']! as int) - (p['at']! as int);
     return total - DateTime.now().difference(_heard).inMilliseconds;
@@ -155,10 +155,14 @@ class _PausedCardState extends State<PausedCard> {
   void _second() {
     if (!mounted) return;
     setState(() {});
-    if (party.paused != null && _msLeft < -1500 && !_asked) {
-      _asked = true;
-      unawaited(party.decide('bot'));
+    // Time's up: ask for the bot (again every few seconds until the pause
+    // lifts: a lost call mustn't leave the game waiting).
+    final now = DateTime.now();
+    if (party.paused != null && _msLeft < -1500 && now.difference(_askedAt).inSeconds >= 4) {
+      _askedAt = now;
+      unawaited(party.decide('bot', quiet: true));
     }
+    party.watchdog();
   }
 
   @override

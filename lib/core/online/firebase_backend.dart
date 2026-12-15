@@ -28,6 +28,10 @@ class FirebaseBackend implements OnlineBackend {
   Stream<Doc?> watch(String path) => FirebaseFirestore.instance
       .doc(path)
       .snapshots()
+      // Offline, a document that isn't in the phone's cache comes as
+      // "missing" from the cache: that says nothing (only the server's
+      // "missing" means it's gone).
+      .where((s) => s.exists || !s.metadata.isFromCache)
       .map(
         // Lists inside lists come stored as {_list: [...]}.
         (s) => s.exists ? unnestLists(s.data()) as Doc : null,
@@ -43,7 +47,7 @@ class FirebaseBackend implements OnlineBackend {
           headers: {'authorization': 'Bearer $token', 'content-type': 'application/json'},
           body: jsonEncode(body),
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(const Duration(seconds: 20));
     Object? json;
     try {
       json = jsonDecode(res.body);
@@ -52,7 +56,10 @@ class FirebaseBackend implements OnlineBackend {
     }
     if (res.statusCode != 200) {
       final error = json is Map ? json['error'] : null;
-      throw OnlineError(error is String ? error : 'The server had a problem (${res.statusCode}). Try again.');
+      throw OnlineError(
+        error is String ? error : 'The server had a problem (${res.statusCode}). Try again.',
+        status: res.statusCode,
+      );
     }
     return (json! as Map).cast<String, Object?>();
   }

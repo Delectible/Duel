@@ -52,7 +52,7 @@ extension PartyPresence on Referee {
       changed = true;
     }
     final avatars = party['avatars']! as Map;
-    if (jsonEncode(avatars[p.uid]) != jsonEncode(p.avatar) && p.avatar.isNotEmpty) {
+    if (!_sameJson(avatars[p.uid], p.avatar) && p.avatar.isNotEmpty) {
       avatars[p.uid] = p.avatar;
       changed = true;
     }
@@ -229,4 +229,19 @@ extension PartyPresence on Referee {
 
   /// A bot is playing [seat] only while its person is away (not left).
   bool _awayStandIn(Doc match, int seat) => ((match['standIns'] as Map?)?['$seat'] as Map?)?['away'] != null;
+
+  /// The same JSON, whatever order the keys come in (Firestore's own).
+  static bool _sameJson(Object? a, Object? b) {
+    if (a is Map && b is Map) {
+      return a.length == b.length && a.keys.every((k) => b.containsKey(k) && _sameJson(a[k], b[k]));
+    }
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_sameJson(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
 }

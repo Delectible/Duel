@@ -24,11 +24,30 @@ class FakeServer {
   /// The network is down (calls fail).
   bool offline = false;
 
+  /// The next this many calls fail as if the network dropped them.
+  int dropCalls = 0;
+
+  /// Live documents stop arriving (a stalled listener); calls still work.
+  bool frozen = false;
+
+  /// Every listener fails (as Firestore's do when the connection breaks):
+  /// they end with an error.
+  void breakListeners() {
+    for (final w in [..._watchers]) {
+      if (!w.out.isClosed) {
+        w.out.addError(StateError('listener broke'));
+        unawaited(w.out.close());
+      }
+    }
+    _watchers.clear();
+  }
+
   FakeBackend player(String uid) => FakeBackend(this, uid);
 
   /// Pushes every watched document to whoever may read it (the rules:
   /// parties to members, games to players).
   Future<void> publish() async {
+    if (frozen) return;
     for (final w in [..._watchers]) {
       if (w.out.isClosed) {
         _watchers.remove(w);
@@ -88,6 +107,10 @@ class FakeBackend implements OnlineBackend {
   @override
   Future<Doc> call(String path, [Doc body = const {}]) async {
     if (server.offline) throw StateError('offline');
+    if (server.dropCalls > 0) {
+      server.dropCalls--;
+      throw StateError('dropped');
+    }
     final res = await server.handler(
       shelf.Request(
         'POST',
@@ -98,7 +121,7 @@ class FakeBackend implements OnlineBackend {
     );
     final json = (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>();
     await server.publish();
-    if (res.statusCode != 200) throw OnlineError('${json['error']}');
+    if (res.statusCode != 200) throw OnlineError('${json['error']}', status: res.statusCode);
     return json;
   }
 }

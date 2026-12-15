@@ -12,6 +12,7 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/reconnecting.dart';
 import '../../../core/sound/sound.dart';
 import 'online_row.dart';
 import 'row_controller.dart';
@@ -249,6 +250,7 @@ class _RowScreenState extends State<RowScreen> {
                         : Padding(padding: const EdgeInsets.only(bottom: 8), child: _youRow()),
                   ),
                 ),
+                if (_online != null) ReconnectingBar(on: widget.party!.trouble),
                 if (_showOver) Positioned.fill(child: _over(context)),
               ],
             ),

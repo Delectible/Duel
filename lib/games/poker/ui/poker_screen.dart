@@ -13,6 +13,7 @@ import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/reconnecting.dart';
 import '../../../features/party/lobby.dart';
 import 'poker_guide.dart';
 import 'poker_controller.dart';
@@ -474,6 +475,7 @@ class _PokerScreenState extends State<PokerScreen> {
                   table: TableView(c: _c),
                   controls: ActionBar(c: _c),
                 ),
+                if (widget.party case final party?) ReconnectingBar(on: party.trouble),
                 // Someone left: the host decides (bot or end).
                 if (widget.party?.paused != null && _endedEarly == null)
                   Positioned.fill(child: PausedCard(party: widget.party!)),
