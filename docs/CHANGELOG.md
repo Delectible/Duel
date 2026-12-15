@@ -901,38 +901,38 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 62. Fair starts, Sunk's Hard, online solidity (requested 2026-12-15)
 
-- [~] **62.1 Farkle: going first goes round the table**: the first game's
+- [x] **62.1 Farkle: going first goes round the table**: the first game's
   starter is random, then it moves one seat on each game (the starter
-  won 52.6%).
+  won 52.6%). → 1.7.0 · 2026-12-15 · 6a5b27d
 
-- [~] **62.2 Sunk: Hard counts, Normal goes by feel**: Normal judges the
+- [x] **62.2 Sunk: Hard counts, Normal goes by feel**: Normal judges the
   sea roughly (as if it were fuller than it is, give or take), as most
   people do; Hard counts every card and dives bolder at bigger tables.
   Normal vs Hard heads-up 0.98x -> 0.90x; at 6 players Sunk stays mostly
-  luck (about 1.0x).
+  luck (about 1.0x). → 1.7.0 · 2026-12-15 · 6a5b27d
 
-- [~] **62.3 Online never freezes or drops you**: claims retried, a
+- [x] **62.3 Online never freezes or drops you**: claims retried, a
   watchdog refetches a quiet game, "Reconnecting…" instead of errors,
   moves resent, a locked phone gets a bot until it's back, Blackjack sits
   you out instead of standing you up, reopening the app takes you back to
   your table, one seat at a time, a party game starting while you're
   elsewhere asks first, versions checked at start, away members left out
-  and the crown handed on, "Now playing" for joiners, ended codes say so.
+  and the crown handed on, "Now playing" for joiners, ended codes say so. → 1.7.0 · 2026-12-15 · 6a5b27d
 
-- [~] **62.4 Keep your player; move to a new phone**: a reinstall signs
+- [x] **62.4 Keep your player; move to a new phone**: a reinstall signs
   you back in as the same player (restore key); Settings > Move to a new
-  phone gives a code that brings pips, purchases, notebook and stats.
+  phone gives a code that brings pips, purchases, notebook and stats. → 1.7.0 · 2026-12-15 · 6a5b27d
 
-- [~] **62.5 Friends, invites, notifications**: friend codes, one tap on
+- [x] **62.5 Friends, invites, notifications**: friend codes, one tap on
   people you've played, mutual; invite a friend: a push they tap to join;
-  pushes when your party starts a game or it's your turn while away.
+  pushes when your party starts a game or it's your turn while away. → 1.7.0 · 2026-12-15 · 6a5b27d
 
-- [~] **62.6 Moderator dashboard** (debug menu, password once): usage vs
+- [x] **62.6 Moderator dashboard** (debug menu, password once): usage vs
   the free tier, server health, who's online, devices, parties and
-  tables, actions (logged).
+  tables, actions (logged). → 1.7.0 · 2026-12-15 · 6a5b27d
 
-- [~] **62.7 Welcome screen**: the first open asks for a name, offers to
-  move from another phone, and says pips are play money.
+- [x] **62.7 Welcome screen**: the first open asks for a name, offers to
+  move from another phone, and says pips are play money. → 1.7.0 · 2026-12-15 · 6a5b27d
 
 ### 61. Balance, fair odds, game recaps, background pause (requested 2026-12-14)
 
