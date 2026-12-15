@@ -100,7 +100,8 @@ class BankBot {
   /// rolling on, which means it waits out anyone still in.
   bool _hardBanks(BankGame g) {
     final left = g.rounds - g.round;
-    var banked = -1 << 40, still = -1 << 40;
+    // Nobody yet (literals: on the web `1 << 40` is 0, shifts are 32-bit).
+    var banked = -1099511627776, still = -1099511627776;
     for (var p = 0; p < g.players; p++) {
       if (p == me) continue;
       if (g.banked[p]) {
@@ -121,7 +122,7 @@ class BankBot {
     final bust = bankAt(0);
     // The best we can do from a bank of b after the safe rolls, worked out
     // from the top down (past [top] it just banks).
-    final gap = banked < (-1 << 39) ? 0 : (banked - mine).abs();
+    final gap = banked < -549755813888 ? 0 : (banked - mine).abs();
     final lo = g.bank, top = max(lo, min(6000, max(2 * lo, lo + 400 + 2 * gap)));
     final after = List<double>.filled(top - lo + 1, 0);
     double at(int b) => b > top ? bankAt(b) : after[b - lo];
@@ -158,7 +159,7 @@ class BankBot {
       on /= 36;
     }
     // Level pegging: wait while anyone's still in, else take it.
-    if ((now - on).abs() < 1e-9) return still < (-1 << 39);
+    if ((now - on).abs() < 1e-9) return still < -549755813888;
     return now > on;
   }
 

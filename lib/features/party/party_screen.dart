@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,8 +10,13 @@ import '../../core/avatars/faces.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/online/join_link.dart';
+import '../../core/online/online.dart';
 import '../friends/add_friend.dart';
 import '../friends/friends_screen.dart';
+import '../friends/link_device.dart' show QrPicture;
 import 'lobby.dart';
 import '../../core/table/table_bits.dart';
 import '../../core/theme/split_page.dart';
@@ -46,6 +52,26 @@ class _PartyScreenState extends State<PartyScreen> {
     super.dispose();
   }
 
+  /// The share sheet with the join link (a browser: its own share, else
+  /// the link is copied).
+  Future<void> _share(BuildContext button, String code) async {
+    final box = button.findRenderObject() as RenderBox?;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: JoinLink.message(code),
+          // A browser without a share sheet: copy, never an email.
+          mailToFallbackEnabled: false,
+          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } on Object {
+      // No share sheet here (tests, some browsers): copy it instead.
+      await Clipboard.setData(ClipboardData(text: JoinLink.message(code)));
+      _say('Copied. Paste it to your friend.');
+    }
+  }
+
   void _say(String? message) {
     if (message == null || !mounted) return;
     ScaffoldMessenger.of(context)
@@ -77,8 +103,13 @@ class _PartyScreenState extends State<PartyScreen> {
             const SizedBox(height: 16),
             ToonBox(
               child: Text(
-                "Playing with friends needs the internet. Connect, then close and reopen Duel. "
-                'Bots work any time.',
+                !Online.configured
+                    ? 'Playing with friends in the browser is coming soon: for now, get the app. '
+                          'Bots work any time.'
+                    : kIsWeb
+                    ? 'Playing with friends needs the internet. Connect, then reload the page. Bots work any time.'
+                    : "Playing with friends needs the internet. Connect, then close and reopen Duel. "
+                          'Bots work any time.',
                 style: Toon.text(16, weight: FontWeight.w500),
               ),
             ),
@@ -278,30 +309,65 @@ class _PartyScreenState extends State<PartyScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            ToonButton(
-              key: const Key('copy code'),
-              color: Toon.card,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: 'Play Duel with me! Party code: $code'));
-                _say('Copied. Paste it to your friend.');
-              },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.copy_rounded, size: 20),
-                  const SizedBox(width: 6),
-                  Text('Copy invite', style: Toon.text(16)),
-                ],
-              ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ToonButton(
+                  key: const Key('copy code'),
+                  color: Toon.card,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: JoinLink.message(code)));
+                    _say('Copied. Paste it to your friend.');
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.copy_rounded, size: 20),
+                      const SizedBox(width: 6),
+                      Text('Copy invite', style: Toon.text(16)),
+                    ],
+                  ),
+                ),
+                Builder(
+                  builder: (context) => ToonButton(
+                    key: const Key('share link'),
+                    color: Toon.card,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    onPressed: () => _share(context, code),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.ios_share_rounded, size: 20),
+                        const SizedBox(width: 6),
+                        Text('Share', style: Toon.text(16)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
+            // Waiting for someone: the link as a QR, for a friend beside you.
+            if (alone && code.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                child: QrPicture(key: const Key('party qr'), text: JoinLink.url(code), size: 120),
+              ),
+              const SizedBox(height: 4),
+              Text('Scan to join', style: Toon.text(13, color: Toon.inkLight)),
+            ],
           ],
         ),
       ),
       const SizedBox(height: 12),
       Text(
         alone
-            ? 'Send your friend the code. When they type it in on their phone, they pop up here.'
+            ? 'Send your friend the link (or the code). When they open it, or type the code in, '
+                  'they pop up here.'
             : switch (party.mode) {
                 'vote' =>
                   'Everyone is here. Each of you votes for a game on the home screen; '

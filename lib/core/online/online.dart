@@ -16,16 +16,18 @@ abstract final class Online {
   static bool get ready => _ready;
 
   static FirebaseOptions? get _options => switch (defaultTargetPlatform) {
+    // The browser (on any device): its own web app, if made yet.
+    _ when kIsWeb => FirebaseConfig.web,
     TargetPlatform.android => FirebaseConfig.android,
     TargetPlatform.iOS => FirebaseConfig.ios,
     _ => null,
   };
 
-  static bool get configured => !kIsWeb && _options != null;
+  static bool get configured => _options != null;
 
   static Future<void> start() async {
     final options = _options;
-    if (options == null || kIsWeb) return;
+    if (options == null) return;
     if (await _testRobot()) {
       debugPrint('Online off: a test robot (pre-launch report)');
       return;
@@ -43,7 +45,7 @@ abstract final class Online {
   /// robot tapping at random (Firebase Test Lab). Kept offline, it can't
   /// sit at the shared tables as "Player" and leave people waiting on it.
   static Future<bool> _testRobot() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
     try {
       return await const MethodChannel('duel/device').invokeMethod<bool>('testLab') ?? false;
     } on Object {

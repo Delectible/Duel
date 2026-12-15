@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Duel in the browser (docs/WEB.md). `flutter build web` fills in the
+       base href ("/": the site's root, also for /j/CODE join links). -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Card games with a friend, or against a bot. No install, no sign-up.">
+  <meta name="theme-color" content="#FFC745">
+
+  <!-- Added to an iPhone's home screen -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Duel">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Shared links (WhatsApp, Messages...) -->
+  <meta property="og:title" content="Duel">
+  <meta property="og:description" content="Card games with a friend, or against a bot. Tap to play.">
+  <meta property="og:image" content="https://duel.darkroomcamera.app/icons/Icon-512.png">
+
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Duel</title>
+
+  <style>
+    /* Duel's yellow while main.dart.js (about 4 MB) loads, as the phones'
+       launch screens; the app's own curtain takes over from here. */
+    @font-face {
+      font-family: Fredoka;
+      font-weight: 600;
+      src: url("assets/assets/fonts/Fredoka-SemiBold.ttf");
+    }
+    html, body { margin: 0; height: 100%; background: #FFC745; }
+    #loading {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px;
+      font: 600 20px Fredoka, system-ui, sans-serif; color: #2B2D42;
+    }
+    #loading img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 4px 0 #2B2D42; }
+    #loading .dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+    @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  </style>
+</head>
+<body>
+  <div id="loading" aria-live="polite">
+    <img src="icons/Icon-192.png" alt="">
+    <div>Loading Duel<span class="dots"></span></div>
+  </div>
+  <noscript>Duel needs JavaScript turned on.</noscript>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

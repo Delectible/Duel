@@ -65,8 +65,8 @@ class Social extends ChangeNotifier {
   IdentityStore get _ids => identity.store;
 
   static String get _platform => switch (defaultTargetPlatform) {
-    TargetPlatform.iOS => 'ios',
     _ when kIsWeb => 'web',
+    TargetPlatform.iOS => 'ios',
     _ => 'android',
   };
 

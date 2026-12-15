@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/account/account.dart';
@@ -11,6 +13,7 @@ import 'core/online/firebase_backend.dart';
 import 'core/online/doing.dart';
 import 'core/online/firebase_config.dart';
 import 'core/online/identity.dart';
+import 'core/online/join_link.dart';
 import 'core/online/online.dart';
 import 'core/online/party.dart';
 import 'core/online/push.dart';
@@ -23,11 +26,14 @@ import 'core/theme/toon.dart';
 import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/welcome.dart';
+import 'features/party/join_link_watcher.dart';
 import 'core/theme/system_bars.dart';
 import 'core/sound/sound.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Opened by a join link (/j/CODE): that party, once you've a name.
+  JoinLink.fromLaunch();
   final account = Account(store: await _store());
   final setup = PlaySetup();
   // The app shows straight away; online joins in when Firebase has started
@@ -65,7 +71,8 @@ Future<void> _goOnline(Account account, PlaySetup setup) async {
   );
   final party = PartyService(backend, account: account);
   // Hello, friends, notifications (before the party shows, so home finds it).
-  Social(party: party, identity: backend, push: FcmPush()).start();
+  // (None in the browser: web push needs a service worker; phones only.)
+  Social(party: party, identity: backend, push: kIsWeb ? const NoPush() : FcmPush()).start();
   setup.party = party;
 }
 
@@ -175,6 +182,33 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
   @override
   void didChangePlatformBrightness() => _applyTheme();
 
+  final _navigator = GlobalKey<NavigatorState>();
+
+  /// Escape goes back, like the back button (a keyboard: the browser, a
+  /// tablet's). Asked of the screens first: a menu closes itself; screens
+  /// that ask before leaving still ask.
+  KeyEventResult _escape(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    final nav = _navigator.currentState;
+    if (nav == null || !nav.canPop()) return KeyEventResult.ignored;
+    unawaited(nav.maybePop());
+    return KeyEventResult.handled;
+  }
+
+  /// A join link opened the app while it was running (Android App Links):
+  /// [JoinLinkWatcher] takes it from there. Anything else: not ours.
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation info) async => JoinLink.arrived(info.uri.toString());
+
+  /// Home, whatever the app was opened with (a join link's `/j/CODE` is
+  /// [JoinLink]'s, not a screen).
+  late final Widget _home = SocialWatcher(
+    child: FirstRun(
+      on: widget.welcome,
+      child: JoinLinkWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return AccountScope(
@@ -189,25 +223,36 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
             listenable: Perf.instance,
             builder: (context, _) => MaterialApp(
               title: AppInfo.name,
+              navigatorKey: _navigator,
               debugShowCheckedModeBanner: false,
               theme: Toon.theme(),
               showPerformanceOverlay: Perf.instance.graphs,
               checkerboardOffscreenLayers: Perf.instance.layers,
               builder: (context, child) {
                 final app = PerfOverlay(
-                  child: SystemBars(child: RotationFade(child: child!)),
+                  child: SystemBars(
+                    child: RotationFade(
+                      child: Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        onKeyEvent: _escape,
+                        child: child!,
+                      ),
+                    ),
+                  ),
                 );
                 return widget.curtain ? LaunchCurtain(child: app) : app;
               },
               // What you're doing (for friends): follows the screens.
               navigatorObservers: [Doing.observer],
-              // Tapped notifications and invites open from here.
-              home: SocialWatcher(
-                child: FirstRun(
-                  on: widget.welcome,
-                  child: HomeScreen(dailyStreak: widget.curtain),
+              // Tapped notifications, invites and join links open from here.
+              routes: {Navigator.defaultRouteName: (_) => _home},
+              onGenerateInitialRoutes: (_) => [
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: Navigator.defaultRouteName),
+                  builder: (_) => _home,
                 ),
-              ),
+              ],
             ),
           ),
         ),

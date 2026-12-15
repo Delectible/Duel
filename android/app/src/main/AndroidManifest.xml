@@ -32,6 +32,22 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Join links (https://duel.darkroomcamera.app/j/CODE) open the
+                 app once Android has checked the site's
+                 .well-known/assetlinks.json (web/; Play's app signing
+                 SHA-256). Flutter hands the path to the app as a route
+                 (lib/core/online/join_link.dart). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="duel.darkroomcamera.app" />
+                <data android:pathPrefix="/j/" />
+            </intent-filter>
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="true" />
         </activity>
         <!-- Notifications from Duel's server (FCM): the channel MainActivity
              makes, the small icon, Duel's yellow. -->

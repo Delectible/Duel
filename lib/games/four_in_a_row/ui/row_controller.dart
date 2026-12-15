@@ -155,7 +155,9 @@ class RowController extends ChangeNotifier implements RowTable {
           seed: _rng.nextInt(1 << 30),
         );
         try {
-          col = await Isolate.run(() => _decide(job));
+          // The browser has no isolates: there it thinks in short slices
+          // between frames (the same move).
+          col = kIsWeb ? await _decideSliced(job) : await Isolate.run(() => _decide(job));
         } on Object {
           col = _bot.decide(game); // thinking here beats never moving
         }
@@ -194,11 +196,21 @@ class RowController extends ChangeNotifier implements RowTable {
   }
 }
 
+typedef _Job = ({List<int> moves, int first, int level, int seed});
+
 /// The bot's move for a position given as plain data (runs in an isolate).
-int _decide(({List<int> moves, int first, int level, int seed}) job) {
+int _decide(_Job job) => _botFor(job).decide(_gameOf(job));
+
+/// [_decide] on this thread, a few milliseconds at a time (the web).
+Future<int> _decideSliced(_Job job) =>
+    _botFor(job).decideSliced(_gameOf(job), pause: () => Future<void>.delayed(Duration.zero));
+
+FourInARow _gameOf(_Job job) {
   final g = FourInARow(first: job.first);
   for (final m in job.moves) {
     g.drop(m);
   }
-  return RowBot(difficulty: Difficulty.values[job.level], rng: Random(job.seed)).decide(g);
+  return g;
 }
+
+RowBot _botFor(_Job job) => RowBot(difficulty: Difficulty.values[job.level], rng: Random(job.seed));

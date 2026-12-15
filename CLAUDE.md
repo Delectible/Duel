@@ -357,6 +357,30 @@ weights cut from the variable font.
   secret `GCP_DEPLOY_KEY` and variable `FIREBASE_PROJECT` exist (made by
   `tool/online/setup_gcp.sh`). Server-only changes don't build the app.
 
+## Browser version (`docs/WEB.md`)
+
+- https://duel.darkroomcamera.app (Cloudflare Pages, project `duel`): the
+  same app built for the web. `web/` holds only our files (index with the
+  yellow loading screen, `flutter_bootstrap.js` without a service worker,
+  manifest, icons from `make_icons.py`, `_headers`, `_redirects`,
+  `.well-known/assetlinks.json`); CI's `web` job (build-apk.yml, main only,
+  after `check`, the release doesn't wait) builds and deploys it with
+  wrangler when `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` exist.
+- `kIsWeb` guards the phone-only bits: method channels, push (`NoPush`),
+  the debug menu (and so the moderator desk); `FirebaseConfig.web` null =
+  offline in the browser. No isolates there: Four in a Row's bot uses
+  `RowBot.decideSliced` (the same move, yielding every few ms). **JS ints:**
+  shifts and `&` are 32-bit on the web (`1 << 40` is 0): write big
+  constants as literals and hash seeds with `fnv1a32`
+  (`duel_engine/hash.dart`). Sound: Web Audio (`web_sfx_web.dart`),
+  unlocked by the first tap or key; music off for new players there.
+  Home shows `GetTheApp` in the browser; Escape goes back (main.dart).
+- Join links `/j/CODE`: `JoinLink` (`core/online/join_link.dart`; Share +
+  QR on the party screen), `JoinLinkWatcher` under the welcome screen joins
+  via `openInvite`; Android App Links in `AndroidManifest.xml` (Flutter
+  deep linking hands the path over as a route); `assetlinks.json` needs
+  Play's app signing SHA-256. Referee CORS: `server/lib/src/cors.dart`.
+
 ## App layout
 
 - **Game rules and bots** live in `packages/duel_engine/` (pure Dart path

@@ -24,6 +24,25 @@ abstract final class FirebaseConfig {
     iosBundleId: 'com.dingo.duel',
   );
 
+  /// The browser version (duel.darkroomcamera.app). **Luca: fill in** from
+  /// Firebase console > Project settings > Add app > Web (the config is
+  /// public, not a secret), e.g.
+  ///
+  /// ```dart
+  /// static const FirebaseOptions? web = FirebaseOptions(
+  ///   apiKey: '...',
+  ///   appId: '1:790990305285:web:...',
+  ///   messagingSenderId: '790990305285',
+  ///   projectId: 'dingo-duel',
+  ///   authDomain: 'dingo-duel.firebaseapp.com',
+  ///   storageBucket: 'dingo-duel.firebasestorage.app',
+  /// );
+  /// ```
+  ///
+  /// Null until then: the browser plays bot games only (Friend mode says
+  /// online isn't available). See docs/WEB.md, "Luca's steps".
+  static const FirebaseOptions? web = null;
+
   /// The referee's address on Cloud Run (the deploy prints it), e.g.
   /// `https://duel-referee-xxxxx-ts.a.run.app`.
   static const String referee = 'https://duel-referee-790990305285.us-east4.run.app';

@@ -147,13 +147,79 @@ class RowBot {
 
   static const _order = [3, 2, 4, 1, 5, 0, 6]; // centre first prunes more
 
+  /// Bigger than any score. A literal: on the web `1 << 40` is 0 (shifts
+  /// are 32-bit there), which broke the search in the browser.
+  static const _inf = 1099511627776; // 2^40
+
   int decide(FourInARow game) {
+    final plan = _plan(game);
+    if (plan.pick != null) return plan.pick!;
+    final board = plan.board;
+    var best = -1e18, choice = plan.cols.first;
+    for (final c in plan.cols) {
+      final r = _height(board, c);
+      board[c][r] = me;
+      final v = _wins(board, c, r, me)
+          ? (1 << 30)
+          : plan.depth == 1
+          ? _score(board, me)
+          : -_search(board, plan.depth - 1, -_inf, _inf, 1 - me);
+      board[c][r] = -1;
+      final s = _judged(v);
+      if (s > best) {
+        best = s;
+        choice = c;
+      }
+    }
+    return choice;
+  }
+
+  /// The same move as [decide] (same choices, same random draws), but the
+  /// look-ahead stops every [slice] for [pause] (the browser has no
+  /// isolates: a long search there would freeze the page).
+  Future<int> decideSliced(
+    FourInARow game, {
+    required Future<void> Function() pause,
+    Duration slice = const Duration(milliseconds: 8),
+  }) async {
+    final plan = _plan(game);
+    if (plan.pick != null) return plan.pick!;
+    final board = plan.board;
+    final clock = Stopwatch()..start();
+    var best = -1e18, choice = plan.cols.first;
+    for (final c in plan.cols) {
+      final r = _height(board, c);
+      board[c][r] = me;
+      final v = _wins(board, c, r, me)
+          ? (1 << 30)
+          : plan.depth == 1
+          ? _score(board, me)
+          : -await _searchSliced(board, plan.depth - 1, -_inf, _inf, 1 - me, clock, slice, pause);
+      board[c][r] = -1;
+      final s = _judged(v);
+      if (s > best) {
+        best = s;
+        choice = c;
+      }
+    }
+    return choice;
+  }
+
+  /// Judged loosely: a little randomness on top (never enough to hide a
+  /// forced win or loss, which score in the millions).
+  double _judged(int v) => v + (rng.nextDouble() * 2 - 1) * skill.noise;
+
+  /// What [decide] does before looking ahead: a win or block it sees
+  /// ([pick]), else the columns to try, how deep, and a copy of the board.
+  ({int? pick, List<int> cols, int depth, List<List<int>> board}) _plan(FourInARow game) {
     final open = game.openColumns;
     final win = game.winningMoves(me);
-    if (win.isNotEmpty && rng.nextDouble() < skill.seeWin) return win[rng.nextInt(win.length)];
+    if (win.isNotEmpty && rng.nextDouble() < skill.seeWin) {
+      return (pick: win[rng.nextInt(win.length)], cols: const [], depth: 0, board: const []);
+    }
     final threats = game.winningMoves(1 - me);
     final seesThreat = threats.isNotEmpty && rng.nextDouble() < skill.seeBlock;
-    if (seesThreat) return threats.first;
+    if (seesThreat) return (pick: threats.first, cols: const [], depth: 0, board: const []);
     // What it didn't see, it doesn't play (unless nothing else is left).
     var cols = [
       for (final c in _order)
@@ -174,32 +240,14 @@ class RowBot {
     final board = [
       for (final col in game.board) [...col],
     ];
-    var best = -1e18, choice = cols.first;
-    for (final c in cols) {
-      final r = _height(board, c);
-      board[c][r] = me;
-      final v = _wins(board, c, r, me)
-          ? (1 << 30)
-          : depth == 1
-          ? _score(board, me)
-          : -_search(board, depth - 1, -(1 << 40), 1 << 40, 1 - me);
-      board[c][r] = -1;
-      // Judged loosely: a little randomness on top (never enough to hide a
-      // forced win or loss, which score in the millions).
-      final s = v + (rng.nextDouble() * 2 - 1) * skill.noise;
-      if (s > best) {
-        best = s;
-        choice = c;
-      }
-    }
-    return choice;
+    return (pick: null, cols: cols, depth: depth, board: board);
   }
 
   /// Negamax with alpha-beta: the score for [p] to move.
   int _search(List<List<int>> b, int depth, int alpha, int beta, int p) {
     var any = false;
     if (depth == 0) return _score(b, p);
-    var best = -(1 << 40);
+    var best = -_inf;
     for (final c in _order) {
       final r = _height(b, c);
       if (r >= FourInARow.rows) continue;
@@ -212,6 +260,68 @@ class RowBot {
       if (alpha >= beta) break;
     }
     return any ? best : 0; // full board: draw
+  }
+
+  /// [_search] without recursion (its own stack), so it can stop for
+  /// [pause] whenever [clock] passes [slice]: the same nodes in the same
+  /// order, so the same score.
+  static Future<int> _searchSliced(
+    List<List<int>> b,
+    int depth,
+    int alpha,
+    int beta,
+    int p,
+    Stopwatch clock,
+    Duration slice,
+    Future<void> Function() pause,
+  ) async {
+    if (depth == 0) return _score(b, p);
+    final stack = [_Node(depth, alpha, beta, p)];
+    int? back; // the score the last child came back with
+    var steps = 0;
+    while (true) {
+      if (++steps % 64 == 0 && clock.elapsed >= slice) {
+        await pause();
+        clock.reset();
+      }
+      final n = stack.last;
+      if (back != null) {
+        final v = -back;
+        back = null;
+        b[n.c][n.r] = -1;
+        if (v > n.best) n.best = v;
+        if (n.best > n.alpha) n.alpha = n.best;
+        if (n.alpha >= n.beta) {
+          n.i = _order.length; // cut off: done
+        }
+      }
+      // The next open column, if any.
+      var moved = false;
+      while (n.i < _order.length) {
+        final c = _order[n.i++];
+        final r = _height(b, c);
+        if (r >= FourInARow.rows) continue;
+        n.any = true;
+        b[c][r] = n.p;
+        n.c = c;
+        n.r = r;
+        if (_wins(b, c, r, n.p)) {
+          back = -((1 << 30) + n.depth); // as if a child said so
+        } else if (n.depth - 1 == 0) {
+          back = _score(b, 1 - n.p);
+        } else {
+          stack.add(_Node(n.depth - 1, -n.beta, -n.alpha, 1 - n.p));
+        }
+        moved = true;
+        break;
+      }
+      if (moved) continue;
+      // Every column tried (or cut off): this node's score goes up.
+      stack.removeLast();
+      final v = n.any ? n.best : 0;
+      if (stack.isEmpty) return v;
+      back = v;
+    }
   }
 
   static int _height(List<List<int>> b, int c) {
@@ -265,4 +375,22 @@ class RowBot {
     }
     return s;
   }
+}
+
+/// One position in [RowBot._searchSliced]'s stack.
+class _Node {
+  _Node(this.depth, this.alpha, this.beta, this.p);
+
+  final int depth;
+  int alpha;
+  final int beta;
+  final int p;
+  int best = -RowBot._inf;
+  bool any = false;
+
+  /// The next entry of [RowBot._order] to try.
+  int i = 0;
+
+  /// The cell of the move being looked at.
+  int c = -1, r = -1;
 }

@@ -3,7 +3,7 @@ description: >-
   Card games, head to head: play against another player online or against
   a bot.
 publish_to: none
-version: 1.7.0+57
+version: 1.8.0+58
 
 environment:
   sdk: ^3.12.0
@@ -35,6 +35,8 @@ dependencies:
   # The move-to-a-new-phone code as a QR (pure Dart, painted by us).
   qr: ^4.0.1
   just_audio: ^0.10.6
+  # Sound effects in the browser (Web Audio; lib/core/sound/web_sfx_web.dart).
+  web: ^1.1.1
   audio_session: ^0.2.4
 
 dev_dependencies:

@@ -1,0 +1,5 @@
+# Cloudflare Pages: join links open the app (it reads the code from the
+# address). Any other unknown path also gets the app: Pages does that by
+# itself when there's no 404.html (a catch-all "/* /index.html 200" rule
+# would be refused as a loop).
+/j/*  /index.html  200

@@ -25,7 +25,7 @@ friends. We keep:
 - the **name and face** you chose in your profile, shown to the people in
   your party, and to anyone looking at a cash table while you sit at it
   (cash tables are shared by everyone with the app);
-- your **app version, platform** (Android / iOS), whether the app is
+- your **app version, platform** (Android / iOS / web), whether the app is
   **open**, **when it was last open** and **what you're doing in it**
   (home, a party, which game), so friends can see you're around and
   notifications only go out when you're away;
@@ -40,6 +40,11 @@ friends. We keep:
   server). The key also sits in the app's settings, which Android's own
   backup (to your Google account) may keep, so a reinstall gets you back
   as the same player;
+
+**The browser version** (duel.darkroomcamera.app) works the same way:
+it signs in anonymously and keeps the same anonymous player in the
+browser's own storage (clearing the site's data, or a private window,
+makes a new player). It gets no notifications.
 
 Duel has no accounts and never asks for an email address or a sign-in:
 linking another device uses a short code from Settings instead.

@@ -260,9 +260,10 @@ jobs:
     if: always() && needs.check.result == 'success' && needs.android.result == 'success' && needs.launch.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      # The apps only (not the launch check's screenshot, not the web site).
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
-      - run: rm -f dist/launch.png dist/logcat.txt   # the launch check's, not for release
+        with: { path: dist, merge-multiple: true, pattern: '{android,ios}' }
+      - run: rm -f dist/launch.png dist/logcat.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -271,6 +272,49 @@ jobs:
           prerelease: ${{ github.ref_name != 'main' }}
           target_commitish: ${{ github.sha }}
           files: dist/*
+
+  # Duel in the browser (docs/WEB.md): https://duel.darkroomcamera.app on
+  # Cloudflare Pages (project `duel`). Only main; the release doesn't wait
+  # for it. web/ holds our own files (index.html, icons, _headers,
+  # _redirects, .well-known); flutter create fills in nothing else today
+  # but runs as for the phones. No service worker (web/flutter_bootstrap.js):
+  # the site is always the newest build. Needs the repo secrets
+  # CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID;
+  # without them it builds, keeps the site as an artifact and says so.
+  web:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.8, cache: true }
+      - run: |
+          flutter create --org $ORG --project-name $APP --platforms web .
+          git checkout -- pubspec.lock
+          flutter pub get --enforce-lockfile
+      - name: Build the site
+        run: |
+          flutter build web --release --build-number=${{ github.run_number }} --no-wasm-dry-run
+          rm -f build/web/.last_build_id
+          test -f build/web/.well-known/assetlinks.json
+          test -f build/web/_headers && test -f build/web/_redirects
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: build/web/, include-hidden-files: true }
+      - name: Look for the Cloudflare token
+        id: cf
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::No CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets: the site isn't deployed."; fi
+      - name: Deploy to Cloudflare Pages
+        if: steps.cf.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 pages deploy build/web --project-name duel --branch main --commit-dirty=true
 
   # Google Play internal testing. Needs the repo secret PLAY_SERVICE_ACCOUNT_JSON
   # (a service account invited in Play Console > Users and permissions);

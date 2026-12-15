@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../avatars/faces.dart';
@@ -132,8 +133,12 @@ class Account extends ChangeNotifier {
   bool _pokerOdds = true;
   bool _sound = true;
   double _volume = 0.8;
-  Track? _music = Track.lounge;
+  Track? _music = newMusic;
   double _musicVolume = 0.5;
+
+  /// A new player's music: Lounge, but none in the browser (29 MB of
+  /// music there only downloads if picked).
+  static Track? get newMusic => kIsWeb ? null : Track.lounge;
   final Map<String, GameStats> _stats = {};
   String? _partyId;
 
@@ -377,8 +382,8 @@ class Account extends ChangeNotifier {
     _theme = ThemeChoice.system;
     _pokerOdds = true;
     _sound = true;
-    _music = Track.lounge;
-    _track = Track.lounge;
+    _music = newMusic;
+    _track = newMusic ?? Track.lounge;
     _at.clear();
     _stats.clear();
     _partyId = null;
@@ -903,7 +908,8 @@ class Account extends ChangeNotifier {
       Difficulty.normal => 1.25,
       Difficulty.hard => 1.75,
     };
-    return (stake * opponents * rate).floor().clamp(1, 1 << 40);
+    // 2^40 as a literal: `1 << 40` is 0 on the web.
+    return (stake * opponents * rate).floor().clamp(1, 1099511627776);
   }
 
   /// Takes the stake as a game starts. Returns the stake actually taken
@@ -1032,7 +1038,7 @@ class Account extends ChangeNotifier {
       _pokerOdds = j['odds'] as bool? ?? true;
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
-      _music = j['music'] == 'off' ? null : Track.values.asNameMap()[j['music']] ?? Track.lounge;
+      _music = j['music'] == 'off' ? null : Track.values.asNameMap()[j['music']] ?? newMusic;
       _musicVolume = (j['musicVolume'] as num?)?.toDouble() ?? 0.5;
       _track = Track.values.asNameMap()[j['track']] ?? _music ?? Track.lounge;
       ((j['at'] as Map?) ?? const {}).forEach((k, v) {

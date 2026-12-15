@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -41,6 +42,7 @@ class Perf extends ChangeNotifier {
 /// running at, the ones it offers, and the one the app asked for. Null
 /// where the phone doesn't say (iOS, tests).
 Future<Map<String, Object?>?> displayInfo() async {
+  if (kIsWeb) return null;
   try {
     final info = await const MethodChannel('duel/display').invokeMapMethod<String, Object?>('info');
     return info;

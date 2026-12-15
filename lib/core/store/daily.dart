@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/hash.dart';
 
 /// What a daily challenge counts.
 enum ChallengeKind {
@@ -68,10 +69,7 @@ class Challenge {
   /// The three for [day] ("2026-11-22"): the same all day, a new mix
   /// tomorrow. [games] are (id, name) of games you can play with bots.
   static List<Challenge> forDay(String day, [List<(String, String)> games = dailyGames]) {
-    var h = 0x811c9dc5;
-    for (final u in day.codeUnits) {
-      h = ((h ^ u) * 0x01000193) & 0xffffffff;
-    }
+    final h = fnv1a32(day);
     final rng = Random(h);
     final picks = [...games]..shuffle(rng);
     final (id, name) = picks.first;

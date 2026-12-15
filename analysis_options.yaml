@@ -13,6 +13,7 @@ analyzer:
     - ios/**
     - linux/**
     - server/**   # its own package, checked by online.yml
+    - web/**
 
 linter:
   rules:
