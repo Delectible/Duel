@@ -470,6 +470,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
   /// The party game you were asked to join, and the call on screen.
   String? _called;
   OverlayEntry? _call;
+  var _callIn = false;
 
   /// You said Not now to this match: it isn't opened by itself.
   String? _declined;
@@ -489,7 +490,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
   @override
   void dispose() {
     _party?.removeListener(_check);
-    _call?.remove();
+    _hangUp();
     super.dispose();
   }
 
@@ -551,6 +552,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _call != entry) return;
       Overlay.of(context, rootOverlay: true).insert(entry);
+      _callIn = true;
     });
   }
 
@@ -558,7 +560,11 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     final call = _call;
     _call = null;
     _called = null;
-    if (call != null && call.mounted) call.remove();
+    if (call == null) return;
+    // Inserted a frame later: one hung up before then was never in.
+    if (_callIn) call.remove();
+    _callIn = false;
+    call.dispose();
   }
 
   /// Join: up from the table you're at (its own leave: chips back, a bot

@@ -35,10 +35,12 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 1600),
   );
+  // Pulses the fingers' rings: only while there are fingers down (nothing
+  // to pulse otherwise, and it would redraw the screen every frame).
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
-  )..repeat();
+  );
   late final AnimationController _reveal = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -93,6 +95,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
         (i) => i,
       ).firstWhere((i) => !used.contains(i), orElse: () => 0);
     });
+    if (!_pulse.isAnimating) unawaited(_pulse.repeat());
     Sound.play(Sfx.tap, gain: 0.5);
     HapticFeedback.selectionClick();
     _restart();
@@ -118,6 +121,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
         _order = null;
         _colors.clear();
         _reveal.reset();
+        _pulse.stop();
       }
     });
     _restart();
@@ -153,17 +157,20 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
       onPointerMove: _move,
       onPointerUp: _up,
       onPointerCancel: _up,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_count, _pulse, _reveal]),
-        builder: (context, _) => CustomPaint(
-          painter: _FingersPainter(
-            fingers: _fingers,
-            colors: _colors,
-            count: _count.value,
-            pulse: _pulse.value,
-            reveal: Curves.easeOutBack.transform(_reveal.value),
-            winner: _winner,
-            order: _order,
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_count, _pulse, _reveal]),
+          builder: (context, hint) => CustomPaint(
+            painter: _FingersPainter(
+              fingers: _fingers,
+              colors: _colors,
+              count: _count.value,
+              pulse: _pulse.value,
+              reveal: Curves.easeOutBack.transform(_reveal.value),
+              winner: _winner,
+              order: _order,
+            ),
+            child: hint,
           ),
           child: Center(
             child: IgnorePointer(

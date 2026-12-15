@@ -459,7 +459,6 @@ class PartyService extends ChangeNotifier {
             }
             party = p;
             trouble = false;
-            _partyWait = _firstWait;
             final m = p['matchId'] as String?;
             if (m != null && m != _matchId) _watchMatch(m);
             _notify();
@@ -480,10 +479,7 @@ class PartyService extends ChangeNotifier {
     unawaited(_matchSub?.cancel());
     _matchSub = backend.watch('matches/$id').listen(
       (m) {
-        if (m != null && m['id'] == _matchId) {
-          _matchWait = _firstWait;
-          _take(m);
-        }
+        if (m != null && m['id'] == _matchId) _take(m);
       },
       // Broke: fetch it now, and listen again in a moment.
       onError: (Object _) => _matchBroke(id),
@@ -705,22 +701,29 @@ class PartyService extends ChangeNotifier {
   }
 
   /// How long a broken listener waits before listening again: 3 s at
-  /// first, doubling each time it breaks again (at most a minute), back to
-  /// 3 s once it hears something. A listener that keeps breaking (offline
-  /// for hours, say) mustn't ask the referee every 3 s all that time.
+  /// first, doubling each time it breaks again soon after (at most a
+  /// minute); one that stayed up a couple of minutes starts at 3 s again.
+  /// A listener that keeps breaking (offline for hours, say, or refused
+  /// right after the phone's cached copy) mustn't ask the referee every
+  /// 3 s all that time.
   static const _firstWait = Duration(seconds: 3);
   static const _longestWait = Duration(minutes: 1);
   Duration _matchWait = _firstWait, _partyWait = _firstWait;
+  DateTime? _matchBrokeAt, _partyBrokeAt;
 
-  static Duration _longer(Duration d) => d * 2 > _longestWait ? _longestWait : d * 2;
+  /// The wait after a break, given the last wait and when it last broke.
+  Duration _backoff(Duration wait, DateTime? brokeAt) {
+    if (brokeAt == null || _clock().difference(brokeAt) > _longestWait * 2) return _firstWait;
+    return wait * 2 > _longestWait ? _longestWait : wait * 2;
+  }
 
   /// The match's listener broke: fetch it now, listen again shortly.
   void _matchBroke(String id) {
     _troubled();
     unawaited(refresh());
     _relistenMatch?.cancel();
-    final wait = _matchWait;
-    _matchWait = _longer(wait);
+    final wait = _matchWait = _backoff(_matchWait, _matchBrokeAt);
+    _matchBrokeAt = _clock();
     _relistenMatch = Timer(wait, () {
       if (!_disposed && _matchId == id) _watchMatch(id, again: true);
     });
@@ -749,8 +752,8 @@ class PartyService extends ChangeNotifier {
       _asking = false;
     }
     _relistenParty?.cancel();
-    final wait = _partyWait;
-    _partyWait = _longer(wait);
+    final wait = _partyWait = _backoff(_partyWait, _partyBrokeAt);
+    _partyBrokeAt = _clock();
     _relistenParty = Timer(wait, () {
       if (!_disposed && _partyWatched == id) _watchParty(id);
     });
@@ -798,9 +801,16 @@ class PartyService extends ChangeNotifier {
     if (((p['versions'] as Map?) ?? const {})[uid] != AppInfo.version) return true;
     if (((p['names'] as Map?) ?? const {})[uid] != _cleanName('${me['name']}')) return true;
     if (!_same(((p['avatars'] as Map?) ?? const {})[uid], me['avatar'])) return true;
-    if (((p['away'] as List?) ?? const []).contains(p['host'])) return true;
     final at = _helloAt;
-    return at == null || _clock().difference(at) > const Duration(minutes: 30);
+    final since = at == null ? null : _clock().difference(at);
+    // The host has gone: a hello hands the crown on. At most once a minute:
+    // if nobody here can take it, it stays due, and the account changes
+    // all the time (every game settles) — each mustn't call the referee.
+    if (((p['away'] as List?) ?? const []).contains(p['host']) &&
+        (since == null || since > const Duration(minutes: 1))) {
+      return true;
+    }
+    return since == null || since > const Duration(minutes: 30);
   }
 
   /// As the referee keeps names.
@@ -836,12 +846,12 @@ class PartyService extends ChangeNotifier {
     final watchedParty = _partyWatched, watchedMatch = _matchId;
     if (_relistenParty?.isActive ?? false) {
       _relistenParty!.cancel();
-      _partyWait = _firstWait;
+      _partyBrokeAt = null;
       if (watchedParty != null) _watchParty(watchedParty);
     }
     if (_relistenMatch?.isActive ?? false) {
       _relistenMatch!.cancel();
-      _matchWait = _firstWait;
+      _matchBrokeAt = null;
       if (watchedMatch != null) _watchMatch(watchedMatch, again: true);
     }
   }

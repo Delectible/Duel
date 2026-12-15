@@ -928,6 +928,22 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **64.3 A new player's first day**: the daily streak says "Welcome to
   Duel!" instead of "Welcome back!".
 
+- [~] **64.7 Leaner app: no leaks**: nothing keeps running or asking the
+  server after its screen is gone. The cash and Blackjack lobbies and the
+  friends list refresh only while you're looking at them (not from under
+  a table, not in the background); a party, match or profile listener that
+  keeps breaking waits longer each time (party and match up to a minute,
+  the profile up to 5 minutes) instead of asking the referee every few
+  seconds; a party whose host has gone is asked at most once a minute, not
+  on every account change. Fix: the pause card's countdown never ticked
+  (so no phone asked for the bot when it ran out). Games left mid-way let
+  go of everything (Farkle's bot picks, timers waiting for the app to come
+  back); a local cash table keeps the newest 1,000 decisions and 300 big
+  moments for its story; the turn picker only pulses while fingers are
+  down; the scorer's timer stops ticking when paused; in-app banners and
+  the party call are disposed; a burst of account changes (a volume
+  slider) is saved once, a moment later (at once in the background).
+
 ### 63. Browser version, linked devices (requested 2026-12-15)
 
 Decisions and phases: `docs/WEB.md`.

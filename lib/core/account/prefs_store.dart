@@ -1,17 +1,48 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../session/away.dart';
 import 'account.dart';
 
-/// Keeps the account in shared preferences on the phone.
+/// Keeps the account in shared preferences on the phone. A burst of
+/// changes (a volume slider dragged, a game's end paying out) is written
+/// once, a moment after the last; going to the background writes at once.
 class PrefsStore implements AccountStore {
-  PrefsStore(this._prefs);
+  PrefsStore(this._prefs, {this.settle = const Duration(milliseconds: 250)}) {
+    Away.notifier.addListener(_awayChanged);
+  }
 
   static const _key = 'duel.account';
   final SharedPreferences _prefs;
 
-  @override
-  String? load() => _prefs.getString(_key);
+  /// How long after the last change the account is written.
+  final Duration settle;
+
+  String? _pending;
+  Timer? _soon;
 
   @override
-  void save(String json) => _prefs.setString(_key, json);
+  String? load() => _pending ?? _prefs.getString(_key);
+
+  @override
+  void save(String json) {
+    _pending = json;
+    if (Away.now) return flush();
+    _soon?.cancel();
+    _soon = Timer(settle, flush);
+  }
+
+  /// Writes a change still waiting, now.
+  void flush() {
+    _soon?.cancel();
+    _soon = null;
+    final json = _pending;
+    _pending = null;
+    if (json != null) unawaited(_prefs.setString(_key, json));
+  }
+
+  void _awayChanged() {
+    if (Away.now) flush();
+  }
 }

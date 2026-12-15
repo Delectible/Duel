@@ -327,6 +327,11 @@ class _TimerState extends State<_Timer> {
         Sound.play(Sfx.tension);
         Sound.later(Sfx.yourTurn, 400);
       }
+      // Paused, reset or buzzed: nothing moves until Start again.
+      if (!_watch.isRunning) {
+        _tick?.cancel();
+        _tick = null;
+      }
       setState(() {});
     });
     setState(() {});

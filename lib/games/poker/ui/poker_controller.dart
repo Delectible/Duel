@@ -302,6 +302,14 @@ class PokerController extends ChangeNotifier {
   /// The game's big moments (for the table story).
   final List<StoryEvent> events = [];
 
+  /// The most of each kept: a Sit & Go never gets near them, but a local
+  /// cash table goes on as long as you sit there (the oldest go first).
+  static const keepDecisions = 1000, keepEvents = 300;
+
+  static void _trim(List<Object> l, int keep) {
+    if (l.length > keep) l.removeRange(0, l.length - keep);
+  }
+
   /// Achievements found this game, waiting to be shown (the screen takes
   /// them).
   final List<Achievement> found = [];
@@ -454,6 +462,7 @@ class PokerController extends ChangeNotifier {
         events.add(Comeback(_lowBlinds));
       }
     }
+    _trim(events, keepEvents);
     final place = game.players[0].place ?? (game.isOver ? 1 : null);
     if (place == 1 && (game.isOver || game.players.where((p) => p.place == null).length == 1)) {
       _found(Achievement.firstWin);
@@ -923,6 +932,7 @@ class PokerController extends ChangeNotifier {
           against: d.against,
         ),
       );
+      _trim(decisions, keepDecisions);
     }
     _afterMove();
   }
