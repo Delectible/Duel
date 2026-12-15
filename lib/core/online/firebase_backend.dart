@@ -59,7 +59,7 @@ class FirebaseBackend implements OnlineBackend, AuthSwitch {
   @override
   Future<Doc> call(String path, [Doc body = const {}]) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    if (token == null) throw const OnlineError("You're not signed in yet. Try again.");
+    if (token == null) throw const OnlineError("You're not signed in yet. Try again.", status: 401);
     final res = await _http
         .post(
           Uri.parse('$referee$path'),

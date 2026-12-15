@@ -53,7 +53,7 @@ class FakeAuth implements OnlineBackend, AuthSwitch {
 
   @override
   Future<Doc> call(String path, [Doc body = const {}]) async {
-    if (currentUid == null) throw const OnlineError("You're not signed in yet. Try again.");
+    if (currentUid == null) throw const OnlineError("You're not signed in yet. Try again.", status: 401);
     return _as.call(path, body);
   }
 }

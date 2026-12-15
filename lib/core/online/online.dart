@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -36,6 +39,12 @@ abstract final class Online {
       // Never hang on it: after a while the app just stays offline.
       await Firebase.initializeApp(options: options).timeout(const Duration(seconds: 15));
       _ready = true;
+      // In the browser, the sign-in is kept in local storage: an iPhone's
+      // Safari can lose its IndexedDB (Firebase's default) in the
+      // background, and with it who you are.
+      if (kIsWeb) {
+        unawaited(FirebaseAuth.instance.setPersistence(Persistence.LOCAL).catchError((Object _) {}));
+      }
     } on Object catch (e) {
       debugPrint('Online off: Firebase did not start ($e)');
     }

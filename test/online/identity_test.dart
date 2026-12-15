@@ -34,6 +34,23 @@ void main() {
     again.dispose();
   });
 
+  test('a sign-in lost in the background (a browser on an iPhone) comes back as the same player', () async {
+    final srv = socialServer();
+    final phone = Phone(srv, account: Account()..name = 'Luca');
+    phone.social.start();
+    final uid = await phone.party.signedIn();
+    await phone.social.hello(force: true);
+    await phone.social.friends.refresh();
+    final code = phone.social.friends.code;
+    expect(code, isNotNull);
+
+    phone.auth.currentUid = null; // Firebase forgot who this was
+    expect(await phone.social.friends.refresh(), isNull, reason: 'no "not signed in"');
+    expect(phone.auth.currentUid, uid);
+    expect(phone.social.friends.code, code);
+    phone.dispose();
+  });
+
   test('a wrong key leaves you a new player, with a new key', () async {
     final srv = socialServer();
     final first = Phone(srv);

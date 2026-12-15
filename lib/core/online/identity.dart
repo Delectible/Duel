@@ -178,6 +178,18 @@ class IdentityBackend implements OnlineBackend {
   @override
   Stream<Doc?> watch(String path) => inner.watch(path);
 
+  /// A call refused for want of a sign-in (the browser on an iPhone can
+  /// lose it in the background): signs in again, as the same player, and
+  /// tries once more.
   @override
-  Future<Doc> call(String path, [Doc body = const {}]) => inner.call(path, body);
+  Future<Doc> call(String path, [Doc body = const {}]) async {
+    try {
+      return await inner.call(path, body);
+    } on OnlineError catch (e) {
+      if (e.status != 401) rethrow;
+      _signing = null;
+      await signIn();
+      return inner.call(path, body);
+    }
+  }
 }
