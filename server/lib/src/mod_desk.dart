@@ -659,6 +659,22 @@ class ModDesk {
     final now = _now;
     final linger = Duration(hours: hours.clamp(1, 24 * 30)).inMilliseconds;
     var games = 0, parties = 0;
+    // Which parties linger is read first: ending their games below touches
+    // them (the party's now-playing line), which would make them look fresh.
+    final old = await browser.list(
+      DocQuery(
+        'parties',
+        where: [
+          (
+            'expireAt',
+            '<',
+            DateTime.fromMillisecondsSinceEpoch(now + Referee.partyLife.inMilliseconds - linger, isUtc: true),
+          ),
+        ],
+        orderBy: 'expireAt',
+        limit: maxClear,
+      ),
+    );
     (Object?, String)? after;
     for (var seen = 0; seen < maxClear * 5 && games < maxClear;) {
       final page = await browser.list(
@@ -676,20 +692,6 @@ class ModDesk {
       if (page.length < 50) break;
       after = (null, page.last.id);
     }
-    final old = await browser.list(
-      DocQuery(
-        'parties',
-        where: [
-          (
-            'expireAt',
-            '<',
-            DateTime.fromMillisecondsSinceEpoch(now + Referee.partyLife.inMilliseconds - linger, isUtc: true),
-          ),
-        ],
-        orderBy: 'expireAt',
-        limit: maxClear,
-      ),
-    );
     for (final f in old) {
       await referee.modEndParty(f.id);
       parties++;

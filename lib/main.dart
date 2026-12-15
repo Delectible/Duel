@@ -22,6 +22,7 @@ import 'core/theme/rotation_fade.dart';
 import 'core/theme/toon.dart';
 import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
+import 'features/home/welcome.dart';
 import 'core/theme/system_bars.dart';
 import 'core/sound/sound.dart';
 
@@ -77,9 +78,16 @@ Future<IdentityStore> _identityStore() async {
 }
 
 class DuelApp extends StatefulWidget {
-  DuelApp({super.key, PlaySetup? setup, Account? account, PartyService? party, this.curtain = false})
-    : setup = setup ?? PlaySetup(party: party),
-      account = account ?? Account();
+  DuelApp({
+    super.key,
+    PlaySetup? setup,
+    Account? account,
+    PartyService? party,
+    this.curtain = false,
+    bool? welcome,
+  }) : welcome = welcome ?? curtain,
+       setup = setup ?? PlaySetup(party: party),
+       account = account ?? Account();
 
   /// Online: your party (null until Firebase has started, or offline).
   PartyService? get party => setup.party;
@@ -92,6 +100,9 @@ class DuelApp extends StatefulWidget {
 
   /// The launch curtain over the first moments (the real app; not tests).
   final bool curtain;
+
+  /// The first open asks for a name (the real app; tests that ask for it).
+  final bool welcome;
 
   @override
   State<DuelApp> createState() => _DuelAppState();
@@ -191,7 +202,12 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
               // What you're doing (for friends): follows the screens.
               navigatorObservers: [Doing.observer],
               // Tapped notifications and invites open from here.
-              home: SocialWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
+              home: SocialWatcher(
+                child: FirstRun(
+                  on: widget.welcome,
+                  child: HomeScreen(dailyStreak: widget.curtain),
+                ),
+              ),
             ),
           ),
         ),

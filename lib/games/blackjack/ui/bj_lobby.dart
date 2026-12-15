@@ -19,6 +19,7 @@ import '../../../core/sound/sound.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/theme/sheet.dart';
 import '../../../core/theme/toon.dart';
+import '../../../features/party/party_call.dart';
 import '../at_home.dart';
 import '../bj_notes.dart';
 import 'bj_screen.dart';
@@ -59,8 +60,16 @@ class _BjLobbyState extends State<BjLobby> {
   late bool _online = _service != null;
   Map<String, Doc>? _docs;
   String? _mine;
+
+  /// You're seated at a cash table (one seat at a time).
+  Doc? _elsewhere;
   String? _problem;
   Timer? _refresh;
+
+  /// The first look is taking a while: the referee is waking up.
+  var _waking = false;
+  var _looked = false;
+  Timer? _wakeNote;
 
   int _now() => widget.now?.call() ?? DateTime.now().millisecondsSinceEpoch;
 
@@ -78,21 +87,37 @@ class _BjLobbyState extends State<BjLobby> {
   @override
   void dispose() {
     _refresh?.cancel();
+    _wakeNote?.cancel();
     super.dispose();
   }
 
   Future<void> _load() async {
     final service = _service;
     if (service == null) return;
+    // The first look waits longer: signing in, or the referee waking up
+    // ("Waking the tables…" after a moment).
+    final first = !_looked;
+    _looked = true;
+    if (first) {
+      _wakeNote = Timer(const Duration(seconds: 3), () {
+        if (mounted && _docs == null) setState(() => _waking = true);
+      });
+    }
     try {
-      final r = await service.lobby();
+      final r = await service.lobby(limit: Duration(seconds: first ? 25 : 8));
+      _wakeNote?.cancel();
       if (!mounted) return;
       setState(() {
         _docs = {for (final d in r.tables) d['table']! as String: d};
         _mine = r.mine;
+        _elsewhere = r.elsewhere;
         _problem = null;
+        _waking = false;
       });
     } on Object {
+      _wakeNote?.cancel();
+      _looked = false;
+      _waking = false;
       if (mounted) {
         setState(() => _problem = "Can't reach the online tables right now. Try Local, or wait a moment.");
       }
@@ -108,6 +133,20 @@ class _BjLobbyState extends State<BjLobby> {
   Future<void> _sitOnline(BjTable t) async {
     final service = _service!;
     Sound.play(Sfx.tap, gain: 0.6);
+    // One seat at a time: a party game, another table (Blackjack or cash)
+    // is left first, after asking.
+    if (_mine != t.id) {
+      final here = 'at ${_tableName(t.id)}';
+      if (!await takeSeat(context, here) || !mounted) return;
+      final other = _mine != null
+          ? <String, Object?>{'kind': 'bj', 'id': _mine, 'name': _tableName(_mine!)}
+          : _elsewhere;
+      if (!await leaveOtherTable(context, service.party, other, here) || !mounted) return;
+      setState(() {
+        _mine = null;
+        _elsewhere = null;
+      });
+    }
     try {
       final doc = _mine == t.id ? _docs![t.id]! : await service.sit(t.id);
       if (!mounted) return;
@@ -156,8 +195,16 @@ class _BjLobbyState extends State<BjLobby> {
     ..hideCurrentSnackBar()
     ..showSnackBar(const SnackBar(content: Text("Online isn't available right now: playing Local.")));
 
+  static String _tableName(String id) {
+    for (final t in bjTables) {
+      if (t.id == id) return 'the Blackjack ${t.name.toLowerCase()}';
+    }
+    return 'your Blackjack table';
+  }
+
   Future<void> _sit(BjTable t, List<BjSitter?> seated) async {
     Sound.play(Sfx.tap, gain: 0.6);
+    if (!await takeSeat(context, 'at ${_tableName(t.id)}') || !mounted) return;
     final recap = await Navigator.of(context).push(
       MaterialPageRoute<GameRecap?>(
         builder: (_) => DoingMark(
@@ -288,9 +335,21 @@ class _BjLobbyState extends State<BjLobby> {
                     ),
                   ),
                 if (_online && _docs == null && _problem == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 30),
-                    child: Center(child: CircularProgressIndicator(color: Casino.gold)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 30),
+                    child: Column(
+                      children: [
+                        const CircularProgressIndicator(color: Casino.gold),
+                        if (_waking) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Waking the tables…',
+                            key: const Key('waking tables'),
+                            style: Toon.text(15, color: Casino.gold),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 for (final (i, t) in bjTables.indexed)
                   if (!_online)

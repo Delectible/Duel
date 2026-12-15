@@ -28,6 +28,7 @@ part 'cash_tables.dart';
 part 'moderation.dart';
 part 'friends.dart';
 part 'players.dart';
+part 'party_presence.dart';
 part 'presence.dart';
 
 /// A request the referee turns down: [status] is the HTTP status to send.
@@ -134,7 +135,9 @@ class Referee {
     final c = await tx.get('codes/${code.trim().toUpperCase()}');
     if (c == null) throw const RefereeError(404, 'No party with that code');
     final id = c['party']! as String;
-    final party = (await tx.get('parties/$id'))!;
+    final party = await tx.get('parties/$id');
+    // The code outlived its party.
+    if (party == null) throw const RefereeError(404, 'That party has ended');
     final members = (party['members']! as List).cast<String>();
     if (!members.contains(p.uid)) {
       if (members.length >= maxPartySize) throw const RefereeError(409, 'That party is full');
@@ -146,6 +149,8 @@ class Referee {
       party['versions'] = {...((party['versions'] as Map?) ?? const {}), p.uid: p.version};
     }
     party['members'] = members;
+    _seen(party, p.uid);
+    await _tidyParty(tx, party, by: p.uid);
     _put(tx, 'parties/$id', party);
     return party;
   });
@@ -195,6 +200,8 @@ class Referee {
   Future<Doc> setBots(Player p, String partyId, List<Object?> bots) => store.transaction((tx) async {
     final party = await tx.get('parties/$partyId');
     if (party == null) throw const RefereeError(404, 'No such party');
+    // A host whose phone has gone hands the crown on.
+    if (party['host'] != p.uid) await _tidyParty(tx, party, by: p.uid);
     if (party['host'] != p.uid) throw const RefereeError(403, 'Only the host can add bots');
     final members = (party['members']! as List).length;
     if (members + bots.length > maxPartySize) {
@@ -238,6 +245,8 @@ class Referee {
               throw const RefereeError(403, "You're not in this party");
             }
           default:
+            // A host whose phone has gone hands the crown on.
+            if (party['host'] != p.uid) await _tidyParty(tx, party, by: p.uid);
             if (party['host'] != p.uid) throw const RefereeError(403, 'Only the host can start a game');
         }
         return _start(tx, party, gameId, stake: stake, options: options);
@@ -295,12 +304,14 @@ class Referee {
         throw const RefereeError(409, 'A game is still going. Finish it, or end it from the party screen.');
       }
       _end(current);
-      await _save(tx, current);
+      await _save(tx, current, party: party);
     }
     final game = onlineGames[gameId];
     if (game == null) throw RefereeError(400, "$gameId can't be played online yet");
-    final members = (party['members']! as List).cast<String>();
     final bots = ((party['bots'] as List?) ?? const []).cast<Map<Object?, Object?>>();
+    // Members whose phones have clearly gone sit this one out.
+    await _tidyParty(tx, party);
+    final members = _seatedMembers(party, game, bots.length);
     final count = members.length + bots.length;
     if (count < game.minPlayers || count > game.maxPlayers) {
       throw RefereeError(409, '${game.id} is for ${game.minPlayers}–${game.maxPlayers} players');
@@ -308,6 +319,7 @@ class Referee {
     if (game.counts case final ok? when !ok.contains(count)) {
       throw RefereeError(409, '${game.id} is for ${(ok.toList()..sort()).join(' or ')} players');
     }
+    _versionCheck(party, members);
     final names = <Object?, Object?>{...party['names']! as Map, for (final b in bots) b['id']: b['name']};
     final seats = [...members, for (final b in bots) b['id']! as String]..shuffle(_rng);
     final botSeats = {for (final b in bots) b['id']: b.cast<String, Object?>()};
@@ -323,6 +335,7 @@ class Referee {
       options: options,
     );
     party['matchId'] = match['id'];
+    _nowPlaying(party, match);
     _put(tx, 'parties/$partyId', party);
     _startPushes(tx, match);
     return match;
@@ -382,6 +395,7 @@ class Referee {
       'deadline': null,
       'turnAt': null,
       'timeouts': List.filled(seats.length, 0),
+      'active': List.filled(seats.length, _now),
       'result': null,
       'paid': stake <= 0,
       'rematch': <String>[],
@@ -403,6 +417,9 @@ class Referee {
       throw const RefereeError(409, 'Out of date: the game moved on');
     }
     final seat = _seat(match, p);
+    _active(match, seat);
+    // Back from a locked phone: the bot gets up.
+    if (_awayStandIn(match, seat)) match['standIns'] = Referee._standIns(match)..remove('$seat');
     final before = await _state(tx, id);
     final Doc state;
     try {
@@ -420,13 +437,14 @@ class Referee {
   /// they're out (two players: the other wins).
   Future<Doc> claimTimeout(Player p, String id) => store.transaction((tx) async {
     final match = await _match(tx, id);
-    _seat(match, p);
+    final claimer = _seat(match, p);
     if (match['status'] != 'live') throw const RefereeError(409, 'The game is over');
     final deadline = match['deadline'] as int?;
     if (match['paused'] != null || deadline == null) {
       throw const RefereeError(409, 'Paused: waiting for the host');
     }
     if (_now < deadline) throw const RefereeError(409, 'There is still time');
+    _active(match, claimer);
     final game = onlineGames[match['game']]!;
     final seat = match['turn']! as int;
     final before = await _state(tx, id);
@@ -451,7 +469,12 @@ class Referee {
     final timeouts = (match['timeouts']! as List).cast<int>();
     timeouts[seat]++;
     match['timeouts'] = timeouts;
-    if (timeouts[seat] >= maxTimeouts) {
+    if (timeouts[seat] >= maxTimeouts && await _recentlyHere(tx, match, seat)) {
+      // Here moments ago (a locked phone, say): a bot plays for them until
+      // they're back, rather than losing them the game.
+      _graceStandIn(match, seat);
+      await _commit(tx, match, game, before, before);
+    } else if (timeouts[seat] >= maxTimeouts) {
       final party = await tx.get('parties/${match['party']}');
       await _leave(tx, match, game, before, seat, reason: 'timeout', party: party);
     } else {
@@ -491,6 +514,8 @@ class Referee {
     Doc? party,
     String? leaving,
   }) async {
+    // A bot was only keeping their seat warm: it goes with them.
+    if (_awayStandIn(match, seat)) match['standIns'] = _standIns(match)..remove('$seat');
     final left = ({..._left(match), seat}.toList()..sort());
     match['left'] = left;
     final seats = (match['seats']! as List).cast<String>();
@@ -503,12 +528,12 @@ class Referee {
     final after = game.leave(before, seat);
     if (people.length == 1 && !anyBots && seats.length == 2) {
       _finish(match, Result(winner: people.single), reason: reason);
-      await _save(tx, match);
+      await _save(tx, match, party: party);
       return;
     }
     if (people.length <= 1 || after == null) {
       _end(match);
-      await _save(tx, match);
+      await _save(tx, match, party: party);
       return;
     }
     // Pause for the host. If the host is the one who left, the next person
@@ -581,10 +606,26 @@ class Referee {
     final seat = _seat(match, p);
     if (match['status'] != 'live') throw const RefereeError(409, 'That game is over');
     final left = _left(match);
-    if (!left.contains(seat)) return match; // still in
+    if (!left.contains(seat)) {
+      // Still in. Back from a locked phone: the bot playing for you gets up.
+      if (!_awayStandIn(match, seat)) return match;
+      match['standIns'] = _standIns(match)..remove('$seat');
+      (match['timeouts']! as List)[seat] = 0;
+      _active(match, seat);
+      final game = onlineGames[match['game']]!;
+      final state = await _state(tx, id);
+      if (match['paused'] != null) {
+        match['version'] = (match['version']! as int) + 1;
+        await _save(tx, match);
+      } else {
+        await _commit(tx, match, game, state, state, keepClock: match['turn'] != seat);
+      }
+      return match;
+    }
     match['left'] = left..remove(seat);
     match['standIns'] = _standIns(match)..remove('$seat');
     (match['timeouts']! as List)[seat] = 0;
+    _active(match, seat);
     final game = onlineGames[match['game']]!;
     final state = game.rejoin(await _state(tx, id), seat);
     final paused = (match['paused'] as Map?)?.cast<String, Object?>();
@@ -663,6 +704,7 @@ class Referee {
       final party = await tx.get('parties/${match['party']}');
       if (party != null) {
         party['matchId'] = next['id'];
+        _nowPlaying(party, next);
         _put(tx, 'parties/${match['party']}', party);
       }
     }
@@ -715,7 +757,16 @@ class Referee {
   /// - a draw, or ended early: the people still in get their stake back;
   ///   whoever left lost theirs.
   /// The payouts go in the result (`payouts`: seat -> pips).
-  Future<void> _save(Tx tx, Doc match) async {
+  Future<void> _save(Tx tx, Doc match, {Doc? party}) async {
+    // Over: the party no longer shows it as playing (once).
+    if (match['status'] == 'over' && match['noted'] != true) {
+      match['noted'] = true;
+      final p = party ?? await tx.get('parties/${match['party']}');
+      if (p != null && (p['playing'] as Map?)?['match'] == match['id']) {
+        p['playing'] = null;
+        _put(tx, 'parties/${p['id']}', p);
+      }
+    }
     final stake = match['stake'] as int? ?? 0;
     final result = (match['result'] as Map?)?.cast<String, Object?>();
     if (match['status'] == 'over' && match['paid'] == false && stake > 0 && result != null) {

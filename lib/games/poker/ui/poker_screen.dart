@@ -13,6 +13,8 @@ import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/online/party.dart';
+import '../../../features/party/party_call.dart';
+import '../../../core/online/reconnecting.dart';
 import '../../../features/party/lobby.dart';
 import 'poker_guide.dart';
 import 'poker_controller.dart';
@@ -445,7 +447,7 @@ class _PokerScreenState extends State<PokerScreen> {
         if (!await confirmLeave(context, _ticket, online: leaveNote(party))) return;
         await party.forfeit(stake: _ticket.stake);
       }
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      if (mounted) await toParty(context);
       return;
     }
     if (_c.phase == TablePhase.finished || await confirmLeave(context, _ticket)) {
@@ -474,6 +476,7 @@ class _PokerScreenState extends State<PokerScreen> {
                   table: TableView(c: _c),
                   controls: ActionBar(c: _c),
                 ),
+                if (widget.party case final party?) ReconnectingBar(on: party.trouble),
                 // Someone left: the host decides (bot or end).
                 if (widget.party?.paused != null && _endedEarly == null)
                   Positioned.fill(child: PausedCard(party: widget.party!)),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -30,6 +31,14 @@ class _PartyScreenState extends State<PartyScreen> {
 
   /// How the new party will pick its games.
   var _mode = 'host';
+
+  @override
+  void initState() {
+    super.initState();
+    // Coming to look at the party: catch it up on your name, face and
+    // version if it's behind (and hand the crown on if the host's gone).
+    unawaited(PartyScope.read(context)?.hello());
+  }
 
   @override
   void dispose() {
@@ -330,14 +339,26 @@ class _PartyScreenState extends State<PartyScreen> {
           child: ToonBox(
             key: Key('member ${m.you ? 'you' : m.persona.name}'),
             padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                _HostFace(member: m),
-                const SizedBox(width: 12),
-                Expanded(child: Text(m.persona.name, style: Toon.text(18))),
-                if (m.host) Text('Host', style: Toon.text(14, color: Toon.muted)),
-                if (!m.you) AddFriendButton(uid: m.uid),
-              ],
+            child: Opacity(
+              // Not seen for a while (phone off, app closed): dimmed, and
+              // left out of games until they're back.
+              opacity: m.away ? 0.5 : 1,
+              child: Row(
+                children: [
+                  _HostFace(member: m),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(m.persona.name, style: Toon.text(18))),
+                  if (m.away)
+                    Text(
+                      'Away',
+                      key: Key('away ${m.persona.name}'),
+                      style: Toon.text(14, color: Toon.muted),
+                    )
+                  else if (m.host)
+                    Text('Host', style: Toon.text(14, color: Toon.muted)),
+                  if (!m.you) AddFriendButton(uid: m.uid),
+                ],
+              ),
             ),
           ),
         ),

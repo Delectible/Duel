@@ -245,7 +245,8 @@ class BankController extends ChangeNotifier {
       link!.party.move(move).then((e) {
         if (_disposed || e == null) return;
         _sent = false;
-        news = move['k'] == 'bank' ? 'Too late: the dice rolled on.' : e;
+        // Refused or not through (the chip says Reconnecting…): only a late bank is news.
+        news = move['k'] == 'bank' ? 'Too late: the dice rolled on.' : null;
         _notify();
       }),
     );

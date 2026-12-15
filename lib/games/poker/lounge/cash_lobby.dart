@@ -13,6 +13,7 @@ import '../../../core/online/where_switch.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
+import '../../../features/party/party_call.dart';
 import '../ui/cash_screen.dart';
 import 'lounge_modes.dart';
 
@@ -66,7 +67,15 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
 
   /// You're seated at this shared table (the app was closed at it).
   String? _mine;
+
+  /// You're seated at a Blackjack table (one seat at a time).
+  Doc? _elsewhere;
   Map<String, Doc> _docs = const {};
+
+  /// The first look is taking a while: the tables are waking up (the
+  /// referee sleeps when nobody's been on for a while).
+  var _waking = false;
+  Timer? _wakeNote;
   Timer? _refresh;
   CashService? _service;
 
@@ -90,12 +99,21 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     final service = _service;
     if (service != null && _want) {
       try {
-        // The first look waits a little longer (it may be signing in); after
-        // that the local tables show and it keeps trying in the background.
-        final r = await service.lobby(limit: Duration(seconds: first ? 4 : 5));
+        // The first look waits longer (it may be signing in, or the referee
+        // waking up: "Waking the tables…" after a moment); after that it
+        // keeps trying in the background.
+        if (first) {
+          _wakeNote = Timer(const Duration(seconds: 3), () {
+            if (mounted && _finding) setState(() => _waking = true);
+          });
+        }
+        final r = await service.lobby(limit: Duration(seconds: first ? 25 : 8));
+        _wakeNote?.cancel();
         if (!mounted) return;
         setState(() {
           _finding = false;
+          _waking = false;
+          _elsewhere = r.elsewhere;
           _online = true;
           _problem = null;
           _mine = r.mine;
@@ -105,9 +123,11 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         return;
       } on Object {
         // No connection, or the server's down: say so (Local is a tap away).
+        _wakeNote?.cancel();
         if (!mounted) return;
         setState(() {
           _finding = false;
+          _waking = false;
           _online = false;
           _tables = const [];
           _problem = "Can't reach the online tables right now. Try Local, or wait a moment.";
@@ -128,6 +148,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
   @override
   void dispose() {
     _refresh?.cancel();
+    _wakeNote?.cancel();
     super.dispose();
   }
 
@@ -147,6 +168,21 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     final account = AccountScope.read(context);
     // Back at your seat (the app was closed at this table).
     if (_online && _mine == table.stake.name) return _open(_docs[_mine]!);
+    // One seat at a time: a party game, another cash table or a Blackjack
+    // table is left first (after asking).
+    final party = _service?.party;
+    final here = 'at ${_the(table.stake.label)}';
+    if (!await takeSeat(context, here) || !mounted) return;
+    if (_online && party != null) {
+      final other = _mine != null
+          ? <String, Object?>{'kind': 'cash', 'id': _mine, 'name': _the(_label(_mine!))}
+          : _elsewhere;
+      if (!await leaveOtherTable(context, party, other, here) || !mounted) return;
+      setState(() {
+        _mine = null;
+        _elsewhere = null;
+      });
+    }
     // Pick an open seat (a full table: a bot gets up for you).
     int? seat;
     if (table.seats.contains(null)) {
@@ -185,6 +221,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     );
     if (mounted) unawaited(_load());
   }
+
+  static String _the(String label) => label.startsWith('The ') ? label : 'the $label';
+
+  static String _label(String stake) => CashStake.values.asNameMap()[stake]?.label ?? 'cash table';
 
   @override
   Widget build(BuildContext context) {
@@ -302,20 +342,20 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
                 ],
                 const SizedBox(height: 14),
                 if (_finding)
-                  const Padding(
-                    key: Key('finding tables'),
-                    padding: EdgeInsets.symmetric(vertical: 40),
+                  Padding(
+                    key: const Key('finding tables'),
+                    padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Column(
                       children: [
-                        SizedBox(
+                        const SizedBox(
                           width: 28,
                           height: 28,
                           child: CircularProgressIndicator(strokeWidth: 3, color: Lounge.gold),
                         ),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         Text(
-                          'Finding the tables…',
-                          style: TextStyle(fontFamily: 'Fredoka', color: Lounge.dim, fontSize: 15),
+                          _waking ? 'Waking the tables…' : 'Finding the tables…',
+                          style: const TextStyle(fontFamily: 'Fredoka', color: Lounge.dim, fontSize: 15),
                         ),
                       ],
                     ),

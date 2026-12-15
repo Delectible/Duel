@@ -36,8 +36,10 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   /// Your drop on its way to the referee.
   int? _pending;
 
-  /// Last time-out claim (per version), so it's sent once.
+  /// Last time-out claim (per version), so it's sent once (and again every
+  /// few seconds if nothing came of it).
   int? _claimed;
+  DateTime _claimedAt = DateTime.now();
 
   /// When this phone heard of the current turn (its own clock).
   DateTime _heard = DateTime.now();
@@ -155,9 +157,9 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     unawaited(
       party.move({'column': col}).then((e) {
         if (e == null || _disposed) return;
-        // Turned down (the game moved on, or a lost connection): undo.
+        // Turned down (the game moved on, or the connection stayed down):
+        // undone quietly; the board is the referee's again.
         _pending = null;
-        error = e;
         _rebuild();
         _notify();
       }),
@@ -168,9 +170,14 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   void _second() {
     if (_disposed || !live) return;
     _notify();
+    if (party.match?['id'] == matchId) party.watchdog();
     final v = _m!['version'] as int?;
-    if (_m!['deadline'] != null && _msLeft < -1500 && _claimed != v) {
+    final now = _clock();
+    if (_m!['deadline'] != null &&
+        _msLeft < -1500 &&
+        (_claimed != v || now.difference(_claimedAt).inSeconds >= 4)) {
       _claimed = v;
+      _claimedAt = now;
       unawaited(party.claimTimeout());
     }
   }

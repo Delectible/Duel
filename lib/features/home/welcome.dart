@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/account/account.dart';
+import '../../core/online/party.dart';
+import '../../core/online/social.dart';
+import '../../core/theme/ghost_mark.dart';
+import '../../core/theme/split_page.dart';
+import '../../core/theme/toon.dart';
+import '../friends/move_phone.dart';
+
+/// The first open (the real app): your name, or bring everything over from
+/// an old phone. Shown in place of [child] until a name is given.
+class FirstRun extends StatelessWidget {
+  const FirstRun({super.key, required this.on, required this.child});
+
+  /// The real app (tests open home directly).
+  final bool on;
+  final Widget child;
+
+  static const tip = 'welcome';
+
+  /// A phone that hasn't been set up: no name, nothing played.
+  static bool needed(Account a) => !a.sawTip(tip) && a.name == 'You' && a.notebook.isEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.of(context);
+    if (!on || !needed(account)) return child;
+    return const WelcomeScreen();
+  }
+}
+
+class WelcomeScreen extends StatefulWidget {
+  const WelcomeScreen({super.key});
+
+  static final privacy = Uri.parse('https://github.com/Delectible/Duel/blob/main/docs/PRIVACY.md');
+
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _go(Account account) {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    account
+      ..name = name
+      // The home banner asks the same; this screen has.
+      ..tipShown(MoveOffer.tip)
+      ..tipShown(FirstRun.tip);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.of(context);
+    final online = Social.of(PartyScope.of(context)) != null;
+    final ready = _name.text.trim().isNotEmpty;
+    final intro = [
+      const Center(child: GhostMark(size: 88)),
+      const SizedBox(height: 14),
+      Text(
+        'Welcome to Duel',
+        textAlign: TextAlign.center,
+        style: Toon.text(30, weight: FontWeight.w700),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        'Card and table games with friends, or against bots.',
+        textAlign: TextAlign.center,
+        style: Toon.text(16, weight: FontWeight.w500, color: Toon.muted),
+      ),
+    ];
+    final form = [
+      Text('What should we call you?', style: Toon.text(17)),
+      const SizedBox(height: 6),
+      ToonBox(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shadow: 3,
+        child: TextField(
+          key: const Key('welcome name'),
+          controller: _name,
+          maxLength: 14,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          style: Toon.text(20),
+          cursorColor: Toon.fg,
+          decoration: const InputDecoration(
+            border: InputBorder.none,
+            counterText: '',
+            hintText: 'A name or nickname',
+          ),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _go(account),
+        ),
+      ),
+      const SizedBox(height: 14),
+      ToonButton(
+        key: const Key('welcome go'),
+        color: Toon.green,
+        onPressed: ready ? () => _go(account) : null,
+        child: Text("Let's play", style: Toon.text(20, weight: FontWeight.w700)),
+      ),
+      const SizedBox(height: 18),
+      ToonBox(
+        key: const Key('welcome move'),
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Row(
+          children: [
+            const Icon(Icons.phonelink_rounded),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                online
+                    ? 'Played on another phone? Bring your pips and progress here.'
+                    : 'Played on another phone? Connect to the internet to bring it here.',
+                style: Toon.text(14, weight: FontWeight.w500),
+              ),
+            ),
+            TextButton(
+              key: const Key('welcome move go'),
+              onPressed: online
+                  ? () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => const MoveInScreen()))
+                  : null,
+              child: Text('Move', style: Toon.text(15, color: online ? Toon.purple : Toon.muted)),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+      Text(
+        'No sign-up needed. Your name and face are shown to people you play online. '
+        'Pips are play money: they can\'t be bought, sold or cashed out.',
+        textAlign: TextAlign.center,
+        style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+      ),
+      TextButton(
+        key: const Key('welcome privacy'),
+        onPressed: () => launchUrl(WelcomeScreen.privacy, mode: LaunchMode.externalApplication),
+        child: Text('Privacy policy', style: Toon.text(13, color: Toon.muted)),
+      ),
+    ];
+    Widget column(List<Widget> children) => Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    );
+    return Scaffold(
+      backgroundColor: Toon.paper,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) => isLandscape(box.biggest)
+              ? Row(
+                  children: [
+                    Expanded(child: column(intro)),
+                    Expanded(child: column(form)),
+                  ],
+                )
+              : column([...intro, const SizedBox(height: 22), ...form]),
+        ),
+      ),
+    );
+  }
+}

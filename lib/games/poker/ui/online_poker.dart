@@ -419,6 +419,7 @@ class OnlinePokerController extends PokerController {
     final m = _match;
     if (m == null || m['status'] != 'live') return;
     _notify();
+    party.watchdog();
     final v = m['version'] as int?;
     // Once per version; again every few seconds if nothing came of it.
     final now = _clock();

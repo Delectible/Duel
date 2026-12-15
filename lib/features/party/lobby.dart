@@ -136,7 +136,7 @@ class _PausedCardState extends State<PausedCard> {
   /// When this phone first saw this pause (server clocks differ from ours).
   Object? _pauseAt;
   DateTime _heard = DateTime.now();
-  var _asked = false;
+  DateTime _askedAt = DateTime(2000);
 
   PartyService get party => widget.party;
 
@@ -146,7 +146,7 @@ class _PausedCardState extends State<PausedCard> {
     if (p['at'] != _pauseAt) {
       _pauseAt = p['at'];
       _heard = DateTime.now();
-      _asked = false;
+      _askedAt = DateTime(2000);
     }
     final total = (p['until']! as int) - (p['at']! as int);
     return total - DateTime.now().difference(_heard).inMilliseconds;
@@ -155,10 +155,14 @@ class _PausedCardState extends State<PausedCard> {
   void _second() {
     if (!mounted) return;
     setState(() {});
-    if (party.paused != null && _msLeft < -1500 && !_asked) {
-      _asked = true;
-      unawaited(party.decide('bot'));
+    // Time's up: ask for the bot (again every few seconds until the pause
+    // lifts: a lost call mustn't leave the game waiting).
+    final now = DateTime.now();
+    if (party.paused != null && _msLeft < -1500 && now.difference(_askedAt).inSeconds >= 4) {
+      _askedAt = now;
+      unawaited(party.decide('bot', quiet: true));
     }
+    party.watchdog();
   }
 
   @override
@@ -249,12 +253,18 @@ class NowPlaying extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!party.playing) return const SizedBox.shrink();
-    final name = gameName(party.match?['game'] as String?);
+    // The party's own note of what's on (so it shows even before the
+    // game itself has loaded): the game and who's at the table.
+    final summary = party.nowPlaying;
+    if (!party.playing && summary == null) return const SizedBox.shrink();
+    final name = gameName((party.match?['game'] ?? summary?['game']) as String?);
+    final names = [...((summary?['names'] as List?) ?? const []).whereType<String>()];
     final note = party.inGame
         ? 'You’re playing.'
         : party.leftGame
         ? 'You left. Your seat is waiting.'
+        : names.isNotEmpty
+        ? '${_names(names)} ${names.length == 1 ? 'is' : 'are'} playing: you’re in the next one.'
         : 'It started before you joined: you’re in the next one.';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -291,7 +301,7 @@ class NowPlaying extends StatelessWidget {
                     onPressed: party.busy ? null : () => rejoin(context, party),
                     child: Text('Rejoin', style: Toon.text(15)),
                   ),
-                if (party.isHost)
+                if (party.isHost && party.playing)
                   ToonButton(
                     key: const Key('end it'),
                     color: Toon.red,
@@ -313,6 +323,10 @@ class NowPlaying extends StatelessWidget {
     );
   }
 }
+
+/// "Luca", "Luca and Sam", "Luca, Sam and Kit".
+String _names(List<String> names) =>
+    names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
 /// Asks, then rejoins: home opens the game by itself once you're back in.
 /// True if you're back.

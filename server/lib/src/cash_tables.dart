@@ -49,7 +49,9 @@ extension CashTables on Referee {
       if (t.people.any((s) => s.id == p.uid)) mine = stake.name;
       tables.add(doc);
     }
-    return {'tables': tables, 'mine': mine};
+    // Sitting at a blackjack table: the app asks to leave it first.
+    final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
+    return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere};
   });
 
   /// Sits [p] at [stake] with [buyIn] from their pips: in an open seat, or
@@ -58,13 +60,7 @@ extension CashTables on Referee {
   Future<Doc> cashSit(Player p, String stakeName, int buyIn, {int? seat, bool checksIn = false}) =>
       store.transaction((tx) async {
         final stake = _stake(stakeName);
-        for (final other in CashStake.values) {
-          if (other == stake) continue;
-          final o = await tx.get('cash/${other.name}');
-          if (o != null && CashTableState.fromJson(o).people.any((s) => s.id == p.uid)) {
-            throw RefereeError(409, "You're already at the ${other.label}: cash out there first");
-          }
-        }
+        await _oneSeat(tx, p.uid, _cashHere(stake));
         final doc = await _cashTable(tx, stake);
         final t = CashTableState.fromJson(doc);
         if (t.people.any((s) => s.id == p.uid)) return doc;

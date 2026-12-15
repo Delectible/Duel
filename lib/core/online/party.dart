@@ -7,13 +7,17 @@ import '../account/account.dart';
 import '../account/stake.dart';
 import '../app_info.dart';
 import '../avatars/faces.dart';
+import '../session/away.dart';
 
 typedef Doc = Map<String, Object?>;
 
 /// Something the server (or the network) turned down, in plain words.
 class OnlineError implements Exception {
-  const OnlineError(this.message);
+  const OnlineError(this.message, {this.status});
   final String message;
+
+  /// The referee's HTTP status (404: gone, 409: out of date…), if it said.
+  final int? status;
 
   @override
   String toString() => message;
@@ -36,12 +40,21 @@ abstract interface class OnlineBackend {
 
 /// Someone in your party.
 class PartyMember {
-  const PartyMember({required this.uid, required this.persona, required this.host, required this.you});
+  const PartyMember({
+    required this.uid,
+    required this.persona,
+    required this.host,
+    required this.you,
+    this.away = false,
+  });
 
   final String uid;
   final Persona persona;
   final bool host;
   final bool you;
+
+  /// Their phone has clearly gone (the referee leaves them out of new games).
+  final bool away;
 }
 
 /// A bot sitting in with the party (the host adds them, each with its own
@@ -71,8 +84,10 @@ class PartyBot {
 /// party changes go to the referee; everything shown comes back through
 /// the live documents (or the referee's answer, whichever is newer).
 class PartyService extends ChangeNotifier {
-  PartyService(this.backend, {required this.account}) {
+  PartyService(this.backend, {required this.account, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now {
     account.addListener(_accountChanged);
+    Away.notifier.addListener(_awayChanged);
     final saved = account.partyId;
     if (saved != null) {
       unawaited(_resume(saved));
@@ -83,6 +98,7 @@ class PartyService extends ChangeNotifier {
 
   final OnlineBackend backend;
   final Account account;
+  final DateTime Function() _clock;
 
   String? uid;
   Doc? party;
@@ -132,12 +148,14 @@ class PartyService extends ChangeNotifier {
     if (p == null) return const [];
     final names = (p['names'] as Map?) ?? const {};
     final faces = (p['avatars'] as Map?) ?? const {};
+    final away = (p['away'] as List?) ?? const [];
     final list = [
       for (final m in (p['members']! as List).cast<String>())
         PartyMember(
           uid: m,
           host: m == p['host'],
           you: m == uid,
+          away: m != uid && away.contains(m),
           persona: Persona(
             name: m == uid ? 'You' : '${names[m] ?? 'Player'}',
             look: Look.headband,
@@ -313,10 +331,16 @@ class PartyService extends ChangeNotifier {
     try {
       await _signIn();
       _watchParty(id);
+      // Say hello: your version, name and face if they changed, and the
+      // referee says if the party has ended meanwhile (forgotten then).
+      unawaited(hello(force: true));
     } on Object {
-      // Offline at launch: stay out; the party is still there to rejoin.
+      // Offline at launch: tried again when the app comes back to the front.
+      _resumeLater = id;
     }
   }
+
+  String? _resumeLater;
 
   Future<void> _signIn() async {
     uid ??= await backend.signIn();
@@ -348,7 +372,10 @@ class PartyService extends ChangeNotifier {
   }
 
   void _accountChanged() {
-    if (_disposed || !account.walletDue) return;
+    if (_disposed) return;
+    // A new name or face: the party sees it.
+    if (party != null && _helloDue) unawaited(hello());
+    if (!account.walletDue) return;
     if (uid == null) {
       unawaited(_signIn().then((_) {}, onError: (Object _) {}));
     } else {
@@ -419,33 +446,45 @@ class PartyService extends ChangeNotifier {
 
   void _watchParty(String id) {
     unawaited(_partySub?.cancel());
+    _partyWatched = id;
     _partySub = backend
         .watch('parties/$id')
         .listen(
           (p) {
             if (p == null || !(p['members'] as List? ?? const []).contains(uid)) {
-              // Closed, or you're not in it any more.
-              if (party != null) _clear();
+              // Closed, or you're not in it any more? The referee says (a
+              // dropped connection is no reason to leave a party).
+              unawaited(_partyGone(id));
               return;
             }
             party = p;
+            trouble = false;
             final m = p['matchId'] as String?;
             if (m != null && m != _matchId) _watchMatch(m);
             _notify();
           },
-          onError: (Object _) {
-            if (party != null) _clear();
+          // The listener broke (the connection, say): ask, then listen again.
+          onError: (Object _) => unawaited(_partyGone(id)),
+          onDone: () {
+            if (_partyWatched == id && !_disposed) unawaited(_partyGone(id));
           },
         );
   }
 
-  void _watchMatch(String id) {
+  String? _partyWatched;
+
+  void _watchMatch(String id, {bool again = false}) {
     _matchId = id;
+    if (!again) _matchHeard = _clock();
     unawaited(_matchSub?.cancel());
-    _matchSub = backend.watch('matches/$id').listen((m) {
-      if (m != null && m['id'] == _matchId) _take(m);
-    }, onError: (Object _) {});
-    mine = null;
+    _matchSub = backend.watch('matches/$id').listen(
+      (m) {
+        if (m != null && m['id'] == _matchId) _take(m);
+      },
+      // Broke: fetch it now, and listen again in a moment.
+      onError: (Object _) => _matchBroke(id),
+    );
+    if (!again) mine = null;
     unawaited(_mineSub?.cancel());
     _mineSub = backend.watch('matches/$id/hands/$uid').listen((d) {
       if (_matchId != id) return;
@@ -455,22 +494,27 @@ class PartyService extends ChangeNotifier {
   }
 
   /// Keeps the newest version of the current match ([adopt]: a new one).
-  void _take(Doc m, {bool adopt = false}) {
+  /// True if [m] is now the match.
+  bool _take(Doc m, {bool adopt = false}) {
     final id = m['id'] as String?;
-    if (id == null) return;
+    if (id == null) return false;
     if (id != _matchId) {
-      if (!adopt) return; // an answer about a match we've moved on from
+      if (!adopt) return false; // an answer about a match we've moved on from
       _watchMatch(id);
     } else if (match != null &&
         match!['id'] == id &&
         (match!['version'] as int? ?? 0) > (m['version'] as int? ?? 0)) {
-      return;
+      return false;
     }
+    if (match?['version'] != m['version'] || match?['id'] != id) _matchHeard = _clock();
     match = m;
+    trouble = false;
     _notify();
+    return true;
   }
 
   void _clear() {
+    _partyWatched = null;
     unawaited(_partySub?.cancel());
     unawaited(_matchSub?.cancel());
     unawaited(_mineSub?.cancel());
@@ -487,8 +531,34 @@ class PartyService extends ChangeNotifier {
   int _seat(Doc m) => (m['seats'] as List? ?? const []).indexOf(uid);
   int get seat => match == null ? -1 : _seat(match!);
 
-  Future<String?> move(Doc move) => _matchCall('move', {'version': match?['version'], 'move': move});
-  Future<String?> claimTimeout() => _matchCall('timeout');
+  /// Plays [move]. A dropped connection is tried again a few times while
+  /// the move still stands (the game hasn't moved on: the referee checks
+  /// the version, so a move that did land can't land twice); else the
+  /// error says so and the table resyncs.
+  Future<String?> move(Doc move) => _run(() async {
+    final m = match;
+    if (m == null) return;
+    final version = m['version'];
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await _matchSend(m, 'move', {'version': version, 'move': move});
+        return;
+      } on OnlineError {
+        rethrow;
+      } on Object {
+        _troubled();
+        if (attempt >= 4 || _disposed) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 800 * (1 << attempt)));
+        if (match?['id'] != m['id'] || match?['version'] != version) {
+          throw const OnlineError('Out of date: the game moved on', status: 409);
+        }
+      }
+    }
+  });
+
+  /// A turn ran out: anyone may claim it (in the background: no busy
+  /// buttons, no errors shown; a refused claim fetches the match).
+  Future<String?> claimTimeout() => _matchCall('timeout', quiet: true);
   Future<String?> rematch() => _matchCall('rematch');
 
   /// Leaves the game. [stake] went with it (it counts again if you [rejoin]).
@@ -506,36 +576,244 @@ class PartyService extends ChangeNotifier {
     return error;
   }
 
+  /// Not coming to the table just now (busy elsewhere in the app): a bot
+  /// keeps your seat until you're back (opening the game takes it back).
+  Future<String?> standAside() => _matchCall('away', quiet: true);
+
   /// While [paused] (you're [deciding], or the time is up): `bot` or `end`.
-  Future<String?> decide(String choice) => _matchCall('decide', {'choice': choice});
+  /// [quiet]: the phone asking by itself once the time is up.
+  Future<String?> decide(String choice, {bool quiet = false}) =>
+      _matchCall('decide', body: {'choice': choice}, quiet: quiet);
 
   /// Host: ends the live game for everyone (stakes back for those still in).
   Future<String?> endGame() => _matchCall('end');
 
-  Future<String?> _matchCall(String what, [Doc body = const {}]) => _run(() async {
+  Future<String?> _matchCall(String what, {Doc body = const {}, bool quiet = false}) => _run(() async {
     final m = match;
     if (m == null) return;
-    final r = await backend.call('/v1/matches/${m['id']}/$what', body);
-    _take(r);
-    // Everyone asked for a rematch: on to the next game.
-    final next = r['next'] as String?;
-    if (next != null && next != _matchId) _watchMatch(next);
-  });
+    await _matchSend(m, what, body);
+  }, quiet: quiet);
 
-  Future<String?> _run(Future<void> Function() f) async {
-    busy = true;
-    _notify();
+  /// Sends [what] about [m] and takes the answer. Turned down (out of
+  /// date, still time, over): this phone may be behind, so it fetches the
+  /// match afresh.
+  Future<void> _matchSend(Doc m, String what, Doc body) async {
+    try {
+      final r = await backend.call('/v1/matches/${m['id']}/$what', body);
+      _take(r);
+      // Everyone asked for a rematch: on to the next game.
+      final next = r['next'] as String?;
+      if (next != null && next != _matchId) _watchMatch(next);
+    } on OnlineError {
+      unawaited(refresh());
+      rethrow;
+    }
+  }
+
+  /// [quiet]: a call the app makes by itself (claims, check-ins, fetches):
+  /// buttons don't wait on it.
+  Future<String?> _run(Future<void> Function() f, {bool quiet = false}) async {
+    if (!quiet) {
+      busy = true;
+      _notify();
+    }
     try {
       await f();
       return null;
     } on OnlineError catch (e) {
       return e.message;
     } on Object {
+      _troubled();
       return "Couldn't reach the server. Check your connection and try again.";
     } finally {
-      busy = false;
-      _notify();
+      if (!quiet) {
+        busy = false;
+        _notify();
+      }
     }
+  }
+
+  // --- Staying in step ------------------------------------------------------
+
+  /// Something online isn't getting through (a dropped call, a broken
+  /// listener): games show "Reconnecting…". The next good answer or live
+  /// update clears it.
+  bool trouble = false;
+
+  void _troubled() {
+    if (trouble || _disposed) return;
+    trouble = true;
+    _notify();
+  }
+
+  /// When the match last changed (this phone's clock), and when it was
+  /// last fetched.
+  DateTime _matchHeard = DateTime.now();
+  DateTime? _fetchedAt;
+  DateTime? _backAt;
+  Timer? _relistenMatch, _relistenParty;
+
+  /// Fetches the match afresh (the match and your own part), for when the
+  /// live documents may have missed something.
+  Future<void> refresh() async {
+    final m = match;
+    if (m == null || _disposed) return;
+    _fetchedAt = _clock();
+    try {
+      final r = await backend.call('/v1/matches/${m['id']}/get');
+      final got = (r['match'] as Map?)?.cast<String, Object?>();
+      if (got != null && _take(got)) {
+        mine = (r['mine'] as Map?)?.cast<String, Object?>() ?? mine;
+        _notify();
+      }
+    } on OnlineError {
+      // Not yours to see, or gone: the party's documents say what's next.
+    } on Object {
+      _troubled();
+    }
+  }
+
+  /// The game on screen calls this every second. If the match should have
+  /// moved by now (a turn or a pause ran out a while ago and nothing came),
+  /// or calls are failing, it's fetched afresh. A seat a bot kept warm
+  /// while this phone was away is taken back.
+  void watchdog() {
+    final m = match;
+    if (m == null || m['status'] != 'live' || _disposed || Away.now) return;
+    final now = _clock();
+    final paused = m['paused'] as Map?;
+    final at = (paused?['at'] ?? m['turnAt']) as int?;
+    final until = (paused?['until'] ?? m['deadline']) as int?;
+    final quiet = now.difference(_matchHeard).inMilliseconds;
+    final overdue = at != null && until != null && quiet > (until - at) + 8000;
+    final fetched = _fetchedAt;
+    final since = fetched == null ? 1 << 30 : now.difference(fetched).inMilliseconds;
+    if ((overdue || trouble) && since > 5000) unawaited(refresh());
+    final s = seat;
+    final standIn = (m['standIns'] as Map?)?['$s'];
+    if (s >= 0 && standIn is Map && standIn['away'] != null && !leftSeats.contains(s)) {
+      final back = _backAt;
+      if (back == null || now.difference(back).inSeconds >= 5) {
+        _backAt = now;
+        unawaited(_matchCall('rejoin', quiet: true));
+      }
+    }
+  }
+
+  /// The match's listener broke: fetch it now, listen again shortly.
+  void _matchBroke(String id) {
+    _troubled();
+    unawaited(refresh());
+    _relistenMatch?.cancel();
+    _relistenMatch = Timer(const Duration(seconds: 3), () {
+      if (!_disposed && _matchId == id) _watchMatch(id, again: true);
+    });
+  }
+
+  /// The party's listener says it's gone, or broke: ask the referee.
+  /// Ended, or you're not in it: forgotten. Can't reach it: listen again
+  /// in a moment (a dropped connection is no reason to leave a party).
+  Future<void> _partyGone(String id) async {
+    if (_disposed || _partyWatched != id || _asking) return;
+    _asking = true;
+    try {
+      final p = await backend.call('/v1/parties/$id/check', _me);
+      if (_partyWatched == id && (p['members'] as List?)?.contains(uid) == true) {
+        party = p;
+        _notify();
+      }
+    } on OnlineError catch (e) {
+      if (e.status == 404 || e.status == 403) {
+        if (_partyWatched == id) _clear();
+        return;
+      }
+    } on Object {
+      _troubled();
+    } finally {
+      _asking = false;
+    }
+    _relistenParty?.cancel();
+    _relistenParty = Timer(const Duration(seconds: 3), () {
+      if (!_disposed && _partyWatched == id) _watchParty(id);
+    });
+  }
+
+  var _asking = false;
+
+  /// What the party is playing, from the party itself (so someone not
+  /// seated, who joined mid-game, sees it): {match, game, names, at}.
+  Map<Object?, Object?>? get nowPlaying => party?['playing'] as Map?;
+
+  /// Says hello to your party (launch, back to the front, a new name or
+  /// face), only when it's due: the party doesn't show your version, name
+  /// and face as they are, the host has gone (the crown is handed on), or
+  /// it's been a while. [force]: always (launch: the referee also says if
+  /// the party has ended meanwhile, and it's forgotten).
+  Future<void> hello({bool force = false}) async {
+    final id = partyId ?? account.partyId;
+    if (id == null || uid == null || _disposed || _helloing) return;
+    if (!force && !_helloDue) return;
+    _helloing = true;
+    _helloAt = _clock();
+    try {
+      final p = await backend.call('/v1/parties/$id/check', _me);
+      if (party == null && (p['members'] as List?)?.contains(uid) == true) {
+        party = p;
+        _notify();
+      }
+    } on OnlineError catch (e) {
+      if ((e.status == 404 || e.status == 403) && (partyId ?? account.partyId) == id) _clear();
+    } on Object {
+      // Offline: next time.
+    } finally {
+      _helloing = false;
+    }
+  }
+
+  var _helloing = false;
+  DateTime? _helloAt;
+
+  bool get _helloDue {
+    final p = party;
+    if (p == null || uid == null) return false;
+    final me = _me;
+    if (((p['versions'] as Map?) ?? const {})[uid] != AppInfo.version) return true;
+    if (((p['names'] as Map?) ?? const {})[uid] != _cleanName('${me['name']}')) return true;
+    if (!_same(((p['avatars'] as Map?) ?? const {})[uid], me['avatar'])) return true;
+    if (((p['away'] as List?) ?? const []).contains(p['host'])) return true;
+    final at = _helloAt;
+    return at == null || _clock().difference(at) > const Duration(minutes: 30);
+  }
+
+  /// As the referee keeps names.
+  static String _cleanName(String name) {
+    final n = name.trim();
+    if (n.isEmpty) return 'Player';
+    return n.length > 14 ? n.substring(0, 14) : n;
+  }
+
+  /// The same JSON, whatever order the keys come in.
+  static bool _same(Object? a, Object? b) {
+    if (a is Map && b is Map) {
+      return a.length == b.length && a.keys.every((k) => b.containsKey(k) && _same(a[k], b[k]));
+    }
+    if (a is List && b is List) {
+      return a.length == b.length && [for (var i = 0; i < a.length; i++) i].every((i) => _same(a[i], b[i]));
+    }
+    return a == b;
+  }
+
+  /// Back in front: say hello if it's due, and catch up on the game.
+  void _awayChanged() {
+    if (Away.now || _disposed) return;
+    final later = _resumeLater;
+    if (later != null && party == null) {
+      _resumeLater = null;
+      unawaited(_resume(later));
+      return;
+    }
+    unawaited(hello());
+    if (playing) unawaited(refresh());
   }
 
   void _notify() {
@@ -545,6 +823,9 @@ class PartyService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _relistenMatch?.cancel();
+    _relistenParty?.cancel();
+    Away.notifier.removeListener(_awayChanged);
     account.removeListener(_accountChanged);
     unawaited(_walletSub?.cancel());
     unawaited(_partySub?.cancel());

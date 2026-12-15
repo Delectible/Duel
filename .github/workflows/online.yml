@@ -99,7 +99,10 @@ jobs:
           docker build -f server/Dockerfile -t "$IMAGE" .
           docker push "$IMAGE"
           # Anyone may call it (the app signs in with Firebase; the referee
-          # checks every token). Scales to zero when nobody plays.
+          # checks every token). Scales to zero when nobody plays: the first
+          # call after a quiet spell waits a few seconds for it to start (the
+          # app waits up to 25 s and says "Waking the tables…").
+          # --min-instances 1 would remove that wait but bills around the clock.
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE" --allow-unauthenticated \
             --service-account "duel-referee@$PROJECT.iam.gserviceaccount.com" \

@@ -203,6 +203,25 @@ weights cut from the variable font.
   stake they lost comes back (`Account.leftGame` / `takeBack`). One live
   game per party; the host can end it (`endMatch`). The watcher only opens
   a game for `party.inGame`.
+- Staying connected (`server/lib/src/party_presence.dart`, `PartyService`):
+  `POST /v1/parties/<id>/check` = hello (launch, resume, name / face /
+  version changes; writes only what changed; 404 = party over, forgotten);
+  members not seen for 10 min are `away` (dimmed, left out of new games,
+  the crown handed on); `start` refuses naming who must update; the party
+  doc's `playing` = {match, game, names}. A turn missed by a phone seen
+  lately gets an `away` stand-in (bot) instead of a forfeit, cleared by its
+  next move / `rejoin`. Listeners: cache-only "missing" ignored, errors
+  re-listen after 3 s and fetch (`/v1/matches/<id>/get`); game screens call
+  `party.watchdog()` each second (refetch when overdue, rejoin an away
+  seat); moves resent on network drops while the version stands;
+  background calls are `quiet`; `party.trouble` shows `ReconnectingBar`.
+- One seat at a time (`core/session/seats.dart` `Seats` / `SeatHolder`,
+  `features/party/party_call.dart`): a party game starting while you're at
+  a table or a bot game rings `PartyCall` (Join gets up properly; Not now
+  or 20 s = `POST /v1/matches/<id>/away`, a bot keeps your seat);
+  `takeSeat` / `leaveOtherTable` ask "Leave X to play Y?"; the referee
+  refuses a second table seat (`_oneSeat`); lobbies return `elsewhere`.
+  `Account.seatedAt` reopens your cash / Blackjack table on launch.
 - Card games online (Crazy Eights, Go Fish, Spades, Blitz): server
   `card_games.dart` (`SeededCardGame`: seed + dealer + `order` + move log
   `{p, kind, …}`, replayed through the engine; Spades: `wants` → `pairUp`
@@ -478,7 +497,8 @@ weights cut from the variable font.
   phones at a cash or blackjack table tick with `here` every 5 s, sit with
   `checksIn`; moves count too; `here/{table}` docs): a phone quiet 15 s
   has its turn played at once and is sat out (`CashSeat.away`, back on
-  its next check-in; blackjack: stood up), stood up after 2 min; apps
+  its next check-in; blackjack: `away`, stands for them, back on a
+  check-in), stood up after 2 min; apps
   that never check in keep the 30 s clocks; check-ins between hands send
   `deal: false` (only the phone that has shown the hand deals); `sit` takes the open `seat` the player picked in
   the lobby's `chooseSeat`, a full table bumps a random bot). App: `CashService` (`core/online/cash_service.dart`),

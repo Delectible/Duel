@@ -4,11 +4,13 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../features/party/lobby.dart';
+import '../../features/party/party_call.dart';
 import '../account/account.dart';
 import '../account/stake.dart';
 import '../avatars/faces.dart';
 import '../table/table_bits.dart';
 import 'party.dart';
+import 'reconnecting.dart';
 import '../session/away.dart';
 
 /// A card game played with the party (Crazy Eights, Go Fish, Spades): the
@@ -129,6 +131,7 @@ class OnlineLink {
   DateTime _heard = DateTime.now();
   Object? _turnAt;
   int? _claimed;
+  DateTime _claimedAt = DateTime.now();
 
   void _changed() {
     if (_disposed) return;
@@ -144,15 +147,22 @@ class OnlineLink {
     }
   }
 
-  /// A person ran out of time: claim it (the referee moves for them).
+  /// A person ran out of time: claim it (the referee moves for them). Once
+  /// per version, and again every few seconds if nothing came of it (a
+  /// lost call: Bank!'s bots wait on these claims). The party's watchdog
+  /// fetches the match if it has gone quiet.
   void _second() {
+    if (_disposed || _match?['id'] != party.match?['id']) return;
+    party.watchdog();
     final m = _match;
-    if (_disposed || m == null || !live || m['paused'] != null) return;
+    if (m == null || !live || m['paused'] != null) return;
     final d = m['deadline'] as int?, at = m['turnAt'] as int?;
     if (d == null || at == null) return;
-    final left = (d - at) - DateTime.now().difference(_heard).inMilliseconds;
-    if (left < -1500 && _claimed != m['version']) {
+    final now = DateTime.now();
+    final left = (d - at) - now.difference(_heard).inMilliseconds;
+    if (left < -1500 && (_claimed != m['version'] || now.difference(_claimedAt).inSeconds >= 4)) {
       _claimed = m['version'] as int?;
+      _claimedAt = now;
       unawaited(party.claimTimeout());
     }
   }
@@ -163,7 +173,7 @@ class OnlineLink {
       if (!await confirmLeave(context, ticket, online: leaveNote(party))) return;
       await party.forfeit(stake: ticket.stake);
     }
-    if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    if (context.mounted) await toParty(context);
   }
 
   /// Rematch (null once you've asked, or while it's still going).
@@ -266,6 +276,7 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
     return Stack(
       children: [
         KeyedSubtree(key: ValueKey('$_matchId-$_resets'), child: widget.builder(link, ticket)),
+        ReconnectingBar(on: party.trouble),
         if (party.paused != null && !early) Positioned.fill(child: PausedCard(party: party)),
         if (early)
           Positioned.fill(
@@ -282,7 +293,7 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
                 onAgain: link.rematch,
                 againLabel: link.rematchLabel,
                 leaveLabel: 'Back to party',
-                onLeave: () => Navigator.of(context).popUntil((route) => route.isFirst),
+                onLeave: () => toParty(context),
               ),
             ),
           ),
