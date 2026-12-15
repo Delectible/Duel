@@ -762,7 +762,16 @@ weights cut from the variable font.
   `_decide` / `_insuranceOffered` / `_paid` (stats only:
   `Account.payoutStats`) / `_afterRound` / `leaveTable`; `youSeat` is your
   seat, the screen turns the table so you're in the middle).
-  `BjScreen.online`. The floor and Cash Games have an Online / Local
+  `BjScreen.online`. **Showdown** (the party game, id `blackjack`):
+  engine `blackjack/showdown.dart` (`Showdown`: same chips for all, set
+  rounds, most chips wins; `showdownTable` limits, no insurance), referee
+  `server/lib/src/bj_showdown.dart` (`BjShowdown`: `log` of rounds
+  {bets, moves}, `wants` hidden until all bet; bets `unversioned` /
+  `aside`), app `ShowdownController` (part `ui/bj_showdown.dart`: plays
+  each round back from its public cards, `BjScreen.party`); in Friend
+  mode the tile opens the preview (stake, Rounds choice). New games for
+  old apps: `PartyPresence.gameSince` (x.y.z) refuses with "update".
+  The floor and Cash Games have an Online / Local
   `WhereSwitch` (`core/online/where_switch.dart`); the tile opens the
   floor directly (`GameInfo.direct`).
   `ui/bj_controller.dart` (five fixed seats, you in the middle; bots

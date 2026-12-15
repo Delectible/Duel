@@ -973,6 +973,23 @@ Bots first; online with a party comes later (each needs the referee).
   open from a join link asks the name, then goes straight into the party
   with nothing to confirm.
 
+- [~] **65.8 Blackjack Showdown (party)**: Blackjack no longer says
+  "Online soon" with friends. In a party the tile opens its preview
+  (stake + Rounds 5 / 10 / 15); everyone stakes in, starts with 1,000
+  chips at one table (bets 10–200, all in when short; 6 decks, S17, 3:2,
+  DAS, no insurance or surrender) and plays the rounds against the
+  dealer; most chips at the end takes the pot (ties share it). Bets go
+  in together, hidden until all are in (bots first; the clock runs on the
+  first person still to bet, 20 s: run out and you bet the least); then
+  seat by seat (25 s: run out and you stand). Out of chips: out,
+  watching; everyone else out ends it early. Party bots play their own
+  style and race (behind on the last round: max bet). Leaving, pausing,
+  stand-ins, rematch and the recap as in the other party games. Engine
+  `blackjack/showdown.dart` (`Showdown`), referee `bj_showdown.dart`
+  (`BjShowdown`), app `ShowdownController` (`ui/bj_showdown.dart`,
+  `BjScreen.party`). Apps older than 1.8.2 are asked to update
+  (`PartyPresence.gameSince`); version bumped to 1.8.2.
+
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 
 - [x] **64.1 The browser runs smoother** → 1.8.1 · 2026-12-15 · 4f42cd1 ·: the site is built with

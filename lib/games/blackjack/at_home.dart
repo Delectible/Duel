@@ -36,5 +36,7 @@ const blackjackAtHome = HomeGuide(
     'Blackjack is an Ace and a 10, Jack, Queen or King as your first two cards. It beats any other 21 and pays one '
         'and a half times your bet.',
     'Play as many hands as you like. Whoever has the most chips at the end wins. Take turns being the dealer.',
+    'A Showdown (as Duel plays it with your party): everyone starts with the same chips, play a set number of '
+        'rounds (say 10), and most chips at the end wins. Out of chips: you\'re out.',
   ],
 );

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 
+import 'bj_showdown.dart';
 import 'card_games.dart';
 import 'party_games.dart';
 import 'poker_game.dart';
@@ -183,4 +184,5 @@ const onlineGames = <String, OnlineGame>{
   'liars': LiarsOnline(),
   'sunk': SunkOnline(),
   'bs': BsOnline(),
+  'blackjack': BjShowdown(),
 };

@@ -22,6 +22,7 @@ abstract final class WebPage {
   static final elsewhere = ValueNotifier<bool>(false);
 
   static final _id = '${DateTime.now().microsecondsSinceEpoch}';
+
   /// Kept (a channel nobody holds can be closed by the browser).
   static web.BroadcastChannel? _channel;
 

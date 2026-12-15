@@ -348,12 +348,13 @@ class GameTile extends StatelessWidget {
     final why = blocked?.$1;
 
     // Games open their preview first (only Play! there starts one); a
-    // direct one (Blackjack) opens itself.
+    // direct one (Blackjack) opens itself (with the party: its preview,
+    // for the stake and the rounds).
     void tap() {
       Sound.play(Sfx.tap, gain: 0.6);
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => game.direct && game.open != null
+          builder: (_) => game.direct && game.open != null && setup.mode != PlayMode.friends
               ? game.open!(
                   setup,
                   StakeTicket(

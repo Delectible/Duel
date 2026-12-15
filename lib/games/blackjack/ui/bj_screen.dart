@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:duel_engine/blackjack/blackjack.dart';
+import 'package:duel_engine/blackjack/showdown.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../../../core/account/stake.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/bj_service.dart';
+import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/reconnecting.dart';
 import '../../../core/session/seats.dart';
@@ -54,7 +56,8 @@ const blackjackGuide = [
     'Getting paid',
     'Beat the dealer: win your bet. Same total: push, bet back. Blackjack (an Ace and a 10 first up) pays 3 to 2 '
         '(6 to 5 if the house rules say so). '
-        'Bust and you lose straight away, even if the dealer busts later.',
+        'Bust and you lose straight away, even if the dealer busts later. In a party Showdown everyone plays the same '
+        'chips for a set number of rounds: most chips at the end takes the pot.',
     icon: Icons.payments_rounded,
   ),
   GuideStage(
@@ -62,7 +65,7 @@ const blackjackGuide = [
     'Insurance and giving up',
     'When the dealer shows an Ace you can buy insurance: half your bet, paid 2 to 1 if the dealer has blackjack '
         '(usually a bad bet unless you count cards). With surrender on, Give up on your first two cards hands back '
-        'half your bet. Set these in House rules in the lobby.',
+        'half your bet. Set these in House rules in the lobby. A party Showdown has no insurance or giving up.',
     icon: Icons.gavel_rounded,
   ),
 ];
@@ -79,7 +82,9 @@ class BjScreen extends StatefulWidget {
     this.pace = 1,
     this.seed,
   }) : service = null,
-       doc = null;
+       doc = null,
+       link = null,
+       stake = null;
 
   /// A shared table online (you're already sitting at it: [doc]).
   BjScreen.online({super.key, required BjService this.service, required Doc this.doc, this.pace = 1})
@@ -88,7 +93,28 @@ class BjScreen extends StatefulWidget {
       difficulty = null,
       seated = null,
       rules = null,
-      seed = null;
+      seed = null,
+      link = null,
+      stake = null;
+
+  /// Showdown with the party: everyone on the same chips for a set number
+  /// of rounds; most chips at the end wins the pot.
+  const BjScreen.party({
+    super.key,
+    required OnlineLink this.link,
+    required StakeTicket this.stake,
+    this.pace = 1,
+  }) : table = showdownTable,
+       bots = 0,
+       difficulty = null,
+       seated = null,
+       rules = null,
+       seed = null,
+       service = null,
+       doc = null;
+
+  final OnlineLink? link;
+  final StakeTicket? stake;
 
   final BjService? service;
   final Doc? doc;
@@ -117,7 +143,9 @@ class _BjScreenState extends State<BjScreen> {
   BjController get controllerForTests => _c;
 
   late final Account _account = AccountScope.maybeRead(context) ?? Account();
-  late final BjController _c = widget.doc != null
+  late final BjController _c = widget.link != null
+      ? ShowdownController(link: widget.link!, account: _account, pace: widget.pace)
+      : widget.doc != null
       ? OnlineBjController(service: widget.service!, doc: widget.doc!, account: _account, pace: widget.pace)
       : BjController(
           table: widget.table,
@@ -131,10 +159,16 @@ class _BjScreenState extends State<BjScreen> {
         );
 
   OnlineBjController? get _online => _c is OnlineBjController ? _c : null;
+  ShowdownController? get _showdown => _c is ShowdownController ? _c : null;
 
   @override
   void initState() {
     super.initState();
+    if (widget.link != null) {
+      // The party's game: the party keeps the seat.
+      _c.addListener(_settle);
+      return;
+    }
     // One seat at a time: what takes you elsewhere (your party's game)
     // gets you up from here properly first.
     Seats.hold(
@@ -187,6 +221,21 @@ class _BjScreenState extends State<BjScreen> {
     _account.saveBotGame(null);
   }
 
+  /// Showdown's over: the stake settles (the pot as the referee paid it).
+  void _settle() {
+    final c = _showdown, ticket = widget.stake;
+    if (c == null || ticket == null || !c.over || ticket.settled) return;
+    final r = (widget.link!.party.match?['result'] as Map?) ?? const {};
+    final winners = ((r['winners'] as List?) ?? [?r['winner']]).cast<int>();
+    ticket.settle(
+      r['draw'] == true || winners.length > 1 && winners.contains(c.youSeat)
+          ? Outcome.tie
+          : winners.contains(c.youSeat)
+          ? Outcome.win
+          : Outcome.loss,
+    );
+  }
+
   @override
   void dispose() {
     Seats.release(this);
@@ -203,6 +252,8 @@ class _BjScreenState extends State<BjScreen> {
   };
 
   Future<void> _leave() async {
+    final link = widget.link;
+    if (link != null) return link.leave(context, widget.stake!, over: _showdown!.over);
     if (_c.midHand &&
         !await askToon(
           context,
@@ -230,41 +281,106 @@ class _BjScreenState extends State<BjScreen> {
       body: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([_c, _account]),
-          builder: (context, _) => GameLayout(
-            top: GameTopBar(
-              title: 'Blackjack',
-              subtitle:
-                  '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
-              onLeave: _leave,
-              guide: blackjackGuide,
-              stage: _stage,
-            ),
-            commentary: CommentaryStrip(
-              text: _c.commentary(),
-              yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
-              leading: BalancePill(account: _c.account),
-            ),
-            table: Stack(
-              children: [
-                Positioned.fill(child: _Table(c: _c)),
-                if (_online case final o?) ...[
-                  Positioned(
-                    top: 4,
-                    left: 0,
-                    right: 0,
-                    child: Center(child: Reconnecting(on: o.trouble)),
-                  ),
-                  if (!o.seated)
-                    Positioned.fill(
-                      child: _StoodUp(c: o, onLeave: _leave),
-                    ),
-                ],
-              ],
-            ),
-            controls: _Controls(c: _c),
+          builder: (context, _) => Stack(
+            children: [
+              GameLayout(
+                top: GameTopBar(
+                  title: _showdown != null ? 'Blackjack Showdown' : 'Blackjack',
+                  subtitle: _showdown != null
+                      ? 'Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
+                      : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
+                  onLeave: _leave,
+                  ticket: widget.stake,
+                  guide: blackjackGuide,
+                  stage: _stage,
+                ),
+                commentary: CommentaryStrip(
+                  text: _c.commentary(),
+                  yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
+                  leading: _showdown != null ? _ChipsPill(n: _c.balance) : BalancePill(account: _c.account),
+                ),
+                table: Stack(
+                  children: [
+                    Positioned.fill(child: _Table(c: _c)),
+                    if (_online case final o?) ...[
+                      Positioned(
+                        top: 4,
+                        left: 0,
+                        right: 0,
+                        child: Center(child: Reconnecting(on: o.trouble)),
+                      ),
+                      if (!o.seated)
+                        Positioned.fill(
+                          child: _StoodUp(c: o, onLeave: _leave),
+                        ),
+                    ],
+                  ],
+                ),
+                controls: _Controls(c: _c),
+              ),
+              if (_showdown case final s? when s.over) Positioned.fill(child: _over(s)),
+            ],
           ),
         ),
       ),
+    ),
+  );
+
+  /// Showdown's end: who has the most chips takes the pot.
+  Widget _over(ShowdownController c) {
+    final link = widget.link!;
+    final stacks = [for (var i = 0; i < c.players; i++) c.seats[i].chips];
+    final top = stacks.reduce(max);
+    final winners = [
+      for (var i = 0; i < c.players; i++)
+        if (stacks[i] == top) i,
+    ];
+    final mine = c.seats[c.youSeat].chips;
+    final tie = winners.length > 1, won = winners.contains(c.youSeat);
+    final first = c.seats[won ? c.youSeat : winners.first].persona;
+    return GameOverCard(
+      face: first,
+      title: tie ? (won ? "It's a tie!" : 'A tie') : (won ? 'You won!' : '${first.name} won'),
+      subtitle: won && !tie
+          ? 'You finished with ${c.money(mine)} after ${c.roundCount} rounds.'
+          : tie
+          ? '${c.money(top)} each${won ? ': you share the pot.' : '. You finished with ${c.money(mine)}.'}'
+          : '${c.money(top)} to your ${c.money(mine)}.',
+      ticket: widget.stake!,
+      won: won && !tie,
+      recap: c.recap,
+      onAgain: link.rematch,
+      againLabel: link.rematchLabel,
+      leaveLabel: 'Back to party',
+      onLeave: _leave,
+    );
+  }
+}
+
+/// Your chips in Showdown (the game's own, not your pips).
+class _ChipsPill extends StatelessWidget {
+  const _ChipsPill({required this.n});
+
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('showdown chips'),
+    constraints: const BoxConstraints(minWidth: 56),
+    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          child: Text(
+            chips(n),
+            maxLines: 1,
+            style: Toon.text(15, weight: FontWeight.w700, color: Toon.inkLight),
+          ),
+        ),
+        Text('chips', style: Toon.text(10, color: Toon.inkLight)),
+      ],
     ),
   );
 }
@@ -540,11 +656,11 @@ class _Table extends StatelessWidget {
               child: _ResultPop(
                 key: ValueKey('pop${c.rounds}'),
                 text: c.lastBlackjack && net > 0
-                    ? 'BLACKJACK! +${c.account.money(net)}'
+                    ? 'BLACKJACK! +${c.money(net)}'
                     : net > 0
-                    ? '+${c.account.money(net)}'
+                    ? '+${c.money(net)}'
                     : net < 0
-                    ? '−${c.account.money(-net)}'
+                    ? '−${c.money(-net)}'
                     : 'Push',
                 color: net > 0
                     ? Toon.yellow
@@ -844,7 +960,7 @@ class _Dealer extends StatelessWidget {
 /// A hand's result badge.
 Widget? _result(BjController c, BjHand h, double size) {
   if (!c.resultsUp || h.result == null) return null;
-  final m = c.account.money;
+  final m = c.money;
   return switch (h.result!) {
     BjResult.blackjack => _pill('Blackjack +${m(h.net)}', color: Toon.yellow, size: size),
     BjResult.win => _pill('Win +${m(h.net)}', color: Toon.green, size: size),
@@ -1185,7 +1301,7 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = c.account.money;
+    final m = c.money;
     Widget body;
     if (c.phase == BjPhase.betting) {
       body = Column(
@@ -1338,6 +1454,8 @@ class _Controls extends StatelessWidget {
                     : switch (c.phase) {
                         BjPhase.dealing => 'Dealing…',
                         BjPhase.dealer => 'Dealer\'s turn…',
+                        BjPhase.paid when c is ShowdownController && (c as ShowdownController).over =>
+                          'Game over',
                         BjPhase.paid => 'Next hand coming up…',
                         BjPhase.playing => 'Others are playing…',
                         _ => 'Waiting…',
