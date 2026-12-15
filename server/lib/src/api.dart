@@ -73,7 +73,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     try {
       return _json(200, await body(player, json) ?? {});
     } on RefereeError catch (e) {
-      return _json(e.status, {'error': e.message});
+      return _json(e.status, {...?e.extra, 'error': e.message});
     }
   }
 

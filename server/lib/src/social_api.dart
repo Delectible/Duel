@@ -6,11 +6,18 @@ import 'store.dart';
 
 /// The routes for who you are, friends and invites (see [api]):
 ///
-/// - POST /v1/hello       {name, face, version, platform, doing, away,
-///                         installId, fcm?, restoreKey?} -> {owner, friendCode}
+/// - POST /v1/hello       {name, face, version, platform, label, doing,
+///                         away, installId, fcm?, restoreKey?} -> {owner, friendCode}
 /// - POST /v1/restore     {uid, key}                     -> {uid, token}
-/// - POST /v1/transfer/start {data}                      -> {code, until}
-/// - POST /v1/transfer/claim {code, installId, restoreKey} -> {uid, token, data}
+/// - POST /v1/link/start                                 -> {code, until}
+/// - POST /v1/link/claim  {code, installId, restoreKey, label, platform}
+///                                                       -> {uid, token} (a move code: + data, moved)
+/// - POST /v1/devices     {installId}                    -> {devices}
+/// - POST /v1/devices/remove {id, installId}             -> {devices}
+/// - POST /v1/profile     {data, version}                -> {version, at} (409: stale, + the current)
+/// - POST /v1/profile/get                                -> {data, version, at} ({version: 0}: none)
+/// - POST /v1/transfer/start {data}                      -> {code, until} (1.7)
+/// - POST /v1/transfer/claim {code, installId, restoreKey} -> {uid, token, data} (1.7)
 /// - GET or POST /v1/friends                             -> {code, friends}
 /// - POST /v1/friends/add    {code} | {uid, party?, match?} -> {friend}
 /// - POST /v1/friends/remove {uid}                       -> {}
@@ -26,6 +33,39 @@ void socialRoutes(
     ..post(
       '/v1/restore',
       (Request q) => call(q, (p, b) => referee.restore(p, '${b['uid'] ?? ''}', '${b['key'] ?? ''}')),
+    )
+    ..post('/v1/link/start', (Request q) => call(q, (p, _) => referee.linkStart(p)))
+    ..post(
+      '/v1/link/claim',
+      (Request q) => call(
+        q,
+        (p, b) => referee.linkClaim(
+          p,
+          '${b['code'] ?? ''}',
+          installId: text(b['installId']),
+          restoreKey: text(b['restoreKey']),
+          label: text(b['label']),
+          platform: text(b['platform']),
+        ),
+      ),
+    )
+    ..post(
+      '/v1/devices',
+      (Request q) => call(q, (p, b) => referee.devices(p, installId: text(b['installId']))),
+    )
+    ..post(
+      '/v1/devices/remove',
+      (Request q) =>
+          call(q, (p, b) => referee.removeDevice(p, '${b['id'] ?? ''}', installId: text(b['installId']))),
+    )
+    ..post('/v1/profile/get', (Request q) => call(q, (p, _) => referee.profile(p)))
+    ..post(
+      '/v1/profile',
+      (Request q) => call(q, (p, b) {
+        final data = b['data'], version = b['version'];
+        if (data is! String || version is! int) throw const RefereeError(400, 'Send {data, version}');
+        return referee.saveProfile(p, data, version);
+      }),
     )
     ..post('/v1/transfer/start', (Request q) => call(q, (p, b) => referee.moveStart(p, '${b['data'] ?? ''}')))
     ..post(

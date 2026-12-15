@@ -28,14 +28,18 @@ part 'cash_tables.dart';
 part 'moderation.dart';
 part 'friends.dart';
 part 'players.dart';
+part 'profiles.dart';
 part 'party_presence.dart';
 part 'presence.dart';
 
 /// A request the referee turns down: [status] is the HTTP status to send.
 class RefereeError implements Exception {
-  const RefereeError(this.status, this.message);
+  const RefereeError(this.status, this.message, [this.extra]);
   final int status;
   final String message;
+
+  /// More for the answer, beside `error` (a stale profile's current one).
+  final Doc? extra;
 
   @override
   String toString() => 'RefereeError($status): $message';

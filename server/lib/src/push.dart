@@ -136,11 +136,31 @@ class Outbox implements Store {
   /// two minutes while it's open), unless it said it went away.
   static const presentFor = Duration(minutes: 4);
 
-  /// [player] (`players/{uid}`) has the app open right now.
+  /// [player] (`players/{uid}`) has the app open right now, on any of its
+  /// devices.
   static bool present(Doc? player, DateTime now) {
-    if (player == null || player['away'] == true) return false;
-    final seen = player['seen'];
-    return seen is int && now.millisecondsSinceEpoch - seen < presentFor.inMilliseconds;
+    if (player == null) return false;
+    bool here(Map<Object?, Object?> d) {
+      final seen = d['seen'];
+      return d['away'] != true &&
+          seen is int &&
+          now.millisecondsSinceEpoch - seen < presentFor.inMilliseconds;
+    }
+
+    final devices = player['devices'];
+    if (devices is Map && devices.isNotEmpty) return devices.values.any((d) => d is Map && here(d));
+    return here(player);
+  }
+
+  /// [player]'s push tokens: one per device that sent one.
+  static Set<String> tokens(Doc? player) {
+    final devices = player?['devices'];
+    return {
+      if (devices is Map)
+        for (final d in devices.values)
+          if (d is Map && d['fcm'] is String && (d['fcm'] as String).isNotEmpty) d['fcm'] as String,
+      if (player?['fcm'] case final String t when t.isNotEmpty) t,
+    };
   }
 
   @override
@@ -164,22 +184,42 @@ class Outbox implements Store {
     return result;
   }
 
-  /// Sends each of [pushes] to its player's phone, if they have one.
+  /// Sends each of [pushes] to every device of its player that has a
+  /// token.
   Future<void> deliver(List<Push> pushes) => Future.wait([
     for (final p in pushes)
       () async {
         final player = await inner.get('players/${p.uid}');
-        final token = player?['fcm'];
-        if (token is! String || token.isEmpty) return;
         if (p.onlyIfAway && present(player, _clock())) return;
-        if (await pusher.send(token, p) == Sent.badToken) await _drop(p.uid, token);
+        await Future.wait([
+          for (final token in tokens(player))
+            () async {
+              if (await pusher.send(token, p) == Sent.badToken) await _drop(p.uid, token);
+            }(),
+        ]);
       }(),
   ]);
 
-  /// Forgets [token] (unless the phone has sent a new one since).
+  /// Forgets [token] wherever it's kept (unless the device has sent a new
+  /// one since).
   Future<void> _drop(String uid, String token) => inner.transaction((tx) async {
     final player = await tx.get('players/$uid');
-    if (player == null || player['fcm'] != token) return;
-    tx.set('players/$uid', {...player}..remove('fcm'));
+    if (player == null) return;
+    final next = {...player};
+    var changed = false;
+    if (next['fcm'] == token) {
+      next.remove('fcm');
+      changed = true;
+    }
+    if (next['devices'] case final Map<Object?, Object?> devices) {
+      next['devices'] = {
+        for (final e in devices.entries)
+          e.key: e.value is Map && (e.value as Map)['fcm'] == token
+              ? ({...(e.value as Map)}..remove('fcm'))
+              : e.value,
+      };
+      changed |= devices.values.any((d) => d is Map && d['fcm'] == token);
+    }
+    if (changed) tx.set('players/$uid', next);
   });
 }
