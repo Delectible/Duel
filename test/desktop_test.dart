@@ -51,7 +51,8 @@ import 'screens.dart';
 /// The browser build in desktop windows: every screen and game at every
 /// size in [desktops], light and dark, with no layout errors; SHOTS=dir
 /// saves a picture of each (`desktop_<screen>_<look>_<size>.png`).
-/// DESKTOPS=hd,qhd runs only those sizes.
+/// By default (CI) four sizes that cover the extremes; DESKTOPS=all runs
+/// all eight, DESKTOPS=hd,qhd only those.
 Widget _wrap(Widget home, Account a) => AccountScope(
   account: a,
   child: PlaySetupScope(
@@ -67,7 +68,8 @@ Widget _wrap(Widget home, Account a) => AccountScope(
 );
 
 Map<String, Size> get _sizes {
-  final only = Platform.environment['DESKTOPS']?.split(',');
+  final env = Platform.environment['DESKTOPS'];
+  final only = env == 'all' ? null : (env ?? 'laptop_small,short_wide,qhd,ultrawide').split(',');
   return {
     for (final e in desktops.entries)
       if (only == null || only.contains(e.key)) e.key: e.value,
