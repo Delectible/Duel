@@ -28,6 +28,8 @@ import 'features/home/home_screen.dart';
 import 'features/home/welcome.dart';
 import 'features/party/join_link_watcher.dart';
 import 'core/theme/system_bars.dart';
+import 'core/web/web_page.dart';
+import 'features/home/other_tab.dart';
 import 'core/sound/sound.dart';
 
 Future<void> main() async {
@@ -37,6 +39,8 @@ Future<void> main() async {
   // Opened by a join link (/j/CODE): that party, once you've a name.
   JoinLink.fromLaunch();
   FriendLink.fromLaunch();
+  // The browser: one tab at a time is Duel (the newest).
+  WebPage.guardTabs();
   final account = Account(store: await _store());
   final setup = PlaySetup();
   // The app shows straight away; online joins in when Firebase has started
@@ -127,6 +131,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     widget.account.addListener(_applySound);
     _applySound();
     widget.setup.addListener(_partyChanged);
+    WebPage.elsewhere.addListener(_setAway);
     _party = widget.party;
     Toon.dark = _wantDark();
   }
@@ -142,6 +147,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    WebPage.elsewhere.removeListener(_setAway);
     widget.setup.removeListener(_partyChanged);
     widget.account.removeListener(_applyTheme);
     widget.account.removeListener(_applySound);
@@ -163,6 +169,15 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
+    _lifecycleAway = away;
+    _setAway();
+  }
+
+  var _lifecycleAway = false;
+
+  /// In the background, or (the browser) Duel moved to another tab.
+  void _setAway() {
+    final away = _lifecycleAway || WebPage.elsewhere.value;
     Away.set(away);
     Music.away(away);
   }
@@ -245,7 +260,12 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                     ),
                   ),
                 );
-                return widget.curtain ? LaunchCurtain(child: app) : app;
+                final page = ValueListenableBuilder<bool>(
+                  valueListenable: WebPage.elsewhere,
+                  builder: (context, elsewhere, app) => elsewhere ? const OtherTab() : app!,
+                  child: app,
+                );
+                return widget.curtain ? LaunchCurtain(child: page) : page;
               },
               // What you're doing (for friends): follows the screens.
               navigatorObservers: [Doing.observer],

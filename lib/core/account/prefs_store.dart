@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../session/away.dart';
+import '../web/web_page.dart';
 import 'account.dart';
 
 /// Keeps the account in shared preferences on the phone. A burst of
@@ -39,6 +40,8 @@ class PrefsStore implements AccountStore {
     _soon = null;
     final json = _pending;
     _pending = null;
+    // Duel is open in a newer tab of this browser: that one saves.
+    if (WebPage.elsewhere.value) return;
     if (json != null) unawaited(_prefs.setString(_key, json));
   }
 
