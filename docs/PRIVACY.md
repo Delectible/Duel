@@ -10,7 +10,8 @@ trackers.
 **Games against the bot** run on your phone. Your profile (name and
 face), your game record and your settings are saved on your phone (and,
 on Android, in the phone's own backup to your Google account if that's
-on).
+on), and a copy of your account is kept on our server (see "Your account
+on all your devices" below).
 
 **Your account.** Duel signs you in anonymously when it starts (no email,
 no password), so your pips can be kept online and you can play with
@@ -31,13 +32,17 @@ friends. We keep:
 - a **friend code** and your **friends list** (their account IDs, names
   and faces). Friends see your name, face, whether you're online and
   which game you're in; nobody else does;
-- a **restore key** (only a scrambled fingerprint of it on the server) and
-  a random **install ID** for this copy of the app. The key also sits in
-  the app's settings, which Android's own backup (to your Google account)
-  may keep, so a reinstall gets you back as the same player;
+- your **devices**: for each phone, tablet or browser playing as you, a
+  random **install ID**, a short name ("Android phone", "iPad",
+  "Browser"), its platform, when it was added and last open, and its
+  notification token (see below);
+- a **restore key** per device (only a scrambled fingerprint of it on the
+  server). The key also sits in the app's settings, which Android's own
+  backup (to your Google account) may keep, so a reinstall gets you back
+  as the same player;
 
 Duel has no accounts and never asks for an email address or a sign-in:
-moving to a new phone uses a short code from Settings instead.
+linking another device uses a short code from Settings instead.
 
 **Your parties and games.** For online play we keep your party (its code
 and who's in it) and the matches you play: who played, the moves, the
@@ -52,10 +57,19 @@ Google's Firebase Cloud Messaging (and, on iPhone, Apple's push service).
 The message says who and which game; it goes nowhere else. You can turn
 them off in your phone's settings; a token that stops working is deleted.
 
-**Moving to a new phone.** Settings > Move to a new phone uploads a copy
-of your profile, record, settings and the things you own, kept for at
-most 10 minutes behind a one-time code you type into your new phone, then
-deleted. Your old phone then starts afresh as a new player.
+**Your account on all your devices.** So that your phone, a tablet and
+a browser can all be you, the server keeps a copy of your account: your
+name and face, the things you own, your game record and stats, your
+notebook (records, the people you've played and what they did,
+achievements, streaks), and choices such as the theme, card back, music
+track and currency. Only you (your devices) can read it. It's saved a few
+seconds after it changes and read when Duel opens. Sound, volumes and
+whether music plays stay on each device. Linking a device uses a
+one-time code from Settings > Link a device, kept for at most 10 minutes
+and then deleted. Settings > Your devices lists your devices; Remove
+takes one off, and it starts afresh as a new player. (Older versions of
+the app could move to a new phone with a code instead: that copy of the
+account was kept for at most 10 minutes.)
 
 **Where it's kept.** Account and game data is stored on the servers of the
 cloud provider that runs Duel's online games, which processes it only on

@@ -5,9 +5,10 @@ import 'package:duel/core/online/push.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/friends/friends_screen.dart';
-import 'package:duel/features/friends/move_phone.dart';
+import 'package:duel/features/friends/link_device.dart';
 import 'package:duel/features/home/home_screen.dart';
 import 'package:duel/features/party/party_screen.dart';
+import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +17,7 @@ import '../online/fake_server.dart';
 import '../online/social_fakes.dart';
 import '../screens.dart';
 
-/// Friends, notifications and moving phones on screen: Luca's phone is
+/// Friends, notifications and linked devices on screen: Luca's phone is
 /// the one showing, Sam's is driven by its services.
 void main() {
   late FakeServer srv;
@@ -49,16 +50,19 @@ void main() {
 
   /// Luca's app on screen, Sam's phone online; [friends]: Sam has added
   /// Luca by code.
-  Future<void> open(WidgetTester tester, Size size, {bool friends = true, bool dark = false}) async {
+  Future<void> open(
+    WidgetTester tester,
+    Size size, {
+    bool friends = true,
+    bool dark = false,
+    bool welcome = false,
+  }) async {
     t = tester;
     usePhone(tester, size);
     srv = socialServer();
-    luca = Phone(
-      srv,
-      account: Account()
-        ..name = 'Luca'
-        ..theme = dark ? ThemeChoice.dark : ThemeChoice.light,
-    );
+    final account = Account()..theme = dark ? ThemeChoice.dark : ThemeChoice.light;
+    if (!welcome) account.name = 'Luca';
+    luca = Phone(srv, account: account);
     sam = Phone(srv, account: Account()..name = 'Sam');
     for (final p in [luca, sam]) {
       p.social.start();
@@ -70,6 +74,7 @@ void main() {
         account: luca.account,
         setup: PlaySetup(party: luca.party),
         party: luca.party,
+        welcome: welcome,
       ),
     );
     await wait();
@@ -92,7 +97,7 @@ void main() {
   for (final dark in [false, true]) {
     final look = dark ? 'dark' : 'light';
     for (final MapEntry(key: phone, value: size) in phones.entries) {
-      testWidgets('$phone $look: friends, moving out and in', (tester) async {
+      testWidgets('$phone $look: friends, linking devices, your devices', (tester) async {
         addTearDown(() => Toon.dark = false);
         await open(tester, size, dark: dark);
         expect(Toon.dark, dark);
@@ -105,15 +110,41 @@ void main() {
         Navigator.of(tester.element(find.byType(FriendsScreen))).pop();
         await wait(600);
 
-        await go(const MoveOutScreen());
-        expect(find.byKey(const Key('move code')), findsOneWidget);
-        await shot(tester, 'move_out_${phone}_$look');
-        Navigator.of(tester.element(find.byType(MoveOutScreen))).pop();
+        await go(const SettingsScreen());
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('devices')),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.byKey(const Key('link out')), findsOneWidget);
+        await shot(tester, 'settings_devices_${phone}_$look');
+        Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
         await wait(600);
 
-        await go(const MoveInScreen());
-        expect(find.byKey(const Key('move here')), findsOneWidget);
-        await shot(tester, 'move_in_${phone}_$look');
+        await go(const LinkOutScreen());
+        expect(find.byKey(const Key('link code')), findsOneWidget);
+        await shot(tester, 'link_out_${phone}_$look');
+        final code = (tester.widget(find.byKey(const Key('link code'))) as Text).data!;
+        Navigator.of(tester.element(find.byType(LinkOutScreen))).pop();
+        await wait(600);
+
+        await go(const LinkInScreen());
+        expect(find.byKey(const Key('link here')), findsOneWidget);
+        await shot(tester, 'link_in_${phone}_$look');
+        Navigator.of(tester.element(find.byType(LinkInScreen))).pop();
+        await wait(600);
+
+        // A tablet joins Luca: both are listed.
+        final tablet = Phone(srv, label: 'Android tablet');
+        tablet.social.start();
+        await run(() => tablet.social.hello(force: true));
+        expect(await run(() => tablet.social.linkIn(code)), isNull);
+        await go(const DevicesScreen());
+        expect(find.byKey(Key('device ${luca.ids.installId}')), findsOneWidget);
+        expect(find.byKey(Key('device ${tablet.ids.installId}')), findsOneWidget);
+        expect(find.text('Android phone (this one)'), findsOneWidget);
+        await shot(tester, 'devices_${phone}_$look');
+        tablet.dispose();
         await close();
       });
     }
@@ -192,38 +223,91 @@ void main() {
     await close();
   });
 
-  testWidgets('moving here from another phone, and the old phone hears', (tester) async {
+  testWidgets("linking this phone to Sam's player; Sam's phone stays linked", (tester) async {
     await open(tester, phones['small']!);
     final samUid = sam.auth.currentUid!;
-    final (:code, until: _) = await run(() => sam.social.moveOut());
-    await go(const MoveInScreen());
-    await tester.enterText(find.byKey(const Key('move code field')), code);
-    await tester.tap(find.byKey(const Key('move here')));
+    sam.account.rivalResult('Bob', won: true);
+    final (:code, until: _) = await run(() => sam.social.linkOut());
+    await go(const LinkInScreen());
+    await tester.enterText(find.byKey(const Key('link code field')), code);
+    await tester.tap(find.byKey(const Key('link here')));
     await wait(1200);
     expect(luca.auth.currentUid, samUid);
     expect(luca.account.name, 'Sam');
-    expect(find.byType(MoveInScreen), findsNothing);
+    expect(luca.account.rivalRecord('Bob').wins, 1);
+    expect(find.byType(LinkInScreen), findsNothing);
     expect(find.text('Welcome back, Sam!'), findsOneWidget);
 
-    // Sam's old phone starts afresh.
+    // Sam's phone carries on as Sam.
     await run(() => sam.social.hello(force: true));
     await wait();
-    expect(sam.auth.currentUid, isNot(samUid));
-    expect(sam.social.notice, isNotNull);
+    expect(sam.auth.currentUid, samUid);
+    expect(sam.social.notice, isNull);
     await close();
   });
 
-  testWidgets('the phone that moved away says so', (tester) async {
+  testWidgets('removing a device, with a confirm; the removed one says so', (tester) async {
+    await open(tester, phones['pixel9pro_land']!);
+    final (:code, until: _) = await run(() => luca.social.linkOut());
+    expect(await run(() => sam.social.linkIn(code)), isNull);
+    await go(const DevicesScreen());
+    final samDevice = Key('device ${sam.ids.installId}');
+    expect(find.byKey(samDevice), findsOneWidget);
+    await tester.tap(find.byKey(Key('remove device ${sam.ids.installId}')));
+    await wait();
+    await tester.tap(find.byKey(const Key('cancel remove device')));
+    await wait();
+    expect(find.byKey(samDevice), findsOneWidget);
+    await tester.tap(find.byKey(Key('remove device ${sam.ids.installId}')));
+    await wait();
+    await tester.tap(find.byKey(const Key('confirm remove device')));
+    await wait(600);
+    expect(find.byKey(samDevice), findsNothing);
+    final uid = luca.auth.currentUid;
+    await run(() => sam.social.hello(force: true));
+    expect(sam.auth.currentUid, isNot(uid));
+    expect(sam.social.notice, contains('removed'));
+    await close();
+  });
+
+  testWidgets('the device that was removed says so', (tester) async {
     await open(tester, phones['small']!);
-    final (:code, until: _) = await run(() => luca.social.moveOut());
-    expect(await run(() => sam.social.moveIn(code)), isNull);
+    final (:code, until: _) = await run(() => luca.social.linkOut());
+    expect(await run(() => sam.social.linkIn(code)), isNull);
+    await run(() => sam.social.removeDevice(luca.ids.installId));
     await run(() => luca.social.hello(force: true));
     await wait(600);
     expect(find.byKey(const Key('notice ok')), findsOneWidget);
-    await shot(tester, 'moved_away');
+    expect(find.textContaining('removed from your player'), findsOneWidget);
+    await shot(tester, 'removed_device');
     await tester.tap(find.byKey(const Key('notice ok')));
     await wait();
     expect(luca.account.name, 'You');
     await close();
   });
+
+  for (final dark in [false, true]) {
+    for (final MapEntry(key: phone, value: size) in phones.entries) {
+      testWidgets('$phone ${dark ? 'dark' : 'light'}: first open, link it to the player on another device', (
+        tester,
+      ) async {
+        addTearDown(() => Toon.dark = false);
+        await open(tester, size, friends: false, dark: dark, welcome: true);
+        expect(find.text('Welcome to Duel'), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const Key('welcome link go')));
+        await tester.tap(find.byKey(const Key('welcome link go')));
+        await wait(600);
+        expect(find.byType(LinkInScreen), findsOneWidget);
+        final (:code, until: _) = await run(() => sam.social.linkOut());
+        await tester.enterText(find.byKey(const Key('link code field')), code);
+        await tester.tap(find.byKey(const Key('link here')));
+        await wait(1200);
+        expect(luca.account.name, 'Sam');
+        expect(find.text('Welcome to Duel'), findsNothing);
+        expect(find.text('Pick a game'), findsOneWidget);
+        await shot(tester, 'welcome_linked_${phone}_${dark ? 'dark' : 'light'}');
+        await close();
+      });
+    }
+  }
 }

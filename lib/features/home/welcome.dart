@@ -7,10 +7,11 @@ import '../../core/online/social.dart';
 import '../../core/theme/ghost_mark.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
-import '../friends/move_phone.dart';
+import '../friends/link_device.dart';
 
-/// The first open (the real app): your name, or bring everything over from
-/// an old phone. Shown in place of [child] until a name is given.
+/// The first open (the real app): your name, or link this device to the
+/// player you already are on another. Shown in place of [child] until a
+/// name is given (or the device is linked).
 class FirstRun extends StatelessWidget {
   const FirstRun({super.key, required this.on, required this.child});
 
@@ -55,7 +56,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     account
       ..name = name
       // The home banner asks the same; this screen has.
-      ..tipShown(MoveOffer.tip)
+      ..tipShown(LinkOffer.tip)
       ..tipShown(FirstRun.tip);
   }
 
@@ -111,28 +112,28 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
       const SizedBox(height: 18),
       ToonBox(
-        key: const Key('welcome move'),
+        key: const Key('welcome link'),
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         child: Row(
           children: [
-            const Icon(Icons.phonelink_rounded),
+            const Icon(Icons.devices_rounded),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 online
-                    ? 'Played on another phone? Bring your pips and progress here.'
-                    : 'Played on another phone? Connect to the internet to bring it here.',
+                    ? 'Already play on another device? Link this one: same pips, friends and progress.'
+                    : 'Already play on another device? Connect to the internet to link this one.',
                 style: Toon.text(14, weight: FontWeight.w500),
               ),
             ),
             TextButton(
-              key: const Key('welcome move go'),
+              key: const Key('welcome link go'),
               onPressed: online
                   ? () => Navigator.of(
                       context,
-                    ).push(MaterialPageRoute<void>(builder: (_) => const MoveInScreen()))
+                    ).push(MaterialPageRoute<void>(builder: (_) => const LinkInScreen()))
                   : null,
-              child: Text('Move', style: Toon.text(15, color: online ? Toon.purple : Toon.muted)),
+              child: Text('Link it', style: Toon.text(15, color: online ? Toon.purple : Toon.muted)),
             ),
           ],
         ),

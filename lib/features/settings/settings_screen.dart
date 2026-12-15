@@ -12,7 +12,7 @@ import '../home/home_screen.dart';
 import '../../core/sound/sound.dart';
 import '../../core/store/shop.dart';
 import '../../core/theme/record.dart';
-import '../friends/move_phone.dart';
+import '../friends/link_device.dart';
 import '../store/store_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -214,8 +214,8 @@ class SettingsScreen extends StatelessWidget {
         // Upright these come after the currencies; on its side, under Look.
         after: [
           const SizedBox(height: 8),
-          // Online only: moving to a new phone (or here from an old one).
-          const MovePhoneButtons(),
+          // Online only: linking devices, your devices.
+          const DeviceButtons(),
           Text('How money works', style: Toon.text(18, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           const StakeRules(),

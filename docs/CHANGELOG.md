@@ -899,6 +899,27 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 63. Browser version, linked devices (requested 2026-12-15)
+
+Decisions and phases: `docs/WEB.md`.
+
+- [~] **63.1 Linked devices**: one player on a phone, a tablet and a
+  browser. Settings > Link a device shows a code (and QR) for 10 minutes;
+  the other device enters it (Settings > Have a code?, or "Link it" on the
+  welcome screen). Settings > Your devices lists them (last seen, this
+  one marked) with Remove (confirmed); a removed device starts afresh and
+  says so. Replaces Move to a new phone; 1.7's move codes still work in
+  the code box. Referee: `players/{uid}.devices` (at most 8), presence
+  away only when every device is, notifications to every device.
+
+- [~] **63.2 Your account on the server**: `profiles/{uid}` keeps your
+  account (purchases, notebook, stats, name, face, choices) so linked
+  devices share it: read on launch, followed live, saved a few seconds
+  after changes (and on going to the background). Merged: purchases and
+  anything earned add up, the newest name / face / choices win, counters
+  keep the higher. Sound, volumes, music on or off and the table you sit
+  at stay on each device; pips stay in the wallet.
+
 ### 62. Fair starts, Sunk's Hard, online solidity (requested 2026-12-15)
 
 - [x] **62.1 Farkle: going first goes round the table**: the first game's

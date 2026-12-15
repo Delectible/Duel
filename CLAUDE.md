@@ -294,15 +294,16 @@ weights cut from the variable font.
 - Players, friends, push (no accounts, ever: anonymous uids). Referee
   `players.dart` / `friends.dart` (parts of referee.dart), routes in
   `social_api.dart`: `POST /v1/hello` (name, face, version, platform,
-  doing, away, installId, fcm, restoreKey once) writes `players/{uid}`
-  only on a change or when `seen` is ≥ 100 s old (present = not away and
-  seen < 4 min: `Outbox.present`), answers `friendCode` and `owner`
-  (false: another install took the player over). `/v1/restore` (saved
-  uid + key → custom token, `TokenMinter`: `IamTokenMinter` signs with
-  the referee's own SA, tests `FakeMinter`), `/v1/transfer/start|claim`
-  (8-char code, 10 min, data as JSON text; claim rotates the key, sets
-  `installId`, old installs in `formerInstalls`), wrong codes limited
-  (`limits/{uid}`, 5 per 10 min). `friends/{uid}` (mutual at once; by
+  label, doing, away, installId, fcm, restoreKey once) updates this
+  install's entry in `players/{uid}.devices` (writes only on a change or
+  when its `seen` is ≥ 100 s old; present = any device not away and seen
+  < 4 min: `Outbox.present`), answers `friendCode` and `owner` (false:
+  this install was removed). `/v1/restore` (saved uid + any device's key
+  → custom token, `TokenMinter`: `IamTokenMinter` signs with the
+  referee's own SA, tests `FakeMinter`), `/v1/transfer/start|claim`
+  (1.7's move: 8-char code, 10 min, data as JSON text; the claim makes
+  the new install the only device), wrong codes limited (`limits/{uid}`,
+  5 per 10 min). `friends/{uid}` (mutual at once; by
   code via `friendCodes/{CODE}` or by uid if in the same party / match),
   `/v1/invite` (friends only; makes a party). Push: `push.dart`
   (`Outbox` wraps the Store, queues `Push`es per transaction, sends
@@ -312,15 +313,39 @@ weights cut from the variable font.
   (`IdentityBackend`: restore on a changed uid, `PrefsIdentityStore`;
   Android Auto Backup keeps `FlutterSharedPreferences.xml`), `social.dart`
   (`Social.of(party)`: hello on launch / away / `Doing` changes /
-  2 min heartbeat, `moveOut` / `moveIn`, moved-away notice),
+  2 min heartbeat, `linkOut` / `linkIn` / `devices` / `removeDevice`,
+  removed notice, `profile`),
   `doing.dart` (`DoingMark` per screen, `Doing.observer`), `push.dart`
   (`FcmPush`, `NoPush`), `friends_service.dart`; UI in
   `features/friends/` (`FriendsScreen`, `AddFriendButton` on party
   members and recaps, `SocialWatcher` around home: taps, banners,
-  `openInvite`; `move_phone.dart`). Tests: `test/online/social_fakes.dart`
+  `openInvite`; `link_device.dart`). Tests: `test/online/social_fakes.dart`
   (`Phone`, `FakeAuth`, `FakePush`), `server/test/social_test.dart`.
   iOS push: `ios/Runner/Runner.entitlements`, signed in by the
   TestFlight export (falls back to an export without push).
+- Linked devices and your account on the server (`docs/WEB.md`): one
+  player (uid) on several devices. Referee: `players/{uid}.devices`
+  (installId → platform, label, fcm, restoreHash, seen, added, away; at
+  most 8, the one seen longest ago dropped; old single-install fields
+  turned into one device on the next hello; removed ones in
+  `formerInstalls`), `/v1/link/start` (8-char code in `links/{CODE}`,
+  10 min, TTL) and `/v1/link/claim` (adds the device, keeps the others;
+  a 1.7 move code works too), `/v1/devices`, `/v1/devices/remove`;
+  pushes go to every device's token. `profiles.dart`: `profiles/{uid}`
+  {data (JSON text), version, at}, `POST /v1/profile {data, version}`
+  compare-and-set (409 carries the current), `/v1/profile/get`, never
+  expires. App: `core/account/profile_merge.dart` (`ProfileMerge`: which
+  saved keys are synced, `merge` (unions, the higher count, newest wins
+  by the `at` stamps `Account` keeps per choice; ties to the server's),
+  `apply`), `Account.profile` / `applyProfile` / `linkedIn` (music on or
+  off is the device's, `track` synced), `core/online/profile_sync.dart`
+  (`ProfileSync`, `Social.profile`: follows the doc, merges, saves 5 s
+  after changes and on going away, re-merges on 409); UI
+  `features/friends/link_device.dart` (`DeviceButtons` in Settings,
+  `LinkOutScreen`, `LinkInScreen`, `DevicesScreen`, `LinkOffer` on home,
+  the welcome screen's "Link it"). Tests: `server/test/social_test.dart`,
+  `test/account/profile_merge_test.dart`, `test/online/identity_test.dart`,
+  `test/friends/friends_test.dart`.
 - `firebase/`: `firestore.rules` (+ emulator config). Test locally from
   `firebase/`: `firebase emulators:exec --only firestore --project
   demo-duel "cd ../server && dart test"`.

@@ -54,10 +54,10 @@ class FakeServer {
         continue;
       }
       final doc = await store.get(w.path);
-      // Rules: parties to members, games to players, hands and wallets to
-      // their owner.
+      // Rules: parties to members, games to players, hands, wallets and
+      // profiles to their owner.
       final bool visible;
-      if (w.path.contains('/hands/') || w.path.startsWith('wallets/')) {
+      if (w.path.contains('/hands/') || w.path.startsWith('wallets/') || w.path.startsWith('profiles/')) {
         visible = doc != null && w.path.endsWith('/${w.uid}');
       } else if (w.path.startsWith('cash/') || w.path.startsWith('bj/') || w.path == 'config/notice') {
         visible = doc != null;

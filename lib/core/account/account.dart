@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../avatars/faces.dart';
 import '../recap/recap.dart';
 import 'achievements.dart';
+import 'profile_merge.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/poker/reads.dart';
@@ -101,6 +102,7 @@ class MemoryStore implements AccountStore {
 class Account extends ChangeNotifier {
   Account({AccountStore? store}) : _store = store ?? MemoryStore() {
     _read();
+    _markSaved();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
     // The app closed at a cash table: those chips come back now.
@@ -153,7 +155,15 @@ class Account extends ChangeNotifier {
   /// Background music (null: off) and its own volume.
   Track? get music => _music;
   double get musicVolume => _musicVolume;
-  set music(Track? t) => _change(() => _music = t);
+  set music(Track? t) => _change(() {
+    _music = t;
+    if (t != null) _track = t;
+  });
+
+  /// The track last chosen (kept with your account on every device; music
+  /// on or off is each device's own).
+  Track get track => _track;
+  Track _track = Track.lounge;
   set musicVolume(double v) => _change(() => _musicVolume = v.clamp(0.0, 1.0));
 
   /// The online party you're in, so reopening the app takes you back.
@@ -241,7 +251,7 @@ class Account extends ChangeNotifier {
     _synced = false;
   });
 
-  // --- Moving to a new phone -------------------------------------------------
+  // --- Moving here from a 1.7 phone -------------------------------------------
 
   /// Saved keys that stay with this phone on a move: the pips are the
   /// server's, and the party, table chips and volumes are the phone's.
@@ -262,18 +272,7 @@ class Account extends ChangeNotifier {
   /// One-time tips that belong to the phone (asked about notifications).
   static const _phoneTips = {'push.asked'};
 
-  /// This account as JSON text for a new phone (see [moveIn]).
-  String moveOut() {
-    _save();
-    final j = jsonDecode(_store.load() ?? '{}') as Map<String, dynamic>;
-    j.removeWhere((k, _) => _phoneOnly.contains(k));
-    if (j['tips'] case final List<Object?> tips) {
-      j['tips'] = tips.where((t) => !_phoneTips.contains(t)).toList();
-    }
-    return jsonEncode(j);
-  }
-
-  /// Replaces this account with [data] from the old phone ([moveOut]); its
+  /// Replaces this account with [data] from a 1.7 phone moving here; its
   /// pips come from the server's wallet. Null: a fresh start (this phone's
   /// player moved away). This phone's volumes stay.
   void moveIn(Map<String, Object?>? data) {
@@ -292,8 +291,77 @@ class Account extends ChangeNotifier {
     _tips.removeAll(_phoneTips);
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    _markSaved();
     _save();
     notifyListeners();
+  }
+
+  // --- Your account on the server (linked devices) ----------------------------
+
+  /// The synced part of this account (see [ProfileMerge]), with when each
+  /// choice last changed here.
+  Map<String, Object?> profile() => ProfileMerge.of(_saved());
+
+  /// Takes [merged] (this account's [profile] merged with the server's) as
+  /// this account's synced part; this device's own settings stay.
+  void applyProfile(Map<String, Object?> merged) {
+    if (ProfileMerge.same(profile(), merged)) return;
+    _reload(ProfileMerge.apply(_saved(), merged));
+  }
+
+  /// This device was just linked to a player: it becomes that player's
+  /// [profile] (null: none on the server yet), with this device's sound
+  /// and volumes; the pips are the server's (it has this player's wallet).
+  void linkedIn(Map<String, Object?>? profile) {
+    final device = <String, Object?>{
+      'volume': _volume,
+      'musicVolume': _musicVolume,
+      if (!_sound) 'sound': false,
+      'music': _music?.name ?? 'off',
+      'wallet': true,
+      'tips': [..._tips.where(_phoneTips.contains)],
+    };
+    _reload(profile == null ? device : ProfileMerge.apply(device, profile));
+  }
+
+  /// Everything from [json] (a saved account).
+  void _reload(Map<String, Object?> json) {
+    _clearAll();
+    _store.save(jsonEncode(json));
+    _read();
+    CardBack.chosen = _back;
+    TableFelt.chosen = _felt;
+    _markSaved();
+    _save();
+    notifyListeners();
+  }
+
+  /// When each newest-wins choice ([ProfileMerge.newest]) last changed
+  /// here (ms), and how it was saved then (to see the next change).
+  final Map<String, int> _at = {};
+  final Map<String, String> _was = {};
+
+  /// The clock for [_at] (tests set it).
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
+  /// The choices as they are now count as seen (not changed).
+  void _markSaved() {
+    final j = _toJson();
+    _was
+      ..clear()
+      ..addAll({for (final k in ProfileMerge.newest) k: jsonEncode(j[k])});
+  }
+
+  /// Stamps the choices in [j] that changed since the last save.
+  void _stamp(Map<String, Object?> j) {
+    for (final k in ProfileMerge.newest) {
+      final now = jsonEncode(j[k]);
+      if (_was[k] != now) {
+        if (_was.containsKey(k)) _at[k] = clock().millisecondsSinceEpoch;
+        _was[k] = now;
+      }
+    }
   }
 
   /// Everything back to a new account's (for [moveIn]; keep it in step
@@ -310,6 +378,8 @@ class Account extends ChangeNotifier {
     _pokerOdds = true;
     _sound = true;
     _music = Track.lounge;
+    _track = Track.lounge;
+    _at.clear();
     _stats.clear();
     _partyId = null;
     _leftGames.clear();
@@ -964,6 +1034,10 @@ class Account extends ChangeNotifier {
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
       _music = j['music'] == 'off' ? null : Track.values.asNameMap()[j['music']] ?? Track.lounge;
       _musicVolume = (j['musicVolume'] as num?)?.toDouble() ?? 0.5;
+      _track = Track.values.asNameMap()[j['track']] ?? _music ?? Track.lounge;
+      ((j['at'] as Map?) ?? const {}).forEach((k, v) {
+        if (v is int) _at['$k'] = v;
+      });
       final left = j['left'] as Map<String, dynamic>? ?? {};
       left.forEach((k, v) {
         if (v is Map && v['g'] is String && v['s'] is int) {
@@ -1017,64 +1091,75 @@ class Account extends ChangeNotifier {
     }
   }
 
-  void _save() => _store.save(
-    jsonEncode({
-      'name': _name,
-      'face': _avatar.toJson(),
-      'owned': [..._owned],
-      if (_back != CardBack.classic) 'back': _back.name,
-      if (_felt != TableFelt.classic) 'felt': _felt.name,
-      if (_setsDone.isNotEmpty) 'sets': [..._setsDone],
-      if (_day != null)
-        'daily': {
-          'd': _day,
-          'p': _dailyProgress,
-          'c': [..._dailyClaimed],
-          'g': [..._dailyPlayed],
-        },
-      'balance': _base,
-      if (_unsynced != 0) 'unsynced': _unsynced,
-      if (_synced) 'wallet': true,
-      if (_sending case final s?) 'sending': {'id': s.id, 'd': s.delta},
-      'currency': _currency.name,
-      'theme': _theme.name,
-      'stats': {for (final e in _stats.entries) e.key: e.value.toJson()},
-      'party': ?_partyId,
-      if (_moderator) 'mod': true,
-      'seatedAt': ?_seatedAt,
-      if (!_pokerOdds) 'odds': false,
-      if (!_sound) 'sound': false,
-      'volume': _volume,
-      'music': _music?.name ?? 'off',
-      'musicVolume': _musicVolume,
-      if (_earned.isNotEmpty) 'ach': {for (final e in _earned.entries) e.key.name: e.value},
-      if (_rivals.isNotEmpty)
-        'rivals': {
-          for (final e in _rivals.entries) e.key: [e.value.wins, e.value.losses],
-        },
-      if (_memory.isNotEmpty) 'memory': {for (final e in _memory.entries) e.key: e.value.toJson()},
-      'lounge': ?_loungeGame,
-      if (_boards.isNotEmpty) 'boards': _boards,
-      if (_tools.isNotEmpty) 'tools': _tools,
-      if (_bosses > 0) 'bosses': _bosses,
-      if (_tips.isNotEmpty) 'tips': [..._tips],
-      if (_tourneys.isNotEmpty)
-        'tourneys': {
-          for (final e in _tourneys.entries)
-            e.key: [e.value.played, e.value.cashes, e.value.wins, e.value.best],
-        },
-      'freeroll': ?_freeroll,
-      if (_recentStakes.isNotEmpty) 'stakes': _recentStakes,
-      if (_bjRules != const BjRules()) 'bjRules': _bjRules.toJson(),
-      if (!notebook.isEmpty) 'book': notebook.toJson(),
-      if (_bjBlackjacks > 0 || _bjBest > 0) 'bj': [_bjBlackjacks, _bjBest],
-      'cashChips': ?_cashChips,
-      if (_cashChips != null) 'cashIn': _cashIn,
-      'left': {
-        for (final e in _leftGames.entries) e.key: {'g': e.value.game, 's': e.value.stake},
+  void _save() => _store.save(jsonEncode(_saved()));
+
+  /// The account as saved, its choices' change times stamped.
+  Map<String, Object?> _saved() {
+    final j = _toJson();
+    _stamp(j);
+    return {
+      ...j,
+      if (_at.isNotEmpty) ProfileMerge.stamps: {..._at},
+    };
+  }
+
+  Map<String, Object?> _toJson() => {
+    'name': _name,
+    'face': _avatar.toJson(),
+    'owned': [..._owned],
+    if (_back != CardBack.classic) 'back': _back.name,
+    if (_felt != TableFelt.classic) 'felt': _felt.name,
+    if (_setsDone.isNotEmpty) 'sets': [..._setsDone],
+    if (_day != null)
+      'daily': {
+        'd': _day,
+        'p': _dailyProgress,
+        'c': [..._dailyClaimed],
+        'g': [..._dailyPlayed],
       },
-    }),
-  );
+    'balance': _base,
+    if (_unsynced != 0) 'unsynced': _unsynced,
+    if (_synced) 'wallet': true,
+    if (_sending case final s?) 'sending': {'id': s.id, 'd': s.delta},
+    'currency': _currency.name,
+    'theme': _theme.name,
+    'stats': {for (final e in _stats.entries) e.key: e.value.toJson()},
+    'party': ?_partyId,
+    if (_moderator) 'mod': true,
+    'seatedAt': ?_seatedAt,
+    if (!_pokerOdds) 'odds': false,
+    if (!_sound) 'sound': false,
+    'volume': _volume,
+    'music': _music?.name ?? 'off',
+    'track': _track.name,
+    'musicVolume': _musicVolume,
+    if (_earned.isNotEmpty) 'ach': {for (final e in _earned.entries) e.key.name: e.value},
+    if (_rivals.isNotEmpty)
+      'rivals': {
+        for (final e in _rivals.entries) e.key: [e.value.wins, e.value.losses],
+      },
+    if (_memory.isNotEmpty) 'memory': {for (final e in _memory.entries) e.key: e.value.toJson()},
+    'lounge': ?_loungeGame,
+    if (_boards.isNotEmpty) 'boards': _boards,
+    if (_tools.isNotEmpty) 'tools': _tools,
+    if (_bosses > 0) 'bosses': _bosses,
+    if (_tips.isNotEmpty) 'tips': [..._tips],
+    if (_tourneys.isNotEmpty)
+      'tourneys': {
+        for (final e in _tourneys.entries)
+          e.key: [e.value.played, e.value.cashes, e.value.wins, e.value.best],
+      },
+    'freeroll': ?_freeroll,
+    if (_recentStakes.isNotEmpty) 'stakes': _recentStakes,
+    if (_bjRules != const BjRules()) 'bjRules': _bjRules.toJson(),
+    if (!notebook.isEmpty) 'book': notebook.toJson(),
+    if (_bjBlackjacks > 0 || _bjBest > 0) 'bj': [_bjBlackjacks, _bjBest],
+    'cashChips': ?_cashChips,
+    if (_cashChips != null) 'cashIn': _cashIn,
+    'left': {
+      for (final e in _leftGames.entries) e.key: {'g': e.value.game, 's': e.value.stake},
+    },
+  };
 }
 
 class AccountScope extends InheritedNotifier<Account> {
