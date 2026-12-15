@@ -903,24 +903,24 @@ Bots first; online with a party comes later (each needs the referee).
 
 Decisions and phases: `docs/WEB.md`.
 
-- [~] **63.1 Linked devices**: one player on a phone, a tablet and a
+- [x] **63.1 Linked devices**: one player on a phone, a tablet and a
   browser. Settings > Link a device shows a code (and QR) for 10 minutes;
   the other device enters it (Settings > Have a code?, or "Link it" on the
   welcome screen). Settings > Your devices lists them (last seen, this
   one marked) with Remove (confirmed); a removed device starts afresh and
   says so. Replaces Move to a new phone; 1.7's move codes still work in
   the code box. Referee: `players/{uid}.devices` (at most 8), presence
-  away only when every device is, notifications to every device.
+  away only when every device is, notifications to every device. → 1.8.0 · 2026-12-15 · 7f4e219
 
-- [~] **63.2 Your account on the server**: `profiles/{uid}` keeps your
+- [x] **63.2 Your account on the server**: `profiles/{uid}` keeps your
   account (purchases, notebook, stats, name, face, choices) so linked
   devices share it: read on launch, followed live, saved a few seconds
   after changes (and on going to the background). Merged: purchases and
   anything earned add up, the newest name / face / choices win, counters
   keep the higher. Sound, volumes, music on or off and the table you sit
-  at stay on each device; pips stay in the wallet.
+  at stay on each device; pips stay in the wallet. → 1.8.0 · 2026-12-15 · 7f4e219
 
-- [~] **63.3 Duel in the browser** (https://duel.darkroomcamera.app):
+- [x] **63.3 Duel in the browser** (https://duel.darkroomcamera.app):
   the same Flutter app built for the web (`web/`: index with Duel's yellow
   loading screen, manifest, icons from `tool/icon/make_icons.py`,
   Cloudflare `_headers` / `_redirects`, no service worker so a stale build
@@ -932,12 +932,13 @@ Decisions and phases: `docs/WEB.md`.
   in the browser); sound through Web Audio, starting at the first tap;
   music off for new players there; "Get the app" line on home; Escape
   goes back, a pointing hand over buttons. Referee answers the site
-  (CORS). Online in the browser waits for Luca's Firebase web app.
-- [~] **63.4 Join links and Share**: the party screen's Share sends
+  (CORS), signed in with Firebase's web app. → 1.8.0 · 2026-12-15 · 7f4e219
+
+- [x] **63.4 Join links and Share**: the party screen's Share sends
   https://duel.darkroomcamera.app/j/CODE (and a QR of it while you wait
   for someone); opening it (browser, or the app on Android via App
   Links) joins that party after the welcome screen, asking first if
-  you're in another.
+  you're in another. → 1.8.0 · 2026-12-15 · 7f4e219
 
 ### 62. Fair starts, Sunk's Hard, online solidity (requested 2026-12-15)
 
