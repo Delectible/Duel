@@ -11,6 +11,7 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../scorer/presets.dart';
 import 'tool_page.dart';
+import '../../../core/web/desktop.dart';
 
 /// A coin to flip, and a wheel to spin (your own choices on it).
 class FlipSpin extends StatefulWidget {
@@ -40,6 +41,7 @@ class _FlipSpinState extends State<FlipSpin> {
             key: Key(w ? 'show wheel' : 'show coin'),
             color: w == _wheel ? Toon.yellow : Toon.card,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            tooltip: w ? 'Wheel' : 'Coin',
             onPressed: () => setState(() => _wheel = w),
             child: Icon(w ? Icons.donut_large_rounded : Icons.monetization_on_rounded, size: 22),
           ),
@@ -537,7 +539,7 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
               );
             },
           ),
-        );
+        ).clickable;
       },
     );
   }
@@ -731,7 +733,7 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
             ],
           ),
         ),
-      );
+      ).clickable;
       final side = Column(
         mainAxisSize: MainAxisSize.min,
         children: [

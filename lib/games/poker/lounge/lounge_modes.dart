@@ -228,6 +228,7 @@ class LoungeModeScreen extends StatelessWidget {
                   children: [
                     IconButton(
                       key: const Key('mode back'),
+                      tooltip: 'Back',
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.arrow_back_rounded, color: Lounge.cream, size: 28),
                     ),

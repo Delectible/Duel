@@ -22,6 +22,7 @@ import 'lobby.dart';
 import '../../core/table/table_bits.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
+import '../../core/theme/context_menu.dart';
 
 /// Your party: start one (and send the code), or join a friend's with
 /// theirs. Once you're together, the host picks games from home and both
@@ -413,28 +414,32 @@ class _PartyScreenState extends State<PartyScreen> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Pop(
           key: ValueKey(m.uid),
-          child: ToonBox(
-            key: Key('member ${m.you ? 'you' : m.persona.name}'),
-            padding: const EdgeInsets.all(10),
-            child: Opacity(
-              // Not seen for a while (phone off, app closed): dimmed, and
-              // left out of games until they're back.
-              opacity: m.away ? 0.5 : 1,
-              child: Row(
-                children: [
-                  _HostFace(member: m),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(m.persona.name, style: Toon.text(18))),
-                  if (m.away)
-                    Text(
-                      'Away',
-                      key: Key('away ${m.persona.name}'),
-                      style: Toon.text(14, color: Toon.muted),
-                    )
-                  else if (m.host)
-                    Text('Host', style: Toon.text(14, color: Toon.muted)),
-                  if (!m.you) AddFriendButton(uid: m.uid),
-                ],
+          // A right click (a mouse): add them as a friend.
+          child: ContextMenuRegion(
+            items: () => [if (!m.you) ?AddFriendButton.menuItem(context, m.uid)],
+            child: ToonBox(
+              key: Key('member ${m.you ? 'you' : m.persona.name}'),
+              padding: const EdgeInsets.all(10),
+              child: Opacity(
+                // Not seen for a while (phone off, app closed): dimmed, and
+                // left out of games until they're back.
+                opacity: m.away ? 0.5 : 1,
+                child: Row(
+                  children: [
+                    _HostFace(member: m),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(m.persona.name, style: Toon.text(18))),
+                    if (m.away)
+                      Text(
+                        'Away',
+                        key: Key('away ${m.persona.name}'),
+                        style: Toon.text(14, color: Toon.muted),
+                      )
+                    else if (m.host)
+                      Text('Host', style: Toon.text(14, color: Toon.muted)),
+                    if (!m.you) AddFriendButton(uid: m.uid),
+                  ],
+                ),
               ),
             ),
           ),
@@ -478,42 +483,68 @@ class _PartyScreenState extends State<PartyScreen> {
           padding: const EdgeInsets.only(bottom: 10),
           child: Pop(
             key: ValueKey('bot ${b.name}'),
-            child: ToonBox(
-              key: Key('bot $i'),
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                children: [
-                  Padding(padding: const EdgeInsets.only(left: 4), child: Face(b.persona, size: 44)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(b.name, style: Toon.text(18))),
-                  _DifficultyChip(
-                    key: Key('bot $i difficulty'),
-                    difficulty: b.difficulty,
-                    onTap: party.isHost && !party.busy
-                        ? () => save([
-                            for (final (k, x) in bots.indexed)
-                              k == i
-                                  ? x.copyWith(
-                                      difficulty: Difficulty
-                                          .values[(x.difficulty.index + 1) % Difficulty.values.length],
-                                    )
-                                  : x,
-                          ])
-                        : null,
+            // A right click (the host, a mouse): harder / easier, remove.
+            child: ContextMenuRegion(
+              items: () => [
+                if (party.isHost) ...[
+                  for (final d in Difficulty.values)
+                    if (d != b.difficulty)
+                      ContextItem(
+                        'Make it ${d.label}',
+                        key: Key('menu bot ${d.name}'),
+                        icon: Icons.tune_rounded,
+                        onTap: party.busy
+                            ? null
+                            : () => save([
+                                for (final (k, x) in bots.indexed) k == i ? x.copyWith(difficulty: d) : x,
+                              ]),
+                      ),
+                  ContextItem(
+                    'Remove ${b.name}',
+                    key: const Key('menu bot remove'),
+                    icon: Icons.close_rounded,
+                    danger: true,
+                    onTap: party.busy ? null : () => save([...bots]..removeAt(i)),
                   ),
-                  if (party.isHost) ...[
-                    const SizedBox(width: 6),
-                    ToonButton(
-                      key: Key('bot $i remove'),
-                      color: Toon.card,
-                      padding: const EdgeInsets.all(6),
-                      radius: 10,
-                      tooltip: 'Remove ${b.name}',
-                      onPressed: party.busy ? null : () => save([...bots]..removeAt(i)),
-                      child: const Icon(Icons.close_rounded, size: 20),
-                    ),
-                  ],
                 ],
+              ],
+              child: ToonBox(
+                key: Key('bot $i'),
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    Padding(padding: const EdgeInsets.only(left: 4), child: Face(b.persona, size: 44)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(b.name, style: Toon.text(18))),
+                    _DifficultyChip(
+                      key: Key('bot $i difficulty'),
+                      difficulty: b.difficulty,
+                      onTap: party.isHost && !party.busy
+                          ? () => save([
+                              for (final (k, x) in bots.indexed)
+                                k == i
+                                    ? x.copyWith(
+                                        difficulty: Difficulty
+                                            .values[(x.difficulty.index + 1) % Difficulty.values.length],
+                                      )
+                                    : x,
+                            ])
+                          : null,
+                    ),
+                    if (party.isHost) ...[
+                      const SizedBox(width: 6),
+                      ToonButton(
+                        key: Key('bot $i remove'),
+                        color: Toon.card,
+                        padding: const EdgeInsets.all(6),
+                        radius: 10,
+                        tooltip: 'Remove ${b.name}',
+                        onPressed: party.busy ? null : () => save([...bots]..removeAt(i)),
+                        child: const Icon(Icons.close_rounded, size: 20),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),

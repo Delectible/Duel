@@ -35,6 +35,15 @@
       src: url("assets/assets/fonts/Fredoka-SemiBold.ttf");
     }
     html, body { margin: 0; height: 100%; background: #FFC745; }
+    /* A desktop: no rubber-band bounce or two-finger "back" swipe on a
+       trackpad, no text or picture getting selected or dragged off by a
+       double click or a drag. (Flutter draws everything itself.) */
+    html, body {
+      overscroll-behavior: none;
+      -webkit-user-select: none; user-select: none;
+      -webkit-user-drag: none;
+      -webkit-tap-highlight-color: transparent;
+    }
     #loading {
       position: fixed; inset: 0;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -52,6 +61,25 @@
     <div>Loading Duel<span class="dots"></span></div>
   </div>
   <noscript>Duel needs JavaScript turned on.</noscript>
+  <script>
+    // Ctrl + wheel (and a Mac trackpad's pinch) zooms the page, as on any
+    // site: Flutter would otherwise take it and stop the browser's zoom.
+    window.addEventListener('wheel', function (e) {
+      if (e.ctrlKey) e.stopImmediatePropagation();
+    }, { capture: true, passive: true });
+    // Chrome and Edge offer to install Duel (its own window and icon): kept
+    // for the app's Install button (WebPage.install), which asks on a click.
+    window.duelInstall = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.duelInstall = e;
+      window.dispatchEvent(new Event('duel-install'));
+    });
+    window.addEventListener('appinstalled', function () {
+      window.duelInstall = null;
+      window.dispatchEvent(new Event('duel-install'));
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

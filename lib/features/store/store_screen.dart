@@ -11,6 +11,8 @@ import '../../core/store/shop.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
+import '../../core/web/desktop.dart';
+import '../../core/theme/context_menu.dart';
 
 /// The store's shelves.
 enum StoreTab {
@@ -120,6 +122,34 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
     }
   }
 
+  /// A right click on an item (a mouse): look at it, buy it or use it.
+  List<ContextItem> _menuFor(Account account, ShopItem item) {
+    final short = item.price - account.balance;
+    final on = account.owns(item) && account.wearing(item);
+    return [
+      ContextItem(
+        'Look at it',
+        key: const Key('menu look'),
+        icon: Icons.visibility_rounded,
+        onTap: () => _pick(item),
+      ),
+      if (account.owns(item))
+        ContextItem(
+          on ? 'In use' : (item.kind == ItemKind.face ? 'Wear it' : 'Use it'),
+          key: const Key('menu wear'),
+          icon: Icons.check_rounded,
+          onTap: on ? null : () => account.wear(item),
+        )
+      else
+        ContextItem(
+          short > 0 ? 'Need ${account.money(short)} more' : 'Buy for ${account.money(item.price)}',
+          key: const Key('menu buy'),
+          icon: Icons.shopping_bag_rounded,
+          onTap: short > 0 ? null : () => _buy(account, item),
+        ),
+    ];
+  }
+
   void _toast(String text, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -177,18 +207,21 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
           picked: _picked,
           onPart: (p) => setState(() => _part = p),
           onPick: _pick,
+          menu: (i) => _menuFor(account, i),
         ),
         StoreTab.backs => _Grid(
           account: account,
           items: Shop.all.where((i) => i.kind == ItemKind.back).toList(),
           picked: _picked,
           onPick: _pick,
+          menu: (i) => _menuFor(account, i),
         ),
         StoreTab.felts => _Grid(
           account: account,
           items: Shop.all.where((i) => i.kind == ItemKind.felt).toList(),
           picked: _picked,
           onPick: _pick,
+          menu: (i) => _menuFor(account, i),
         ),
         StoreTab.music => _MusicShelf(account: account, picked: _picked, onPick: _pick),
         StoreTab.sets => _Sets(account: account, onPick: _pick),
@@ -379,7 +412,7 @@ class _Preview extends StatelessWidget {
                 ? GestureDetector(
                     onTap: () => onListen(track),
                     child: _RecordScene(track: track, felt: felt, art: art, playing: hearing == track),
-                  )
+                  ).clickable
                 : Stack(
                     alignment: Alignment.center,
                     children: [
@@ -550,6 +583,7 @@ class _FaceShelf extends StatelessWidget {
     required this.picked,
     required this.onPart,
     required this.onPick,
+    this.menu,
   });
 
   final Account account;
@@ -557,6 +591,7 @@ class _FaceShelf extends StatelessWidget {
   final ShopItem? picked;
   final ValueChanged<FacePart> onPart;
   final ValueChanged<ShopItem> onPick;
+  final List<ContextItem> Function(ShopItem)? menu;
 
   static const _names = {
     FacePart.color: 'Skin',
@@ -595,6 +630,7 @@ class _FaceShelf extends StatelessWidget {
         items: Shop.forSale(ItemKind.face, part: part),
         picked: picked,
         onPick: onPick,
+        menu: menu,
       ),
     ],
   );
@@ -602,12 +638,19 @@ class _FaceShelf extends StatelessWidget {
 
 /// Items in tiles: what it looks like, then its price or a tick if yours.
 class _Grid extends StatelessWidget {
-  const _Grid({required this.account, required this.items, required this.picked, required this.onPick});
+  const _Grid({
+    required this.account,
+    required this.items,
+    required this.picked,
+    required this.onPick,
+    this.menu,
+  });
 
   final Account account;
   final List<ShopItem> items;
   final ShopItem? picked;
   final ValueChanged<ShopItem> onPick;
+  final List<ContextItem> Function(ShopItem)? menu;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -619,7 +662,7 @@ class _Grid extends StatelessWidget {
         runSpacing: 8,
         children: [
           for (final i in items)
-            _Tile(account: account, item: i, size: size, on: i == picked, onPick: onPick),
+            _Tile(account: account, item: i, size: size, on: i == picked, onPick: onPick, menu: menu),
         ],
       );
     },
@@ -633,6 +676,7 @@ class _Tile extends StatelessWidget {
     required this.size,
     required this.on,
     required this.onPick,
+    this.menu,
   });
 
   final Account account;
@@ -640,12 +684,13 @@ class _Tile extends StatelessWidget {
   final double size;
   final bool on;
   final ValueChanged<ShopItem> onPick;
+  final List<ContextItem> Function(ShopItem)? menu;
 
   @override
   Widget build(BuildContext context) {
     final owned = account.owns(item);
     final art = size - 12;
-    return GestureDetector(
+    final tile = GestureDetector(
       key: Key('item ${item.id}'),
       onTap: () => onPick(item),
       child: AnimatedContainer(
@@ -686,7 +731,9 @@ class _Tile extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).clickable;
+    final m = menu;
+    return m == null ? tile : ContextMenuRegion(items: () => m(item), child: tile);
   }
 
   Widget _faceArt(double s) {
@@ -884,7 +931,7 @@ class _SetPiece extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ).clickable;
   }
 }
 
@@ -1107,7 +1154,7 @@ class _MusicShelf extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          ).clickable,
         ),
     ],
   );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/toon.dart';
+import '../web/desktop.dart';
 
 /// Online or Local, for the tables that come both ways (Cash Games,
 /// Blackjack): two halves of one pill, in the screen's own colours.
@@ -49,7 +50,7 @@ class WhereSwitch extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        ).clickable,
       );
     }
 

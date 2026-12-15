@@ -11,4 +11,11 @@ abstract final class WebPage {
   static void guardTabs() {}
 
   static void useHere() {}
+
+  /// Off the web: never offered.
+  static final installable = ValueNotifier<bool>(false);
+
+  static void watchInstall() {}
+
+  static Future<void> install() async {}
 }

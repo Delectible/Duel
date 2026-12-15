@@ -13,6 +13,7 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'sunk_art.dart';
 import 'sunk_controller.dart';
+import '../../../core/web/desktop.dart';
 
 const sunkGuide = [
   GuideStage(
@@ -499,7 +500,7 @@ class _Diver extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).clickable;
   }
 }
 

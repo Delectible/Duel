@@ -14,6 +14,7 @@ import '../../bank/dice.dart';
 import '../../bank/thrown_dice.dart';
 import '../../bank/ui/bank_bits.dart';
 import 'farkle_controller.dart';
+import '../../../core/web/desktop.dart';
 
 const farkleGuide = [
   GuideStage(
@@ -475,29 +476,31 @@ class _Shelf extends StatelessWidget {
       );
     }
     return Center(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, group) in c.shelf.indexed)
-              Pop(
-                key: ValueKey('shelf$i-${c.rollId}'),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                  decoration: Toon.box(Toon.card, radius: 10, shadow: 1),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final d in group) Die(d, size: 24),
-                      const SizedBox(width: 3),
-                      Text('+${farkleScore(group)}', style: Toon.text(12, weight: FontWeight.w700)),
-                    ],
+      child: MouseDragScroll(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, group) in c.shelf.indexed)
+                Pop(
+                  key: ValueKey('shelf$i-${c.rollId}'),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                    decoration: Toon.box(Toon.card, radius: 10, shadow: 1),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final d in group) Die(d, size: 24),
+                        const SizedBox(width: 3),
+                        Text('+${farkleScore(group)}', style: Toon.text(12, weight: FontWeight.w700)),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

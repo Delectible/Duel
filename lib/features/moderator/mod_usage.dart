@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/online/party.dart';
 import '../../core/theme/toon.dart';
 import 'mod_bits.dart';
+import '../../core/web/desktop.dart';
 
 /// Usage against Google's free tier: the outlook, a bar per limit, the
 /// last 14 days, and (folded away) the server's own details.
@@ -318,7 +319,7 @@ class _DailyChartState extends State<DailyChart> {
                   ),
                 ),
               ),
-            ),
+            ).clickable,
           ),
           const SizedBox(height: 6),
           Text(

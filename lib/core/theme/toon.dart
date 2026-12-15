@@ -91,6 +91,12 @@ abstract final class Toon {
       // Plain text on the page (Toon.text without a colour) is [fg].
       textTheme: base.textTheme.apply(bodyColor: fg, displayColor: fg, fontFamily: font),
       iconTheme: IconThemeData(color: fg),
+      // Hover hints (a mouse): Duel's ink and type, after a moment.
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(color: dark ? card : inkLight, borderRadius: BorderRadius.circular(8)),
+        textStyle: text(13, color: dark ? fg : cardFace),
+        waitDuration: const Duration(milliseconds: 400),
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: dark ? card : inkLight,
         contentTextStyle: text(15, color: dark ? fg : paper),
@@ -180,6 +186,24 @@ class _ToonButtonState extends State<ToonButton> {
   var _down = false;
   Timer? _repeat;
 
+  /// Focused from the keyboard (shows a ring).
+  var _focused = false;
+
+  /// Enter / Space on the focused button: a press.
+  void _activate() {
+    if (!_enabled) return;
+    HapticFeedback.lightImpact();
+    Sound.play(Sfx.tap, gain: 0.6);
+    widget.onPressed?.call();
+  }
+
+  /// (The browser's Enter is a [ButtonActivateIntent], Space an
+  /// [ActivateIntent].)
+  late final _actions = <Type, Action<Intent>>{
+    ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _activate()),
+    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(onInvoke: (_) => _activate()),
+  };
+
   bool get _enabled => widget.onPressed != null;
 
   void _press(bool down) {
@@ -246,6 +270,8 @@ class _ToonButtonState extends State<ToonButton> {
               HapticFeedback.heavyImpact();
               widget.onLongPress!();
             },
+      // A mouse's right click does what holding it does.
+      onSecondaryTap: widget.onLongPress,
       child: Padding(
         padding: const EdgeInsets.only(bottom: _depth),
         child: AnimatedContainer(
@@ -253,6 +279,13 @@ class _ToonButtonState extends State<ToonButton> {
           transform: Matrix4.translationValues(0, _down ? _depth : 0, 0),
           padding: widget.padding,
           decoration: Toon.box(color, radius: widget.radius, shadow: _down ? 0 : _depth),
+          // Reached with Tab (a keyboard): a blue ring.
+          foregroundDecoration: _focused
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  border: Border.all(color: Toon.blue, width: 3),
+                )
+              : null,
           child: DefaultTextStyle.merge(
             style: Toon.text(17, color: _enabled ? Toon.on(color) : Toon.muted),
             textAlign: TextAlign.center,
@@ -264,11 +297,18 @@ class _ToonButtonState extends State<ToonButton> {
         ),
       ),
     );
-    // A pointing hand under a mouse (the browser, desktops).
+    // A pointing hand under a mouse (the browser, desktops); Tab reaches
+    // it and Enter / Space presses it (a keyboard).
     final semantic = Semantics(
       button: true,
       enabled: _enabled,
-      child: _enabled ? MouseRegion(cursor: SystemMouseCursors.click, child: button) : button,
+      child: FocusableActionDetector(
+        enabled: _enabled,
+        mouseCursor: _enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onShowFocusHighlight: (on) => setState(() => _focused = on),
+        actions: _actions,
+        child: button,
+      ),
     );
     return widget.tooltip == null ? semantic : Tooltip(message: widget.tooltip, child: semantic);
   }

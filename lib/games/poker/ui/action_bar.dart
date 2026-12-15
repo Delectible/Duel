@@ -7,6 +7,7 @@ import 'package:duel_engine/poker/poker_hand.dart';
 import '../../../core/account/account.dart';
 import 'poker_controller.dart';
 import 'table_stats.dart';
+import '../../../core/web/desktop.dart';
 
 /// Fold / Check or Call / Raise, with a raise panel: − and + in big-blind
 /// steps (hold to repeat), and Min, ½ Pot, Pot, All-in.
@@ -156,8 +157,47 @@ class _ActionBarState extends State<ActionBar> {
     c.act(m);
   }
 
+  /// A keyboard: F fold, C check / call, R raise (A: the raise panel at
+  /// all-in); in the panel ↑ ↓ change it, Enter bets, Esc shuts it. Enter
+  /// for the next hand or the deal.
+  Map<LogicalKeyboardKey, VoidCallback?> _keys() {
+    if (c.waitingForYou) return {LogicalKeyboardKey.enter: c.nextHand, LogicalKeyboardKey.keyN: c.nextHand};
+    if (c.phase == TablePhase.shuffle) return {LogicalKeyboardKey.enter: c.shuffles > 0 ? c.deal : null};
+    if (!c.yourTurn || c.sittingOut || c.hand == null) return const {};
+    final legal = c.hand!.legalMoves();
+    void raisePanel(int to) => setState(() {
+      _raising = true;
+      _amount = to.clamp(legal.minRaiseTo, legal.maxRaiseTo);
+    });
+    if (_raising) {
+      final bb = c.hand!.bigBlind;
+      void step(int by) => setState(() => _amount = (_amount + by).clamp(legal.minRaiseTo, legal.maxRaiseTo));
+      return {
+        LogicalKeyboardKey.arrowUp: () => step(bb),
+        LogicalKeyboardKey.arrowRight: () => step(bb),
+        LogicalKeyboardKey.arrowDown: () => step(-bb),
+        LogicalKeyboardKey.arrowLeft: () => step(-bb),
+        LogicalKeyboardKey.enter: () => _act(Move.raiseTo(_amount)),
+        LogicalKeyboardKey.escape: () => setState(() => _raising = false),
+        LogicalKeyboardKey.keyA: () => setState(() => _amount = legal.maxRaiseTo),
+        LogicalKeyboardKey.keyF: () => _act(const Move.fold()),
+      };
+    }
+    return {
+      LogicalKeyboardKey.keyF: () => _act(const Move.fold()),
+      LogicalKeyboardKey.keyC: () => _act(legal.canCheck ? const Move.check() : const Move.call()),
+      LogicalKeyboardKey.keyK: legal.canCheck ? () => _act(const Move.check()) : null,
+      LogicalKeyboardKey.keyR: legal.canRaise ? () => raisePanel(_amount) : null,
+      LogicalKeyboardKey.keyA: legal.canRaise ? () => raisePanel(legal.maxRaiseTo) : null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    return GameKeys(keys: _keys(), child: _bar(context));
+  }
+
+  Widget _bar(BuildContext context) {
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
@@ -240,6 +280,7 @@ class _ActionBarState extends State<ActionBar> {
       child: ToonButton(
         key: const Key('next hand'),
         color: Toon.green,
+        tooltip: Desktop.keyTip(null, 'Enter'),
         onPressed: c.nextHand,
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -266,6 +307,7 @@ class _ActionBarState extends State<ActionBar> {
     child: ToonButton(
       key: const Key('deal'),
       color: Toon.green,
+      tooltip: Desktop.keyTip(null, 'Enter'),
       onPressed: c.shuffles > 0 ? c.deal : null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -365,6 +407,7 @@ class _ActionBarState extends State<ActionBar> {
         ToonButton(
           key: const Key('fold'),
           color: Toon.red,
+          tooltip: Desktop.keyTip(null, 'F'),
           onPressed: () => _act(const Move.fold()),
           child: const Text('Fold'),
         ),
@@ -374,6 +417,7 @@ class _ActionBarState extends State<ActionBar> {
         ToonButton(
           key: const Key('call'),
           color: legal.canCheck ? Toon.blue : Toon.green,
+          tooltip: Desktop.keyTip(null, 'C'),
           onPressed: () => _act(legal.canCheck ? const Move.check() : const Move.call()),
           child: Text(
             legal.canCheck
@@ -388,6 +432,7 @@ class _ActionBarState extends State<ActionBar> {
         ToonButton(
           key: const Key('raise'),
           color: Toon.orange,
+          tooltip: Desktop.keyTip(null, onlyAllIn ? 'R or A' : 'R; A for all-in'),
           onPressed: !legal.canRaise
               ? null
               : onlyAllIn
@@ -458,20 +503,27 @@ class _ActionBarState extends State<ActionBar> {
             ToonButton(
               repeat: true,
               color: Toon.card,
+              tooltip: Desktop.keyTip(null, '↓'),
               onPressed: _amount > legal.minRaiseTo ? () => set(_amount - bb) : null,
               child: const Icon(Icons.remove_rounded, size: 26),
             ),
             Expanded(
-              child: Column(
-                children: [
-                  Text(allIn ? 'All-in' : word, style: Toon.text(14, color: Toon.muted)),
-                  Text(chips(_amount), style: Toon.text(30, weight: FontWeight.w700)),
-                ],
+              // A mouse wheel over the amount: up and down a big blind.
+              child: WheelStep(
+                onUp: () => set(_amount + bb),
+                onDown: () => set(_amount - bb),
+                child: Column(
+                  children: [
+                    Text(allIn ? 'All-in' : word, style: Toon.text(14, color: Toon.muted)),
+                    Text(chips(_amount), style: Toon.text(30, weight: FontWeight.w700)),
+                  ],
+                ),
               ),
             ),
             ToonButton(
               repeat: true,
               color: Toon.card,
+              tooltip: Desktop.keyTip(null, '↑'),
               onPressed: _amount < legal.maxRaiseTo ? () => set(_amount + bb) : null,
               child: const Icon(Icons.add_rounded, size: 26),
             ),
@@ -491,6 +543,7 @@ class _ActionBarState extends State<ActionBar> {
           children: [
             ToonButton(
               color: Toon.card,
+              tooltip: Desktop.keyTip(null, 'Esc'),
               onPressed: () => setState(() => _raising = false),
               child: const Icon(Icons.arrow_back_rounded),
             ),
@@ -499,6 +552,7 @@ class _ActionBarState extends State<ActionBar> {
               child: ToonButton(
                 key: const Key('confirm raise'),
                 color: allIn ? Toon.red : Toon.orange,
+                tooltip: Desktop.keyTip(null, 'Enter; ↑ ↓ change it'),
                 onPressed: () => _act(Move.raiseTo(_amount)),
                 child: Text(allIn ? 'All-in ${chips(_amount)}' : '$word ${chips(_amount)}'),
               ),

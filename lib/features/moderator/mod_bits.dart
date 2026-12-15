@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/online/party.dart';
 import '../../core/theme/toon.dart';
+import '../../core/web/desktop.dart';
 
 // --- Words for numbers ------------------------------------------------------------
 
@@ -178,7 +179,7 @@ class _ModMoreState extends State<ModMore> {
             ],
           ),
         ),
-      ),
+      ).clickable,
       if (_open) ...widget.children,
     ],
   );
@@ -389,7 +390,7 @@ class ModRow extends StatelessWidget {
           ],
         ),
       ),
-    ),
+    ).clickable,
   );
 }
 

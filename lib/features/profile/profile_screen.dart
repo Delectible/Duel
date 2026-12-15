@@ -10,6 +10,7 @@ import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 import '../friends/friends_screen.dart';
 import '../store/store_screen.dart';
+import '../../core/web/desktop.dart';
 
 /// Your name, your face, your money and how each game has gone.
 class ProfileScreen extends StatefulWidget {
@@ -103,7 +104,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     key: Key('badge ${c.id}'),
                     onTap: () => showSetBadge(context, c, account),
                     child: SetBadge(set: c, size: 38),
-                  ),
+                  ).clickable,
               ],
             ),
           ],
@@ -318,7 +319,7 @@ class _AvatarPickerState extends State<_AvatarPicker> {
                           ),
                         ),
                       ),
-                    );
+                    ).clickable;
                   }(),
               ],
             );

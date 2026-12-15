@@ -1,4 +1,5 @@
 {
+    "id": "/",
     "name": "Duel",
     "short_name": "Duel",
     "start_url": "/",
@@ -8,6 +9,7 @@
     "theme_color": "#FFC745",
     "description": "Card games with a friend, or against a bot.",
     "orientation": "any",
+    "categories": ["games"],
     "prefer_related_applications": false,
     "icons": [
         {

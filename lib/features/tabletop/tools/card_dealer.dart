@@ -15,6 +15,7 @@ import '../../../core/theme/toon.dart';
 import '../scorer/presets.dart';
 import '../scorer/scorer_tools.dart';
 import 'tool_page.dart';
+import '../../../core/web/desktop.dart';
 
 /// The card dealer's table, here or the party's: what's public (the deck's
 /// size, the face-up pile, how many each holds, the log) and your hand.
@@ -249,49 +250,53 @@ class _CardDealerState extends State<CardDealer> {
             final wide = box.maxWidth > box.maxHeight;
             final players = SizedBox(
               height: 46,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  for (final (i, p) in c.players.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: GestureDetector(
-                        key: Key('seat $i'),
-                        onTap: c.shared
-                            ? null
-                            : () => setState(() {
-                                c.seat = p;
-                                _peek = false;
-                                _picked = null;
-                              }),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: Toon.box(
-                            (c.shared ? p == c.me : p == c.seat) ? scoreColor(i) : Toon.card,
-                            radius: 12,
-                            shadow: 1,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                c.name(p),
-                                style: Toon.text(
-                                  14,
-                                  weight: FontWeight.w700,
-                                  color: (c.shared ? p == c.me : p == c.seat) ? Toon.on(scoreColor(i)) : null,
+              child: MouseDragScroll(
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    for (final (i, p) in c.players.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: GestureDetector(
+                          key: Key('seat $i'),
+                          onTap: c.shared
+                              ? null
+                              : () => setState(() {
+                                  c.seat = p;
+                                  _peek = false;
+                                  _picked = null;
+                                }),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: Toon.box(
+                              (c.shared ? p == c.me : p == c.seat) ? scoreColor(i) : Toon.card,
+                              radius: 12,
+                              shadow: 1,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  c.name(p),
+                                  style: Toon.text(
+                                    14,
+                                    weight: FontWeight.w700,
+                                    color: (c.shared ? p == c.me : p == c.seat)
+                                        ? Toon.on(scoreColor(i))
+                                        : null,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(Icons.style_rounded, size: 16),
-                              Text('${c.count(p)}', style: Toon.text(14, weight: FontWeight.w700)),
-                            ],
+                                const SizedBox(width: 6),
+                                const Icon(Icons.style_rounded, size: 16),
+                                Text('${c.count(p)}', style: Toon.text(14, weight: FontWeight.w700)),
+                              ],
+                            ),
                           ),
-                        ),
+                        ).clickable,
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             );
             final table = Expanded(
@@ -411,7 +416,7 @@ class _CardDealerState extends State<CardDealer> {
                                       key: Key('card $card'),
                                       onTap: () => setState(() => _picked = card == _picked ? null : card),
                                       child: CardView(card: card, width: w, glow: card == _picked),
-                                    ),
+                                    ).clickable,
                                   ),
                               ],
                             ),
@@ -448,7 +453,7 @@ class _CardDealerState extends State<CardDealer> {
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           child: const Text('Peek'),
                         ),
-                      ),
+                      ).clickable,
                     ),
                   Expanded(
                     child: ToonButton(
@@ -522,7 +527,7 @@ class _Stack extends StatelessWidget {
         ),
       ],
     ),
-  );
+  ).clickable;
 }
 
 class _Empty extends StatelessWidget {

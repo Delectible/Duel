@@ -25,6 +25,7 @@ import '../at_home.dart';
 import '../bj_notes.dart';
 import 'bj_screen.dart';
 import 'bj_tables.dart';
+import '../../../core/web/desktop.dart';
 
 /// The casino floor's own colours (like the Poker Lounge has its own).
 abstract final class Casino {
@@ -515,7 +516,7 @@ class _HouseRules extends StatelessWidget {
         ],
       ),
     ),
-  );
+  ).clickable;
 }
 
 /// The house rules sheet: each rule, the usual choice marked.
@@ -795,7 +796,7 @@ class _TableCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      ).tileLift,
     );
   }
 }

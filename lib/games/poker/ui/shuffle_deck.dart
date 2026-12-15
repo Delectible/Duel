@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/cards/card_view.dart';
 import '../../../core/theme/toon.dart';
+import '../../../core/web/desktop.dart';
 
 /// The deck on the table when it's your deal. Tap or swipe it to riffle:
 /// it splits into two halves that lean apart, then the cards fall back
@@ -98,7 +99,7 @@ class _ShuffleDeckState extends State<ShuffleDeck> with SingleTickerProviderStat
                 ),
               ),
             ),
-          ),
+          ).clickable,
         ),
       ],
     );

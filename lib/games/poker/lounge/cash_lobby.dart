@@ -17,6 +17,7 @@ import '../../../core/theme/toon.dart';
 import '../../../features/party/party_call.dart';
 import '../ui/cash_screen.dart';
 import 'lounge_modes.dart';
+import '../../../core/web/desktop.dart';
 
 /// The cash tables as this phone sees them when it can't reach the shared
 /// ones: the same four tables, their bots playing on in their own time
@@ -250,6 +251,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
                       key: const Key('lobby back'),
                       color: Lounge.panel,
                       padding: const EdgeInsets.all(8),
+                      tooltip: 'Back',
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Icon(Icons.arrow_back_rounded, size: 24, color: Lounge.cream),
                     ),
@@ -550,7 +552,7 @@ class _TableCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      ).tileLift,
     );
   }
 }
@@ -637,7 +639,7 @@ Future<int?> chooseSeat(BuildContext context, CashTableState table) => showModal
                                         ),
                                       ],
                                     ),
-                                  )
+                                  ).clickable
                                 : Column(
                                     children: [
                                       Face(

@@ -15,6 +15,7 @@ import '../../../core/theme/toon.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
 import 'fish_controller.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/web/desktop.dart';
 
 const fishGuide = [
   GuideStage(
@@ -471,7 +472,7 @@ class _Pond extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).clickable;
   }
 }
 
@@ -642,7 +643,7 @@ class _Opponent extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).clickable;
   }
 }
 
@@ -686,7 +687,7 @@ class _Hand extends StatelessWidget {
                       key: ValueKey('card ${card.id}'),
                       onTap: canPick ? () => c.pick(card.rank) : null,
                       child: CardView(card: card, width: w, glow: c.selected == card.rank),
-                    ),
+                    ).lifts,
                   ),
                 ),
             ],

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/toon.dart';
 import '../dice.dart';
+import '../../../core/web/desktop.dart';
 
 /// How long the dice take to land.
 const diceRollMs = 1300;
@@ -162,7 +163,7 @@ class SwipeToRoll extends StatelessWidget {
         if (enabled && hint != null) Positioned(bottom: -4, child: IgnorePointer(child: SwipeHint(hint!))),
       ],
     ),
-  );
+  ).clickable;
 }
 
 /// "Swipe up to roll": bobs a few times, then rests.
@@ -204,7 +205,10 @@ class SwipeHintState extends State<SwipeHint> with SingleTickerProviderStateMixi
             const Icon(Icons.keyboard_double_arrow_up_rounded, color: Colors.white, size: 18),
             const SizedBox(width: 4),
             Text(
-              widget.text,
+              // A desktop: no swiping there.
+              Desktop.hints
+                  ? widget.text.replaceFirst(RegExp(r'^Swipe up( or tap)?'), 'Click or press Space')
+                  : widget.text,
               style: Toon.text(14, weight: FontWeight.w700, color: Colors.white),
             ),
           ],
