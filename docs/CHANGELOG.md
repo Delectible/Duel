@@ -899,6 +899,12 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 65. Polish after 1.8.1 (requested 2026-12-15)
+
+- [~] **65.1 Your devices on one screen**: Settings has one "Your devices"
+  button; its screen lists your devices (Remove), shows a link code on
+  "Show a code" (with Copy and the QR) and takes another device's code.
+
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 
 - [x] **64.1 The browser runs smoother** → 1.8.1 · 2026-12-15 · 4f42cd1 ·: the site is built with

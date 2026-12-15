@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr/qr.dart';
 
 import '../../core/account/account.dart';
@@ -10,8 +11,8 @@ import '../../core/online/social.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 
-/// Settings' "Your devices": link another device, enter another device's
-/// code, see and remove your devices. Nothing offline.
+/// Settings' "Your devices": one button to the one screen that has it all.
+/// Nothing offline.
 class DeviceButtons extends StatelessWidget {
   const DeviceButtons({super.key});
 
@@ -19,24 +20,25 @@ class DeviceButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final social = Social.of(PartyScope.of(context));
     if (social == null) return const SizedBox.shrink();
-    Widget button(String key, IconData icon, String title, String about, Widget screen) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
       child: ToonButton(
-        key: Key(key),
+        key: const Key('devices'),
         color: Toon.card,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
+        onPressed: () =>
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DevicesScreen())),
         child: Row(
           children: [
-            Icon(icon),
+            const Icon(Icons.devices_rounded),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, textAlign: TextAlign.start, style: Toon.text(16)),
+                  Text('Your devices', textAlign: TextAlign.start, style: Toon.text(16)),
                   Text(
-                    about,
+                    'Play as you on a tablet, another phone or in a browser; link one, or enter a code.',
                     textAlign: TextAlign.start,
                     style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
                   ),
@@ -48,62 +50,36 @@ class DeviceButtons extends StatelessWidget {
         ),
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Your devices', style: Toon.text(18, weight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        button(
-          'link out',
-          Icons.devices_rounded,
-          'Link a device',
-          'Play as you on a tablet, another phone or in a browser: same pips, friends and record.',
-          const LinkOutScreen(),
-        ),
-        button(
-          'link in',
-          Icons.pin_rounded,
-          'Have a code?',
-          'Another device shows one: make this device that player.',
-          const LinkInScreen(),
-        ),
-        button(
-          'devices',
-          Icons.phonelink_setup_rounded,
-          'Your devices',
-          'Where you play as you. Remove one you no longer use.',
-          const DevicesScreen(),
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
   }
 }
 
-/// On a device already playing: a code (and its QR) for the other device,
-/// good for ten minutes.
-class LinkOutScreen extends StatefulWidget {
-  const LinkOutScreen({super.key});
+/// A code (and its QR) for the other device, good for ten minutes, with
+/// Copy. [start]: ask for one at once; else a "Show a code" button first.
+class LinkCodeCard extends StatefulWidget {
+  const LinkCodeCard({super.key, this.start = false});
+
+  final bool start;
 
   @override
-  State<LinkOutScreen> createState() => _LinkOutScreenState();
+  State<LinkCodeCard> createState() => _LinkCodeCardState();
 }
 
-class _LinkOutScreenState extends State<LinkOutScreen> {
+class _LinkCodeCardState extends State<LinkCodeCard> {
   ({String code, DateTime until})? _link;
   String? _error;
+  var _asked = false;
   Timer? _tick;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
+    if (widget.start) WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
   }
 
   Future<void> _start() async {
     final social = Social.of(PartyScope.read(context));
     if (social == null) return;
-    setState(() => _error = _link = null);
+    setState(() => (_error = _link = null, _asked = true));
     try {
       final link = await social.linkOut();
       if (!mounted) return;
@@ -119,6 +95,13 @@ class _LinkOutScreenState extends State<LinkOutScreen> {
     }
   }
 
+  void _copy(String code) {
+    unawaited(Clipboard.setData(ClipboardData(text: code)));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Code copied')));
+  }
+
   @override
   void dispose() {
     _tick?.cancel();
@@ -131,107 +114,132 @@ class _LinkOutScreenState extends State<LinkOutScreen> {
     final left = link?.until.difference(DateTime.now());
     final over = left != null && left.isNegative;
     if (over) _tick?.cancel();
-    return DoingMark(
-      doing: DoingNow.menu,
-      child: Scaffold(
-        body: SplitPage(
-          left: [
-            _header(context, 'Link a device'),
-            const SizedBox(height: 16),
-            Text(
-              'On the other device, open Duel (the app, or Duel in a browser) and enter this code: '
-              'on its first open tap "Link it", or go to Settings > Have a code?',
-              style: Toon.text(16, weight: FontWeight.w500),
+    if (!_asked) {
+      return ToonButton(
+        key: const Key('link out'),
+        color: Toon.yellow,
+        padding: const EdgeInsets.all(14),
+        onPressed: _start,
+        child: Text('Show a code', style: Toon.text(18, weight: FontWeight.w700)),
+      );
+    }
+    if (_error != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ToonBox(
+            child: Text(_error!, style: Toon.text(16, weight: FontWeight.w500)),
+          ),
+          const SizedBox(height: 10),
+          ToonButton(
+            key: const Key('link retry'),
+            color: Toon.yellow,
+            onPressed: _start,
+            child: const Text('Try again'),
+          ),
+        ],
+      );
+    }
+    if (link == null) {
+      return const Center(
+        child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+      );
+    }
+    return ToonBox(
+      color: Toon.yellow,
+      child: Column(
+        children: [
+          Text('Your link code', style: Toon.text(15, color: Toon.inkLight)),
+          FittedBox(
+            child: Text(
+              over ? '--------' : link.code,
+              key: const Key('link code'),
+              style: Toon.text(40, weight: FontWeight.w700, color: Toon.inkLight).copyWith(letterSpacing: 6),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Then both play as you: the same pips, friends, things you own and record. '
-              'This device stays linked too.',
-              style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
+          ),
+          if (!over) ...[
+            const SizedBox(height: 4),
+            ToonButton(
+              key: const Key('link copy'),
+              color: Toon.card,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              onPressed: () => _copy(link.code),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.copy_rounded, size: 18),
+                  const SizedBox(width: 6),
+                  Text('Copy', style: Toon.text(15)),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+              child: QrPicture(text: link.code, size: 150),
+            ),
           ],
-          right: [
-            if (_error != null) ...[
-              ToonBox(
-                child: Text(_error!, style: Toon.text(16, weight: FontWeight.w500)),
-              ),
-              const SizedBox(height: 10),
-              ToonButton(
-                key: const Key('link retry'),
-                color: Toon.yellow,
-                onPressed: _start,
-                child: const Text('Try again'),
-              ),
-            ] else if (link == null)
-              const Center(
-                child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
-              )
-            else
-              ToonBox(
-                color: Toon.yellow,
-                child: Column(
-                  children: [
-                    Text('Your link code', style: Toon.text(15, color: Toon.inkLight)),
-                    FittedBox(
-                      child: Text(
-                        over ? '--------' : link.code,
-                        key: const Key('link code'),
-                        style: Toon.text(
-                          40,
-                          weight: FontWeight.w700,
-                          color: Toon.inkLight,
-                        ).copyWith(letterSpacing: 6),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (!over)
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: QrPicture(text: link.code, size: 150),
-                      ),
-                    const SizedBox(height: 8),
-                    Text(
-                      over
-                          ? 'That code has run out.'
-                          : 'Works for ${left!.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}',
-                      style: Toon.text(15, color: Toon.inkLight),
-                    ),
-                    if (over) ...[
-                      const SizedBox(height: 8),
-                      ToonButton(
-                        key: const Key('link new code'),
-                        color: Toon.card,
-                        onPressed: _start,
-                        child: const Text('New code'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          Text(
+            over
+                ? 'That code has run out.'
+                : 'Works for ${left!.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}',
+            style: Toon.text(15, color: Toon.inkLight),
+          ),
+          if (over) ...[
+            const SizedBox(height: 8),
+            ToonButton(
+              key: const Key('link new code'),
+              color: Toon.card,
+              onPressed: _start,
+              child: const Text('New code'),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-/// On the device being linked: type in the other device's code and play
-/// as that player (this device's own account is left behind). A 1.7
-/// phone's move code works here too.
-class LinkInScreen extends StatefulWidget {
-  const LinkInScreen({super.key});
+/// On a device already playing: just the code (the devices screen has it
+/// too).
+class LinkOutScreen extends StatelessWidget {
+  const LinkOutScreen({super.key});
 
   @override
-  State<LinkInScreen> createState() => _LinkInScreenState();
+  Widget build(BuildContext context) => DoingMark(
+    doing: DoingNow.menu,
+    child: Scaffold(
+      body: SplitPage(
+        left: [
+          _header(context, 'Link a device'),
+          const SizedBox(height: 16),
+          Text(_linkOutHow, style: Toon.text(16, weight: FontWeight.w500)),
+          const SizedBox(height: 16),
+        ],
+        right: const [LinkCodeCard(start: true), SizedBox(height: 16)],
+      ),
+    ),
+  );
 }
 
-class _LinkInScreenState extends State<LinkInScreen> {
+const _linkOutHow =
+    'On the other device, open Duel (the app, or Duel in a browser) and enter this code: on its first '
+    'open tap "Link it", or go to Settings > Your devices. Both then play as you: the same pips, '
+    'friends, things you own and record.';
+
+/// Typing in the other device's code: this device then plays as that
+/// player (its own account is left behind). A 1.7 phone's move code works
+/// here too.
+class LinkCodeEntry extends StatefulWidget {
+  const LinkCodeEntry({super.key});
+
+  @override
+  State<LinkCodeEntry> createState() => _LinkCodeEntryState();
+}
+
+class _LinkCodeEntryState extends State<LinkCodeEntry> {
   final _code = TextEditingController();
   var _busy = false;
 
@@ -259,6 +267,54 @@ class _LinkInScreenState extends State<LinkInScreen> {
   }
 
   @override
+  Widget build(BuildContext context) => ToonBox(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Link code', style: Toon.text(18, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: Toon.box(Toon.paper, radius: 12, shadow: 0),
+          child: TextField(
+            key: const Key('link code field'),
+            controller: _code,
+            maxLength: 8,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: Toon.text(24, weight: FontWeight.w700).copyWith(letterSpacing: 4),
+            cursorColor: Toon.fg,
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              counterText: '',
+              hintText: 'ABCD1234',
+            ),
+            onSubmitted: (_) => _go(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ToonButton(
+          key: const Key('link here'),
+          color: Toon.purple,
+          padding: const EdgeInsets.all(14),
+          onPressed: _busy ? null : _go,
+          child: Text(
+            _busy ? 'Linking…' : 'Link this device',
+            style: Toon.text(18, weight: FontWeight.w700, color: Toon.on(Toon.purple)),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// On the device being linked, from the welcome screen: just the code
+/// entry.
+class LinkInScreen extends StatelessWidget {
+  const LinkInScreen({super.key});
+
+  @override
   Widget build(BuildContext context) => DoingMark(
     doing: DoingNow.menu,
     child: Scaffold(
@@ -266,67 +322,22 @@ class _LinkInScreenState extends State<LinkInScreen> {
         left: [
           _header(context, 'Link this device'),
           const SizedBox(height: 16),
-          Text(
-            'On the device you already play on: Settings > Link a device. It shows a code: type it in here.',
-            style: Toon.text(16, weight: FontWeight.w500),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'This device then plays as that player. Whatever is on it now is left behind.',
-            style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
-          ),
+          Text(_linkInHow, style: Toon.text(16, weight: FontWeight.w500)),
           const SizedBox(height: 16),
         ],
-        right: [
-          ToonBox(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Link code', style: Toon.text(18, weight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: Toon.box(Toon.paper, radius: 12, shadow: 0),
-                  child: TextField(
-                    key: const Key('link code field'),
-                    controller: _code,
-                    maxLength: 8,
-                    textCapitalization: TextCapitalization.characters,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    style: Toon.text(24, weight: FontWeight.w700).copyWith(letterSpacing: 4),
-                    cursorColor: Toon.fg,
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      counterText: '',
-                      hintText: 'ABCD1234',
-                    ),
-                    onSubmitted: (_) => _go(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ToonButton(
-                  key: const Key('link here'),
-                  color: Toon.purple,
-                  padding: const EdgeInsets.all(14),
-                  onPressed: _busy ? null : _go,
-                  child: Text(
-                    _busy ? 'Linking…' : 'Link this device',
-                    style: Toon.text(18, weight: FontWeight.w700, color: Toon.on(Toon.purple)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
+        right: const [LinkCodeEntry(), SizedBox(height: 16)],
       ),
     ),
   );
 }
 
-/// Your devices: each one's name and when it was last seen, this one
-/// marked; Remove takes one off your player (it starts afresh).
+const _linkInHow =
+    'On the device you already play on: Settings > Your devices > Show a code. Type it in here. '
+    'This device then plays as that player; whatever is on it now is left behind.';
+
+/// Your devices, all in one: each device (name, last seen, this one
+/// marked) with Remove; a code to link another; and entering another
+/// device's code.
 class DevicesScreen extends StatefulWidget {
   const DevicesScreen({super.key});
 
@@ -404,77 +415,95 @@ class _DevicesScreenState extends State<DevicesScreen> {
         body: SplitPage(
           left: [
             _header(context, 'Your devices'),
-            const SizedBox(height: 16),
-            Text(
-              'Every device here plays as you, with the same pips, friends, things you own and record.',
-              style: Toon.text(16, weight: FontWeight.w500),
-            ),
             const SizedBox(height: 12),
             Text(
+              'Every device here plays as you, with the same pips, friends, things you own and record. '
               'Lost one, or sold it? Remove it: it starts afresh as a new player.',
               style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
             ),
+            const SizedBox(height: 12),
+            ..._list(devices, now),
             const SizedBox(height: 16),
           ],
           right: [
-            if (_error != null) ...[
-              ToonBox(
-                child: Text(_error!, style: Toon.text(16, weight: FontWeight.w500)),
-              ),
-              const SizedBox(height: 10),
-              ToonButton(
-                key: const Key('devices retry'),
-                color: Toon.yellow,
-                onPressed: _load,
-                child: const Text('Try again'),
-              ),
-            ] else if (devices == null)
-              const Center(
-                child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
-              )
-            else
-              for (final d in devices)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ToonBox(
-                    key: Key('device ${d.id}'),
-                    padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-                    child: Row(
-                      children: [
-                        Icon(switch (d.platform) {
-                          'web' => Icons.language_rounded,
-                          _ when d.label.contains('Pad') || d.label.contains('tablet') =>
-                            Icons.tablet_rounded,
-                          _ => Icons.smartphone_rounded,
-                        }),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(d.you ? '${d.label} (this one)' : d.label, style: Toon.text(16)),
-                              Text(
-                                d.you ? 'Here now' : 'Last seen ${ago(d.seen, now)}',
-                                style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          key: Key('remove device ${d.id}'),
-                          onPressed: () => _remove(d),
-                          child: Text('Remove', style: Toon.text(15, color: Toon.red)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            Text('Link another device', style: Toon.text(18, weight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(
+              _linkOutHow,
+              style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+            ),
+            const SizedBox(height: 10),
+            const LinkCodeCard(),
+            const SizedBox(height: 20),
+            Text('Have a code?', style: Toon.text(18, weight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(
+              'Another device shows one: type it in to make this device that player. '
+              'Whatever is on this one now is left behind.',
+              style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+            ),
+            const SizedBox(height: 10),
+            const LinkCodeEntry(),
             const SizedBox(height: 16),
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _list(List<LinkedDevice>? devices, DateTime now) => [
+    if (_error != null) ...[
+      ToonBox(
+        child: Text(_error!, style: Toon.text(16, weight: FontWeight.w500)),
+      ),
+      const SizedBox(height: 10),
+      ToonButton(
+        key: const Key('devices retry'),
+        color: Toon.yellow,
+        onPressed: _load,
+        child: const Text('Try again'),
+      ),
+    ] else if (devices == null)
+      const Center(
+        child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+      )
+    else
+      for (final d in devices)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ToonBox(
+            key: Key('device ${d.id}'),
+            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+            child: Row(
+              children: [
+                Icon(switch (d.platform) {
+                  'web' => Icons.language_rounded,
+                  _ when d.label.contains('Pad') || d.label.contains('tablet') => Icons.tablet_rounded,
+                  _ => Icons.smartphone_rounded,
+                }),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(d.you ? '${d.label} (this one)' : d.label, style: Toon.text(16)),
+                      Text(
+                        d.you ? 'Here now' : 'Last seen ${ago(d.seen, now)}',
+                        style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  key: Key('remove device ${d.id}'),
+                  onPressed: () => _remove(d),
+                  child: Text('Remove', style: Toon.text(15, color: Toon.red)),
+                ),
+              ],
+            ),
+          ),
+        ),
+  ];
 }
 
 /// "just now", "5 min ago", "3 hours ago", "2 days ago".

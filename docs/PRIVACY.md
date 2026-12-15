@@ -70,7 +70,7 @@ achievements, streaks), your settings (theme, card back, music and
 sound, volumes, currency, recent stakes) and a Tournament or Boss Tables
 game in progress. Only you (your devices) can read it. It's saved a few
 seconds after it changes and read when Duel opens. Linking a device uses a
-one-time code from Settings > Link a device, kept for at most 10 minutes
+one-time code from Settings > Your devices, kept for at most 10 minutes
 and then deleted. Settings > Your devices lists your devices; Remove
 takes one off, and it starts afresh as a new player. (Older versions of
 the app could move to a new phone with a code instead: that copy of the

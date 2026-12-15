@@ -117,7 +117,6 @@ void main() {
           300,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.byKey(const Key('link out')), findsOneWidget);
         await shot(tester, 'settings_devices_${phone}_$look');
         Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
         await wait(600);
@@ -144,6 +143,15 @@ void main() {
         expect(find.byKey(Key('device ${luca.ids.installId}')), findsOneWidget);
         expect(find.byKey(Key('device ${tablet.ids.installId}')), findsOneWidget);
         expect(find.text('Android phone (this one)'), findsOneWidget);
+        expect(find.byKey(const Key('link code field')), findsOneWidget, reason: 'all on one screen');
+        await tester.ensureVisible(find.byKey(const Key('link out')));
+        await tester.tap(find.byKey(const Key('link out')));
+        await wait(600);
+        expect(find.byKey(const Key('link code')), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const Key('link copy')));
+        await tester.tap(find.byKey(const Key('link copy')));
+        await wait();
+        expect(find.text('Code copied'), findsOneWidget);
         await shot(tester, 'devices_${phone}_$look');
         tablet.dispose();
         await close();
