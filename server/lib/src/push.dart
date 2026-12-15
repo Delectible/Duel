@@ -25,6 +25,10 @@ class Push {
   /// Only if they're not in the app right now (see [Outbox.present]).
   final bool onlyIfAway;
 
+  /// The same, with its inbox `note` id in [data].
+  Push withNote(String id) =>
+      Push(uid: uid, title: title, body: body, data: {...data, 'note': id}, onlyIfAway: onlyIfAway);
+
   @override
   String toString() => 'Push($uid: $title / $body $data)';
 }
@@ -128,6 +132,10 @@ class Outbox implements Store {
   final DateTime Function() _clock;
 
   static final _queues = Expando<List<Push>>();
+  static var _seq = 0;
+
+  /// How long an inbox note is kept (Firestore TTL on `expireAt`).
+  static const inboxLife = Duration(days: 1);
 
   /// Sends [push] once the transaction [tx] has committed.
   static void queue(Tx tx, Push push) => _queues[tx]?.add(push);
@@ -186,11 +194,31 @@ class Outbox implements Store {
 
   /// Sends each of [pushes] to every device of its player that has a
   /// token.
+  ///
+  /// Those that go out whether or not the app is open (invites, friends)
+  /// also land in `inbox/{uid}` (the latest one, kept a day): an app
+  /// that's open shows it as a banner even with no push (the browser, an
+  /// iPhone build without it). `note` ties the two together, so a phone
+  /// that gets both shows it once.
   Future<void> deliver(List<Push> pushes) => Future.wait([
-    for (final p in pushes)
+    for (final raw in pushes)
       () async {
+        final now = _clock();
+        final p = raw.onlyIfAway ? raw : raw.withNote('${now.microsecondsSinceEpoch}${_seq++}');
+        if (!p.onlyIfAway) {
+          await inner.transaction((tx) async {
+            tx.set('inbox/${p.uid}', {
+              'note': p.data['note'],
+              'title': p.title,
+              'body': p.body,
+              'data': p.data,
+              'at': now.millisecondsSinceEpoch,
+              'expireAt': now.toUtc().add(inboxLife),
+            });
+          });
+        }
         final player = await inner.get('players/${p.uid}');
-        if (p.onlyIfAway && present(player, _clock())) return;
+        if (p.onlyIfAway && present(player, now)) return;
         await Future.wait([
           for (final token in tokens(player))
             () async {

@@ -283,6 +283,17 @@ void main() {
     await close();
   });
 
+  testWidgets('an invite with no push (the browser) still shows a banner with Join', (tester) async {
+    await open(tester, phones['small']!);
+    expect(await run(() => sam.social.friends.invite(luca.auth.currentUid!)), isNull);
+    await wait();
+    expect(find.byKey(const Key('push banner')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('banner open')));
+    await wait(1200);
+    expect(luca.party.partyId, sam.party.partyId);
+    await close();
+  });
+
   testWidgets("linking this phone to Sam's player; Sam's phone stays linked", (tester) async {
     await open(tester, phones['small']!);
     final samUid = sam.auth.currentUid!;

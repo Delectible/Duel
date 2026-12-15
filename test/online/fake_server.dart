@@ -9,12 +9,15 @@ import 'package:shelf/shelf.dart' as shelf;
 /// The real referee and its HTTP routes, in memory, with Firestore's live
 /// documents and read rules played by hand. Each [player] is one phone.
 class FakeServer {
-  FakeServer({int seed = 1}) {
-    referee = server.Referee(store, rng: Random(seed), clock: () => now);
+  FakeServer({int seed = 1, bool outbox = false}) {
+    // [outbox]: notifications go out (to [pusher]) and land in `inbox/`.
+    final s = outbox ? server.Outbox(store, pusher, clock: () => now) : store;
+    referee = server.Referee(s, rng: Random(seed), clock: () => now);
     handler = server.api(referee, const server.TrustingVerifier());
   }
 
   final store = server.MemoryStore();
+  final pusher = server.FakePusher();
   late final server.Referee referee;
   late final shelf.Handler handler;
   DateTime now = DateTime.utc(2026, 10, 16, 12);
@@ -55,9 +58,12 @@ class FakeServer {
       }
       final doc = await store.get(w.path);
       // Rules: parties to members, games to players, hands, wallets and
-      // profiles to their owner.
+      // profiles and inboxes to their owner.
       final bool visible;
-      if (w.path.contains('/hands/') || w.path.startsWith('wallets/') || w.path.startsWith('profiles/')) {
+      if (w.path.contains('/hands/') ||
+          w.path.startsWith('wallets/') ||
+          w.path.startsWith('profiles/') ||
+          w.path.startsWith('inbox/')) {
         visible = doc != null && w.path.endsWith('/${w.uid}');
       } else if (w.path.startsWith('cash/') || w.path.startsWith('bj/') || w.path == 'config/notice') {
         visible = doc != null;

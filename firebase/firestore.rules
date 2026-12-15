@@ -34,6 +34,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Your latest invite / new friend (a banner while the app is open):
+    // only you read it; the referee writes it.
+    match /inbox/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // Your account (purchases, record, name, face, choices), shared by your
     // linked devices: only you read it; the referee saves it.
     match /profiles/{uid} {

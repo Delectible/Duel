@@ -11,7 +11,7 @@ import 'fake_server.dart';
 
 /// A [FakeServer] whose referee mints custom tokens ([ref.FakeMinter]).
 FakeServer socialServer({int seed = 1}) {
-  final srv = FakeServer(seed: seed)..now = DateTime.now().toUtc();
+  final srv = FakeServer(seed: seed, outbox: true)..now = DateTime.now().toUtc();
   srv.referee.tokens = const ref.FakeMinter();
   return srv;
 }

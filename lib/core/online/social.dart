@@ -131,7 +131,7 @@ class Social extends ChangeNotifier {
           unawaited(hello(force: true));
         }),
       )
-      ..add(push.received.listen(_received.add))
+      ..add(push.received.listen(_note))
       ..add(push.opened.listen(_tap));
     unawaited(() async {
       final first = await push.initial();
@@ -140,12 +140,49 @@ class Social extends ChangeNotifier {
     unawaited(() async {
       _token = await push.token();
       await hello(force: true);
+      _watchInbox();
       await friends.refresh();
     }());
     profile.start();
   }
 
+  /// Inbox notes already shown (a push and its inbox copy show once).
+  final _notes = <String>{};
+  final _startedAt = DateTime.now();
+
+  /// How old an inbox note may be and still show when the app opens.
+  static const noteFresh = Duration(minutes: 10);
+
+  void _note(PushNote n) {
+    final id = n.data['note'];
+    if (id != null && !_notes.add(id)) return;
+    _received.add(n);
+  }
+
+  /// `inbox/{uid}`: the latest invite or new friend, for an app that's open
+  /// without push (the browser).
+  void _watchInbox() {
+    final uid = party.uid;
+    if (uid == null || _disposed) return;
+    _subs.add(
+      party.backend.watch('inbox/$uid').listen((d) {
+        if (d == null) return;
+        final at = d['at'];
+        final old = _startedAt.subtract(noteFresh);
+        if (at is! int || DateTime.fromMillisecondsSinceEpoch(at).isBefore(old)) return;
+        _note(
+          PushNote(
+            title: d['title'] as String?,
+            body: d['body'] as String?,
+            data: {for (final e in ((d['data'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+          ),
+        );
+      }, onError: (Object _) {}),
+    );
+  }
+
   void _tap(Map<String, String> data) {
+    if (data['note'] case final String id) _notes.add(id);
     if (_opened.hasListener) {
       _opened.add(data);
     } else {

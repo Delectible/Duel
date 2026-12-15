@@ -573,7 +573,19 @@ void main() {
       expect(party['members'], ['luca'], reason: 'a party made for the invite');
       final push = pusher.sent.single;
       expect(push.token, 'sam-token');
-      expect(push.push.data, {'kind': 'invite', 'code': party['code'], 'party': party['id'], 'from': 'Luca'});
+      final note = push.push.data['note'];
+      expect(push.push.data, {
+        'kind': 'invite',
+        'code': party['code'],
+        'party': party['id'],
+        'from': 'Luca',
+        'note': note,
+      });
+      // The same note waits in Sam's inbox, for an app with no push.
+      final inbox = memory.docs['inbox/sam']!;
+      expect(inbox['note'], note);
+      expect((inbox['data']! as Map)['kind'], 'invite');
+      expect(inbox['expireAt'], isNotNull);
 
       // In a party already: that one.
       pusher.sent.clear();
