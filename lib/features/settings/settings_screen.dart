@@ -222,13 +222,26 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 6),
           const StakeRules(),
           const SizedBox(height: 16),
-          ToonButton(
-            key: const Key('about'),
-            color: Toon.card,
-            onPressed: () => showAboutSheet(context),
-            // Hidden: the debug menu (and the moderator's desk).
-            onLongPress: () => showDebugSheet(context),
-            child: const Text('About ${AppInfo.name} ${AppInfo.version}'),
+          // Hidden: the debug menu (and the moderator's desk): hold About
+          // 5 s, or right-click it twice.
+          DebugDoor(
+            key: const Key('debug door'),
+            onOpen: () => showDebugSheet(context),
+            child: Builder(
+              builder: (context) => ToonButton(
+                key: const Key('about'),
+                color: Toon.card,
+                onPressed: () {
+                  final door = context.findAncestorStateOfType<DebugDoorState>();
+                  if (door != null && door.held) {
+                    door.held = false;
+                    return;
+                  }
+                  showAboutSheet(context);
+                },
+                child: const Text('About ${AppInfo.name} ${AppInfo.version}'),
+              ),
+            ),
           ),
           const SizedBox(height: 24),
         ],

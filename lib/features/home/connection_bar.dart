@@ -5,6 +5,7 @@ import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_screen.dart';
+import '../../core/web/desktop.dart';
 
 /// Always at the top: who you're playing with. Bots (with their difficulty
 /// and how many), or a friend (with your party).
@@ -94,7 +95,7 @@ class _ModeSwitch extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        ).clickable,
       );
     }
 

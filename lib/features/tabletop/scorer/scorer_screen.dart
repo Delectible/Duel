@@ -13,6 +13,7 @@ import '../../../core/theme/toon.dart';
 import 'presets.dart';
 import 'scorer_controller.dart';
 import 'scorer_tools.dart';
+import '../../../core/web/desktop.dart';
 
 /// The Score counter's front page: the party's board (when you're in one),
 /// a new board, and the boards kept on this phone.
@@ -113,7 +114,7 @@ class ScorerHome extends StatelessWidget {
                               ],
                             ),
                           ),
-                        ),
+                        ).clickable,
                       ),
                     );
                   },
@@ -209,7 +210,7 @@ class _BigCard extends StatelessWidget {
           ],
         ),
       ),
-    ),
+    ).clickable,
   );
 }
 
@@ -352,7 +353,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                               ],
                             ),
                           ),
-                        ),
+                      ).clickable,
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -388,7 +389,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                               height: 30,
                               decoration: Toon.box(scoreColor(color), radius: 15, shadow: 0),
                             ),
-                          ),
+                        ).clickable,
                           const SizedBox(width: 10),
                           Expanded(
                             child: GestureDetector(
@@ -397,9 +398,10 @@ class _ScorerSetupState extends State<ScorerSetup> {
                                 if (n != null) setState(() => _players[i] = (n, color));
                               },
                               child: Text(name, style: Toon.text(16, weight: FontWeight.w600)),
-                            ),
+                          ).clickable,
                           ),
                           IconButton(
+                          tooltip: 'Remove',
                             onPressed: () => setState(() => _players.removeAt(i)),
                             icon: const Icon(Icons.close_rounded),
                           ),
@@ -899,6 +901,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
+                        child: MouseDragScroll(
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
@@ -926,11 +929,12 @@ class _ScorerScreenState extends State<ScorerScreen> {
                                         ),
                                       ),
                                     ),
-                                  ),
+                                    ).clickable,
                                 ),
                             ],
                           ),
                         ),
+                      ),
                       ),
                     ] else ...[
                       Expanded(
@@ -1122,6 +1126,7 @@ class _Tile extends StatelessWidget {
                     key: Key('plus ${p.name}'),
                     onTap: () => onTap(p, 1),
                     onLongPress: () => onHold(p),
+                    onSecondaryTap: () => onHold(p),
                     child: Align(
                       alignment: Alignment.topRight,
                       child: Padding(
@@ -1143,6 +1148,7 @@ class _Tile extends StatelessWidget {
                     key: Key('minus ${p.name}'),
                     onTap: () => onTap(p, -1),
                     onLongPress: () => onHold(p),
+                    onSecondaryTap: () => onHold(p),
                     child: Align(
                       alignment: Alignment.bottomRight,
                       child: Padding(
@@ -1234,6 +1240,7 @@ class _Tile extends StatelessWidget {
                 child: Center(
                   child: IconButton(
                     key: Key('menu ${p.name}'),
+                    tooltip: 'More',
                     onPressed: () => onMenu(p),
                     icon: Icon(Icons.more_vert_rounded, color: ink),
                   ),
@@ -1272,7 +1279,8 @@ class _RoundsTable extends StatelessWidget {
           color: color,
           child: child,
         );
-        return SingleChildScrollView(
+        return MouseDragScroll(
+          child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: SizedBox(
@@ -1326,7 +1334,7 @@ class _RoundsTable extends StatelessWidget {
                             ],
                           ),
                         ),
-                      ),
+                        ).clickable,
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -1362,6 +1370,7 @@ class _RoundsTable extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

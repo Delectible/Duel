@@ -8,6 +8,7 @@ import '../../../games/bank/dice.dart';
 import '../../../games/bank/thrown_dice.dart';
 import '../../../games/bank/ui/bank_bits.dart';
 import 'tool_page.dart';
+import '../../../core/web/desktop.dart';
 
 /// Real dice when yours have gone missing: up to eight, thrown onto a felt
 /// tray the way Bank! and Farkle throw them (swipe up or tap). Tap a die to
@@ -156,24 +157,26 @@ class _DiceTrayState extends State<DiceTray> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final (i, r) in _history.indexed.skip(shown ? 1 : 0))
-                            Opacity(
-                              opacity: max(0.35, 1 - i * 0.12),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 6),
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                decoration: Toon.box(Toon.card, radius: 10, shadow: 0),
-                                child: Text(
-                                  '${r.fold(0, (a, b) => a + b)}',
-                                  style: Toon.text(15, weight: FontWeight.w700),
+                    child: MouseDragScroll(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final (i, r) in _history.indexed.skip(shown ? 1 : 0))
+                              Opacity(
+                                opacity: max(0.35, 1 - i * 0.12),
+                                child: Container(
+                                  margin: const EdgeInsets.only(right: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                  decoration: Toon.box(Toon.card, radius: 10, shadow: 0),
+                                  child: Text(
+                                    '${r.fold(0, (a, b) => a + b)}',
+                                    style: Toon.text(15, weight: FontWeight.w700),
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -207,7 +210,7 @@ class _DiceTrayState extends State<DiceTray> {
                                   child: Die(d, size: 40),
                                 ),
                               ),
-                            ),
+                            ).clickable,
                         ],
                       ),
                     ),

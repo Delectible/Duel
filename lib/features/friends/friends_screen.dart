@@ -16,6 +16,7 @@ import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 import '../party/party_screen.dart';
 import 'invites.dart';
+import '../../core/theme/context_menu.dart';
 
 /// Your friends: who's online and what they're doing, Invite (they get a
 /// notification that brings them straight into your party), your friend
@@ -336,7 +337,26 @@ class _FriendTile extends StatelessWidget {
   final void Function(String?) say;
 
   @override
-  Widget build(BuildContext context) => ToonBox(
+  Widget build(BuildContext context) => ContextMenuRegion(
+    items: () => [
+      ContextItem(
+        'Invite ${friend.name}',
+        key: const Key('menu invite'),
+        icon: Icons.send_rounded,
+        onTap: social.friends.busy ? null : () => _invite(context),
+      ),
+      ContextItem(
+        'Remove',
+        key: const Key('menu remove'),
+        icon: Icons.person_remove_rounded,
+        danger: true,
+        onTap: () => _remove(context),
+      ),
+    ],
+    child: _tile(context),
+  );
+
+  Widget _tile(BuildContext context) => ToonBox(
     key: Key('friend ${friend.name}'),
     padding: const EdgeInsets.all(10),
     child: Row(

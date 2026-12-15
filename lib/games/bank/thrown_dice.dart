@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/toon.dart';
 import 'dice.dart';
+import '../../core/web/desktop.dart';
 
 /// How long a throw takes to land.
 const throwMs = 1300;
@@ -167,7 +168,7 @@ class ThrownDice extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        ).clickable,
       ),
     ];
   }

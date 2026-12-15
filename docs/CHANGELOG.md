@@ -972,6 +972,29 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **65.13 Join links in one go**: checked (and tested) that a first
   open from a join link asks the name, then goes straight into the party
   with nothing to confirm.
+- [~] **65.15 Desktop browser: mouse, right click, keys**: a pointing hand
+  on everything clickable (`.clickable` on tap detectors), cards in your
+  hand and home's / the lounge's / the tables' tiles lift under the mouse
+  (`HoverLift`; touch never hovers, phones unchanged). Right click: the
+  browser's menu is off (`BrowserContextMenu`), Duel's own menu
+  (`ContextMenuRegion`, `showContextMenuAt`) on friends (Invite / Remove),
+  party members (Add as a friend) and bots (host: difficulty, Remove),
+  Store items (Look / Buy / Wear); a poker seat's read card; anything
+  held on a phone (`ToonButton.onLongPress`, the score counter, Bank's
+  helper). Keys (`GameKeys`, only on top, never while typing or with
+  Ctrl / Cmd / Alt): Hold'em F / C / R / A, ↑ ↓ Enter Esc in the raise,
+  Enter for the next hand and the deal; Blackjack H / S / D / P / G, ↑ ↓
+  Enter, Y / N; Bank! Space / B; Four in a Row 1–7; Crazy Eights 1–9 and
+  D; shown in the buttons' tooltips on a desktop (`Desktop.keyTip`). Tab
+  reaches every Toon button (blue ring), Enter / Space press it. Sideways
+  strips scroll by dragging with a mouse (`MouseDragScroll`; shift +
+  wheel too); the wheel nudges the poker raise (`WheelStep`). Browser:
+  Ctrl + wheel zooms the page again, no rubber-band or back-swipe, no
+  selecting or dragging the page, the tab's title follows the game
+  ("Spades · Duel"), Chrome / Edge's Install offer becomes an "Install
+  Duel" line on home (`WebPage.installable`), Toon tooltips.
+  Debug menu: hold About in Settings 5 s (touch), or right-click it
+  twice within a second (`DebugDoor`); the old long-press is gone.
 
 - [~] **65.8 Blackjack Showdown (party)**: Blackjack no longer says
   "Online soon" with friends. In a party the tile opens its preview

@@ -13,6 +13,7 @@ import 'tools/dice_tray.dart';
 import 'tools/flip_spin.dart';
 import 'tools/team_picker.dart';
 import 'tools/turn_picker.dart';
+import '../../core/web/desktop.dart';
 
 enum TabletopTab {
   hybrid('Tools', Icons.handyman_rounded),
@@ -272,7 +273,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                               ],
                             ),
                           ),
-                        ),
+                        ).clickable,
                       ),
                   ],
                 ),
@@ -329,7 +330,7 @@ class _Feature extends StatelessWidget {
         ],
       ),
     ),
-  );
+  ).clickable;
 }
 
 /// A tool's tile: a colour, an icon, a name and a line.
@@ -380,5 +381,5 @@ class _Tool extends StatelessWidget {
         ],
       ),
     ),
-  );
+  ).clickable;
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +29,7 @@ import 'core/theme/desktop.dart';
 import 'core/theme/toon.dart';
 import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
+import 'games/catalog.dart';
 import 'features/home/welcome.dart';
 import 'features/party/join_link_watcher.dart';
 import 'core/theme/system_bars.dart';
@@ -43,6 +46,12 @@ Future<void> main() async {
   FriendLink.fromLaunch();
   // The browser: one tab at a time is Duel (the newest).
   WebPage.guardTabs();
+  // The browser: right clicks are Duel's (menus on friends, items, seats),
+  // not the page's "Save image as…"; and Chrome's "Install Duel" offer.
+  if (kIsWeb) {
+    unawaited(BrowserContextMenu.disableContextMenu().catchError((Object _) {}));
+    WebPage.watchInstall();
+  }
   final account = Account(store: await _store());
   final setup = PlaySetup();
   // The app shows straight away; online joins in when Firebase has started
@@ -241,7 +250,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
         child: PlaySetupScope(
           setup: widget.setup,
           // The debug menu's graphs and layer checkerboard (Settings,
-          // long-press About).
+          // hold About 5 s).
           child: ListenableBuilder(
             listenable: Perf.instance,
             builder: (context, _) => MaterialApp(
@@ -265,10 +274,12 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                     ),
                   ),
                 );
+                // The browser tab's title follows the screen ("Spades · Duel").
+                final titled = _TabTitle(child: app);
                 final page = ValueListenableBuilder<bool>(
                   valueListenable: WebPage.elsewhere,
                   builder: (context, elsewhere, app) => elsewhere ? const OtherTab() : app!,
-                  child: app,
+                  child: titled,
                 );
                 return widget.curtain ? LaunchCurtain(child: page) : page;
               },
@@ -288,4 +299,52 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// The browser tab's title, following [Doing] (which changes while screens
+/// build: the title catches up after the frame).
+class _TabTitle extends StatefulWidget {
+  const _TabTitle({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_TabTitle> createState() => _TabTitleState();
+}
+
+class _TabTitleState extends State<_TabTitle> {
+  @override
+  void initState() {
+    super.initState();
+    Doing.notifier.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    Doing.notifier.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Title(title: tabTitle(Doing.now), color: Toon.yellow, child: widget.child);
+}
+
+/// The browser tab's title for what you're doing: the game's name at a
+/// game, else just Duel.
+String tabTitle(DoingNow doing) {
+  final name = switch (doing.kind) {
+    'party' => 'Party',
+    'cash' => 'Cash Games',
+    'bj' => 'Blackjack',
+    _ => games.where((g) => g.id == doing.game).firstOrNull?.name,
+  };
+  return name == null ? AppInfo.name : '$name · ${AppInfo.name}';
 }

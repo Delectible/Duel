@@ -14,6 +14,8 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'bank_bits.dart';
 import 'bank_controller.dart';
+import 'package:flutter/services.dart';
+import '../../../core/web/desktop.dart';
 
 const bankGuide = [
   GuideStage(
@@ -180,7 +182,14 @@ class _BankScreenState extends State<BankScreen> {
                     leading: _Score(points: _c.game.scores[0]),
                   ),
                   table: _Table(c: _c),
-                  controls: _Controls(c: _c),
+                // A keyboard: Space rolls, B banks.
+                controls: GameKeys(
+                  keys: {
+                    LogicalKeyboardKey.space: _c.yourRoll ? _c.roll : null,
+                    LogicalKeyboardKey.keyB: _c.canBank ? _c.bank : null,
+                  },
+                  child: _Controls(c: _c),
+                ),
                 ),
                 if (_c.phase == BankPhase.over) Positioned.fill(child: _over(context)),
               ],
@@ -485,6 +494,7 @@ class _Controls extends StatelessWidget {
             child: ToonButton(
               key: const Key('bank'),
               color: Toon.yellow,
+              tooltip: Desktop.keyTip(null, 'B'),
               onPressed: c.canBank ? c.bank : null,
               child: FittedBox(
                 child: Text(

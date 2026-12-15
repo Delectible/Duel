@@ -9,6 +9,7 @@ import '../../../core/theme/toon.dart';
 import '../../../games/bank/dice.dart';
 import 'presets.dart';
 import 'scorer_controller.dart';
+import '../../../core/web/desktop.dart';
 
 /// A sheet in the toon style: a title, then [child].
 Future<T?> showToonSheet<T>(BuildContext context, {required String title, required Widget child}) =>
@@ -289,7 +290,7 @@ class _Pill extends StatelessWidget {
           style: Toon.text(14, weight: FontWeight.w700, color: on ? Toon.inkLight : null),
         ),
       ),
-    ),
+    ).clickable,
   );
 }
 
@@ -560,7 +561,7 @@ class _RoundEntryState extends State<_RoundEntry> {
                       style: Toon.text(18, weight: FontWeight.w700, color: Toon.inkLight),
                     ),
                   ),
-                ),
+                ).clickable,
                 ToonButton(
                   color: Toon.card,
                   padding: const EdgeInsets.all(8),

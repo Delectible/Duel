@@ -14,6 +14,7 @@ import 'mod_parties.dart';
 import 'mod_people.dart';
 import 'mod_tables.dart';
 import 'mod_usage.dart';
+import '../../core/web/desktop.dart';
 
 /// The debug menu's Moderator entry: the dashboard on a moderator's phone,
 /// else the password first. [api] for tests; else the party's referee.
@@ -343,10 +344,12 @@ class _ModDashboardState extends State<ModDashboard> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: _Title('Moderator', trailing: refresh),
                 ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
-                  child: Row(children: [for (final t in ModTab.values) _tabButton(t)]),
+                MouseDragScroll(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+                    child: Row(children: [for (final t in ModTab.values) _tabButton(t)]),
+                  ),
                 ),
                 Expanded(child: _content(const EdgeInsets.fromLTRB(16, 6, 16, 24))),
               ],

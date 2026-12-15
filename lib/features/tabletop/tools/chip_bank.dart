@@ -9,6 +9,7 @@ import '../../../core/theme/toon.dart';
 import '../scorer/presets.dart';
 import '../scorer/scorer_tools.dart';
 import 'tool_page.dart';
+import '../../../core/web/desktop.dart';
 
 /// Who owes whom after a home game: [nets] (name → won, negative lost) as
 /// the fewest payments, biggest first.
@@ -273,7 +274,7 @@ class _ChipBankState extends State<ChipBank> {
                       style: Toon.text(16, weight: FontWeight.w700, color: Toon.inkLight),
                     ),
                   ),
-                ),
+                ).clickable,
                 const Spacer(),
                 Text('In the pot ', style: Toon.text(14, color: Toon.muted)),
                 Text(money(paidIn), style: Toon.text(17, weight: FontWeight.w700)),

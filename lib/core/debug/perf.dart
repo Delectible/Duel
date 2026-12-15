@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +19,7 @@ import 'diagnostics.dart';
 import 'web_info.dart';
 import '../theme/toon.dart';
 
-/// The hidden debug menu's switches (long-press About in Settings). Kept
+/// The hidden debug menu's switches (hold About in Settings 5 s). Kept
 /// for this run of the app only.
 class Perf extends ChangeNotifier {
   Perf._();
@@ -195,6 +196,93 @@ class _FpsBadgeState extends State<_FpsBadge> {
         ),
       ),
     ),
+  );
+}
+
+/// The way into the debug menu, round Settings' About: held still for
+/// [hold] (touch: a phone, a phone's browser), or right-clicked twice in a
+/// row within [twice] (a mouse). Nothing shows while holding; letting go
+/// sooner, or a single right click, does nothing. [held] tells About's own
+/// tap (which comes when the finger lifts) not to open About as well.
+class DebugDoor extends StatefulWidget {
+  const DebugDoor({super.key, required this.onOpen, required this.child});
+
+  final VoidCallback onOpen;
+  final Widget child;
+
+  static const hold = Duration(seconds: 5);
+  static const twice = Duration(seconds: 1);
+
+  @override
+  State<DebugDoor> createState() => DebugDoorState();
+}
+
+class DebugDoorState extends State<DebugDoor> {
+  Timer? _timer;
+  Offset? _from;
+  int? _pointer;
+
+  /// Running for a second after a first right click.
+  Timer? _firstRight;
+
+  /// The hold opened the menu: the tap that ends it isn't a tap.
+  var held = false;
+
+  void _down(PointerDownEvent e) {
+    if (e.kind == PointerDeviceKind.mouse) {
+      if (e.buttons == kSecondaryMouseButton) {
+        if (_firstRight?.isActive ?? false) {
+          _firstRight!.cancel();
+          widget.onOpen();
+        } else {
+          _firstRight = Timer(DebugDoor.twice, () {});
+        }
+      } else {
+        // Anything else in between starts the count again.
+        _firstRight?.cancel();
+      }
+      return;
+    }
+    _cancel();
+    held = false;
+    _pointer = e.pointer;
+    _from = e.position;
+    _timer = Timer(DebugDoor.hold, () {
+      _cancel();
+      held = true;
+      widget.onOpen();
+    });
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (e.pointer == _pointer && _from != null && (e.position - _from!).distance > kTouchSlop) _cancel();
+  }
+
+  void _up(PointerEvent e) {
+    if (e.pointer == _pointer) _cancel();
+  }
+
+  void _cancel() {
+    _timer?.cancel();
+    _timer = null;
+    _pointer = null;
+    _from = null;
+  }
+
+  @override
+  void dispose() {
+    _cancel();
+    _firstRight?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _down,
+    onPointerMove: _move,
+    onPointerUp: _up,
+    onPointerCancel: _up,
+    child: widget.child,
   );
 }
 

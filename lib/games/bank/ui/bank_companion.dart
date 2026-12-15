@@ -11,6 +11,7 @@ import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'bank_bits.dart';
+import '../../../core/web/desktop.dart';
 
 /// Playing Bank! in person: the phone in the middle of the table keeps the
 /// bank and the scores. With [dice] it rolls them too (big, for everyone to
@@ -784,6 +785,7 @@ class _BankCompanionState extends State<BankCompanion> {
           key: Key('player $p'),
           onTap: g.canBank(p) ? () => _bank(p) : null,
           onLongPress: () => _setRoller(p),
+          onSecondaryTap: () => _setRoller(p),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: wide ? double.infinity : 150,
@@ -834,7 +836,7 @@ class _BankCompanionState extends State<BankCompanion> {
               ],
             ),
           ),
-        ),
+        ).clickable,
     ];
     return Padding(
       padding: const EdgeInsets.all(10),

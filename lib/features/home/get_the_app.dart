@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/account/account.dart';
 import '../../core/debug/web_info.dart';
 import '../../core/theme/toon.dart';
+import '../../core/web/web_page.dart';
 
 /// In the browser: a small line on home saying Duel is an app too (Google
 /// Play). On an iPhone or iPad, until Duel is in the App Store: add it to
@@ -44,6 +45,40 @@ class _GetTheAppState extends State<GetTheApp> {
     final iphone = widget.apple;
     // Already on the Home Screen.
     if (iphone && widget.standalone) return const SizedBox.shrink();
+    // Chrome / Edge offer to install Duel (its own window, an icon): say so.
+    return ValueListenableBuilder<bool>(
+      valueListenable: WebPage.installable,
+      builder: (context, installable, _) =>
+          installable && !iphone ? _install(account) : _line(context, account, iphone),
+    );
+  }
+
+  Widget _install(Account account) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: ToonBox(
+      key: const Key('install duel'),
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+      child: Row(
+        children: [
+          const Icon(Icons.install_desktop_rounded),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Install Duel: its own window and icon.', style: Toon.text(15))),
+          TextButton(
+            key: const Key('install duel go'),
+            onPressed: () => unawaited(WebPage.install()),
+            child: Text('Install', style: Toon.text(15, color: Toon.purple)),
+          ),
+          IconButton(
+            tooltip: 'Not now',
+            onPressed: () => _close(account),
+            icon: Icon(Icons.close_rounded, color: Toon.muted),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _line(BuildContext context, Account account, bool iphone) {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: ToonBox(

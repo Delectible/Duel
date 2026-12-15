@@ -16,6 +16,7 @@ import '../ui/rivals.dart';
 import 'cash_lobby.dart';
 import 'lounge_modes.dart';
 import 'lounge_play.dart';
+import '../../../core/web/desktop.dart';
 
 /// The Poker Lounge: Duel's back room. The ways to play poker (Sit & Go,
 /// cash games, tournaments, boss tables), your record and trophies, the
@@ -309,7 +310,7 @@ class _ModeCard extends StatelessWidget {
           ],
         ),
       ),
-    ),
+    ).tileLift,
   );
 }
 

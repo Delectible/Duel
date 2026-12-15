@@ -15,6 +15,7 @@ import 'shuffle_deck.dart';
 import 'chips.dart';
 import 'poker_controller.dart';
 import 'table_stats.dart';
+import '../../../core/web/desktop.dart';
 
 /// Where each seat sits, as fractions of the table area, clockwise from you
 /// at the bottom (action passes to your left, up the left side).
@@ -833,8 +834,10 @@ class _BotSeat extends StatelessWidget {
               child: GestureDetector(
                 key: Key('read $seat'),
                 onTap: () => showReadCard(context, c, seat),
+                // A right click reads them too (a mouse).
+                onSecondaryTap: () => showReadCard(context, c, seat),
                 child: _Avatar(persona: persona, size: 54, acting: c.actingSeat == seat, winner: winner),
-              ),
+              ).clickable,
             ),
             if (!out && chipLeader(c) == seat) const Positioned(top: 50, right: 12, child: _Crown()),
             // Face down: tucked beside the avatar. Turned up: above or
@@ -1043,8 +1046,9 @@ class _YourSeat extends StatelessWidget {
                   key: const Key('read 0'),
                   // Shared tables: your face is how you talk to the table.
                   onTap: () => c.canChat ? showChatSheet(context, c) : showReadCard(context, c, 0),
+                  onSecondaryTap: () => showReadCard(context, c, 0),
                   child: _Avatar(persona: c.personas[0], size: 54, acting: c.yourTurn, winner: winner),
-                ),
+                ).clickable,
                 const SizedBox(height: 4),
                 _NamePlate(
                   name: c.personas[0].name,

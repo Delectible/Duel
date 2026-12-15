@@ -15,6 +15,7 @@ import '../../../core/online/online_link.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'gops_controller.dart';
+import '../../../core/web/desktop.dart';
 
 const goofspielGuide = [
   GuideStage(
@@ -605,7 +606,7 @@ class _Hand extends StatelessWidget {
                         glow: c.selected == v,
                         dim: !c.canBid && c.phase == GopsPhase.bidding,
                       ),
-                    ),
+                    ).lifts,
                   ),
                 ),
             ],

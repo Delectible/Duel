@@ -20,6 +20,7 @@ import '../../../core/sound/sound.dart';
 import 'online_row.dart';
 import 'row_controller.dart';
 import '../../../core/session/screen_awake.dart';
+import '../../../core/web/desktop.dart';
 
 const rowGuide = [
   GuideStage(
@@ -236,50 +237,62 @@ class _RowScreenState extends State<RowScreen> {
       child: Scaffold(
         body: Zoom.game(
           child: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: GameTopBar(
-                    title: 'Four in a Row',
-                    subtitle: _online != null
-                        ? 'You vs ${_c.bot.name} · Online'
-                        : 'You vs ${_c.bot.name} · ${widget.difficulty.label}',
-                    onLeave: _leave,
-                    ticket: _ticket,
-                    guide: rowGuide,
-                    stage: _stage,
-                  ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourTurn,
-                    leading: _Disc(color: _c.yourTurn ? Toon.red : Toon.yellow, size: 28),
-                  ),
-                  table: Builder(
-                    builder: (context) => GameLayout.wide(context)
-                        ? _Board(c: _c)
-                        : Column(
-                            children: [
-                              _botRow(),
-                              Expanded(child: _Board(c: _c)),
-                            ],
-                          ),
-                  ),
-                  panelExtra: Column(mainAxisSize: MainAxisSize.min, children: [_botRow(), _youRow()]),
-                  controls: Builder(
-                    builder: (context) => GameLayout.wide(context)
-                        ? const SizedBox(height: 8)
-                        : Padding(padding: const EdgeInsets.only(bottom: 8), child: _youRow()),
-                  ),
+            child: ListenableBuilder(
+              listenable: _c,
+              // A keyboard: 1–7 drop in that column.
+              builder: (context, _) => GameKeys(
+                keys: GameKeys.numbered([
+                  for (var col = 0; col < 7; col++)
+                    _c.yourTurn && _c.game.canDrop(col)
+                        ? () {
+                            HapticFeedback.lightImpact();
+                            _c.drop(col);
+                          }
+                        : null,
+                ]),
+                child: Stack(
+                  children: [
+                    GameLayout(
+                      top: GameTopBar(
+                        title: 'Four in a Row',
+                        subtitle: _online != null
+                            ? 'You vs ${_c.bot.name} · Online'
+                            : 'You vs ${_c.bot.name} · ${widget.difficulty.label}',
+                        onLeave: _leave,
+                        ticket: _ticket,
+                        guide: rowGuide,
+                        stage: _stage,
+                      ),
+                      commentary: CommentaryStrip(
+                        text: _c.commentary(),
+                        yourMove: _c.yourTurn,
+                        leading: _Disc(color: _c.yourTurn ? Toon.red : Toon.yellow, size: 28),
+                      ),
+                      table: Builder(
+                        builder: (context) => GameLayout.wide(context)
+                            ? _Board(c: _c)
+                            : Column(
+                                children: [
+                                  _botRow(),
+                                  Expanded(child: _Board(c: _c)),
+                                ],
+                              ),
+                      ),
+                      panelExtra: Column(mainAxisSize: MainAxisSize.min, children: [_botRow(), _youRow()]),
+                      controls: Builder(
+                        builder: (context) => GameLayout.wide(context)
+                            ? const SizedBox(height: 8)
+                            : Padding(padding: const EdgeInsets.only(bottom: 8), child: _youRow()),
+                      ),
+                    ),
+                    if (_online != null) ReconnectingBar(on: widget.party!.trouble),
+                    if (_showOver) Positioned.fill(child: _over(context)),
+                  ],
                 ),
-                if (_online != null) ReconnectingBar(on: widget.party!.trouble),
-                if (_showOver) Positioned.fill(child: _over(context)),
-              ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -502,7 +515,7 @@ class _Board extends StatelessWidget {
                                         c.drop(col);
                                       }
                                     : null,
-                              ),
+                              ).clickable,
                             ),
                         ],
                       ),

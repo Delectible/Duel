@@ -23,6 +23,8 @@ import '../../poker/ui/chips.dart';
 import 'bj_controller.dart';
 import 'bj_tables.dart';
 import '../../../core/session/screen_awake.dart';
+import 'package:flutter/services.dart';
+import '../../../core/web/desktop.dart';
 
 const blackjackGuide = [
   GuideStage(
@@ -285,51 +287,51 @@ class _BjScreenState extends State<BjScreen> {
     child: Scaffold(
       body: Zoom.game(
         child: SafeArea(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([_c, _account]),
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: GameTopBar(
-                  title: _showdown != null ? 'Blackjack Showdown' : 'Blackjack',
-                  subtitle: _showdown != null
-                      ? 'Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
-                      : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
-                  onLeave: _leave,
-                  ticket: widget.stake,
-                  guide: blackjackGuide,
-                  stage: _stage,
-                ),
-                commentary: CommentaryStrip(
-                  text: _c.commentary(),
-                  yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
-                  leading: _showdown != null ? _ChipsPill(n: _c.balance) : BalancePill(account: _c.account),
-                ),
-                table: Stack(
-                  children: [
-                    Positioned.fill(child: _Table(c: _c)),
-                    if (_online case final o?) ...[
-                      Positioned(
-                        top: 4,
-                        left: 0,
-                        right: 0,
-                        child: Center(child: Reconnecting(on: o.trouble)),
-                      ),
-                      if (!o.seated)
-                        Positioned.fill(
-                          child: _StoodUp(c: o, onLeave: _leave),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_c, _account]),
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: GameTopBar(
+                    title: _showdown != null ? 'Blackjack Showdown' : 'Blackjack',
+                    subtitle: _showdown != null
+                        ? 'Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
+                        : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
+                    onLeave: _leave,
+                    ticket: widget.stake,
+                    guide: blackjackGuide,
+                    stage: _stage,
+                  ),
+                  commentary: CommentaryStrip(
+                    text: _c.commentary(),
+                    yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
+                    leading: _showdown != null ? _ChipsPill(n: _c.balance) : BalancePill(account: _c.account),
+                  ),
+                  table: Stack(
+                    children: [
+                      Positioned.fill(child: _Table(c: _c)),
+                      if (_online case final o?) ...[
+                        Positioned(
+                          top: 4,
+                          left: 0,
+                          right: 0,
+                          child: Center(child: Reconnecting(on: o.trouble)),
                         ),
+                        if (!o.seated)
+                          Positioned.fill(
+                            child: _StoodUp(c: o, onLeave: _leave),
+                          ),
+                      ],
                     ],
-                  ],
+                  ),
+                  controls: _Controls(c: _c),
                 ),
-                controls: _Controls(c: _c),
-              ),
-              if (_showdown case final s? when s.over) Positioned.fill(child: _over(s)),
-            ],
+                if (_showdown case final s? when s.over) Positioned.fill(child: _over(s)),
+              ],
+            ),
           ),
         ),
       ),
-    ),
     ),
   );
 
@@ -1327,6 +1329,7 @@ class _Controls extends StatelessWidget {
                     color: Toon.card,
                     repeat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                    tooltip: Desktop.keyTip('Bet less', '↓'),
                     onPressed: c.bet > 0 ? () => c.nudge(-1) : null,
                     child: const Icon(Icons.remove_rounded, size: 20),
                   ),
@@ -1338,6 +1341,7 @@ class _Controls extends StatelessWidget {
                     color: Toon.card,
                     repeat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                    tooltip: Desktop.keyTip('Bet more', '↑'),
                     onPressed: c.bet < c.maxBet ? () => c.nudge(1) : null,
                     child: const Icon(Icons.add_rounded, size: 20),
                   ),
@@ -1384,6 +1388,7 @@ class _Controls extends StatelessWidget {
                 child: ToonButton(
                   key: const Key('deal'),
                   color: Toon.green,
+                  tooltip: Desktop.keyTip(null, 'Enter; ↑ ↓ change the bet'),
                   onPressed: c.canDeal ? c.deal : null,
                   child: FittedBox(child: Text(c.bet > 0 ? 'Deal · ${m(c.bet)}' : 'Deal', maxLines: 1)),
                 ),
@@ -1433,6 +1438,7 @@ class _Controls extends StatelessWidget {
           child: ToonButton(
             key: Key(mv.name),
             color: color,
+            tooltip: Desktop.keyTip(null, _keyNames[mv]!),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
             onPressed: moves.contains(mv) ? () => c.act(mv) : null,
             child: FittedBox(child: Text(label, maxLines: 1)),
@@ -1476,6 +1482,48 @@ class _Controls extends StatelessWidget {
       );
     }
     // One height whatever's showing, so the table never changes size.
+    return GameKeys(keys: _keys(), child: _padded(body));
+  }
+
+  static const _keyNames = {
+    BjMove.hit: 'H',
+    BjMove.stand: 'S',
+    BjMove.double: 'D',
+    BjMove.split: 'P',
+    BjMove.surrender: 'G',
+  };
+
+  /// A keyboard: H hit, S stand, D double, P split, G give up; betting:
+  /// ↑ ↓ the bet, Enter deals; insurance: Y / N.
+  Map<LogicalKeyboardKey, VoidCallback?> _keys() {
+    if (c.phase == BjPhase.betting) {
+      return {
+        LogicalKeyboardKey.arrowUp: c.bet < c.maxBet ? () => c.nudge(1) : null,
+        LogicalKeyboardKey.arrowDown: c.bet > 0 ? () => c.nudge(-1) : null,
+        LogicalKeyboardKey.enter: c.canDeal ? c.deal : null,
+      };
+    }
+    if (c.canInsure) {
+      return {
+        LogicalKeyboardKey.keyY: c.canAffordInsurance ? () => c.insure(true) : null,
+        LogicalKeyboardKey.keyN: () => c.insure(false),
+      };
+    }
+    if (!c.yourTurn) return const {};
+    final moves = c.moves;
+    const keys = {
+      BjMove.hit: LogicalKeyboardKey.keyH,
+      BjMove.stand: LogicalKeyboardKey.keyS,
+      BjMove.double: LogicalKeyboardKey.keyD,
+      BjMove.split: LogicalKeyboardKey.keyP,
+      BjMove.surrender: LogicalKeyboardKey.keyG,
+    };
+    return {
+      for (final MapEntry(key: mv, value: k) in keys.entries) k: moves.contains(mv) ? () => c.act(mv) : null,
+    };
+  }
+
+  Widget _padded(Widget body) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: SizedBox(

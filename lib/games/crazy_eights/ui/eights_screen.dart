@@ -18,6 +18,7 @@ import '../../../core/table/table_bits.dart';
 import 'package:duel_engine/crazy_eights/crazy_eights.dart';
 import 'eights_controller.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/web/desktop.dart';
 
 /// Stages of a Crazy Eights game for the "How to play" sheet.
 const eightsGuide = [
@@ -183,7 +184,20 @@ class _EightsScreenState extends State<EightsScreen> {
                     ),
                     commentary: _Commentary(c: _c),
                     table: _Table(c: _c),
-                    controls: _Actions(c: _c),
+                  // A keyboard: 1–9 play that card of your hand (left to
+                  // right), D draws.
+                  controls: GameKeys(
+                    keys: {
+                      ...GameKeys.numbered([
+                        for (final card in sortBySuit(_c.game.hands[0]))
+                          _c.yourPlayable.contains(card) ? () => _c.play(card) : null,
+                      ]),
+                      LogicalKeyboardKey.keyD: _c.yourTurn && _c.game.drawn == null && _c.game.canDraw
+                          ? _c.draw
+                          : null,
+                    },
+                    child: _Actions(c: _c),
+                  ),
                   ),
                   if (_c.phase == EightsPhase.over)
                     Positioned.fill(
@@ -469,7 +483,7 @@ class _DrawPile extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      ).clickable,
     );
   }
 }
@@ -764,7 +778,7 @@ class _Hand extends StatelessWidget {
                         glow: playable.contains(card) || card == drawn || card == c.pendingEight,
                         dim: c.yourTurn && !playable.contains(card),
                       ),
-                    ),
+                    ).lifts,
                   ),
                 ),
             ],
@@ -843,6 +857,7 @@ class _Actions extends StatelessWidget {
             child: ToonButton(
               key: const Key('draw'),
               color: stuck ? Toon.yellow : Toon.card,
+              tooltip: Desktop.keyTip(null, 'D; 1–9 play a card'),
               onPressed: g.canDraw ? c.draw : null,
               child: Text(stuck ? 'Draw a card' : 'Draw instead'),
             ),

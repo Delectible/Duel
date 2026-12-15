@@ -19,6 +19,7 @@ import 'spades_controller.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
 import '../../../features/party/party_call.dart';
+import '../../../core/web/desktop.dart';
 
 /// How to play Spades, by stage (the ? button).
 const spadesGuide = [
@@ -733,7 +734,7 @@ class _Hand extends StatelessWidget {
                         glow: playable.contains(card),
                         dim: c.yourPlay && !playable.contains(card),
                       ),
-                    ),
+                    ).lifts,
                   ),
                 ),
             ],

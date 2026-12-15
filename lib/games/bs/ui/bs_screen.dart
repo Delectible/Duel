@@ -17,6 +17,7 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/ghost_mark.dart';
 import '../../../core/theme/toon.dart';
 import 'bs_controller.dart';
+import '../../../core/web/desktop.dart';
 
 const bsGuide = [
   GuideStage(
@@ -1344,7 +1345,7 @@ class _Hand extends StatelessWidget {
                       key: ValueKey('card ${card.id}'),
                       onTap: canPick ? () => c.toggle(card) : null,
                       child: CardView(card: card, width: w, glow: c.selected.contains(card)),
-                    ),
+                    ).lifts,
                   ),
                 ),
             ],

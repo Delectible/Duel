@@ -18,6 +18,7 @@ import '../../../core/help/game_guide.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'blitz_controller.dart';
+import '../../../core/web/desktop.dart';
 
 /// Stages of a Blitz game for the "How to play" sheet.
 const blitzGuide = [
@@ -774,7 +775,7 @@ class _Strip extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ).clickable;
   }
 }
 
@@ -981,7 +982,7 @@ class _CastleState extends State<_Castle> {
               c.tapCastle(player, i);
             },
       child: card,
-    );
+    ).clickable;
   }
 }
 
@@ -1171,7 +1172,7 @@ class _Hand extends StatelessWidget {
                             key: Key('hand $i'),
                             onTap: c.yourTurn ? () => c.select(card) : null,
                             child: CardView(card: card, width: w, glow: c.selected == card),
-                          ),
+                          ).lifts,
                         ),
                     ],
                   ),

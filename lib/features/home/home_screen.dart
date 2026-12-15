@@ -33,6 +33,7 @@ import '../store/store_screen.dart';
 import 'connection_bar.dart';
 import 'daily_streak.dart';
 import 'get_the_app.dart';
+import '../../core/web/desktop.dart';
 
 /// The connection bar, then the games. Games that don't fit the table
 /// (you + bots, or your party) are greyed out.
@@ -336,7 +337,7 @@ class _LoungeTile extends StatelessWidget {
           ],
         ),
       ),
-    ),
+    ).tileLift,
   );
 }
 
@@ -430,7 +431,7 @@ class GameTile extends StatelessWidget {
             ),
           ),
         ),
-      ),
+      ).tileLift,
     );
   }
 }

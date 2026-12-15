@@ -15,6 +15,7 @@ import '../../bank/dice.dart';
 import '../../bank/thrown_dice.dart';
 import '../../bank/ui/bank_bits.dart';
 import 'farkle_controller.dart';
+import '../../../core/web/desktop.dart';
 
 const farkleGuide = [
   GuideStage(
@@ -478,6 +479,7 @@ class _Shelf extends StatelessWidget {
       );
     }
     return Center(
+      child: MouseDragScroll(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -502,6 +504,7 @@ class _Shelf extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }

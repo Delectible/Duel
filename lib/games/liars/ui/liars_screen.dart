@@ -14,6 +14,7 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../../bank/dice.dart';
 import 'liars_controller.dart';
+import '../../../core/web/desktop.dart';
 
 const liarsGuide = [
   GuideStage(
@@ -936,7 +937,7 @@ class _YourCup extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).clickable;
   }
 }
 
@@ -990,7 +991,7 @@ class _Controls extends StatelessWidget {
                       ),
                       child: FlatDie(f, size: 30),
                     ),
-                  ),
+                  ).clickable,
                 ),
               ),
           ],
