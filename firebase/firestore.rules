@@ -26,6 +26,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // You, as the referee knows you (name, presence, push token, friend
+    // code): only you read it, only the referee writes it. Nobody reads
+    // anyone else's: friends' presence comes from the referee.
+    match /players/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Your friends list: only you read it; the referee keeps it.
+    match /friends/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // friendCodes, transfers (moving phones) and limits are the referee's
+    // alone (the catch-all at the end says no).
+
     // The shared cash tables: anyone signed in can watch; your own cards
     // only you.
     // The shared blackjack tables: anyone signed in can watch (every card

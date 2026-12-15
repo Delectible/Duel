@@ -23,13 +23,21 @@ Future<void> main() async {
     exit(64);
   }
   final emulator = env['FIRESTORE_EMULATOR_HOST'];
+  // cloud-platform: Firestore, and also signing custom tokens (IAM
+  // Credentials) and sending notifications (FCM).
   final http.Client client = emulator != null
       ? _EmulatorClient()
-      : await clientViaApplicationDefaultCredentials(scopes: [fs.FirestoreApi.datastoreScope]);
-  final store = FirestoreStore(client, projectId: project, emulatorHost: emulator);
+      : await clientViaApplicationDefaultCredentials(
+          scopes: [fs.FirestoreApi.datastoreScope, 'https://www.googleapis.com/auth/cloud-platform'],
+        );
+  final firestore = FirestoreStore(client, projectId: project, emulatorHost: emulator);
   final verifier = emulator != null ? const TrustingVerifier() : FirebaseTokenVerifier(project);
+  // Notifications go out once the move (or invite) that made them is saved.
+  final store = Outbox(firestore, emulator != null ? const NoPusher() : FcmPusher(client, project));
+  final referee = Referee(store)
+    ..tokens = emulator != null ? const FakeMinter() : IamTokenMinter(client, email: env['REFEREE_ACCOUNT']);
   final server = await io.serve(
-    api(Referee(store), verifier),
+    api(referee, verifier),
     InternetAddress.anyIPv4,
     int.parse(env['PORT'] ?? '8080'),
   );

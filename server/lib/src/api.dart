@@ -5,6 +5,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'auth.dart';
 import 'referee.dart';
+import 'social_api.dart';
 import 'store.dart';
 
 /// The referee over HTTP. Every call but /health needs a Firebase ID
@@ -37,6 +38,8 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/move        {version, move}         -> table
 /// - POST /v1/bj/<table>/tick                                -> table
 /// - POST /v1/bj/<table>/leave                               -> table
+///
+/// Who you are, friends and invites: see [socialRoutes].
 ///
 /// Errors: {error: "…"} with 400 (bad move), 401 (sign in), 403, 404, 409.
 Handler api(Referee referee, TokenVerifier verifier) {
@@ -227,6 +230,7 @@ Handler api(Referee referee, TokenVerifier verifier) {
       (Request q, String id) => call(q, (p, b) => referee.decide(p, id, '${b['choice'] ?? ''}')),
     );
 
+  socialRoutes(r, referee, call);
   return const Pipeline().addMiddleware(_errors).addHandler(r.call);
 }
 

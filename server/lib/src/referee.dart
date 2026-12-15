@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:duel_engine/blackjack/bj_bot.dart';
 import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -15,12 +17,16 @@ import 'package:duel_engine/scoreboard/scoreboard.dart';
 
 import 'games.dart';
 import 'poker_game.dart';
+import 'push.dart';
 import 'store.dart';
+import 'tokens.dart';
 
 part 'bj_tables.dart';
 part 'boards.dart';
 part 'decks.dart';
 part 'cash_tables.dart';
+part 'friends.dart';
+part 'players.dart';
 part 'presence.dart';
 
 /// A request the referee turns down: [status] is the HTTP status to send.
@@ -317,6 +323,7 @@ class Referee {
     );
     party['matchId'] = match['id'];
     _put(tx, 'parties/$partyId', party);
+    _startPushes(tx, match);
     return match;
   }
 
@@ -819,6 +826,7 @@ class Referee {
     final gone = (match['gone']! as List).cast<int>();
     final standIns = _standIns(match);
     final wait = game.botWait;
+    final wasTurn = match['turn'];
     for (var guard = 0; wait == null && guard < 5000 && game.result(state) == null; guard++) {
       final turn = game.turn(state);
       if (turn == null) break;
@@ -847,6 +855,7 @@ class Referee {
       match['deadline'] = _now + ((waits ? wait : time) + game.show(before, state)).inMilliseconds;
       match['turnAt'] = _now;
     }
+    _turnPush(tx, match, wasTurn);
     _put(tx, 'secrets/$id', {'state': state});
     final seats = (match['seats']! as List).cast<String>();
     for (final (i, uid) in seats.indexed) {
