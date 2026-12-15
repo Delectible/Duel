@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.8.0';
+  static const version = '1.8.1';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,9 +24,8 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Play on all your devices: link a phone, tablet or computer with a code in Settings, and your '
-      'pips, purchases and progress follow you. Share a party link: friends join in one tap, in the '
-      'app or straight from their browser with nothing to install.';
+      'Duel in the browser runs smoother (a faster engine where your browser supports it), and new '
+      "players get a proper welcome on their first day.";
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[

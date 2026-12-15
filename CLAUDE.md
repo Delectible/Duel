@@ -295,7 +295,8 @@ weights cut from the variable font.
   `ModApi` (tests: a fake), refresh every 30 s while open.
 - Players, friends, push (no accounts, ever: anonymous uids). Referee
   `players.dart` / `friends.dart` (parts of referee.dart), routes in
-  `social_api.dart`: `POST /v1/hello` (name, face, version, platform,
+  `social_api.dart`: `POST /v1/hello` (never before the welcome screen is done:
+  `Account.newPlayer`; name, face, version, platform,
   label, doing, away, installId, fcm, restoreKey once) updates this
   install's entry in `players/{uid}.devices` (writes only on a change or
   when its `seen` is ≥ 100 s old; present = any device not away and seen
@@ -364,7 +365,9 @@ weights cut from the variable font.
   yellow loading screen, `flutter_bootstrap.js` without a service worker,
   manifest, icons from `make_icons.py`, `_headers`, `_redirects`,
   `.well-known/assetlinks.json`); CI's `web` job (build-apk.yml, main only,
-  after `check`, the release doesn't wait) builds and deploys it with
+  after `check`, the release doesn't wait) builds it with `--wasm` (skwasm;
+  `_headers` sets COOP / COEP credentialless so it gets its own thread;
+  the JS build is the fallback) and deploys it with
   wrangler when `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` exist.
 - `kIsWeb` guards the phone-only bits: method channels, push (`NoPush`),
   the debug menu (and so the moderator desk); `FirebaseConfig.web` null =

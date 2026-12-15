@@ -86,7 +86,11 @@ class _StreakCard extends StatelessWidget {
           children: [
             const Icon(Icons.local_fire_department_rounded, color: Toon.orange, size: 48),
             Text(
-              days == 1 ? 'Welcome back!' : '$days days in a row!',
+              days > 1
+                  ? '$days days in a row!'
+                  : account.notebook.isEmpty
+                  ? 'Welcome to Duel!'
+                  : 'Welcome back!',
               textAlign: TextAlign.center,
               style: Toon.text(24, weight: FontWeight.w800),
             ),

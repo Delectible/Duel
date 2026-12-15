@@ -1,7 +1,13 @@
 # Cloudflare Pages headers (docs/WEB.md). The app's own files must never
 # be stale: they're checked every time (an unchanged file is a quick 304).
+# Cross-origin isolation (COOP / COEP) lets the WebAssembly renderer
+# (skwasm) draw on its own thread; credentialless keeps Google's CDN
+# (renderer, Firebase) loading. Browsers without it run skwasm on one
+# thread; browsers without WebAssembly GC get the JavaScript build.
 /*
   Cache-Control: no-cache
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 

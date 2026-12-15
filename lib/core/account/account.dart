@@ -558,6 +558,11 @@ class Account extends ChangeNotifier {
   /// Whether the explainer [id] has been shown on this phone.
   bool sawTip(String id) => _tips.contains(id);
 
+  /// A first open still on the welcome screen: no name yet, nothing played
+  /// (the welcome screen shows; the referee hears nothing until it's done,
+  /// so Play's test robots and unfinished installs stay off the books).
+  bool get newPlayer => !sawTip('welcome') && name == 'You' && notebook.isEmpty;
+
   /// The explainer [id] has been shown: never again.
   void tipShown(String id) {
     if (_tips.add(id)) _save();

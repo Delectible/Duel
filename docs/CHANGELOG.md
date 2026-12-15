@@ -899,6 +899,21 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 64. Smoother browser, robots off the books (requested 2026-12-15)
+
+- [~] **64.1 The browser runs smoother**: the site is built with
+  WebAssembly (`--wasm`: the skwasm renderer, drawing on its own thread
+  with cross-origin isolation, `_headers` COOP / COEP credentialless);
+  browsers without WebAssembly GC get the JavaScript build as before.
+
+- [~] **64.2 No hello before a name**: the referee hears nothing from a
+  first open until the welcome screen is done (`Account.newPlayer`), so
+  Play's pre-launch robots (which got past the Test Lab check as
+  "Player") and unfinished installs don't count as players.
+
+- [~] **64.3 A new player's first day**: the daily streak says "Welcome to
+  Duel!" instead of "Welcome back!".
+
 ### 63. Browser version, linked devices (requested 2026-12-15)
 
 Decisions and phases: `docs/WEB.md`.

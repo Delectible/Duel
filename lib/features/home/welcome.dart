@@ -22,7 +22,7 @@ class FirstRun extends StatelessWidget {
   static const tip = 'welcome';
 
   /// A phone that hasn't been set up: no name, nothing played.
-  static bool needed(Account a) => !a.sawTip(tip) && a.name == 'You' && a.notebook.isEmpty;
+  static bool needed(Account a) => a.newPlayer;
 
   @override
   Widget build(BuildContext context) {

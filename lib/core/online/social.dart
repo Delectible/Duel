@@ -187,7 +187,8 @@ class Social extends ChangeNotifier {
   /// Tells the referee who you are and what you're doing (if anything
   /// changed since the last time, or [force]: the heartbeat).
   Future<void> hello({bool force = false}) async {
-    if (_disposed) return;
+    // Still on the welcome screen: the name it asks for says hello.
+    if (_disposed || account.newPlayer) return;
     if (_sending) {
       _again = true;
       return;

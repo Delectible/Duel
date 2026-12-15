@@ -295,7 +295,7 @@ jobs:
           flutter pub get --enforce-lockfile
       - name: Build the site
         run: |
-          flutter build web --release --build-number=${{ github.run_number }} --no-wasm-dry-run
+          flutter build web --release --wasm --build-number=${{ github.run_number }}
           rm -f build/web/.last_build_id
           test -f build/web/.well-known/assetlinks.json
           test -f build/web/_headers && test -f build/web/_redirects
