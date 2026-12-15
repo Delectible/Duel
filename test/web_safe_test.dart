@@ -13,5 +13,4 @@ void main() {
       expect(fnv1a32(s), h, reason: s);
     }
   });
-
 }

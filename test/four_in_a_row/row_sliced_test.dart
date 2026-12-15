@@ -36,8 +36,13 @@ void main() {
   });
 
   test('the sliced search leaves the game alone', () async {
-    final g = FourInARow()..drop(3)..drop(3)..drop(2);
-    final before = [for (final c in g.board) [...c]];
+    final g = FourInARow()
+      ..drop(3)
+      ..drop(3)
+      ..drop(2);
+    final before = [
+      for (final c in g.board) [...c],
+    ];
     await RowBot(difficulty: Difficulty.hard, rng: Random(1), me: g.turn).decideSliced(g, pause: () async {});
     expect(g.board, before);
   });

@@ -1,0 +1,34 @@
+# Cloudflare Pages headers (docs/WEB.md). The app's own files must never
+# be stale: they're checked every time (an unchanged file is a quick 304).
+/*
+  Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Sounds, music, fonts: they rarely change and music is big. A week, then
+# checked again (names don't change between builds, so not forever).
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+# Lists of what's in assets/ change with any new asset: always checked.
+/assets/AssetManifest*
+  ! Cache-Control
+  Cache-Control: no-cache
+/assets/FontManifest.json
+  ! Cache-Control
+  Cache-Control: no-cache
+
+# The renderer (only used if Google's CDN copy can't load); it changes
+# only with Flutter itself.
+/canvaskit/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+/icons/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+
+# Android App Links checks this file.
+/.well-known/assetlinks.json
+  Content-Type: application/json

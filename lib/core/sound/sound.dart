@@ -283,10 +283,12 @@ abstract final class Music {
     if (p == null || _playing == null || _paused) return;
     // It still thinks it's playing (the refusal doesn't say otherwise):
     // a pause makes the play go through again.
-    unawaited(() async {
-      await p.pause();
-      if (_playing != null && !_paused) await p.play();
-    }().catchError((Object _) {}));
+    unawaited(
+      () async {
+        await p.pause();
+        if (_playing != null && !_paused) await p.play();
+      }().catchError((Object _) {}),
+    );
   }
 
   static Track? get _want => _away ? null : _preview ?? (_volume <= 0 ? null : _track);

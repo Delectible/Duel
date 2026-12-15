@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/online/join_link.dart';
 import 'package:duel/core/online/push.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
@@ -169,6 +170,47 @@ void main() {
     await wait(1200);
     expect(luca.party.partyId, sam.party.partyId);
     expect(find.byType(PartyScreen), findsOneWidget);
+    await close();
+  });
+
+  for (final dark in [false, true]) {
+    for (final MapEntry(key: phone, value: size) in phones.entries) {
+      testWidgets('$phone ${dark ? 'dark' : 'light'}: a new party shows its link as a QR', (tester) async {
+        addTearDown(() => Toon.dark = false);
+        await open(tester, size, dark: dark);
+        expect(await run(() => luca.party.create()), isNull);
+        await go(const PartyScreen());
+        expect(find.byKey(const Key('party qr')), findsOneWidget);
+        expect(find.byKey(const Key('share link')), findsOneWidget);
+        await shot(tester, 'party_alone_${phone}_${dark ? 'dark' : 'light'}');
+        await close();
+      });
+    }
+  }
+
+  testWidgets('a join link (/j/CODE) joins that party', (tester) async {
+    await open(tester, phones['small']!);
+    expect(await run(() => sam.party.create()), isNull);
+    expect(JoinLink.arrived('/j/${sam.party.code!.toLowerCase()}'), isTrue);
+    await wait(1200);
+    expect(JoinLink.pending.value, isNull, reason: 'taken');
+    expect(luca.party.partyId, sam.party.partyId);
+    expect(find.byType(PartyScreen), findsOneWidget);
+    // The party's own link and QR, to send on.
+    expect(find.byKey(const Key('share link')), findsOneWidget);
+    await close();
+  });
+
+  testWidgets('a join link while in another party asks first', (tester) async {
+    await open(tester, phones['pixel9pro']!);
+    expect(await run(() => luca.party.create()), isNull);
+    expect(await run(() => sam.party.create()), isNull);
+    JoinLink.arrived('https://duel.darkroomcamera.app/j/${sam.party.code!}');
+    await wait(600);
+    expect(find.byKey(const Key('leave and join')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stay in party')));
+    await wait(600);
+    expect(luca.party.partyId, isNot(sam.party.partyId));
     await close();
   });
 

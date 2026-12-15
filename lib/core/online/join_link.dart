@@ -32,7 +32,8 @@ abstract final class JoinLink {
 
   /// What the app was opened with (a phone's link, the browser's address).
   static void fromLaunch() {
-    pending.value ??= codeIn(WidgetsBinding.instance.platformDispatcher.defaultRouteName) ??
+    pending.value ??=
+        codeIn(WidgetsBinding.instance.platformDispatcher.defaultRouteName) ??
         (kIsWeb ? codeIn(WebPage.path) : null);
   }
 

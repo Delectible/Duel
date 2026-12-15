@@ -29,6 +29,7 @@ import '../settings/settings_screen.dart';
 import '../store/store_screen.dart';
 import 'connection_bar.dart';
 import 'daily_streak.dart';
+import 'get_the_app.dart';
 
 /// The connection bar, then the games. Games that don't fit the table
 /// (you + bots, or your party) are greyed out.
@@ -45,6 +46,8 @@ class HomeScreen extends StatelessWidget {
       const _TopBar(),
       // A new phone (the real app): "Moving from another phone?"
       if (dailyStreak) const MoveOffer(),
+      // The browser: Duel is an app too.
+      const GetTheApp(),
       const SizedBox(height: 12),
       const NoticeBanner(),
       const ConnectionBar(),

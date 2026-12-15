@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/account/account.dart';
@@ -181,6 +182,19 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
   @override
   void didChangePlatformBrightness() => _applyTheme();
 
+  final _navigator = GlobalKey<NavigatorState>();
+
+  /// Escape goes back, like the back button (a keyboard: the browser, a
+  /// tablet's). Asked of the screens first: a menu closes itself; screens
+  /// that ask before leaving still ask.
+  KeyEventResult _escape(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    final nav = _navigator.currentState;
+    if (nav == null || !nav.canPop()) return KeyEventResult.ignored;
+    unawaited(nav.maybePop());
+    return KeyEventResult.handled;
+  }
+
   /// A join link opened the app while it was running (Android App Links):
   /// [JoinLinkWatcher] takes it from there. Anything else: not ours.
   @override
@@ -209,22 +223,35 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
             listenable: Perf.instance,
             builder: (context, _) => MaterialApp(
               title: AppInfo.name,
+              navigatorKey: _navigator,
               debugShowCheckedModeBanner: false,
               theme: Toon.theme(),
               showPerformanceOverlay: Perf.instance.graphs,
               checkerboardOffscreenLayers: Perf.instance.layers,
               builder: (context, child) {
                 final app = PerfOverlay(
-                  child: SystemBars(child: RotationFade(child: child!)),
+                  child: SystemBars(
+                    child: RotationFade(
+                      child: Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        onKeyEvent: _escape,
+                        child: child!,
+                      ),
+                    ),
+                  ),
                 );
                 return widget.curtain ? LaunchCurtain(child: app) : app;
               },
               // What you're doing (for friends): follows the screens.
               navigatorObservers: [Doing.observer],
               // Tapped notifications, invites and join links open from here.
-              home: _home,
+              routes: {Navigator.defaultRouteName: (_) => _home},
               onGenerateInitialRoutes: (_) => [
-                MaterialPageRoute<void>(settings: const RouteSettings(name: '/'), builder: (_) => _home),
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: Navigator.defaultRouteName),
+                  builder: (_) => _home,
+                ),
               ],
             ),
           ),

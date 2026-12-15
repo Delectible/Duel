@@ -899,6 +899,29 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 63. Browser version, linked devices (requested 2026-12-15)
+
+Plan and decisions: `docs/WEB.md`.
+
+- [~] **63.3 Duel in the browser** (https://duel.darkroomcamera.app):
+  the same Flutter app built for the web (`web/`: index with Duel's yellow
+  loading screen, manifest, icons from `tool/icon/make_icons.py`,
+  Cloudflare `_headers` / `_redirects`, no service worker so a stale build
+  can't stick); CI's `web` job deploys it to Cloudflare Pages from `main`.
+  Phone-only calls guarded (`kIsWeb`), debug menu hidden; Four in a Row's
+  bot thinks in slices (same move as the phone's isolate); web-safe
+  numbers (`1 << 40` is 0 in JavaScript: Four in a Row and Bank! bots,
+  payouts; online bots' faces and the daily challenges now hash the same
+  in the browser); sound through Web Audio, starting at the first tap;
+  music off for new players there; "Get the app" line on home; Escape
+  goes back, a pointing hand over buttons. Referee answers the site
+  (CORS). Online in the browser waits for Luca's Firebase web app.
+- [~] **63.4 Join links and Share**: the party screen's Share sends
+  https://duel.darkroomcamera.app/j/CODE (and a QR of it while you wait
+  for someone); opening it (browser, or the app on Android via App
+  Links) joins that party after the welcome screen, asking first if
+  you're in another.
+
 ### 62. Fair starts, Sunk's Hard, online solidity (requested 2026-12-15)
 
 - [x] **62.1 Farkle: going first goes round the table**: the first game's

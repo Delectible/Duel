@@ -264,7 +264,12 @@ class _ToonButtonState extends State<ToonButton> {
         ),
       ),
     );
-    final semantic = Semantics(button: true, enabled: _enabled, child: button);
+    // A pointing hand under a mouse (the browser, desktops).
+    final semantic = Semantics(
+      button: true,
+      enabled: _enabled,
+      child: _enabled ? MouseRegion(cursor: SystemMouseCursors.click, child: button) : button,
+    );
     return widget.tooltip == null ? semantic : Tooltip(message: widget.tooltip, child: semantic);
   }
 }
