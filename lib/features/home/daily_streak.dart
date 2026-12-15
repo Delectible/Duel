@@ -77,6 +77,8 @@ class _StreakCard extends StatelessWidget {
     final today = days > week ? week : days;
     return Dialog(
       backgroundColor: Colors.transparent,
+      // Not the whole width of a desktop window.
+      constraints: const BoxConstraints(maxWidth: 520),
       child: ToonBox(
         key: const Key('daily streak'),
         color: Toon.paper,

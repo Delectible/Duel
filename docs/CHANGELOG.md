@@ -957,45 +957,6 @@ Bots first; online with a party comes later (each needs the referee).
   local Blackjack reopens your table with its crowd (a round cut off is
   lost, as when you leave mid-hand); a local cash table keeps your chips
   (after the last hand) and reopens instead of cashing out.
-- [~] **65.11 Friend invites that hold up**: an invite waits in the
-  invitee's Friends screen (Invites, with Join; the profile's button says
-  "Friends · 1 invite") for five minutes, then runs out (an old
-  notification says so). Asking the same friend again into the same party
-  only reminds them in the app (the inbox banner), never a second
-  notification. Referee: `invites/{uid}` (kept an hour, TTL), `friendsOf`
-  answers `invites`, `Push.inboxOnly`. Works for the browser (inbox) and
-  the app alike.
-- [~] **65.12 iPhone browser: Add to Home Screen**: until Duel is in the
-  App Store, the browser's Get the app line on an iPhone / iPad offers
-  "Put Duel on your Home Screen" with the steps (How); gone once it's
-  opened from there.
-- [~] **65.13 Join links in one go**: checked (and tested) that a first
-  open from a join link asks the name, then goes straight into the party
-  with nothing to confirm.
-- [~] **65.15 Desktop browser: mouse, right click, keys**: a pointing hand
-  on everything clickable (`.clickable` on tap detectors), cards in your
-  hand and home's / the lounge's / the tables' tiles lift under the mouse
-  (`HoverLift`; touch never hovers, phones unchanged). Right click: the
-  browser's menu is off (`BrowserContextMenu`), Duel's own menu
-  (`ContextMenuRegion`, `showContextMenuAt`) on friends (Invite / Remove),
-  party members (Add as a friend) and bots (host: difficulty, Remove),
-  Store items (Look / Buy / Wear); a poker seat's read card; anything
-  held on a phone (`ToonButton.onLongPress`, the score counter, Bank's
-  helper). Keys (`GameKeys`, only on top, never while typing or with
-  Ctrl / Cmd / Alt): Hold'em F / C / R / A, ↑ ↓ Enter Esc in the raise,
-  Enter for the next hand and the deal; Blackjack H / S / D / P / G, ↑ ↓
-  Enter, Y / N; Bank! Space / B; Four in a Row 1–7; Crazy Eights 1–9 and
-  D; shown in the buttons' tooltips on a desktop (`Desktop.keyTip`). Tab
-  reaches every Toon button (blue ring), Enter / Space press it. Sideways
-  strips scroll by dragging with a mouse (`MouseDragScroll`; shift +
-  wheel too); the wheel nudges the poker raise (`WheelStep`). Browser:
-  Ctrl + wheel zooms the page again, no rubber-band or back-swipe, no
-  selecting or dragging the page, the tab's title follows the game
-  ("Spades · Duel"), Chrome / Edge's Install offer becomes an "Install
-  Duel" line on home (`WebPage.installable`), Toon tooltips.
-  Debug menu: hold About in Settings 5 s (touch), or right-click it
-  twice within a second (`DebugDoor`); the old long-press is gone.
-
 - [~] **65.8 Blackjack Showdown (party)**: Blackjack no longer says
   "Online soon" with friends. In a party the tile opens its preview
   (stake + Rounds 5 / 10 / 15); everyone stakes in, starts with 1,000
@@ -1037,6 +998,21 @@ Bots first; online with a party comes later (each needs the referee).
   `KeepAwake`; wakelock_plus: Android, iOS (Swift Package) and the
   browser's wake lock).
 
+- [~] **65.11 Friend invites that hold up**: an invite waits in the
+  invitee's Friends screen (Invites, with Join; the profile's button says
+  "Friends · 1 invite") for five minutes, then runs out (an old
+  notification says so). Asking the same friend again into the same party
+  only reminds them in the app (the inbox banner), never a second
+  notification. Referee: `invites/{uid}` (kept an hour, TTL), `friendsOf`
+  answers `invites`, `Push.inboxOnly`. Works for the browser (inbox) and
+  the app alike.
+- [~] **65.12 iPhone browser: Add to Home Screen**: until Duel is in the
+  App Store, the browser's Get the app line on an iPhone / iPad offers
+  "Put Duel on your Home Screen" with the steps (How); gone once it's
+  opened from there.
+- [~] **65.13 Join links in one go**: checked (and tested) that a first
+  open from a join link asks the name, then goes straight into the party
+  with nothing to confirm.
 - [~] **65.14 Desktop browser layout**: big browser windows no longer
   stretch the phone layout thin. The whole app is drawn larger past about
   1440 x 900 (`Zoom.app` in main.dart: a 1920 x 1080 window is laid out
@@ -1050,6 +1026,30 @@ Bots first; online with a party comes later (each needs the referee).
   screen and game at eight window sizes (1024 x 640 to 2560 x 1440, a tall
   half screen, an ultrawide, a short 1280 x 600), light and dark, with no
   overflow; `SHOTS=dir` saves them.
+- [~] **65.15 Desktop browser: mouse, right click, keys**: a pointing hand
+  on everything clickable (`.clickable` on tap detectors), cards in your
+  hand and home's / the lounge's / the tables' tiles lift under the mouse
+  (`HoverLift`; touch never hovers, phones unchanged). Right click: the
+  browser's menu is off (`BrowserContextMenu`), Duel's own menu
+  (`ContextMenuRegion`, `showContextMenuAt`) on friends (Invite / Remove),
+  party members (Add as a friend) and bots (host: difficulty, Remove),
+  Store items (Look / Buy / Wear); a poker seat's read card; anything
+  held on a phone (`ToonButton.onLongPress`, the score counter, Bank's
+  helper). Keys (`GameKeys`, only on top, never while typing or with
+  Ctrl / Cmd / Alt): Hold'em F / C / R / A, ↑ ↓ Enter Esc in the raise,
+  Enter for the next hand and the deal; Blackjack H / S / D / P / G, ↑ ↓
+  Enter, Y / N; Bank! Space / B; Four in a Row 1–7; Crazy Eights 1–9 and
+  D; shown in the buttons' tooltips on a desktop (`Desktop.keyTip`). Tab
+  reaches every Toon button (blue ring), Enter / Space press it. Sideways
+  strips scroll by dragging with a mouse (`MouseDragScroll`; shift +
+  wheel too); the wheel nudges the poker raise (`WheelStep`). Browser:
+  Ctrl + wheel zooms the page again, no rubber-band or back-swipe, no
+  selecting or dragging the page, the tab's title follows the game
+  ("Spades · Duel"), Chrome / Edge's Install offer becomes an "Install
+  Duel" line on home (`WebPage.installable`), Toon tooltips.
+  Debug menu: hold About in Settings 5 s (touch), or right-click it
+  twice within a second (`DebugDoor`); the old long-press is gone.
+
 
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 

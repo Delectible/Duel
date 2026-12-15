@@ -24,13 +24,25 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Your settings, music and a Tournament or Boss game in progress now follow you to all your '
-      'devices. Duel in the browser runs smoother, new players get a proper welcome, the app is leaner '
-      "(less battery and data in the background), and a paused game's countdown brings in a bot on time.";
+      'New: Blackjack Showdown with friends (same chips, most chips wins). Online games hold up when '
+      'someone leaves, drops out or plays on two devices, and the screen stays on while you play. Bot '
+      'games pick up where you left them. Friend invites wait five minutes in Friends; friend links add '
+      'you in one tap. Duel in the browser fits big screens, with mouse, right click and keys.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
-    ('1.8', ['Link your devices', 'Join links to share', 'Duel in the browser', 'Settings follow you']),
+    (
+      '1.8',
+      [
+        'Link your devices',
+        'Join links to share',
+        'Duel in the browser',
+        'Settings follow you',
+        'Blackjack Showdown with friends',
+        'Bot games resume',
+        'Big screens, mouse and keys',
+      ],
+    ),
     (
       '1.7',
       [
