@@ -964,6 +964,13 @@ Bots first; online with a party comes later (each needs the referee).
   tabs gone (their calls still answer older apps). Cheap on reads: counts
   by aggregation, lists shared and cached 30 s.
 
+- [~] **64.9 Settings follow you**: the server keeps your sound and music
+  (on / off, the track, both volumes), recent stakes and a Tournament or
+  Boss Tables game in progress with the rest of your account, so every
+  linked device and a reinstall get them; the newest change wins
+  (`ProfileMerge.settings`; a profile from before keeps each device's own
+  until one changes).
+
 ### 63. Browser version, linked devices (requested 2026-12-15)
 
 Decisions and phases: `docs/WEB.md`.

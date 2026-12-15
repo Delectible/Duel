@@ -12,7 +12,7 @@ void main() {
       ProfileMerge.merge(mine, theirs);
 
   group('the synced part', () {
-    test('everything about you; the pips, volumes and table stay on the device', () {
+    test('everything about you and your settings; the pips and table stay on the device', () {
       final saved = <String, Object?>{
         'name': 'Luca',
         'face': {'skin': 1},
@@ -38,7 +38,22 @@ void main() {
         'at': {'name': 5},
       };
       final p = ProfileMerge.of(saved);
-      expect(p.keys.toSet(), {'name', 'face', 'owned', 'track', 'party', 'tips', 'at'});
+      expect(p.keys.toSet(), {
+        'name',
+        'face',
+        'owned',
+        'track',
+        'party',
+        'tips',
+        'at',
+        'volume',
+        'musicVolume',
+        'music',
+        'sound',
+        'lounge',
+        'mod',
+        'stakes',
+      });
       expect(p['tips'], ['welcome'], reason: 'asking about notifications is per device');
       expect(p['at'], {'name': 5});
     });
@@ -63,12 +78,24 @@ void main() {
       expect(out['name'], 'Luca');
       expect(out['owned'], ['b']);
       expect(out['balance'], 77);
-      expect(out['volume'], 0.1);
-      expect(out['music'], 'tiki', reason: 'music on here: the chosen track plays');
+      expect(out['volume'], 0.1, reason: 'a profile from before settings synced: this device keeps its own');
+      expect(out['music'], 'lounge');
       expect(out['tips'], unorderedEquals(['welcome', 'push.asked']));
       expect(out['at'], {'name': 9});
-      final off = ProfileMerge.apply({'music': 'off'}, {'track': 'tiki'});
-      expect(off['music'], 'off', reason: 'off stays off on this device');
+      // Settings follow you: set elsewhere, they're set here.
+      final off = ProfileMerge.apply(
+        {'music': 'tiki', 'volume': 0.1, 'sound': false, 'lounge': {'boss': 1}},
+        {
+          'music': 'off',
+          'volume': 0.5,
+          'track': 'tiki',
+          'at': {'music': 3, 'volume': 3, 'sound': 3, 'lounge': 3},
+        },
+      );
+      expect(off['music'], 'off');
+      expect(off['volume'], 0.5);
+      expect(off.containsKey('sound'), isFalse, reason: 'sound turned back on elsewhere');
+      expect(off.containsKey('lounge'), isFalse, reason: 'that game was finished elsewhere');
       expect(off['track'], 'tiki');
     });
   });
@@ -457,7 +484,7 @@ void main() {
       expect(again.profile()['name'], 'Luca');
     });
 
-    test('a merged profile comes in; this device keeps its volumes and music on or off', () {
+    test('a merged profile comes in; settings follow you, the newest change wins', () {
       final a = Account()
         ..name = 'Here'
         ..volume = 0.25
@@ -469,8 +496,8 @@ void main() {
               .profile();
       a.applyProfile(ProfileMerge.merge(a.profile(), theirs));
       expect(a.name, 'There', reason: 'stamped later? equal: the server');
-      expect(a.volume, 0.25);
-      expect(a.music, isNull, reason: 'music stays off here');
+      expect(a.volume, 0.25, reason: 'changed here, never there');
+      expect(a.music, Track.tiki, reason: 'changed both places at once: the server');
       expect(a.track, Track.tiki);
       a.music = Track.lounge;
       final b = Account()..music = Track.arcade;
@@ -480,7 +507,7 @@ void main() {
       expect(a.music, Track.lofi, reason: 'music on here: the newer track plays');
     });
 
-    test('linked in: the player\'s account, this device\'s volumes, the pips from the server', () {
+    test('linked in: the player\'s account and settings, the pips from the server', () {
       final a = Account()
         ..name = 'Guest'
         ..volume = 0.6
@@ -488,13 +515,14 @@ void main() {
       final theirs =
           (Account()
                 ..name = 'Luca'
+                ..volume = 0.3
                 ..rivalResult('Bob', won: true))
               .profile();
       a.linkedIn(jsonDecode(jsonEncode(theirs)) as Map<String, Object?>);
       expect(a.name, 'Luca');
       expect(a.rivalRecord('Bob').wins, 1);
       expect(a.rivalRecord('Zed').wins, 0, reason: "the guest's record is left behind");
-      expect(a.volume, 0.6);
+      expect(a.volume, 0.3, reason: 'settings follow the player');
       expect(a.walletDue, isFalse, reason: 'the wallet is the server\'s already');
     });
   });

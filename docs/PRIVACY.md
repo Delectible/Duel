@@ -66,10 +66,10 @@ them off in your phone's settings; a token that stops working is deleted.
 a browser can all be you, the server keeps a copy of your account: your
 name and face, the things you own, your game record and stats, your
 notebook (records, the people you've played and what they did,
-achievements, streaks), and choices such as the theme, card back, music
-track and currency. Only you (your devices) can read it. It's saved a few
-seconds after it changes and read when Duel opens. Sound, volumes and
-whether music plays stay on each device. Linking a device uses a
+achievements, streaks), your settings (theme, card back, music and
+sound, volumes, currency, recent stakes) and a Tournament or Boss Tables
+game in progress. Only you (your devices) can read it. It's saved a few
+seconds after it changes and read when Duel opens. Linking a device uses a
 one-time code from Settings > Link a device, kept for at most 10 minutes
 and then deleted. Settings > Your devices lists your devices; Remove
 takes one off, and it starts afresh as a new player. (Older versions of

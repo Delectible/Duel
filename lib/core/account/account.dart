@@ -165,8 +165,8 @@ class Account extends ChangeNotifier {
     if (t != null) _track = t;
   });
 
-  /// The track last chosen (kept with your account on every device; music
-  /// on or off is each device's own).
+  /// The track last chosen (kept with your account on every device, as is
+  /// music on or off).
   Track get track => _track;
   Track _track = Track.lounge;
   set musicVolume(double v) => _change(() => _musicVolume = v.clamp(0.0, 1.0));
@@ -308,15 +308,16 @@ class Account extends ChangeNotifier {
   Map<String, Object?> profile() => ProfileMerge.of(_saved());
 
   /// Takes [merged] (this account's [profile] merged with the server's) as
-  /// this account's synced part; this device's own settings stay.
+  /// this account's synced part (settings too: they follow you).
   void applyProfile(Map<String, Object?> merged) {
     if (ProfileMerge.same(profile(), merged)) return;
     _reload(ProfileMerge.apply(_saved(), merged));
   }
 
   /// This device was just linked to a player: it becomes that player's
-  /// [profile] (null: none on the server yet), with this device's sound
-  /// and volumes; the pips are the server's (it has this player's wallet).
+  /// [profile] (null: none on the server yet), with its settings (this
+  /// device's where the profile has none yet); the pips are the server's
+  /// (it has this player's wallet).
   void linkedIn(Map<String, Object?>? profile) {
     final device = <String, Object?>{
       'volume': _volume,

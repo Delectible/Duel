@@ -7,10 +7,10 @@ import 'dart:math';
 /// account's saved JSON ([Account]'s `_toJson`), so they test on their own.
 ///
 /// Synced: everything about you (name, face, purchases, record, notebook,
-/// choices). Per device: the pips' bookkeeping (the wallet is the
-/// server's already), sound and volumes, music on or off (the chosen
-/// track is synced), the table you sit at and its chips, a lounge game in
-/// progress, the debug switches and the moderator flag.
+/// choices, settings: sound, music and volumes, recent stakes, a lounge
+/// game in progress, the moderator flag). Per device: the pips'
+/// bookkeeping (the wallet is the server's already), the table you sit at
+/// and its chips, games you left, the debug switches.
 abstract final class ProfileMerge {
   /// Saved keys that newest wins: when each changed is kept in [stamps].
   static const newest = {
@@ -25,7 +25,13 @@ abstract final class ProfileMerge {
     'track',
     'bjRules',
     'tools',
+    ...settings,
   };
+
+  /// The settings that follow you (newest wins too). Profiles from before
+  /// they were synced lack them: then this device keeps its own rather
+  /// than falling back to the defaults.
+  static const settings = {'sound', 'volume', 'music', 'musicVolume', 'stakes', 'lounge', 'mod'};
 
   /// Saved keys merged piece by piece (unions, the higher count).
   static const combined = {
@@ -77,7 +83,13 @@ abstract final class ProfileMerge {
   /// synced ones. Music stays on or off as it was (on: the profile's
   /// track plays).
   static Map<String, Object?> apply(Map<String, Object?> saved, Map<String, Object?> profile) {
-    final out = {...saved}..removeWhere((k, _) => newest.contains(k) || combined.contains(k));
+    final known = _ints(profile[stamps]);
+    final out = {...saved}
+      ..removeWhere(
+        (k, _) =>
+            combined.contains(k) ||
+            (newest.contains(k) && !(settings.contains(k) && known[k] == null && profile[k] == null)),
+      );
     for (final k in [...newest, ...combined]) {
       if (profile[k] != null) out[k] = profile[k];
     }
@@ -87,7 +99,6 @@ abstract final class ProfileMerge {
     // (No list at all would mean an old save: whatever it wore it owns.)
     out['owned'] ??= <Object?>[];
     out[stamps] = {...?(profile[stamps] as Map?)?.cast<String, Object?>()};
-    if (saved['music'] != 'off' && profile['track'] is String) out['music'] = profile['track'];
     return out;
   }
 
@@ -104,7 +115,9 @@ abstract final class ProfileMerge {
     final at = <String, int>{};
     for (final k in newest) {
       final a = atA[k] ?? 0, b = atB[k] ?? 0;
-      final pick = a > b ? mine : theirs;
+      // A setting the server has never heard of: this device's stands.
+      final unheard = settings.contains(k) && b == 0 && !theirs.containsKey(k);
+      final pick = a > b || unheard ? mine : theirs;
       if (_some(pick[k]) case final v?) out[k] = v;
       if (max(a, b) > 0) at[k] = max(a, b);
     }

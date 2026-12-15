@@ -85,7 +85,7 @@ void main() {
       'Bob': [1, 0],
     });
     expect(data.containsKey('balance'), isFalse, reason: 'the pips are the wallet');
-    expect(data.containsKey('volume'), isFalse, reason: "the device's own");
+    expect(data.containsKey('volume'), isTrue, reason: 'settings follow you');
     phone.dispose();
   });
 
@@ -110,7 +110,7 @@ void main() {
     expect(b.ids.uid, uid);
     expect(b.account.name, 'Luca', reason: "the player's account, not the guest's");
     expect(b.account.rivalRecord('Bob').wins, 1);
-    expect(b.account.volume, 0.9, reason: 'volumes stay with the device');
+    expect(b.account.volume, 0.3, reason: 'settings follow the player');
     expect(await b.social.linkIn(code), isNotNull, reason: 'a code works once');
 
     // Both are this player's devices.

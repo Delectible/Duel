@@ -357,8 +357,9 @@ weights cut from the variable font.
   expires. App: `core/account/profile_merge.dart` (`ProfileMerge`: which
   saved keys are synced, `merge` (unions, the higher count, newest wins
   by the `at` stamps `Account` keeps per choice; ties to the server's),
-  `apply`), `Account.profile` / `applyProfile` / `linkedIn` (music on or
-  off is the device's, `track` synced), `core/online/profile_sync.dart`
+  `apply`), `Account.profile` / `applyProfile` / `linkedIn` (settings
+  follow you too: `ProfileMerge.settings` = sound, volumes, music, recent
+  stakes, the lounge game, mod; a profile without them keeps the device's), `core/online/profile_sync.dart`
   (`ProfileSync`, `Social.profile`: follows the doc, merges, saves 5 s
   after changes and on going away, re-merges on 409); UI
   `features/friends/link_device.dart` (`DeviceButtons` in Settings,
