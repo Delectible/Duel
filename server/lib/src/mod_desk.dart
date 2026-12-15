@@ -97,6 +97,7 @@ class ModDesk {
     final c = _mods[uid];
     if (c != null && _now - c.at < modCache.inMilliseconds) return c.doc;
     final doc = await store.get('mods/$uid');
+    if (_mods.length > 200) _mods.clear();
     _mods[uid] = (doc: doc, at: _now);
     return doc;
   }
