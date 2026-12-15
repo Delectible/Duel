@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/session/away.dart';
 import 'dart:math';
 
@@ -46,7 +47,7 @@ class BsFlight {
 /// Runs a game of BS: with your party (the referee deals and keeps the
 /// log; this table plays it back with your own cards) or against bots
 /// here. Seat 0 is you.
-class BsController extends ChangeNotifier {
+class BsController extends ChangeNotifier implements Resumable {
   BsController({
     int bots = 2,
     this.difficulty = Difficulty.normal,
@@ -55,6 +56,7 @@ class BsController extends ChangeNotifier {
     Random? rng,
     this.link,
     this.wantsIntro,
+    Map<String, Object?>? saved,
   }) : _rng = rng ?? Random() {
     final l = link;
     if (l != null) {
@@ -67,9 +69,48 @@ class BsController extends ChangeNotifier {
       l.party.addListener(_heard);
       _startOnline();
     } else {
-      personas = [you, ...Persona.bots(bots, _rng)];
-      _start();
+      personas = saved == null
+          ? [you, ...Persona.bots(bots, _rng)]
+          : personasFromJson(saved['personas'], you);
+      _start(saved);
     }
+  }
+
+  /// The deck's seed, who went first, the bots' styles and every play and
+  /// answer so far (bot games): the whole game, to play back.
+  int _seed = 0, _first = 0;
+  final List<Map<String, Object?>> _moves = [];
+
+  void _record(Map<String, Object?> m) {
+    if (link == null) _moves.add(m);
+  }
+
+  @override
+  int get saveMark => Object.hash(round, _moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => online || game.isOver
+      ? null
+      : {
+          'seed': _seed,
+          'first': _first,
+          'personas': personasToJson(personas),
+          'styles': [for (final b in _bots) b?.style.name],
+          'moves': [..._moves],
+        };
+
+  void _play(int p, List<PlayingCard> cards) {
+    game.play(p, cards);
+    _record({
+      'p': p,
+      'kind': 'play',
+      'cards': [for (final c in cards) '$c'],
+    });
+  }
+
+  void _answerFor(int p, bool call) {
+    game.answer(p, call: call);
+    _record({'p': p, 'kind': 'answer', 'call': call});
   }
 
   final Difficulty difficulty;
@@ -206,8 +247,11 @@ class BsController extends ChangeNotifier {
     return mine != null && mine['answer'] != null && mine['at'] == game.plays;
   }
 
-  void _start() {
-    game = BsGame.deal(personas.length, BsGame.shuffled(_rng), first: _rng.nextInt(personas.length));
+  void _start([Map<String, Object?>? saved]) {
+    _seed = saved?['seed'] as int? ?? newSeed(_rng);
+    _first = saved?['first'] as int? ?? _rng.nextInt(personas.length);
+    final styles = (saved?['styles'] as List?) ?? const [];
+    game = BsGame.deal(personas.length, BsGame.shuffled(Random(_seed)), first: _first);
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0
@@ -215,12 +259,28 @@ class BsController extends ChangeNotifier {
             : BsBot(
                 me: p,
                 difficulty: difficulty,
-                style: BsStyle.values[(p + _rng.nextInt(3)) % 3],
+                style: p < styles.length
+                    ? BsStyle.values.asNameMap()[styles[p]] ?? BsStyle.values[p % 3]
+                    : BsStyle.values[(p + _rng.nextInt(3)) % 3],
                 rng: _rng,
               ),
     ];
     _botSeats = {for (var p = 1; p < personas.length; p++) p};
-    _dealt();
+    _moves.clear();
+    if (saved == null) return _dealt();
+    // Picked up again: every play and answer so far, at once.
+    for (final m in movesOf(saved)) {
+      final p = m['p']! as int;
+      if (m['kind'] == 'play') {
+        _play(p, [for (final c in m['cards']! as List) PlayingCard.parse('$c')]);
+      } else {
+        _answerFor(p, m['call'] == true);
+      }
+    }
+    round++;
+    _seen = game.events.length;
+    stage = BsStage.playing;
+    _after(400, _step);
   }
 
   void _dealt() {
@@ -411,7 +471,7 @@ class BsController extends ChangeNotifier {
     _notify();
     _after((feed ? 700 : 1000) + (bot.tempo * 2600).round(), () {
       thinking = null;
-      game.play(p, cards);
+      _play(p, cards);
       _shown(p, line);
     });
   }
@@ -498,7 +558,7 @@ class BsController extends ChangeNotifier {
   /// yours if it isn't your play.
   void _answers() {
     for (final p in game.waitingOn) {
-      if (p != 0) game.answer(p, call: _bots[p]!.call(game));
+      if (p != 0) _answerFor(p, _bots[p]!.call(game));
     }
     if (game.phase == BsPhase.answer && game.canAnswer(0)) {
       _openWindow();
@@ -549,7 +609,7 @@ class BsController extends ChangeNotifier {
       _notify();
       return;
     }
-    game.answer(0, call: call);
+    _answerFor(0, call);
     _notify();
     _after(call ? 350 : 250, _afterAnswers);
   }
@@ -738,7 +798,7 @@ class BsController extends ChangeNotifier {
       });
       _phone!.playMine(cards);
     } else {
-      game.play(0, cards);
+      _play(0, cards);
     }
     _shown(0, null);
   }

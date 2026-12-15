@@ -943,6 +943,20 @@ Bots first; online with a party comes later (each needs the referee).
     one device plays (`_playingElsewhere`, per-device `doing`).
   - Two browser tabs: the newest is Duel; older ones stop saving and
     say so (`WebPage.guardTabs`, `OtherTab`).
+- [~] **65.7 Bot games resume**: refresh the browser or reopen the app and
+  a bot game picks up where it was, its stake still riding; leaving it
+  (Leave, with its question) settles the stake as before. Saved after
+  every move in `Account.botGame` (this device only, not synced:
+  `BotGameSlot` in `core/session/bot_game_save.dart`, opened by
+  `games/bot_game_route.dart`; home's `_MatchWatcher` reopens it on
+  launch unless an online table or party game comes first). Most games
+  save the engine's seed and every move and replay them (Crazy Eights,
+  Go Fish, Spades, Blitz, Bank!, Farkle, Liar's Dice, Sunk, BS; Four in a
+  Row its discs; Goofspiel the prize order and bids); Hold'em Sit & Go
+  saves between hands (like the lounge: a hand cut off starts again);
+  local Blackjack reopens your table with its crowd (a round cut off is
+  lost, as when you leave mid-hand); a local cash table keeps your chips
+  (after the last hand) and reopens instead of cashing out.
 
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 

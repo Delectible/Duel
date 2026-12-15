@@ -10,13 +10,14 @@ import 'package:flutter/foundation.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../gops_notes.dart';
 
 enum GopsPhase { dealing, bidding, revealing, over }
 
 /// Runs a game of Goofspiel against one or two bots. Seat 0 is you.
-class GopsController extends ChangeNotifier {
+class GopsController extends ChangeNotifier implements Resumable {
   GopsController({
     required int bots,
     required this.difficulty,
@@ -24,13 +25,38 @@ class GopsController extends ChangeNotifier {
     this.pace = 1,
     this.you = const Persona.you(),
     this.link,
+    this._saved,
   }) : _rng = rng ?? Random(),
        assert(link != null || (bots >= 1 && bots <= 2)) {
     final l = link;
-    personas = l == null ? [you, ...Persona.bots(bots, _rng)] : l.personas(you);
+    final saved = _saved;
+    personas = l != null
+        ? l.personas(you)
+        : saved == null
+        ? [you, ...Persona.bots(bots, _rng)]
+        : personasFromJson(saved['personas'], you);
     l?.party.addListener(_onServer);
     _start();
   }
+
+  /// A game picked up again ([snapshot]), used by the first deal.
+  Map<String, Object?>? _saved;
+
+  /// The prizes' order (bot games): with the finished rounds' bids, the
+  /// whole game.
+  List<int> _prizeOrder = const [];
+
+  @override
+  int get saveMark => Object.hash(round, game.history.length);
+
+  @override
+  Map<String, Object?>? snapshot() => link != null || game.isOver
+      ? null
+      : {
+          'personas': personasToJson(personas),
+          'prizes': _prizeOrder,
+          'bids': [for (final r in game.history) r.bids],
+        };
 
   /// With your party, online: the referee keeps the bids; this table plays
   /// each prize out as its bids come in.
@@ -111,7 +137,22 @@ class GopsController extends ChangeNotifier {
 
   void _start() {
     final l = link;
-    game = l == null ? Goofspiel(players: personas.length, rng: _rng) : _online(_serverRounds);
+    final saved = _saved;
+    _saved = null;
+    if (l == null) {
+      _prizeOrder = saved == null
+          ? ([for (var v = 1; v <= 13; v++) v]..shuffle(_rng))
+          : [for (final v in saved['prizes']! as List) v as int];
+      game = Goofspiel(players: personas.length, prizeOrder: [..._prizeOrder]);
+      // Picked up again: the rounds played so far.
+      for (final bids in (saved?['bids'] as List?) ?? const []) {
+        for (final (p, v) in (bids as List).indexed) {
+          game.bid(p, v as int);
+        }
+      }
+    } else {
+      game = _online(_serverRounds);
+    }
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0 || l != null ? null : GopsBot(me: p, difficulty: difficulty, rng: _rng),

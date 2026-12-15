@@ -169,8 +169,17 @@ class _CashScreenState extends State<CashScreen> {
         leave: _standUp,
       ),
     );
-    // Reopening the app comes back here while you're seated.
-    if (_onlineTable) _account.seatedAt = 'cash:${stake.name}';
+    // Reopening the app comes back here while you're seated (a local
+    // table: your chips stay on it, as a bot game in progress).
+    if (_onlineTable) {
+      _account.seatedAt = 'cash:${stake.name}';
+    } else {
+      _account.saveBotGame({
+        'game': 'cash',
+        'stake': stake.name,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      });
+    }
   }
 
   @override

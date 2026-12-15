@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -94,6 +95,10 @@ class _FarkleScreenState extends State<FarkleScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = BotGameSlot.of(context);
+
   late final FarkleController _c = FarkleController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -101,7 +106,14 @@ class _FarkleScreenState extends State<FarkleScreen> {
     pace: widget.pace,
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   void _settle() {
     if (_c.phase == FarklePhase.over && !_ticket.settled) {
@@ -118,6 +130,7 @@ class _FarkleScreenState extends State<FarkleScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }

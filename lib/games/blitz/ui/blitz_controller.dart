@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../blitz_notes.dart';
 
@@ -33,7 +34,7 @@ enum BlitzPhase {
 /// Your turn: tap a hand card to pick it up; what it can do lights up on
 /// the castles (a strike, a scout, a fortify), and Pair / Blitz light up
 /// when your hand allows them.
-class BlitzController extends ChangeNotifier {
+class BlitzController extends ChangeNotifier implements Resumable {
   BlitzController({
     required int bots,
     required this.difficulty,
@@ -42,9 +43,35 @@ class BlitzController extends ChangeNotifier {
     this.pace = 1,
     this.you = const Persona.you(),
     this.link,
+    this._saved,
   }) : _rng = rng ?? Random(),
        assert(bots >= 1 && bots <= 5) {
     _start(bots);
+  }
+
+  /// A game picked up again ([snapshot]), used by the first deal.
+  Map<String, Object?>? _saved;
+
+  /// The deal's seed and every move so far (bot games).
+  int _seed = 0;
+  final List<Map<String, Object?>> _moves = [];
+
+  @override
+  int get saveMark => Object.hash(round, _moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => link != null || game.isOver
+      ? null
+      : {
+          'seed': _seed,
+          'personas': personasToJson(personas),
+          'moves': [..._moves],
+        };
+
+  /// Plays [move] on the engine (and keeps it, in a bot game).
+  void _apply(BlitzMove move) {
+    if (link == null) _moves.add(blitzMoveToJson(move, (p) => p));
+    game.apply(move);
   }
 
   /// Online: the party's game (the others' moves come from the server).
@@ -213,9 +240,23 @@ class BlitzController extends ChangeNotifier {
       _after(caughtUp ? 300 : 1300, _step);
       return;
     }
-    personas = [you, ...Persona.bots(bots, _rng)];
-    game = Blitz(players: bots + 1, rng: _rng, wars: wars);
-    _bots = [for (var p = 0; p <= bots; p++) p == 0 ? null : BlitzBot(difficulty: difficulty, rng: _rng)];
+    final saved = _saved;
+    _saved = null;
+    personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+    _seed = saved?['seed'] as int? ?? newSeed(_rng);
+    game = Blitz(players: personas.length, rng: Random(_seed), wars: wars);
+    _bots = [
+      for (var p = 0; p < personas.length; p++) p == 0 ? null : BlitzBot(difficulty: difficulty, rng: _rng),
+    ];
+    _moves.clear();
+    if (saved != null) {
+      // Picked up again: everything so far, at once.
+      for (final m in movesOf(saved)) {
+        _apply(blitzMoveFromJson(m, (p) => p));
+      }
+      _after(300, _step);
+      return;
+    }
     _after(1300, _step);
   }
 
@@ -242,7 +283,7 @@ class BlitzController extends ChangeNotifier {
       // You're out: the bots settle the rest at once (for the final order).
       while (!game.isOver) {
         final p = game.turn;
-        game.apply(_bots[p]!.decide(game, p));
+        _apply(_bots[p]!.decide(game, p));
       }
     }
     if (game.isOver) {
@@ -280,7 +321,7 @@ class BlitzController extends ChangeNotifier {
 
   void _play(BlitzMove move) {
     final before = game.events.length;
-    game.apply(move);
+    _apply(move);
     final fresh = game.events.sublist(before);
     lastAction = fresh.firstWhere(
       (e) =>

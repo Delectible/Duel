@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
 import '../bank_notes.dart';
@@ -19,7 +20,7 @@ enum BankPhase { rolling, roundOver, over }
 /// Runs Bank! against bots. Seat 0 is you. Bots roll by themselves; you tap
 /// Roll on your turn. After every roll there's a moment to bank: the bots
 /// decide one by one, and you can tap BANK! any time you're in.
-class BankController extends ChangeNotifier {
+class BankController extends ChangeNotifier implements Resumable {
   BankController({
     required int bots,
     required this.difficulty,
@@ -28,11 +29,42 @@ class BankController extends ChangeNotifier {
     this.pace = 1,
     this.you = const Persona.you(),
     this.link,
+    this._saved,
   }) : _rng = rng ?? Random() {
     final l = link;
-    personas = l == null ? [you, ...Persona.bots(bots, _rng)] : l.personas(you);
+    final saved = _saved;
+    personas = l != null
+        ? l.personas(you)
+        : saved == null
+        ? [you, ...Persona.bots(bots, _rng)]
+        : personasFromJson(saved['personas'], you);
     _start();
   }
+
+  /// A game picked up again ([snapshot]), used by the first game.
+  Map<String, Object?>? _saved;
+
+  /// Every roll and bank so far (bot games), the first roller and the
+  /// bots' styles: the whole game, to play back.
+  final List<Map<String, Object?>> _moves = [];
+  int _first = 0;
+
+  void _record(Map<String, Object?> m) {
+    if (link == null) _moves.add(m);
+  }
+
+  @override
+  int get saveMark => Object.hash(rollId, _moves.length, game.round);
+
+  @override
+  Map<String, Object?>? snapshot() => link != null || game.isOver
+      ? null
+      : {
+          'personas': personasToJson(personas),
+          'first': _first,
+          'styles': [for (final b in _bots) b?.style.name],
+          'moves': [..._moves],
+        };
 
   /// With your party, online: the referee rolls the dice and keeps who
   /// banked; this table plays its log back.
@@ -122,8 +154,12 @@ class BankController extends ChangeNotifier {
 
   void _start() {
     final l = link;
+    final saved = _saved;
+    _saved = null;
+    _first = saved?['first'] as int? ?? (l == null ? _rng.nextInt(personas.length) : 0);
+    final styles = (saved?['styles'] as List?) ?? const [];
     game = l == null
-        ? BankGame(players: personas.length, rounds: rounds, firstRoller: _rng.nextInt(personas.length))
+        ? BankGame(players: personas.length, rounds: rounds, firstRoller: _first)
         : BankGame(
             players: l.n,
             rounds: l.state['rounds']! as int,
@@ -136,7 +172,9 @@ class BankController extends ChangeNotifier {
             ? null
             : BankBot(
                 me: p,
-                style: BankStyle.values[(p + _rng.nextInt(3)) % 3],
+                style: p < styles.length
+                    ? BankStyle.values.asNameMap()[styles[p]] ?? BankStyle.values[p % 3]
+                    : BankStyle.values[(p + _rng.nextInt(3)) % 3],
                 difficulty: difficulty,
                 rng: _rng,
               ),
@@ -154,6 +192,23 @@ class BankController extends ChangeNotifier {
           game.bankFor(p);
           _tally.banked(game, p);
         }
+      }
+      if (game.roundOver && !game.isOver) game.nextRound();
+    }
+    _moves.clear();
+    if (saved != null) {
+      // Picked up again: every roll and bank so far, at once.
+      for (final m in movesOf(saved)) {
+        if (game.roundOver && !game.isOver) game.nextRound();
+        if (m['k'] == 'roll') {
+          final roller = game.roller;
+          _tally.rolled(game, roller, game.roll(m['a']! as int, m['b']! as int));
+        } else {
+          final p = m['p']! as int;
+          game.bankFor(p);
+          _tally.banked(game, p);
+        }
+        _moves.add(m);
       }
       if (game.roundOver && !game.isOver) game.nextRound();
     }
@@ -259,6 +314,7 @@ class BankController extends ChangeNotifier {
     final a = da ?? 1 + _rng.nextInt(6), b = db ?? 1 + _rng.nextInt(6);
     final roller = game.roller;
     final r = game.roll(a, b);
+    _record({'k': 'roll', 'a': a, 'b': b});
     _tally.rolled(game, roller, r);
     Sound.play(Sfx.shuffle);
     _notify();
@@ -356,6 +412,7 @@ class BankController extends ChangeNotifier {
   void _bank(int p) {
     final wasRoller = game.roller == p;
     game.bankFor(p);
+    _record({'k': 'bank', 'p': p});
     _tally.banked(game, p);
     bankedAtRoll[p] = game.rolls;
     if (p == 0) {

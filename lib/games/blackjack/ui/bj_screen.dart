@@ -144,11 +144,47 @@ class _BjScreenState extends State<BjScreen> {
         cost: () => _c.midHand && _c.round != null
             ? 'The dealer stands for you this round; your ${_account.money(_c.round!.staked(_c.youSeat))} stays in.'
             : null,
-        leave: _c.leaveTable,
+        leave: () async {
+          _forgetSeat();
+          await _c.leaveTable();
+        },
       ),
     );
-    // Reopening the app comes back here while you're seated.
-    if (widget.doc != null) _account.seatedAt = 'bj:${widget.table.id}';
+    // Reopening the app comes back here while you're seated (a local
+    // table: kept as a bot game in progress, with its crowd).
+    if (widget.doc != null) {
+      _account.seatedAt = 'bj:${widget.table.id}';
+    } else {
+      _keepSeat();
+      _c.addListener(_keepSeat);
+    }
+  }
+
+  /// The save of this local table: which one, and who's sitting at it
+  /// (between rounds; a round cut off is lost, as when you leave mid-hand).
+  String? _kept;
+
+  void _keepSeat() {
+    if (_c.phase != BjPhase.betting || _kept == '') return;
+    final crowd = BjSitter.crowdToJson([
+      for (final (i, s) in _c.seats.indexed)
+        i == _c.youSeat || s.open || s.bot == null ? null : BjSitter(s.persona),
+    ]);
+    final key = '$crowd';
+    if (key == _kept) return;
+    _kept = key;
+    _account.saveBotGame({
+      'game': 'blackjack',
+      'table': widget.table.id,
+      'seated': crowd,
+      'at': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  void _forgetSeat() {
+    if (widget.doc != null) return;
+    _kept = '';
+    _account.saveBotGame(null);
   }
 
   @override
@@ -178,6 +214,7 @@ class _BjScreenState extends State<BjScreen> {
       return;
     }
     Seats.release(this);
+    _forgetSeat();
     await _c.leaveTable();
     // The floor shows how the session went (after a few rounds).
     if (mounted) Navigator.of(context).pop(_c.endSession());

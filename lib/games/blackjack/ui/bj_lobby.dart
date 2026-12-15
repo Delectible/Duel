@@ -41,7 +41,11 @@ abstract final class Casino {
 /// the cash games), your record, and the house rules you play by. Bets
 /// come straight off your balance.
 class BjLobby extends StatefulWidget {
-  const BjLobby({super.key, this.pace = 1, this.seed, this.now});
+  const BjLobby({super.key, this.pace = 1, this.seed, this.now, this.resume});
+
+  /// The local table you were at when the app closed (its save): sits you
+  /// back down at it.
+  final Map<String, Object?>? resume;
 
   final double pace;
   final int? seed;
@@ -80,6 +84,13 @@ class _BjLobbyState extends State<BjLobby> {
     if (party != null) _service = BjService(party);
     super.initState();
     if (_online) unawaited(_load());
+    final back = widget.resume;
+    final table = BjTable.byId('${back?['table']}');
+    if (back != null && table != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_sit(table, BjSitter.crowdFromJson(back['seated'])));
+      });
+    }
     // Only while you're looking: not from the background, nor from under
     // a table (coming back from one loads afresh).
     _refresh = awakeTimer(const Duration(seconds: 15), (_) {

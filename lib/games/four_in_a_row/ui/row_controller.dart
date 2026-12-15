@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../row_notes.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
@@ -63,12 +64,39 @@ GameRecap rowRecap(RowTable t, {Difficulty? difficulty, bool online = false, boo
 }
 
 /// Runs Four in a Row against one bot. You're red (player 0).
-class RowController extends ChangeNotifier implements RowTable {
-  RowController({required this.difficulty, Random? rng, this.pace = 1, this.you = const Persona.you()})
-    : _rng = rng ?? Random() {
-    bot = Persona.bots(1, _rng).single;
-    _start(0);
+class RowController extends ChangeNotifier implements RowTable, Resumable {
+  RowController({
+    required this.difficulty,
+    Random? rng,
+    this.pace = 1,
+    this.you = const Persona.you(),
+    Map<String, Object?>? saved,
+  }) : _rng = rng ?? Random() {
+    if (saved == null) {
+      bot = Persona.bots(1, _rng).single;
+      _start(0);
+      return;
+    }
+    // Picked up again: the same bot, the same discs.
+    bot = personasFromJson(saved['personas'], you)[1];
+    _start(saved['first'] as int? ?? 0, think: false);
+    for (final col in (saved['moves'] as List?) ?? const []) {
+      game.drop(col as int);
+    }
+    if (!game.isOver && game.turn == 1) _botMove();
   }
+
+  @override
+  int get saveMark => Object.hash(round, game.moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => game.isOver
+      ? null
+      : {
+          'personas': personasToJson([you, bot]),
+          'first': game.first,
+          'moves': [...game.moves],
+        };
 
   final Difficulty difficulty;
   final double pace;
@@ -109,12 +137,12 @@ class RowController extends ChangeNotifier implements RowTable {
     return _recap = rowRecap(this, difficulty: difficulty);
   }
 
-  void _start(int first) {
+  void _start(int first, {bool think = true}) {
     game = FourInARow(first: first);
     _bot = RowBot(difficulty: difficulty, rng: _rng);
     round++;
     thinking = false;
-    if (first == 1) _botMove();
+    if (first == 1 && think) _botMove();
   }
 
   /// Next game: whoever didn't start this one goes first.

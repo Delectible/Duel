@@ -5,14 +5,13 @@ import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
 import '../../core/help/home_guide.dart';
 import 'package:duel_engine/difficulty.dart';
-import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
 import '../party/lobby.dart';
 import '../party/party_call.dart';
-import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/recap/recap_view.dart';
 import '../../core/theme/toon.dart';
+import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
 
 /// What you see when you tap a game: the basics, how long it takes for
@@ -314,17 +313,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                 );
                                 Navigator.of(context).pushReplacement(
                                   MaterialPageRoute<void>(
-                                    builder: (_) => DoingMark(
-                                      doing: DoingNow('bot', game: game.id),
-                                      child: SeatHolder(
-                                        seat: HeldSeat(
-                                          name: 'your ${game.name} game',
-                                          cost: () => leaveCost(ticket.latest),
-                                          leave: () async => ticket.latest.forfeit(),
-                                        ),
-                                        child: game.open!(setup, ticket, _choice),
-                                      ),
-                                    ),
+                                    builder: (_) => botGameScreen(game, setup, ticket, _choice),
                                   ),
                                 );
                               },

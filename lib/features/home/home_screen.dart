@@ -14,6 +14,7 @@ import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
 import '../../games/blackjack/ui/bj_screen.dart';
+import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
 import '../../games/poker/ui/cash_screen.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
@@ -475,6 +476,17 @@ class _MatchWatcherState extends State<_MatchWatcher> {
 
   /// You said Not now to this match: it isn't opened by itself.
   String? _declined;
+
+  @override
+  void initState() {
+    super.initState();
+    // Reopening the app: back into the bot game left mid-way (an online
+    // game or table you're in comes first).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || AccountScope.read(context).seatedAt != null || (_party?.inGame ?? false)) return;
+      reopenBotGame(context);
+    });
+  }
 
   @override
   void didChangeDependencies() {

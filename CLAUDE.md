@@ -472,6 +472,21 @@ weights cut from the variable font.
   `Notebook.checkIn` / `Account.dailyCheckIn`, `features/home/daily_streak.dart`
   (real app only). Hold'em records from `GameSummary` (`RecordGame`,
   `poker_notes.dart` maps `PlayerReads` to traits).
+- **Resume (bot games):** a bot game opened by the preview's Play! sits
+  under a `BotGameScope` (`games/bot_game_route.dart` `botGameScreen`);
+  its screen takes the slot (`BotGameSlot.of`, `take()` = the save to
+  pick up) and `follow`s its controller, a `Resumable` (`saveMark`,
+  `snapshot()`; `core/session/bot_game_save.dart`), saving to
+  `Account.botGame` after every move (device only) until the ticket
+  settles (`Account.settle` clears it). Snapshots: the engine's own seed
+  (`newSeed`; bots keep their own `Random`) + every move, replayed through
+  the engine on `saved:`; Four in a Row its discs, Goofspiel prizes +
+  bids, Hold'em `PokerController.snapshot` between hands (`slot.keep`).
+  Local Blackjack / cash tables save `{game: blackjack|cash}` (crowd /
+  stake; cash chips stay on the table, `Account.cashTableChips`). Launch:
+  `_MatchWatcher` calls `reopenBotGame` once (online first). A new bot
+  game: its controller takes `saved` and implements `Resumable`, logging
+  every move. Tests: `test/resume_bot_games_test.dart`.
 - **Background:** `core/session/away.dart`: `Away` (set from main.dart's
   lifecycle); `Sound` and `Music` stay quiet while away; game controllers
   pace with `GameTimer` (holds until back) and online heartbeats use

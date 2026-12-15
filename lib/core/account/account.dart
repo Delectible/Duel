@@ -106,8 +106,9 @@ class Account extends ChangeNotifier {
     _markSaved();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
-    // The app closed at a cash table: those chips come back now.
-    if (_cashChips case final chips?) cashOut(chips);
+    // The app closed at a cash table: those chips come back now (unless
+    // the table's reopened: a bot game picked up again).
+    if (_cashChips case final chips? when _botGame?['game'] != 'cash') cashOut(chips);
   }
 
   static const startingBalance = 100;
@@ -273,6 +274,7 @@ class Account extends ChangeNotifier {
     'musicVolume',
     'seatedAt',
     'partyScreen',
+    'botGame',
   };
 
   /// One-time tips that belong to the phone (asked about notifications).
@@ -402,6 +404,7 @@ class Account extends ChangeNotifier {
     _boards.clear();
     _tools.clear();
     _loungeGame = null;
+    _botGame = null;
     _tips.clear();
     _bosses = 0;
     _tourneys.clear();
@@ -562,6 +565,27 @@ class Account extends ChangeNotifier {
   void saveLoungeGame(Map<String, Object?>? game) {
     _loungeGame = game;
     _save();
+  }
+
+  // --- A bot game in progress -------------------------------------------------
+
+  /// The bot game being played (saved after every move: `BotGameSlot`),
+  /// so reopening the app picks it up where it was. This device only: its
+  /// stake came off this device's balance. Cleared when it's settled.
+  Map<String, Object?>? _botGame;
+
+  Map<String, Object?>? get botGame => _botGame;
+
+  /// Saves (or with null clears) the bot game in progress.
+  void saveBotGame(Map<String, Object?>? game) {
+    if (game == null && _botGame == null) return;
+    _botGame = game;
+    _save();
+  }
+
+  /// A game settled: it's no longer one to pick up again.
+  void _settledBotGame(String gameId) {
+    if (_botGame?['game'] == gameId) _botGame = null;
   }
 
   /// One-time explainers already shown (`bs.ghost`, `bs.feed`, …).
@@ -787,6 +811,9 @@ class Account extends ChangeNotifier {
   /// At a local cash table now.
   bool get atCashTable => _cashChips != null;
 
+  /// Your chips at the local cash table (null: not at one).
+  int? get cashTableChips => _cashChips;
+
   /// Sits down or tops up with [pips] from your balance.
   void cashIn(int pips) {
     if (pips <= 0) return;
@@ -816,6 +843,7 @@ class Account extends ChangeNotifier {
       if (net > 0) stats('cash').won++;
       _cashChips = null;
       _cashIn = 0;
+      if (_botGame?['game'] == 'cash') _botGame = null;
     });
     return net;
   }
@@ -985,6 +1013,7 @@ class Account extends ChangeNotifier {
     int? paid,
   }) {
     final st = stats(gameId);
+    if (paid == null) _settledBotGame(gameId);
     st.played++;
     var delta = 0;
     switch (outcome) {
@@ -1083,6 +1112,8 @@ class Account extends ChangeNotifier {
       memory.forEach((k, v) => _memory[k] = ReadMemory.fromJson(v));
       final lounge = j['lounge'];
       if (lounge is Map<String, dynamic>) _loungeGame = lounge;
+      final bot = j['botGame'];
+      if (bot is Map<String, dynamic>) _botGame = bot;
       ((j['tools'] as Map?) ?? const {}).forEach((k, v) {
         if (v is Map<String, dynamic>) _tools['$k'] = v;
       });
@@ -1165,6 +1196,7 @@ class Account extends ChangeNotifier {
       },
     if (_memory.isNotEmpty) 'memory': {for (final e in _memory.entries) e.key: e.value.toJson()},
     'lounge': ?_loungeGame,
+    'botGame': ?_botGame,
     if (_boards.isNotEmpty) 'boards': _boards,
     if (_tools.isNotEmpty) 'tools': _tools,
     if (_bosses > 0) 'bosses': _bosses,

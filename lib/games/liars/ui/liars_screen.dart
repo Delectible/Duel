@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -111,6 +112,10 @@ class _LiarsScreenState extends State<LiarsScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final LiarsController _c = LiarsController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -119,7 +124,14 @@ class _LiarsScreenState extends State<LiarsScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   void _settle() {
     if (_c.phase == LiarsPhase.over && !_ticket.settled) {
@@ -129,6 +141,7 @@ class _LiarsScreenState extends State<LiarsScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }

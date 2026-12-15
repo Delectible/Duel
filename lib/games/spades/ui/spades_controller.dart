@@ -11,6 +11,7 @@ import 'package:duel_engine/spades/spades.dart';
 import 'package:duel_engine/spades/spades_bot.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../spades_notes.dart';
 
@@ -34,7 +35,7 @@ enum SpadesStage {
 
 /// Runs a game of Spades against bots for the table screen. Seat 0 is you;
 /// with four players seat 2 is your partner.
-class SpadesController extends ChangeNotifier {
+class SpadesController extends ChangeNotifier implements Resumable {
   SpadesController({
     required int bots,
     required this.difficulty,
@@ -43,6 +44,7 @@ class SpadesController extends ChangeNotifier {
     this.pace = 1,
     this.you = const Persona.you(),
     this.link,
+    Map<String, Object?>? saved,
   }) : _rng = rng ?? Random(),
        assert(bots == 1 || bots == 3) {
     final link = this.link;
@@ -52,10 +54,34 @@ class SpadesController extends ChangeNotifier {
       _startOnline(link);
       return;
     }
-    personas = [you, ...Persona.bots(bots, _rng)];
-    _bots = [for (var p = 0; p <= bots; p++) p == 0 ? null : SpadesBot(difficulty: difficulty, rng: _rng)];
-    _start();
+    personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
+    _bots = [
+      for (var p = 0; p < personas.length; p++) p == 0 ? null : SpadesBot(difficulty: difficulty, rng: _rng),
+    ];
+    _start(saved);
   }
+
+  /// The deal's seed, the first dealer and every move so far (bot games):
+  /// enough to deal the same hands again and replay them.
+  int _seed = 0, _dealer = 0;
+  final List<Map<String, Object?>> _moves = [];
+
+  void _record(Map<String, Object?> m) {
+    if (link == null) _moves.add(m);
+  }
+
+  @override
+  int get saveMark => Object.hash(round, _moves.length);
+
+  @override
+  Map<String, Object?>? snapshot() => link != null || game.isOver
+      ? null
+      : {
+          'seed': _seed,
+          'dealer': _dealer,
+          'personas': personasToJson(personas),
+          'moves': [..._moves],
+        };
 
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
@@ -188,9 +214,23 @@ class SpadesController extends ChangeNotifier {
   /// What your cards look like they'd win.
   int get suggestedBid => SpadesBot.suggest(game.hands[0], game.players);
 
-  void _start() {
-    game = Spades(players: personas.length, target: target, rng: _rng, dealer: _rng.nextInt(personas.length));
-    _newHand();
+  void _start([Map<String, Object?>? saved]) {
+    _seed = saved?['seed'] as int? ?? newSeed(_rng);
+    _dealer = saved?['dealer'] as int? ?? _rng.nextInt(personas.length);
+    game = Spades(players: personas.length, target: target, rng: Random(_seed), dealer: _dealer);
+    _moves.clear();
+    // Picked up again: everything so far, at once (each hand dealt as the
+    // last one ends).
+    for (final m in saved == null ? const <Map<String, Object?>>[] : movesOf(saved)) {
+      if (game.phase == SpadesPhase.handOver) game.nextHand();
+      _apply(m);
+      _moves.add(m);
+    }
+    if (_moves.isEmpty) return _newHand();
+    // On from where it was (the table settles a moment first).
+    round++;
+    stage = SpadesStage.dealing;
+    _after(300, _step);
   }
 
   void _newHand() {
@@ -249,7 +289,9 @@ class SpadesController extends ChangeNotifier {
         final bot = _bots[p];
         if (bot == null) return;
         _after(380, () {
-          g.draw(p, keep: bot.keep(g, p, g.offered!));
+          final keep = bot.keep(g, p, g.offered!);
+          g.draw(p, keep: keep);
+          _record({'p': p, 'kind': 'draw', 'keep': keep});
           _step();
         });
       case SpadesPhase.bid:
@@ -261,7 +303,9 @@ class SpadesController extends ChangeNotifier {
         final bot = _bots[p];
         if (bot == null) return;
         _after(800 + _rng.nextInt(500), () {
-          g.bid(p, bot.bid(g, p));
+          final tricks = bot.bid(g, p);
+          g.bid(p, tricks);
+          _record({'p': p, 'kind': 'bid', 'tricks': tricks});
           _step();
         });
       case SpadesPhase.play:
@@ -286,6 +330,7 @@ class SpadesController extends ChangeNotifier {
 
   void _played(int p, PlayingCard card) {
     game.play(p, card);
+    _record({'p': p, 'kind': 'play', 'card': '$card'});
     Sound.play(Sfx.place);
     final last = game.events.lastWhere((e) => e is Played || e is TrickWon);
     if (last is TrickWon) {
@@ -316,6 +361,7 @@ class SpadesController extends ChangeNotifier {
     if (!yourDraw) return;
     justTook = game.draw(0, keep: keep);
     link?.send({'kind': 'draw', 'keep': keep});
+    _record({'p': 0, 'kind': 'draw', 'keep': keep});
     _step();
   }
 
@@ -329,6 +375,7 @@ class SpadesController extends ChangeNotifier {
     if (!yourBidTurn) return;
     game.bid(0, yourBid);
     link?.send({'kind': 'bid', 'tricks': yourBid});
+    _record({'p': 0, 'kind': 'bid', 'tricks': yourBid});
     _step();
   }
 

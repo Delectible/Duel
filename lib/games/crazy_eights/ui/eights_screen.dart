@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -98,6 +99,10 @@ class _EightsScreenState extends State<EightsScreen> {
         opponents: widget.bots,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final EightsController _c = EightsController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -105,7 +110,14 @@ class _EightsScreenState extends State<EightsScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   /// Someone went out: you win only if it was you.
   void _settle() {
@@ -121,6 +133,7 @@ class _EightsScreenState extends State<EightsScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }

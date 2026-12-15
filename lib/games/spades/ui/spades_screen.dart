@@ -1,3 +1,4 @@
+import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -107,6 +108,10 @@ class _SpadesScreenState extends State<SpadesScreen> {
         opponents: widget.bots == 3 ? 2 : 1,
         difficulty: widget.difficulty,
       );
+
+  /// A bot game: saved after every move (and maybe picked up again).
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
+
   late final SpadesController _c = SpadesController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -115,7 +120,14 @@ class _SpadesScreenState extends State<SpadesScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    saved: _slot?.take(),
   )..addListener(_settle);
+
+  @override
+  void initState() {
+    super.initState();
+    _slot?.follow(_c, () => _ticket);
+  }
 
   void _settle() {
     final g = _c.game;
@@ -148,6 +160,7 @@ class _SpadesScreenState extends State<SpadesScreen> {
 
   @override
   void dispose() {
+    _slot?.stop();
     _c.dispose();
     super.dispose();
   }
