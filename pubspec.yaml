@@ -38,6 +38,9 @@ dependencies:
   # Sound effects in the browser (Web Audio; lib/core/sound/web_sfx_web.dart).
   web: ^1.1.1
   audio_session: ^0.2.4
+  # Keeps the screen on in live online games (core/session/screen_awake.dart;
+  # Swift Package on iOS).
+  wakelock_plus: ^1.8.2
 
 dev_dependencies:
   flutter_test:

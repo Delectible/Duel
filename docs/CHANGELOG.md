@@ -957,6 +957,30 @@ Bots first; online with a party comes later (each needs the referee).
   local Blackjack reopens your table with its crowd (a round cut off is
   lost, as when you leave mid-hand); a local cash table keeps your chips
   (after the last hand) and reopens instead of cashing out.
+- [~] **65.9 Online robustness**: a live game never goes out of step
+  (tests in `test/online/robust_test.dart`, `left_elsewhere_test.dart`
+  for Four in a Row, Crazy Eights and Hold'em; `FakeServer` gained
+  per-phone `cut` / `stalled` and `loseAnswers`):
+  - A move made while the network is down is resent for about a minute
+    and a half (was ~12 s) while the game hasn't moved on; never twice
+    (the referee's version check).
+  - Leaving on one device is leaving: the referee refuses moves from a
+    seat that was left ("You left this game"), and your other device
+    shows "You left this game" (`LeftCard`: Rejoin / Back to party)
+    instead of playing on; a one-on-one left that way says "You left the
+    game", not "You ran out of time".
+  - The party moved on while a phone was offline and its listeners stay
+    quiet: fetching the finished game asks the party (hello), which
+    follows its new game (and fetches it); a finished game on screen asks
+    the party every 30 s while its listener is quiet; the watchdog runs
+    every second while any party game is on screen
+    (`PartyService.showing`).
+- [~] **65.10 Screen stays on in live games**: while an online party game
+  is live and you're in it, or you're at a shared online cash or
+  Blackjack table, the screen doesn't dim or lock; normal again once it's
+  over or you leave (`core/session/screen_awake.dart`: `ScreenAwake`,
+  `KeepAwake`; wakelock_plus: Android, iOS (Swift Package) and the
+  browser's wake lock).
 
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 

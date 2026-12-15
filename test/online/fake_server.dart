@@ -33,6 +33,17 @@ class FakeServer {
   /// Live documents stop arriving (a stalled listener); calls still work.
   bool frozen = false;
 
+  /// One phone's network is down (by uid): its calls fail and its live
+  /// documents stop arriving until it's back (then they catch up, as
+  /// Firestore's do on reconnecting).
+  final cut = <String>{};
+
+  /// One phone's listeners stall without a word (by uid); calls still work.
+  final stalled = <String>{};
+
+  /// The next this many calls reach the referee but their answers are lost.
+  int loseAnswers = 0;
+
   /// Every listener fails (as Firestore's do when the connection breaks):
   /// they end with an error.
   void breakListeners() {
@@ -56,6 +67,7 @@ class FakeServer {
         _watchers.remove(w);
         continue;
       }
+      if (cut.contains(w.uid) || stalled.contains(w.uid)) continue;
       final doc = await store.get(w.path);
       // Rules: parties to members, games to players, hands, wallets and
       // profiles and inboxes to their owner.
@@ -112,7 +124,7 @@ class FakeBackend implements OnlineBackend {
 
   @override
   Future<Doc> call(String path, [Doc body = const {}]) async {
-    if (server.offline) throw StateError('offline');
+    if (server.offline || server.cut.contains(uid)) throw StateError('offline');
     if (server.dropCalls > 0) {
       server.dropCalls--;
       throw StateError('dropped');
@@ -127,6 +139,10 @@ class FakeBackend implements OnlineBackend {
     );
     final json = (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>();
     await server.publish();
+    if (server.loseAnswers > 0) {
+      server.loseAnswers--;
+      throw StateError('answer lost');
+    }
     if (res.statusCode != 200) throw OnlineError('${json['error']}', status: res.statusCode);
     return json;
   }

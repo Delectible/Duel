@@ -90,6 +90,20 @@ void main() {
     expect(m['status'], 'over');
   });
 
+  test('a seat that was left is not theirs to play until they rejoin', () async {
+    final (_, start) = await table();
+    final id = start['id']! as String;
+    await ref.forfeit(sam, id);
+    var m = await ref.decide(luca, id, 'bot');
+    // From another of Sam's devices, say, still showing the table.
+    await expectLater(
+      ref.move(sam, id, m['version']! as int, {'kind': 'fold'}),
+      throwsA(isA<RefereeError>().having((e) => e.message, 'message', 'You left this game')),
+    );
+    m = await ref.rejoin(sam, id);
+    expect(m['left'], isEmpty);
+  });
+
   test('nobody decides: after 30 seconds anyone can bring in the bot', () async {
     final (_, start) = await table();
     final id = start['id']! as String;

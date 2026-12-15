@@ -159,7 +159,10 @@ together, GamePigeon-easy. Let it guide design and development choices.
 
 Flutter stable (≥ 3.47, Dart ≥ 3.12), Material 3. Packages: `shared_preferences`
 (saves the account), `audioplayers` (sounds), `just_audio` +
-`audio_session` (music), `url_launcher` (the store) and Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`), all SPM on iOS.
+`audio_session` (music), `url_launcher` (the store), `wakelock_plus`
+(`ScreenAwake` / `KeepAwake` in `core/session/screen_awake.dart`: the
+screen stays on in live online games and at shared tables; started in
+main, a no-op in tests) and Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`), all SPM on iOS.
 State is ChangeNotifier + InheritedNotifier. Font: Fredoka (assets/fonts, OFL), static
 weights cut from the variable font.
 
@@ -213,10 +216,15 @@ weights cut from the variable font.
   doc's `playing` = {match, game, names}. A turn missed by a phone seen
   lately gets an `away` stand-in (bot) instead of a forfeit, cleared by its
   next move / `rejoin`. Listeners: cache-only "missing" ignored, errors
-  re-listen after 3 s and fetch (`/v1/matches/<id>/get`); game screens call
-  `party.watchdog()` each second (refetch when overdue, rejoin an away
-  seat); moves resent on network drops while the version stands;
-  background calls are `quiet`; `party.trouble` shows `ReconnectingBar`.
+  re-listen after 3 s and fetch (`/v1/matches/<id>/get`); the watchdog
+  runs each second while a party game is on screen (`showing`; refetch
+  when overdue, rejoin an away seat; a finished game whose party has gone
+  quiet asks the party, which follows its next game); moves resent on
+  network drops (~90 s) while the version stands; a left seat can't move
+  (your other device shows `LeftCard`: Rejoin); background calls are
+  `quiet`; `party.trouble` shows `ReconnectingBar`. Tests:
+  `test/online/robust_test.dart` (`FakeServer.cut` / `stalled` /
+  `loseAnswers`).
 - One seat at a time (`core/session/seats.dart` `Seats` / `SeatHolder`,
   `features/party/party_call.dart`): a party game starting while you're at
   a table or a bot game rings `PartyCall` (Join gets up properly; Not now

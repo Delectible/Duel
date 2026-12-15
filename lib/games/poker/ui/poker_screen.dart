@@ -25,6 +25,7 @@ import 'lounge_games.dart';
 import 'rivals.dart';
 import 'table_stats.dart';
 import 'table_view.dart';
+import '../../../core/session/screen_awake.dart';
 
 /// A Poker Lounge game against bots: a boss on the ladder, or a
 /// tournament. [saved] picks one up again (the app closed mid-game).
@@ -190,6 +191,12 @@ class _PokerScreenState extends State<PokerScreen> {
     final r = (m['result'] as Map?) ?? const {};
     final reason = r['reason'];
     return reason == 'won' || reason == 'draw' ? null : reason as String?;
+  }
+
+  /// This table's seat was left while it's on screen.
+  bool get _youLeft {
+    final party = widget.party;
+    return party != null && party.match?['id'] == _matchId && party.leftGame;
   }
 
   /// Settles the stake when the game stops early: stakes back when it was
@@ -475,6 +482,18 @@ class _PokerScreenState extends State<PokerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final party = widget.party;
+    if (party == null) return _screen(context);
+    // Online and still playing this match: the screen stays on.
+    return ListenableBuilder(
+      listenable: party,
+      builder: (context, child) =>
+          KeepAwake(on: party.inGame && party.match?['id'] == _matchId, child: child!),
+      child: _screen(context),
+    );
+  }
+
+  Widget _screen(BuildContext context) {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -493,8 +512,13 @@ class _PokerScreenState extends State<PokerScreen> {
                   controls: ActionBar(c: _c),
                 ),
                 if (widget.party case final party?) ReconnectingBar(on: party.trouble),
+                // Your seat was left (on another of your devices, say).
+                if (_youLeft)
+                  Positioned.fill(
+                    child: LeftCard(party: widget.party!, onLeave: () => toParty(context)),
+                  )
                 // Someone left: the host decides (bot or end).
-                if (widget.party?.paused != null && _endedEarly == null)
+                else if (widget.party?.paused != null && _endedEarly == null)
                   Positioned.fill(child: PausedCard(party: widget.party!)),
                 if (_endedEarly != null && _c.phase != TablePhase.finished)
                   Positioned.fill(child: _endedCard()),
@@ -571,6 +595,8 @@ extension on _PokerScreenState {
                 '${_ticket.stake > 0 ? ' Your stake is back.' : ''}'
           : won
           ? '$who left the game.'
+          : why == 'forfeit'
+          ? 'You left the game.'
           : 'You ran out of time.',
       ticket: _ticket,
       won: won,

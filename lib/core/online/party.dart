@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/widgets.dart';
@@ -121,7 +122,12 @@ class PartyService extends ChangeNotifier {
     _screen = screen;
     screenGame = game;
     _opening = false;
+    // While a game is on screen (live or finished), the watchdog runs
+    // every second whatever the screen itself does.
+    _screenTick ??= awakeTimer(const Duration(seconds: 1), (_) => watchdog());
   }
+
+  Timer? _screenTick;
 
   /// [screen] closed (only counts if it's still the one showing: an old
   /// screen can finish closing after the next has opened).
@@ -129,6 +135,8 @@ class PartyService extends ChangeNotifier {
     if (!identical(_screen, screen)) return;
     _screen = null;
     screenGame = null;
+    _screenTick?.cancel();
+    _screenTick = null;
   }
 
   StreamSubscription<Doc?>? _partySub;
@@ -465,11 +473,9 @@ class PartyService extends ChangeNotifier {
               unawaited(_partyGone(id));
               return;
             }
-            party = p;
+            _partyHeard = _clock();
             trouble = false;
-            final m = p['matchId'] as String?;
-            if (m != null && m != _matchId) _watchMatch(m);
-            _notify();
+            _takeParty(p, live: true);
           },
           // The listener broke (the connection, say): ask, then listen again.
           onError: (Object _) => unawaited(_partyGone(id)),
@@ -480,6 +486,25 @@ class PartyService extends ChangeNotifier {
   }
 
   String? _partyWatched;
+
+  /// When the party's live document last arrived (this phone's clock).
+  late DateTime _partyHeard = _clock();
+
+  /// The party as it is now: from its live document ([live]), or from the
+  /// referee's answer to a call (a hello, a check). The party's game is
+  /// followed: a new one is watched. An answer can cross a newer live
+  /// update on the way, so it only moves this phone off a game that's
+  /// over (never off a live one onto an older one).
+  void _takeParty(Doc p, {bool live = false}) {
+    party = p;
+    final m = p['matchId'] as String?;
+    if (m != null && m != _matchId && (live || match == null || match!['status'] != 'live')) {
+      _watchMatch(m);
+      // Heard from a call: its listener may be as quiet as the party's.
+      if (!live) unawaited(refresh());
+    }
+    _notify();
+  }
 
   void _watchMatch(String id, {bool again = false}) {
     _matchId = id;
@@ -541,10 +566,11 @@ class PartyService extends ChangeNotifier {
   int _seat(Doc m) => (m['seats'] as List? ?? const []).indexOf(uid);
   int get seat => match == null ? -1 : _seat(match!);
 
-  /// Plays [move]. A dropped connection is tried again a few times while
-  /// the move still stands (the game hasn't moved on: the referee checks
-  /// the version, so a move that did land can't land twice); else the
-  /// error says so and the table resyncs.
+  /// Plays [move]. A dropped connection is tried again (every few seconds,
+  /// [moveTries] times: about a minute and a half) while the move still
+  /// stands: the game hasn't moved on. The referee checks the version, so
+  /// a move that did land can't land twice. Else the error says so and the
+  /// table resyncs.
   Future<String?> move(Doc move) => _run(() async {
     final m = match;
     if (m == null) return;
@@ -557,14 +583,17 @@ class PartyService extends ChangeNotifier {
         rethrow;
       } on Object {
         _troubled();
-        if (attempt >= 4 || _disposed) rethrow;
-        await Future<void>.delayed(Duration(milliseconds: 800 * (1 << attempt)));
-        if (match?['id'] != m['id'] || match?['version'] != version) {
+        if (attempt >= moveTries || _disposed) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: min(800 << min(attempt, 3), 5000)));
+        if (_disposed || match?['id'] != m['id'] || match?['version'] != version) {
           throw const OnlineError('Out of date: the game moved on', status: 409);
         }
       }
     }
   });
+
+  /// How often a move is resent through a dropped connection.
+  static const moveTries = 20;
 
   /// A turn ran out: anyone may claim it (in the background: no busy
   /// buttons, no errors shown; a refused claim fetches the match).
@@ -666,16 +695,21 @@ class PartyService extends ChangeNotifier {
   /// Fetches the match afresh (the match and your own part), for when the
   /// live documents may have missed something.
   Future<void> refresh() async {
-    final m = match;
-    if (m == null || _disposed) return;
+    // The match being followed (it may not have arrived yet: a new game
+    // heard of from the party).
+    final id = _matchId ?? match?['id'], m = match;
+    if (id == null || _disposed) return;
     _fetchedAt = _clock();
     try {
-      final r = await backend.call('/v1/matches/${m['id']}/get');
+      final r = await backend.call('/v1/matches/$id/get');
       final got = (r['match'] as Map?)?.cast<String, Object?>();
       if (got != null && _take(got)) {
         mine = (r['mine'] as Map?)?.cast<String, Object?>() ?? mine;
         _notify();
       }
+      // Over (heard by fetching, so the party's listener may be quiet
+      // too): the party may have moved on to another game already.
+      if (got?['status'] == 'over' && m?['status'] == 'live') _askParty();
     } on OnlineError {
       // Not yours to see, or gone: the party's documents say what's next.
     } on Object {
@@ -689,8 +723,14 @@ class PartyService extends ChangeNotifier {
   /// while this phone was away is taken back.
   void watchdog() {
     final m = match;
-    if (m == null || m['status'] != 'live' || _disposed || Away.now) return;
+    if (m == null || _disposed || Away.now) return;
     final now = _clock();
+    if (m['status'] != 'live') {
+      // A finished game on screen: if the party's listener has gone quiet,
+      // ask the party now and then (the next game may have started).
+      if (now.difference(_partyHeard) > partyQuiet) _askParty();
+      return;
+    }
     final paused = m['paused'] as Map?;
     final at = (paused?['at'] ?? m['turnAt']) as int?;
     final until = (paused?['until'] ?? m['deadline']) as int?;
@@ -717,6 +757,20 @@ class PartyService extends ChangeNotifier {
 
   /// Quiet this long in a live match: fetch it, in case the listener stalled.
   static const quietFetch = Duration(seconds: 4);
+
+  /// On a finished game, the party is asked at most this often (and only
+  /// while its listener has been quiet this long).
+  static const partyQuiet = Duration(seconds: 30);
+  DateTime? _partyAskedAt;
+
+  /// Asks the referee about the party (a hello: it writes only what
+  /// changed), at most every [partyQuiet].
+  void _askParty() {
+    final now = _clock(), asked = _partyAskedAt;
+    if (asked != null && now.difference(asked) < partyQuiet) return;
+    _partyAskedAt = now;
+    unawaited(hello(force: true));
+  }
 
   /// How long a broken listener waits before listening again: 3 s at
   /// first, doubling each time it breaks again soon after (at most a
@@ -755,10 +809,7 @@ class PartyService extends ChangeNotifier {
     _asking = true;
     try {
       final p = await backend.call('/v1/parties/$id/check', _me);
-      if (_partyWatched == id && (p['members'] as List?)?.contains(uid) == true) {
-        party = p;
-        _notify();
-      }
+      if (_partyWatched == id && (p['members'] as List?)?.contains(uid) == true) _takeParty(p);
     } on OnlineError catch (e) {
       if (e.status == 404 || e.status == 403) {
         if (_partyWatched == id) _clear();
@@ -796,9 +847,8 @@ class PartyService extends ChangeNotifier {
     _helloAt = _clock();
     try {
       final p = await backend.call('/v1/parties/$id/check', _me);
-      if (party == null && (p['members'] as List?)?.contains(uid) == true) {
-        party = p;
-        _notify();
+      if ((partyId ?? account.partyId) == id && (p['members'] as List?)?.contains(uid) == true) {
+        _takeParty(p);
       }
     } on OnlineError catch (e) {
       if ((e.status == 404 || e.status == 403) && (partyId ?? account.partyId) == id) _clear();
@@ -881,6 +931,7 @@ class PartyService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _screenTick?.cancel();
     _relistenMatch?.cancel();
     _relistenParty?.cancel();
     Away.notifier.removeListener(_awayChanged);
