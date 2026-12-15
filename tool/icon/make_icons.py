@@ -14,6 +14,8 @@ Writes:
   iOS      single-size 1024 AppIcon.
   Play     512 icon + 1024x500 feature graphic for the store listing
            (fastlane/metadata/android/en-AU/images).
+  Web      192 / 512 icons, maskable ones (the ghost inside the 80% safe
+           circle) and the favicon (web/).
 """
 import json
 import os
@@ -147,6 +149,13 @@ def monochrome(px):
     return _out(px, np.full((S, S, 3), 255, np.float32) * a[..., None], a)
 
 
+def maskable(px):
+    """Web install icon the browser may crop to a circle: the ghost inside the safe zone."""
+    S = px * SS
+    rgb, a = mark(S, S / 2, S / 2, S * 0.72)
+    return _out(px, _background(S) * (1 - a[..., None]) + rgb)
+
+
 def _save(im, *path):
     p = os.path.join(ROOT, *path)
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -215,6 +224,11 @@ def main():
     play = ('fastlane', 'metadata', 'android', 'en-AU', 'images')
     _save(full_icon(512), *play, 'icon.png')
     _save(feature_graphic(), *play, 'featureGraphic.png')
+
+    for px in (192, 512):
+        _save(full_icon(px), 'web', 'icons', f'Icon-{px}.png')
+        _save(maskable(px), 'web', 'icons', f'Icon-maskable-{px}.png')
+    _save(full_icon(32), 'web', 'favicon.png')
 
 
 def _save_text(text, *path):

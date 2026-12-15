@@ -5,9 +5,13 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:audio_session/audio_session.dart'
     as ja
     show AndroidAudioAttributes, AndroidAudioContentType, AndroidAudioUsage;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart' as ja;
 
 import '../session/away.dart';
+import 'web_sfx.dart';
 
 /// Every sound in the app (Kenney's CC0 packs, `assets/sounds`).
 enum Sfx {
@@ -62,6 +66,7 @@ abstract final class Sound {
   static Future<void> start() async {
     // The music's fade-in counts from launch.
     Music._appStart;
+    if (kIsWeb) return _startWeb();
     try {
       // Media volume (not the ringer) and no audio focus on Android, so
       // Spotify and the like keep playing underneath; on iOS "ambient":
@@ -94,6 +99,35 @@ abstract final class Sound {
     }
   }
 
+  /// The browser: Web Audio for the effects ([WebSfx]), and nothing
+  /// sounds until the first tap or key (browsers' rule): then the effects
+  /// unlock and the music, if any, starts.
+  static Future<void> _startWeb() async {
+    _started = true;
+    unawaited(Music._sync());
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_firstTouch);
+    HardwareKeyboard.instance.addHandler(_firstKey);
+    await WebSfx.load([for (final s in Sfx.values) ..._files(s)]);
+  }
+
+  static void _firstTouch(PointerEvent e) {
+    if (e is PointerUpEvent) _unlock();
+  }
+
+  static bool _firstKey(KeyEvent e) {
+    _unlock();
+    return false;
+  }
+
+  /// Once: after that the page may make sound (later picks of music come
+  /// from taps anyway).
+  static void _unlock() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_firstTouch);
+    HardwareKeyboard.instance.removeHandler(_firstKey);
+    WebSfx.unlock();
+    Music._kick();
+  }
+
   /// Plays [s] at [gain] (of the volume). The same sound twice within
   /// 40 ms plays once.
   static void play(Sfx s, {double gain = 1}) {
@@ -103,7 +137,9 @@ abstract final class Sound {
     if (last != null && now.difference(last).inMilliseconds < 40) return;
     _last[s] = now;
     final files = _files(s);
-    _pools[files[_rng.nextInt(files.length)]]?.play((volume * gain).clamp(0.0, 1.0));
+    final file = files[_rng.nextInt(files.length)];
+    if (kIsWeb) return WebSfx.play(file, (volume * gain).clamp(0.0, 1.0));
+    _pools[file]?.play((volume * gain).clamp(0.0, 1.0));
   }
 
   /// [cards] dealt one after another, [gapMs] apart (as the deal animates).
@@ -239,6 +275,19 @@ abstract final class Music {
   }
 
   static String asset(Track t) => 'assets/music/music_${t.name}.m4a';
+
+  /// The browser refused to play before the first tap: try again now (a
+  /// tap or key, see [Sound._unlock]).
+  static void _kick() {
+    final p = _player;
+    if (p == null || _playing == null || _paused) return;
+    // It still thinks it's playing (the refusal doesn't say otherwise):
+    // a pause makes the play go through again.
+    unawaited(() async {
+      await p.pause();
+      if (_playing != null && !_paused) await p.play();
+    }().catchError((Object _) {}));
+  }
 
   static Track? get _want => _away ? null : _preview ?? (_volume <= 0 ? null : _track);
 

@@ -12,6 +12,7 @@ import 'core/online/firebase_backend.dart';
 import 'core/online/doing.dart';
 import 'core/online/firebase_config.dart';
 import 'core/online/identity.dart';
+import 'core/online/join_link.dart';
 import 'core/online/online.dart';
 import 'core/online/party.dart';
 import 'core/online/push.dart';
@@ -24,11 +25,14 @@ import 'core/theme/toon.dart';
 import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/welcome.dart';
+import 'features/party/join_link_watcher.dart';
 import 'core/theme/system_bars.dart';
 import 'core/sound/sound.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Opened by a join link (/j/CODE): that party, once you've a name.
+  JoinLink.fromLaunch();
   final account = Account(store: await _store());
   final setup = PlaySetup();
   // The app shows straight away; online joins in when Firebase has started
@@ -177,6 +181,20 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
   @override
   void didChangePlatformBrightness() => _applyTheme();
 
+  /// A join link opened the app while it was running (Android App Links):
+  /// [JoinLinkWatcher] takes it from there. Anything else: not ours.
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation info) async => JoinLink.arrived(info.uri.toString());
+
+  /// Home, whatever the app was opened with (a join link's `/j/CODE` is
+  /// [JoinLink]'s, not a screen).
+  late final Widget _home = SocialWatcher(
+    child: FirstRun(
+      on: widget.welcome,
+      child: JoinLinkWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return AccountScope(
@@ -203,13 +221,11 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
               },
               // What you're doing (for friends): follows the screens.
               navigatorObservers: [Doing.observer],
-              // Tapped notifications and invites open from here.
-              home: SocialWatcher(
-                child: FirstRun(
-                  on: widget.welcome,
-                  child: HomeScreen(dailyStreak: widget.curtain),
-                ),
-              ),
+              // Tapped notifications, invites and join links open from here.
+              home: _home,
+              onGenerateInitialRoutes: (_) => [
+                MaterialPageRoute<void>(settings: const RouteSettings(name: '/'), builder: (_) => _home),
+              ],
             ),
           ),
         ),

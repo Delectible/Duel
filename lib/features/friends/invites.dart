@@ -227,13 +227,14 @@ class InviteBanner extends StatelessWidget {
   }
 }
 
-/// Into the party an invite is for ([data]: code, party, from): straight
-/// in, or (in another party) after asking whether to leave that one. Then
-/// the party screen.
+/// Into the party an invite is for ([data]: code, party, from; a join link
+/// has only the code): straight in, or (in another party) after asking
+/// whether to leave that one. Then the party screen.
 Future<void> openInvite(BuildContext context, PartyService party, Map<String, String> data) async {
   final code = data['code'], id = data['party'];
   final from = data['from'] ?? 'your friend';
   if (code == null) return;
+  bool there() => id != null ? party.partyId == id || party.account.partyId == id : party.code == code;
   void say(String message) => ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
@@ -243,7 +244,7 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
     await _until(party, () => party.inParty, const Duration(seconds: 4));
     if (!context.mounted) return;
   }
-  if (party.partyId != id && party.account.partyId != id) {
+  if (!there()) {
     if (party.inParty) {
       final yours = party.isHost ? 'your party' : "${party.hostName}'s party";
       final leave = await showDialog<bool>(

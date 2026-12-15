@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../avatars/faces.dart';
@@ -130,8 +131,12 @@ class Account extends ChangeNotifier {
   bool _pokerOdds = true;
   bool _sound = true;
   double _volume = 0.8;
-  Track? _music = Track.lounge;
+  Track? _music = newMusic;
   double _musicVolume = 0.5;
+
+  /// A new player's music: Lounge, but none in the browser (29 MB of
+  /// music there only downloads if picked).
+  static Track? get newMusic => kIsWeb ? null : Track.lounge;
   final Map<String, GameStats> _stats = {};
   String? _partyId;
 
@@ -309,7 +314,7 @@ class Account extends ChangeNotifier {
     _theme = ThemeChoice.system;
     _pokerOdds = true;
     _sound = true;
-    _music = Track.lounge;
+    _music = newMusic;
     _stats.clear();
     _partyId = null;
     _leftGames.clear();
@@ -963,7 +968,7 @@ class Account extends ChangeNotifier {
       _pokerOdds = j['odds'] as bool? ?? true;
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
-      _music = j['music'] == 'off' ? null : Track.values.asNameMap()[j['music']] ?? Track.lounge;
+      _music = j['music'] == 'off' ? null : Track.values.asNameMap()[j['music']] ?? newMusic;
       _musicVolume = (j['musicVolume'] as num?)?.toDouble() ?? 0.5;
       final left = j['left'] as Map<String, dynamic>? ?? {};
       left.forEach((k, v) {
