@@ -216,6 +216,8 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 8),
           // Online only: linking devices, your devices.
           const DeviceButtons(),
+          // The browser: turning on its notifications.
+          const WebPushButton(),
           Text('How money works', style: Toon.text(18, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           const StakeRules(),

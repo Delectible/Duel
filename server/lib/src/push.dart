@@ -80,6 +80,15 @@ class FcmPusher implements Pusher {
   /// The Android notification channel the app makes (MainActivity.kt).
   static const channel = 'duel';
 
+  /// The browser version.
+  static const site = 'https://duel.darkroomcamera.app';
+
+  /// Where a tap on [push] goes in a browser: an invite joins the party.
+  static String webLink(Push push) => switch (push.data) {
+    {'kind': 'invite', 'code': final String code} => '$site/j/$code',
+    _ => '$site/',
+  };
+
   @override
   Future<Sent> send(String token, Push push) async {
     final res = await _client.post(
@@ -98,6 +107,10 @@ class FcmPusher implements Pusher {
             'payload': {
               'aps': {'sound': 'default'},
             },
+          },
+          // The browser: a tap opens this (an invite's join link).
+          'webpush': {
+            'fcm_options': {'link': webLink(push)},
           },
         },
       }),

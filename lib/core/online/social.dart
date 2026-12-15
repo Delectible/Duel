@@ -295,8 +295,9 @@ class Social extends ChangeNotifier {
 
   /// Asks to show notifications, once (the first party, friend or invite),
   /// then sends the phone's token.
-  Future<void> askForNotifications() async {
-    if (account.sawTip('push.asked')) return;
+  /// [force]: ask again (a tap on the browser's Notifications button).
+  Future<void> askForNotifications({bool force = false}) async {
+    if (!force && account.sawTip('push.asked')) return;
     account.tipShown('push.asked');
     await push.ask();
     final t = await push.token();

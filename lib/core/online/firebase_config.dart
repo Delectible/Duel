@@ -35,6 +35,10 @@ abstract final class FirebaseConfig {
     storageBucket: 'dingo-duel.firebasestorage.app',
   );
 
+  /// Web push's key pair (Firebase console > Project settings > Cloud
+  /// Messaging > Web Push certificates). Null: Firebase's default.
+  static const String? vapidKey = null;
+
   /// The referee's address on Cloud Run (the deploy prints it), e.g.
   /// `https://duel-referee-xxxxx-ts.a.run.app`.
   static const String referee = 'https://duel-referee-790990305285.us-east4.run.app';

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import '../debug/web_info.dart';
+import 'firebase_config.dart';
+
 /// A notification that arrived while the app was open (shown in the app
 /// as a banner: phones don't show their own then).
 class PushNote {
@@ -84,6 +87,13 @@ class FcmPush implements PushChannel {
     try {
       // An iPhone needs its APNs token first (none in a sideloaded build:
       // free Apple IDs can't have push).
+      if (kIsWeb) {
+        // The browser: only once allowed (asking happens on a tap, in
+        // Settings or askForNotifications), never a surprise prompt.
+        if (WebInfo.notifications != 'granted') return null;
+        // ignore: deprecated_member_use
+        return await _fcm.getToken(vapidKey: FirebaseConfig.vapidKey).timeout(const Duration(seconds: 15));
+      }
       if (defaultTargetPlatform == TargetPlatform.iOS &&
           await _fcm.getAPNSToken().timeout(const Duration(seconds: 10)) == null) {
         return null;

@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr/qr.dart';
 
 import '../../core/account/account.dart';
+import '../../core/debug/web_info.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
@@ -46,6 +48,71 @@ class DeviceButtons extends StatelessWidget {
               ),
             ),
             const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The browser's notifications (Settings): on a tap, as browsers want.
+/// On an iPhone, Safari only has them once Duel is on the Home Screen.
+class WebPushButton extends StatefulWidget {
+  const WebPushButton({super.key});
+
+  @override
+  State<WebPushButton> createState() => _WebPushButtonState();
+}
+
+class _WebPushButtonState extends State<WebPushButton> {
+  var _asking = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final social = Social.of(PartyScope.of(context));
+    if (!kIsWeb || social == null) return const SizedBox.shrink();
+    final state = WebInfo.notifications;
+    final (title, line) = switch (state) {
+      'granted' => ('Notifications on', 'Invites and your turn reach you here.'),
+      'denied' => ('Notifications blocked', 'Allow them for this site in your browser settings.'),
+      null when WebInfo.apple && !WebInfo.standalone => (
+        'Notifications',
+        'On iPhone: tap Share, then Add to Home Screen, and open Duel from there.',
+      ),
+      null => ('Notifications', 'This browser has none.'),
+      _ => ('Turn on notifications', 'Hear about invites and your turn.'),
+    };
+    final canAsk = state == 'default';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: ToonButton(
+        key: const Key('web push'),
+        color: Toon.card,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        onPressed: !canAsk || _asking
+            ? null
+            : () async {
+                setState(() => _asking = true);
+                await social.askForNotifications(force: true);
+                if (mounted) setState(() => _asking = false);
+              },
+        child: Row(
+          children: [
+            Icon(state == 'granted' ? Icons.notifications_active_rounded : Icons.notifications_rounded),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, textAlign: TextAlign.start, style: Toon.text(16)),
+                  Text(
+                    line,
+                    textAlign: TextAlign.start,
+                    style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

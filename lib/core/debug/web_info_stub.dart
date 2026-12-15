@@ -4,4 +4,7 @@ abstract final class WebInfo {
   static bool? get isolated => null;
   static String? get address => null;
   static void reload() {}
+  static String? get notifications => null;
+  static bool get standalone => false;
+  static bool get apple => false;
 }
