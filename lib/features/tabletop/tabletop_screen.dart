@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/help/home_guide.dart';
 import '../../core/sound/sound.dart';
+import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bank/ui/bank_companion.dart';
 import '../../games/catalog.dart';
@@ -39,12 +40,14 @@ class _TabletopScreenState extends State<TabletopScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Big windows: centred, not a mile wide.
+    final side = gutter(MediaQuery.sizeOf(context).width, 960);
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: EdgeInsets.fromLTRB(side, 12, side, 8),
               sliver: SliverList.list(
                 children: [
                   Row(
@@ -110,7 +113,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
             ),
             if (_tab == TabletopTab.hybrid) ...[
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: EdgeInsets.fromLTRB(side, 0, side, 12),
                 sliver: SliverToBoxAdapter(
                   child: _Feature(
                     key: const Key('score counter'),
@@ -127,7 +130,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                padding: EdgeInsets.fromLTRB(side, 0, side, 24),
                 sliver: SliverGrid.count(
                   crossAxisCount: MediaQuery.sizeOf(context).width > 700 ? 4 : 2,
                   mainAxisSpacing: 12,
@@ -215,7 +218,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
               ),
             ] else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                padding: EdgeInsets.fromLTRB(side, 0, side, 24),
                 sliver: SliverList.list(
                   children: [
                     Text(

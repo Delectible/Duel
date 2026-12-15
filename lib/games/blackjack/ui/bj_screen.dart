@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import 'dart:math';
 
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -282,7 +283,8 @@ class _BjScreenState extends State<BjScreen> {
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
+      body: Zoom.game(
+        child: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([_c, _account]),
           builder: (context, _) => Stack(
@@ -327,6 +329,7 @@ class _BjScreenState extends State<BjScreen> {
           ),
         ),
       ),
+    ),
     ),
   );
 

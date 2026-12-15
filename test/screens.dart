@@ -14,6 +14,27 @@ const phones = {
   'small_land': Size(740, 360),
 };
 
+/// Desktop browser windows (logical px) for the browser build: laptops,
+/// monitors, a tall half-screen window, an ultra-wide and a short wide one.
+/// Kept apart from [phones] so the phone tests don't multiply.
+const desktops = {
+  'laptop_small': Size(1024, 640),
+  'hd': Size(1280, 720),
+  'short_wide': Size(1280, 600),
+  'laptop': Size(1366, 768),
+  'fullhd': Size(1920, 1080),
+  'qhd': Size(2560, 1440),
+  'half_tall': Size(960, 1080),
+  'ultrawide': Size(2560, 1080),
+};
+
+/// A desktop window of [size] (shots at one pixel per logical px).
+void useDesktop(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 void usePhone(WidgetTester tester, Size size) {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;

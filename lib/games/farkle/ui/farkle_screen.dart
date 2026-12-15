@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -155,31 +156,33 @@ class _FarkleScreenState extends State<FarkleScreen> {
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: GameTopBar(
-                  title: 'Farkle',
-                  subtitle:
-                      'To ${chips(widget.target)} · ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
-                  onLeave: _leave,
-                  ticket: _ticket,
-                  guide: farkleGuide,
-                  stage: _stage,
+      body: Zoom.game(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: GameTopBar(
+                    title: 'Farkle',
+                    subtitle:
+                        'To ${chips(widget.target)} · ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
+                    onLeave: _leave,
+                    ticket: _ticket,
+                    guide: farkleGuide,
+                    stage: _stage,
+                  ),
+                  commentary: CommentaryStrip(
+                    text: _c.commentary(),
+                    yourMove: _c.canRoll || _c.canPick,
+                    leading: _Score(points: _c.game.scores[0]),
+                  ),
+                  table: _Table(c: _c),
+                  controls: _Controls(c: _c),
                 ),
-                commentary: CommentaryStrip(
-                  text: _c.commentary(),
-                  yourMove: _c.canRoll || _c.canPick,
-                  leading: _Score(points: _c.game.scores[0]),
-                ),
-                table: _Table(c: _c),
-                controls: _Controls(c: _c),
-              ),
-              if (_c.phase == FarklePhase.over) Positioned.fill(child: _over(context)),
-            ],
+                if (_c.phase == FarklePhase.over) Positioned.fill(child: _over(context)),
+              ],
+            ),
           ),
         ),
       ),

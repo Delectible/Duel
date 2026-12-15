@@ -10,6 +10,7 @@ import '../party/lobby.dart';
 import '../party/party_call.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/recap/recap_view.dart';
+import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
@@ -337,55 +338,67 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           builder: (context, box) {
             // On its side: the name and sample board on the left, the rules
             // and Play! on the right.
-            if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
-              return Row(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+            final wide = box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600;
+            // Big windows: centred, not a mile wide.
+            final side = gutter(box.maxWidth, wide ? SplitPage.maxTwo : SplitPage.maxOne, min: 0);
+            if (wide) {
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: side),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            header,
+                            const SizedBox(height: 10),
+                            chips,
+                            const SizedBox(height: 12),
+                            Expanded(child: board(null)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          header,
-                          const SizedBox(height: 10),
-                          chips,
-                          const SizedBox(height: 12),
-                          Expanded(child: board(null)),
+                          Expanded(
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(8, 12, 16, 12),
+                              children: rules,
+                            ),
+                          ),
+                          bar,
                         ],
                       ),
                     ),
-                  ),
+                  ],
+                ),
+              );
+            }
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: Column(
+                children: [
                   Expanded(
-                    child: Column(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       children: [
-                        Expanded(
-                          child: ListView(padding: const EdgeInsets.fromLTRB(8, 12, 16, 12), children: rules),
-                        ),
-                        bar,
+                        header,
+                        const SizedBox(height: 12),
+                        chips,
+                        const SizedBox(height: 14),
+                        board(210),
+                        const SizedBox(height: 14),
+                        ...rules,
                       ],
                     ),
                   ),
+                  bar,
                 ],
-              );
-            }
-            return Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    children: [
-                      header,
-                      const SizedBox(height: 12),
-                      chips,
-                      const SizedBox(height: 14),
-                      board(210),
-                      const SizedBox(height: 14),
-                      ...rules,
-                    ],
-                  ),
-                ),
-                bar,
-              ],
+              ),
             );
           },
         ),

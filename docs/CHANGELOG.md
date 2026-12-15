@@ -1014,6 +1014,20 @@ Bots first; online with a party comes later (each needs the referee).
   `KeepAwake`; wakelock_plus: Android, iOS (Swift Package) and the
   browser's wake lock).
 
+- [~] **65.14 Desktop browser layout**: big browser windows no longer
+  stretch the phone layout thin. The whole app is drawn larger past about
+  1440 x 900 (`Zoom.app` in main.dart: a 1920 x 1080 window is laid out
+  at 1600 x 900, 2560 x 1440 at 1600 x 900 too), and game tables more
+  (`Zoom.game` around each game screen: about 1200 x 700 at most, so cards
+  and faces grow with the window instead of a mile of felt). Menus and
+  pages keep a readable width, centred (`SplitPage` one column 720, two
+  1160; preview, store, lounge, Play at home, Tabletop, score counter,
+  welcome), and home shows more, smaller tiles on wide windows. Phones
+  and their tests are unchanged. `test/desktop_test.dart` renders every
+  screen and game at eight window sizes (1024 x 640 to 2560 x 1440, a tall
+  half screen, an ultrawide, a short 1280 x 600), light and dark, with no
+  overflow; `SHOTS=dir` saves them.
+
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 
 - [x] **64.1 The browser runs smoother** → 1.8.1 · 2026-12-15 · 4f42cd1 ·: the site is built with

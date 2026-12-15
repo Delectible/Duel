@@ -202,12 +202,14 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
         child: LayoutBuilder(
           builder: (context, box) {
             if (isLandscape(box.biggest)) {
+              // Big windows: centred, not a mile wide.
+              final side = gutter(box.maxWidth, SplitPage.maxTwo);
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
+                      padding: EdgeInsets.fromLTRB(side, 16, 10, 16),
                       children: [
                         header,
                         const SizedBox(height: 14),
@@ -224,16 +226,17 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                     ),
                   ),
                   Expanded(
-                    child: ListView(padding: const EdgeInsets.fromLTRB(10, 16, 16, 16), children: shelves),
+                    child: ListView(padding: EdgeInsets.fromLTRB(10, 16, side, 16), children: shelves),
                   ),
                 ],
               );
             }
+            final side = gutter(box.maxWidth, SplitPage.maxOne);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  padding: EdgeInsets.fromLTRB(side, 16, side, 10),
                   child: Column(
                     children: [
                       header,
@@ -251,7 +254,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                   ),
                 ),
                 Expanded(
-                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 16), children: shelves),
+                  child: ListView(padding: EdgeInsets.fromLTRB(side, 6, side, 16), children: shelves),
                 ),
               ],
             );

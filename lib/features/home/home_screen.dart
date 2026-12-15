@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -73,7 +74,11 @@ class HomeScreen extends StatelessWidget {
     }) => SliverPadding(
       padding: padding,
       sliver: SliverGrid.count(
-        crossAxisCount: ((width - 32) / (wide ? 150 : 200)).floor().clamp(2, 4),
+        // Phones: 2–4 columns; big windows: more, no tile over ~250 wide.
+        crossAxisCount: max(
+          ((width - 32) / (wide ? 150 : 200)).floor().clamp(2, 4),
+          ((width - 32) / 250).ceil(),
+        ),
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
         childAspectRatio: wide ? 1.0 : 0.82,

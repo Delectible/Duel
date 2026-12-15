@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -174,33 +175,35 @@ class _SpadesScreenState extends State<SpadesScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: GameTopBar(
-                    title: 'Spades',
-                    subtitle: widget.link != null
-                        ? '$vs · to ${widget.target}${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
-                        : '$vs · to ${widget.target} · ${widget.difficulty.label}',
-                    onLeave: _leave,
-                    ticket: _ticket,
-                    guide: spadesGuide,
-                    stage: _stage,
+        body: Zoom.game(
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => Stack(
+                children: [
+                  GameLayout(
+                    top: GameTopBar(
+                      title: 'Spades',
+                      subtitle: widget.link != null
+                          ? '$vs · to ${widget.target}${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                          : '$vs · to ${widget.target} · ${widget.difficulty.label}',
+                      onLeave: _leave,
+                      ticket: _ticket,
+                      guide: spadesGuide,
+                      stage: _stage,
+                    ),
+                    commentary: CommentaryStrip(
+                      text: _c.commentary(),
+                      yourMove: _c.yourDraw || _c.yourBidTurn || _c.yourPlay,
+                      leading: _Scores(c: _c),
+                    ),
+                    table: _Table(c: _c),
+                    controls: _Controls(c: _c),
                   ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourDraw || _c.yourBidTurn || _c.yourPlay,
-                    leading: _Scores(c: _c),
-                  ),
-                  table: _Table(c: _c),
-                  controls: _Controls(c: _c),
-                ),
-                if (_c.stage == SpadesStage.handOver) Positioned.fill(child: _HandResult(c: _c)),
-                if (_c.stage == SpadesStage.over) Positioned.fill(child: _over(context)),
-              ],
+                  if (_c.stage == SpadesStage.handOver) Positioned.fill(child: _HandResult(c: _c)),
+                  if (_c.stage == SpadesStage.over) Positioned.fill(child: _over(context)),
+                ],
+              ),
             ),
           ),
         ),

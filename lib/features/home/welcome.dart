@@ -169,11 +169,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) => isLandscape(box.biggest)
-              ? Row(
-                  children: [
-                    Expanded(child: column(intro)),
-                    Expanded(child: column(form)),
-                  ],
+              // Big windows: the two halves stay close together.
+              ? MaxWidth(
+                  max: 1000,
+                  child: Row(
+                    children: [
+                      Expanded(child: column(intro)),
+                      Expanded(child: column(form)),
+                    ],
+                  ),
                 )
               : column([...intro, const SizedBox(height: 22), ...form]),
         ),

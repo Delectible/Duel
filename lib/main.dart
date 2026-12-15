@@ -23,6 +23,7 @@ import 'core/session/play_setup.dart';
 import 'core/session/screen_awake.dart';
 import 'core/startup/launch_curtain.dart';
 import 'core/theme/rotation_fade.dart';
+import 'core/theme/desktop.dart';
 import 'core/theme/toon.dart';
 import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
@@ -258,7 +259,8 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                         canRequestFocus: false,
                         skipTraversal: true,
                         onKeyEvent: _escape,
-                        child: child!,
+                        // Big browser windows: drawn larger.
+                        child: Zoom.app(child: child!),
                       ),
                     ),
                   ),

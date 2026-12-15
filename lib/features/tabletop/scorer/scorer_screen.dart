@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../../core/account/account.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
 import 'presets.dart';
 import 'scorer_controller.dart';
@@ -23,10 +24,12 @@ class ScorerHome extends StatelessWidget {
     final account = AccountScope.of(context);
     final party = context.dependOnInheritedWidgetOfExactType<PlaySetupScope>()?.notifier?.party;
     final inParty = party != null && party.party != null;
+    // Big windows: centred, not a mile wide.
+    final side = gutter(MediaQuery.sizeOf(context).width, 960);
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: EdgeInsets.fromLTRB(side, 12, side, 24),
           children: [
             const _Header(title: 'Score counter', subtitle: 'Keep score for any game at the table'),
             const SizedBox(height: 14),
@@ -295,170 +298,175 @@ class _ScorerSetupState extends State<ScorerSetup> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: _Header(
-              title: widget.controller != null ? 'Party scoreboard' : 'New scoreboard',
-              subtitle: 'Pick the game, then the players',
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              children: [
-                Text('Game', style: Toon.text(17, weight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final p in scorePresets)
-                      GestureDetector(
-                        key: Key('preset ${p.id}'),
-                        onTap: () => _pick(p),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          width: 104,
-                          padding: const EdgeInsets.all(8),
-                          decoration: Toon.box(
-                            p == _preset ? Toon.yellow : Toon.card,
-                            radius: 14,
-                            shadow: p == _preset ? 3 : 1,
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(p.icon, size: 26, color: p == _preset ? Toon.inkLight : null),
-                              const SizedBox(height: 2),
-                              Text(
-                                p.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Toon.text(
-                                  13,
-                                  weight: FontWeight.w700,
-                                  color: p == _preset ? Toon.inkLight : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(_preset.tip ?? _preset.blurb, style: Toon.text(13, color: Toon.muted)),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Text(
-                      _preset.teams != null ? 'Teams' : 'Players',
-                      style: Toon.text(17, weight: FontWeight.w700),
-                    ),
-                    const Spacer(),
-                    ToonButton(
-                      key: const Key('add player'),
-                      color: Toon.green,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      onPressed: _players.length < 16 ? _addPlayer : null,
-                      child: const Text('Add'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                for (final (i, (name, color)) in _players.indexed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      children: [
-                        GestureDetector(
-                          onTap: () => setState(() => _players[i] = (name, (color + 1) % scoreColors.length)),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: Toon.box(scoreColor(color), radius: 15, shadow: 0),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () async {
-                              final n = await _askName(context, name);
-                              if (n != null) setState(() => _players[i] = (n, color));
-                            },
-                            child: Text(name, style: Toon.text(16, weight: FontWeight.w600)),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => setState(() => _players.removeAt(i)),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (widget.controller != null)
-                  Text(
-                    'Everyone in the party can add themselves too.',
-                    style: Toon.text(13, color: Toon.muted),
-                  ),
-                const SizedBox(height: 10),
-                Text('Rules', style: Toon.text(17, weight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                _Setting(
-                  label: 'Ends at',
-                  value: _target == null ? 'No limit' : '$_target',
-                  onTap: () async {
-                    final v = await showKeypad(context, title: 'Ends at (0 = no limit)', signed: false);
-                    if (v != null) setState(() => _target = v == 0 ? null : v);
-                  },
-                ),
-                _Setting(
-                  label: 'Starting score',
-                  value: '$_start',
-                  onTap: () async {
-                    final v = await showKeypad(context, title: 'Starting score', signed: false);
-                    if (v != null) setState(() => _start = v);
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Lowest score wins', style: Toon.text(15, weight: FontWeight.w600)),
-                  value: _lowWins,
-                  onChanged: (v) => setState(() => _lowWins = v),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Score round by round', style: Toon.text(15, weight: FontWeight.w600)),
-                  subtitle: Text(
-                    'A table of rounds instead of counters',
-                    style: Toon.text(12, color: Toon.muted),
-                  ),
-                  value: _mode == ScoreMode.rounds,
-                  onChanged: (v) => setState(() => _mode = v ? ScoreMode.rounds : ScoreMode.counter),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: ToonButton(
-                key: const Key('start board'),
-                color: Toon.green,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                onPressed: _players.isEmpty && widget.controller == null ? null : _go,
-                child: const Text('Start'),
+  Widget build(BuildContext context) {
+    // Big windows: centred, not a mile wide.
+    final side = gutter(MediaQuery.sizeOf(context).width, 960);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(side, 12, side, 8),
+              child: _Header(
+                title: widget.controller != null ? 'Party scoreboard' : 'New scoreboard',
+                subtitle: 'Pick the game, then the players',
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(side, 0, side, 16),
+                children: [
+                  Text('Game', style: Toon.text(17, weight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final p in scorePresets)
+                        GestureDetector(
+                          key: Key('preset ${p.id}'),
+                          onTap: () => _pick(p),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            width: 104,
+                            padding: const EdgeInsets.all(8),
+                            decoration: Toon.box(
+                              p == _preset ? Toon.yellow : Toon.card,
+                              radius: 14,
+                              shadow: p == _preset ? 3 : 1,
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(p.icon, size: 26, color: p == _preset ? Toon.inkLight : null),
+                                const SizedBox(height: 2),
+                                Text(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Toon.text(
+                                    13,
+                                    weight: FontWeight.w700,
+                                    color: p == _preset ? Toon.inkLight : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(_preset.tip ?? _preset.blurb, style: Toon.text(13, color: Toon.muted)),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Text(
+                        _preset.teams != null ? 'Teams' : 'Players',
+                        style: Toon.text(17, weight: FontWeight.w700),
+                      ),
+                      const Spacer(),
+                      ToonButton(
+                        key: const Key('add player'),
+                        color: Toon.green,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        onPressed: _players.length < 16 ? _addPlayer : null,
+                        child: const Text('Add'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  for (final (i, (name, color)) in _players.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () =>
+                                setState(() => _players[i] = (name, (color + 1) % scoreColors.length)),
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: Toon.box(scoreColor(color), radius: 15, shadow: 0),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () async {
+                                final n = await _askName(context, name);
+                                if (n != null) setState(() => _players[i] = (n, color));
+                              },
+                              child: Text(name, style: Toon.text(16, weight: FontWeight.w600)),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(() => _players.removeAt(i)),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (widget.controller != null)
+                    Text(
+                      'Everyone in the party can add themselves too.',
+                      style: Toon.text(13, color: Toon.muted),
+                    ),
+                  const SizedBox(height: 10),
+                  Text('Rules', style: Toon.text(17, weight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  _Setting(
+                    label: 'Ends at',
+                    value: _target == null ? 'No limit' : '$_target',
+                    onTap: () async {
+                      final v = await showKeypad(context, title: 'Ends at (0 = no limit)', signed: false);
+                      if (v != null) setState(() => _target = v == 0 ? null : v);
+                    },
+                  ),
+                  _Setting(
+                    label: 'Starting score',
+                    value: '$_start',
+                    onTap: () async {
+                      final v = await showKeypad(context, title: 'Starting score', signed: false);
+                      if (v != null) setState(() => _start = v);
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Lowest score wins', style: Toon.text(15, weight: FontWeight.w600)),
+                    value: _lowWins,
+                    onChanged: (v) => setState(() => _lowWins = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Score round by round', style: Toon.text(15, weight: FontWeight.w600)),
+                    subtitle: Text(
+                      'A table of rounds instead of counters',
+                      style: Toon.text(12, color: Toon.muted),
+                    ),
+                    value: _mode == ScoreMode.rounds,
+                    onChanged: (v) => setState(() => _mode = v ? ScoreMode.rounds : ScoreMode.counter),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(side, 0, side, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: ToonButton(
+                  key: const Key('start board'),
+                  color: Toon.green,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  onPressed: _players.isEmpty && widget.controller == null ? null : _go,
+                  child: const Text('Start'),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Setting extends StatelessWidget {

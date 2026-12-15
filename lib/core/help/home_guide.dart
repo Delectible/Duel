@@ -139,18 +139,20 @@ class _HomeGuideScreenState extends State<HomeGuideScreen> {
             // On its side: what you need and the tabs on the left, the
             // steps on the right.
             if (isLandscape(box.biggest)) {
+              // Big windows: centred, not a mile wide.
+              final side = gutter(box.maxWidth, SplitPage.maxTwo);
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                      padding: EdgeInsets.fromLTRB(side, 12, 8, 16),
                       children: [header, const SizedBox(height: 14), tabs, const SizedBox(height: 14), needs],
                     ),
                   ),
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(8, 12, 16, 16),
+                      padding: EdgeInsets.fromLTRB(8, 12, side, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -165,8 +167,9 @@ class _HomeGuideScreenState extends State<HomeGuideScreen> {
             }
             // Upright everything scrolls together; all of it is built so
             // switching part can scroll back up to the tabs.
+            final side = gutter(box.maxWidth, SplitPage.maxOne);
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(side, 12, side, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

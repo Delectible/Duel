@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -156,32 +157,34 @@ class _BankScreenState extends State<BankScreen> {
       if (!didPop) _leave();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) => Stack(
-            children: [
-              GameLayout(
-                top: GameTopBar(
-                  title: 'Bank!',
-                  subtitle: widget.link != null
-                      ? 'Round ${_c.game.round} of ${_c.game.rounds} · with your party'
-                      : 'Round ${_c.game.round} of ${_c.game.rounds} · ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
-                  onLeave: _leave,
-                  ticket: _ticket,
-                  guide: bankGuide,
-                  stage: _stage,
+      body: Zoom.game(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) => Stack(
+              children: [
+                GameLayout(
+                  top: GameTopBar(
+                    title: 'Bank!',
+                    subtitle: widget.link != null
+                        ? 'Round ${_c.game.round} of ${_c.game.rounds} · with your party'
+                        : 'Round ${_c.game.round} of ${_c.game.rounds} · ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
+                    onLeave: _leave,
+                    ticket: _ticket,
+                    guide: bankGuide,
+                    stage: _stage,
+                  ),
+                  commentary: CommentaryStrip(
+                    text: _c.commentary(),
+                    yourMove: _c.yourRoll || _c.canBank,
+                    leading: _Score(points: _c.game.scores[0]),
+                  ),
+                  table: _Table(c: _c),
+                  controls: _Controls(c: _c),
                 ),
-                commentary: CommentaryStrip(
-                  text: _c.commentary(),
-                  yourMove: _c.yourRoll || _c.canBank,
-                  leading: _Score(points: _c.game.scores[0]),
-                ),
-                table: _Table(c: _c),
-                controls: _Controls(c: _c),
-              ),
-              if (_c.phase == BankPhase.over) Positioned.fill(child: _over(context)),
-            ],
+                if (_c.phase == BankPhase.over) Positioned.fill(child: _over(context)),
+              ],
+            ),
           ),
         ),
       ),

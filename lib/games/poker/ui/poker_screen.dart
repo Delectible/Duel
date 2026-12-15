@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -500,7 +501,8 @@ class _PokerScreenState extends State<PokerScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
+        body: Zoom.game(
+          child: SafeArea(
           child: ListenableBuilder(
             listenable: _c,
             builder: (context, _) => Stack(
@@ -572,6 +574,7 @@ class _PokerScreenState extends State<PokerScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -233,7 +234,8 @@ class _RowScreenState extends State<RowScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        body: SafeArea(
+        body: Zoom.game(
+          child: SafeArea(
           child: ListenableBuilder(
             listenable: _c,
             builder: (context, _) => Stack(
@@ -277,6 +279,7 @@ class _RowScreenState extends State<RowScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
