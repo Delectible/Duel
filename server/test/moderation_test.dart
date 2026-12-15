@@ -1,0 +1,646 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:duel_server/duel_server.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shelf/shelf.dart';
+import 'package:test/test.dart';
+
+/// Usage numbers made up for the tests.
+class FakeUsage implements UsageSource {
+  FakeUsage(this.use);
+  CloudUsage use;
+  Object? fail;
+  var calls = 0;
+
+  @override
+  Future<CloudUsage> fetch(DateTime now) async {
+    calls++;
+    if (fail != null) throw fail!;
+    return use;
+  }
+}
+
+void main() {
+  const password = 'correct horse battery staple';
+  const luca = Player(uid: 'luca', name: 'Luca'), sam = Player(uid: 'sam', name: 'Sam');
+  late MemoryStore store;
+  late Referee ref;
+  late ModDesk desk;
+  late Handler handler;
+  late FakeUsage usage;
+  late DateTime now;
+
+  setUp(() async {
+    // 2026-12-15 20:00 UTC = noon Pacific (standard time).
+    now = DateTime.utc(2026, 12, 15, 20);
+    store = MemoryStore();
+    final stats = ServerStats(clock: () => now, env: const {'K_REVISION': 'duel-referee-00042'});
+    ref = Referee(CountingStore(store, stats), rng: Random(5), clock: () => now);
+    usage = FakeUsage(CloudUsage(days: {}));
+    desk = ModDesk(
+      referee: ref,
+      browser: MemoryBrowser(store, stats: stats),
+      stats: stats,
+      usage: usage,
+      passwordHash: PasswordHash.of(password, iterations: 50).toString(),
+      clock: () => now,
+    );
+    handler = api(ref, const TrustingVerifier(), mod: desk);
+  });
+
+  Future<(int, Map<String, Object?>)> post(String what, {String? as, Object? body}) async {
+    final res = await handler(
+      Request(
+        'POST',
+        Uri.parse('http://referee/v1/mod/$what'),
+        headers: {if (as != null) 'authorization': 'Bearer $as'},
+        body: body == null ? '' : jsonEncode(body),
+      ),
+    );
+    return (res.statusCode, (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>());
+  }
+
+  Future<void> becomeMod(String uid, {String name = 'Mod'}) async {
+    final (status, _) = await post('register', as: uid, body: {'password': password, 'name': name});
+    expect(status, 200);
+  }
+
+  Future<int> balance(String uid) async => (await store.get('wallets/$uid'))!['balance']! as int;
+
+  Future<List<Map<String, Object?>>> log() async => [
+    for (final e in store.docs.entries)
+      if (e.key.startsWith('modlog/')) e.value,
+  ]..sort((a, b) => (a['at']! as int).compareTo(b['at']! as int));
+
+  /// A party of Luca and Sam playing Four in a Row for [stake].
+  Future<(String party, String match)> game({int stake = 50}) async {
+    final party = await ref.createParty(luca);
+    await ref.joinParty(sam, party['code']! as String);
+    for (final p in [luca, sam]) {
+      await ref.wallet(p, carry: 1000);
+    }
+    final m = await ref.startMatch(luca, party['id']! as String, 'connect4', stake: stake);
+    return (party['id']! as String, m['id']! as String);
+  }
+
+  group('the password', () {
+    test('PBKDF2-HMAC-SHA256 matches the RFC 7914 test vector', () {
+      final out = pbkdf2Sha256(utf8.encode('passwd'), utf8.encode('salt'), 1, 64);
+      expect(
+        out.map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
+        '55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc'
+        '49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783',
+      );
+    });
+
+    test("the built-in hash parses; a hash checks its own password and nobody else's", () async {
+      final h = PasswordHash.parse(modPasswordHash);
+      expect(h.iterations, 200000);
+      expect(h.salt, hasLength(16));
+      expect(h.hash, hasLength(32));
+      final mine = PasswordHash.of('hunter2', iterations: 10);
+      expect(await mine.check('hunter2'), isTrue);
+      expect(await mine.check('hunter3'), isFalse);
+      expect(PasswordHash.parse('$mine').hash, mine.hash);
+      expect(constantTimeEquals([1, 2, 3], [1, 2, 3]), isTrue);
+      expect(constantTimeEquals([1, 2, 3], [1, 2, 4]), isFalse);
+      expect(constantTimeEquals([1, 2], [1, 2, 0]), isFalse);
+    });
+
+    test('wrong tries double the wait for that player, and many from anyone slow everyone', () {
+      final limit = AttemptLimiter(clock: () => now);
+      expect(limit.begin('a'), isNull);
+      limit.done('a', ok: false);
+      expect(limit.begin('a'), const Duration(seconds: 1));
+      now = now.add(const Duration(seconds: 1));
+      expect(limit.begin('a'), isNull);
+      limit.done('a', ok: false);
+      now = now.add(const Duration(seconds: 1));
+      expect(limit.begin('a'), const Duration(seconds: 1), reason: '2 s after the second');
+      now = now.add(const Duration(seconds: 1));
+      expect(limit.begin('a'), isNull);
+      expect(limit.begin('a'), isNotNull, reason: 'one check at a time');
+      limit.done('a', ok: true);
+      expect(limit.begin('a'), isNull, reason: 'right: the slate is clean');
+      limit.done('a', ok: true);
+
+      final everyone = AttemptLimiter(clock: () => now);
+      for (var i = 0; i < AttemptLimiter.globalFree; i++) {
+        expect(everyone.begin('p$i'), isNull);
+        everyone.done('p$i', ok: false);
+      }
+      expect(everyone.begin('fresh'), isNotNull, reason: 'too many wrong tries overall');
+      now = now.add(const Duration(seconds: 2));
+      expect(everyone.begin('fresh'), isNull);
+    });
+  });
+
+  group('access', () {
+    test('register: wrong password, then wait, then right; the device is a moderator from then on', () async {
+      final (s0, _) = await post('register', body: {'password': password});
+      expect(s0, 401);
+      final (s1, e1) = await post('register', as: 'luca', body: {'password': 'nope'});
+      expect(s1, 403);
+      expect(e1['error'], contains('not the password'));
+      final (s2, e2) = await post('register', as: 'luca', body: {'password': password});
+      expect(s2, 429, reason: 'backing off, even with the right one');
+      expect(e2['error'], contains('Wait'));
+      expect(store.docs['mods/luca'], isNull);
+      now = now.add(const Duration(seconds: 2));
+      final (s3, me) = await post('register', as: 'luca', body: {'password': password, 'name': 'Luca'});
+      expect(s3, 200);
+      expect(me['mod'], isTrue);
+      expect(store.docs['mods/luca'], containsPair('name', 'Luca'));
+      final (s4, again) = await post('me', as: 'luca');
+      expect(s4, 200);
+      expect(again['name'], 'Luca');
+      expect((await log()).single['kind'], 'register');
+    });
+
+    test('every moderator call is refused to players who are not moderators', () async {
+      await becomeMod('luca');
+      for (final what in [
+        'me',
+        'usage',
+        'server',
+        'live',
+        'players',
+        'player',
+        'tables',
+        'admin',
+        'action',
+      ]) {
+        final (status, body) = await post(what, as: 'sam', body: {'uid': 'luca', 'kind': 'endMatch'});
+        expect(status, 403, reason: what);
+        expect(body['error'], 'Moderators only');
+        final (anon, _) = await post(what, body: {});
+        expect(anon, 401, reason: what);
+      }
+      final (s, _) = await post('nonsense', as: 'luca');
+      expect(s, 404);
+    });
+
+    test('a moderator revokes another; the revoked one is refused at once', () async {
+      await becomeMod('luca', name: 'Luca');
+      await becomeMod('sam', name: 'Sam');
+      final (_, admin) = await post('admin', as: 'luca');
+      expect([for (final m in admin['mods']! as List) (m as Map)['name']], ['Luca', 'Sam']);
+      final (s, _) = await post('action', as: 'luca', body: {'kind': 'revokeMod', 'uid': 'sam'});
+      expect(s, 200);
+      expect(store.docs['mods/sam'], isNull);
+      final (s2, _) = await post('usage', as: 'sam');
+      expect(s2, 403);
+      expect((await log()).last, allOf(containsPair('kind', 'revokeMod'), containsPair('target', 'sam')));
+    });
+  });
+
+  group('actions', () {
+    setUp(() => becomeMod('mod', name: 'Mo'));
+
+    test('end a live game: stakes back, as when the host ends it; logged', () async {
+      final (_, match) = await game();
+      expect(await balance('luca'), 950);
+      final (s, r) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'endMatch', 'match': match, 'reason': 'stuck'},
+      );
+      expect(s, 200);
+      expect(r['ended'], isTrue);
+      expect(store.docs['matches/$match']!['status'], 'over');
+      expect(await balance('luca'), 1000);
+      expect(await balance('sam'), 1000);
+      final entry = (await log()).last;
+      expect(
+        entry,
+        allOf(containsPair('kind', 'endMatch'), containsPair('by', 'mod'), containsPair('byName', 'Mo')),
+      );
+      expect(entry['reason'], 'stuck');
+    });
+
+    test('end a party: its game ends (stakes back) and the party and its code are gone', () async {
+      final (party, match) = await game();
+      final code = store.docs['parties/$party']!['code'];
+      final (s, _) = await post('action', as: 'mod', body: {'kind': 'endParty', 'party': party});
+      expect(s, 200);
+      expect(store.docs['parties/$party'], isNull);
+      expect(store.docs['codes/$code'], isNull);
+      expect(store.docs['matches/$match']!['status'], 'over');
+      expect(await balance('sam'), 1000);
+    });
+
+    test('kick a member: out of the party, as if they left', () async {
+      final party = await ref.createParty(luca);
+      await ref.joinParty(sam, party['code']! as String);
+      final (s, _) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'kick', 'party': party['id'], 'uid': 'sam'},
+      );
+      expect(s, 200);
+      expect(store.docs['parties/${party['id']}']!['members'], ['luca']);
+      final (s2, e) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'kick', 'party': party['id'], 'uid': 'sam'},
+      );
+      expect(s2, 404, reason: e['error'] as String);
+    });
+
+    test('stand a player up from a blackjack table and a cash table: chips back', () async {
+      await ref.wallet(luca, carry: 3000);
+      await ref.bjSit(luca, 'main');
+      var (s, _) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'standUp', 'table': 'bj:main', 'uid': 'luca'},
+      );
+      expect(s, 200);
+      expect(
+        ((store.docs['bj/main']!['seats']! as List).whereType<Map<Object?, Object?>>()).map((x) => x['id']),
+        isNot(contains('luca')),
+      );
+      expect(await balance('luca'), 3000);
+
+      await ref.cashSit(luca, 'kitchen', 1000);
+      expect(await balance('luca'), 2000);
+      (s, _) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'standUp', 'table': 'cash:kitchen', 'uid': 'luca'},
+      );
+      expect(s, 200);
+      final seat = (store.docs['cash/kitchen']!['seats']! as List).whereType<Map<Object?, Object?>>().where(
+        (x) => x['id'] == 'luca',
+      );
+      // Mid-hand: standing up once it's over (folded now); else gone already.
+      expect(seat.isEmpty || seat.single['leaving'] == true, isTrue);
+      final (s2, _) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'standUp', 'table': 'cash:kitchen', 'uid': 'zed'},
+      );
+      expect(s2, 404);
+    });
+
+    test('reset a stuck cash table: the hand is called off, everyone gets their chips back', () async {
+      await ref.wallet(luca, carry: 3000);
+      await ref.cashSit(luca, 'kitchen', 1000);
+      expect(store.docs['cash/kitchen']!['hand'], isNotNull);
+      final (s, r) = await post('action', as: 'mod', body: {'kind': 'resetTable', 'table': 'cash:kitchen'});
+      expect(s, 200);
+      expect(r['stoodUp'], ['luca']);
+      final t = store.docs['cash/kitchen']!;
+      expect(t['hand'], isNull);
+      expect(
+        (t['seats']! as List).whereType<Map<Object?, Object?>>().where((x) => x['id'] == 'luca'),
+        isEmpty,
+      );
+      expect(await balance('luca'), 3000);
+      expect(store.docs['here/cash.kitchen'], isNull);
+    });
+
+    test('reset a blackjack table: everyone stood up', () async {
+      await ref.wallet(luca, carry: 3000);
+      await ref.bjSit(luca, 'corner');
+      await ref.bjBet(luca, 'corner', 10);
+      final (s, r) = await post('action', as: 'mod', body: {'kind': 'resetTable', 'table': 'bj:corner'});
+      expect(s, 200);
+      expect(r['stoodUp'], ['luca']);
+      final t = store.docs['bj/corner']!;
+      expect((t['seats']! as List).whereType<Map<Object?, Object?>>().where((x) => x['id'] != null), isEmpty);
+      expect(t['phase'], anyOf('idle', 'done'));
+      final (bad, _) = await post('action', as: 'mod', body: {'kind': 'resetTable', 'table': 'pool:1'});
+      expect(bad, 400);
+    });
+
+    test('adjust a wallet: needs a reason; logged with it', () async {
+      await ref.wallet(luca, carry: 100);
+      var (s, e) = await post('action', as: 'mod', body: {'kind': 'wallet', 'uid': 'luca', 'delta': 500});
+      expect(s, 400, reason: e['error'] as String);
+      (s, e) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'wallet', 'uid': 'luca', 'delta': 500, 'reason': 'lost a pot to a bug'},
+      );
+      expect(s, 200);
+      expect(e['balance'], 600);
+      expect(await balance('luca'), 600);
+      expect((await log()).last, containsPair('reason', 'lost a pot to a bug'));
+      (s, e) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'wallet', 'uid': 'nobody', 'delta': 5, 'reason': 'x'},
+      );
+      expect(s, 404);
+    });
+
+    test('maintenance: with new games paused nothing new starts and the message says why', () async {
+      final party = await ref.createParty(luca);
+      await ref.joinParty(sam, party['code']! as String);
+      final (s, _) = await post(
+        'action',
+        as: 'mod',
+        body: {'kind': 'notice', 'message': 'Back in 10 minutes', 'paused': true},
+      );
+      expect(s, 200);
+      expect(store.docs['config/notice'], containsPair('paused', true));
+      await expectLater(
+        ref.startMatch(luca, party['id']! as String, 'connect4'),
+        throwsA(isA<RefereeError>().having((e) => e.message, 'message', 'Back in 10 minutes')),
+      );
+      await ref.wallet(luca, carry: 3000);
+      await expectLater(ref.cashSit(luca, 'kitchen', 1000), throwsA(isA<RefereeError>()));
+      await expectLater(ref.bjSit(luca, 'main'), throwsA(isA<RefereeError>()));
+      final (_, admin) = await post('admin', as: 'mod');
+      expect(admin['notice'], containsPair('message', 'Back in 10 minutes'));
+      await post('action', as: 'mod', body: {'kind': 'notice', 'message': '', 'paused': false});
+      expect(store.docs['config/notice'], isNull);
+      expect(await ref.startMatch(luca, party['id']! as String, 'connect4'), containsPair('status', 'live'));
+    });
+
+    test('clear lingering: games and parties untouched for N hours end (stakes back)', () async {
+      final (oldParty, oldMatch) = await game();
+      now = now.add(const Duration(hours: 7));
+      final fresh = await ref.createParty(const Player(uid: 'kim', name: 'Kim'));
+      final (_, tables) = await post('tables', as: 'mod', body: {'hours': 6});
+      final parties = {for (final p in tables['parties']! as List) (p as Map)['id']: p};
+      expect(parties[oldParty]!['lingering'], isTrue);
+      expect(parties[oldParty]!['live'], 'connect4');
+      expect(parties[fresh['id']]!['lingering'], isFalse);
+      final m = (tables['matches']! as List).single as Map;
+      expect(m, allOf(containsPair('stuck', true), containsPair('lingering', true)));
+      expect(tables['lingeringParties'], 1);
+      expect(tables['liveCount'], 1);
+      expect((tables['cash']! as List), hasLength(4));
+
+      final (s, r) = await post('action', as: 'mod', body: {'kind': 'clearLingering', 'hours': 6});
+      expect(s, 200);
+      expect(r, allOf(containsPair('games', 1), containsPair('parties', 1)));
+      expect(store.docs['matches/$oldMatch']!['status'], 'over');
+      expect(store.docs['parties/$oldParty'], isNull);
+      expect(store.docs['parties/${fresh['id']}'], isNotNull);
+      expect(await balance('luca'), 1000);
+    });
+  });
+
+  group('views', () {
+    setUp(() => becomeMod('mod'));
+
+    /// A `players/{uid}` document as the identity part writes it.
+    Future<void> player(
+      String uid, {
+      required String name,
+      int? seenAgo,
+      bool away = false,
+      Map<String, Object?>? doing,
+    }) {
+      final seen = seenAgo == null ? null : now.millisecondsSinceEpoch - seenAgo;
+      return store.transaction(
+        (tx) async => tx.set('players/$uid', {
+          'name': name,
+          'platform': uid.hashCode.isEven ? 'android' : 'ios',
+          'version': '1.6.0',
+          'seen': ?seen,
+          'away': away,
+          'doing': ?doing,
+          'friendCode': 'FC${uid.toUpperCase()}',
+          'created': now.millisecondsSinceEpoch - 86400000,
+        }),
+      );
+    }
+
+    test('live: who is online now, what they are doing, versions and platforms', () async {
+      await player(
+        'ann',
+        name: 'Ann',
+        seenAgo: 10000,
+        doing: {'kind': 'match', 'game': 'spades', 'id': 'm1'},
+      );
+      await player('bob', name: 'Bob', seenAgo: 20000, doing: {'kind': 'cash', 'id': 'kitchen'});
+      await player('cy', name: 'Cy', seenAgo: 30000, away: true, doing: {'kind': 'home'});
+      await player('dee', name: 'Dee', seenAgo: 3600000);
+      final (s, live) = await post('live', as: 'mod');
+      expect(s, 200);
+      expect([for (final p in live['online']! as List) (p as Map)['name']], ['Ann', 'Bob']);
+      expect(live['byKind'], {'match': 1, 'cash': 1});
+      expect(live['byGame'], {'spades': 1});
+      expect(live['versions'], {'1.6.0': 4});
+      expect(live['seenToday'], 4);
+      expect(live['total'], 4);
+      expect(live['cached'], isFalse);
+      final (_, again) = await post('live', as: 'mod');
+      expect(again['cached'], isTrue, reason: 'cached: no reads twice in a row');
+    });
+
+    test('players: 50 a page, newest first; search by name, friend code or uid', () async {
+      for (var i = 0; i < 60; i++) {
+        await player('uid$i', name: 'P$i', seenAgo: i * 1000);
+      }
+      await player('xyzzy', name: 'luca', seenAgo: 999999);
+      final (_, page1) = await post('players', as: 'mod');
+      final first = page1['players']! as List;
+      expect(first, hasLength(50));
+      expect((first.first as Map)['uid'], 'uid0');
+      final (_, page2) = await post('players', as: 'mod', body: {'after': page1['next']});
+      expect(page2['players'], hasLength(11));
+      expect(page2['next'], isNull);
+      final (_, byName) = await post('players', as: 'mod', body: {'q': 'luc'});
+      expect([for (final p in byName['players']! as List) (p as Map)['uid']], ['xyzzy']);
+      final (_, byCode) = await post('players', as: 'mod', body: {'q': 'fcuid7'});
+      expect([for (final p in byCode['players']! as List) (p as Map)['uid']], contains('uid7'));
+      final (_, byUid) = await post('players', as: 'mod', body: {'q': 'xyzz'});
+      expect([for (final p in byUid['players']! as List) (p as Map)['uid']], ['xyzzy']);
+      final (_, one) = await post('player', as: 'mod', body: {'uid': 'xyzzy'});
+      expect((one['player']! as Map)['name'], 'luca');
+      expect(one['mod'], isFalse);
+    });
+
+    test('server: this instance, its revision, and recent errors', () async {
+      final (s, server) = await post('server', as: 'mod');
+      expect(s, 200);
+      final instance = server['instance']! as Map;
+      expect(instance['revision'], 'duel-referee-00042');
+      expect(instance['requests'], greaterThan(0));
+      desk.stats.error('/v1/matches/:id/move', 500, StateError('boom'));
+      final (_, again) = await post('server', as: 'mod');
+      expect((again['errors']! as List).first, containsPair('route', '/v1/matches/:id/move'));
+    });
+
+    test('usage: estimates from the referee when Monitoring is out of reach', () async {
+      usage.fail = const MonitoringError(403, 'Permission denied');
+      await game();
+      final (_, u) = await post('usage', as: 'mod');
+      expect(u['exact'], isFalse);
+      expect(u['note'], contains('roles/monitoring.viewer'));
+      final reads = (u['metrics']! as List).cast<Map<Object?, Object?>>().firstWhere(
+        (m) => m['id'] == 'reads',
+      );
+      expect(reads['used'], greaterThan(0), reason: "the referee's own count");
+      expect(reads['exact'], isFalse);
+    });
+  });
+
+  group('usage math', () {
+    DayUse day(int reads, {int writes = 0, int requests = 0}) => DayUse()
+      ..reads = reads
+      ..writes = writes
+      ..requests = requests;
+
+    test('Pacific days and months, daylight saving included', () {
+      expect(pacificDay(DateTime.utc(2026, 12, 15, 7, 59)), '2026-12-14');
+      expect(pacificDay(DateTime.utc(2026, 12, 15, 8)), '2026-12-15');
+      expect(pacificDay(DateTime.utc(2026, 7, 1, 6, 59)), '2026-06-30');
+      expect(pacificDay(DateTime.utc(2026, 7, 1, 7)), '2026-07-01');
+      expect(pacificMidnight(DateTime.utc(2026, 12, 15, 20)), DateTime.utc(2026, 12, 15, 8));
+      expect(
+        pacificMidnight(DateTime.utc(2026, 3, 8, 20)),
+        DateTime.utc(2026, 3, 8, 8),
+        reason: 'DST starts at 2 am',
+      );
+      expect(
+        pacificMidnight(DateTime.utc(2026, 11, 1, 20)),
+        DateTime.utc(2026, 11, 1, 7),
+        reason: 'DST ends at 2 am',
+      );
+      expect(pacificMonthStart(DateTime.utc(2026, 12, 15)), DateTime.utc(2026, 12, 1, 8));
+    });
+
+    test('projections, the busiest day, and the likelihood of going paid', () {
+      final days = <String, DayUse>{
+        for (var i = 1; i <= 13; i++) '2026-12-${(i + 1).toString().padLeft(2, '0')}': day(1000 * i),
+      };
+      days['2026-12-10'] = day(30500); // the busiest: 61% of 50,000
+      days['2026-12-15'] = day(5000, requests: 50000); // noon: half the day gone
+      final r = usageReport(
+        now: now,
+        use: CloudUsage(
+          days: days,
+          vcpuSeconds: 29000,
+          gibSeconds: 1000,
+          egressBytes: 1 << 20,
+          storedBytes: 1 << 28,
+        ),
+        exact: true,
+      );
+      final metrics = {for (final m in r['metrics']! as List) (m as Map)['id']: m};
+      final reads = metrics['reads']!;
+      expect(reads['used'], 5000);
+      expect(reads['projected'], 10000, reason: '5,000 by noon');
+      expect(reads['busiest'], 30500);
+      expect(reads['busiestDay'], '2026-12-10');
+      expect(reads['ratio'], closeTo(0.61, 0.001));
+      expect(reads['crossOn'], isNotNull, reason: 'rising every day');
+      expect(metrics['stored']!['ratio'], 0.25);
+      expect(metrics['firestoreEgress']!['used'], isNull);
+      // Dec 1 to noon Dec 15 Pacific: 14.5 days of 31.
+      final vcpu = metrics['vcpu']!;
+      expect(vcpu['projected'], (29000 / 14.5 * 31).round());
+      expect(vcpu['ratio'], closeTo(29000 / 14.5 * 31 / 180000, 0.001));
+      expect(metrics['requests']!['used'], 50000);
+      final outlook = r['outlook']! as Map;
+      expect(outlook['level'], 'medium');
+      expect(outlook['reason'], 'Reads at 61% of the daily limit on the busiest day (Dec 10)');
+      expect((r['daily']! as List), hasLength(14));
+      expect(((r['daily']! as List).last as Map)['day'], '2026-12-15');
+
+      final quiet = usageReport(
+        now: now,
+        use: CloudUsage(days: {'2026-12-15': day(100)}),
+        exact: false,
+      );
+      expect((quiet['outlook']! as Map)['level'], 'low');
+      expect((quiet['outlook']! as Map)['reason'], endsWith('(estimate)'));
+
+      final busy = usageReport(
+        now: now,
+        use: CloudUsage(days: {'2026-12-15': day(0)}, vcpuSeconds: 190000),
+        exact: true,
+      );
+      final run = {for (final m in busy['metrics']! as List) (m as Map)['id']: m}['vcpu']!;
+      expect((busy['outlook']! as Map)['level'], 'high');
+      expect(run['crossOn'], lessThan(now.millisecondsSinceEpoch), reason: 'already past the limit');
+    });
+
+    test('Monitoring answers are read into days (and a refusal becomes an error)', () async {
+      var asked = 0;
+      final client = MockClient((req) async {
+        asked++;
+        final filter = req.url.queryParameters['filter']!;
+        if (filter.contains('read_count')) {
+          return http.Response(
+            jsonEncode({
+              'timeSeries': [
+                {
+                  'points': [
+                    {
+                      'interval': {'endTime': '2026-12-15T19:00:00Z'},
+                      'value': {'int64Value': '120'},
+                    },
+                    {
+                      'interval': {'endTime': '2026-12-15T07:30:00Z'},
+                      'value': {'int64Value': '30'},
+                    },
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (filter.contains('allocation_time') && filter.contains('cpu')) {
+          return http.Response(
+            jsonEncode({
+              'timeSeries': [
+                {
+                  'points': [
+                    {
+                      'interval': {'endTime': '2026-12-15T19:00:00Z'},
+                      'value': {'doubleValue': 12.5},
+                    },
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+      final use = await MonitoringSource(client, project: 'p').fetch(now);
+      expect(use.days['2026-12-15']!.reads, 120);
+      expect(use.days['2026-12-14']!.reads, 30);
+      expect(use.vcpuSeconds, 12.5);
+      expect(asked, greaterThan(5));
+
+      final refused = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'error': {'message': 'Permission monitoring.timeSeries.list denied'},
+          }),
+          403,
+        ),
+      );
+      await expectLater(
+        MonitoringSource(refused, project: 'p').fetch(now),
+        throwsA(isA<MonitoringError>().having((e) => '$e', 'text', contains('roles/monitoring.viewer'))),
+      );
+    });
+
+    test('the counting store counts reads, writes and deletes', () async {
+      final stats = ServerStats(clock: () => now);
+      final counted = CountingStore(MemoryStore(), stats);
+      await counted.transaction((tx) async {
+        await tx.get('a/1');
+        await tx.get('a/1');
+        tx.set('a/1', {'x': 1});
+        tx.delete('a/2');
+      });
+      await counted.get('a/1');
+      final today = stats.days[pacificDay(now)]!;
+      expect([today.reads, today.writes, today.deletes], [2, 1, 1]);
+    });
+  });
+}

@@ -21,6 +21,7 @@ part 'bj_tables.dart';
 part 'boards.dart';
 part 'decks.dart';
 part 'cash_tables.dart';
+part 'moderation.dart';
 part 'presence.dart';
 
 /// A request the referee turns down: [status] is the HTTP status to send.
@@ -331,6 +332,7 @@ class Referee {
     int stake = 0,
     Doc options = const {},
   }) async {
+    await _modGate();
     final humans = {
       for (final (i, b) in bots.indexed)
         if (b == null) i,

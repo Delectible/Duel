@@ -1,0 +1,699 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:duel_engine/blackjack/bj_tables.dart';
+import 'package:duel_engine/poker/cash.dart';
+import 'package:shelf/shelf.dart';
+
+import 'auth.dart';
+import 'browse.dart';
+import 'mod_password.dart';
+import 'referee.dart';
+import 'store.dart';
+import 'usage.dart';
+
+/// The moderator dashboard's side of the referee: `POST /v1/mod/<what>`
+/// (wired in [api]). Every call needs a signed-in player; all but
+/// `register` need them in `mods/{uid}` (checked here, cached a few
+/// minutes). Answers are cached too (Firestore reads cost), and every
+/// action is logged to `modlog/{id}`.
+///
+/// - register {password, name}  -> {mod, since, name}   (rate-limited)
+/// - me                          -> {mod, since, name}
+/// - usage                       -> each number against the free tier
+/// - server                      -> this instance, every instance, errors
+/// - live                        -> who's online and what they're doing
+/// - players {q, after}          -> 50 players a page (newest seen first)
+/// - player {uid}                -> one player, their wallet, where they are
+/// - tables {hours}              -> parties, live games, shared tables
+/// - admin {after}               -> the log, the moderators, the notice
+/// - action {kind, …, reason}    -> does it, logs it
+///
+/// Documents: `mods/{uid}` {since, name}; `modlog/{id}` {at, by, byName,
+/// kind, target, detail, reason}. Neither is readable from the app.
+class ModDesk {
+  ModDesk({
+    required this.referee,
+    required this.browser,
+    ServerStats? stats,
+    this.usage,
+    String? passwordHash,
+    DateTime Function()? clock,
+    AttemptLimiter? limiter,
+  }) : stats = stats ?? ServerStats(clock: clock),
+       _hash = PasswordHash.parse(passwordHash ?? modPasswordHash),
+       _clock = clock ?? DateTime.now,
+       limiter = limiter ?? AttemptLimiter(clock: clock);
+
+  /// From the environment: `MOD_PASSWORD_HASH` overrides the built-in hash.
+  factory ModDesk.fromEnv({
+    required Referee referee,
+    required Browser browser,
+    required ServerStats stats,
+    UsageSource? usage,
+  }) => ModDesk(
+    referee: referee,
+    browser: browser,
+    stats: stats,
+    usage: usage,
+    passwordHash: Platform.environment['MOD_PASSWORD_HASH'],
+  );
+
+  final Referee referee;
+  final Browser browser;
+  final ServerStats stats;
+  final UsageSource? usage;
+  final PasswordHash _hash;
+  final AttemptLimiter limiter;
+  final DateTime Function() _clock;
+
+  Store get store => referee.store;
+  int get _now => _clock().millisecondsSinceEpoch;
+
+  /// Someone's phone counts as online if it was in the foreground this
+  /// recently.
+  static const onlineWindow = Duration(minutes: 2);
+
+  /// A live game with no move for this long is flagged as stuck.
+  static const stuckAfter = Duration(minutes: 10);
+
+  /// A shared table whose clock ran out this long ago is flagged as stuck.
+  static const tableStuckAfter = Duration(minutes: 2);
+
+  static const modCache = Duration(minutes: 3);
+
+  // --- Who's a moderator -------------------------------------------------------
+
+  final _mods = <String, ({Doc? doc, int at})>{};
+
+  Future<Doc?> _mod(String uid) async {
+    final c = _mods[uid];
+    if (c != null && _now - c.at < modCache.inMilliseconds) return c.doc;
+    final doc = await store.get('mods/$uid');
+    _mods[uid] = (doc: doc, at: _now);
+    return doc;
+  }
+
+  // --- Answers, cached -------------------------------------------------------------
+
+  final _cache = <String, ({Doc value, int at})>{};
+
+  Future<Doc> _cached(String key, Duration life, Future<Doc> Function() make) async {
+    final c = _cache[key];
+    if (c != null && _now - c.at < life.inMilliseconds) {
+      return {...c.value, 'cached': true, 'age': _now - c.at};
+    }
+    final before = _reads;
+    final value = {...await make(), 'reads': _reads - before, 'at': _now};
+    if (_cache.length > 200) _cache.clear();
+    _cache[key] = (value: value, at: _now);
+    return {...value, 'cached': false, 'age': 0};
+  }
+
+  int get _reads => stats.days.values.fold(0, (s, d) => s + d.reads);
+
+  // --- HTTP ---------------------------------------------------------------------------
+
+  Future<Response> handle(Request req, String what, TokenVerifier verifier) async {
+    final auth = req.headers['authorization'] ?? '';
+    final uid = await verifier.uid(auth.startsWith('Bearer ') ? auth.substring(7) : '');
+    if (uid == null) return _json(401, {'error': 'Sign in first'});
+    Doc body;
+    try {
+      final text = await req.readAsString();
+      body = text.isEmpty ? {} : (jsonDecode(text) as Map).cast<String, Object?>();
+    } on Object {
+      return _json(400, {'error': 'Body must be JSON'});
+    }
+    try {
+      if (what == 'register') return _json(200, await register(uid, body));
+      final me = await _mod(uid);
+      if (me == null) return _json(403, {'error': 'Moderators only'});
+      final answer = switch (what) {
+        'me' => Future.value({'mod': true, 'uid': uid, ...me}),
+        'usage' => usageTab(),
+        'server' => serverTab(),
+        'live' => liveTab(),
+        'players' => playersTab(q: _str(body['q']), after: body['after']),
+        'player' => playerDetail(_need(body, 'uid')),
+        'tables' => tablesTab(hours: _int(body['hours']) ?? 6),
+        'admin' => adminTab(after: body['after']),
+        'action' => action(uid, me, body),
+        _ => throw const RefereeError(404, 'No such moderator call'),
+      };
+      return _json(200, await answer);
+    } on RefereeError catch (e) {
+      return _json(e.status, {'error': e.message});
+    }
+  }
+
+  static Response _json(int status, Object? body) => Response(
+    status,
+    body: jsonEncode(body, toEncodable: encodeTime),
+    headers: {'content-type': 'application/json'},
+  );
+
+  static String? _str(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+  static int? _int(Object? v) => v is int ? v : (v is num ? v.round() : null);
+  static String _need(Doc body, String key) => _str(body[key]) ?? (throw RefereeError(400, 'Send {$key}'));
+
+  // --- Becoming a moderator ------------------------------------------------------
+
+  /// Checks [body]'s password; right, and [uid] is a moderator for good.
+  Future<Doc> register(String uid, Doc body) async {
+    final already = await _mod(uid);
+    if (already != null) return {'mod': true, 'uid': uid, ...already};
+    final password = body['password'];
+    if (password is! String || password.isEmpty || password.length > 200) {
+      throw const RefereeError(400, 'Send {password}');
+    }
+    final wait = limiter.begin(uid);
+    if (wait != null) {
+      throw RefereeError(429, 'Too many tries. Wait ${max(1, wait.inSeconds)} s and try again.');
+    }
+    var ok = false;
+    try {
+      ok = await _hash.check(password);
+    } finally {
+      limiter.done(uid, ok: ok);
+    }
+    if (!ok) throw const RefereeError(403, "That's not the password");
+    final mod = {'since': _now, 'name': Referee.cleanName(_str(body['name']) ?? 'Moderator')};
+    await store.transaction((tx) async => tx.set('mods/$uid', mod));
+    _mods[uid] = (doc: mod, at: _now);
+    await _log(uid, mod, 'register', target: uid, detail: 'became a moderator');
+    return {'mod': true, 'uid': uid, ...mod};
+  }
+
+  // --- Usage ---------------------------------------------------------------------
+
+  Doc? _fleet;
+  String? _fleetNote;
+
+  Future<Doc> usageTab() => _cached('usage', const Duration(minutes: 5), () async {
+    final now = _clock();
+    final since = _clock().difference(stats.startedAt);
+    final ago = since.inHours >= 1 ? '${since.inHours} h' : '${since.inMinutes} min';
+    var note =
+        "Cloud Monitoring isn't set up here, so these are this server's own counts from the last $ago "
+        '(one instance only): estimates.';
+    final source = usage;
+    if (source != null) {
+      try {
+        final use = await source.fetch(now);
+        _fleet = use.fleet;
+        _fleetNote = null;
+        return usageReport(
+          now: now,
+          use: use,
+          exact: true,
+          note: 'From Google Cloud Monitoring (a few minutes behind).',
+        );
+      } on Object catch (e) {
+        _fleet = null;
+        _fleetNote = "$e";
+        note =
+            "Couldn't read Cloud Monitoring ($e). These are this server's own counts from the last $ago "
+            '(one instance only): estimates.';
+      }
+    }
+    return usageReport(now: now, use: stats.estimate(), exact: false, note: note);
+  });
+
+  // --- Server -----------------------------------------------------------------------
+
+  Future<Doc> serverTab() async {
+    // Every instance's numbers come with the usage (Monitoring, cached).
+    await usageTab();
+    return {
+      'at': _now,
+      'instance': stats.toJson(),
+      'fleet': _fleet,
+      'fleetNote': _fleetNote ?? (usage == null ? 'Cloud Monitoring is off here: only this instance' : null),
+      'errors': [...stats.errors],
+      'reads': 0,
+    };
+  }
+
+  // --- Players ---------------------------------------------------------------------
+
+  /// A player for the lists (from the identity part's `players/{uid}`;
+  /// every field optional).
+  static Doc _player(Found f) {
+    final d = f.doc;
+    final friends = d['friends'];
+    return {
+      'uid': f.id,
+      'name': d['name'] is String ? d['name'] : 'Player',
+      'face': d['face'] is Map ? d['face'] : (d['avatar'] is Map ? d['avatar'] : null),
+      'platform': d['platform'],
+      'version': d['version'],
+      'seen': d['seen'] is int ? d['seen'] : null,
+      'away': d['away'] == true,
+      'doing': d['doing'] is Map ? d['doing'] : null,
+      'created': d['created'] is int ? d['created'] : null,
+      'friendCode': d['friendCode'],
+      'friends': friends is List ? friends.length : (d['friendCount'] is int ? d['friendCount'] : null),
+      'push': d['fcm'] is String && (d['fcm']! as String).isNotEmpty,
+    };
+  }
+
+  Future<Doc> liveTab() => _cached('live', const Duration(seconds: 30), () async {
+    final now = _now;
+    final online = [
+      for (final f in await browser.list(
+        DocQuery(
+          'players',
+          where: [('seen', '>=', now - onlineWindow.inMilliseconds)],
+          orderBy: 'seen',
+          descending: true,
+          limit: 100,
+        ),
+      ))
+        if (f.doc['away'] != true) _player(f),
+    ];
+    final byKind = <String, int>{}, byGame = <String, int>{};
+    for (final p in online) {
+      final doing = (p['doing'] as Map?) ?? const {};
+      byKind.update('${doing['kind'] ?? 'home'}', (n) => n + 1, ifAbsent: () => 1);
+      if (doing['game'] case final String g) byGame.update(g, (n) => n + 1, ifAbsent: () => 1);
+    }
+    final recent = await _recent();
+    return {'online': online, 'byKind': byKind, 'byGame': byGame, ...recent};
+  });
+
+  /// Versions and platforms among the people seen in the last day (the
+  /// 200 most recent), and how many players there are: cached longer.
+  Future<Doc> _recent() => _cached('recent', const Duration(minutes: 10), () async {
+    final now = _now;
+    final day = await browser.list(
+      DocQuery(
+        'players',
+        where: [('seen', '>=', now - const Duration(days: 1).inMilliseconds)],
+        orderBy: 'seen',
+        descending: true,
+        limit: 200,
+      ),
+    );
+    final versions = <String, int>{}, platforms = <String, int>{};
+    for (final f in day) {
+      versions.update('${f.doc['version'] ?? '?'}', (n) => n + 1, ifAbsent: () => 1);
+      platforms.update('${f.doc['platform'] ?? '?'}', (n) => n + 1, ifAbsent: () => 1);
+    }
+    return {
+      'versions': versions,
+      'platforms': platforms,
+      'seenDay': day.length,
+      'seenToday': await browser.count(
+        DocQuery('players', where: [('seen', '>=', pacificMidnight(_clock()).millisecondsSinceEpoch)]),
+      ),
+      'total': await browser.count(const DocQuery('players')),
+    };
+  });
+
+  Future<Doc> playersTab({String? q, Object? after}) => _cached(
+    'players:$q:${jsonEncode(after)}',
+    const Duration(minutes: 2),
+    () async {
+      if (q == null) {
+        final cursor = after is Map && after['id'] is String ? (after['seen'], after['id']! as String) : null;
+        final page = await browser.list(
+          DocQuery('players', orderBy: 'seen', descending: true, limit: 50, after: cursor),
+        );
+        final last = page.length < 50 ? null : page.last;
+        return {
+          'players': [for (final f in page) _player(f)],
+          'next': last == null ? null : {'seen': last.doc['seen'], 'id': last.id},
+        };
+      }
+      // Name (as typed and Capitalised), friend code, or the start of a uid.
+      final found = <String, Found>{};
+      Future<void> add(DocQuery query) async {
+        for (final f in await browser.list(query)) {
+          found[f.id] = f;
+        }
+      }
+
+      final cap = q[0].toUpperCase() + q.substring(1);
+      for (final name in {q, cap}) {
+        await add(
+          DocQuery(
+            'players',
+            where: [('name', '>=', name), ('name', '<', '$name')],
+            orderBy: 'name',
+            limit: 50,
+          ),
+        );
+      }
+      if (RegExp(r'^[A-Za-z0-9-]{4,12}$').hasMatch(q)) {
+        await add(DocQuery('players', where: [('friendCode', '==', q.toUpperCase())], limit: 5));
+      }
+      if (q.length >= 4 && !q.contains(' ')) {
+        await add(DocQuery('players', where: [('__id__', '>=', q), ('__id__', '<', '$q')], limit: 20));
+      }
+      final players = [for (final f in found.values) _player(f)]
+        ..sort((a, b) => ((b['seen'] as int?) ?? 0).compareTo((a['seen'] as int?) ?? 0));
+      return {'players': players, 'next': null};
+    },
+  );
+
+  Future<Doc> playerDetail(String uid) async {
+    final doc = await store.get('players/$uid');
+    final wallet = await store.get('wallets/$uid');
+    final mod = await store.get('mods/$uid');
+    final player = _player(Found(uid, doc ?? const {}));
+    final doing = (player['doing'] as Map?) ?? const {};
+    String? party, table;
+    switch (doing['kind']) {
+      case 'party':
+        party = doing['id'] as String?;
+      case 'match':
+        final m = doing['id'] is String ? await store.get('matches/${doing['id']}') : null;
+        party = m?['party'] as String?;
+      case 'cash' || 'bj':
+        if (doing['id'] is String) table = '${doing['kind']}:${doing['id']}';
+    }
+    return {
+      'player': {...player, 'known': doc != null},
+      'balance': wallet?['balance'],
+      'walletUpdated': wallet?['updatedAt'],
+      'mod': mod != null,
+      'party': party,
+      'table': table,
+      'at': _now,
+    };
+  }
+
+  // --- Parties, games and tables ------------------------------------------------------
+
+  static int? _ms(Object? v) => v is int ? v : DateTime.tryParse('${v ?? ''}')?.millisecondsSinceEpoch;
+
+  /// When a party or game last changed: its expiry less its life.
+  static int? _last(Doc d, Duration life) {
+    final at = _ms(d['expireAt']);
+    return at == null ? null : at - life.inMilliseconds;
+  }
+
+  Future<Doc> tablesTab({int hours = 6}) => _cached('tables:$hours', const Duration(seconds: 60), () async {
+    final now = _now;
+    final linger = Duration(hours: hours.clamp(1, 24 * 30)).inMilliseconds;
+    final matches = [
+      for (final f in await browser.list(
+        const DocQuery('matches', where: [('status', '==', 'live')], limit: 50),
+      ))
+        _match(f, now, linger),
+    ]..sort((a, b) => ((b['last'] as int?) ?? 0).compareTo((a['last'] as int?) ?? 0));
+    final liveIn = {for (final m in matches) m['party']: m['game']};
+    final parties = [
+      for (final f in await browser.list(
+        const DocQuery('parties', orderBy: 'expireAt', descending: true, limit: 50),
+      ))
+        _party(f, now, linger, liveIn),
+    ];
+    final partyCutoff = DateTime.fromMillisecondsSinceEpoch(
+      now + Referee.partyLife.inMilliseconds - linger,
+      isUtc: true,
+    );
+    return {
+      'hours': hours,
+      'parties': parties,
+      'partyCount': await browser.count(const DocQuery('parties')),
+      'lingeringParties': await browser.count(DocQuery('parties', where: [('expireAt', '<', partyCutoff)])),
+      'matches': matches,
+      'liveCount': await browser.count(const DocQuery('matches', where: [('status', '==', 'live')])),
+      'matchCount': await browser.count(const DocQuery('matches')),
+      'cash': [
+        for (final stake in CashStake.values) _cash(stake, await store.get('cash/${stake.name}'), now),
+      ],
+      'bj': [for (final t in bjTables) _bj(t, await store.get('bj/${t.id}'), now)],
+      'here': [
+        for (final f in await browser.list(const DocQuery('here', limit: 50)))
+          {
+            'id': f.id,
+            'phones': {
+              for (final e in f.doc.entries)
+                if (e.value is int) e.key: now - (e.value! as int),
+            },
+          },
+      ],
+      'decks': [
+        for (final f in await browser.list(const DocQuery('deck', limit: 50))) _shared(f, now, linger),
+      ],
+      'boards': [
+        for (final f in await browser.list(const DocQuery('boards', limit: 50))) _shared(f, now, linger),
+      ],
+    };
+  });
+
+  static Doc _party(Found f, int now, int linger, Map<Object?, Object?> liveIn) {
+    final d = f.doc;
+    final names = ((d['names'] as Map?) ?? const {}).cast<String, Object?>();
+    final members = ((d['members'] as List?) ?? const []).cast<String>();
+    final last = _last(d, Referee.partyLife);
+    return {
+      'id': f.id,
+      'code': d['code'],
+      'host': d['host'],
+      'hostName': names[d['host']],
+      'members': [
+        for (final m in members) {'uid': m, 'name': names[m] ?? 'Player'},
+      ],
+      'bots': ((d['bots'] as List?) ?? const []).length,
+      'createdAt': d['createdAt'],
+      'last': last,
+      'matchId': d['matchId'],
+      'live': liveIn[f.id],
+      'lingering': last != null && now - last > linger,
+    };
+  }
+
+  static Doc _match(Found f, int now, int linger) {
+    final d = f.doc;
+    final names = ((d['names'] as List?) ?? const []).map((n) => '$n').toList();
+    final bots = (d['bots'] as List?) ?? const [];
+    final turn = d['turn'];
+    final last = _last(d, Referee.gameLife) ?? _ms(d['turnAt']);
+    return {
+      'id': f.id,
+      'game': d['game'],
+      'party': d['party'],
+      'names': names,
+      'people': bots.where((b) => b == null).length,
+      'bots': bots.where((b) => b != null).length,
+      'left': ((d['left'] as List?) ?? const []).length,
+      'turn': turn is int && turn < names.length ? names[turn] : null,
+      'stake': d['stake'],
+      'paused': d['paused'] != null,
+      'createdAt': d['createdAt'],
+      'last': last,
+      'stuck': last != null && now - last > stuckAfter.inMilliseconds,
+      'lingering': last != null && now - last > linger,
+    };
+  }
+
+  static Doc _cash(CashStake stake, Doc? d, int now) {
+    final seats = (d?['seats'] as List?) ?? const [];
+    final people = [
+      for (final s in seats)
+        if (s is Map && !'${s['id']}'.startsWith('bot:'))
+          {
+            'uid': s['id'],
+            'name': s['name'],
+            'stack': s['stack'],
+            'away': s['away'] == true,
+            'out': s['outSince'] != null,
+          },
+    ];
+    final hand = d?['hand'] as Map?;
+    final live = hand != null && hand['won'] == null;
+    final deadline = d?['deadline'] as int?;
+    return {
+      'table': 'cash:${stake.name}',
+      'name': stake.label,
+      'people': people,
+      'bots': seats.whereType<Map<Object?, Object?>>().length - people.length,
+      'hands': d?['hands'] ?? 0,
+      'handLive': live,
+      'deadline': deadline,
+      'last': d?['turnAt'] ?? d?['endedAt'] ?? d?['at'],
+      'stuck': live && deadline != null && now - deadline > tableStuckAfter.inMilliseconds,
+    };
+  }
+
+  static Doc _bj(BjTable t, Doc? d, int now) {
+    final seats = (d?['seats'] as List?) ?? const [];
+    final people = [
+      for (final s in seats)
+        if (s is Map && s['id'] != null) {'uid': s['id'], 'name': s['name']},
+    ];
+    final phase = '${d?['phase'] ?? 'idle'}';
+    final deadline = d?['deadline'] as int?;
+    final busy = const {'betting', 'insurance', 'playing'}.contains(phase);
+    return {
+      'table': 'bj:${t.id}',
+      'name': t.name,
+      'people': people,
+      'bots': seats.whereType<Map<Object?, Object?>>().length - people.length,
+      'phase': phase,
+      'round': d?['no'] ?? 0,
+      'deadline': deadline,
+      'last': d?['turnAt'] ?? d?['endedAt'],
+      'stuck': busy && deadline != null && now - deadline > tableStuckAfter.inMilliseconds,
+    };
+  }
+
+  static Doc _shared(Found f, int now, int linger) {
+    final last = _last(f.doc, Referee.partyLife);
+    return {
+      'id': f.id,
+      'members': ((f.doc['members'] as List?) ?? const []).length,
+      'last': last,
+      'lingering': last != null && now - last > linger,
+    };
+  }
+
+  // --- The log, moderators, the notice ----------------------------------------------------
+
+  Future<Doc> adminTab({Object? after}) =>
+      _cached('admin:${jsonEncode(after)}', const Duration(seconds: 30), () async {
+        final cursor = after is Map && after['id'] is String ? (after['at'], after['id']! as String) : null;
+        final log = await browser.list(
+          DocQuery('modlog', orderBy: 'at', descending: true, limit: 50, after: cursor),
+        );
+        final mods = await browser.list(const DocQuery('mods', orderBy: 'since', limit: 100));
+        return {
+          'log': [
+            for (final f in log) {'id': f.id, ...f.doc},
+          ],
+          'next': log.length < 50 ? null : {'at': log.last.doc['at'], 'id': log.last.id},
+          'mods': [
+            for (final f in mods) {'uid': f.id, ...f.doc},
+          ],
+          'notice': await referee.notice(fresh: true),
+        };
+      });
+
+  Future<void> _log(String uid, Doc me, String kind, {String? target, Object? detail, String? reason}) async {
+    final at = _now;
+    final id = '${at.toString().padLeft(14, '0')}-${Random().nextInt(1 << 30).toRadixString(36)}';
+    await store.transaction(
+      (tx) async => tx.set('modlog/$id', {
+        'at': at,
+        'by': uid,
+        'byName': me['name'] ?? 'Moderator',
+        'kind': kind,
+        'target': ?target,
+        'detail': ?detail,
+        'reason': ?reason,
+      }),
+    );
+  }
+
+  // --- Actions -------------------------------------------------------------------------
+
+  /// The most a single wallet change may move.
+  static const maxAdjust = 1000000;
+
+  /// Clearing lingering games and parties stops after this many of each.
+  static const maxClear = 200;
+
+  Future<Doc> action(String uid, Doc me, Doc body) async {
+    final kind = _need(body, 'kind');
+    final reason = _str(body['reason']);
+    final (String target, Doc result) = switch (kind) {
+      'endParty' => (_need(body, 'party'), await referee.modEndParty(_need(body, 'party'))),
+      'endMatch' => (_need(body, 'match'), await referee.modEndMatch(_need(body, 'match'))),
+      'standUp' => (
+        '${_need(body, 'table')} ${_need(body, 'uid')}',
+        await referee.modStandUp(_need(body, 'table'), _need(body, 'uid')),
+      ),
+      'resetTable' => (_need(body, 'table'), await referee.modResetTable(_need(body, 'table'))),
+      'kick' => (
+        '${_need(body, 'party')} ${_need(body, 'uid')}',
+        await referee.modKick(_need(body, 'party'), _need(body, 'uid')),
+      ),
+      'clearLingering' => (
+        'older than ${_int(body['hours']) ?? 6} h',
+        await _clear(_int(body['hours']) ?? 6),
+      ),
+      'revokeMod' => (_need(body, 'uid'), await _revoke(_need(body, 'uid'))),
+      'notice' => (
+        'notice',
+        {
+          'notice': await referee.setNotice(
+            message: _str(body['message']) ?? '',
+            paused: body['paused'] == true,
+            by: '${me['name'] ?? uid}',
+          ),
+        },
+      ),
+      'wallet' => (_need(body, 'uid'), await _wallet(body, reason)),
+      _ => throw RefereeError(400, 'No such action: $kind'),
+    };
+    _cache.clear();
+    await _log(uid, me, kind, target: target, detail: result, reason: reason);
+    return {'ok': true, 'kind': kind, ...result};
+  }
+
+  Future<Doc> _wallet(Doc body, String? reason) {
+    final delta = _int(body['delta']) ?? 0;
+    if (delta == 0 || delta.abs() > maxAdjust) {
+      throw const RefereeError(400, 'Change it by 1 to 1,000,000 (minus to take)');
+    }
+    if (reason == null) throw const RefereeError(400, 'Say why (it goes in the log)');
+    return referee.modWallet(_need(body, 'uid'), delta);
+  }
+
+  Future<Doc> _revoke(String uid) async {
+    final mod = await store.get('mods/$uid');
+    if (mod == null) throw const RefereeError(404, "They're not a moderator");
+    await store.transaction((tx) async => tx.delete('mods/$uid'));
+    _mods.remove(uid);
+    return {'uid': uid, 'name': mod['name']};
+  }
+
+  /// Ends live games and closes parties untouched for [hours] (stakes
+  /// back as when a host ends a game).
+  Future<Doc> _clear(int hours) async {
+    final now = _now;
+    final linger = Duration(hours: hours.clamp(1, 24 * 30)).inMilliseconds;
+    var games = 0, parties = 0;
+    (Object?, String)? after;
+    for (var seen = 0; seen < maxClear * 5 && games < maxClear;) {
+      final page = await browser.list(
+        DocQuery('matches', where: const [('status', '==', 'live')], after: after),
+      );
+      if (page.isEmpty) break;
+      seen += page.length;
+      for (final f in page) {
+        final last = _last(f.doc, Referee.gameLife);
+        if (last != null && now - last > linger && games < maxClear) {
+          await referee.modEndMatch(f.id);
+          games++;
+        }
+      }
+      if (page.length < 50) break;
+      after = (null, page.last.id);
+    }
+    final old = await browser.list(
+      DocQuery(
+        'parties',
+        where: [
+          (
+            'expireAt',
+            '<',
+            DateTime.fromMillisecondsSinceEpoch(now + Referee.partyLife.inMilliseconds - linger, isUtc: true),
+          ),
+        ],
+        orderBy: 'expireAt',
+        limit: maxClear,
+      ),
+    );
+    for (final f in old) {
+      await referee.modEndParty(f.id);
+      parties++;
+    }
+    return {'games': games, 'parties': parties};
+  }
+}

@@ -25,16 +25,30 @@ Future<void> main() async {
   final emulator = env['FIRESTORE_EMULATOR_HOST'];
   final http.Client client = emulator != null
       ? _EmulatorClient()
-      : await clientViaApplicationDefaultCredentials(scopes: [fs.FirestoreApi.datastoreScope]);
-  final store = FirestoreStore(client, projectId: project, emulatorHost: emulator);
+      : await clientViaApplicationDefaultCredentials(
+          scopes: [fs.FirestoreApi.datastoreScope, _monitoringScope],
+        );
+  // Counts its own requests and Firestore use for the moderator dashboard.
+  final stats = ServerStats(env: env);
+  final store = CountingStore(FirestoreStore(client, projectId: project, emulatorHost: emulator), stats);
   final verifier = emulator != null ? const TrustingVerifier() : FirebaseTokenVerifier(project);
+  final referee = Referee(store);
+  final mod = ModDesk.fromEnv(
+    referee: referee,
+    browser: FirestoreBrowser(client, projectId: project, emulatorHost: emulator, stats: stats),
+    stats: stats,
+    usage: emulator != null ? null : MonitoringSource(client, project: project, service: stats.service),
+  );
   final server = await io.serve(
-    api(Referee(store), verifier),
+    api(referee, verifier, mod: mod),
     InternetAddress.anyIPv4,
     int.parse(env['PORT'] ?? '8080'),
   );
   stdout.writeln('Duel referee for $project on :${server.port}${emulator != null ? ' (emulator)' : ''}');
 }
+
+/// Reading Cloud Monitoring (the dashboard's usage numbers).
+const _monitoringScope = 'https://www.googleapis.com/auth/monitoring.read';
 
 /// The Firestore emulator wants "Bearer owner" for full access.
 class _EmulatorClient extends http.BaseClient {
