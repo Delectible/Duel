@@ -19,17 +19,19 @@ class PlayerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = player;
+    final live = isLive(p);
     return ModRow(
       key: Key('mod player ${p['uid']}'),
       leading: faceOf(p['face']),
       title: '${p['name'] ?? 'Player'}',
       tags: [
+        if (live) const Tag('live', color: Toon.green),
         if (p['platform'] != null) Tag('${p['platform']}', color: Toon.teal),
         if (p['version'] != null) Tag('${p['version']}', color: Toon.card),
         if (p['away'] == true) Tag('away', color: Toon.grey),
       ],
       lines: [
-        '${doing(p['doing'])} · seen ${ago(asInt(p['seen']))}',
+        live ? doing(p['doing']) : '${didLast(p['doing'])} · seen ${ago(asInt(p['seen']))}',
         '${short(p['uid'])}${p['friendCode'] != null ? ' · ${p['friendCode']}' : ''}'
             '${p['friends'] != null ? ' · ${p['friends']} friends' : ''}',
       ],
@@ -277,7 +279,7 @@ class _PlayerSheetState extends State<_PlayerSheet> {
           'Device',
           '${p['platform'] ?? '?'} · Duel ${p['version'] ?? '?'}${p['push'] == true ? ' · push on' : ''}',
         ),
-        ('Doing', doing(p['doing'])),
+        if (isLive(p)) ('Doing', doing(p['doing'])) else ('Last', didLast(p['doing'])),
         ('Last seen', when(p['seen'])),
         ('Joined', when(p['created'])),
         ('Friend code', '${p['friendCode'] ?? '—'}'),

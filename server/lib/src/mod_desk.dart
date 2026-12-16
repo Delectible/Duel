@@ -916,6 +916,53 @@ class ModDesk {
     return {'forgotten': forgotten, 'kept': kept};
   }
 
+  /// A visit this short, then nothing for [visitorGone], is a one-off:
+  /// Play's pre-launch robots (a new one each build, typing a name), or
+  /// someone who tried Duel once and left.
+  static const oneVisit = Duration(hours: 1);
+  static const visitorGone = Duration(days: 1);
+
+  /// Forgets one-visit players (see [oneVisit]) with no friends, party,
+  /// seat or moderator role. Each player is read once, the day after they
+  /// were last seen: `sweeps/visitors` keeps how far it has got.
+  Future<int> _oneVisitors() async {
+    final now = _now;
+    final upTo = ((await store.get('sweeps/visitors'))?['upTo'] as int?) ?? 0;
+    final until = now - visitorGone.inMilliseconds;
+    if (upTo >= until) return 0;
+    final page = await browser.list(
+      DocQuery(
+        'players',
+        where: [('seen', '>=', upTo), ('seen', '<', until)],
+        orderBy: 'seen',
+        limit: maxClear,
+      ),
+    );
+    var forgotten = 0;
+    for (final f in page) {
+      final p = f.doc;
+      final seen = p['seen'];
+      final devices = ((p['devices'] as Map?) ?? const {}).values.whereType<Map<Object?, Object?>>();
+      final added = [
+        if (p['created'] is int) p['created']! as int,
+        for (final d in devices)
+          if (d['added'] is int) d['added']! as int,
+      ];
+      if (seen is! int || added.isEmpty) continue;
+      final first = added.reduce((a, b) => a < b ? a : b);
+      if (seen - first >= oneVisit.inMilliseconds) continue;
+      if (p['party'] != null || p['at'] != null || p['mod'] == true) continue;
+      if (await store.get('mods/${f.id}') != null) continue;
+      final friends = ((await store.get('friends/${f.id}'))?['list'] as Map?)?.isNotEmpty ?? false;
+      if (friends) continue;
+      await _forget(f.id, p);
+      forgotten++;
+    }
+    final next = page.length < maxClear ? until : (page.last.doc['seen']! as int);
+    await store.transaction((tx) async => tx.set('sweeps/visitors', {'upTo': next}));
+    return forgotten;
+  }
+
   /// A player gone for good: their player, friend code, wallet, profile
   /// and friends list (and they leave their friends' lists).
   Future<void> _forget(String uid, Doc p) async {
@@ -1117,11 +1164,15 @@ class ModDesk {
       return true;
     });
     if (!go) return {'swept': false};
-    final result = {...await _clear(idleFor.inHours), 'hands': await _staleHands()};
+    final result = {
+      ...await _clear(idleFor.inHours),
+      'hands': await _staleHands(),
+      'visitors': await _oneVisitors(),
+    };
     // What it did, for the overview (the claim above stays as it was).
     await store.transaction((tx) async => tx.set('sweeps/last', {'at': now, 'result': result}));
     _cache.clear();
-    if (result['games'] != 0 || result['parties'] != 0 || result['tools'] != 0 || result['hands'] != 0) {
+    if (result.entries.any((e) => e.key != 'kept' && e.value != 0)) {
       await _log(
         'sweep',
         const {'name': 'Sweep'},

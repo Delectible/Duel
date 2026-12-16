@@ -448,6 +448,41 @@ void main() {
       expect(store.docs['boards/gone2'], isNull);
     });
 
+    test('one-visit players (pre-launch robots) are forgotten a day later; others stay', () async {
+      Future<void> put(String path, Map<String, Object?> doc) =>
+          store.transaction((tx) async => tx.set(path, doc));
+      final t = now.millisecondsSinceEpoch;
+      Map<String, Object?> player(String name, int first, int seen) => {
+        'name': name,
+        'seen': seen,
+        'devices': {
+          'i-$name': {'platform': 'android', 'added': first, 'seen': seen},
+        },
+      };
+      await put('players/robot', player('Alex', t, t + 600000));
+      await put('wallets/robot', {'balance': 1000});
+      await put('players/regular', player('Sam', t, t + 3 * 3600000));
+      await put('players/friendly', player('Kai', t, t + 600000));
+      await put('friends/friendly', {
+        'list': {'regular': true},
+      });
+      await put('players/seated', {
+        ...player('Bo', t, t + 600000),
+        'at': {'kind': 'cash', 'id': 'micro'},
+      });
+      now = now.add(const Duration(hours: 3, minutes: 5));
+      expect(await desk.sweep(), containsPair('visitors', 0), reason: 'not gone a day yet');
+      expect(store.docs['players/robot'], isNotNull);
+
+      now = now.add(const Duration(days: 1, hours: 1));
+      expect(await desk.sweep(), containsPair('visitors', 1));
+      expect(store.docs['players/robot'], isNull);
+      expect(store.docs['wallets/robot'], isNull);
+      for (final kept in ['regular', 'friendly', 'seated']) {
+        expect(store.docs['players/$kept'], isNotNull, reason: kept);
+      }
+    });
+
     test('a party with no expiry (never auto-deleted) is listed and the sweep closes it', () async {
       await store.transaction(
         (tx) async => tx.set('parties/old', {

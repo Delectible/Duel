@@ -88,6 +88,30 @@ String doing(Object? d) {
   };
 }
 
+/// What someone last did, for a player who isn't on now.
+String didLast(Object? d) {
+  final m = doc(d);
+  final game = m['game'] is String ? ' ${m['game']}' : '';
+  final id = m['id'] is String ? ' · ${m['id']}' : '';
+  return switch (m['kind']) {
+    'party' => 'Last in a party${game.isEmpty ? '' : ' ·$game'}',
+    'match' => game.isEmpty ? 'Last played online' : 'Last played$game online',
+    'cash' => 'Last at a cash table$id',
+    'bj' => 'Last at Blackjack$id',
+    'bot' => game.isEmpty ? 'Last played a bot game' : 'Last played$game with bots',
+    'menu' => 'Last in the menus',
+    'home' || null => 'Last on home',
+    final k => 'Last: $k$game',
+  };
+}
+
+/// On the app right now: seen lately (hellos come every 2 min) and not
+/// away, as the referee counts someone present.
+bool isLive(Doc p) {
+  final seen = asInt(p['seen']);
+  return p['away'] != true && seen != null && DateTime.now().millisecondsSinceEpoch - seen < 4 * 60 * 1000;
+}
+
 /// A row's fill when something's stuck: a solid pink, so its text stays
 /// readable (a see-through fill shows the box's shadow through it).
 Color stuckTint() => Color.alphaBlend(Toon.red.withValues(alpha: 0.3), Toon.card);
