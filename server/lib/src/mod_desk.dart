@@ -610,10 +610,19 @@ class ModDesk {
       ))
         _party(f, now, linger, liveIn, online),
     ];
+    final partyCount = await browser.count(const DocQuery('parties'));
+    // Parties the ordered list can't see (no expiry to sort by): listed
+    // unordered, so the count and the list agree.
+    if (parties.length < 50 && partyCount > parties.length) {
+      final seen = {for (final p in parties) p['id']};
+      for (final f in await _unsorted()) {
+        if (!seen.contains(f.id)) parties.add(_party(f, now, linger, liveIn, online));
+      }
+    }
     final listed = {for (final p in parties) p['id']};
     return {
       'parties': parties,
-      'partyCount': await browser.count(const DocQuery('parties')),
+      'partyCount': partyCount,
       'lingeringParties': await browser.count(_lingering('parties', now, linger)),
       'matches': matches,
       'others': [
@@ -669,8 +678,25 @@ class ModDesk {
       'matchId': d['matchId'],
       'live': game?['game'],
       'game': game,
-      'lingering': last != null && now - last > linger,
+      'lingering': last == null || now - last > linger,
     };
+  }
+
+  /// Every party, in no order (reads one each): the only way to find the
+  /// ones with no expiry, which ordered or filtered queries skip.
+  Future<List<Found>> _unsorted() => browser.list(const DocQuery('parties', limit: maxClear));
+
+  /// Parties with no expiry to go by (an older referee's, say): Firestore's
+  /// auto-delete and the expiry queries never see them, so they'd stay
+  /// open for good. Two counts when there are none.
+  Future<List<Found>> _unstamped() async {
+    final all = await browser.count(const DocQuery('parties'));
+    final stamped = await browser.count(DocQuery('parties', where: [('expireAt', '>=', DateTime.utc(2000))]));
+    if (all <= stamped) return const [];
+    return [
+      for (final f in await _unsorted())
+        if (_last(f.doc, Referee.partyLife) == null) f,
+    ];
   }
 
   static Doc _match(Found f, int now) {
@@ -958,6 +984,7 @@ class ModDesk {
         limit: maxClear,
       ),
     );
+    final unstamped = await _unstamped();
     (Object?, String)? after;
     for (var seen = 0; seen < maxClear * 5 && games < maxClear;) {
       final page = await browser.list(
@@ -976,7 +1003,7 @@ class ModDesk {
       after = (null, page.last.id);
     }
     var kept = 0;
-    for (final f in old) {
+    for (final f in [...old, ...unstamped]) {
       if (await _inUse(f.id, linger)) {
         kept++;
         continue;

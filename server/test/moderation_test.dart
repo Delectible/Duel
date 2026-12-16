@@ -448,6 +448,28 @@ void main() {
       expect(store.docs['boards/gone2'], isNull);
     });
 
+    test('a party with no expiry (never auto-deleted) is listed and the sweep closes it', () async {
+      await store.transaction(
+        (tx) async => tx.set('parties/old', {
+          'id': 'old',
+          'code': 'OLDONE',
+          'host': 'zed',
+          'members': ['zed'],
+          'names': {'zed': 'Zed'},
+        }),
+      );
+      final fresh = await ref.createParty(const Player(uid: 'ann', name: 'Ann'));
+      final tab = await desk.partiesTab(hours: 1);
+      expect(tab['partyCount'], 2);
+      final listed = {for (final p in tab['parties']! as List) (p as Map)['id']: p};
+      expect(listed.keys, unorderedEquals(['old', fresh['id']]));
+      expect(listed['old'], containsPair('lingering', true));
+
+      expect(await desk.sweep(), allOf(containsPair('swept', true), containsPair('parties', 1)));
+      expect(store.docs['parties/old'], isNull);
+      expect(store.docs['parties/${fresh['id']}'], isNotNull);
+    });
+
     test('forget unnamed players: robots go, the named, recent and friended stay', () async {
       final t = now.millisecondsSinceEpoch;
       Future<void> put(String path, Map<String, Object?> doc) =>
