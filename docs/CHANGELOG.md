@@ -992,6 +992,27 @@ Bots first; online with a party comes later (each needs the referee).
   their throws and keeps like a bot game. Stakes, recap and rematch as in
   the other party games. Needs 1.9.0 on every phone in the party (older
   apps are told to update).
+- [~] **66.11 Poker Lounge is the Sit & Go in a party**: in Friend mode the
+  Poker Lounge tile opens the Hold'em Sit & Go preview directly (as the
+  Blackjack tile opens the Showdown); on Bots it's the lounge as before.
+- [~] **66.12 Guests see the games**: a guest's game grid isn't greyed
+  for "Host picks" any more; they open previews freely, and only Play! in
+  the preview is off ("Luca picks the game"). "Online soon", "In progress"
+  and player counts still show on the tiles.
+- [~] **66.13 A game without your party leaves it**: starting a bot game
+  (preview Play! on Bots, a lounge tournament or boss, a local cash or
+  Blackjack table) while in a party asks "Start a game without your
+  party?"; Start leaves the party (and its game; a host's crown goes on),
+  Cancel changes nothing. Bots / Friend stays a free switch for browsing;
+  the question comes at Play!. Online shared tables don't ask (the party
+  still calls you from them).
+- [~] **66.14 Host stuck on the preview**: the start call's answer could
+  come after the live update had already opened the game, and the
+  preview's close then closed the game instead. Within a frame or two the
+  game was closed before it was built, so the app thought it was on
+  screen and nothing opened it again (Back to the game did nothing). The
+  preview now closes only itself, and a game closed before it was built
+  no longer counts as showing. The guest's Bots mode wasn't the cause.
 - [~] **66.15 Big windows: roomier margins, narrower questions**: pages
   get more margin as the window grows (none extra up to 900 wide, up to 96
   more: `roomy` in core/theme/desktop.dart, used by `gutter` and home), and

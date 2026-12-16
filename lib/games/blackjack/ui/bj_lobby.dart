@@ -227,7 +227,9 @@ class _BjLobbyState extends State<BjLobby> {
 
   Future<void> _sit(BjTable t, List<BjSitter?> seated) async {
     Sound.play(Sfx.tap, gain: 0.6);
-    if (!await takeSeat(context, 'at ${_tableName(t.id)}') || !mounted) return;
+    // A local table is a game without your party: it leaves the party
+    // first (after asking).
+    if (!await playWithoutParty(context) || !mounted) return;
     final recap = await Navigator.of(context).push(
       MaterialPageRoute<GameRecap?>(
         builder: (_) => DoingMark(

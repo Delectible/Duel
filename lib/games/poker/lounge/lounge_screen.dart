@@ -217,7 +217,7 @@ class _Modes extends StatelessWidget {
               width: w,
               child: _ModeCard(
                 mode: m,
-                badge: m.id == 'sitgo' ? holdem.blocked(setup)?.$1 : (m.open ? null : 'Soon'),
+                badge: m.id == 'sitgo' ? holdem.blocked(setup, tile: true)?.$1 : (m.open ? null : 'Soon'),
                 onTap: () {
                   Sound.play(Sfx.tap, gain: 0.6);
                   Navigator.of(context).push(

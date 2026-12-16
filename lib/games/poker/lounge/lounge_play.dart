@@ -8,12 +8,21 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/online/doing.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
+import '../../../features/party/party_call.dart';
 import '../ui/lounge_games.dart';
 import '../ui/poker_screen.dart';
 import 'lounge_modes.dart';
 
 /// Opens a lounge game: a new one ([stake] taken now), or the saved one.
-Future<void> openLoungeGame(BuildContext context, LoungeGame game, {int? stake, double pace = 1, int? seed}) {
+/// Bots only: in a party it asks, then leaves the party first.
+Future<void> openLoungeGame(
+  BuildContext context,
+  LoungeGame game, {
+  int? stake,
+  double pace = 1,
+  int? seed,
+}) async {
+  if (!await playWithoutParty(context) || !context.mounted) return;
   final account = AccountScope.read(context);
   final ticket = stake == null
       ? null
@@ -26,7 +35,7 @@ Future<void> openLoungeGame(BuildContext context, LoungeGame game, {int? stake, 
         );
   if (game.tier == TournamentTier.freeroll && game.saved == null) account.enterFreeroll();
   Sound.play(Sfx.tap, gain: 0.6);
-  return Navigator.of(context).push(
+  await Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => DoingMark(
         doing: const DoingNow('bot', game: 'holdem'),

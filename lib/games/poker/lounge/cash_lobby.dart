@@ -178,10 +178,11 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     // Back at your seat (the app was closed at this table).
     if (_online && _mine == table.stake.name) return _open(_docs[_mine]!);
     // One seat at a time: a party game, another cash table or a Blackjack
-    // table is left first (after asking).
+    // table is left first (after asking). A local table is a game without
+    // your party: it leaves the party first (after asking).
     final party = _service?.party;
     final here = 'at ${_the(table.stake.label)}';
-    if (!await takeSeat(context, here) || !mounted) return;
+    if (!await (_online ? takeSeat(context, here) : playWithoutParty(context)) || !mounted) return;
     if (_online && party != null) {
       final other = _mine != null
           ? <String, Object?>{'kind': 'cash', 'id': _mine, 'name': _the(_label(_mine!))}
@@ -221,6 +222,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         // Lost the connection just now: play here instead.
         if (!mounted) return;
         setState(() => _online = false);
+        if (!await playWithoutParty(context)) return;
       }
     }
     if (!mounted) return;
