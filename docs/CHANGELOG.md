@@ -899,6 +899,14 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 67. After 1.9.0 (requested 2026-12-16)
+
+- [~] **67.1 15 parties always open**: the mod desk counted 15 parties but
+  listed none. Parties with no `expireAt` are invisible to the list, the
+  idle count and the sweep (all sort or filter on it), and Firestore's
+  auto-delete skips them, so they never went. The list now adds them
+  (unordered) and the sweep closes them when nobody's using them.
+
 ### 66. After 1.8.2 (requested 2026-12-16)
 
 - [x] **66.1 Browser music: every track the same** → 1.9.0 · 2026-12-16 · b5d7aba ·: on a desktop browser
