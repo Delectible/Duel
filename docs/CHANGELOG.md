@@ -901,17 +901,17 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 66. After 1.8.2 (requested 2026-12-16)
 
-- [~] **66.1 Browser music: every track the same**: on a desktop browser
+- [x] **66.1 Browser music: every track the same** → 1.9.0 · 2026-12-16 · b5d7aba ·: on a desktop browser
   every pick (Settings or the Store's Listen) played the same song until
   a reload. The browser's player now starts fresh for each track, streams
   it from its address (no more reading the whole file into memory) and
   gives up on a load after 20 s, so one stuck load can't hold every later
   pick (`Music._sync`, `_source`). Checked in a browser build.
-- [~] **66.2 Store: Buy all**: each shelf (a face part, card backs, felts,
+- [x] **66.2 Store: Buy all** → 1.9.0 · 2026-12-16 · b5d7aba ·: each shelf (a face part, card backs, felts,
   music) has "Buy all N · price" for what you don't own yet, after a "Buy
   all …?" prompt; what you wear and the music playing stay as they are
   (`Account.buy(wear: false)`); off when you can't afford the lot.
-- [~] **66.3 Desktop: keep playing when hidden; Are you still here?**: in
+- [x] **66.3 Desktop: keep playing when hidden; Are you still here?** → 1.9.0 · 2026-12-16 · b5d7aba ·: in
   a desktop browser Duel keeps going while its tab is hidden or minimised
   (music, sounds, bot games; Settings' "Keep playing in the background",
   on by default, this device only; phones unchanged). Hidden 10 s: away
@@ -923,7 +923,7 @@ Bots first; online with a party comes later (each needs the referee).
   your last tap or key, never while waiting on others) asks "Are you
   still here?" and a bot takes over at once until "I'm here"
   (`IdleWatch`, `StillHere`).
-- [~] **66.4 Smoother in the browser (and phones)**: dropped frames on
+- [x] **66.4 Smoother in the browser (and phones)** → 1.9.0 · 2026-12-16 · b5d7aba ·: dropped frames on
   a laptop in Chrome. Measured the browser build (skwasm, 1440 x 900):
   - Hovering a tile or card rebuilt the whole thing on the way in and
     out (`HoverLift` swapped between the bare child and a transformed
@@ -938,13 +938,13 @@ Bots first; online with a party comes later (each needs the referee).
     left (`PausedCard`): now only while it shows.
   - `?perf` on the browser's address logs every frame's build / raster
     time to the console.
-- [~] **66.5 Music and sound in every game**: a note button beside the ?
+- [x] **66.5 Music and sound in every game** → 1.9.0 · 2026-12-16 · b5d7aba ·: a note button beside the ?
   in every game's top bar (poker and cash tables too) opens a sheet with
   Settings' controls: sound effects on / off and volume, the track and
   the music's volume; the game carries on underneath (`SoundButton`,
   `SoundControls`, `features/settings/sound_controls.dart`). On a small
   phone Hold'em's hand number moves into the subtitle to make room.
-- [~] **66.6 Two devices, one player: they follow each other**: a cash
+- [x] **66.6 Two devices, one player: they follow each other** → 1.9.0 · 2026-12-16 · b5d7aba ·: a cash
   game on the phone froze when the laptop's browser (the same player)
   came along: the referee kept one check-in per player, so the browser
   stepping away (its tab hidden, or "Are you still here?" while the phone
@@ -958,13 +958,13 @@ Bots first; online with a party comes later (each needs the referee).
   games stay on their own device. Home says "1 other device playing"
   (phone / browser / tablet icons; tap for what each is doing); games'
   top bars show the icons small.
-- [~] **66.7 The log is kept over restarts**: the debug menu's log keeps
+- [x] **66.7 The log is kept over restarts** → 1.9.0 · 2026-12-16 · b5d7aba ·: the debug menu's log keeps
   the last 1,500 lines across restarts and crashes (each run starts with a
   "started" line with the version; errors are saved at once, the rest a
   few seconds later and on going to the background), plus a line per
   screen and per trip to the background; Clear log empties it
   (`Diagnostics.restore` / `flush`, `PrefsLogStore`).
-- [~] **66.8 Browser: text measured wrong after a window change**: in
+- [x] **66.8 Browser: text measured wrong after a window change** → 1.9.0 · 2026-12-16 · b5d7aba ·: in
   Chrome on a desktop, an online Hold'em table showed its title cut to
   "T", name plates as bars across the window and "1, 960" for a stack:
   text laid out while the window's scale changed (moved to another
@@ -974,7 +974,7 @@ Bots first; online with a party comes later (each needs the referee).
   again once (`didChangeMetrics` in main.dart).
   Also on coming back to the tab (Go Fish's "0 books" came out as "b o o
   ks").
-- [~] **66.9 Blackjack with the party reads right**: it's everyone side by
+- [x] **66.9 Blackjack with the party reads right** → 1.9.0 · 2026-12-16 · b5d7aba ·: it's everyone side by
   side against the dealer, so no "won" / "lost to" between players. While
   you wait for bets, the table says whose (their seats say "Betting…"),
   and who's waiting on yours; during the hands, whose turn it is and
@@ -985,35 +985,35 @@ Bots first; online with a party comes later (each needs the referee).
   other phones say they're waiting for the host (and go along by
   themselves). Bots no longer put words in people's mouths. Its own How
   to play.
-- [~] **66.10 Farkle online**: Farkle plays with your party. The server
+- [x] **66.10 Farkle online** → 1.9.0 · 2026-12-16 · b5d7aba ·: Farkle plays with your party. The server
   rolls the dice, so nobody can pick theirs; turns go in order with the
   usual clock (run out and it keeps your best dice and banks), stand-ins
   and leaving rules; party bots play on the server and every phone shows
   their throws and keeps like a bot game. Stakes, recap and rematch as in
   the other party games. Needs 1.9.0 on every phone in the party (older
   apps are told to update).
-- [~] **66.11 Poker Lounge is the Sit & Go in a party**: in Friend mode the
+- [x] **66.11 Poker Lounge is the Sit & Go in a party** → 1.9.0 · 2026-12-16 · b5d7aba ·: in Friend mode the
   Poker Lounge tile opens the Hold'em Sit & Go preview directly (as the
   Blackjack tile opens the Showdown); on Bots it's the lounge as before.
-- [~] **66.12 Guests see the games**: a guest's game grid isn't greyed
+- [x] **66.12 Guests see the games** → 1.9.0 · 2026-12-16 · b5d7aba ·: a guest's game grid isn't greyed
   for "Host picks" any more; they open previews freely, and only Play! in
   the preview is off ("Luca picks the game"). "Online soon", "In progress"
   and player counts still show on the tiles.
-- [~] **66.13 A game without your party leaves it**: starting a bot game
+- [x] **66.13 A game without your party leaves it** → 1.9.0 · 2026-12-16 · b5d7aba ·: starting a bot game
   (preview Play! on Bots, a lounge tournament or boss, a local cash or
   Blackjack table) while in a party asks "Start a game without your
   party?"; Start leaves the party (and its game; a host's crown goes on),
   Cancel changes nothing. Bots / Friend stays a free switch for browsing;
   the question comes at Play!. Online shared tables don't ask (the party
   still calls you from them).
-- [~] **66.14 Host stuck on the preview**: the start call's answer could
+- [x] **66.14 Host stuck on the preview** → 1.9.0 · 2026-12-16 · b5d7aba ·: the start call's answer could
   come after the live update had already opened the game, and the
   preview's close then closed the game instead. Within a frame or two the
   game was closed before it was built, so the app thought it was on
   screen and nothing opened it again (Back to the game did nothing). The
   preview now closes only itself, and a game closed before it was built
   no longer counts as showing. The guest's Bots mode wasn't the cause.
-- [~] **66.15 Big windows: roomier margins, narrower questions**: pages
+- [x] **66.15 Big windows: roomier margins, narrower questions** → 1.9.0 · 2026-12-16 · b5d7aba ·: pages
   get more margin as the window grows (none extra up to 900 wide, up to 96
   more: `roomy` in core/theme/desktop.dart, used by `gutter` and home), and
   every dialog (Stay / Leave and the rest) stops at 460 wide unless it
