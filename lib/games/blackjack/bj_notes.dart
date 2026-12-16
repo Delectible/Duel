@@ -135,6 +135,15 @@ class BjSession {
     }
   }
 
+  /// A bet of [amount] at the start of a round ([who] null: you), at a
+  /// table whose most is [most].
+  void betMade(Persona? who, int amount, int most) {
+    final t = who == null ? you : others.putIfAbsent(who.name, () => BjPlayed(who)).traits;
+    _add(t, 'betSum', amount);
+    _add(t, 'bets');
+    if (amount * 2 >= most) _add(t, 'bigBets');
+  }
+
   /// The round [r] is settled: [youSeat] is you, [seats] who sat where.
   void settled(BjRound r, int youSeat, List<({Persona who, bool bot})?> seats) {
     final up = r.upCard;
@@ -371,5 +380,55 @@ class BjNotes extends GameNotes {
       150,
       (g, _) => (g.you!.traits['bookRun'] ?? 0) >= 20,
     ),
+  ];
+}
+
+/// Blackjack Showdown with the party: everyone plays their own hands
+/// against the dealer, side by side, and finishes on a pile of chips. The
+/// notes lead with a line on how each one played (bets, then a habit),
+/// even after a short game.
+class ShowdownNotes extends BjNotes {
+  const ShowdownNotes();
+
+  /// "Bet big, doubled 3 times", "Small steady bets, stood on stiffs".
+  static String? style(Traits t) {
+    final bets = t['bets'] ?? 0;
+    if (bets == 0) return null;
+    final avg = (t['betSum'] ?? 0) / bets;
+    final big = t['bigBets'] ?? 0;
+    final size = big * 2 >= bets
+        ? 'Big bets'
+        : avg <= 25
+        ? 'Small bets'
+        : big > 0
+        ? 'Mixed bets'
+        : 'Steady bets';
+    String times(int n) => n == 1 ? 'once' : '$n times';
+    final hands = max(1, t['hands'] ?? 0);
+    final hits = t['hits'] ?? 0, stands = t['stands'] ?? 0;
+    final decisions = t['decisions'] ?? 0;
+    final habit = switch (t) {
+      _ when (t['blackjacks'] ?? 0) >= 2 => '${t['blackjacks']} blackjacks',
+      _ when (t['doubles'] ?? 0) >= 2 => 'doubled ${times(t['doubles']!)}',
+      _ when (t['splits'] ?? 0) >= 2 => 'split ${times(t['splits']!)}',
+      _ when (t['busts'] ?? 0) >= 2 && (t['busts'] ?? 0) * 3 >= hands => 'busted ${times(t['busts']!)}',
+      _ when decisions >= 5 && (t['byBook'] ?? 0) == decisions => 'played by the book',
+      _ when (t['stiffStands'] ?? 0) >= 2 => 'stood on stiffs',
+      _ when hits >= hands * 1.2 => 'hit freely',
+      _ when hits + stands >= 3 && hits * 3 <= stands => 'stood early',
+      _ when (t['doubles'] ?? 0) == 1 => 'doubled once',
+      _ when (t['busts'] ?? 0) == 0 && hands >= 3 => 'never bust',
+      _ => null,
+    };
+    return habit == null ? size : '$size, $habit';
+  }
+
+  @override
+  List<String> notes(Traits t, {required int players}) => [?style(t), ...super.notes(t, players: players)];
+
+  @override
+  List<CoachTip> tips(Traits t, {required int players, required bool won}) => [
+    ...super.tips(t, players: players, won: false),
+    if (won) const CoachTip('Most chips', 'You finished with the biggest pile at the table.', good: true),
   ];
 }

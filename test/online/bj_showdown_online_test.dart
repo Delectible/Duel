@@ -26,11 +26,12 @@ void main() {
       PartyService luca,
       PartyService sam,
       Account samAccount,
+      Account lucaAccount,
       Future<void> Function([int]) wait,
       Future<T> Function<T>(Future<T> Function()) run,
     })
   >
-  setUpParty(WidgetTester tester) async {
+  setUpParty(WidgetTester tester, {bool guest = false}) async {
     usePhone(tester, phones['pixel9pro']!);
     final srv = FakeServer(seed: 3);
     final account = Account()..name = 'Luca';
@@ -60,11 +61,12 @@ void main() {
       return result;
     }
 
+    // Luca hosts; on screen is Luca's phone, or Sam's ([guest]).
     await tester.pumpWidget(
       DuelApp(
-        account: account,
-        setup: PlaySetup(party: luca),
-        party: luca,
+        account: guest ? samAccount : account,
+        setup: PlaySetup(party: guest ? sam : luca),
+        party: guest ? sam : luca,
       ),
     );
     await wait();
@@ -75,10 +77,18 @@ void main() {
     );
     expect(await run(() => luca.start('blackjack', options: const {'rounds': 5})), isNull);
     await wait(1500);
-    return (srv: srv, luca: luca, sam: sam, samAccount: samAccount, wait: wait, run: run);
+    return (
+      srv: srv,
+      luca: luca,
+      sam: sam,
+      samAccount: samAccount,
+      lucaAccount: account,
+      wait: wait,
+      run: run,
+    );
   }
 
-  ShowdownController lucaTable(WidgetTester tester) =>
+  ShowdownController onScreen(WidgetTester tester) =>
       (tester.state(find.byType(BjScreen)) as dynamic).controllerForTests as ShowdownController;
 
   /// What a table showed of each round: the dealer's cards, each seat's result.
@@ -93,7 +103,7 @@ void main() {
     final p = await setUpParty(tester);
     expect(find.byType(BjScreen), findsOneWidget);
     expect(find.text('Blackjack Showdown'), findsOneWidget);
-    final luca = lucaTable(tester);
+    final luca = onScreen(tester);
     final samLink = OnlineLink(p.sam);
     final sam = ShowdownController(link: samLink, account: p.samAccount, pace: 0.05);
     expect(luca.players, 3);
@@ -108,8 +118,22 @@ void main() {
       if (sam.phase == BjPhase.paid && !sam.over) samSaw[sam.roundNo] = seen(sam);
     });
     var moves = 0;
+    var sawWait = false;
     for (var i = 0; i < 3000 && !(luca.over && sam.over); i++) {
       await p.wait(200);
+      // Luca's bet is in and Sam's isn't: Luca's phone says who it waits
+      // for, and Sam's seat shows it.
+      if (!sawWait && luca.betIn && luca.stillToBet.contains(sam.youSeat)) {
+        await tester.pump();
+        expect(find.textContaining('Waiting for Sam to bet'), findsWidgets);
+        expect(find.byKey(Key('betting ${sam.youSeat}')), findsOneWidget);
+        await shot(tester, 'bj_showdown_waiting');
+        sawWait = true;
+      }
+      // Sam's waiting on Luca's bet: Sam's phone says so.
+      if (sam.stillToBet.contains(luca.youSeat) && sam.betIn) {
+        expect(sam.commentary(), contains('Waiting for Luca to bet'));
+      }
       if (luca.canDeal) {
         await tester.tap(find.byKey(const Key('deal')));
       } else if (luca.yourTurn && luca.moves.isNotEmpty) {
@@ -117,7 +141,8 @@ void main() {
         moves++;
         if (moves == 1) await shot(tester, 'bj_showdown_play');
       }
-      if (sam.canDeal) {
+      // Sam waits on Luca's first bet, so Luca's phone shows the wait.
+      if (sam.canDeal && (sawWait || i >= 60)) {
         sam.bet = 40;
         sam.deal();
       } else if (sam.yourTurn && sam.moves.isNotEmpty) {
@@ -128,6 +153,7 @@ void main() {
     expect(p.luca.match!['status'], 'over');
     expect(luca.over && sam.over, isTrue);
     expect(moves, greaterThan(0));
+    expect(sawWait, isTrue);
     // Both phones played back the same five rounds.
     expect(lucaSaw.keys.toSet(), {1, 2, 3, 4, 5});
     expect(samSaw, lucaSaw);
@@ -137,14 +163,69 @@ void main() {
     expect([for (var s = 0; s < 3; s++) sam.seats[s].chips], chips);
     await p.wait(500);
     expect(find.text('Back to party'), findsWidgets);
+    // The end: final chips as a leaderboard, a line on how each played.
+    expect(find.text('After 5 rounds'), findsOneWidget);
+    expect(find.textContaining(' won'), findsNothing);
+    expect(find.byKey(const Key('recap')), findsOneWidget);
+    final recap = luca.recap!;
+    expect(recap.players, hasLength(3));
+    for (final pl in recap.players) {
+      expect(recap.notesOn(pl), isNotEmpty, reason: pl.who.name);
+    }
+    // Luca hosts: Rematch is Luca's to start.
+    expect(find.byKey(const Key('again')), findsOneWidget);
+    expect(find.byKey(const Key('host rematch')), findsNothing);
     await shot(tester, 'bj_showdown_over');
     sam.dispose();
     samLink.dispose();
   });
 
+  testWidgets(
+    timeout: const Timeout(Duration(seconds: 180)),
+    "a guest's end has no Rematch: the host's starts it",
+    (tester) async {
+      final p = await setUpParty(tester, guest: true);
+      final sam = onScreen(tester);
+      final lucaLink = OnlineLink(p.luca);
+      final luca = ShowdownController(link: lucaLink, account: p.lucaAccount, pace: 0.05);
+      expect(sam.startsRematch, isFalse);
+      expect(luca.startsRematch, isTrue);
+      for (var i = 0; i < 3000 && !(luca.over && sam.over); i++) {
+        await p.wait(200);
+        if (sam.canDeal) {
+          await tester.tap(find.byKey(const Key('deal')));
+        } else if (sam.yourTurn && sam.moves.isNotEmpty) {
+          await tester.tap(find.byKey(const Key('stand')));
+        }
+        if (luca.canDeal) {
+          luca.bet = 60;
+          luca.deal();
+        } else if (luca.yourTurn && luca.moves.isNotEmpty) {
+          luca.act(BjMove.stand);
+        }
+        expect(tester.takeException(), isNull);
+      }
+      await p.wait(500);
+      expect(find.text('Back to party'), findsWidgets);
+      expect(find.byKey(const Key('again')), findsNothing);
+      expect(find.byKey(const Key('host rematch')), findsOneWidget);
+      expect(find.textContaining('Waiting for Luca to start a rematch'), findsOneWidget);
+      await shot(tester, 'bj_showdown_over_guest');
+      // Sam's phone went along by itself: Luca's Rematch starts the next game.
+      expect(((p.luca.match!['rematch'] as List?) ?? const []).contains('sam'), isTrue);
+      final old = p.luca.match!['id'];
+      expect(await p.run(p.luca.rematch), isNull);
+      await p.wait(1500);
+      expect(p.sam.match!['id'], isNot(old));
+      expect(p.sam.match!['status'], 'live');
+      luca.dispose();
+      lucaLink.dispose();
+    },
+  );
+
   testWidgets('one leaves mid-game: alone among bots, the game ends', (tester) async {
     final p = await setUpParty(tester);
-    final luca = lucaTable(tester);
+    final luca = onScreen(tester);
     for (var i = 0; i < 50 && !luca.canDeal; i++) {
       await p.wait(200);
     }

@@ -403,7 +403,12 @@ class GameOverCard extends StatelessWidget {
     this.leaveLabel = 'Games',
     this.extra,
     this.recap,
+    this.showAgain = true,
   });
+
+  /// False: no again button, only the way out (online guests where the
+  /// host starts a rematch).
+  final bool showAgain;
 
   /// Under the subtitle (BS: the awards).
   final Widget? extra;
@@ -474,15 +479,17 @@ class GameOverCard extends StatelessWidget {
                               child: FittedBox(child: Text(leaveLabel, maxLines: 1)),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ToonButton(
-                              key: const Key('again'),
-                              color: Toon.green,
-                              onPressed: onAgain,
-                              child: FittedBox(child: Text(againLabel, maxLines: 1)),
+                          if (showAgain) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: ToonButton(
+                                key: const Key('again'),
+                                color: Toon.green,
+                                onPressed: onAgain,
+                                child: FittedBox(child: Text(againLabel, maxLines: 1)),
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ],

@@ -974,6 +974,17 @@ Bots first; online with a party comes later (each needs the referee).
   again once (`didChangeMetrics` in main.dart).
   Also on coming back to the tab (Go Fish's "0 books" came out as "b o o
   ks").
+- [~] **66.9 Blackjack with the party reads right**: it's everyone side by
+  side against the dealer, so no "won" / "lost to" between players. While
+  you wait for bets, the table says whose (their seats say "Betting…"),
+  and who's waiting on yours; during the hands, whose turn it is and
+  whether you're still to play. Each round ends with how everyone did
+  against the dealer. The end shows everyone's final chips (most first)
+  with a line on how each played (bet sizes, doubles, busts…), plus
+  Improve your game and the leaderboard. Only the host gets Rematch;
+  other phones say they're waiting for the host (and go along by
+  themselves). Bots no longer put words in people's mouths. Its own How
+  to play.
 - [~] **66.15 Big windows: roomier margins, narrower questions**: pages
   get more margin as the window grows (none extra up to 900 wide, up to 96
   more: `roomy` in core/theme/desktop.dart, used by `gutter` and home), and

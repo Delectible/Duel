@@ -252,12 +252,14 @@ class BjController extends ChangeNotifier {
     speechId++;
   }
 
-  /// A random bot (not you) says something about [t], now and then.
+  /// A random bot (not you, nor anyone else playing online: nobody puts
+  /// words in a person's mouth) says something about [t], now and then.
   void _botSays(BjTalk t, {double chance = 0.6, int? who}) {
+    if (who != null && seats[who].person) return;
     if (_rng.nextDouble() > chance) return;
     final bots = [
       for (var i = 0; i < seats.length; i++)
-        if (i != youSeat && !seats[i].open) i,
+        if (i != youSeat && !seats[i].open && !seats[i].person) i,
     ];
     if (bots.isEmpty) return;
     _say(who ?? bots[_rng.nextInt(bots.length)], botLine(t, _rng));
@@ -692,6 +694,9 @@ class BjController extends ChangeNotifier {
     if (t.total > 21) return 'Bust ${t.total}';
     return t.soft && t.total < 21 ? 'Soft ${t.total}' : '${t.total}';
   }
+
+  /// What the controls say while you wait on others (null: the usual).
+  String? get waitLine => null;
 
   String _name(int i) => i == youSeat ? 'You' : seats[i].persona.name;
 
