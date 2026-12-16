@@ -144,32 +144,40 @@ extension CashTables on Referee {
   /// has gone quiet ([Presence]). [here]: the phone checking in (every
   /// few seconds); one the referee had sat out for going quiet is back.
   /// [deal] false: only checking in, still showing the last hand (no deal).
-  Future<Doc> cashTick(Player p, String stakeName, {bool here = false, bool deal = true}) =>
-      store.transaction((tx) async {
-        final stake = _stake(stakeName);
-        final doc = await _cashTable(tx, stake);
-        final t = CashTableState.fromJson(doc);
-        final me = t.people.where((s) => s.id == p.uid).firstOrNull;
-        if (me == null) return doc;
-        final checkIns = await _hereAt(tx, _cashHere(stake));
-        var changed = false;
-        if (here) {
-          _checkIn(tx, _cashHere(stake), checkIns, p.uid);
-          if (me.away) {
-            me
-              ..away = false
-              ..outSince = null
-              ..timeouts = 0;
-            doc.addAll(t.toJson());
-            changed = true;
-          }
-        }
-        if (await _cashStep(tx, stake, doc, t, here: checkIns, deal: deal)) changed = true;
-        if (!changed) return doc;
-        _bump(doc);
-        _putCash(tx, stake, doc);
-        return doc;
-      });
+  /// [away]: the person has stepped away ([Presence]'s `_stepAway`).
+  Future<Doc> cashTick(
+    Player p,
+    String stakeName, {
+    bool here = false,
+    bool deal = true,
+    bool away = false,
+  }) => store.transaction((tx) async {
+    final stake = _stake(stakeName);
+    final doc = await _cashTable(tx, stake);
+    final t = CashTableState.fromJson(doc);
+    final me = t.people.where((s) => s.id == p.uid).firstOrNull;
+    if (me == null) return doc;
+    final checkIns = await _hereAt(tx, _cashHere(stake));
+    var changed = false;
+    if (away) {
+      _stepAway(tx, _cashHere(stake), checkIns, p.uid);
+    } else if (here) {
+      _checkIn(tx, _cashHere(stake), checkIns, p.uid);
+      if (me.away) {
+        me
+          ..away = false
+          ..outSince = null
+          ..timeouts = 0;
+        doc.addAll(t.toJson());
+        changed = true;
+      }
+    }
+    if (await _cashStep(tx, stake, doc, t, here: checkIns, deal: deal)) changed = true;
+    if (!changed) return doc;
+    _bump(doc);
+    _putCash(tx, stake, doc);
+    return doc;
+  });
 
   /// The check-ins document for [stake]'s table.
   static String _cashHere(CashStake stake) => 'cash.${stake.name}';

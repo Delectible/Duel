@@ -196,25 +196,29 @@ extension BjTables on Referee {
   /// up), or the next round opens. Any phone at the table asks. [here]:
   /// the phone checking in (every few seconds); people whose phones have
   /// gone quiet are stood up at once ([Presence]), so nobody waits on them.
-  Future<Doc> bjTick(Player p, String tableId, {bool here = false}) => store.transaction((tx) async {
-    final table = _bjTableOf(tableId);
-    final doc = await _bjTable(tx, table);
-    final secret = await _bjSecret(tx, table);
-    if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
-    final checkIns = await _hereAt(tx, 'bj.${table.id}');
-    var changed = false;
-    if (here) {
-      _checkIn(tx, 'bj.${table.id}', checkIns, p.uid);
-      // Back from a quiet spell: dealt in again from the next round.
-      changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
-    }
-    if (await _bjDropQuiet(tx, table, doc, secret, checkIns)) changed = true;
-    if (await _bjStep(tx, table, doc, secret)) changed = true;
-    if (!changed) return doc;
-    _bump(doc);
-    _bjPut(tx, table, doc, secret);
-    return doc;
-  });
+  /// [away]: the person has stepped away ([Presence]'s `_stepAway`).
+  Future<Doc> bjTick(Player p, String tableId, {bool here = false, bool away = false}) =>
+      store.transaction((tx) async {
+        final table = _bjTableOf(tableId);
+        final doc = await _bjTable(tx, table);
+        final secret = await _bjSecret(tx, table);
+        if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
+        final checkIns = await _hereAt(tx, 'bj.${table.id}');
+        var changed = false;
+        if (away) {
+          _stepAway(tx, 'bj.${table.id}', checkIns, p.uid);
+        } else if (here) {
+          _checkIn(tx, 'bj.${table.id}', checkIns, p.uid);
+          // Back from a quiet spell: dealt in again from the next round.
+          changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
+        }
+        if (await _bjDropQuiet(tx, table, doc, secret, checkIns)) changed = true;
+        if (await _bjStep(tx, table, doc, secret)) changed = true;
+        if (!changed) return doc;
+        _bump(doc);
+        _bjPut(tx, table, doc, secret);
+        return doc;
+      });
 
   /// People whose phones have gone quiet are sat out (`away`: no bet,
   /// the dealer stands for them, insurance declined) so nobody waits on

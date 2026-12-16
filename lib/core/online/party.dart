@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../account/account.dart';
@@ -85,10 +86,16 @@ class PartyBot {
 /// party changes go to the referee; everything shown comes back through
 /// the live documents (or the referee's answer, whichever is newer).
 class PartyService extends ChangeNotifier {
-  PartyService(this.backend, {required this.account, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now {
+  PartyService(
+    this.backend, {
+    required this.account,
+    DateTime Function()? clock,
+    ValueListenable<bool>? absent,
+  }) : _clock = clock ?? DateTime.now,
+       _absent = absent ?? Absent.notifier {
     account.addListener(_accountChanged);
     Away.notifier.addListener(_awayChanged);
+    _absent.addListener(_absentChanged);
     final saved = account.partyId;
     if (saved != null) {
       unawaited(_resume(saved));
@@ -100,6 +107,10 @@ class PartyService extends ChangeNotifier {
   final OnlineBackend backend;
   final Account account;
   final DateTime Function() _clock;
+
+  /// Away from the table while the app runs ([Absent]: a hidden desktop
+  /// tab, "Are you still here?"): a bot holds your seat meanwhile.
+  final ValueListenable<bool> _absent;
 
   String? uid;
   Doc? party;
@@ -122,6 +133,7 @@ class PartyService extends ChangeNotifier {
     _screen = screen;
     screenGame = game;
     _opening = false;
+    _expect();
     // While a game is on screen (live or finished), the watchdog runs
     // every second whatever the screen itself does.
     _screenTick ??= awakeTimer(const Duration(seconds: 1), (_) => watchdog());
@@ -137,6 +149,7 @@ class PartyService extends ChangeNotifier {
     screenGame = null;
     _screenTick?.cancel();
     _screenTick = null;
+    _expect();
   }
 
   StreamSubscription<Doc?>? _partySub;
@@ -256,6 +269,45 @@ class PartyService extends ChangeNotifier {
 
   /// A bot is playing [seat] (server seat) for someone who left.
   bool standIn(int seat) => ((match?['standIns'] as Map?) ?? const {}).containsKey('$seat');
+
+  /// The live game is waiting on you: your turn (or your clock running),
+  /// nobody playing your seat, not paused.
+  bool get waitingOnYou => inGame && paused == null && match!['turn'] == seat && !standIn(seat);
+
+  /// A bot holds your seat while you're away from the table.
+  bool get _awayStandIn {
+    final s = seat;
+    final standIn = (match?['standIns'] as Map?)?['$s'];
+    return s >= 0 && standIn is Map && standIn['away'] != null;
+  }
+
+  /// Tells [IdleWatch] whether the game on screen waits on you.
+  void _expect() => IdleWatch.expect(this, !_disposed && _screen != null && waitingOnYou && !_absent.value);
+
+  /// Away from the table ([Absent]): a bot takes your seat now; back: it
+  /// gets up.
+  void _absentChanged() {
+    if (_disposed) return;
+    _expect();
+    if (_absent.value) {
+      _standAsideIdle();
+    } else if (inGame && _awayStandIn) {
+      _backAt = _clock();
+      unawaited(_matchCall('rejoin', quiet: true));
+    }
+  }
+
+  /// A bot keeps your seat while you're [Absent] (asked again now and then
+  /// by the watchdog, for a new game or a lost call).
+  void _standAsideIdle() {
+    if (!inGame || _awayStandIn) return;
+    final now = _clock(), last = _asideAt;
+    if (last != null && now.difference(last).inSeconds < 5) return;
+    _asideAt = now;
+    unawaited(_matchCall('away', body: const {'idle': true}, quiet: true));
+  }
+
+  DateTime? _asideAt;
 
   /// The name at server [seat] of the current match.
   String nameAt(int seat) => '${((match?['names'] as List?) ?? const [])[seat] ?? 'Player'}';
@@ -744,6 +796,8 @@ class PartyService extends ChangeNotifier {
     final stalled =
         quiet > quietFetch.inMilliseconds && since > (quiet ~/ 2).clamp(quietFetch.inMilliseconds, 20000);
     if ((overdue || trouble) && since > 5000 || stalled) unawaited(refresh());
+    // Away from the table: the bot keeps playing for you.
+    if (_absent.value) return _standAsideIdle();
     final s = seat;
     final standIn = (m['standIns'] as Map?)?['$s'];
     if (s >= 0 && standIn is Map && standIn['away'] != null && !leftSeats.contains(s)) {
@@ -925,13 +979,17 @@ class PartyService extends ChangeNotifier {
   }
 
   void _notify() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    _expect();
+    notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
     _screenTick?.cancel();
+    IdleWatch.expect(this, false);
+    _absent.removeListener(_absentChanged);
     _relistenMatch?.cancel();
     _relistenParty?.cancel();
     Away.notifier.removeListener(_awayChanged);

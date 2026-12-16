@@ -172,6 +172,34 @@ void main() {
     expect(m['status'], 'live');
   });
 
+  test('stepping away (a hidden desktop tab, "Are you still here?"): a bot keeps the seat, '
+      'though this very device was playing it', () async {
+    final id = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'connect4');
+    final mid = m['id']! as String;
+    final seats = (m['seats']! as List).cast<String>();
+    final first = m['turn']! as int;
+    final idle = seats[first] == 'luca' ? luca : sam;
+    // Its hello still says it's at the match (it went idle there).
+    await store.transaction((tx) async {
+      tx.set('players/${idle.uid}', {
+        'devices': {
+          'd1': {
+            'seen': ms(now),
+            'doing': {'kind': 'match', 'id': mid},
+          },
+        },
+      });
+    });
+    m = await ref.standAside(idle, mid);
+    expect(m['standIns'], isEmpty, reason: 'Not now from another device: this one is playing it');
+    m = await ref.standAside(idle, mid, idle: true);
+    expect((m['standIns']! as Map)['$first'], containsPair('away', isA<int>()));
+    expect(m['turn'], 1 - first, reason: 'the bot played their turn');
+    m = await ref.rejoin(idle, mid);
+    expect(m['standIns'], isEmpty, reason: "I'm here: the seat back");
+  });
+
   test('one seat at a time: a cash seat stops a blackjack seat (and the other way round)', () async {
     await ref.wallet(luca, carry: 100000);
     await ref.cashSit(luca, 'kitchen', 500);

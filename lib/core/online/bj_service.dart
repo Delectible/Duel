@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../session/away.dart';
 import 'party.dart';
 
 /// The shared blackjack tables, through the referee: the lobby (every
@@ -46,8 +47,10 @@ class BjService {
       backend.call('/v1/bj/$table/move', {'version': version, 'move': move});
 
   /// Moves the table on if something's due, and says this phone's still
-  /// here (the referee stands up people whose phones go quiet).
-  Future<Doc> tick(String table) => backend.call('/v1/bj/$table/tick', {'here': true});
+  /// here (the referee stands up people whose phones go quiet). Stepped
+  /// away ([Absent]): says so instead (sat out at once).
+  Future<Doc> tick(String table) =>
+      backend.call('/v1/bj/$table/tick', {if (Absent.now) 'away': true else 'here': true});
 
   Future<Doc> leave(String table) => backend.call('/v1/bj/$table/leave');
 

@@ -8,14 +8,22 @@ import 'package:flutter/services.dart';
 /// clicks need a mouse, and key hints only show on a desktop.
 abstract final class Desktop {
   /// A desktop browser (Windows, Mac, Linux): key hints in tooltips.
-  static bool get hints =>
-      debugHints ??
-      (kIsWeb &&
-          const {
-            TargetPlatform.macOS,
-            TargetPlatform.windows,
-            TargetPlatform.linux,
-          }.contains(defaultTargetPlatform));
+  static bool get hints => debugHints ?? _browser;
+
+  /// A desktop browser: Duel can keep playing while its tab is hidden
+  /// (Settings' "Keep playing in the background").
+  static bool get browser => debugBrowser ?? _browser;
+
+  static bool get _browser =>
+      kIsWeb &&
+      const {
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      }.contains(defaultTargetPlatform);
+
+  /// Tests: a desktop browser (or not) whatever the platform.
+  static bool? debugBrowser;
 
   /// Tests: hints on (or off) whatever the platform.
   static bool? debugHints;

@@ -474,7 +474,17 @@ class OnlineCashController extends PokerController {
   @override
   void start() {
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
+    Absent.notifier.addListener(_absentChanged);
     _newHand();
+  }
+
+  /// Stepped away ([Absent]) or back: the referee hears at once (sat out,
+  /// your turn played; or back in), not at the next check-in.
+  void _absentChanged() {
+    if (_disposed) return;
+    IdleWatch.expect(this, false);
+    _askedAt = _clock();
+    unawaited(service.tick(stake, deal: false).then((d) => _onDoc(d), onError: (Object _) => _troubled()));
   }
 
   /// Asks the server to move on: deal the next hand once the last has been
@@ -498,6 +508,8 @@ class OnlineCashController extends PokerController {
       if (d != null && at != null) due = (d - at) - now.difference(_heard).inMilliseconds < -1500;
     }
     _watchdog(now);
+    // "Are you still here?" counts while the table waits on you.
+    IdleWatch.expect(this, yourTurn && !Absent.now);
     _notify();
     // Asked once per table version; again every few seconds if nothing came
     // of it (a lost call, or the server not ready yet). Every few seconds
@@ -606,6 +618,8 @@ class OnlineCashController extends PokerController {
   void dispose() {
     _tick?.cancel();
     _relisten?.cancel();
+    Absent.notifier.removeListener(_absentChanged);
+    IdleWatch.expect(this, false);
     for (final s in _subs) {
       unawaited(s.cancel());
     }

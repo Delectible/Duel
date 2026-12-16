@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duel_engine/poker/cash.dart';
 
+import '../session/away.dart';
 import 'party.dart';
 
 /// The shared cash tables, through the referee: the lobby (every table,
@@ -47,8 +48,11 @@ class CashService {
   /// Moves the table on if something's due, and says this phone's still
   /// here (the referee sits out, then stands up, people whose phones go
   /// quiet). [deal] false: only checking in (still showing the last hand).
-  Future<Doc> tick(CashStake stake, {bool deal = true}) =>
-      backend.call('/v1/cash/${stake.name}/tick', {'here': true, if (!deal) 'deal': false});
+  /// Stepped away ([Absent]): says so instead (sat out at once).
+  Future<Doc> tick(CashStake stake, {bool deal = true}) => backend.call('/v1/cash/${stake.name}/tick', {
+    if (Absent.now) 'away': true else 'here': true,
+    if (!deal) 'deal': false,
+  });
 
   Future<Doc> leave(CashStake stake) => backend.call('/v1/cash/${stake.name}/leave');
 

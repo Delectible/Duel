@@ -132,6 +132,7 @@ class Account extends ChangeNotifier {
   CurrencyChoice _currency = CurrencyChoice.pips;
   ThemeChoice _theme = ThemeChoice.system;
   bool _pokerOdds = true;
+  bool _keepPlaying = true;
   bool _sound = true;
   double _volume = 0.8;
   Track? _music = newMusic;
@@ -151,6 +152,12 @@ class Account extends ChangeNotifier {
 
   /// Hold'em: pot odds and outs under your buttons.
   bool get pokerOdds => _pokerOdds;
+
+  /// A desktop browser keeps playing while Duel's tab is hidden (music,
+  /// sounds, bot games); online, a bot holds your seat after a few
+  /// seconds. This device only.
+  bool get keepPlaying => _keepPlaying;
+  set keepPlaying(bool v) => _change(() => _keepPlaying = v);
 
   /// Sound effects on, and how loud (0..1).
   bool get sound => _sound;
@@ -326,6 +333,7 @@ class Account extends ChangeNotifier {
       'volume': _volume,
       'musicVolume': _musicVolume,
       if (!_sound) 'sound': false,
+      if (!_keepPlaying) 'keepPlaying': false,
       'music': _music?.name ?? 'off',
       'wallet': true,
       'tips': [..._tips.where(_phoneTips.contains)],
@@ -385,6 +393,7 @@ class Account extends ChangeNotifier {
     _currency = CurrencyChoice.pips;
     _theme = ThemeChoice.system;
     _pokerOdds = true;
+    _keepPlaying = true;
     _sound = true;
     _music = newMusic;
     _track = newMusic ?? Track.lounge;
@@ -1083,6 +1092,7 @@ class Account extends ChangeNotifier {
       _seatedAt = j['seatedAt'] as String?;
       _partyScreen = j['partyScreen'] == true;
       _pokerOdds = j['odds'] as bool? ?? true;
+      _keepPlaying = j['keepPlaying'] as bool? ?? true;
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
       _music = j['music'] == 'off' ? null : Track.values.asNameMap()[j['music']] ?? newMusic;
@@ -1184,6 +1194,7 @@ class Account extends ChangeNotifier {
     'seatedAt': ?_seatedAt,
     if (_partyScreen) 'partyScreen': true,
     if (!_pokerOdds) 'odds': false,
+    if (!_keepPlaying) 'keepPlaying': false,
     if (!_sound) 'sound': false,
     'volume': _volume,
     'music': _music?.name ?? 'off',

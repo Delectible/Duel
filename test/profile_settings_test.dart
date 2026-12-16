@@ -7,6 +7,7 @@ import 'package:duel/core/store/shop.dart';
 import 'package:duel/features/profile/profile_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
 import 'package:duel/features/settings/settings_screen.dart';
+import 'package:duel/core/web/desktop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -160,6 +161,28 @@ void main() {
       await shot(tester, 'faces_all${dark ? '_dark' : ''}');
     });
   }
+
+  testWidgets('settings: keep playing in the background, desktop browsers only, on to start with', (
+    tester,
+  ) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final a = Account();
+    await tester.pumpWidget(_wrap(const SettingsScreen(), a));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('keep playing')), findsNothing, reason: 'phones: as ever');
+    Desktop.debugBrowser = true;
+    addTearDown(() => Desktop.debugBrowser = null);
+    await tester.pumpWidget(_wrap(const SettingsScreen(), Account()));
+    await tester.pumpWidget(_wrap(const SettingsScreen(), a));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('keep playing')));
+    await tester.pumpAndSettle();
+    await shot(tester, 'settings_keep_playing');
+    expect(a.keepPlaying, isTrue);
+    await tester.tap(find.byKey(const Key('keep playing')));
+    await tester.pumpAndSettle();
+    expect(a.keepPlaying, isFalse);
+  });
 
   testWidgets('settings: theme and currency', (tester) async {
     usePhone(tester, phones['small']!);

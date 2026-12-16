@@ -6,6 +6,7 @@ import '../../core/app_info.dart';
 import '../../core/debug/perf.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
+import '../../core/web/desktop.dart';
 import '../home/home_screen.dart';
 import '../friends/link_device.dart';
 import 'sound_controls.dart';
@@ -105,6 +106,42 @@ class SettingsScreen extends StatelessWidget {
             style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
           ),
           const SizedBox(height: 16),
+          // A desktop browser: carry on while the tab is hidden.
+          if (Desktop.browser) ...[
+            Text('In the background', style: Toon.text(18, weight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            ToonButton(
+              key: const Key('keep playing'),
+              color: account.keepPlaying ? Toon.yellow : Toon.card,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              onPressed: () => account.keepPlaying = !account.keepPlaying,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Keep playing in the background',
+                      textAlign: TextAlign.start,
+                      style: Toon.text(16, color: Toon.on(account.keepPlaying ? Toon.yellow : Toon.card)),
+                    ),
+                  ),
+                  Text(
+                    account.keepPlaying ? 'On' : 'Off',
+                    style: Toon.text(
+                      16,
+                      weight: FontWeight.w700,
+                      color: Toon.on(account.keepPlaying ? Toon.yellow : Toon.card),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              'Music, sounds and bot games carry on when Duel\'s tab is hidden or minimised. Online, a bot '
+              'holds your seat after 10 seconds until you\'re back. Off: everything pauses.',
+              style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+            ),
+            const SizedBox(height: 16),
+          ],
         ],
         right: [
           Text('Money shown as', style: Toon.text(18, weight: FontWeight.w700)),

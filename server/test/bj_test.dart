@@ -183,6 +183,21 @@ void main() {
     },
   );
 
+  test('stepping away (a hidden desktop tab, "Are you still here?"): sat out at once, back on the next '
+      'check-in', () async {
+    const table = 'main';
+    await ref.bjSit(luca, table);
+    var t = await ref.bjSit(sam, table);
+    await ref.bjTick(luca, table, here: true);
+    await ref.bjTick(sam, table, here: true);
+    t = await ref.bjTick(sam, table, away: true);
+    expect(((t['seats']! as List)[seatOf(t, 'sam')!]! as Map)['away'], isTrue);
+    if (t['phase'] == 'betting') t = await ref.bjBet(luca, table, 50);
+    expect(t['phase'], isNot('betting'), reason: 'nobody waits for Sam');
+    t = await ref.bjTick(sam, table, here: true);
+    expect(((t['seats']! as List)[seatOf(t, 'sam')!]! as Map)['away'], isNull);
+  });
+
   test('bets out of range, or more than you have, are turned down', () async {
     await ref.bjSit(luca, 'main');
     expect(() => ref.bjBet(luca, 'main', 20), throwsA(isA<RefereeError>()));
