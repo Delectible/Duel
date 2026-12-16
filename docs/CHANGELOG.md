@@ -929,6 +929,12 @@ Bots first; online with a party comes later (each needs the referee).
   the music's volume; the game carries on underneath (`SoundButton`,
   `SoundControls`, `features/settings/sound_controls.dart`). On a small
   phone Hold'em's hand number moves into the subtitle to make room.
+- [~] **66.7 The log is kept over restarts**: the debug menu's log keeps
+  the last 1,500 lines across restarts and crashes (each run starts with a
+  "started" line with the version; errors are saved at once, the rest a
+  few seconds later and on going to the background), plus a line per
+  screen and per trip to the background; Clear log empties it
+  (`Diagnostics.restore` / `flush`, `PrefsLogStore`).
 
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 

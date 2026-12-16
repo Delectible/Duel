@@ -667,7 +667,7 @@ class _DeviceInfoState extends State<_DeviceInfo> {
             key: const Key('debug log'),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
-              Text('Recent log', style: Toon.text(22, weight: FontWeight.w700)),
+              Text('Log (kept over restarts)', style: Toon.text(22, weight: FontWeight.w700)),
               const SizedBox(height: 8),
               if (Diagnostics.lines.isEmpty) Text('Nothing yet.', style: Toon.text(14, color: Toon.muted)),
               for (final line in Diagnostics.lines.toList().reversed)
@@ -747,6 +747,10 @@ class _DeviceInfoState extends State<_DeviceInfo> {
             () => _showLog(context),
           ),
           _button('debug copy report', Icons.copy_rounded, 'Copy report', () => _copy(context)),
+          _button('debug clear log', Icons.delete_sweep_rounded, 'Clear log', () {
+            Diagnostics.clear();
+            setState(() {});
+          }),
           if (kIsWeb) _button('debug reload', Icons.refresh_rounded, 'Reload page', WebInfo.reload),
         ],
       ),

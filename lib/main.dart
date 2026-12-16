@@ -43,6 +43,19 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The debug menu's log: the app's own lines and errors, on this device.
   Diagnostics.start();
+  // Kept over restarts: the earlier runs' lines come first.
+  unawaited(
+    Diagnostics.restore(
+      started:
+          '${AppInfo.version} · ${kIsWeb ? 'browser' : defaultTargetPlatform.name} · ${Diagnostics.engine}',
+    ),
+  );
+  // Which screen, in the log (menus aren't worth a line).
+  Doing.notifier.addListener(() {
+    final d = Doing.now;
+    if (d.kind == 'menu') return;
+    debugPrint('screen: ${d.kind}${d.game == null ? '' : ' ${d.game}'}${d.id == null ? '' : ' ${d.id}'}');
+  });
   // Opened by a join link (/j/CODE): that party, once you've a name.
   JoinLink.fromLaunch();
   FriendLink.fromLaunch();
@@ -191,8 +204,11 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
+    if (away != _lifecycleAway) debugPrint('app: ${away ? 'in the background' : 'back'} (${state.name})');
     _lifecycleAway = away;
     _setAway();
+    // What happened up to here is saved before the system may close us.
+    if (away) Diagnostics.flush();
   }
 
   var _lifecycleAway = false;
