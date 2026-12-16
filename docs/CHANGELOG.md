@@ -899,6 +899,30 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 66. After 1.8.2
+
+- [~] **66.11 Poker Lounge is the Sit & Go in a party**: in Friend mode the
+  Poker Lounge tile opens the Hold'em Sit & Go preview directly (as the
+  Blackjack tile opens the Showdown); on Bots it's the lounge as before.
+- [~] **66.12 Guests see the games**: a guest's game grid isn't greyed
+  for "Host picks" any more; they open previews freely, and only Play! in
+  the preview is off ("Luca picks the game"). "Online soon", "In progress"
+  and player counts still show on the tiles.
+- [~] **66.13 A game without your party leaves it**: starting a bot game
+  (preview Play! on Bots, a lounge tournament or boss, a local cash or
+  Blackjack table) while in a party asks "Start a game without your
+  party?"; Start leaves the party (and its game; a host's crown goes on),
+  Cancel changes nothing. Bots / Friend stays a free switch for browsing;
+  the question comes at Play!. Online shared tables don't ask (the party
+  still calls you from them).
+- [~] **66.14 Host stuck on the preview**: the start call's answer could
+  come after the live update had already opened the game, and the
+  preview's close then closed the game instead. Within a frame or two the
+  game was closed before it was built, so the app thought it was on
+  screen and nothing opened it again (Back to the game did nothing). The
+  preview now closes only itself, and a game closed before it was built
+  no longer counts as showing. The guest's Bots mode wasn't the cause.
+
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 
 - [x] **65.1 Your devices on one screen** → 1.8.2 · 2026-12-15 · c4dd0cd ·: Settings has one "Your devices"

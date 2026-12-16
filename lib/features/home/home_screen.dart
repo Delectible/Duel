@@ -23,6 +23,7 @@ import '../friends/link_device.dart';
 import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
 import '../moderator/notice_banner.dart';
+import '../party/lobby.dart';
 import '../party/party_call.dart';
 import '../party/party_screen.dart';
 import '../party/version_notice.dart';
@@ -84,7 +85,7 @@ class HomeScreen extends StatelessWidget {
         crossAxisSpacing: 14,
         childAspectRatio: wide ? 1.0 : 0.82,
         children: [
-          const _LoungeTile(),
+          _LoungeTile(setup: setup),
           for (final g in games)
             if (g.id != 'holdem' && !g.tabletop) GameTile(game: g, setup: setup),
         ],
@@ -288,56 +289,91 @@ class _StoreButton extends StatelessWidget {
 }
 
 /// The way into the Poker Lounge (Hold'em in all its forms): a tile in the
-/// lounge's own night colours.
+/// lounge's own night colours. With your party it's the Sit & Go (the one
+/// way to play poker together): its preview opens directly, as Blackjack's
+/// Showdown does.
 class _LoungeTile extends StatelessWidget {
-  const _LoungeTile();
+  const _LoungeTile({required this.setup});
+
+  final PlaySetup setup;
 
   static const _navy = Color(0xFF14213D), _gold = Color(0xFFF2C14E);
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'Poker Lounge',
-    child: GestureDetector(
-      key: const Key('poker lounge'),
-      onTap: () {
-        Sound.play(Sfx.tap, gain: 0.6);
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LoungeScreen()));
-      },
-      child: ToonBox(
-        color: _navy,
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Toon.green,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _gold, width: 2),
+  Widget build(BuildContext context) {
+    final party = setup.mode == PlayMode.friends;
+    final holdem = games.firstWhere((g) => g.id == 'holdem');
+    final why = party ? holdem.blocked(setup, tile: true)?.$1 : null;
+    return Semantics(
+      button: true,
+      label: party ? "Poker Lounge, Hold'em Sit & Go${why == null ? '' : ', $why'}" : 'Poker Lounge',
+      child: GestureDetector(
+        key: const Key('poker lounge'),
+        onTap: () {
+          Sound.play(Sfx.tap, gain: 0.6);
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => party ? GamePreviewScreen(game: holdem) : const LoungeScreen(),
+            ),
+          );
+        },
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: why == null ? 1 : 0.5,
+          child: Stack(
+            children: [
+              Positioned.fill(child: _face(party)),
+              if (why != null)
+                Positioned(
+                  right: 10,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: Toon.box(Toon.card, radius: 8, shadow: 2),
+                    child: Text(why, style: Toon.text(12)),
+                  ),
                 ),
-                child: const Padding(
-                  padding: EdgeInsets.all(10),
-                  child: FittedBox(child: HoldemArt()),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Poker Lounge',
-              style: Toon.text(17, weight: FontWeight.w700, color: _gold),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              "Hold'em, every way",
-              style: Toon.text(13, weight: FontWeight.w500, color: const Color(0xFFF7F1E3)),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ).tileLift,
+      ).tileLift,
+    );
+  }
+
+  Widget _face(bool party) => ToonBox(
+    color: _navy,
+    padding: const EdgeInsets.all(10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              color: Toon.green,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _gold, width: 2),
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(10),
+              child: FittedBox(child: HoldemArt()),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Poker Lounge',
+          style: Toon.text(17, weight: FontWeight.w700, color: _gold),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        Text(
+          party ? 'Sit & Go together' : "Hold'em, every way",
+          style: Toon.text(13, weight: FontWeight.w500, color: const Color(0xFFF7F1E3)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    ),
   );
 }
 
@@ -349,7 +385,9 @@ class GameTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blocked = game.blocked(setup);
+    // A guest sees every game as it is: only Play! (in the preview) waits
+    // for the host.
+    final blocked = game.blocked(setup, tile: true);
     final playable = blocked == null;
     final why = blocked?.$1;
 
@@ -545,11 +583,14 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     party.screenGame = null;
     party.onScreen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted) {
+        party.onScreen = false;
+        return;
+      }
       PlaySetupScope.read(context)?.mode = PlayMode.friends;
       final nav = Navigator.of(context);
       if (stale) nav.popUntil((r) => r.isFirst);
-      nav.push(MaterialPageRoute<void>(builder: (_) => open(party)));
+      unawaited(pushGame(nav, party, open));
     });
   }
 
@@ -604,7 +645,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
       return;
     }
     PlaySetupScope.read(context)?.mode = PlayMode.friends;
-    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => open(party))));
+    unawaited(pushGame(nav, party, open));
   }
 
   var _partyChecked = false;

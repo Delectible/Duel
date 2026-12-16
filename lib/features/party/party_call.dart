@@ -32,6 +32,40 @@ Future<bool> takeSeat(BuildContext context, String what) async {
   return true;
 }
 
+/// A game without your party (bots, a local table): starting one leaves
+/// the party, after asking "Start a game without your party?" (its game
+/// too, if you're in one; a host's crown goes to the next player). True to
+/// go ahead; Cancel (or a failed leave) changes nothing.
+Future<bool> playWithoutParty(BuildContext context) async {
+  final party = PartyScope.read(context);
+  if (party == null || !party.inParty) return true;
+  final inGame = party.inGame;
+  final stake = inGame ? (party.match?['stake'] as int? ?? 0) : 0;
+  final ok = await askToon(
+    context,
+    title: 'Start a game without your party?',
+    body: [
+      'Starting leaves your party.',
+      if (inGame) 'You leave its ${gameName(party.match?['game'] as String?)} game too.',
+      if (stake > 0) 'Your stake goes with it.',
+      if (party.isHost && party.members.length > 1) 'Someone else becomes the host.',
+    ].join(' '),
+    no: 'Cancel',
+    yes: 'Start',
+  );
+  if (!ok || !context.mounted) return false;
+  final error = await party.leave();
+  if (error != null) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    }
+    return false;
+  }
+  return true;
+}
+
 /// One seat at a time at the shared tables: sitting at [at] ({kind, id,
 /// name}: another cash or Blackjack table), it asks "Leave X to play Y?"
 /// and gets you up from it. True to go ahead.

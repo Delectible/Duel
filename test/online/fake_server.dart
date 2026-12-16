@@ -44,6 +44,11 @@ class FakeServer {
   /// The next this many calls reach the referee but their answers are lost.
   int loseAnswers = 0;
 
+  /// Answers to this phone (by uid) take this long, while its live
+  /// documents arrive at once (as a slow call over Firestore's quick
+  /// listeners).
+  final slowAnswers = <String, Duration>{};
+
   /// Every listener fails (as Firestore's do when the connection breaks):
   /// they end with an error.
   void breakListeners() {
@@ -139,6 +144,7 @@ class FakeBackend implements OnlineBackend {
     );
     final json = (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>();
     await server.publish();
+    if (server.slowAnswers[uid] case final late?) await Future<void>.delayed(late);
     if (server.loseAnswers > 0) {
       server.loseAnswers--;
       throw StateError('answer lost');

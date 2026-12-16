@@ -58,7 +58,7 @@ Future<void> tapCard(WidgetTester tester, Finder card) =>
     tester.tapAt(tester.getTopLeft(card.first) + const Offset(10, 26));
 
 /// Opens [game]'s preview from home: from its tile, or (Hold'em) through
-/// the Poker Lounge. [settle] waits for the screen (default pumpAndSettle).
+/// the Poker Lounge (in Friend mode its tile opens the preview). [settle] waits for the screen (default pumpAndSettle).
 Future<void> openFromHome(
   WidgetTester tester,
   String gameId,
@@ -76,7 +76,8 @@ Future<void> openFromHome(
   await wait();
   await tester.tap(tile);
   await wait();
-  if (gameId != 'holdem') return;
+  // With a party the lounge tile opens the Sit & Go's preview itself.
+  if (gameId != 'holdem' || find.byKey(const Key('lounge sitgo')).evaluate().isEmpty) return;
   await tester.ensureVisible(find.byKey(const Key('lounge sitgo')));
   await wait();
   await tester.tap(find.byKey(const Key('lounge sitgo')));

@@ -352,7 +352,27 @@ void openGame(BuildContext context, PartyService party) {
   final open = games.where((g) => g.id == party.match?['game']).firstOrNull?.openOnline;
   if (open == null || party.onScreen) return;
   party.onScreen = true;
-  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => open(party)));
+  unawaited(pushGame(Navigator.of(context), party, open));
+}
+
+/// Pushes the party's game screen ([PartyService.onScreen] set first). The
+/// screen says [PartyService.showing] itself once built; one closed before
+/// it ever built doesn't leave the party thinking a game is showing (then
+/// nothing would open it again).
+Future<void> pushGame(NavigatorState nav, PartyService party, Widget Function(PartyService) open) {
+  var built = false;
+  return nav
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) {
+            built = true;
+            return open(party);
+          },
+        ),
+      )
+      .whenComplete(() {
+        if (!built) party.onScreen = false;
+      });
 }
 
 void _snack(BuildContext context, String text) => ScaffoldMessenger.of(context)

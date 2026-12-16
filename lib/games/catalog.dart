@@ -166,8 +166,9 @@ class GameInfo {
   }
 
   /// Why it can't start with this setup: (short badge, full sentence), or
-  /// null when Play is on.
-  (String, String)? blocked(PlaySetup setup) {
+  /// null when Play is on. [tile]: for home's grid, where a guest sees the
+  /// games as they are (only the preview's Play! says the host picks).
+  (String, String)? blocked(PlaySetup setup, {bool tile = false}) {
     final players = setup.players;
     if (!available) return ('Soon', '$name is coming soon.');
     // With friends it's 2 or more (Blackjack's Showdown too).
@@ -212,7 +213,7 @@ class GameInfo {
           '$playing is being played. Finish it first${party.isHost ? ', or end it from the party screen' : ''}.',
         );
       }
-      if (party.mode == 'host' && !party.isHost) {
+      if (!tile && party.mode == 'host' && !party.isHost) {
         return ('Host picks', '${party.hostName} picks the game. It starts here by itself.');
       }
     }

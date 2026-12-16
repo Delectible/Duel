@@ -181,8 +181,12 @@ weights cut from the variable font.
 - Friend mode: `features/party/party_screen.dart` (start / join by code,
   members, crown on the host). The host's Play! in the preview calls
   `party.start`; home's `_MatchWatcher` opens `GameInfo.openOnline` on
-  every phone. `blocked()` greys games without `openOnline` ("Online
-  soon") and, for guests, says the host picks. Online screens say
+  every phone (`pushGame`: a screen closed before it built doesn't stay
+  `onScreen`; the preview closes only itself, `closePreview`, as the game
+  can open before `start` answers). `blocked()` greys games without
+  `openOnline` ("Online soon"); for guests only the preview's Play! says
+  the host picks (`blocked(setup, tile: true)` on the grid). In Friend
+  mode the Poker Lounge tile opens the Sit & Go preview. Online screens say
   `party.showing(this, gameId)` / `hidden(this)`; when the party moves on
   to another game the watcher closes a stale screen and opens the new one
   (`test/online/continuity_test.dart`).
@@ -229,7 +233,11 @@ weights cut from the variable font.
   `features/party/party_call.dart`): a party game starting while you're at
   a table or a bot game rings `PartyCall` (Join gets up properly; Not now
   or 20 s = `POST /v1/matches/<id>/away`, a bot keeps your seat);
-  `takeSeat` / `leaveOtherTable` ask "Leave X to play Y?"; the referee
+  `takeSeat` / `leaveOtherTable` ask "Leave X to play Y?" (online shared
+  tables); a game without the party (bot games, lounge tournament / boss,
+  local cash / Blackjack tables) asks "Start a game without your party?"
+  and leaves it (`playWithoutParty`; Bots / Friend is only the bar's
+  view); the referee
   refuses a second table seat (`_oneSeat`); lobbies return `elsewhere`.
   `Account.seatedAt` reopens your cash / Blackjack table on launch.
 - Card games online (Crazy Eights, Go Fish, Spades, Blitz): server
@@ -656,6 +664,7 @@ weights cut from the variable font.
   `setSittingOut`). Named characters' faces: `core/avatars/characters.dart`
   (`CharacterFaces.byName`: rivals and bosses).
 - **Poker Lounge** (`lib/games/poker/lounge/`): home's first tile opens
+  (on Bots; with a party, the Sit & Go preview)
   `LoungeScreen` (its own evening colours, `Lounge`; connection bar; the
   modes in `LoungeMode`: Sit & Go = the `holdem` game's preview, Cash
   Games = `CashLobbyScreen`, Tournament / Boss Tables = `LoungeModeScreen`

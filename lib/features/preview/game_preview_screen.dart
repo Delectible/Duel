@@ -263,7 +263,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                             ? () async {
                                 // Home opens the game once you're back.
                                 if (await rejoin(context, party) && context.mounted) {
-                                  Navigator.of(context).pop();
+                                  closePreview(context);
                                 }
                               }
                             : party.inGame
@@ -298,13 +298,13 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                     ..hideCurrentSnackBar()
                                     ..showSnackBar(SnackBar(content: Text(error)));
                                 } else {
-                                  Navigator.of(context).pop();
+                                  closePreview(context);
                                 }
                               }
                             : () async {
-                                // One seat at a time: a party game you're in
-                                // is left first (it asks).
-                                if (!await takeSeat(context, game.name) || !context.mounted) return;
+                                // Against bots in a party: it asks, then
+                                // leaves the party (and its game) first.
+                                if (!await playWithoutParty(context) || !context.mounted) return;
                                 // The stake is taken now; the game settles it.
                                 final ticket = StakeTicket(
                                   account: account,
@@ -404,6 +404,21 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
         ),
       ),
     );
+  }
+}
+
+/// Closes the preview [context] is in, and only it: the party's game may
+/// already be open on top (its live update can beat the start call's
+/// answer), and a plain pop would close the game instead, leaving the
+/// host on the preview.
+void closePreview(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  final nav = Navigator.of(context);
+  if (route.isCurrent) {
+    nav.pop();
+  } else {
+    nav.removeRoute(route);
   }
 }
 
