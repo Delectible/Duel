@@ -29,6 +29,16 @@ extension Presence on Referee {
     tx.set('here/$table', here);
   }
 
+  /// [uid]'s phone says they've stepped away (a hidden desktop tab, "Are
+  /// you still here?"): taken as gone quiet from now, so their turns are
+  /// played for them and they're sat out at once, then stood up after
+  /// [goneForGood] as for any quiet phone. Their next check-in is back.
+  void _stepAway(Tx tx, String table, Doc here, String uid) {
+    if (!here.containsKey(uid) || _quiet(here, uid)) return;
+    here[uid] = _now - goneAfter.inMilliseconds - 1;
+    tx.set('here/$table', here);
+  }
+
   /// [uid] did something at [table] (a move, a bet): as good as a check-in,
   /// for an app that checks in (one that doesn't stays off the list).
   Future<void> _sawAt(Tx tx, String table, String uid) async {

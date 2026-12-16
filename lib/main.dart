@@ -33,7 +33,9 @@ import 'games/catalog.dart';
 import 'features/home/welcome.dart';
 import 'features/party/join_link_watcher.dart';
 import 'core/theme/system_bars.dart';
+import 'core/web/desktop.dart';
 import 'core/web/web_page.dart';
+import 'features/party/still_here.dart';
 import 'features/home/other_tab.dart';
 import 'core/sound/sound.dart';
 
@@ -142,7 +144,10 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     widget.account.addListener(_applyTheme);
     widget.account.addListener(_applySound);
+    widget.account.addListener(_keepChanged);
     _applySound();
+    // "Are you still here?": any tap or key counts.
+    IdleWatch.start();
     widget.setup.addListener(_partyChanged);
     WebPage.elsewhere.addListener(_setAway);
     _party = widget.party;
@@ -164,6 +169,8 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     widget.setup.removeListener(_partyChanged);
     widget.account.removeListener(_applyTheme);
     widget.account.removeListener(_applySound);
+    widget.account.removeListener(_keepChanged);
+    IdleWatch.stop();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -175,7 +182,9 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
   }
 
   /// In the background nothing plays: no music, no sounds, and games
-  /// hold their timers (online tables see the phone as away).
+  /// hold their timers (online tables see the phone as away). A desktop
+  /// browser that keeps playing ([Account.keepPlaying]) carries on while
+  /// hidden; online, a bot holds your seat after a few seconds ([Absent]).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final away =
@@ -190,10 +199,20 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
 
   /// In the background, or (the browser) Duel moved to another tab.
   void _setAway() {
-    final away = _lifecycleAway || WebPage.elsewhere.value;
-    Away.set(away);
-    Music.away(away);
+    final elsewhere = WebPage.elsewhere.value;
+    final keep = Desktop.browser && widget.account.keepPlaying && !elsewhere;
+    Absent.background(_lifecycleAway || elsewhere, keep: keep);
+    Music.away(Away.now);
   }
+
+  /// The switch turned while hidden: as if it had been all along.
+  void _keepChanged() {
+    if (widget.account.keepPlaying == _keep) return;
+    _keep = widget.account.keepPlaying;
+    _setAway();
+  }
+
+  late var _keep = widget.account.keepPlaying;
 
   bool _wantDark() => switch (widget.account.theme) {
     ThemeChoice.light => false,
@@ -275,7 +294,8 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                   ),
                 );
                 // The browser tab's title follows the screen ("Spades · Duel").
-                final titled = _TabTitle(child: app);
+                // "Are you still here?" over everything, online games only.
+                final titled = _TabTitle(child: StillHere(child: app));
                 final page = ValueListenableBuilder<bool>(
                   valueListenable: WebPage.elsewhere,
                   builder: (context, elsewhere, app) => elsewhere ? const OtherTab() : app!,

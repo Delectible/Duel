@@ -514,6 +514,16 @@ weights cut from the variable font.
   lifecycle); `Sound` and `Music` stay quiet while away; game controllers
   pace with `GameTimer` (holds until back) and online heartbeats use
   `awakeTimer` (skip while away, so shared tables sit you out).
+  **Stepping away** (same file): `Absent` = away from the table while the
+  app runs: a desktop browser with `Account.keepPlaying` (Settings, on by
+  default, `Desktop.browser`) keeps `Away` off when hidden (music, sounds,
+  timers carry on) and is `Absent` after 10 s (`Absent.background`, from
+  main.dart); `IdleWatch` (taps / keys from the app root; screens say
+  `expect(this, waiting)`: `PartyService.waitingOnYou`, online cash /
+  Blackjack controllers) puts up "Are you still here?" (`StillHere`,
+  `Key('still here')`) after 60 s owed, online only. While `Absent`:
+  `PartyService` stands aside (`/away {idle: true}`, rejoins on return),
+  table ticks send `away` (sat out at once), hello says away.
   Relaunch / refresh: home's `_backToParty` (party screen via
   `Account.partyScreen`, Friend mode), `_backToTable` (`seatedAt`), and
   the watcher reopens the party's game.

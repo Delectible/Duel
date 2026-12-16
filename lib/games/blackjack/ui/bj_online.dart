@@ -15,7 +15,21 @@ class OnlineBjController extends BjController {
     _listen();
     // Any phone at the table moves it on when something's due.
     _ticker = awakeTimer(const Duration(seconds: 3), (_) => _tick());
+    // Stepped away ([Absent]) or back: the referee hears at once.
+    Absent.notifier.addListener(_tick);
+    // "Are you still here?" counts while the table waits on you.
+    addListener(_expect);
   }
+
+  /// The table waits on you: your bet, your insurance answer, your hand.
+  bool get waitingOnYou =>
+      seated &&
+      !away &&
+      (yourTurn ||
+          (canInsure && !_sending) ||
+          (phase == BjPhase.betting && _doc['phase'] == 'betting' && !betIn && !_sending));
+
+  void _expect() => IdleWatch.expect(this, !_disposed && waitingOnYou && !Absent.now);
 
   /// Follows the table; a listener that breaks is picked up again (the
   /// ticks fetch the table meanwhile).
@@ -438,6 +452,9 @@ class OnlineBjController extends BjController {
     _sub?.cancel();
     _relisten?.cancel();
     _ticker?.cancel();
+    Absent.notifier.removeListener(_tick);
+    removeListener(_expect);
+    IdleWatch.expect(this, false);
     super.dispose();
   }
 }

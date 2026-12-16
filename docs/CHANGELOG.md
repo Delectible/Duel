@@ -899,6 +899,21 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 66. After 1.8.2 (requested 2026-12-16)
+
+- [~] **66.3 Desktop: keep playing when hidden; Are you still here?**: in
+  a desktop browser Duel keeps going while its tab is hidden or minimised
+  (music, sounds, bot games; Settings' "Keep playing in the background",
+  on by default, this device only; phones unchanged). Hidden 10 s: away
+  from the table (`Absent`): in a party game a bot holds your seat
+  (`/v1/matches/<id>/away {idle}`), at cash / Blackjack tables you're sat
+  out at once (`tick {away}`), friends see you away; back: the seat is
+  yours again, no question. Online games only: a minute of the game
+  waiting on you (your turn, bet, insurance; counted across turns since
+  your last tap or key, never while waiting on others) asks "Are you
+  still here?" and a bot takes over at once until "I'm here"
+  (`IdleWatch`, `StillHere`).
+
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 
 - [x] **65.1 Your devices on one screen** → 1.8.2 · 2026-12-15 · c4dd0cd ·: Settings has one "Your devices"

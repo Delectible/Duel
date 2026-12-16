@@ -79,8 +79,10 @@ extension PartyPresence on Referee {
 
   /// [p] isn't coming to the table just now (busy elsewhere in the app): a
   /// bot keeps their seat, as for a locked phone, until they're back
-  /// ([rejoin]). Their stake rides with it.
-  Future<Doc> standAside(Player p, String id) => store.transaction((tx) async {
+  /// ([rejoin]). Their stake rides with it. [idle]: the device playing it
+  /// is the one stepping away (a hidden desktop tab, "Are you still
+  /// here?"), so it doesn't count as playing it elsewhere.
+  Future<Doc> standAside(Player p, String id, {bool idle = false}) => store.transaction((tx) async {
     final match = await _match(tx, id);
     final seat = _seat(match, p);
     if (match['status'] != 'live' || Referee._left(match).contains(seat) || _awayStandIn(match, seat)) {
@@ -88,7 +90,7 @@ extension PartyPresence on Referee {
     }
     // Their other device (a browser, a tablet) is playing it: the seat is
     // theirs already.
-    if (_playingElsewhere(await tx.get('players/${p.uid}'), id)) return match;
+    if (!idle && _playingElsewhere(await tx.get('players/${p.uid}'), id)) return match;
     _graceStandIn(match, seat);
     final state = await Referee._state(tx, id);
     if (match['paused'] != null) {

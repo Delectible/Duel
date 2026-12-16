@@ -114,6 +114,7 @@ class Social extends ChangeNotifier {
     if (_started) return;
     _started = true;
     Away.notifier.addListener(_awayChanged);
+    Absent.notifier.addListener(_awayChanged);
     Doing.notifier.addListener(_later);
     party.addListener(_partyChanged);
     account.addListener(_accountChanged);
@@ -217,7 +218,8 @@ class Social extends ChangeNotifier {
     'platform': platform,
     'label': label,
     'doing': doing,
-    'away': Away.now,
+    // Stepped away too (a hidden desktop tab, "Are you still here?").
+    'away': Away.now || Absent.now,
     'installId': _ids.installId,
     'fcm': ?_token,
     if (!_ids.keySent) 'restoreKey': ?_ids.key,
@@ -420,6 +422,7 @@ class Social extends ChangeNotifier {
       unawaited(s.cancel());
     }
     Away.notifier.removeListener(_awayChanged);
+    Absent.notifier.removeListener(_awayChanged);
     Doing.notifier.removeListener(_later);
     party.removeListener(_partyChanged);
     account.removeListener(_accountChanged);
