@@ -193,6 +193,9 @@ class Referee {
         );
       }
     }
+    // Their other devices stop following it (players/{uid}.party).
+    final player = await tx.get('players/${p.uid}');
+    if (player != null && player['party'] == id) tx.set('players/${p.uid}', {...player}..remove('party'));
     final members = (party['members']! as List).cast<String>()..remove(p.uid);
     if (members.isEmpty) {
       final deck = await tx.get('deck/$id');

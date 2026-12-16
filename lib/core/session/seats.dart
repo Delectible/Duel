@@ -2,7 +2,15 @@ import 'package:flutter/widgets.dart';
 
 /// A seat you're holding: a game against bots, a cash or Blackjack table.
 class HeldSeat {
-  const HeldSeat({required this.name, required this.leave, this.cost});
+  const HeldSeat({required this.name, required this.leave, this.cost, this.where, this.close});
+
+  /// A shared table online (`cash:<stake>`, `bj:<table>`): another of your
+  /// devices may sit you down or get you up there too ([close]).
+  final String? where;
+
+  /// Closes the screen without getting up (you left on another device:
+  /// the referee has already stood you up).
+  final VoidCallback? close;
 
   /// What it is, for "Leave X?": "your Crazy Eights game", "the Kitchen
   /// Table".
@@ -28,6 +36,25 @@ abstract final class Seats {
   static void hold(Object owner, HeldSeat seat) {
     _held.remove(owner);
     _held[owner] = seat;
+    if (seat.where != null && seat.where == opening) opening = null;
+  }
+
+  /// The shared table showing (`cash:<stake>`, `bj:<table>`), if any.
+  static String? get table => _held.values.where((s) => s.where != null).lastOrNull?.where;
+
+  /// A shared table being opened on this device (sitting down from a
+  /// lobby, coming back to it): nothing else opens it meanwhile. Cleared
+  /// once its screen holds the seat.
+  static String? opening;
+
+  /// Closes the shared table [where] showing here, without getting up.
+  /// True if one was.
+  static bool closeTable(String where) {
+    final seat = _held.values.where((s) => s.where == where).lastOrNull;
+    if (seat == null) return false;
+    _held.removeWhere((_, s) => s == seat);
+    seat.close?.call();
+    return true;
   }
 
   static void release(Object owner) => _held.remove(owner);

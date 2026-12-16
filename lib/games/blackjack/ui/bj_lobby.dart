@@ -16,6 +16,7 @@ import '../../../core/recap/recap.dart';
 import '../../../core/recap/recap_view.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/play_setup.dart';
+import '../../../core/session/seats.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/theme/sheet.dart';
@@ -163,8 +164,13 @@ class _BjLobbyState extends State<BjLobby> {
       });
     }
     try {
+      // Your other device follows the referee: it isn't to open this one too.
+      Seats.opening = 'bj:${t.id}';
       final doc = _mine == t.id ? _docs![t.id]! : await service.sit(t.id);
-      if (!mounted) return;
+      if (!mounted) {
+        Seats.opening = null;
+        return;
+      }
       final recap = await Navigator.of(context).push(
         MaterialPageRoute<GameRecap?>(
           builder: (_) => DoingMark(
@@ -175,12 +181,14 @@ class _BjLobbyState extends State<BjLobby> {
       );
       if (recap != null && mounted) unawaited(showBjSession(context, recap, t));
     } on OnlineError catch (e) {
+      Seats.opening = null;
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(e.message)));
       }
     } on Object {
+      Seats.opening = null;
       if (mounted) setState(() => _problem = "Lost the connection. Try again, or play Local.");
     }
     if (mounted) unawaited(_load());

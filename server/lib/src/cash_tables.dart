@@ -39,14 +39,14 @@ extension CashTables on Referee {
       // up (chips back), and the bots carry on alone.
       if (t.people.isNotEmpty && await _cashCatchUp(tx, stake, doc, t, grace: const Duration(seconds: 60))) {
         _bump(doc);
-        _putCash(tx, stake, doc);
+        await _putCash(tx, stake, doc);
       }
       if (t.people.isEmpty && doc['hand'] == null) {
         t.simulate(_now, _rng);
         doc.addAll(t.toJson());
-        _putCash(tx, stake, doc);
+        await _putCash(tx, stake, doc);
       }
-      if (t.people.any((s) => s.id == p.uid)) mine = stake.name;
+      if (t.people.any((s) => s.id == p.uid && !s.leaving)) mine = stake.name;
       tables.add(doc);
     }
     // Sitting at a blackjack table: the app asks to leave it first.
@@ -63,7 +63,18 @@ extension CashTables on Referee {
         await _oneSeat(tx, p.uid, _cashHere(stake));
         final doc = await _cashTable(tx, stake);
         final t = CashTableState.fromJson(doc);
-        if (t.people.any((s) => s.id == p.uid)) return doc;
+        final already = t.people.where((s) => s.id == p.uid).firstOrNull;
+        if (already != null) {
+          // Cashing out after this hand (on another device, say): sitting
+          // back down keeps the seat and its chips.
+          if (already.leaving) {
+            already.leaving = false;
+            doc.addAll(t.toJson());
+            _bump(doc);
+            await _putCash(tx, stake, doc);
+          }
+          return doc;
+        }
         await _modGate();
         final w = await tx.get('wallets/${p.uid}');
         if (w == null) {
@@ -112,7 +123,7 @@ extension CashTables on Referee {
         doc.addAll(t.toJson());
         if (!_handLive(doc)) await _cashNextHand(tx, stake, doc, t, here: here);
         _bump(doc);
-        _putCash(tx, stake, doc);
+        await _putCash(tx, stake, doc);
         return doc;
       });
 
@@ -134,7 +145,7 @@ extension CashTables on Referee {
     doc.addAll(t.toJson());
     await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);
     _bump(doc);
-    _putCash(tx, stake, doc);
+    await _putCash(tx, stake, doc);
     return doc;
   });
 
@@ -145,12 +156,14 @@ extension CashTables on Referee {
   /// few seconds); one the referee had sat out for going quiet is back.
   /// [deal] false: only checking in, still showing the last hand (no deal).
   /// [away]: the person has stepped away ([Presence]'s `_stepAway`).
+  /// [device]: which of their devices is checking in.
   Future<Doc> cashTick(
     Player p,
     String stakeName, {
     bool here = false,
     bool deal = true,
     bool away = false,
+    String? device,
   }) => store.transaction((tx) async {
     final stake = _stake(stakeName);
     final doc = await _cashTable(tx, stake);
@@ -160,9 +173,9 @@ extension CashTables on Referee {
     final checkIns = await _hereAt(tx, _cashHere(stake));
     var changed = false;
     if (away) {
-      _stepAway(tx, _cashHere(stake), checkIns, p.uid);
+      _stepAway(tx, _cashHere(stake), checkIns, p.uid, device: device);
     } else if (here) {
-      _checkIn(tx, _cashHere(stake), checkIns, p.uid);
+      _checkIn(tx, _cashHere(stake), checkIns, p.uid, device: device);
       if (me.away) {
         me
           ..away = false
@@ -175,7 +188,7 @@ extension CashTables on Referee {
     if (await _cashStep(tx, stake, doc, t, here: checkIns, deal: deal)) changed = true;
     if (!changed) return doc;
     _bump(doc);
-    _putCash(tx, stake, doc);
+    await _putCash(tx, stake, doc);
     return doc;
   });
 
@@ -267,7 +280,7 @@ extension CashTables on Referee {
       if (t.people.isEmpty) _cashRest(doc, t);
     }
     _bump(doc);
-    _putCash(tx, stake, doc);
+    await _putCash(tx, stake, doc);
     return doc;
   });
 
@@ -294,7 +307,7 @@ extension CashTables on Referee {
     // Back at a table that had stopped dealing: deal.
     if (!out && !_handLive(doc)) await _cashStep(tx, stake, doc, t);
     _bump(doc);
-    _putCash(tx, stake, doc);
+    await _putCash(tx, stake, doc);
     return doc;
   });
 
@@ -315,7 +328,7 @@ extension CashTables on Referee {
       return doc;
     }
     doc['said'] = {'seat': seat, 'line': line, 'at': _now, 'n': ((said?['n'] as int?) ?? 0) + 1};
-    _putCash(tx, stake, doc);
+    await _putCash(tx, stake, doc);
     return doc;
   });
 
@@ -343,7 +356,7 @@ extension CashTables on Referee {
     }
     doc.addAll(t.toJson());
     _bump(doc);
-    _putCash(tx, stake, doc);
+    await _putCash(tx, stake, doc);
     return doc;
   });
 
@@ -358,7 +371,24 @@ extension CashTables on Referee {
     return {...CashTableState.fresh(stake, _rng, _now).toJson(), 'version': 0};
   }
 
-  void _putCash(Tx tx, CashStake stake, Doc doc) => tx.set('cash/${stake.name}', doc);
+  /// Saves the table; anyone who sat down or got up there is noted on
+  /// their `players/{uid}` (`at`: [Presence]'s `_noteSeats`).
+  Future<void> _putCash(Tx tx, CashStake stake, Doc doc) async {
+    final key = _cashHere(stake);
+    final before = await _seatsBefore(tx, key, () async => _cashSeated(await tx.get('cash/${stake.name}')));
+    tx.set('cash/${stake.name}', doc);
+    final name = stake.label.startsWith('The ') ? stake.label : 'the ${stake.label}';
+    await _noteSeats(tx, key, 'cash', stake.name, name, before, _cashSeated(doc));
+  }
+
+  /// The people sitting at a cash table (not those cashing out after the
+  /// hand: they've left as far as their devices go).
+  static Set<String> _cashSeated(Doc? doc) => doc == null
+      ? const {}
+      : {
+          for (final s in CashTableState.fromJson(doc).people)
+            if (!s.leaving) s.id,
+        };
 
   void _bump(Doc doc) => doc['version'] = (doc['version'] as int? ?? 0) + 1;
 

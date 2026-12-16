@@ -69,12 +69,13 @@ class FakeServer {
       }
       if (cut.contains(w.uid) || stalled.contains(w.uid)) continue;
       final doc = await store.get(w.path);
-      // Rules: parties to members, games to players, hands, wallets and
-      // profiles and inboxes to their owner.
+      // Rules: parties to members, games to players, hands, wallets,
+      // profiles, players and inboxes to their owner.
       final bool visible;
       if (w.path.contains('/hands/') ||
           w.path.startsWith('wallets/') ||
           w.path.startsWith('profiles/') ||
+          w.path.startsWith('players/') ||
           w.path.startsWith('inbox/')) {
         visible = doc != null && w.path.endsWith('/${w.uid}');
       } else if (w.path.startsWith('cash/') || w.path.startsWith('bj/') || w.path == 'config/notice') {

@@ -24,12 +24,12 @@ import 'store.dart';
 /// - POST /v1/matches/<id>/forfeit                           -> match
 /// - POST /v1/matches/<id>/rematch                           -> match
 /// - POST /v1/matches/<id>/get                               -> {match, mine}
-/// - POST /v1/matches/<id>/away      {idle}                  -> match (a bot keeps your seat)
+/// - POST /v1/matches/<id>/away      {idle, device}          -> match (a bot keeps your seat)
 /// - POST /v1/wallet                 {carry, id, delta}      -> wallet
 /// - POST /v1/cash                                           -> {tables, mine}
 /// - POST /v1/cash/<stake>/sit       {buyIn, seat, name, avatar} -> table
 /// - POST /v1/cash/<stake>/move      {version, move}         -> table
-/// - POST /v1/cash/<stake>/tick      {here, deal, away}      -> table
+/// - POST /v1/cash/<stake>/tick      {here, deal, away, device} -> table
 /// - POST /v1/cash/<stake>/leave                             -> table
 /// - POST /v1/cash/<stake>/topup     {pips}                  -> table
 /// - POST /v1/cash/<stake>/sitout    {out}                   -> table
@@ -41,7 +41,7 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/bet         {amount}                -> table
 /// - POST /v1/bj/<table>/insure      {yes}                   -> table
 /// - POST /v1/bj/<table>/move        {version, move}         -> table
-/// - POST /v1/bj/<table>/tick        {here, away}            -> table
+/// - POST /v1/bj/<table>/tick        {here, away, device}    -> table
 /// - POST /v1/bj/<table>/leave                               -> table
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
 /// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
@@ -152,7 +152,15 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     ..post('/v1/matches/<id>/get', (Request q, String id) => call(q, (p, _) => referee.getMatch(p, id)))
     ..post(
       '/v1/matches/<id>/away',
-      (Request q, String id) => call(q, (p, b) => referee.standAside(p, id, idle: b['idle'] == true)),
+      (Request q, String id) => call(
+        q,
+        (p, b) => referee.standAside(
+          p,
+          id,
+          idle: b['idle'] == true,
+          device: b['device'] is String ? b['device']! as String : null,
+        ),
+      ),
     )
     ..post('/v1/cash', (Request q) => call(q, (p, _) => referee.cashLobby(p)))
     ..post(
@@ -187,6 +195,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
           here: b['here'] == true,
           deal: b['deal'] != false,
           away: b['away'] == true,
+          device: b['device'] is String ? b['device']! as String : null,
         ),
       ),
     )
@@ -243,8 +252,16 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     )
     ..post(
       '/v1/bj/<table>/tick',
-      (Request q, String table) =>
-          call(q, (p, b) => referee.bjTick(p, table, here: b['here'] == true, away: b['away'] == true)),
+      (Request q, String table) => call(
+        q,
+        (p, b) => referee.bjTick(
+          p,
+          table,
+          here: b['here'] == true,
+          away: b['away'] == true,
+          device: b['device'] is String ? b['device']! as String : null,
+        ),
+      ),
     )
     ..post('/v1/bj/<table>/leave', (Request q, String table) => call(q, (p, _) => referee.bjLeave(p, table)))
     ..post(

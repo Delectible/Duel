@@ -7,22 +7,21 @@ import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
 import '../../core/app_info.dart';
 import '../../core/avatars/faces.dart';
-import '../../core/online/bj_service.dart';
-import '../../core/online/cash_service.dart';
 import '../../core/online/party.dart';
+import '../../core/online/social.dart';
 import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
-import '../../games/blackjack/ui/bj_screen.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
-import '../../games/poker/ui/cash_screen.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
 import '../friends/link_device.dart';
+import '../friends/other_devices.dart';
 import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
 import '../moderator/notice_banner.dart';
+import '../party/lobby.dart';
 import '../party/party_call.dart';
 import '../party/party_screen.dart';
 import '../party/version_notice.dart';
@@ -32,6 +31,7 @@ import '../settings/settings_screen.dart';
 import '../store/store_screen.dart';
 import 'connection_bar.dart';
 import 'daily_streak.dart';
+import 'device_follow.dart';
 import 'get_the_app.dart';
 import '../../core/web/desktop.dart';
 
@@ -54,6 +54,8 @@ class HomeScreen extends StatelessWidget {
       const GetTheApp(),
       const SizedBox(height: 12),
       const NoticeBanner(),
+      // Your other devices in the app (a phone, a browser): what each is up to.
+      const OtherDevicesBanner(),
       const ConnectionBar(),
       const SizedBox(height: 18),
       Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
@@ -91,46 +93,51 @@ class HomeScreen extends StatelessWidget {
       ),
     );
     return _MatchWatcher(
-      child: DailyStreak(
-        on: dailyStreak,
-        child: Scaffold(
-          body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                // On its side: you and the connection bar on the left, the
-                // games on the right.
-                if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
-                  final side = (box.maxWidth * 0.42).clamp(340.0, 400.0);
-                  return Row(
-                    children: [
-                      SizedBox(
-                        width: side,
-                        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 8, 16), children: header),
-                      ),
-                      Expanded(
-                        child: CustomScrollView(
-                          slivers: [
-                            grid(
-                              box.maxWidth - side,
-                              padding: const EdgeInsets.fromLTRB(8, 14, 16, 24),
-                              wide: true,
-                            ),
-                          ],
+      child: DeviceFollower(
+        child: DailyStreak(
+          on: dailyStreak,
+          child: Scaffold(
+            body: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // On its side: you and the connection bar on the left, the
+                  // games on the right.
+                  if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
+                    final side = (box.maxWidth * 0.42).clamp(340.0, 400.0);
+                    return Row(
+                      children: [
+                        SizedBox(
+                          width: side,
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                            children: header,
+                          ),
                         ),
+                        Expanded(
+                          child: CustomScrollView(
+                            slivers: [
+                              grid(
+                                box.maxWidth - side,
+                                padding: const EdgeInsets.fromLTRB(8, 14, 16, 24),
+                                wide: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        sliver: SliverList.list(children: header),
                       ),
+                      grid(box.maxWidth),
                     ],
                   );
-                }
-                return CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      sliver: SliverList.list(children: header),
-                    ),
-                    grid(box.maxWidth),
-                  ],
-                );
-              },
+                },
+              ),
             ),
           ),
         ),
@@ -484,6 +491,9 @@ class _MatchWatcherState extends State<_MatchWatcher> {
   /// You said Not now to this match: it isn't opened by itself.
   String? _declined;
 
+  /// The game you left on another device (closed here once).
+  String? _leftThere;
+
   @override
   void initState() {
     super.initState();
@@ -525,6 +535,26 @@ class _MatchWatcherState extends State<_MatchWatcher> {
       });
     }
     _backToParty(party);
+    // You left this game on another of your devices: back home here too
+    // (alone, the game's own card offers Rejoin).
+    final mine = Social.of(party)?.mine;
+    if (party != null && party.onScreen && party.leftElsewhere && (mine?.othersHere ?? false)) {
+      final id = party.match?['id'] as String?;
+      if (_leftThere != id) {
+        _leftThere = id;
+        final game = gameName(party.match?['game'] as String?);
+        final by = mine!.others.first.name;
+        debugPrint('devices: left $game on the $by: back home here');
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          ScaffoldMessenger.maybeOf(context)
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text('You left $game on your $by.')));
+        });
+      }
+      return _hangUp();
+    }
     // Open the game for everyone playing it (not for someone who left it:
     // they come back through Game In Progress).
     if (party == null || !party.inGame) return _hangUp();
@@ -544,12 +574,21 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     _hangUp();
     party.screenGame = null;
     party.onScreen = true;
+    // Another of your devices is playing it already (this one just came
+    // on): say so as it opens.
+    final by = mine?.atWith('match', id);
+    if (by != null) debugPrint('devices: joining ${game!.id} with the ${by.name}');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       PlaySetupScope.read(context)?.mode = PlayMode.friends;
       final nav = Navigator.of(context);
       if (stale) nav.popUntil((r) => r.isFirst);
       nav.push(MaterialPageRoute<void>(builder: (_) => open(party)));
+      if (by != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(showDeviceNote(context, deviceNote(by, 'match')));
+        });
+      }
     });
   }
 
@@ -634,38 +673,14 @@ class _MatchWatcherState extends State<_MatchWatcher> {
 
   /// Reopening the app: back to the cash or Blackjack table you were
   /// seated at, if the referee still has you there (a party game comes
-  /// first: [_check] opens it).
+  /// first: [_check] opens it). Your other devices' seat opens here too
+  /// ([DeviceFollower]); whichever comes first opens it, once.
   Future<void> _backToTable(PartyService party) async {
-    final account = AccountScope.read(context);
-    final at = account.seatedAt;
+    final at = AccountScope.read(context).seatedAt;
     if (at == null) return;
-    try {
-      if (at.startsWith('cash:')) {
-        final service = CashService(party);
-        final r = await service.lobby(limit: const Duration(seconds: 25));
-        if (r.mine == null) return account.seatedAt = null;
-        final doc = r.tables.where((t) => t['stake'] == r.mine).firstOrNull;
-        if (!mounted || doc == null || party.onScreen || party.inGame) return;
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => CashScreen.online(service: service, doc: doc),
-          ),
-        );
-      } else if (at.startsWith('bj:')) {
-        final service = BjService(party);
-        final r = await service.lobby(limit: const Duration(seconds: 25));
-        if (r.mine == null) return account.seatedAt = null;
-        final doc = r.tables.where((t) => t['table'] == r.mine).firstOrNull;
-        if (!mounted || doc == null || party.onScreen || party.inGame) return;
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => BjScreen.online(service: service, doc: doc),
-          ),
-        );
-      }
-    } on Object {
-      // Offline: the table stands you up before long; nothing to reopen.
-    }
+    final i = at.indexOf(':');
+    if (i < 0) return;
+    await openSharedTable(context, party, at.substring(0, i), at.substring(i + 1));
   }
 
   @override

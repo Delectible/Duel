@@ -104,6 +104,7 @@ class Phone {
     Duration settle = Duration.zero,
     Duration profileSettle = Duration.zero,
     String label = 'Android phone',
+    String? platform,
   }) : auth = FakeAuth(srv, currentUid: uid),
        ids = ids ?? MemoryIdentityStore(),
        account = account ?? Account(),
@@ -115,6 +116,7 @@ class Phone {
       identity: identity,
       push: this.push,
       label: label,
+      platform: platform,
       settle: settle,
       profileSettle: profileSettle,
     );

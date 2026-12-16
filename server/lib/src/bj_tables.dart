@@ -49,11 +49,11 @@ extension BjTables on Referee {
           (await _bjClearStale(tx, table, doc, secret) ||
               await _bjCatchUp(tx, table, doc, secret, grace: const Duration(seconds: 60)))) {
         _bump(doc);
-        _bjPut(tx, table, doc, secret);
+        await _bjPut(tx, table, doc, secret);
       }
       if (_bjPeople(doc).isEmpty && _bjShuffleBots(table, doc)) {
         _bump(doc);
-        _bjPut(tx, table, doc, secret);
+        await _bjPut(tx, table, doc, secret);
       }
       if (_bjPeople(doc).any((s) => s['id'] == p.uid)) mine = table.id;
       tables.add(doc);
@@ -115,7 +115,7 @@ extension BjTables on Referee {
     ];
     if (doc['phase'] == 'idle' || doc['phase'] == null) _bjOpenBetting(table, doc);
     _bump(doc);
-    _bjPut(tx, table, doc, secret);
+    await _bjPut(tx, table, doc, secret);
     return doc;
   });
 
@@ -143,7 +143,7 @@ extension BjTables on Referee {
     doc['wants'] = wants;
     if (_bjAllBet(doc)) await _bjDeal(tx, table, doc, secret);
     _bump(doc);
-    _bjPut(tx, table, doc, secret);
+    await _bjPut(tx, table, doc, secret);
     return doc;
   });
 
@@ -161,7 +161,7 @@ extension BjTables on Referee {
     doc['answers'] = answers;
     if (_bjAllInsured(doc)) await _bjResolveInsurance(tx, table, doc, secret);
     _bump(doc);
-    _bjPut(tx, table, doc, secret);
+    await _bjPut(tx, table, doc, secret);
     return doc;
   });
 
@@ -187,7 +187,7 @@ extension BjTables on Referee {
     (_bjSeats(doc)[seat]!)['timeouts'] = 0;
     await _bjPlayOn(tx, table, doc, secret);
     _bump(doc);
-    _bjPut(tx, table, doc, secret);
+    await _bjPut(tx, table, doc, secret);
     return doc;
   });
 
@@ -197,7 +197,8 @@ extension BjTables on Referee {
   /// the phone checking in (every few seconds); people whose phones have
   /// gone quiet are stood up at once ([Presence]), so nobody waits on them.
   /// [away]: the person has stepped away ([Presence]'s `_stepAway`).
-  Future<Doc> bjTick(Player p, String tableId, {bool here = false, bool away = false}) =>
+  /// [device]: which of their devices is checking in.
+  Future<Doc> bjTick(Player p, String tableId, {bool here = false, bool away = false, String? device}) =>
       store.transaction((tx) async {
         final table = _bjTableOf(tableId);
         final doc = await _bjTable(tx, table);
@@ -206,9 +207,9 @@ extension BjTables on Referee {
         final checkIns = await _hereAt(tx, 'bj.${table.id}');
         var changed = false;
         if (away) {
-          _stepAway(tx, 'bj.${table.id}', checkIns, p.uid);
+          _stepAway(tx, 'bj.${table.id}', checkIns, p.uid, device: device);
         } else if (here) {
-          _checkIn(tx, 'bj.${table.id}', checkIns, p.uid);
+          _checkIn(tx, 'bj.${table.id}', checkIns, p.uid, device: device);
           // Back from a quiet spell: dealt in again from the next round.
           changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
         }
@@ -216,7 +217,7 @@ extension BjTables on Referee {
         if (await _bjStep(tx, table, doc, secret)) changed = true;
         if (!changed) return doc;
         _bump(doc);
-        _bjPut(tx, table, doc, secret);
+        await _bjPut(tx, table, doc, secret);
         return doc;
       });
 
@@ -296,7 +297,7 @@ extension BjTables on Referee {
     await _bjStandUp(tx, table, doc, secret, seat);
     if (_bjPeople(doc).isEmpty && doc['phase'] == 'betting') doc['phase'] = 'idle';
     _bump(doc);
-    _bjPut(tx, table, doc, secret);
+    await _bjPut(tx, table, doc, secret);
     return doc;
   });
 
@@ -696,10 +697,21 @@ extension BjTables on Referee {
   Future<Doc> _bjSecret(Tx tx, BjTable table) async =>
       await tx.get('bjSecrets/${table.id}') ?? {'seed': _rng.nextInt(1 << 31), 'pos': 0};
 
-  void _bjPut(Tx tx, BjTable table, Doc doc, Doc secret) {
+  /// Saves the table; anyone who sat down or got up there is noted on
+  /// their `players/{uid}` (`at`: [Presence]'s `_noteSeats`).
+  Future<void> _bjPut(Tx tx, BjTable table, Doc doc, Doc secret) async {
+    final key = 'bj.${table.id}';
+    final before = await _seatsBefore(tx, key, () async => _bjSeated(await tx.get('bj/${table.id}')));
     tx.set('bj/${table.id}', doc);
     tx.set('bjSecrets/${table.id}', secret);
+    final name = 'the Blackjack ${table.name.toLowerCase()}';
+    await _noteSeats(tx, key, 'bj', table.id, name, before, _bjSeated(doc));
   }
+
+  static Set<String> _bjSeated(Doc? doc) => {
+    for (final s in (doc?['seats'] as List?) ?? const [])
+      if (s is Map && s['bot'] != true && s['id'] is String && s['leaving'] != true) s['id']! as String,
+  };
 
   /// With nobody there, a fresh crowd every 20 minutes.
   bool _bjShuffleBots(BjTable table, Doc doc) {

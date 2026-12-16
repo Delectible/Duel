@@ -12,6 +12,7 @@ import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/play_setup.dart';
+import '../../../core/session/seats.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/party/party_call.dart';
@@ -159,6 +160,8 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
   }
 
   Future<void> _open(Doc doc) async {
+    // Your other device follows the referee: it isn't to open this one too.
+    Seats.opening = 'cash:${doc['stake']}';
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DoingMark(
@@ -199,10 +202,14 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     if (pips == null || !mounted) return;
     if (_online) {
       try {
+        // Set before sitting: the referee notes the seat (for your other
+        // devices) before its answer comes back here.
+        Seats.opening = 'cash:${table.stake.name}';
         final doc = await _service!.sit(table.stake, pips, seat: seat);
         if (mounted) await _open(doc);
         return;
       } on OnlineError catch (e) {
+        Seats.opening = null;
         if (mounted) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
@@ -210,6 +217,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         }
         return;
       } on Object {
+        Seats.opening = null;
         // Lost the connection just now: play here instead.
         if (!mounted) return;
         setState(() => _online = false);

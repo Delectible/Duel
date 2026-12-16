@@ -116,6 +116,11 @@ class PartyService extends ChangeNotifier {
   Doc? party;
   Doc? match;
 
+  /// This install (one player can play on several linked devices): sent
+  /// with check-ins and stepping away, so the referee never lets one device
+  /// sit you out while another is still playing. Set by [Social].
+  String? device;
+
   /// A call is on its way (buttons wait).
   bool busy = false;
 
@@ -260,6 +265,13 @@ class PartyService extends ChangeNotifier {
   /// You left the live game: you can come back ([rejoin]).
   bool get leftGame => playing && seat >= 0 && leftSeats.contains(seat);
 
+  /// You left the live game, and not on this device (on another of yours,
+  /// or your seat timed out).
+  bool get leftElsewhere => leftGame && _quitHere != match?['id'];
+
+  /// The game left on this device ([forfeit]).
+  String? _quitHere;
+
   /// The game waits while the host decides about someone who left:
   /// {seats, decider (uid), at, until (server ms)}.
   Map<Object?, Object?>? get paused => playing ? match!['paused'] as Map? : null;
@@ -290,6 +302,7 @@ class PartyService extends ChangeNotifier {
     if (_disposed) return;
     _expect();
     if (_absent.value) {
+      _asideAt = null;
       _standAsideIdle();
     } else if (inGame && _awayStandIn) {
       _backAt = _clock();
@@ -298,13 +311,14 @@ class PartyService extends ChangeNotifier {
   }
 
   /// A bot keeps your seat while you're [Absent] (asked again now and then
-  /// by the watchdog, for a new game or a lost call).
+  /// by the watchdog, for a new game or a lost call; the referee says no
+  /// while another of your devices plays it, so not often).
   void _standAsideIdle() {
     if (!inGame || _awayStandIn) return;
     final now = _clock(), last = _asideAt;
-    if (last != null && now.difference(last).inSeconds < 5) return;
+    if (last != null && now.difference(last).inSeconds < 20) return;
     _asideAt = now;
-    unawaited(_matchCall('away', body: const {'idle': true}, quiet: true));
+    unawaited(_matchCall('away', body: {'idle': true, 'device': ?device}, quiet: true));
   }
 
   DateTime? _asideAt;
@@ -655,6 +669,7 @@ class PartyService extends ChangeNotifier {
   /// Leaves the game. [stake] went with it (it counts again if you [rejoin]).
   Future<String?> forfeit({int stake = 0}) {
     final m = match;
+    _quitHere = m?['id'] as String?;
     if (m != null && stake > 0) account.leftGame(m['id']! as String, '${m['game']}', stake);
     return _matchCall('forfeit');
   }

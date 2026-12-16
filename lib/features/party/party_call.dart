@@ -48,6 +48,7 @@ Future<bool> leaveOtherTable(BuildContext context, PartyService party, Doc? at, 
     yes: 'Leave',
   );
   if (!ok) return false;
+  debugPrint('cash: leaving ${at['kind']}:${at['id']} to sit $what');
   try {
     if (cash) {
       final stake = CashStake.values.asNameMap()[at['id']];
