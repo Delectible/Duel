@@ -184,5 +184,6 @@ const onlineGames = <String, OnlineGame>{
   'liars': LiarsOnline(),
   'sunk': SunkOnline(),
   'bs': BsOnline(),
+  'farkle': FarkleOnline(),
   'blackjack': BjShowdown(),
 };

@@ -463,6 +463,7 @@ extension Players on Referee {
     'liars': "Liar's Dice",
     'sunk': 'Sunk',
     'bs': 'BS',
+    'farkle': 'Farkle',
     'blackjack': 'Blackjack Showdown',
   };
 

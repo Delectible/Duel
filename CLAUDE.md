@@ -256,6 +256,13 @@ weights cut from the variable font.
 - Online BS (`BsOnline`): hands stay secret (each phone rebuilds its view
   with `BsPhone` from the public log and its own `hands/{uid}` doc);
   `OnlineGame.turnTime(state)` gives a game's own (shorter) clock.
+- Online Farkle (`FarkleOnline`, `party_games.dart`): the referee rolls
+  from the secret seed; log `{p, k: roll, dice}` / `keep, i, tempo` /
+  `bank` / `pass` (written right after a roll that scores nothing). A
+  phone sends `{k: roll}`, `{k: keep, i, then: roll | bank}` or `{k:
+  bank}`; timeouts keep the best and bank. `FarkleController` takes a
+  `link` (`FarkleScreen.online`) and plays the log back (bots' picks one
+  by one). `gameSince` 1.9.0.
 - Online Four in a Row: `RowScreen.online` with `OnlineRowController`
   (implements `RowTable`, like the bot's `RowController`): you're always
   red (seats remapped), your drop shows at once, turn ring counted from

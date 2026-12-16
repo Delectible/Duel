@@ -985,6 +985,13 @@ Bots first; online with a party comes later (each needs the referee).
   other phones say they're waiting for the host (and go along by
   themselves). Bots no longer put words in people's mouths. Its own How
   to play.
+- [~] **66.10 Farkle online**: Farkle plays with your party. The server
+  rolls the dice, so nobody can pick theirs; turns go in order with the
+  usual clock (run out and it keeps your best dice and banks), stand-ins
+  and leaving rules; party bots play on the server and every phone shows
+  their throws and keeps like a bot game. Stakes, recap and rematch as in
+  the other party games. Needs 1.9.0 on every phone in the party (older
+  apps are told to update).
 - [~] **66.15 Big windows: roomier margins, narrower questions**: pages
   get more margin as the window grows (none extra up to 900 wide, up to 96
   more: `roomy` in core/theme/desktop.dart, used by `gutter` and home), and
