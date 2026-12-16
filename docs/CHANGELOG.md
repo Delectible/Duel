@@ -1062,6 +1062,12 @@ Bots first; online with a party comes later (each needs the referee).
   music) has "Buy all N · price" for what you don't own yet, after a "Buy
   all …?" prompt; what you wear and the music playing stay as they are
   (`Account.buy(wear: false)`); off when you can't afford the lot.
+- [~] **66.5 Music and sound in every game**: a note button beside the ?
+  in every game's top bar (poker and cash tables too) opens a sheet with
+  Settings' controls: sound effects on / off and volume, the track and
+  the music's volume; the game carries on underneath (`SoundButton`,
+  `SoundControls`, `features/settings/sound_controls.dart`). On a small
+  phone Hold'em's hand number moves into the subtitle to make room.
 
 
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../../features/settings/sound_controls.dart';
 
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/help/game_guide.dart';
@@ -503,78 +504,78 @@ class _PokerScreenState extends State<PokerScreen> {
       child: Scaffold(
         body: Zoom.game(
           child: SafeArea(
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
-                  commentary: TableInfo(c: _c),
-                  table: TableView(c: _c),
-                  controls: ActionBar(c: _c),
-                ),
-                if (widget.party case final party?) ReconnectingBar(on: party.trouble),
-                // Your seat was left (on another of your devices, say).
-                if (_youLeft)
-                  Positioned.fill(
-                    child: LeftCard(party: widget.party!, onLeave: () => toParty(context)),
-                  )
-                // Someone left: the host decides (bot or end).
-                else if (widget.party?.paused != null && _endedEarly == null)
-                  Positioned.fill(child: PausedCard(party: widget.party!)),
-                if (_endedEarly != null && _c.phase != TablePhase.finished)
-                  Positioned.fill(child: _endedCard()),
-                if (_c.phase == TablePhase.finished)
-                  Positioned.fill(
-                    child: _GameOver(
-                      c: _c,
-                      ticket: _ticket,
-                      onAgain: widget.party == null ? _again : _rematch(),
-                      againLabel: _againLabel(),
-                      leaveLabel: widget.lounge != null
-                          ? 'Lounge'
-                          : widget.party == null
-                          ? 'Games'
-                          : 'Back to party',
-                      onLeave: widget.party == null ? () => Navigator.of(context).pop() : _leave,
-                    ),
+            child: ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => Stack(
+                children: [
+                  GameLayout(
+                    top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
+                    commentary: TableInfo(c: _c),
+                    table: TableView(c: _c),
+                    controls: ActionBar(c: _c),
                   ),
-                if (_showing case final t?)
-                  Positioned(
-                    top: 8,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Pop(
-                          key: ValueKey(t),
-                          child: Container(
-                            key: const Key('toast'),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: Toon.box(Toon.yellow, radius: 14, shadow: 3),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  t.title,
-                                  style: Toon.text(13, weight: FontWeight.w800, color: Toon.inkLight),
-                                ),
-                                Text(
-                                  t.text,
-                                  style: Toon.text(17, weight: FontWeight.w700, color: Toon.inkLight),
-                                ),
-                              ],
+                  if (widget.party case final party?) ReconnectingBar(on: party.trouble),
+                  // Your seat was left (on another of your devices, say).
+                  if (_youLeft)
+                    Positioned.fill(
+                      child: LeftCard(party: widget.party!, onLeave: () => toParty(context)),
+                    )
+                  // Someone left: the host decides (bot or end).
+                  else if (widget.party?.paused != null && _endedEarly == null)
+                    Positioned.fill(child: PausedCard(party: widget.party!)),
+                  if (_endedEarly != null && _c.phase != TablePhase.finished)
+                    Positioned.fill(child: _endedCard()),
+                  if (_c.phase == TablePhase.finished)
+                    Positioned.fill(
+                      child: _GameOver(
+                        c: _c,
+                        ticket: _ticket,
+                        onAgain: widget.party == null ? _again : _rematch(),
+                        againLabel: _againLabel(),
+                        leaveLabel: widget.lounge != null
+                            ? 'Lounge'
+                            : widget.party == null
+                            ? 'Games'
+                            : 'Back to party',
+                        onLeave: widget.party == null ? () => Navigator.of(context).pop() : _leave,
+                      ),
+                    ),
+                  if (_showing case final t?)
+                    Positioned(
+                      top: 8,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Pop(
+                            key: ValueKey(t),
+                            child: Container(
+                              key: const Key('toast'),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: Toon.box(Toon.yellow, radius: 14, shadow: 3),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    t.title,
+                                    style: Toon.text(13, weight: FontWeight.w800, color: Toon.inkLight),
+                                  ),
+                                  Text(
+                                    t.text,
+                                    style: Toon.text(17, weight: FontWeight.w700, color: Toon.inkLight),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -648,8 +649,9 @@ class _Hud extends StatelessWidget {
   Widget build(BuildContext context) {
     final (sb, bb) = c.game.blinds;
     final left = c.game.handsToNextLevel;
-    // In the landscape side panel the hand number joins the subtitle.
-    final narrow = SidePanel.of(context);
+    // In the landscape side panel, or on a small phone, the hand number
+    // joins the subtitle.
+    final narrow = SidePanel.of(context) || MediaQuery.sizeOf(context).width < 400;
     final hand = c.handNumber + (c.phase == TablePhase.shuffle ? 1 : 0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -699,6 +701,8 @@ class _Hud extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 8),
+          const SoundButton(),
+          const SizedBox(width: 6),
           GuideButton(title: "Texas Hold'em", stages: pokerGuide, current: () => pokerStage(c)),
         ],
       ),

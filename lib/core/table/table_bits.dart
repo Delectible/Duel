@@ -10,6 +10,7 @@ import '../recap/recap.dart';
 import '../recap/recap_view.dart';
 import 'package:duel_engine/cards.dart';
 import '../help/game_guide.dart';
+import '../../features/settings/sound_controls.dart';
 import '../theme/toon.dart';
 
 /// Pieces every game table uses: the top bar, the commentary strip, the
@@ -291,6 +292,8 @@ class GameTopBar extends StatelessWidget {
         ),
         if (badge != null) badge! else if (ticket != null) StakeBadge(ticket!),
         const SizedBox(width: 8),
+        const SoundButton(),
+        const SizedBox(width: 6),
         GuideButton(title: title, stages: guide, current: stage),
       ],
     ),
