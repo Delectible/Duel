@@ -162,9 +162,14 @@ class _PausedCardState extends State<PausedCard> {
     return total - DateTime.now().difference(_heard).inMilliseconds;
   }
 
+  /// Whether the last build showed the card.
+  var _shown = false;
+
   void _second() {
     if (!mounted) return;
-    setState(() {});
+    // Only while paused: a redraw every second of every online game cost a
+    // whole frame (the browser redraws the full screen) for nothing.
+    if (_shown || party.paused != null) setState(() {});
     // Time's up: ask for the bot (again every few seconds until the pause
     // lifts: a lost call mustn't leave the game waiting).
     final now = DateTime.now();
@@ -184,6 +189,7 @@ class _PausedCardState extends State<PausedCard> {
   @override
   Widget build(BuildContext context) {
     final p = party.paused;
+    _shown = p != null;
     if (p == null) return const SizedBox.shrink();
     final who = [for (final s in (p['seats']! as List).cast<int>()) party.nameAt(s)];
     final names = who.length == 1

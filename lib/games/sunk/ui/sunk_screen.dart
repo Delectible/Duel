@@ -15,6 +15,7 @@ import '../../../core/theme/toon.dart';
 import 'sunk_art.dart';
 import 'sunk_controller.dart';
 import '../../../core/web/desktop.dart';
+import '../../../core/theme/slow_ticker.dart';
 
 const sunkGuide = [
   GuideStage(
@@ -86,7 +87,7 @@ class SunkScreen extends StatefulWidget {
   State<SunkScreen> createState() => _SunkScreenState();
 }
 
-class _SunkScreenState extends State<SunkScreen> with SingleTickerProviderStateMixin {
+class _SunkScreenState extends State<SunkScreen> with SlowTickerProviderStateMixin {
   late final Account _account = AccountScope.maybeRead(context) ?? Account();
   late StakeTicket _ticket =
       widget.stake ??

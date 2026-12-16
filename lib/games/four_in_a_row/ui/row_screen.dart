@@ -21,6 +21,7 @@ import 'online_row.dart';
 import 'row_controller.dart';
 import '../../../core/session/screen_awake.dart';
 import '../../../core/web/desktop.dart';
+import '../../../core/theme/slow_ticker.dart';
 
 const rowGuide = [
   GuideStage(
@@ -668,7 +669,7 @@ class _Glow extends StatefulWidget {
   State<_Glow> createState() => _GlowState();
 }
 
-class _GlowState extends State<_Glow> with SingleTickerProviderStateMixin {
+class _GlowState extends State<_Glow> with SlowTickerProviderStateMixin {
   late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 500))
     ..repeat(reverse: true);
 

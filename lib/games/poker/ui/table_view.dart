@@ -16,6 +16,7 @@ import 'chips.dart';
 import 'poker_controller.dart';
 import 'table_stats.dart';
 import '../../../core/web/desktop.dart';
+import '../../../core/theme/slow_ticker.dart';
 
 /// Where each seat sits, as fractions of the table area, clockwise from you
 /// at the bottom (action passes to your left, up the left side).
@@ -687,7 +688,7 @@ class _Pulse extends StatefulWidget {
   State<_Pulse> createState() => _PulseState();
 }
 
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+class _PulseState extends State<_Pulse> with SlowTickerProviderStateMixin {
   late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))
     ..repeat(reverse: true);
 
@@ -1161,7 +1162,7 @@ class _ThinkingDots extends StatefulWidget {
   State<_ThinkingDots> createState() => _ThinkingDotsState();
 }
 
-class _ThinkingDotsState extends State<_ThinkingDots> with SingleTickerProviderStateMixin {
+class _ThinkingDotsState extends State<_ThinkingDots> with SlowTickerProviderStateMixin {
   late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
 
   @override

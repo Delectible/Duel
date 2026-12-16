@@ -23,6 +23,7 @@ import '../../core/table/table_bits.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../core/theme/context_menu.dart';
+import '../../core/theme/slow_ticker.dart';
 
 /// Your party: start one (and send the code), or join a friend's with
 /// theirs. Once you're together, the host picks games from home and both
@@ -647,7 +648,7 @@ class _Waiting extends StatefulWidget {
   State<_Waiting> createState() => _WaitingState();
 }
 
-class _WaitingState extends State<_Waiting> with SingleTickerProviderStateMixin {
+class _WaitingState extends State<_Waiting> with SlowTickerProviderStateMixin {
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
     ..repeat(reverse: true);
 

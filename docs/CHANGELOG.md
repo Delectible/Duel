@@ -923,6 +923,21 @@ Bots first; online with a party comes later (each needs the referee).
   your last tap or key, never while waiting on others) asks "Are you
   still here?" and a bot takes over at once until "I'm here"
   (`IdleWatch`, `StillHere`).
+- [~] **66.4 Smoother in the browser (and phones)**: dropped frames on
+  a laptop in Chrome. Measured the browser build (skwasm, 1440 x 900):
+  - Hovering a tile or card rebuilt the whole thing on the way in and
+    out (`HoverLift` swapped between the bare child and a transformed
+    one): now always the same transforms; hover frames went from ~9 to
+    ~5 ms of Dart each on home, the Store ~34 to ~11.
+  - Slow loops that run for minutes (Sunk's sea, poker's your-turn pulse
+    and thinking dots, Four in a Row's glow, Liar's Dice / BS thinking,
+    the party's waiting dots) tick at 30 a second
+    (`SlowTickerProviderStateMixin`, `core/theme/slow_ticker.dart`): half
+    the redraws, same look.
+  - Online games redrew the pause card every second while nobody had
+    left (`PausedCard`): now only while it shows.
+  - `?perf` on the browser's address logs every frame's build / raster
+    time to the console.
 - [~] **66.5 Music and sound in every game**: a note button beside the ?
   in every game's top bar (poker and cash tables too) opens a sheet with
   Settings' controls: sound effects on / off and volume, the track and

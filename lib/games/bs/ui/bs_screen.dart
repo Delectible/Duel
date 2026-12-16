@@ -18,6 +18,7 @@ import '../../../core/theme/ghost_mark.dart';
 import '../../../core/theme/toon.dart';
 import 'bs_controller.dart';
 import '../../../core/web/desktop.dart';
+import '../../../core/theme/slow_ticker.dart';
 
 const bsGuide = [
   GuideStage(
@@ -977,7 +978,7 @@ class _Ghost extends StatefulWidget {
   State<_Ghost> createState() => _GhostState();
 }
 
-class _GhostState extends State<_Ghost> with SingleTickerProviderStateMixin {
+class _GhostState extends State<_Ghost> with SlowTickerProviderStateMixin {
   late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(seconds: 3))
     ..repeat();
 
