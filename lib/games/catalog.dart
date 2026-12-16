@@ -300,8 +300,9 @@ final games = <GameInfo>[
       'Hit for another card or stand. Double: twice the bet, one more card. Split two of a kind into two hands.',
       'The dealer draws to 17, then stops. Beat them to double your bet; an Ace and a 10 first up is Blackjack, '
           'paying 3 to 2. Set the house rules (soft 17, payout, decks, insurance, surrender) in the lobby.',
-      'With your party it\'s a Showdown: everyone stakes in and starts with 1,000 chips at one table. Play the '
-          'rounds against the dealer (no insurance); most chips at the end takes the pot.',
+      'With your party it\'s a Showdown: everyone stakes in and starts with 1,000 chips at one table, each '
+          'playing their own hands against the dealer side by side (no insurance). After the rounds, the most '
+          'chips takes the pot.',
     ],
     minutes: (players) => 8 + players,
     atHome: blackjackAtHome,

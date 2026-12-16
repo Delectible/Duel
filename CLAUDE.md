@@ -801,7 +801,13 @@ weights cut from the variable font.
   `server/lib/src/bj_showdown.dart` (`BjShowdown`: `log` of rounds
   {bets, moves}, `wants` hidden until all bet; bets `unversioned` /
   `aside`), app `ShowdownController` (part `ui/bj_showdown.dart`: plays
-  each round back from its public cards, `BjScreen.party`); in Friend
+  each round back from its public cards, `BjScreen.party`; side by side
+  against the dealer, so no player-vs-player wording; `stillToBet` /
+  `waitLine` say who's being waited on, seats show "Betting…"; the end is
+  a recap by chips with `ShowdownNotes` style lines (bet traits via
+  `BjSession.betMade`); only the host has Rematch (`startsRematch`), guests'
+  phones vote by themselves (`_goAlong`) and `GameOverCard(showAgain:
+  false)`; `showdownGuide`); in Friend
   mode the tile opens the preview (stake, Rounds choice). New games for
   old apps: `PartyPresence.gameSince` (x.y.z) refuses with "update".
   The floor and Cash Games have an Online / Local

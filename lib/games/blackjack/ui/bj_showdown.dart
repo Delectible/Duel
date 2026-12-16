@@ -1,8 +1,10 @@
 part of 'bj_controller.dart';
 
 /// Blackjack Showdown with the party, played through the referee: the
-/// same table, but everyone starts with the same chips and plays a set
-/// number of rounds; most chips at the end takes the pot. The match has
+/// same table, everyone on the same chips for a set number of rounds,
+/// each playing their own hands against the dealer side by side (nobody
+/// plays against anybody else); the most chips at the end takes the pot.
+/// The match has
 /// every round played (cards, bets, moves; the dealer's hole card hidden
 /// until it turns); each round is rebuilt through the same engine and
 /// played back event by event, one after another. Your bets and moves go
@@ -198,6 +200,7 @@ class ShowdownController extends BjController {
         _yourStack = _chips[youSeat];
         _seatUp(_chips);
       }
+      _goAlong();
       _notify();
       return;
     }
@@ -274,6 +277,12 @@ class ShowdownController extends BjController {
 
   @override
   void _afterRound() {
+    // How everyone bet this round (for the end's notes on their play).
+    for (final (i, s) in seats.indexed) {
+      final b = s.bet;
+      if (b == null || s.open) continue;
+      session.betMade(i == youSeat ? null : s.persona, b, table.max);
+    }
     _idle = true;
     _resting = true;
     _after(2600, () {
@@ -315,16 +324,57 @@ class ShowdownController extends BjController {
 
   @override
   String commentary() {
-    if (over) return 'Game over.';
+    if (over) return 'Game over: everyone\'s final chips are in.';
     final secs = secondsLeft;
     final clock = secs != null && secs <= 10 ? ' ($secs s)' : '';
     if (phase == BjPhase.betting) {
-      if (_yourStack <= 0) return "You're out of chips: watching the others.";
-      if (betIn || _sending) return 'Bet in. Waiting for the others…';
-      return 'Round $roundNo of $roundCount. Bet ${money(_minBet)} to ${money(maxBet)}, then Deal.$clock';
+      final left = stillToBet;
+      final who = namesOf([for (final s in left) nameOf(s)]);
+      if (_yourStack <= 0) {
+        return left.isEmpty
+            ? "You're out of chips: watching the others."
+            : "You're out of chips. Waiting for $who to bet…";
+      }
+      if (betIn || _sending) {
+        return left.isEmpty ? 'Bets are in: dealing…' : 'Your bet\'s in. Waiting for $who to bet…';
+      }
+      final waiting = _waitingForYou;
+      final ask =
+          'Round $roundNo of $roundCount: bet ${money(_minBet)} to ${money(maxBet)}, then Deal.$clock';
+      if (waiting.isEmpty) return ask;
+      final them = namesOf([for (final s in waiting) nameOf(s)]);
+      return '$them ${waiting.length == 1 ? 'is' : 'are'} waiting for your bet. $ask';
     }
-    if (yourTurn) return '${super.commentary()}$clock';
+    if (yourTurn) {
+      final r = round!, t = r.turn!;
+      final h = r.current;
+      final split = r.hands[youSeat].length > 1 ? ' (hand ${t.$2 + 1} of ${r.hands[youSeat].length})' : '';
+      return 'Your turn$split, the table\'s waiting: ${totalLabel(h.cards, fromSplit: h.fromSplit)} against the '
+          'dealer\'s ${bjValue(r.upCard) == 11 ? 'Ace' : bjValue(r.upCard)}. Hit or stand?$clock';
+    }
+    if (phase == BjPhase.playing) {
+      final t = round?.turn;
+      if (t != null && t.$1 != youSeat) {
+        final who = seats[t.$1].persona.name;
+        if (_yoursToCome) return '$who is playing against the dealer. You\'re after.';
+        final done = round!.hands[youSeat].isEmpty ? '' : 'Your hands are done. ';
+        return '${done}Waiting for $who to play…';
+      }
+    }
+    if (phase == BjPhase.paid && resultsUp) return _roundResults();
     return super.commentary();
+  }
+
+  /// The round against the dealer, seat by seat: yours, then the others'.
+  String _roundResults() {
+    final r = round!;
+    String change(int n) => n > 0 ? '+${chips(n)}' : (n < 0 ? '−${chips(-n)}' : 'even');
+    final others = [
+      for (var s = 0; s < players; s++)
+        if (s != youSeat && r.hands[s].isNotEmpty) '${seats[s].persona.name} ${change(r.net(s))}',
+    ];
+    final mine = r.hands[youSeat].isEmpty ? 'Round over.' : super.commentary();
+    return others.isEmpty ? mine : '$mine ${others.join(' · ')}.';
   }
 
   /// Everyone's place by chips, and how they played (once it's over).
@@ -337,7 +387,7 @@ class ShowdownController extends BjController {
       gameId: bjGameId,
       title: 'Blackjack Showdown',
       online: true,
-      notes: const BjNotes(),
+      notes: const ShowdownNotes(),
       players: [
         for (final i in order)
           RecapPlayer(
@@ -357,6 +407,106 @@ class ShowdownController extends BjController {
   }
 
   GameRecap? _recap;
+
+  // --- Rematch: the host's call ----------------------------------------------
+
+  /// The match's seats and who has left it.
+  ({List<String> seats, List<int> left})? get _people {
+    final m = party.match;
+    if (m == null) return null;
+    return (
+      seats: ((m['seats'] as List?) ?? const []).cast<String>(),
+      left: ((m['left'] as List?) ?? const []).cast<int>(),
+    );
+  }
+
+  /// The host is still in this game: only they start a rematch, and
+  /// everyone else goes along (their phones ask for it by themselves once
+  /// the end is on screen). Not so (the host left): anyone may ask.
+  bool get hostDecides {
+    final host = party.party?['host'], p = _people;
+    if (host == null || p == null) return false;
+    final i = p.seats.indexOf(host as String);
+    return i >= 0 && !p.left.contains(i);
+  }
+
+  /// You're the one who starts a rematch (or anyone may).
+  bool get startsRematch => party.isHost || !hostDecides;
+
+  /// The host's name (for "Waiting for Luca…").
+  String get hostName {
+    final host = party.party?['host'];
+    return party.members.where((m) => m.uid == host).firstOrNull?.persona.name ?? 'the host';
+  }
+
+  var _wentAlong = false;
+
+  /// A guest's phone at the end: says yes to a rematch, so the host's
+  /// Rematch starts it for everyone still here.
+  void _goAlong() {
+    if (_wentAlong || startsRematch) return;
+    final m = party.match;
+    if (m == null || m['status'] != 'over' || m['next'] != null) return;
+    _wentAlong = true;
+    if (((m['rematch'] as List?) ?? const []).contains(party.uid)) return;
+    unawaited(party.rematch());
+  }
+
+  // --- Who's waiting on whom ------------------------------------------------
+
+  /// What [seat] is called here.
+  String nameOf(int seat) => seat == youSeat ? 'you' : seats[seat].persona.name;
+
+  /// "Sam", "Sam and Alex", "Sam, Alex and Kai".
+  static String namesOf(List<String> names) =>
+      names.length <= 1 ? names.join() : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+
+  /// Betting: the seats (not you) whose bets aren't in yet.
+  List<int> get stillToBet {
+    if (over || _playing || _s['phase'] != 'betting' || _shown < _log.length) return const [];
+    final ready = ((_s['ready'] as List?) ?? const []).cast<int>();
+    final chips = _chips;
+    return [
+      for (var s = 0; s < players; s++)
+        if (s != youSeat && s < chips.length && chips[s] > 0 && !ready.contains(s)) s,
+    ];
+  }
+
+  /// Whether [seat] is still to bet (its seat shows it).
+  bool betting(int seat) => phase == BjPhase.betting && stillToBet.contains(seat);
+
+  /// Others whose bets are in and who are waiting on yours.
+  List<int> get _waitingForYou {
+    final ready = ((_s['ready'] as List?) ?? const []).cast<int>();
+    return [
+      for (final s in ready)
+        if (s != youSeat && s < seats.length && seats[s].person) s,
+    ];
+  }
+
+  /// Whether you still have hands to play this round (after whoever's on).
+  bool get _yoursToCome {
+    final r = round, t = r?.turn;
+    if (r == null || t == null || r.hands[youSeat].isEmpty) return false;
+    return t.$1 < youSeat;
+  }
+
+  @override
+  String? get waitLine {
+    if (over) return 'Game over';
+    if (phase == BjPhase.betting) {
+      final left = stillToBet;
+      if (left.isEmpty) return 'Dealing…';
+      return 'Waiting for ${namesOf([for (final s in left) nameOf(s)])} to bet…';
+    }
+    if (phase == BjPhase.playing) {
+      final t = round?.turn;
+      if (t == null || t.$1 == youSeat) return null;
+      return _yoursToCome ? '${nameOf(t.$1)} is playing. You\'re after.' : 'Waiting for ${nameOf(t.$1)}…';
+    }
+    if (phase == BjPhase.paid) return 'Next round coming up…';
+    return null;
+  }
 
   @override
   void dispose() {

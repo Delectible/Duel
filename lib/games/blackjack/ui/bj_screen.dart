@@ -15,6 +15,7 @@ import '../../../core/online/bj_service.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/reconnecting.dart';
+import '../../../core/recap/recap.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/table/table_bits.dart';
@@ -60,8 +61,7 @@ const blackjackGuide = [
     'Getting paid',
     'Beat the dealer: win your bet. Same total: push, bet back. Blackjack (an Ace and a 10 first up) pays 3 to 2 '
         '(6 to 5 if the house rules say so). '
-        'Bust and you lose straight away, even if the dealer busts later. In a party Showdown everyone plays the same '
-        'chips for a set number of rounds: most chips at the end takes the pot.',
+        'Bust and you lose straight away, even if the dealer busts later.',
     icon: Icons.payments_rounded,
   ),
   GuideStage(
@@ -69,8 +69,38 @@ const blackjackGuide = [
     'Insurance and giving up',
     'When the dealer shows an Ace you can buy insurance: half your bet, paid 2 to 1 if the dealer has blackjack '
         '(usually a bad bet unless you count cards). With surrender on, Give up on your first two cards hands back '
-        'half your bet. Set these in House rules in the lobby. A party Showdown has no insurance or giving up.',
+        'half your bet. Set these in House rules in the lobby.',
     icon: Icons.gavel_rounded,
+  ),
+];
+
+/// Showdown with the party: the same play, but everyone on the same chips,
+/// side by side against the dealer.
+final showdownGuide = [
+  GuideStage(
+    'table',
+    'Side by side',
+    'Everyone starts with ${chips(showdownChips)} chips and plays their own hands against the dealer at the same '
+        'table. Nobody plays against anybody else: each of you just tries to beat the dealer. After the last '
+        'round, the most chips takes the pot.',
+    icon: Icons.groups_rounded,
+  ),
+  const GuideStage(
+    'bet',
+    'Bet',
+    'Tap the chips to build your bet, then Deal. The cards go out once everyone\'s bet is in: the seats still '
+        'betting say so, and the clock bets the least for anyone who runs out of time.',
+    icon: Icons.toll_rounded,
+  ),
+  for (final s in blackjackGuide)
+    if (s.id == 'play' || s.id == 'double' || s.id == 'dealer') s,
+  const GuideStage(
+    'paid',
+    'Getting paid',
+    'Beat the dealer: win your bet. Same total: push, bet back. Blackjack (an Ace and a 10 first up) pays 3 to 2. '
+        'Bust and you lose straight away. Each round shows how everyone did against the dealer. No insurance or '
+        'giving up here. Out of chips: you watch the rest.',
+    icon: Icons.payments_rounded,
   ),
 ];
 
@@ -299,7 +329,7 @@ class _BjScreenState extends State<BjScreen> {
                         : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
                     onLeave: _leave,
                     ticket: widget.stake,
-                    guide: blackjackGuide,
+                    guide: _showdown != null ? showdownGuide : blackjackGuide,
                     stage: _stage,
                   ),
                   commentary: CommentaryStrip(
@@ -335,35 +365,62 @@ class _BjScreenState extends State<BjScreen> {
     ),
   );
 
-  /// Showdown's end: who has the most chips takes the pot.
+  /// Showdown's end: everyone's final chips, most first (the most takes
+  /// the pot). Only the host starts a rematch; the others' phones go
+  /// along by themselves and wait for it, or head back to the party.
   Widget _over(ShowdownController c) {
     final link = widget.link!;
     final stacks = [for (var i = 0; i < c.players; i++) c.seats[i].chips];
     final top = stacks.reduce(max);
-    final winners = [
+    final most = [
       for (var i = 0; i < c.players; i++)
         if (stacks[i] == top) i,
     ];
-    final mine = c.seats[c.youSeat].chips;
-    final tie = winners.length > 1, won = winners.contains(c.youSeat);
-    final first = c.seats[won ? c.youSeat : winners.first].persona;
+    final mine = stacks[c.youSeat];
+    final places = placesFrom(stacks);
+    final first = c.seats[most.contains(c.youSeat) ? c.youSeat : most.first].persona;
+    final names = ShowdownController.namesOf([
+      if (most.contains(c.youSeat)) 'You',
+      for (final i in most)
+        if (i != c.youSeat) c.seats[i].persona.name,
+    ]);
+    final subtitle = most.length > 1
+        ? '$names tied for the most: ${c.money(top)} each.'
+              '${most.contains(c.youSeat) ? '' : ' You finished on ${c.money(mine)}.'}'
+        : most.first == c.youSeat
+        ? 'You finished with the most: ${c.money(mine)}.'
+        : '$names finished with the most: ${c.money(top)}. '
+              'You came ${_ordinal(places[c.youSeat])} on ${c.money(mine)}.';
+    final host = c.startsRematch;
     return GameOverCard(
       face: first,
-      title: tie ? (won ? "It's a tie!" : 'A tie') : (won ? 'You won!' : '${first.name} won'),
-      subtitle: won && !tie
-          ? 'You finished with ${c.money(mine)} after ${c.roundCount} rounds.'
-          : tie
-          ? '${c.money(top)} each${won ? ': you share the pot.' : '. You finished with ${c.money(mine)}.'}'
-          : '${c.money(top)} to your ${c.money(mine)}.',
+      title: 'After ${c.roundCount} rounds',
+      subtitle: subtitle,
       ticket: widget.stake!,
-      won: won && !tie,
+      won: most.length == 1 && most.first == c.youSeat,
       recap: c.recap,
-      onAgain: link.rematch,
+      onAgain: host ? link.rematch : null,
       againLabel: link.rematchLabel,
+      showAgain: host,
+      extra: host
+          ? null
+          : Text(
+              key: const Key('host rematch'),
+              'Waiting for ${c.hostName} to start a rematch, or head back to the party.',
+              textAlign: TextAlign.center,
+              style: Toon.text(13, color: Toon.muted),
+            ),
       leaveLabel: 'Back to party',
       onLeave: _leave,
     );
   }
+
+  static String _ordinal(int n) => switch (n) {
+    1 => '1st',
+    2 => '2nd',
+    3 => '3rd',
+    _ => '${n}th',
+  };
 }
 
 /// Your chips in Showdown (the game's own, not your pips).
@@ -1066,15 +1123,27 @@ class _BotSeat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = c.seats[seat];
+    // Showdown: still to bet (everyone waits on them).
+    final betting = c is ShowdownController && (c as ShowdownController).betting(seat);
     // Wide enough for the longest names ("Jellybean", "Lady Luck").
     return SizedBox(
       width: 128,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: _Hands(c: c, seat: seat, width: width, from: from),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _Hands(c: c, seat: seat, width: width, from: from),
+              ),
+              if (betting)
+                KeyedSubtree(
+                  key: Key('betting $seat'),
+                  child: _pill('Betting…', color: Toon.orange, size: 13),
+                ),
+            ],
           ),
           const SizedBox(height: 2),
           Row(
@@ -1083,7 +1152,9 @@ class _BotSeat extends StatelessWidget {
               FaceRing(
                 s.persona,
                 size: 24,
-                color: c.phase == BjPhase.playing && c.round?.turn?.$1 == seat ? Toon.orange : null,
+                color: betting || c.phase == BjPhase.playing && c.round?.turn?.$1 == seat
+                    ? Toon.orange
+                    : null,
               ),
               const SizedBox(width: 4),
               Flexible(child: NamePlate(s.persona.name, line: chips(s.chips), maxWidth: 100)),
@@ -1312,7 +1383,22 @@ class _Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = c.money;
     Widget body;
-    if (c.phase == BjPhase.betting) {
+    final sd = c is ShowdownController ? c as ShowdownController : null;
+    if (sd != null && c.phase == BjPhase.betting && (sd.betIn || sd.out || sd.over)) {
+      // Your bet's in (or you're out of chips): who the table waits for.
+      body = SizedBox(
+        height: 48,
+        child: Center(
+          child: Text(
+            sd.over ? 'Game over' : '${sd.betIn ? 'Bet in: ${m(c.bet)}. ' : ''}${sd.waitLine ?? 'Waiting…'}',
+            key: const Key('bet wait'),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: Toon.text(16, weight: FontWeight.w600, color: Toon.muted),
+          ),
+        ),
+      );
+    } else if (c.phase == BjPhase.betting) {
       body = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1464,15 +1550,16 @@ class _Controls extends StatelessWidget {
               child: Text(
                 c.hurrying
                     ? 'Hurrying along…'
-                    : switch (c.phase) {
-                        BjPhase.dealing => 'Dealing…',
-                        BjPhase.dealer => 'Dealer\'s turn…',
-                        BjPhase.paid when c is ShowdownController && (c as ShowdownController).over =>
-                          'Game over',
-                        BjPhase.paid => 'Next hand coming up…',
-                        BjPhase.playing => 'Others are playing…',
-                        _ => 'Waiting…',
-                      },
+                    : c.waitLine ??
+                          switch (c.phase) {
+                            BjPhase.dealing => 'Dealing…',
+                            BjPhase.dealer => 'Dealer\'s turn…',
+                            BjPhase.paid when c is ShowdownController && (c as ShowdownController).over =>
+                              'Game over',
+                            BjPhase.paid => 'Next hand coming up…',
+                            BjPhase.playing => 'Others are playing…',
+                            _ => 'Waiting…',
+                          },
                 textAlign: TextAlign.center,
                 style: Toon.text(16, color: Toon.muted),
               ),

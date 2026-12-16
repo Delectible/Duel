@@ -899,6 +899,20 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 66. After 1.8.2 (requested 2026-12-16)
+
+- [~] **66.9 Blackjack with the party reads right**: it's everyone side by
+  side against the dealer, so no "won" / "lost to" between players. While
+  you wait for bets, the table says whose (their seats say "Betting…"),
+  and who's waiting on yours; during the hands, whose turn it is and
+  whether you're still to play. Each round ends with how everyone did
+  against the dealer. The end shows everyone's final chips (most first)
+  with a line on how each played (bet sizes, doubles, busts…), plus
+  Improve your game and the leaderboard. Only the host gets Rematch;
+  other phones say they're waiting for the host (and go along by
+  themselves). Bots no longer put words in people's mouths. Its own How
+  to play.
+
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 
 - [x] **65.1 Your devices on one screen** → 1.8.2 · 2026-12-15 · c4dd0cd ·: Settings has one "Your devices"
