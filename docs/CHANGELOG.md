@@ -907,6 +907,19 @@ Bots first; online with a party comes later (each needs the referee).
   auto-delete skips them, so they never went. The list now adds them
   (unordered) and the sweep closes them when nobody's using them.
 
+- [~] **67.2 Fake players go by themselves**: Play's pre-launch robots
+  now type a name (Alex, PlayerOne), one per build. The sweep forgets
+  one-visit players (a visit under an hour, then nothing for a day) with
+  no friends, party, seat or moderator role; `sweeps/visitors` keeps how
+  far it got, so each player is read once.
+
+- [~] **67.3 Mod desk: live or last**: players on the app now (seen < 4
+  min, not away) get a green "live" tag and what they're doing; the rest
+  say what they last did ("Last played gops with bots · seen 15h ago").
+
+- [~] **67.4 Cashing out says "Cashed out."** online too, not "Cashing out
+  after this hand".
+
 ### 66. After 1.8.2 (requested 2026-12-16)
 
 - [x] **66.1 Browser music: every track the same** → 1.9.0 · 2026-12-16 · b5d7aba ·: on a desktop browser

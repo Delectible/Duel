@@ -275,7 +275,7 @@ class _CashScreenState extends State<CashScreen> {
       navigator.pop();
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(midHand ? 'Cashing out after this hand.' : 'Cashed out.')));
+        ..showSnackBar(const SnackBar(content: Text('Cashed out.')));
       return;
     }
     Seats.release(this);
