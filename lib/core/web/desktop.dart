@@ -131,12 +131,13 @@ class _HoverLiftState extends State<HoverLift> {
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: widget.child,
-        builder: (context, t, child) => t == 0
-            ? child!
-            : Transform.translate(
-                offset: Offset(0, -widget.lift * t),
-                child: Transform.scale(scale: 1 + (widget.scale - 1) * t, child: child),
-              ),
+        // Always the same two transforms (at rest they're no-ops that add
+        // no layer): switching to and from a bare child rebuilt the whole
+        // tile (tile art, faces, text) on every hover in and out.
+        builder: (context, t, child) => Transform.translate(
+          offset: Offset(0, -widget.lift * t),
+          child: Transform.scale(scale: 1 + (widget.scale - 1) * t, child: child),
+        ),
       ),
     );
   }

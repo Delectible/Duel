@@ -15,6 +15,7 @@ import '../../../core/theme/toon.dart';
 import '../../bank/dice.dart';
 import 'liars_controller.dart';
 import '../../../core/web/desktop.dart';
+import '../../../core/theme/slow_ticker.dart';
 
 const liarsGuide = [
   GuideStage(
@@ -503,7 +504,7 @@ class _Thinking extends StatefulWidget {
   State<_Thinking> createState() => _ThinkingState();
 }
 
-class _ThinkingState extends State<_Thinking> with SingleTickerProviderStateMixin {
+class _ThinkingState extends State<_Thinking> with SlowTickerProviderStateMixin {
   late final _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
 
   @override

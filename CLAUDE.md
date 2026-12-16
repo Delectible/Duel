@@ -599,7 +599,13 @@ weights cut from the variable font.
   frame-rate badge, frame graphs, offscreen-layer checkerboard, screen
   info, smoothness test; device info, Ping server, Log and Copy report
   from `core/debug/diagnostics.dart` (`Diagnostics`: recent debugPrint
-  lines and errors, started in main)).
+  lines and errors, started in main)). Every frame redraws the whole
+  screen in the browser (no raster cache), so: loops that run for
+  minutes use `SlowTickerProviderStateMixin` (`core/theme/slow_ticker.dart`,
+  30 ticks a second); a builder never switches between `child` and a
+  wrapped child (it rebuilds the subtree each time; `HoverLift` keeps
+  its transforms); no per-second `setState` for something not shown.
+  `?perf` in the browser's address logs each frame's build / raster.
 - `lib/core/theme/toon.dart`: the cartoon look (`Toon` colours, `ToonBox`,
   `ToonButton` with hold-to-repeat, `chips()` formatting).
   **Money words follow the player's currency** (`Account.money(n)` for

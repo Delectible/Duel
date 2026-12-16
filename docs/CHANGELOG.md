@@ -899,6 +899,24 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 66. After 1.8.2
+
+- [~] **66.4 Smoother in the browser (and phones)**: dropped frames on
+  a laptop in Chrome. Measured the browser build (skwasm, 1440 x 900):
+  - Hovering a tile or card rebuilt the whole thing on the way in and
+    out (`HoverLift` swapped between the bare child and a transformed
+    one): now always the same transforms; hover frames went from ~9 to
+    ~5 ms of Dart each on home, the Store ~34 to ~11.
+  - Slow loops that run for minutes (Sunk's sea, poker's your-turn pulse
+    and thinking dots, Four in a Row's glow, Liar's Dice / BS thinking,
+    the party's waiting dots) tick at 30 a second
+    (`SlowTickerProviderStateMixin`, `core/theme/slow_ticker.dart`): half
+    the redraws, same look.
+  - Online games redrew the pause card every second while nobody had
+    left (`PausedCard`): now only while it shows.
+  - `?perf` on the browser's address logs every frame's build / raster
+    time to the console.
+
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 
 - [x] **65.1 Your devices on one screen** → 1.8.2 · 2026-12-15 · c4dd0cd ·: Settings has one "Your devices"
