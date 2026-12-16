@@ -699,9 +699,9 @@ class Account extends ChangeNotifier {
   /// How many of [c]'s items you own.
   int ownedIn(Collection c) => c.items.where(ownsId).length;
 
-  /// Buys [item] (and puts it on). Returns the sets it finished (their
-  /// prizes paid), or null if it can't be bought.
-  List<Collection>? buy(ShopItem item) {
+  /// Buys [item] (and puts it on, unless not [wear]). Returns the sets it
+  /// finished (their prizes paid), or null if it can't be bought.
+  List<Collection>? buy(ShopItem item, {bool wear = true}) {
     if (owns(item) || !canAfford(item)) return null;
     final done = <Collection>[];
     _change(() {
@@ -715,7 +715,7 @@ class Account extends ChangeNotifier {
         }
       }
     });
-    wear(item);
+    if (wear) this.wear(item);
     return done;
   }
 

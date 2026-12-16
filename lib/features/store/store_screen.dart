@@ -122,6 +122,89 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
     }
   }
 
+  /// What the shelf on show sells (none on Daily and Sets).
+  List<ShopItem> get _shelfItems => switch (_tab) {
+    StoreTab.face => Shop.forSale(ItemKind.face, part: _part),
+    StoreTab.backs => Shop.forSale(ItemKind.back),
+    StoreTab.felts => Shop.forSale(ItemKind.felt),
+    StoreTab.music => Shop.forSale(ItemKind.music),
+    StoreTab.daily || StoreTab.sets => const [],
+  };
+
+  /// Buys everything on the shelf you don't have yet, after asking. What
+  /// you're wearing (and the music playing) stays as it is.
+  Future<void> _buyAll(Account account, List<ShopItem> items, String what) async {
+    final total = items.fold(0, (sum, i) => sum + i.price);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Toon.card,
+        title: Text('Buy all $what?', style: Toon.text(20, weight: FontWeight.w700)),
+        content: Text(
+          '${items.length} item${items.length == 1 ? '' : 's'} for ${account.money(total)}. '
+          'You keep what you have on now.',
+          style: Toon.text(16, weight: FontWeight.w500),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('buy all no'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Not now', style: Toon.text(16)),
+          ),
+          TextButton(
+            key: const Key('buy all yes'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Buy all', style: Toon.text(16, color: Toon.purple)),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final sets = <Collection>[];
+    for (final i in items) {
+      sets.addAll(account.buy(i, wear: false) ?? const []);
+    }
+    Sound.play(Sfx.chips);
+    _toast('Bought ${items.length} for ${account.money(total)}', Toon.green);
+    for (final s in sets) {
+      Sound.later(Sfx.winMedium, 300);
+      _toast('${s.name} set complete! +${account.money(s.prize)}', s.color);
+    }
+  }
+
+  Widget _buyAllButton(Account account) {
+    final left = [
+      for (final i in _shelfItems)
+        if (!account.owns(i)) i,
+    ];
+    if (left.isEmpty) return const SizedBox.shrink();
+    final total = left.fold(0, (sum, i) => sum + i.price);
+    final short = total - account.balance;
+    final what = switch (_tab) {
+      StoreTab.face => _FaceShelf._names[_part]!.toLowerCase(),
+      StoreTab.backs => 'card backs',
+      StoreTab.felts => 'felts',
+      _ => 'tracks',
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: ToonButton(
+          key: const Key('buy all'),
+          color: Toon.green,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          tooltip: short > 0 ? 'Need ${account.money(short)} more' : null,
+          onPressed: short > 0 ? null : () => _buyAll(account, left, what),
+          child: Text(
+            'Buy all ${left.length} · ${account.money(total)}',
+            style: Toon.text(15, weight: FontWeight.w700, color: Toon.on(Toon.green)),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// A right click on an item (a mouse): look at it, buy it or use it.
   List<ContextItem> _menuFor(Account account, ShopItem item) {
     final short = item.price - account.balance;
@@ -199,6 +282,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
         ],
       ),
       const SizedBox(height: 12),
+      _buyAllButton(account),
       switch (_tab) {
         StoreTab.daily => _Daily(account: account),
         StoreTab.face => _FaceShelf(

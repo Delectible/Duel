@@ -1050,6 +1050,19 @@ Bots first; online with a party comes later (each needs the referee).
   Debug menu: hold About in Settings 5 s (touch), or right-click it
   twice within a second (`DebugDoor`); the old long-press is gone.
 
+### 66. After 1.8.2
+
+- [~] **66.1 Browser music: every track the same**: on a desktop browser
+  every pick (Settings or the Store's Listen) played the same song until
+  a reload. The browser's player now starts fresh for each track, streams
+  it from its address (no more reading the whole file into memory) and
+  gives up on a load after 20 s, so one stuck load can't hold every later
+  pick (`Music._sync`, `_source`). Checked in a browser build.
+- [~] **66.2 Store: Buy all**: each shelf (a face part, card backs, felts,
+  music) has "Buy all N · price" for what you don't own yet, after a "Buy
+  all …?" prompt; what you wear and the music playing stay as they are
+  (`Account.buy(wear: false)`); off when you can't afford the lot.
+
 
 ### 64. Smoother browser, robots off the books (requested 2026-12-15)
 

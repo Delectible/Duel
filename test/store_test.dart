@@ -199,4 +199,53 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('Buy all: the shelf on show, after asking; what you wear stays', (tester) async {
+    usePhone(tester, phones['small']!);
+    final a = Account()..setBalance(1000000);
+    final hat = a.avatar.hat;
+    await tester.pumpWidget(_wrap(const StoreScreen(tab: StoreTab.face), a));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shelf hat')));
+    await tester.pumpAndSettle();
+    final hats = Shop.forSale(ItemKind.face, part: FacePart.hat);
+    final cost = hats.fold(0, (s, i) => s + i.price);
+    expect(find.textContaining('Buy all ${hats.length}'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('buy all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('buy all no')));
+    await tester.pumpAndSettle();
+    expect(hats.where(a.owns), isEmpty, reason: 'Not now buys nothing');
+    await tester.tap(find.byKey(const Key('buy all')));
+    await tester.pumpAndSettle();
+    await shot(tester, 'store_buy_all');
+    await tester.tap(find.byKey(const Key('buy all yes')));
+    await tester.pumpAndSettle();
+    expect(hats.every(a.owns), isTrue);
+    expect(a.avatar.hat, hat, reason: 'still wearing the same');
+    expect(a.balance, greaterThanOrEqualTo(1000000 - cost), reason: 'set prizes may add some back');
+    expect(find.byKey(const Key('buy all')), findsNothing, reason: 'nothing left on this shelf');
+    // Music: no change to what plays.
+    await tester.tap(find.byKey(const Key('store music')));
+    await tester.pumpAndSettle();
+    final music = a.music;
+    await tester.tap(find.byKey(const Key('buy all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('buy all yes')));
+    await tester.pumpAndSettle();
+    expect(Shop.forSale(ItemKind.music).every(a.owns), isTrue);
+    expect(a.music, music);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("Buy all is off when you can't afford the lot", (tester) async {
+    usePhone(tester, phones['small']!);
+    final a = Account()..setBalance(100);
+    await tester.pumpWidget(_wrap(const StoreScreen(tab: StoreTab.backs), a));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('buy all')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('buy all yes')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
