@@ -184,8 +184,28 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     widget.account.removeListener(_applySound);
     widget.account.removeListener(_keepChanged);
     IdleWatch.stop();
+    _relayout?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Timer? _relayout;
+
+  /// The browser: text laid out while the window's scale changes (moved to
+  /// another screen, resized, Ctrl + wheel) can come out measured wrong
+  /// (a title cut to "T", name plates the width of the window), and text
+  /// that doesn't change keeps it. Once the window settles, everything is
+  /// laid out again, once.
+  @override
+  void didChangeMetrics() {
+    if (!kIsWeb) return;
+    _relayout?.cancel();
+    _relayout = Timer(const Duration(milliseconds: 700), () {
+      _relayout = null;
+      if (!mounted) return;
+      debugPrint('app: window changed, laying text out again');
+      unawaited(WidgetsBinding.instance.reassembleApplication());
+    });
   }
 
   void _applySound() {

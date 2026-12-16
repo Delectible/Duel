@@ -935,6 +935,14 @@ Bots first; online with a party comes later (each needs the referee).
   few seconds later and on going to the background), plus a line per
   screen and per trip to the background; Clear log empties it
   (`Diagnostics.restore` / `flush`, `PrefsLogStore`).
+- [~] **66.8 Browser: text measured wrong after a window change**: in
+  Chrome on a desktop, an online Hold'em table showed its title cut to
+  "T", name plates as bars across the window and "1, 960" for a stack:
+  text laid out while the window's scale changed (moved to another
+  screen, resized, Ctrl + wheel) came out measured wrong and text that
+  never changes kept it. Seen once in a test browser after a zoom change.
+  Now, 0.7 s after the browser window settles, the app lays everything out
+  again once (`didChangeMetrics` in main.dart).
 
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 
