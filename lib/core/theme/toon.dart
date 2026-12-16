@@ -97,6 +97,9 @@ abstract final class Toon {
         textStyle: text(13, color: dark ? fg : cardFace),
         waitDuration: const Duration(milliseconds: 400),
       ),
+      // Questions and notices stay a readable width in a wide window (a
+      // dialog that wants more says so itself).
+      dialogTheme: const DialogThemeData(constraints: BoxConstraints(minWidth: 280, maxWidth: 460)),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: dark ? card : inkLight,
         contentTextStyle: text(15, color: dark ? fg : paper),

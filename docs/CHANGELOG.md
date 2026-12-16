@@ -957,6 +957,13 @@ Bots first; online with a party comes later (each needs the referee).
   never changes kept it. Seen once in a test browser after a zoom change.
   Now, 0.7 s after the browser window settles, the app lays everything out
   again once (`didChangeMetrics` in main.dart).
+  Also on coming back to the tab (Go Fish's "0 books" came out as "b o o
+  ks").
+- [~] **66.15 Big windows: roomier margins, narrower questions**: pages
+  get more margin as the window grows (none extra up to 900 wide, up to 96
+  more: `roomy` in core/theme/desktop.dart, used by `gutter` and home), and
+  every dialog (Stay / Leave and the rest) stops at 460 wide unless it
+  asks for more (`dialogTheme` in `Toon.theme`).
 
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 

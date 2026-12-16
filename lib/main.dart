@@ -192,10 +192,11 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
   Timer? _relayout;
 
   /// The browser: text laid out while the window's scale changes (moved to
-  /// another screen, resized, Ctrl + wheel) can come out measured wrong
-  /// (a title cut to "T", name plates the width of the window), and text
-  /// that doesn't change keeps it. Once the window settles, everything is
-  /// laid out again, once.
+  /// another screen, resized, Ctrl + wheel) or while the tab is coming back
+  /// can come out measured wrong (a title cut to "T", name plates the width
+  /// of the window, "books" broken into letters), and text that doesn't
+  /// change keeps it. Once the window settles, everything is laid out
+  /// again, once.
   @override
   void didChangeMetrics() {
     if (!kIsWeb) return;
@@ -229,6 +230,9 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     _setAway();
     // What happened up to here is saved before the system may close us.
     if (away) Diagnostics.flush();
+    // The browser: coming back to the tab is another moment text can come
+    // out measured wrong (see didChangeMetrics).
+    if (!away && kIsWeb && state == AppLifecycleState.resumed) didChangeMetrics();
   }
 
   var _lifecycleAway = false;

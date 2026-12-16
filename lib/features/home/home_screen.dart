@@ -12,6 +12,7 @@ import '../../core/online/social.dart';
 import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
+import '../../core/theme/desktop.dart' show roomy;
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
@@ -102,14 +103,16 @@ class HomeScreen extends StatelessWidget {
                 builder: (context, box) {
                   // On its side: you and the connection bar on the left, the
                   // games on the right.
+                  // A big window: more margin round it all.
+                  final m = roomy(box.maxWidth);
                   if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
-                    final side = (box.maxWidth * 0.42).clamp(340.0, 400.0);
+                    final side = (box.maxWidth * 0.42).clamp(340.0, 400.0) + m;
                     return Row(
                       children: [
                         SizedBox(
                           width: side,
                           child: ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                            padding: EdgeInsets.fromLTRB(16 + m, 12 + m / 3, 8, 16),
                             children: header,
                           ),
                         ),
@@ -117,8 +120,8 @@ class HomeScreen extends StatelessWidget {
                           child: CustomScrollView(
                             slivers: [
                               grid(
-                                box.maxWidth - side,
-                                padding: const EdgeInsets.fromLTRB(8, 14, 16, 24),
+                                box.maxWidth - side - m,
+                                padding: EdgeInsets.fromLTRB(8, 14 + m / 3, 16 + m, 24),
                                 wide: true,
                               ),
                             ],
@@ -130,10 +133,10 @@ class HomeScreen extends StatelessWidget {
                   return CustomScrollView(
                     slivers: [
                       SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: EdgeInsets.fromLTRB(16 + m, 12, 16 + m, 0),
                         sliver: SliverList.list(children: header),
                       ),
-                      grid(box.maxWidth),
+                      grid(box.maxWidth - 2 * m, padding: EdgeInsets.fromLTRB(16 + m, 0, 16 + m, 24)),
                     ],
                   );
                 },

@@ -67,10 +67,19 @@ class Zoom extends StatelessWidget {
 
 /// Side padding that keeps a scrolling page's content at most [max] wide,
 /// centred, while the scroll view itself fills the window (the wheel and
-/// scrollbar work anywhere). Never less than [min].
+/// scrollbar work anywhere). Never less than [min] plus [roomy].
 double gutter(double width, double max, {double min = 16}) {
   final g = (width - max) / 2;
-  return g > min ? g : min;
+  final least = min + roomy(width);
+  return g > least ? g : least;
+}
+
+/// Extra margin round a page in a big window (none up to 900 wide, so
+/// phones, even on their side, keep theirs): it grows with the room there
+/// is, up to 96.
+double roomy(double width) {
+  final extra = (width - 900) * 0.12;
+  return extra <= 0 ? 0 : (extra > 96 ? 96 : extra);
 }
 
 /// A page's content at most [max] wide, centred (for pages that aren't one
