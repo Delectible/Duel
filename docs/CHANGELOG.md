@@ -929,6 +929,20 @@ Bots first; online with a party comes later (each needs the referee).
   the music's volume; the game carries on underneath (`SoundButton`,
   `SoundControls`, `features/settings/sound_controls.dart`). On a small
   phone Hold'em's hand number moves into the subtitle to make room.
+- [~] **66.6 Two devices, one player: they follow each other**: a cash
+  game on the phone froze when the laptop's browser (the same player)
+  came along: the referee kept one check-in per player, so the browser
+  stepping away (its tab hidden, or "Are you still here?" while the phone
+  played) sat the phone out over and over. Check-ins are now per device:
+  one stepping away never sits you out while another is here (cash,
+  Blackjack, and party games' bot stand-ins). And the devices follow each
+  other: sit at a cash or Blackjack table, or start / join a party game,
+  on one and it opens on the other; leave on one and the other goes back
+  too; open the app while another device has a game going and it says so
+  and joins it (`players/{uid}.at`, `MyDevices`, `DeviceFollower`). Bot
+  games stay on their own device. Home says "1 other device playing"
+  (phone / browser / tablet icons; tap for what each is doing); games'
+  top bars show the icons small.
 - [~] **66.7 The log is kept over restarts**: the debug menu's log keeps
   the last 1,500 lines across restarts and crashes (each run starts with a
   "started" line with the version; errors are saved at once, the rest a

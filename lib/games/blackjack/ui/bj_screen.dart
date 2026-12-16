@@ -186,6 +186,8 @@ class _BjScreenState extends State<BjScreen> {
           _forgetSeat();
           await _c.leaveTable();
         },
+        where: widget.doc != null ? 'bj:${widget.table.id}' : null,
+        close: _closeHere,
       ),
     );
     // Reopening the app comes back here while you're seated (a local
@@ -196,6 +198,18 @@ class _BjScreenState extends State<BjScreen> {
       _keepSeat();
       _c.addListener(_keepSeat);
     }
+  }
+
+  /// You got up on another of your devices: this one closes the table
+  /// (the referee has already stood you up there).
+  void _closeHere() {
+    if (!mounted) return;
+    _account.seatedAt = null;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r == route);
+    nav.pop();
   }
 
   /// The save of this local table: which one, and who's sitting at it

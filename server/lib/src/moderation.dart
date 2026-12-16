@@ -188,7 +188,7 @@ extension Moderation on Referee {
         }
         _cashRest(doc, t);
         _bump(doc);
-        _putCash(tx, stake, doc);
+        await _putCash(tx, stake, doc);
         tx.delete('here/${CashTables._cashHere(stake)}');
       } else {
         final t = _bjTableOf(id);
@@ -205,7 +205,7 @@ extension Moderation on Referee {
           doc['deadline'] = null;
         }
         _bump(doc);
-        _bjPut(tx, t, doc, secret);
+        await _bjPut(tx, t, doc, secret);
         tx.delete('here/bj.${t.id}');
       }
       return {'table': table, 'stoodUp': people};

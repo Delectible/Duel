@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../account/account.dart';
 import '../app_info.dart';
 import '../session/away.dart';
+import 'devices.dart';
 import 'doing.dart';
 import 'friends_service.dart';
 import 'identity.dart';
@@ -34,6 +35,8 @@ class Social extends ChangeNotifier {
     identity.onNewPlayer ??= () => account.restartWallet();
     friends = FriendsService(party, onFriendAdded: askForNotifications);
     profile = ProfileSync(party, settle: profileSettle);
+    party.device = identity.store.installId;
+    mine = MyDevices(party, installId: identity.store.installId);
   }
 
   static final _of = Expando<Social>();
@@ -60,6 +63,10 @@ class Social extends ChangeNotifier {
 
   /// Your account on the server, the same on every linked device.
   late final ProfileSync profile;
+
+  /// Your other devices: what each is doing, where you sit (they follow
+  /// each other into online games and tables).
+  late final MyDevices mine;
 
   Account get account => party.account;
   IdentityStore get _ids => identity.store;
@@ -142,9 +149,13 @@ class Social extends ChangeNotifier {
       _token = await push.token();
       await hello(force: true);
       _watchInbox();
+      unawaited(mine.start().catchError((Object e) => debugPrint('devices: not following ($e)')));
       await friends.refresh();
     }());
     profile.start();
+    // Another of your devices at the same game or table: you're there, so
+    // this one doesn't ask "Are you still here?".
+    IdleWatch.elsewhere = _sharedHere;
   }
 
   /// Inbox notes already shown (a push and its inbox copy show once).
@@ -202,6 +213,13 @@ class Social extends ChangeNotifier {
     final now = Doing.now;
     if (now.kind == 'party' && party.partyId != null) return DoingNow('party', id: party.partyId).toJson();
     return now.toJson();
+  }
+
+  /// Another device of yours is at the game or table this one shows.
+  bool _sharedHere() {
+    final d = doing;
+    final kind = d['kind'];
+    return const {'match', 'cash', 'bj'}.contains(kind) && mine.atWith('$kind', d['id'] as String?) != null;
   }
 
   String? _lastSent;
@@ -404,6 +422,7 @@ class Social extends ChangeNotifier {
       ..loaded = false;
     await party.restart();
     await profile.restart();
+    unawaited(mine.start().catchError((Object e) => debugPrint('devices: not following ($e)')));
     _changed();
     unawaited(hello(force: true));
     unawaited(friends.refresh());
@@ -428,6 +447,8 @@ class Social extends ChangeNotifier {
     account.removeListener(_accountChanged);
     friends.dispose();
     profile.dispose();
+    mine.dispose();
+    if (IdleWatch.elsewhere == _sharedHere) IdleWatch.elsewhere = null;
     unawaited(_received.close());
     unawaited(_opened.close());
     super.dispose();

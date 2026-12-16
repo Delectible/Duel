@@ -52,6 +52,7 @@ class CashService {
   Future<Doc> tick(CashStake stake, {bool deal = true}) => backend.call('/v1/cash/${stake.name}/tick', {
     if (Absent.now) 'away': true else 'here': true,
     if (!deal) 'deal': false,
+    'device': ?party.device,
   });
 
   Future<Doc> leave(CashStake stake) => backend.call('/v1/cash/${stake.name}/leave');

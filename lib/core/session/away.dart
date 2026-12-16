@@ -119,6 +119,10 @@ abstract final class IdleWatch {
 
   static final _expecting = <Object>{};
   static var _owed = Duration.zero;
+
+  /// Whether another of your devices is at the game or table this one
+  /// waits at (set by the online side): then nothing counts here.
+  static bool Function()? elsewhere;
   static Timer? _tick;
 
   /// Time owed so far (tests).
@@ -144,6 +148,11 @@ abstract final class IdleWatch {
     // Not listening for taps (no app around it: tests of a service alone)
     // means no way to tell: nothing counts.
     if (!_listening || _expecting.isEmpty || prompt.value || Away.now || Absent.hidden) return;
+    // Another of your devices is at the same game or table: you're there.
+    if (elsewhere?.call() ?? false) {
+      _owed = Duration.zero;
+      return;
+    }
     _owed += d;
     if (_owed >= limit) {
       prompt.value = true;

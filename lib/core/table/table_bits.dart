@@ -10,6 +10,7 @@ import '../recap/recap.dart';
 import '../recap/recap_view.dart';
 import 'package:duel_engine/cards.dart';
 import '../help/game_guide.dart';
+import '../../features/friends/other_devices.dart';
 import '../../features/settings/sound_controls.dart';
 import '../theme/toon.dart';
 
@@ -292,6 +293,8 @@ class GameTopBar extends StatelessWidget {
         ),
         if (badge != null) badge! else if (ticket != null) StakeBadge(ticket!),
         const SizedBox(width: 8),
+        // Your other devices in the app (a phone, a browser), small.
+        const OtherDevicesChip(),
         const SoundButton(),
         const SizedBox(width: 6),
         GuideButton(title: title, stages: guide, current: stage),

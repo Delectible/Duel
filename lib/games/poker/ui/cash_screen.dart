@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:duel_engine/poker/cash.dart';
 import 'package:flutter/material.dart';
+import '../../../features/friends/other_devices.dart';
 import '../../../features/settings/sound_controls.dart';
 
 import '../../../core/account/account.dart';
@@ -170,6 +171,8 @@ class _CashScreenState extends State<CashScreen> {
         name: stake.label.startsWith('The ') ? stake.label : 'the ${stake.label}',
         cost: () => '${chips(_chips)} chips go back to your balance.',
         leave: _standUp,
+        where: _onlineTable ? 'cash:${stake.name}' : null,
+        close: _closeHere,
       ),
     );
     // Reopening the app comes back here while you're seated (a local
@@ -190,6 +193,18 @@ class _CashScreenState extends State<CashScreen> {
     Seats.release(this);
     _c.dispose();
     super.dispose();
+  }
+
+  /// You got up on another of your devices: this one closes the table
+  /// (the referee has already stood you up there).
+  void _closeHere() {
+    if (!mounted) return;
+    _account.seatedAt = null;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r == route);
+    nav.pop();
   }
 
   /// Gets up: chips back to your balance (online: the referee's, after
@@ -525,6 +540,7 @@ class _CashHud extends StatelessWidget {
               : Text('Top up', style: Toon.text(14)),
         ),
         const SizedBox(width: 6),
+        const OtherDevicesChip(),
         const SoundButton(),
         const SizedBox(width: 6),
         GuideButton(title: "Texas Hold'em", stages: pokerGuide, current: () => pokerStage(c)),

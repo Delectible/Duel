@@ -81,8 +81,12 @@ extension PartyPresence on Referee {
   /// bot keeps their seat, as for a locked phone, until they're back
   /// ([rejoin]). Their stake rides with it. [idle]: the device playing it
   /// is the one stepping away (a hidden desktop tab, "Are you still
-  /// here?"), so it doesn't count as playing it elsewhere.
-  Future<Doc> standAside(Player p, String id, {bool idle = false}) => store.transaction((tx) async {
+  /// here?"), so it doesn't count as playing it elsewhere; with [device]
+  /// (the one stepping away), another of their devices still playing it
+  /// keeps the seat (no bot: the two never fight over it).
+  Future<Doc> standAside(Player p, String id, {bool idle = false, String? device}) => store.transaction((
+    tx,
+  ) async {
     final match = await _match(tx, id);
     final seat = _seat(match, p);
     if (match['status'] != 'live' || Referee._left(match).contains(seat) || _awayStandIn(match, seat)) {
@@ -90,7 +94,10 @@ extension PartyPresence on Referee {
     }
     // Their other device (a browser, a tablet) is playing it: the seat is
     // theirs already.
-    if (!idle && _playingElsewhere(await tx.get('players/${p.uid}'), id)) return match;
+    if ((!idle || device != null) &&
+        _playingElsewhere(await tx.get('players/${p.uid}'), id, except: device)) {
+      return match;
+    }
     _graceStandIn(match, seat);
     final state = await Referee._state(tx, id);
     if (match['paused'] != null) {
@@ -102,11 +109,12 @@ extension PartyPresence on Referee {
     return match;
   });
 
-  /// One of [player]'s devices is in the app, at match [id].
-  bool _playingElsewhere(Doc? player, String id) {
+  /// One of [player]'s devices (other than [except]) is in the app, at
+  /// match [id].
+  bool _playingElsewhere(Doc? player, String id, {String? except}) {
     final devices = player?['devices'];
     if (devices is! Map) return false;
-    return devices.values.any((d) {
+    return devices.entries.where((e) => e.key != except).map((e) => e.value).any((d) {
       if (d is! Map || d['away'] == true) return false;
       final seen = d['seen'];
       final doing = d['doing'];

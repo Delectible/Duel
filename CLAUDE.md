@@ -384,6 +384,33 @@ weights cut from the variable font.
   the welcome screen's "Link it"). Tests: `server/test/social_test.dart`,
   `test/account/profile_merge_test.dart`, `test/online/identity_test.dart`,
   `test/friends/friends_test.dart`.
+- Devices follow each other (one player on a phone and a browser, say):
+  check-ins at cash / Blackjack tables carry `device` (`PartyService.device`
+  = the installId; `here/{table}` keeps `uid:device` too), so one device
+  stepping away (`tick {away}`, `/away {idle, device}`) never sits you out
+  or brings in a bot while another is still there. The referee notes
+  where you sit on `players/{uid}.at` {kind: cash|bj, id, name}, only when
+  it changes (`_putCash` / `_bjPut` → `Presence._noteSeats`; a cash seat
+  `leaving` counts as gone, and doesn't block sitting elsewhere), and
+  clears `players/{uid}.party` on leaving the party. App: `MyDevices`
+  (`core/online/devices.dart`, `Social.mine`: follows `players/{uid}`;
+  `others` = your other devices in the app (seen < 4 min, not away) with
+  their `doing`; `at`; adopts a new `party` at once), `DeviceFollower`
+  (`features/home/device_follow.dart`, around home: `at` set → the table
+  opens here via `openSharedTable` (also `_backToTable`'s; never twice:
+  `Seats.table` / `Seats.opening`, which the lobbies set before sitting);
+  cleared while another device is on → `Seats.closeTable` (`HeldSeat.where`
+  / `close`: closes without getting up); a launch note `showDeviceNote`
+  when another device is already there; never over a bot game).
+  `_MatchWatcher`: a party game left on another device
+  (`PartyService.leftElsewhere`, others on) goes home here; opening a game
+  another device plays shows the note. `IdleWatch.elsewhere`: no "Are you
+  still here?" while another device is at the same game / table. UI:
+  `features/friends/other_devices.dart` (`OtherDevicesBanner` on home,
+  `OtherDevicesChip` in `GameTopBar` and the cash HUD, `showOtherDevices`).
+  Followers only read: opening or closing a screen this way never sits
+  down or gets up. debugPrint lines start `devices:`. Tests:
+  `server/test/devices_test.dart`, `test/online/devices_follow_test.dart`.
 - `firebase/`: `firestore.rules` (+ emulator config). Test locally from
   `firebase/`: `firebase emulators:exec --only firestore --project
   demo-duel "cd ../server && dart test"`.
