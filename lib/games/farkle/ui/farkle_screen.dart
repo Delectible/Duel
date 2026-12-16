@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/help/game_guide.dart';
+import '../../../core/online/online_link.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../../bank/dice.dart';
@@ -63,7 +64,7 @@ abstract final class Tray {
   static const gold = Color(0xFFF2C14E);
 }
 
-/// Farkle against bots.
+/// Farkle against bots, or with your party.
 class FarkleScreen extends StatefulWidget {
   const FarkleScreen({
     super.key,
@@ -73,8 +74,16 @@ class FarkleScreen extends StatefulWidget {
     this.pace = 1,
     this.seed,
     this.stake,
-  });
+  }) : link = null;
 
+  FarkleScreen.online({super.key, required OnlineLink this.link, required StakeTicket this.stake})
+    : bots = link.n - 1,
+      difficulty = Difficulty.normal,
+      target = link.state['target'] as int? ?? 10000,
+      pace = 1,
+      seed = null;
+
+  final OnlineLink? link;
   final int bots;
   final Difficulty difficulty;
   final int target;
@@ -99,7 +108,7 @@ class _FarkleScreenState extends State<FarkleScreen> {
       );
 
   /// A bot game: saved after every move (and maybe picked up again).
-  late final BotGameSlot? _slot = BotGameSlot.of(context);
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
 
   late final FarkleController _c = FarkleController(
     bots: widget.bots,
@@ -108,6 +117,7 @@ class _FarkleScreenState extends State<FarkleScreen> {
     pace: widget.pace,
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
+    link: widget.link,
     saved: _slot?.take(),
   )..addListener(_settle);
 
@@ -138,6 +148,8 @@ class _FarkleScreenState extends State<FarkleScreen> {
   }
 
   Future<void> _leave() async {
+    final link = widget.link;
+    if (link != null) return link.leave(context, _ticket, over: _c.phase == FarklePhase.over);
     if (_c.phase == FarklePhase.over || await confirmLeave(context, _ticket)) {
       if (mounted) Navigator.of(context).pop();
     }
@@ -166,8 +178,9 @@ class _FarkleScreenState extends State<FarkleScreen> {
                 GameLayout(
                   top: GameTopBar(
                     title: 'Farkle',
-                    subtitle:
-                        'To ${chips(widget.target)} · ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
+                    subtitle: widget.link != null
+                        ? 'To ${chips(widget.target)} · with your party${_c.canRoll || _c.canPick ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                        : 'To ${chips(widget.target)} · ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
                     onLeave: _leave,
                     ticket: _ticket,
                     guide: farkleGuide,
@@ -206,12 +219,15 @@ class _FarkleScreenState extends State<FarkleScreen> {
       ticket: _ticket,
       won: won,
       recap: _c.recap,
-      onAgain: () {
-        setState(() => _ticket = _ticket.again());
-        _c.playAgain();
-      },
-      leaveLabel: 'Back',
-      onLeave: () => Navigator.of(context).pop(),
+      onAgain: widget.link == null
+          ? () {
+              setState(() => _ticket = _ticket.again());
+              _c.playAgain();
+            }
+          : widget.link!.rematch,
+      againLabel: widget.link?.rematchLabel ?? 'Play again',
+      leaveLabel: widget.link == null ? 'Back' : 'Back to party',
+      onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
     );
   }
 }
@@ -480,31 +496,31 @@ class _Shelf extends StatelessWidget {
     }
     return Center(
       child: MouseDragScroll(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, group) in c.shelf.indexed)
-              Pop(
-                key: ValueKey('shelf$i-${c.rollId}'),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                  decoration: Toon.box(Toon.card, radius: 10, shadow: 1),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final d in group) Die(d, size: 24),
-                      const SizedBox(width: 3),
-                      Text('+${farkleScore(group)}', style: Toon.text(12, weight: FontWeight.w700)),
-                    ],
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, group) in c.shelf.indexed)
+                Pop(
+                  key: ValueKey('shelf$i-${c.rollId}'),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                    decoration: Toon.box(Toon.card, radius: 10, shadow: 1),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final d in group) Die(d, size: 24),
+                        const SizedBox(width: 3),
+                        Text('+${farkleScore(group)}', style: Toon.text(12, weight: FontWeight.w700)),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -566,7 +582,9 @@ class _Controls extends StatelessWidget {
               child: Text(
                 c.canRoll
                     ? 'Your roll'
-                    : (c.phase == FarklePhase.over ? '' : '${c.personas[g.turn].name}\'s turn'),
+                    : (c.phase == FarklePhase.over
+                          ? ''
+                          : (g.turn == 0 ? 'Your turn' : '${c.personas[g.turn].name}\'s turn')),
                 style: Toon.text(16, weight: FontWeight.w700, color: Toon.muted),
               ),
             ),

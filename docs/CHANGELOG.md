@@ -899,6 +899,16 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 66. After 1.8.2
+
+- [~] **66.10 Farkle online**: Farkle plays with your party. The server
+  rolls the dice, so nobody can pick theirs; turns go in order with the
+  usual clock (run out and it keeps your best dice and banks), stand-ins
+  and leaving rules; party bots play on the server and every phone shows
+  their throws and keeps like a bot game. Stakes, recap and rematch as in
+  the other party games. Needs 1.9.0 on every phone in the party (older
+  apps are told to update).
+
 ### 65. Polish after 1.8.1 (requested 2026-12-15)
 
 - [x] **65.1 Your devices on one screen** → 1.8.2 · 2026-12-15 · c4dd0cd ·: Settings has one "Your devices"

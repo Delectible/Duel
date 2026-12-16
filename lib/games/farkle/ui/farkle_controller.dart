@@ -8,6 +8,7 @@ import 'package:duel_engine/farkle/farkle_bot.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
+import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
@@ -31,7 +32,9 @@ enum FarklePhase {
   over,
 }
 
-/// Runs Farkle against bots. Seat 0 is you.
+/// Runs Farkle: against bots here, or with your party (the referee rolls;
+/// this table plays its log back: dice thrown, keeps picked one by one,
+/// banks and Farkles). Seat 0 is you.
 class FarkleController extends ChangeNotifier implements Resumable {
   FarkleController({
     required int bots,
@@ -40,8 +43,14 @@ class FarkleController extends ChangeNotifier implements Resumable {
     Random? rng,
     this.pace = 1,
     this.you = const Persona.you(),
+    this.link,
     this._saved,
   }) : _rng = rng ?? Random() {
+    final l = link;
+    if (l != null) {
+      _startOnline(l);
+      return;
+    }
     final saved = _saved;
     personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
     _start();
@@ -57,7 +66,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
   int get saveMark => Object.hash(rollId, _moves.length);
 
   @override
-  Map<String, Object?>? snapshot() => game.isOver
+  Map<String, Object?>? snapshot() => online || game.isOver
       ? null
       : {
           'personas': personasToJson(personas),
@@ -94,6 +103,26 @@ class FarkleController extends ChangeNotifier implements Resumable {
   final Persona you;
   final Random _rng;
 
+  /// With the party (null: bots here).
+  final OnlineLink? link;
+  bool get online => link != null;
+
+  /// Seats bots sit in (online: the host's party bots).
+  Set<int> _botSeats = {};
+  bool isBot(int p) => online ? _botSeats.contains(p) : p != 0;
+
+  /// Your move's on its way to the referee.
+  bool _sent = false;
+
+  /// Online: ticks the clock while it's your move.
+  Timer? _clock;
+
+  /// The turn (turns done) your turn's chime last rang for.
+  int? _rang;
+
+  /// Nothing left to show from the log (always, in a bot game).
+  bool get _caughtUp => link == null || link!.next() == null;
+
   late List<Persona> personas;
   late FarkleGame game;
   late List<FarkleBot?> _bots;
@@ -129,8 +158,8 @@ class FarkleController extends ChangeNotifier implements Resumable {
   int get players => game.players;
   bool get yours => game.turn == 0;
 
-  bool get canRoll => yours && phase == FarklePhase.ready && !game.isOver;
-  bool get canPick => yours && phase == FarklePhase.choosing;
+  bool get canRoll => yours && phase == FarklePhase.ready && !game.isOver && !_sent && _caughtUp;
+  bool get canPick => yours && phase == FarklePhase.choosing && !_sent && _caughtUp;
 
   /// What the picked dice score (null: they don't all count).
   int? get pickedScore => picked.isEmpty ? null : game.keepScore(picked);
@@ -150,7 +179,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
   }
 
   /// Bank without rolling again (after hot dice, before rolling six).
-  bool get canBankNow => yours && phase == FarklePhase.ready && !game.isOver && game.canBank;
+  bool get canBankNow => canRoll && game.canBank;
 
   /// Dice in this roll that score on their own (the rest are dimmed).
   Set<int> get scoring {
@@ -174,7 +203,9 @@ class FarkleController extends ChangeNotifier implements Resumable {
     return _recap = GameRecap(
       gameId: 'farkle',
       title: 'Farkle',
-      difficulty: difficulty,
+      difficulty: online ? null : difficulty,
+      online: online,
+      drawn: game.winners.length > 1,
       notes: const FarkleNotes(),
       players: [
         for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b])))
@@ -184,7 +215,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
             line: chips(game.scores[p]),
             traits: traits[p],
             you: p == 0,
-            bot: p != 0,
+            bot: isBot(p),
           ),
       ],
     );
@@ -242,6 +273,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
   }
 
   void playAgain() {
+    if (online) return;
     _cancel();
     _start();
     _notify();
@@ -287,6 +319,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
   /// Your roll (swipe up / tap the tray).
   void roll() {
     if (!canRoll) return;
+    if (online) return _send({'k': 'roll'});
     _throw();
   }
 
@@ -382,11 +415,11 @@ class FarkleController extends ChangeNotifier implements Resumable {
     shelf.clear();
     Sound.play(Sfx.pot);
     if (lastTurn!.player == 0) Sound.later(pts >= 1000 ? Sfx.winMedium : Sfx.winSmall, 200);
-    if (lastTurn!.player != 0 && pts >= 1000 && _rng.nextDouble() < 0.6) {
+    if (isBot(lastTurn!.player) && pts >= 1000 && _rng.nextDouble() < 0.6) {
       _say(lastTurn!.player, _pick(['Into the bank!', 'I\'ll take that.', 'Lovely.']));
     }
     _notify();
-    _after(900, _turn);
+    _after(900, online ? _step : _turn);
   }
 
   // --- Your choices -----------------------------------------------------------
@@ -409,18 +442,34 @@ class FarkleController extends ChangeNotifier implements Resumable {
 
   void keepAndRoll() {
     if (!canKeepAndRoll) return;
+    if (online) {
+      return _send({
+        'k': 'keep',
+        'i': [...picked],
+        'then': 'roll',
+      });
+    }
     _keep();
     _after(250, _throw);
   }
 
   void keepAndBank() {
     if (!canKeepAndBank) return;
+    if (online) {
+      return _send({
+        'k': 'keep',
+        'i': [...picked],
+        'then': 'bank',
+      });
+    }
     _keep();
     _bank();
   }
 
   void bankNow() {
-    if (canBankNow) _bank();
+    if (!canBankNow) return;
+    if (online) return _send({'k': 'bank'});
+    _bank();
   }
 
   void _finish() {
@@ -434,6 +483,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
 
   String commentary() {
     final g = game;
+    if (_sent && phase != FarklePhase.over) return 'Rolling…';
     if (phase == FarklePhase.over) {
       final w = g.winners;
       if (w.length > 1) return 'A tie on ${g.scores[w.first]}: ${w.map(_name).join(' & ')}.';
@@ -467,10 +517,173 @@ class FarkleController extends ChangeNotifier implements Resumable {
 
   int get afterReady => game.diceLeft;
 
+  // --- Online ----------------------------------------------------------------------
+
+  void _startOnline(OnlineLink l) {
+    personas = l.personas(you);
+    game = FarkleGame(
+      players: l.n,
+      target: l.state['target'] as int? ?? 10000,
+      first: l.local(l.state['first']! as int),
+    );
+    _tally = FarkleTally(game.players);
+    _bots = List.filled(l.n, null);
+    _botSeats = {
+      for (var p = 0; p < l.n; p++)
+        if (l.isBot(p)) p,
+    };
+    l.party.addListener(_heard);
+    _clock = awakeTimer(const Duration(seconds: 1), (_) {
+      if (canRoll || canPick) _notify();
+    });
+    // Back at a game already going: straight to where it is.
+    for (var m = l.next(); m != null; m = l.next()) {
+      l.cursor++;
+      _replay(m);
+    }
+    phase = game.isOver
+        ? FarklePhase.over
+        : game.mustKeep
+        ? FarklePhase.choosing
+        : FarklePhase.ready;
+    if (game.isOver) return;
+    _after(500, _step);
+  }
+
+  void _heard() {
+    if (!_disposed) _notify();
+  }
+
+  /// Shows the next move from the log, or waits for one.
+  void _step() {
+    if (_disposed) return;
+    final l = link!;
+    if (game.isOver) {
+      if (phase != FarklePhase.over) _finish();
+      return;
+    }
+    final m = l.next();
+    if (m == null) {
+      l.waiting = _step;
+      phase = game.mustKeep ? FarklePhase.choosing : FarklePhase.ready;
+      if (yours && !_sent && game.turnPoints == 0 && _rang != game.history.length) {
+        _rang = game.history.length;
+        Sound.play(Sfx.yourTurn, gain: 0.7);
+      }
+      _notify();
+      return;
+    }
+    final p = m['p']! as int;
+    void took() {
+      l.cursor++;
+      if (p == 0) _sent = false;
+    }
+
+    switch (m['k']) {
+      case 'roll':
+        final wait = p == 0 ? 0 : (isBot(p) ? 600 + _rng.nextInt(500) : 200);
+        if (p != 0) {
+          phase = FarklePhase.ready;
+          _notify();
+        }
+        _after(wait, () {
+          took();
+          picked.clear();
+          _tally.rolling(game);
+          game.roll([for (final d in m['dice']! as List) d as int]);
+          rollId++;
+          phase = FarklePhase.tumbling;
+          Sound.play(Sfx.shuffle);
+          _notify();
+          _after(throwMs + 40, _landedOnline);
+        });
+      case 'keep':
+        final keep = [for (final i in m['i']! as List) i as int];
+        void apply() {
+          took();
+          picked
+            ..clear()
+            ..addAll(keep);
+          _keep();
+          if (game.hotDice && isBot(p)) _say(p, _pick(['Hot dice!', 'All six again!']));
+          _after(500, _step);
+        }
+        if (p == 0) return apply();
+        // They pick their dice one by one.
+        picked.clear();
+        var t = 300 + (m['tempo'] as int? ?? 20) * 10;
+        _picks.removeWhere((x) => !x.isActive);
+        for (final i in keep) {
+          t += 260;
+          _picks.add(
+            GameTimer(Duration(milliseconds: (t * pace).round()), () {
+              if (_disposed || phase != FarklePhase.choosing) return;
+              picked.add(i);
+              Sound.play(Sfx.place, gain: 0.5);
+              _notify();
+            }),
+          );
+        }
+        _after(t + 500, apply);
+      case 'bank':
+        took();
+        _bank();
+      case 'pass':
+        took();
+        lastTurn = game.pass();
+        shelf.clear();
+        _after(300, _step);
+      default:
+        took();
+        _after(0, _step);
+    }
+  }
+
+  void _landedOnline() {
+    Sound.play(Sfx.drop);
+    final p = game.turn;
+    if (game.farkled) {
+      _tally.farkled(game);
+      phase = FarklePhase.farkle;
+      Sound.later(game.turnPoints >= 500 ? Sfx.loseMedium : Sfx.loseSmall, 150);
+      if (isBot(p) && _rng.nextDouble() < 0.7) {
+        _say(
+          p,
+          game.turnPoints >= 1000
+              ? _pick(['NOOO!', 'All of it?!', 'Ugh!'])
+              : _pick(['Farkle.', 'Bah.', 'Typical.']),
+        );
+      }
+      _notify();
+      _after(2000, _step);
+      return;
+    }
+    phase = FarklePhase.choosing;
+    _notify();
+    _after(150, _step);
+  }
+
+  /// Sends your move; the referee's log brings it back to the table.
+  void _send(Map<String, Object?> move) {
+    final l = link!;
+    _sent = true;
+    _notify();
+    unawaited(
+      l.party.move(move).then((e) {
+        if (e != null && !_disposed) {
+          _sent = false;
+          l.onReset?.call();
+        }
+      }),
+    );
+  }
+
   @override
   void dispose() {
     _disposed = true;
     _cancel();
+    _clock?.cancel();
+    link?.party.removeListener(_heard);
     super.dispose();
   }
 }

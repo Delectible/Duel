@@ -7,6 +7,8 @@ import 'package:duel_engine/bs/bs_bot.dart';
 import 'package:duel_engine/bs/bs_talk.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/farkle/farkle.dart';
+import 'package:duel_engine/farkle/farkle_bot.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 import 'package:duel_engine/goofspiel/gops_bot.dart';
 import 'package:duel_engine/liars/liars.dart';
@@ -875,6 +877,178 @@ class BsOnline extends OnlineGame {
         'play' => bot ? 1500 + (m['tempo'] as int? ?? 40) * 20 : 900,
         'feed' => 1400,
         _ => (m['callers'] as List).isEmpty ? 500 : 4800,
+      };
+    }
+    return Duration(milliseconds: min(60000, ms));
+  }
+}
+
+/// Farkle: the referee rolls (seed secret), so no phone can pick its dice.
+/// The log is `{p, k: roll, dice}`, `{p, k: keep, i, tempo}`, `{p, k:
+/// bank}` and `{p, k: pass}` (written by the referee right after a roll
+/// that scores nothing). A person sends `{k: roll}`, `{k: keep, i, then:
+/// roll | bank}` (one call for Keep & roll / Keep & bank) or `{k: bank}`.
+class FarkleOnline extends OnlineGame {
+  const FarkleOnline();
+
+  @override
+  String get id => 'farkle';
+  @override
+  int get minPlayers => 2;
+  @override
+  int get maxPlayers => 6;
+
+  static List<Map<Object?, Object?>> _moves(Doc state) =>
+      (state['moves']! as List).cast<Map<Object?, Object?>>();
+
+  static FarkleGame replay(Doc state) {
+    final g = FarkleGame(
+      players: state['n']! as int,
+      target: state['target'] as int? ?? 10000,
+      first: state['first']! as int,
+    );
+    for (final m in _moves(state)) {
+      switch (m['k']) {
+        case 'roll':
+          g.roll((m['dice']! as List).cast<int>());
+        case 'keep':
+          g.keep((m['i']! as List).cast<int>());
+        case 'bank':
+          g.bank();
+        case 'pass':
+          g.pass();
+      }
+    }
+    return g;
+  }
+
+  @override
+  Doc start(
+    int players,
+    Random rng, {
+    required int first,
+    required Set<int> humans,
+    Doc options = const {},
+  }) => {
+    'seed': rng.nextInt(1 << 31),
+    'n': players,
+    'first': first,
+    'target': ((options['target'] as int?) ?? 10000).clamp(1000, 20000),
+    'order': [for (var i = 0; i < players; i++) i],
+    'moves': <Doc>[],
+  };
+
+  @override
+  int? turn(Doc state) {
+    final g = replay(state);
+    return g.isOver ? null : g.turn;
+  }
+
+  /// Rolls the dice left for [seat] (from the seed and how far the log
+  /// is), and passes the turn on at once if nothing scores.
+  static void _roll(FarkleGame g, List<Doc> moves, int seed, int seat) {
+    final rng = Random(seed ^ (moves.length * 7919 + 1));
+    final dice = g.rollFor(rng);
+    g.roll(dice);
+    moves.add({'p': seat, 'k': 'roll', 'dice': dice});
+    if (g.farkled) {
+      g.pass();
+      moves.add({'p': seat, 'k': 'pass'});
+    }
+  }
+
+  @override
+  Doc play(Doc state, int seat, Doc move) {
+    final g = replay(state);
+    if (g.isOver) throw const MoveError('The game is over');
+    if (g.turn != seat) throw const MoveError('Not your turn');
+    final moves = <Doc>[for (final m in _moves(state)) m.cast<String, Object?>()];
+    final seed = state['seed']! as int;
+    switch (move['k']) {
+      case 'roll':
+        if (g.mustKeep) throw const MoveError('Keep some dice first');
+        _roll(g, moves, seed, seat);
+      case 'bank':
+        if (!g.canBank) throw const MoveError("You can't bank now");
+        g.bank();
+        moves.add({'p': seat, 'k': 'bank'});
+      case 'keep':
+        if (!g.mustKeep) throw const MoveError('Nothing to keep');
+        final raw = move['i'];
+        if (raw is! List || raw.any((i) => i is! int)) throw const MoveError('Pick the dice to keep');
+        final keep = {...raw.cast<int>()}.toList()..sort();
+        if (g.keepScore(keep) == null) throw const MoveError('Every die you keep must score');
+        g.keep(keep);
+        moves.add({'p': seat, 'k': 'keep', 'i': keep, if (move['tempo'] is int) 'tempo': move['tempo']});
+        if (move['then'] == 'bank') {
+          if (!g.canBank) throw const MoveError("You can't bank yet");
+          g.bank();
+          moves.add({'p': seat, 'k': 'bank'});
+        } else {
+          _roll(g, moves, seed, seat);
+        }
+      default:
+        throw const MoveError('Roll, keep or bank');
+    }
+    return {...state, 'moves': moves};
+  }
+
+  @override
+  Result? result(Doc state) {
+    final g = replay(state);
+    return g.isOver ? _top(g.winners, g.players) : null;
+  }
+
+  @override
+  Doc botMove(Doc state, int seat, Doc bot, Random rng) {
+    final g = replay(state);
+    if (!g.mustKeep) return const {'k': 'roll'};
+    final seed = state['seed']! as int;
+    final c = FarkleBot(
+      me: seat,
+      difficulty: _level(bot['difficulty']),
+      style: FarkleStyle.values[(seed + seat) % 3],
+      rng: rng,
+    ).decide(g);
+    final s = g.keepScore(c.keep) ?? 0;
+    final bank = !c.rollOn && (g.scores[seat] > 0 || g.turnPoints + s >= g.entry);
+    return {
+      'k': 'keep',
+      'i': c.keep,
+      'then': bank ? 'bank' : 'roll',
+      // How long it looks at the dice (more dice, longer; a close call too).
+      'tempo': (20 + c.keep.length * 8 + rng.nextInt(30)).clamp(0, 100),
+    };
+  }
+
+  /// Out of time (or left): roll, or keep the best and bank it.
+  @override
+  Doc autoMove(Doc state, int seat, Random rng) {
+    final g = replay(state);
+    if (!g.mustKeep) return {'k': g.canBank ? 'bank' : 'roll'};
+    final (best, s) = farkleBestKeep(g.rolled);
+    final bank = g.scores[seat] > 0 || g.turnPoints + s >= g.entry;
+    return {'k': 'keep', 'i': best, 'then': bank ? 'bank' : 'roll'};
+  }
+
+  @override
+  Doc? leave(Doc state, int seat) => state;
+
+  /// Everything but the seed: every roll is public once it's made.
+  @override
+  Doc public(Doc state) => {...state}..remove('seed');
+
+  /// Phones throw the dice, pick the keeps one by one, stamp a Farkle.
+  @override
+  Duration show(Doc before, Doc after) {
+    final a = _moves(before), b = _moves(after);
+    var ms = 0;
+    for (final m in b.skip(a.length)) {
+      ms += switch (m['k']) {
+        'roll' => 1700,
+        'keep' => 900 + (m['i']! as List).length * 260 + (m['tempo'] as int? ?? 0) * 10,
+        'pass' => 2000,
+        _ => 900,
       };
     }
     return Duration(milliseconds: min(60000, ms));
