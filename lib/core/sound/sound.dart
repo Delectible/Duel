@@ -276,6 +276,12 @@ abstract final class Music {
 
   static String asset(Track t) => 'assets/music/music_${t.name}.m4a';
 
+  /// Where a track plays from: the asset on phones; in the browser its
+  /// address on the site (Flutter serves assets under `/assets/`; the
+  /// base href is always the root, also on /j/CODE).
+  static ja.AudioSource _source(Track t) =>
+      kIsWeb ? ja.AudioSource.uri(Uri.base.resolve('/assets/${asset(t)}')) : ja.AudioSource.asset(asset(t));
+
   /// The browser refused to play before the first tap: try again now (a
   /// tap or key, see [Sound._unlock]).
   static void _kick() {
@@ -333,14 +339,31 @@ abstract final class Music {
         _paused = false;
         // The old track stops at once, whatever the new one takes to load.
         await p.pause();
+        // The browser: a fresh player for every track, streamed from its
+        // address (not read whole into memory), and never waited on for
+        // long. One player reused for track after track could stick on a
+        // load that never finished, and every later pick queued behind it
+        // (the same song until a reload).
+        var player = p;
+        if (kIsWeb) {
+          _player = null;
+          unawaited(p.dispose().catchError((Object _) {}));
+          player = _player = await _make();
+          if (_playing != want) return;
+        }
         try {
-          await p.setAudioSource(ja.AudioSource.asset(asset(want)));
+          await player.setAudioSource(_source(want)).timeout(const Duration(seconds: 20));
         } on Object {
           // Replaced by a newer pick (or it couldn't load): that call (or
-          // silence) it is.
+          // silence) it is. A browser player that hung is let go.
+          if (kIsWeb && _player == player) {
+            _player = null;
+            unawaited(player.dispose().catchError((Object _) {}));
+          }
           if (_playing == want) _playing = null;
           return;
         }
+        if (_player != player) return;
         // Picked another one (or none) meanwhile: that call sorts it out.
         if (_playing != want) return;
         if (_want != want) {
@@ -356,21 +379,21 @@ abstract final class Music {
           if (wait > Duration.zero) await Future<void>.delayed(wait);
           if (_playing != want || _want != want) return;
         }
-        await p.setVolume(fade ? 0 : volume);
+        await player.setVolume(fade ? 0 : volume);
         // Gone to the background (or another pick) meanwhile.
         if (_playing != want || _want != want) {
           if (_playing == want) _playing = null;
           return;
         }
         // play() only finishes when the music stops, so it isn't awaited.
-        unawaited(p.play().catchError((Object _) {}));
+        unawaited(player.play().catchError((Object _) {}));
         if (fade) {
           for (var i = 1; i <= 20; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
             if (_playing != want || _paused) return;
             // Eased, so it doesn't jump in at the start.
             final k = i / 20;
-            await p.setVolume(_level * 0.6 * k * k);
+            await player.setVolume(_level * 0.6 * k * k);
           }
         }
         return;
