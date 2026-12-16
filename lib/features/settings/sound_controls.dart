@@ -7,6 +7,7 @@ import '../../core/sound/sound.dart';
 import '../../core/store/shop.dart';
 import '../../core/theme/record.dart';
 import '../../core/theme/sheet.dart';
+import '../../core/table/table_bits.dart';
 import '../../core/theme/toon.dart';
 import '../store/store_screen.dart';
 
@@ -96,16 +97,24 @@ class SoundControls extends StatelessWidget {
 /// The music-note button in every game's top bar: track and volumes
 /// without leaving the table.
 class SoundButton extends StatelessWidget {
-  const SoundButton({super.key});
+  const SoundButton({super.key, this.small = false});
+
+  /// As small as the chips beside it (Hold'em's info row on its side).
+  final bool small;
 
   @override
   Widget build(BuildContext context) => ToonButton(
     key: const Key('sound sheet'),
     color: Toon.card,
-    padding: const EdgeInsets.all(8),
+    radius: small ? 10 : 14,
+    // Narrower in the side panel (a phone on its side), where the top bar
+    // is tight.
+    padding: small
+        ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
+        : EdgeInsets.all(SidePanel.of(context) ? 5 : 8),
     tooltip: 'Music and sound',
     onPressed: () => showSoundSheet(context),
-    child: const Icon(Icons.music_note_rounded),
+    child: Icon(Icons.music_note_rounded, size: small ? 18 : null),
   );
 }
 

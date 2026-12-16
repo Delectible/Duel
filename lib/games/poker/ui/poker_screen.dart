@@ -654,7 +654,10 @@ class _Hud extends StatelessWidget {
     final narrow = SidePanel.of(context) || MediaQuery.sizeOf(context).width < 400;
     final hand = c.handNumber + (c.phase == TablePhase.shuffle ? 1 : 0);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      // On its side the panel's height is tight.
+      padding: SidePanel.of(context)
+          ? const EdgeInsets.fromLTRB(12, 4, 12, 2)
+          : const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Row(
         children: [
           ToonButton(
@@ -685,6 +688,9 @@ class _Hud extends StatelessWidget {
                   '${c is TournamentController ? '${(c as TournamentController).tournament.left} left · ' : ''}'
                   'Blinds ${chips(sb)} / ${chips(bb)}'
                   '${left == null ? '' : ' · up in $left hand${left == 1 ? '' : 's'}'}',
+                  // Two lines at most: the side panel's height is tight.
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
                 ),
               ],
@@ -701,8 +707,8 @@ class _Hud extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 8),
-          const SoundButton(),
-          const SizedBox(width: 6),
+          // On its side the music button sits with the table's info.
+          if (!SidePanel.of(context)) ...[const SoundButton(), const SizedBox(width: 6)],
           GuideButton(title: "Texas Hold'em", stages: pokerGuide, current: () => pokerStage(c)),
         ],
       ),
