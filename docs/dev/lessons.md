@@ -13,6 +13,10 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
 - He tests on a phone and in a desktop browser at once (same player on
   both): anything online gets tried on two devices.
 
+- The Darkroom session: find it with `list_sessions` (title starts
+  "Darkroom"); share new generic strategies with it there
+  (`send_message`), as `STRATEGIES.md` says.
+
 ## CI and tests
 - Before a main push run `test/sweep_test.dart` and `test/desktop_test.dart`
   (~1 min each) besides the batch's own tests: build 61 failed because a
