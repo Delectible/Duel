@@ -17,6 +17,7 @@ import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/table/left_table.dart';
 import '../../../core/theme/toon.dart' show chips;
 import '../bj_notes.dart';
 import 'bj_tables.dart';

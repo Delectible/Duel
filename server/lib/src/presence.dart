@@ -7,8 +7,13 @@ part of 'referee.dart';
 /// person whose phone has gone quiet ([Presence.goneAfter]: the app was
 /// closed, killed, or lost its connection) doesn't hold the table up:
 /// their turns are played for them at once and they're sat out, then
-/// stood up. Apps too old to check in are never in the list, and keep the
-/// old rules (their clocks run out).
+/// stood up after [Presence.goneForGood] (chips back), whenever the table
+/// is next touched: anyone's check-in or move, the lobby, the hourly sweep
+/// (nothing runs while nobody calls). Their own first call after that
+/// finds them gone (never sat back down), and the table keeps a note
+/// (`idle`: uid -> {at, chips}) so their app can say why. Apps too old to
+/// check in are never in the list, and keep the old rules (their clocks
+/// run out).
 extension Presence on Referee {
   /// How often a phone at a table checks in.
   static const beatEvery = Duration(seconds: 5);
@@ -17,7 +22,12 @@ extension Presence on Referee {
   static const goneAfter = Duration(seconds: 15);
 
   /// Gone this long and they're stood up (chips back).
-  static const goneForGood = Duration(minutes: 2);
+  static const goneForGood = Duration(minutes: 5);
+
+  /// Notes of who was stood up for being away kept this long (at most
+  /// [idleKept] of them per table).
+  static const idleFor = Duration(days: 30);
+  static const idleKept = 20;
 
   /// Check-ins for [table] (uid -> ms).
   Future<Doc> _hereAt(Tx tx, String table) async => {...?await tx.get('here/$table')};
@@ -26,8 +36,12 @@ extension Presence on Referee {
   /// devices (one player can sit at the table from a phone and a browser
   /// at once): kept as `uid:device` too, so one device stepping away
   /// doesn't sit them out while another is still here ([_stepAway]).
+  /// Devices' entries are forgotten after a day; a person's own after
+  /// [idleFor] (one still seated must stay judged by it).
   void _checkIn(Tx tx, String table, Doc here, String uid, {String? device}) {
-    here.removeWhere((_, t) => t is! int || _now - t > const Duration(days: 1).inMilliseconds);
+    here.removeWhere(
+      (k, t) => t is! int || _now - t > (k.contains(':') ? const Duration(days: 1) : idleFor).inMilliseconds,
+    );
     here[uid] = _now;
     if (device != null) here['$uid:$device'] = _now;
     tx.set('here/$table', here);
@@ -61,9 +75,41 @@ extension Presence on Referee {
 
   /// [uid] did something at [table] (a move, a bet): as good as a check-in,
   /// for an app that checks in (one that doesn't stays off the list).
-  Future<void> _sawAt(Tx tx, String table, String uid) async {
+  /// False if they'd been gone too long ([goneForGood]): not checked in;
+  /// the caller stands them up instead (they're back too late).
+  Future<bool> _sawAt(Tx tx, String table, String uid) async {
     final here = await _hereAt(tx, table);
+    if (_quiet(here, uid, after: goneForGood)) return false;
     if (here.containsKey(uid)) _checkIn(tx, table, here, uid);
+    return true;
+  }
+
+  /// Notes on the table [doc] that [uid] was stood up for being away
+  /// ([chips]: what went back to their wallet, once known), so their app
+  /// can say so. Cleared when they sit down again ([_forgetIdle]).
+  void _noteIdle(Doc doc, String uid, {int? chips}) {
+    final notes = {...?(doc['idle'] as Map?)?.cast<String, Object?>()}
+      ..removeWhere((_, n) => n is! Map || _now - ((n['at'] as int?) ?? 0) > idleFor.inMilliseconds);
+    final old = notes.remove(uid) as Map?;
+    notes[uid] = {'at': old?['at'] ?? _now, 'chips': ?(chips ?? old?['chips'])};
+    while (notes.length > idleKept) {
+      notes.remove(notes.keys.first);
+    }
+    doc['idle'] = notes;
+  }
+
+  /// [uid] sat down: no longer stood up for being away.
+  void _forgetIdle(Doc doc, String uid) {
+    final notes = (doc['idle'] as Map?)?.cast<String, Object?>();
+    if (notes == null || !notes.containsKey(uid)) return;
+    doc['idle'] = {...notes}..remove(uid);
+  }
+
+  /// [uid] has a note that they were stood up for being away, without
+  /// [chips] yet.
+  bool _idleWithoutChips(Doc doc, String uid) {
+    final n = (doc['idle'] as Map?)?[uid];
+    return n is Map && n['chips'] == null;
   }
 
   /// [uid]'s phone has checked in before and has since gone quiet for

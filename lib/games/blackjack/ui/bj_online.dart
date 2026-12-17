@@ -95,6 +95,11 @@ class OnlineBjController extends BjController {
   /// again).
   bool get seated => _mine >= 0;
 
+  /// The referee stood you up for being away five minutes ([LeftTable]):
+  /// its note (from the newest table heard), or null. The screen closes
+  /// and says so.
+  Map<Object?, Object?>? get leftIdle => LeftTable.noteOf(_pending ?? _doc, service.uid);
+
   /// The referee is sitting you out: your phone went quiet (back on its
   /// next check-in, which is now).
   bool get away => seated && (_seatDocs[_mine]?['away'] == true);
@@ -154,6 +159,7 @@ class OnlineBjController extends BjController {
     final later = (d['no'] as int? ?? 0) > _roundNo && round != null;
     if (!first && later && (_resting || !_idle)) {
       _pending = d;
+      if (leftIdle != null) _notify();
       return;
     }
     final shuffled = (d['shuffles'] as int? ?? 0) > (_doc['shuffles'] as int? ?? 0);

@@ -165,8 +165,8 @@ void main() {
       // Sam's phone is back: dealt in again.
       t = await ref.bjTick(sam, table, here: true);
       expect(((t['seats']! as List)[seatOf(t, 'sam')!]! as Map)['away'], isNull);
-      // Then it goes for good: stood up after two minutes.
-      for (var i = 0; i < 30; i++) {
+      // Then it goes for good: stood up after five minutes.
+      for (var i = 0; i < 66; i++) {
         now = now.add(const Duration(seconds: 5));
         t = await ref.bjTick(luca, table, here: true);
         if (t['phase'] == 'betting' &&

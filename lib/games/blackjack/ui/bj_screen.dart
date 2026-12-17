@@ -1,4 +1,5 @@
 import 'package:duel/core/theme/desktop.dart';
+import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -18,6 +19,7 @@ import '../../../core/online/reconnecting.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/table/felts.dart';
+import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../../poker/ui/chips.dart';
@@ -224,6 +226,7 @@ class _BjScreenState extends State<BjScreen> {
     // table: kept as a bot game in progress, with its crowd).
     if (widget.doc != null) {
       _account.seatedAt = 'bj:${widget.table.id}';
+      _c.addListener(_leftIdle);
     } else {
       _keepSeat();
       _c.addListener(_keepSeat);
@@ -240,6 +243,23 @@ class _BjScreenState extends State<BjScreen> {
     final nav = Navigator.of(context);
     nav.popUntil((r) => r == route);
     nav.pop();
+  }
+
+  /// The referee stood you up for being away (the app was in the
+  /// background over five minutes): the table closes and says so.
+  void _leftIdle() {
+    final note = _online?.leftIdle;
+    if (note == null || !mounted) return;
+    _c.removeListener(_leftIdle);
+    Seats.release(this);
+    _account.seatedAt = null;
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (route != null && route.isActive) {
+      nav.popUntil((r) => r == route);
+      nav.pop();
+    }
+    unawaited(showLeftTable(nav.context, cash: false, note: note));
   }
 
   /// The save of this local table: which one, and who's sitting at it

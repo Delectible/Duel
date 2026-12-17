@@ -1106,8 +1106,10 @@ class ModDesk {
 
   /// `POST /v1/sweep` or [maybeSweep] (anyone may call it; it runs at most
   /// every [sweepEvery] across instances): ends games and closes parties
-  /// idle for [idleFor], forgets their scoreboards and decks, and cards
-  /// left at cash tables by people who've gone.
+  /// idle for [idleFor], forgets their scoreboards and decks, catches up
+  /// the shared tables with people at them (those gone too long are stood
+  /// up, chips back: `tables`), and cards left at cash tables by people
+  /// who've gone.
   Future<Doc> sweep() async {
     final now = _now;
     final go = await store.transaction((tx) async {
@@ -1117,11 +1119,15 @@ class ModDesk {
       return true;
     });
     if (!go) return {'swept': false};
-    final result = {...await _clear(idleFor.inHours), 'hands': await _staleHands()};
+    final result = {
+      ...await _clear(idleFor.inHours),
+      'tables': await referee.tidyCashTables() + await referee.tidyBjTables(),
+      'hands': await _staleHands(),
+    };
     // What it did, for the overview (the claim above stays as it was).
     await store.transaction((tx) async => tx.set('sweeps/last', {'at': now, 'result': result}));
     _cache.clear();
-    if (result['games'] != 0 || result['parties'] != 0 || result['tools'] != 0 || result['hands'] != 0) {
+    if (const ['games', 'parties', 'tools', 'tables', 'hands'].any((k) => result[k] != 0)) {
       await _log(
         'sweep',
         const {'name': 'Sweep'},
