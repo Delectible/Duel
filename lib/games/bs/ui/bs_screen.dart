@@ -595,56 +595,7 @@ class _Table extends StatelessWidget {
           );
         }
 
-        // Speech bubbles, kept inside the felt: below players along the
-        // top, above the rest, leaning inwards at the edges.
-        for (var p = 1; p < c.players; p++) {
-          final said = c.thinking == p ? '…' : c.speech[p];
-          if (said == null || c.stage == BsStage.over || c.stage == BsStage.dealing) continue;
-          final at = px(spots[p]), f = spots[p];
-          const inset = 22.0, w = 190.0;
-          final red = said == 'BS!';
-          final bubble = SpeechBubble(
-            said,
-            key: ValueKey('say$p-${c.speechId}-${c.thinking == p}'),
-            color: red ? Toon.red : null,
-          );
-          children.add(
-            Positioned(
-              top: at.dy - 66 + (f.dy < 0.25 ? 128 : -32),
-              left: f.dx < 0.3
-                  ? max(inset, at.dx - 54)
-                  : f.dx > 0.7
-                  ? null
-                  : (at.dx - w / 2).clamp(inset, max(inset, size.width - w - inset)),
-              right: f.dx > 0.7 ? max(inset, size.width - at.dx - 54) : null,
-              child: f.dx >= 0.3 && f.dx <= 0.7
-                  ? SizedBox(
-                      width: w,
-                      child: Center(child: bubble),
-                    )
-                  : ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: w),
-                      child: bubble,
-                    ),
-            ),
-          );
-        }
-
-        // The Ghost's word, by the Ghost.
         final ghost = c.speech[bsGhostSeat];
-        if (ghost != null && c.stage == BsStage.playing) {
-          final at = ghostAt;
-          children.add(
-            Positioned(
-              left: min(at.dx - 30, size.width - 170),
-              bottom: size.height - at.dy + 26,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 150),
-                child: SpeechBubble(ghost, key: ValueKey('ghost-${c.speechId}'), color: Toon.cardFace),
-              ),
-            ),
-          );
-        }
 
         // Your hand.
         children.add(
@@ -656,20 +607,103 @@ class _Table extends StatelessWidget {
           ),
         );
 
-        // What you said, over your hand.
+        // What everyone says, each by its player, kept on the felt and
+        // clear of the faces, the pile, the Ghost, the hands and each
+        // other: yours over your hand; the others below the players along
+        // the top, above the rest, else beside them.
+        final n = c.game.hands[0].whereType<Object>().length;
+        final step = n <= 1 ? 0.0 : min(card * 0.7, (size.width - 24 - card) / (n - 1));
+        final hand = Rect.fromCenter(
+          center: Offset(size.width / 2, size.height - 4 - (card * 1.4 + 22) / 2),
+          width: card + step * (n - 1),
+          height: card * 1.4 + 22,
+        );
+        final hard = <Rect>[
+          Rect.fromCenter(
+            center: centre,
+            width: 176 * scale,
+            height: (wide ? _Middle.short : _Middle.tall) * scale,
+          ),
+          Rect.fromCenter(center: ghostAt, width: 56, height: 56),
+          hand,
+          for (var p = 1; p < c.players; p++) Rect.fromCenter(center: px(spots[p]), width: 108, height: 126),
+        ];
+        // The Ghost's word, by the Ghost.
+        if (ghost != null && c.stage == BsStage.playing) {
+          final spot = bubbleSpot(
+            text: ghost,
+            context: context,
+            seat: Rect.fromCenter(center: ghostAt, width: 56, height: 56),
+            area: size,
+            sides: const [BubbleSide.above, BubbleSide.right, BubbleSide.left, BubbleSide.below],
+            // It floats over the pile, so it may talk over it too.
+            hard: hard.skip(1).toList(),
+            always: true,
+          );
+          if (spot != null) {
+            hard.add(spot);
+            children.add(
+              BubbleAt(
+                spot,
+                bubble: SpeechBubble(ghost, key: ValueKey('ghost-${c.speechId}'), color: Toon.cardFace),
+              ),
+            );
+          }
+        }
         final yours = c.speech[0];
         if (yours != null && c.stage != BsStage.over && c.stage != BsStage.dealing) {
-          children.add(
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: card * 1.4 + 34,
-              child: Center(
-                child: SpeechBubble(
+          final spot = bubbleSpot(
+            text: yours,
+            context: context,
+            seat: hand,
+            area: size,
+            sides: const [BubbleSide.above, BubbleSide.right, BubbleSide.left],
+            gap: 8,
+            hard: hard,
+            always: true,
+          );
+          if (spot != null) {
+            hard.add(spot);
+            children.add(
+              BubbleAt(
+                spot,
+                bubble: SpeechBubble(
                   yours,
                   key: ValueKey('say0-${c.speechId}'),
                   color: yours == 'BS!' ? Toon.red : Toon.yellow,
                 ),
+              ),
+            );
+          }
+        }
+        for (var p = 1; p < c.players; p++) {
+          final said = c.thinking == p ? '…' : c.speech[p];
+          if (said == null || c.stage == BsStage.over || c.stage == BsStage.dealing) continue;
+          final at = px(spots[p]), f = spots[p];
+          final inwards = f.dx <= 0.5 ? BubbleSide.right : BubbleSide.left;
+          final outwards = f.dx <= 0.5 ? BubbleSide.left : BubbleSide.right;
+          final spot = bubbleSpot(
+            text: said,
+            context: context,
+            seat: Rect.fromCenter(center: at, width: 108, height: 126),
+            level: at.dy - 10,
+            area: size,
+            sides: f.dy < 0.25
+                ? [BubbleSide.below, inwards, outwards]
+                : [BubbleSide.above, inwards, BubbleSide.below],
+            hard: hard,
+            // Claims and calls are the game: never left out.
+            always: true,
+          );
+          if (spot == null) continue;
+          hard.add(spot);
+          children.add(
+            BubbleAt(
+              spot,
+              bubble: SpeechBubble(
+                said,
+                key: ValueKey('say$p-${c.speechId}-${c.thinking == p}'),
+                color: said == 'BS!' ? Toon.red : null,
               ),
             ),
           );
@@ -1483,6 +1517,8 @@ class _Controls extends StatelessWidget {
         BsStage.playing =>
           g.phase == BsPhase.answer
               ? (g.last?.player == 0 ? 'Waiting to see if anyone calls…' : 'Answers are in…')
+              : g.turn == 0
+              ? 'Your turn'
               : "${c.personas[g.turn].name}'s turn",
       };
       body = SizedBox(

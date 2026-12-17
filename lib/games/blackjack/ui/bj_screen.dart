@@ -710,10 +710,11 @@ class _Table extends StatelessWidget {
         children.add(
           Positioned(
             key: const ValueKey('dealer says'),
-            // Left of Dot, where there's room (the shoe's on the right).
+            // Left of Dot (face and name, centred), where there's room
+            // (the shoe's on the right).
             left: 10,
             top: 6,
-            right: size.width / 2 + 40,
+            right: size.width / 2 + 66,
             child: Align(
               alignment: Alignment.topRight,
               child: SpeechBubble(said, key: ValueKey('say-1-${c.speechId}')),
