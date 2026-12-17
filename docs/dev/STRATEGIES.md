@@ -100,6 +100,12 @@ repo's own lessons file.
   take their intrinsic size; give it a tight one when size must hold.
 
 ## Docs as memory
+- Keep CLAUDE.md and the lessons current and lean as you go, not at the
+  end: a new strategy, a gotcha, a changed rule goes in the same session
+  (docs-only commits need no permission and don't build). Prune what's
+  stale or duplicated when you touch a file.
+- A problem that has come up twice gets a lessons entry: never make the
+  same mistake a third time.
 - CLAUDE.md stays short: the rules for every session and a map of the
   docs to read per area.
 - Every requested change gets a numbered changelog item, in each repo's
