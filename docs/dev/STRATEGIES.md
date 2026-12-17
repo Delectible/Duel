@@ -69,6 +69,11 @@ repo's own lessons file.
   several phone (upright and sideways) and desktop sizes, PNGs every few
   hundred ms, plus a per-frame programmatic check (e.g. overlapping
   rects); then read the images.
+- Scripted edits to big files: replace an exact, asserted-unique string;
+  when slicing (`s[:a] + s[b:]`), find the end marker from the start
+  (`s.index(end, a)`) and assert `a < b`. Check `git diff --stat` before
+  committing: a marker that also appeared earlier once duplicated ~200
+  lines.
 - Browser bugs: Playwright on a local release build (served with the
   site's real headers), screenshots after each step.
 - Keep a persistent debug log in the app (kept over restarts, flushed on
