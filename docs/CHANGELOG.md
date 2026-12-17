@@ -920,6 +920,14 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **67.4 Cashing out says "Cashed out."** online too, not "Cashing out
   after this hand".
 
+- [~] **67.6 Top up says "Next hand"**: a top-up made mid-hand turns the
+  button green, "Next hand" (an hourglass in the side panel), until the
+  chips come in.
+
+- [~] **67.7 Chips sit in the betting circle**: `ChipPile(centered: true)`
+  centres the pile itself on its spot (the amount hangs beside it), for
+  Blackjack's painted circles, yours and the bots'.
+
 ### 66. After 1.8.2 (requested 2026-12-16)
 
 - [x] **66.1 Browser music: every track the same** → 1.9.0 · 2026-12-16 · b5d7aba ·: on a desktop browser

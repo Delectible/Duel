@@ -828,7 +828,7 @@ class _BotBet extends StatelessWidget {
           ? null
           : FittedBox(
               fit: BoxFit.scaleDown,
-              child: ChipPile(amount: staked, perStack: 4),
+              child: ChipPile(amount: staked, perStack: 4, centered: true),
             ),
     );
   }
@@ -1216,7 +1216,7 @@ class _YourBet extends StatelessWidget {
       height: 56,
       child: Center(
         child: amount > 0
-            ? ChipPile(amount: amount, stacks: 3, perStack: 5)
+            ? ChipPile(amount: amount, stacks: 3, perStack: 5, centered: true)
             : Text(
                 'BET',
                 style: Toon.text(14, weight: FontWeight.w700, color: Colors.white70),

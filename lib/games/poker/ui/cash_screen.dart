@@ -527,17 +527,22 @@ class _CashHud extends StatelessWidget {
           const SizedBox(width: 6),
         ],
         // In the narrow side panel (phone on its side), Top up is an icon.
+        // A top-up waiting for the hand to end says so on the button.
         ToonButton(
           key: const Key('top up'),
-          color: Toon.yellow,
+          color: pending > 0 ? Toon.green : Toon.yellow,
           padding: SidePanel.of(context)
               ? const EdgeInsets.all(8)
               : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          tooltip: 'Top up',
+          tooltip: pending > 0 ? '+${chips(pending)} comes in next hand' : 'Top up',
           onPressed: onTopUp,
           child: SidePanel.of(context)
-              ? const Icon(Icons.add_circle_outline_rounded, size: 20)
-              : Text('Top up', style: Toon.text(14)),
+              ? Icon(pending > 0 ? Icons.hourglass_top_rounded : Icons.add_circle_outline_rounded, size: 20)
+              : Text(
+                  pending > 0 ? 'Next hand' : 'Top up',
+                  key: const Key('top up label'),
+                  style: Toon.text(14),
+                ),
         ),
         const SizedBox(width: 6),
         const OtherDevicesChip(),

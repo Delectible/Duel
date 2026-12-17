@@ -32,13 +32,25 @@ List<Color> chipsFor(int amount, {int cap = 15}) {
 
 /// Stacks of round chips seen from a little above, with the amount in a
 /// pill beside them. Up to [stacks] stacks of [perStack] chips.
+///
+/// [centered]: the pile alone is the widget's size, so whatever centres it
+/// (a betting circle painted on the felt) centres the chips; the amount
+/// hangs off to the right, outside the box.
 class ChipPile extends StatelessWidget {
-  const ChipPile({super.key, required this.amount, this.label = '', this.stacks = 1, this.perStack = 6});
+  const ChipPile({
+    super.key,
+    required this.amount,
+    this.label = '',
+    this.stacks = 1,
+    this.perStack = 6,
+    this.centered = false,
+  });
 
   final int amount;
   final String label;
   final int stacks;
   final int perStack;
+  final bool centered;
 
   static const chipWidth = 22.0;
   static const _thick = 3.6;
@@ -54,23 +66,32 @@ class ChipPile extends StatelessWidget {
     final tallest = piles.map((p) => p.length).reduce(max);
     final width = chipWidth + (n - 1) * chipWidth * 0.78;
     final height = chipWidth * 0.5 + _thick * tallest + 2;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        RepaintBoundary(
-          child: CustomPaint(size: Size(width, height), painter: _ChipsPainter(piles)),
-        ),
-        const SizedBox(width: 3),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          decoration: BoxDecoration(
-            color: Toon.inkLight.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text('$label${chips(amount)}', style: Toon.text(13, color: Colors.white)),
-        ),
-      ],
+    final pile = RepaintBoundary(
+      child: CustomPaint(size: Size(width, height), painter: _ChipsPainter(piles)),
     );
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: Toon.inkLight.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text('$label${chips(amount)}', maxLines: 1, style: Toon.text(13, color: Colors.white)),
+    );
+    if (centered) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          pile,
+          Positioned(
+            left: width + 3,
+            top: 0,
+            bottom: 0,
+            child: Center(widthFactor: 1, child: pill),
+          ),
+        ],
+      );
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: [pile, const SizedBox(width: 3), pill]);
   }
 }
 
