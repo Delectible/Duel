@@ -37,6 +37,12 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
   against faces, plates, badges and cards. Bubbles go through
   `bubbleSpot` / `BubbleAt` (table_bits.dart) now: use them for any new
   game.
+- Layout clashes came up three times (poker bubbles, Liar's Dice seats,
+  Blackjack chips) and tests passed each time: they only show in
+  screenshots. For any table change, look at the `small` and `small_land`
+  PNGs mid-reveal (cups lifted, everyone talking), and give anything that
+  pops up (bubbles, lifted cups) its own room: a fixed slot smaller than
+  the bubble lets it spill under the next widget.
 - Browser checks: Playwright against a local `flutter build web --wasm`
   served with COOP / COEP headers; change the DPR through CDP
   (`Emulation.setDeviceMetricsOverride`) to reproduce zoom glitches.
