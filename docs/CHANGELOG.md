@@ -953,6 +953,14 @@ Bots first; online with a party comes later (each needs the referee).
   centres the pile itself on its spot (the amount hangs beside it), for
   Blackjack's painted circles, yours and the bots'.
 
+- [~] **67.9 Fix Liar's Dice** (requested 2026-12-17): four or more bots
+  sit in two staggered rows on its side too (one arc overlapped cups,
+  names and speech); cups lift less and the rows start lower, so a
+  reveal isn't cut off at the top; the bid plaque sits below the seats
+  and their speech; names get the room between seats; "You call X a
+  liar", not "You calls". The commentary strip (every game) fades the
+  old line out before the new one comes in, so two lines never overlap.
+
 ### 66. After 1.8.2 (requested 2026-12-16)
 
 - [x] **66.1 Browser music: every track the same** → 1.9.0 · 2026-12-16 · b5d7aba ·: on a desktop browser

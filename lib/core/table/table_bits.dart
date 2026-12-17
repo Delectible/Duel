@@ -329,7 +329,13 @@ class CommentaryStrip extends StatelessWidget {
               child: SizedBox(
                 height: lines * 17.0 + 6,
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
+                  duration: const Duration(milliseconds: 300),
+                  // The old line fades out before the new one fades in, so
+                  // two lines never show on top of each other.
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: CurvedAnimation(parent: a, curve: const Interval(0.5, 1)),
+                    child: child,
+                  ),
                   layoutBuilder: (current, previous) {
                     // A line that comes back while an old copy still fades
                     // out would clash: show each line once.
