@@ -1,0 +1,272 @@
+# Online: how the code works
+
+Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online/`, `lib/features/party/`, `lib/features/friends/` or `server/`.
+
+- App: `lib/core/online/`: `FirebaseConfig` (Android / iOS options and
+  the referee's URL), `Online.start()` in `main.dart` (never blocks the
+  app if Firebase fails; stays offline on Play's pre-launch robots:
+  `duel/device` `testLab` in `MainActivity.kt`; then `PartyScope` is null and Friend mode says
+  so). `party.dart`: `PartyService` (sign-in, create / join / leave /
+  start, match calls; follows the live party + match docs, keeps the
+  newest `version`; `Account.partyId` rejoins on launch) over an
+  `OnlineBackend` (`firebase_backend.dart`; tests: `test/online/
+  fake_server.dart` = the real referee + routes in memory, run on the
+  test clock, never in `runAsync`).
+- Friend mode: `features/party/party_screen.dart` (start / join by code,
+  members, crown on the host). The host's Play! in the preview calls
+  `party.start`; home's `_MatchWatcher` opens `GameInfo.openOnline` on
+  every phone (`pushGame`: a screen closed before it built doesn't stay
+  `onScreen`; the preview closes only itself, `closePreview`, as the game
+  can open before `start` answers). `blocked()` greys games without
+  `openOnline` ("Online soon"); for guests only the preview's Play! says
+  the host picks (`blocked(setup, tile: true)` on the grid). In Friend
+  mode the Poker Lounge tile opens the Sit & Go preview. Online screens say
+  `party.showing(this, gameId)` / `hidden(this)`; when the party moves on
+  to another game the watcher closes a stale screen and opens the new one
+  (`test/online/continuity_test.dart`).
+- Pips (wallet): the referee keeps each balance in `wallets/{uid}`
+  (`Referee.wallet`, `POST /v1/wallet {carry, id, delta}`; only the owner
+  reads it). `PartyService` signs in at launch, carries the phone's
+  balance over once, then reports bot games (`Account.walletReport` /
+  `walletHeard`: `_base` = the server's, `_unsynced` = changes since, one
+  report in flight resent by id) and follows the live wallet. Online
+  stakes: `_newMatch` takes them (refuses if someone lacks the pips or
+  never synced); `_save` pays the pot once the match is over (`payouts` in
+  the result: winner takes all, partners split via `Result.winners`, bots'
+  shares are the bank's, `ended` / draw = stakes back for those in).
+  Online tickets come from `party.ticket(account, match)` (`paid`: stats
+  only; the pips move on the server).
+- Leaving and coming back (`features/party/lobby.dart`, all from the
+  server's match: `left`, `standIns`, `paused`): one person left among
+  bots → the game ends (`reason: ended`, stakes back for those in); a
+  one-on-one with no bots → the other wins; 2+ still in → `paused` until
+  the host (or the next person playing, made host) picks bot / end
+  (`PausedCard`; any phone brings in the bot after 30 s). Leavers see Game
+  In Progress (preview) / Rejoin (`NowPlaying` on the party screen); the
+  stake they lost comes back (`Account.leftGame` / `takeBack`). One live
+  game per party; the host can end it (`endMatch`). The watcher only opens
+  a game for `party.inGame`.
+- Staying connected (`server/lib/src/party_presence.dart`, `PartyService`):
+  `POST /v1/parties/<id>/check` = hello (launch, resume, name / face /
+  version changes; writes only what changed; 404 = party over, forgotten);
+  members not seen for 10 min are `away` (dimmed, left out of new games,
+  the crown handed on); `start` refuses naming who must update; the party
+  doc's `playing` = {match, game, names}. A turn missed by a phone seen
+  lately gets an `away` stand-in (bot) instead of a forfeit, cleared by its
+  next move / `rejoin`. Listeners: cache-only "missing" ignored, errors
+  re-listen after 3 s and fetch (`/v1/matches/<id>/get`); the watchdog
+  runs each second while a party game is on screen (`showing`; refetch
+  when overdue, rejoin an away seat; a finished game whose party has gone
+  quiet asks the party, which follows its next game); moves resent on
+  network drops (~90 s) while the version stands; a left seat can't move
+  (your other device shows `LeftCard`: Rejoin); background calls are
+  `quiet`; `party.trouble` shows `ReconnectingBar`. Tests:
+  `test/online/robust_test.dart` (`FakeServer.cut` / `stalled` /
+  `loseAnswers`).
+- One seat at a time (`core/session/seats.dart` `Seats` / `SeatHolder`,
+  `features/party/party_call.dart`): a party game starting while you're at
+  a table or a bot game rings `PartyCall` (Join gets up properly; Not now
+  or 20 s = `POST /v1/matches/<id>/away`, a bot keeps your seat);
+  `takeSeat` / `leaveOtherTable` ask "Leave X to play Y?" (online shared
+  tables); a game without the party (bot games, lounge tournament / boss,
+  local cash / Blackjack tables) asks "Start a game without your party?"
+  and leaves it (`playWithoutParty`; Bots / Friend is only the bar's
+  view); the referee
+  refuses a second table seat (`_oneSeat`); lobbies return `elsewhere`.
+  `Account.seatedAt` reopens your cash / Blackjack table on launch.
+- Card games online (Crazy Eights, Go Fish, Spades, Blitz): server
+  `card_games.dart` (`SeededCardGame`: seed + dealer + `order` + move log
+  `{p, kind, …}`, replayed through the engine; Spades: `wants` → `pairUp`
+  → `order`, next hand dealt by itself; Blitz: `blitzMoveToJson` /
+  `FromJson`, and the phone's engine gets `origin` (its turned-round
+  seat 0) so deals, wars and knockouts run in the server's seat order). App: `core/online/online_link.dart`
+  (`OnlineLink`: rotation `local`/`pos`, `next()` / `send()`, clock claim;
+  `OnlineGameFrame`: stake, pause card, ended card, fresh table per match)
+  and each controller's `link` (plays the next logged move where a bot
+  would decide). Party `mode` (`host` / `vote` / `first`), `Referee.vote`.
+- Online Goofspiel and Bank! (`server/lib/src/party_games.dart`):
+  moves any seat makes at any time skip the version check
+  (`OnlineGame.unversioned`). Goofspiel (`GopsGame`): bids hidden until
+  all are in (public: `prizes` turned up, finished rounds' `bids`,
+  `ready`; your own in `hands`); bots bid first, the clock runs on the
+  first person still to bid. Bank! (`BankOnline`): the referee rolls
+  (seed secret), a bank names its roll (`at`, `round`), bots bank right
+  after a roll (`withBots` gives their levels), and bots' / leavers'
+  rolls wait `botWait` before any phone claims them, so people can bank
+  between rolls. App: `GopsController` / `BankController` take a `link`
+  (`GopsScreen.online`, `BankScreen.online`).
+- Online BS (`BsOnline`): hands stay secret (each phone rebuilds its view
+  with `BsPhone` from the public log and its own `hands/{uid}` doc);
+  `OnlineGame.turnTime(state)` gives a game's own (shorter) clock.
+- Online Farkle (`FarkleOnline`, `party_games.dart`): the referee rolls
+  from the secret seed; log `{p, k: roll, dice}` / `keep, i, tempo` /
+  `bank` / `pass` (written right after a roll that scores nothing). A
+  phone sends `{k: roll}`, `{k: keep, i, then: roll | bank}` or `{k:
+  bank}`; timeouts keep the best and bank. `FarkleController` takes a
+  `link` (`FarkleScreen.online`) and plays the log back (bots' picks one
+  by one). `gameSince` 1.9.0.
+- Online Four in a Row: `RowScreen.online` with `OnlineRowController`
+  (implements `RowTable`, like the bot's `RowController`): you're always
+  red (seats remapped), your drop shows at once, turn ring counted from
+  `turnAt`, either phone claims a turn that ran out, Rematch / Back to
+  party.
+- Bots online: the host sets `party.bots` (`PartyBot`: name, look,
+  difficulty; party screen), they take seats (`bot:N`) and the referee
+  plays them. Online Hold'em: `PokerScreen.online` +
+  `OnlinePokerController` (part of `poker_controller.dart`; replays the
+  server's moves through the same table via the controller's hooks:
+  `_canDeal`, `_nextDeck` (`Deck.lazy`), `_canAdvance`, `_actFor`; you at
+  seat 0, seats turned round). Your cards: `party.mine`.
+- Referee: `server/` (own Dart package, excluded from the app's analyze):
+  `Referee` (parties, matches, moves with a `version` check, timeouts,
+  forfeit, rematch, wallets) over a `Store` (`MemoryStore` in tests,
+  `FirestoreStore` on Firestore REST), `api.dart` (shelf routes, Firebase
+  ID token check), `games.dart` (`OnlineGame` per game: Four in a Row,
+  `poker_game.dart` Hold'em: `replay` rebuilds the hand and `TableReads`;
+  hidden `styles` per seat (public once over); bot moves logged as
+  `[kind, amount, tempo%]`, phones wait `onlineThinkMs`, `show` adds it to
+  the next clock; `{kind: show, hand}` turns a person's cards up after a
+  hand (out of turn: `OnlineGame.aside` keeps the clock; state `shows`,
+  public `mucked` / `showed`; mucked cards still go out so phones settle
+  the pot, but aren't shown or read); full state in `secrets/{id}`, public in the
+  match, `private` per player in `matches/{id}/hands/{uid}`). Players only
+  read Firestore; only the referee writes.
+  Every write goes through `_put`, which stamps `expireAt` (games a day
+  after the last move, parties 30 days); Firestore TTL deletes them.
+  Matches are written with `_save` (pays out the pot); wallets never
+  expire.
+  **The sweep** (`ModDesk.sweep`, at most hourly via `sweeps/last`; no
+  scheduler: `maybeSweep` rides on phones' `/v1/hello` and the mod desk,
+  `POST /v1/sweep` too): games with no move for an hour end, parties
+  untouched for an hour close (kept while a member is on its screen or in
+  its game: `_inUse`), with their `boards/` and `deck/`; shared tables
+  with people caught up (`tidyCashTables` / `tidyBjTables`: those gone
+  5 min stood up); cash-table cards
+  of people who've gone (`forgetCashHands`; leaving deletes them too). TTL
+  groups (online.yml): matches, secrets, hands, parties, codes, transfers,
+  links, limits, boards, deck, deckSecrets, inbox, modlog (90 days).
+- Moderators (`lib/features/moderator/`, debug menu > Moderator): the
+  password once (`ModLoginScreen` → `POST /v1/mod/register`; server
+  `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then
+  `mods/{uid}` (checked on every `/v1/mod/<what>`, cached 3 min;
+  `Account.moderator` only skips the password screen). `ModDesk`
+  (`server/lib/src/mod_desk.dart`): tabs overview (default: the
+  `attention` status line, main counts, free tier a line each, last sweep
+  from `sweeps/last` {at, result}, who's online; More: versions,
+  platforms) / parties (a `PartyCard` each: members with Kick, live game
+  with End game, End party, Clear idle) / players / tables (lean: cash
+  and blackjack; More: check-ins, dealers, scoreboards) / usage (Server
+  details folded at the bottom) / admin, and `action` (logged in
+  `modlog`); `live` / `server` and full `tables` still answer older apps;
+  answers cached per instance (`_games`, `_sharedTables`, `liveTab`
+  shared by overview and parties); `ModMore` folds the less-used bits;
+  lists through `Browser` (`browse.dart`, 50 a page, counts by
+  aggregation); usage (`usage.dart`) from Cloud Monitoring, else the
+  referee's own counts (`ServerStats` + `CountingStore`, "Estimates") vs
+  `FreeTier`. Actions in `moderation.dart` (part of the referee): end
+  party / match, kick, stand up, reset table, wallet, forget unnamed
+  players (`ModDesk._forgetUnnamed`), remove one player (`forgetPlayer`;
+  the player sheet also lists their devices), notice
+  (`config/notice`, public read: `NoticeBanner` on home; `paused` makes
+  `_modGate` refuse new matches and seats). App: `ModController` over a
+  `ModApi` (tests: a fake), refresh every 30 s while open.
+- Players, friends, push (no accounts, ever: anonymous uids). Referee
+  `players.dart` / `friends.dart` (parts of referee.dart), routes in
+  `social_api.dart`: `POST /v1/hello` (never before the welcome screen is done:
+  `Account.newPlayer`; name, face, version, platform,
+  label, doing, away, installId, fcm, restoreKey once) updates this
+  install's entry in `players/{uid}.devices` (writes only on a change or
+  when its `seen` is ≥ 100 s old; present = any device not away and seen
+  < 4 min: `Outbox.present`), answers `friendCode` and `owner` (false:
+  this install was removed). `/v1/restore` (saved uid + any device's key
+  → custom token, `TokenMinter`: `IamTokenMinter` signs with the
+  referee's own SA, tests `FakeMinter`), `/v1/transfer/start|claim`
+  (1.7's move: 8-char code, 10 min, data as JSON text; the claim makes
+  the new install the only device), wrong codes limited (`limits/{uid}`,
+  5 per 10 min). `friends/{uid}` (mutual at once; by
+  code via `friendCodes/{CODE}` or by uid if in the same party / match),
+  `/v1/invite` (friends only; makes a party). Push: `push.dart`
+  (`Outbox` wraps the Store, queues `Push`es per transaction, sends
+  after commit through `FcmPusher` (FCM v1), drops dead tokens;
+  `onlyIfAway`): invite, friend added, game started (away members), your
+  turn while away (once per turn, never bots). Invites and new friends
+  also land in `inbox/{uid}` (latest only, a day; `note` id in both),
+  which an open app shows as a banner (`Social._watchInbox`), push or
+  not. Invites also wait in `invites/{uid}` (5 min standing, kept an hour:
+  a second invite into the same party is `Push.inboxOnly`, no second
+  notification); `/v1/friends` answers `invites`, shown in Friends
+  (`PendingInvite`, Join); `openInvite` refuses one older than 5 min. `players/{uid}.party` (set on create / join, checked by hello)
+  lets a player's other devices `adopt` their party; devices keep their
+  own `doing` (`standAside` skips when another device plays the match). App: `identity.dart`
+  (`IdentityBackend`: restore on a changed uid, `PrefsIdentityStore`;
+  Android Auto Backup keeps `FlutterSharedPreferences.xml`), `social.dart`
+  (`Social.of(party)`: hello on launch / away / `Doing` changes /
+  2 min heartbeat, `linkOut` / `linkIn` / `devices` / `removeDevice`,
+  removed notice, `profile`),
+  `doing.dart` (`DoingMark` per screen, `Doing.observer`), `push.dart`
+  (`FcmPush`, `NoPush`), `friends_service.dart`; UI in
+  `features/friends/` (`FriendsScreen`, `AddFriendButton` on party
+  members and recaps, `SocialWatcher` around home: taps, banners,
+  `openInvite`; `link_device.dart`). Tests: `test/online/social_fakes.dart`
+  (`Phone`, `FakeAuth`, `FakePush`), `server/test/social_test.dart`.
+  iOS push: `ios/Runner/Runner.entitlements`, signed in by the
+  TestFlight export (falls back to an export without push).
+- Linked devices and your account on the server (`docs/WEB.md`): one
+  player (uid) on several devices. Referee: `players/{uid}.devices`
+  (installId → platform, label, fcm, restoreHash, seen, added, away; at
+  most 8, the one seen longest ago dropped; old single-install fields
+  turned into one device on the next hello; removed ones in
+  `formerInstalls`), `/v1/link/start` (8-char code in `links/{CODE}`,
+  10 min, TTL) and `/v1/link/claim` (adds the device, keeps the others;
+  a 1.7 move code works too), `/v1/devices`, `/v1/devices/remove`;
+  pushes go to every device's token. `profiles.dart`: `profiles/{uid}`
+  {data (JSON text), version, at}, `POST /v1/profile {data, version}`
+  compare-and-set (409 carries the current), `/v1/profile/get`, never
+  expires. App: `core/account/profile_merge.dart` (`ProfileMerge`: which
+  saved keys are synced, `merge` (unions, the higher count, newest wins
+  by the `at` stamps `Account` keeps per choice; ties to the server's),
+  `apply`), `Account.profile` / `applyProfile` / `linkedIn` (settings
+  follow you too: `ProfileMerge.settings` = sound, volumes, music, recent
+  stakes, the lounge game, mod; a profile without them keeps the device's), `core/online/profile_sync.dart`
+  (`ProfileSync`, `Social.profile`: follows the doc, merges, saves 5 s
+  after changes and on going away, re-merges on 409); UI
+  `features/friends/link_device.dart` (`DeviceButtons` in Settings,
+  `LinkOutScreen`, `LinkInScreen`, `DevicesScreen`, `LinkOffer` on home,
+  the welcome screen's "Link it"). Tests: `server/test/social_test.dart`,
+  `test/account/profile_merge_test.dart`, `test/online/identity_test.dart`,
+  `test/friends/friends_test.dart`.
+- Devices follow each other (one player on a phone and a browser, say):
+  check-ins at cash / Blackjack tables carry `device` (`PartyService.device`
+  = the installId; `here/{table}` keeps `uid:device` too), so one device
+  stepping away (`tick {away}`, `/away {idle, device}`) never sits you out
+  or brings in a bot while another is still there. The referee notes
+  where you sit on `players/{uid}.at` {kind: cash|bj, id, name}, only when
+  it changes (`_putCash` / `_bjPut` → `Presence._noteSeats`; a cash seat
+  `leaving` counts as gone, and doesn't block sitting elsewhere), and
+  clears `players/{uid}.party` on leaving the party. App: `MyDevices`
+  (`core/online/devices.dart`, `Social.mine`: follows `players/{uid}`;
+  `others` = your other devices in the app (seen < 4 min, not away) with
+  their `doing`; `at`; adopts a new `party` at once), `DeviceFollower`
+  (`features/home/device_follow.dart`, around home: `at` set → the table
+  opens here via `openSharedTable` (also `_backToTable`'s; never twice:
+  `Seats.table` / `Seats.opening`, which the lobbies set before sitting);
+  cleared while another device is on → `Seats.closeTable` (`HeldSeat.where`
+  / `close`: closes without getting up); a launch note `showDeviceNote`
+  when another device is already there; never over a bot game).
+  `_MatchWatcher`: a party game left on another device
+  (`PartyService.leftElsewhere`, others on) goes home here; opening a game
+  another device plays shows the note. `IdleWatch.elsewhere`: no "Are you
+  still here?" while another device is at the same game / table. UI:
+  `features/friends/other_devices.dart` (`OtherDevicesBanner` on home,
+  `OtherDevicesChip` in `GameTopBar` and the cash HUD, `showOtherDevices`).
+  Followers only read: opening or closing a screen this way never sits
+  down or gets up. debugPrint lines start `devices:`. Tests:
+  `server/test/devices_test.dart`, `test/online/devices_follow_test.dart`.
+- `firebase/`: `firestore.rules` (+ emulator config). Test locally from
+  `firebase/`: `firebase emulators:exec --only firestore --project
+  demo-duel "cd ../server && dart test"`.
+- `.github/workflows/online.yml`: checks server/ (analyze, format, tests on
+  the emulator, image build) on every push touching it; on `main` also
+  deploys the rules and the referee (Cloud Run, us-east4) if
+  secret `GCP_DEPLOY_KEY` and variable `FIREBASE_PROJECT` exist (made by
+  `tool/online/setup_gcp.sh`). Server-only changes don't build the app.

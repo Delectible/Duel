@@ -1,0 +1,75 @@
+# Duel lessons
+
+Things learned the hard way on this repo. Generic habits (shared with
+Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
+
+## Working with Luca
+- He judges sound by ear and says so bluntly ("washing machine", "car
+  without tyres"): believe it, don't defend it. For sound / music, offer
+  2–3 short A/B clips before committing a direction.
+- "push" or "push when done" counts as "push to main" for that batch.
+  "promote" = run `promote-closed.yml` once the build is on internal
+  testing.
+- He tests on a phone and in a desktop browser at once (same player on
+  both): anything online gets tried on two devices.
+
+## CI and tests
+- Before a main push run `test/sweep_test.dart` and `test/desktop_test.dart`
+  (~1 min each) besides the batch's own tests: build 61 failed because a
+  new first-time overlay (BS Ghost card) covered the guide button. Any new
+  overlay must be closable by the sweep (it taps `Key('intro ok')`).
+- Landscape phones (`phones` in `test/screens.dart`, `small_land`) are
+  where new top-bar buttons overflow; give side-panel buttons a compact
+  form.
+- No Android SDK locally: CI is the only native compiler; treat new native
+  plugins as the riskiest part of a batch.
+- Tooling: Flutter 3.47.8 and a Dart SDK live in the scratchpad (download
+  the pinned tarball from storage.googleapis.com if missing, ~10 min; the
+  Dart SDK alone runs `server/` tests: `dart test -x emulator`). Format
+  with `dart format -l 110`.
+- Overlap hunting that worked: a scratch widget test plays bot games at
+  each phone / desktop size with bots forced to talk, saves PNGs every few
+  hundred ms (`SHOTS=dir`) and checks every frame's `SpeechBubble` rects
+  against faces, plates, badges and cards. Bubbles go through
+  `bubbleSpot` / `BubbleAt` (table_bits.dart) now: use them for any new
+  game.
+- Browser checks: Playwright against a local `flutter build web --wasm`
+  served with COOP / COEP headers; change the DPR through CDP
+  (`Emulation.setDeviceMetricsOverride`) to reproduce zoom glitches.
+
+## Music
+- Real tempos of the CC0 tracks were 1.5x the first estimate (lounge 129,
+  tiki 102, lofi 158, tavern 173, arcade 77): check beats by ear / grid.
+- Gapless loops: mp3 can't loop cleanly; AAC with our edit list can
+  (`tool/music/encode_loop.py`, checked by `test/music_test.dart`);
+  ffmpeg's AAC alone does not trim end padding. ExoPlayer uses the edit
+  list only if delay and padding are each under 4 frames; keep length a
+  multiple of 1024.
+- Loop finding: spectral match first, then onset envelope, then waveform;
+  30 ms crossfade. Low match scores need `--min` lowered.
+- Brushes from samples sounded bad every time; recorded soft ride (Swirly
+  Drums, gentle layers, low-passed ~4 kHz) was accepted; synthetic ride
+  was "too aggressive". Swirly Drums: sparse checkout only. Salamander
+  piano needs a credit per track that uses it: grep tracks.py.
+- On the web every pick played the same song until a reload: one stuck
+  load held every later one. The browser's player now starts fresh per
+  track, streams it from its address and gives up on a load after 20 s
+  (66.1).
+
+## Online
+- The referee has no scheduler: tables and parties only move when a phone
+  calls. Anything "after N minutes" must be applied lazily on the next
+  call (lobby, tick, the hourly sweep riding on hellos), and the caller's
+  own first call after a long absence must see the result, not undo it
+  (67.5: a relaunch's check-in re-seated a player gone for days).
+- Play's pre-launch robots: offline on Test Lab devices, no hello before
+  a name, and the sweep forgets one-visit players a day later; robots now
+  type names (Alex, PlayerOne), one per build.
+- Firestore queries ordered or filtered on a field skip docs without it,
+  and TTL never deletes them: the mod desk's count said 15 parties while
+  the list was empty (67.1). Compare counts with lists.
+- Two devices, one player: check-ins are per device; a hidden laptop must
+  never sit out the phone's seat (66.6).
+- Flutter web (skwasm): text can be measured wrong after a window / DPR
+  change or on returning to the tab; main.dart reassembles 0.7 s after
+  `didChangeMetrics` (66.8).
