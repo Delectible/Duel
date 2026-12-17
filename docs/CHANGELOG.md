@@ -901,25 +901,25 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 67. After 1.9.0 (requested 2026-12-16)
 
-- [~] **67.1 15 parties always open**: the mod desk counted 15 parties but
+- [x] **67.1 15 parties always open** → server · 2026-12-16 · 23fcde5 ·: the mod desk counted 15 parties but
   listed none. Parties with no `expireAt` are invisible to the list, the
   idle count and the sweep (all sort or filter on it), and Firestore's
   auto-delete skips them, so they never went. The list now adds them
   (unordered) and the sweep closes them when nobody's using them.
-- [~] **67.2 Fake players go by themselves**: Play's pre-launch robots
+- [x] **67.2 Fake players go by themselves** → 1.9.1 · 2026-12-17 · 3c8ba65 ·: Play's pre-launch robots
   now type a name (Alex, PlayerOne), one per build. The sweep forgets
   one-visit players (a visit under an hour, then nothing for a day) with
   no friends, party, seat or moderator role; `sweeps/visitors` keeps how
   far it got, so each player is read once.
 
-- [~] **67.3 Mod desk: live or last**: players on the app now (seen < 4
+- [x] **67.3 Mod desk: live or last** → 1.9.1 · 2026-12-17 · 3c8ba65 ·: players on the app now (seen < 4
   min, not away) get a green "live" tag and what they're doing; the rest
   say what they last did ("Last played gops with bots · seen 15h ago").
 
-- [~] **67.4 Cashing out says "Cashed out."** online too, not "Cashing out
+- [x] **67.4 Cashing out says "Cashed out."** → 1.9.1 · 2026-12-17 · 3c8ba65 ·: online too, not "Cashing out
   after this hand".
 
-- [~] **67.5 Cash seat held for days after closing the app**: nothing runs
+- [x] **67.5 Cash seat held for days after closing the app** → 1.9.1 · 2026-12-17 · 3c8ba65 ·: nothing runs
   on the referee while nobody calls, and the first look after a long gap
   only sat you out (your turn folded); the stand-up waited for the next
   deal, so the lobby still said you were seated, the app reopened the
@@ -936,11 +936,11 @@ Bots first; online with a party comes later (each needs the referee).
   to the open table after 5+ minutes in the background closes it with the
   same note. Another of your devices still at the table keeps the seat.
 
-- [~] **67.6 Top up says "Next hand"**: a top-up made mid-hand turns the
+- [x] **67.6 Top up says "Next hand"** → 1.9.1 · 2026-12-17 · 3c8ba65 ·: a top-up made mid-hand turns the
   button green, "Next hand" (an hourglass in the side panel), until the
   chips come in.
 
-- [~] **67.8 Speech bubbles stay clear**: one placement helper
+- [x] **67.8 Speech bubbles stay clear** → 1.9.1 · 2026-12-17 · 3c8ba65 ·: one placement helper
   (`bubbleSpot`, `BubbleAt` in `table_bits.dart`) tries the sides round
   the speaker and takes the first spot clear of faces, plates, action
   badges, cards, chips and notices (or skips the line on a crowded table).
@@ -949,7 +949,7 @@ Bots first; online with a party comes later (each needs the referee).
   `test/poker/table_talk_test.dart`. "You's turn" → "Your turn". Liar's
   Dice on its side still needs a layout rework.
 
-- [~] **67.7 Chips sit in the betting circle**: `ChipPile(centered: true)`
+- [x] **67.7 Chips sit in the betting circle** → 1.9.1 · 2026-12-17 · 3c8ba65 ·: `ChipPile(centered: true)`
   centres the pile itself on its spot (the amount hangs beside it), for
   Blackjack's painted circles, yours and the bots'.
 
