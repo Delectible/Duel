@@ -940,6 +940,15 @@ Bots first; online with a party comes later (each needs the referee).
   button green, "Next hand" (an hourglass in the side panel), until the
   chips come in.
 
+- [~] **67.8 Speech bubbles stay clear**: one placement helper
+  (`bubbleSpot`, `BubbleAt` in `table_bits.dart`) tries the sides round
+  the speaker and takes the first spot clear of faces, plates, action
+  badges, cards, chips and notices (or skips the line on a crowded table).
+  Poker and cash tables, Go Fish, BS, Farkle, the Blackjack dealer. Poker
+  bots no longer say their move (the badge does): ~20 lines rewritten,
+  `test/poker/table_talk_test.dart`. "You's turn" → "Your turn". Liar's
+  Dice on its side still needs a layout rework.
+
 - [~] **67.7 Chips sit in the betting circle**: `ChipPile(centered: true)`
   centres the pile itself on its spot (the amount hangs beside it), for
   Blackjack's painted circles, yours and the bots'.
