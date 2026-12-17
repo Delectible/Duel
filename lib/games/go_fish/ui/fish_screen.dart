@@ -312,32 +312,6 @@ class _Table extends StatelessWidget {
             ),
           );
         }
-        // Speech bubbles over everyone, kept inside the felt: below players
-        // along the top, above the rest, leaning inwards at the edges.
-        for (var p = 1; p < c.players; p++) {
-          final said = c.speech[p];
-          if (said == null || c.phase != FishPhase.playing) continue;
-          final at = px(spots[p]), f = spots[p];
-          const inset = 22.0, w = 170.0;
-          children.add(
-            Positioned(
-              top: at.dy - 66 + (f.dy < 0.25 ? 128 : -32),
-              left: f.dx < 0.3
-                  ? max(inset, at.dx - 54)
-                  : f.dx > 0.7
-                  ? null
-                  : (at.dx - w / 2).clamp(inset, max(inset, size.width - w - inset)),
-              right: f.dx > 0.7 ? max(inset, size.width - at.dx - 54) : null,
-              child: f.dx >= 0.3 && f.dx <= 0.7
-                  ? SizedBox(
-                      width: w,
-                      child: Center(child: SpeechBubble(said, key: ValueKey('say$p-${c.speechId}'))),
-                    )
-                  : SpeechBubble(said, key: ValueKey('say$p-${c.speechId}')),
-            ),
-          );
-        }
-
         // Your books, bottom left above your hand.
         if (g.books[0].isNotEmpty) {
           children.add(
@@ -359,19 +333,68 @@ class _Table extends StatelessWidget {
           ),
         );
 
-        // What you're saying, over your hand.
+        // What everyone says, each by its player, kept on the felt and
+        // clear of the faces, the pond, the hands and each other: yours
+        // over your hand; the others below the players along the top,
+        // above the rest, else beside them.
+        final n = g.hands[0].length;
+        final step = n <= 1 ? 0.0 : min(card * 0.7, (size.width - 24 - card) / (n - 1));
+        final hand = Rect.fromCenter(
+          center: Offset(size.width / 2, size.height - 4 - (card * 1.4 + 22) / 2),
+          width: card + step * (n - 1),
+          height: card * 1.4 + 22,
+        );
+        final hard = <Rect>[
+          Rect.fromCenter(center: px(pond), width: 154, height: 126),
+          hand,
+          if (g.books[0].isNotEmpty)
+            Rect.fromLTWH(22, size.height - card * 1.4 - 44 - 31, g.books[0].length * 25.0, 31),
+          for (var p = 1; p < c.players; p++) Rect.fromCenter(center: px(spots[p]), width: 108, height: 126),
+        ];
         final yours = c.speech[0];
         if (yours != null && c.phase == FishPhase.playing) {
-          children.add(
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: card * 1.4 + 70,
-              child: Center(
-                child: SpeechBubble(yours, key: ValueKey('say0-${c.speechId}'), color: Toon.yellow),
-              ),
-            ),
+          final spot = bubbleSpot(
+            text: yours,
+            context: context,
+            seat: hand,
+            area: size,
+            sides: const [BubbleSide.above, BubbleSide.right, BubbleSide.left],
+            gap: 8,
+            hard: hard,
+            always: true,
           );
+          if (spot != null) {
+            hard.add(spot);
+            children.add(
+              BubbleAt(
+                spot,
+                bubble: SpeechBubble(yours, key: ValueKey('say0-${c.speechId}'), color: Toon.yellow),
+              ),
+            );
+          }
+        }
+        for (var p = 1; p < c.players; p++) {
+          final said = c.speech[p];
+          if (said == null || c.phase != FishPhase.playing) continue;
+          final at = px(spots[p]), f = spots[p];
+          final inwards = f.dx <= 0.5 ? BubbleSide.right : BubbleSide.left;
+          final outwards = f.dx <= 0.5 ? BubbleSide.left : BubbleSide.right;
+          final spot = bubbleSpot(
+            text: said,
+            context: context,
+            seat: Rect.fromCenter(center: at, width: 108, height: 126),
+            level: at.dy - 10,
+            area: size,
+            sides: f.dy < 0.25
+                ? [BubbleSide.below, inwards, outwards]
+                : [BubbleSide.above, inwards, BubbleSide.below],
+            hard: hard,
+            // What they say is the game: never left out.
+            always: true,
+          );
+          if (spot == null) continue;
+          hard.add(spot);
+          children.add(BubbleAt(spot, bubble: SpeechBubble(said, key: ValueKey('say$p-${c.speechId}'))));
         }
 
         // Cards changing hands.
@@ -735,7 +758,11 @@ class _Actions extends StatelessWidget {
                 ? 'Dealing…'
                 : c.yourTurn
                 ? 'Tap a card to ask for its rank'
-                : (c.game.isOver ? '' : "${c.personas[c.game.turn].name}'s turn"),
+                : (c.game.isOver
+                      ? ''
+                      : c.game.turn == 0
+                      ? 'Your turn'
+                      : "${c.personas[c.game.turn].name}'s turn"),
             style: Toon.text(16, color: Toon.muted),
           ),
         ),

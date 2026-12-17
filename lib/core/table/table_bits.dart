@@ -367,6 +367,21 @@ class SpeechBubble extends StatelessWidget {
   final String text;
   final Color? color;
 
+  /// How big a bubble saying [text] is ([maxWidth] wide at most, padding,
+  /// the outline and its shadow).
+  /// [context]: the text style and scale it will be drawn with.
+  static Size sizeOf(String text, BuildContext context, {double maxWidth = 170}) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(Toon.text(13))),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
+    )..layout(maxWidth: maxWidth - 20 - Toon.outline * 2);
+    final size = Size(painter.width + 20 + Toon.outline * 2, painter.height + 10 + Toon.outline * 2 + 2);
+    painter.dispose();
+    return size;
+  }
+
   @override
   Widget build(BuildContext context) {
     final bg = color ?? Toon.cardFace;
@@ -385,6 +400,107 @@ class SpeechBubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [bubble] at [spot] (from [bubbleSpot]), wrapped to its width.
+class BubbleAt extends StatelessWidget {
+  const BubbleAt(this.spot, {super.key, required this.bubble});
+
+  final Rect spot;
+  final Widget bubble;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: spot.left,
+    top: spot.top,
+    // A pixel to spare: the same lines as measured.
+    width: spot.width + 1,
+    child: bubble,
+  );
+}
+
+/// A side of a seat that a speech bubble can go on ([bubbleSpot]).
+enum BubbleSide { above, below, left, right }
+
+/// Where a [SpeechBubble] saying [text] goes, as a rect in an [area] (the
+/// table's box): the first of [sides] round the speaker's [seat] (its face,
+/// name and whatever hangs off them) that's inside the area and clear of
+/// [hard] (faces, cards, other bubbles, notices) and [soft] (best avoided:
+/// chips), then the same places nudged a little. Beside the seat, level
+/// with [level] (its face; else the seat's middle). It may come back
+/// narrower than the bubble would be (wrapped onto more lines): place it
+/// with [BubbleAt]. Null when nowhere is
+/// clear of [hard] (a crowded table on a small phone): better unsaid than
+/// over someone's face or cards; with [always], the place least in the way.
+Rect? bubbleSpot({
+  required String text,
+  required BuildContext context,
+  required Rect seat,
+  required Size area,
+  required List<BubbleSide> sides,
+  List<Rect> hard = const [],
+  List<Rect> soft = const [],
+  double? level,
+  double gap = 2,
+  bool always = false,
+}) {
+  final inside = (Offset.zero & area).deflate(2);
+  double over(Rect r, List<Rect> busy) {
+    var sum = 0.0;
+    for (final b in busy) {
+      final x = r.intersect(b);
+      if (x.width > 0 && x.height > 0) sum += x.width * x.height;
+    }
+    return sum;
+  }
+
+  Rect? best;
+  var least = double.infinity;
+  // As it comes, then wrapped narrower if that doesn't fit.
+  final natural = SpeechBubble.sizeOf(text, context);
+  for (final size in [natural, if (natural.width > 124) SpeechBubble.sizeOf(text, context, maxWidth: 120)]) {
+    final (w, h) = (size.width, size.height);
+    double across(double left) => left.clamp(4.0, max(4.0, area.width - 4 - w));
+    final mid = (level ?? seat.center.dy) - h / 2;
+    final first = [
+      for (final side in sides)
+        (
+          side,
+          switch (side) {
+            BubbleSide.above => Rect.fromLTWH(across(seat.center.dx - w / 2), seat.top - gap - h, w, h),
+            BubbleSide.below => Rect.fromLTWH(across(seat.center.dx - w / 2), seat.bottom + gap, w, h),
+            BubbleSide.left => Rect.fromLTWH(seat.left - gap - w, mid, w, h),
+            BubbleSide.right => Rect.fromLTWH(seat.right + gap, mid, w, h),
+          },
+        ),
+    ];
+    // Then nudged (above and below: sideways; beside: up or down),
+    // nearest first.
+    final tries = [
+      for (final (_, r) in first) r,
+      for (final step in [16.0, 32.0, 48.0, 64.0])
+        for (final (side, r) in first)
+          for (final sign in [1.0, -1.0])
+            side == BubbleSide.above || side == BubbleSide.below
+                ? Rect.fromLTWH(across(r.left + sign * step * 1.5), r.top, w, h)
+                : r.shift(Offset(0, sign * step)),
+    ];
+    for (final r in tries) {
+      if (!inside.contains(r.topLeft) || !inside.contains(r.bottomRight)) continue;
+      final hit = over(r, hard);
+      if (hit > 0 && !always) continue;
+      final cost = hit * 4 + over(r, soft);
+      if (cost == 0) return r;
+      if (cost < least) (best, least) = (r, cost);
+    }
+    if (best == null && always && size == natural && tries.isNotEmpty) {
+      // Off the area everywhere: the first place, pulled in.
+      final r = tries.first;
+      best = Rect.fromLTWH(across(r.left), r.top.clamp(4.0, max(4.0, area.height - 4 - h)), w, h);
+      least = double.infinity;
+    }
+  }
+  return best;
 }
 
 /// Win / lose card over the table: the winner's face, the money, and Play

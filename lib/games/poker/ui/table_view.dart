@@ -136,8 +136,18 @@ class TableView extends StatelessWidget {
           );
         }
 
+        // On its side the table is short: seats along the top and up the
+        // sides show turned-up cards beside them (towards the middle), on
+        // screen and clear of the board.
+        _CardsAt cardsAt(int s) => wide && spots[s].dy < 0.5
+            ? (spots[s].dx > 0.5 ? _CardsAt.left : _CardsAt.right)
+            : spots[s].dy > 0.5 && !wide
+            // Low down the sides: above, out towards the edge (below would
+            // run into your hand).
+            ? (spots[s].dx > 0.5 ? _CardsAt.lowLeft : _CardsAt.lowRight)
+            : (_cardsAbove(spots[s]) ? _CardsAt.above : _CardsAt.below);
+
         // Seats.
-        final seatsAt = children.length;
         for (var s = 0; s < seats; s++) {
           children.add(
             _At(
@@ -153,41 +163,66 @@ class TableView extends StatelessWidget {
                       deal: dealFor(s),
                       // Folded cards slide off to the middle.
                       muck: px(center) - (px(spots[s]) + const Offset(30, -17)),
-                      // On its side the table is short: seats along the top
-                      // and up the sides show them beside (towards the
-                      // middle), on screen and clear of the board.
-                      cards: wide && spots[s].dy < 0.5
-                          ? (spots[s].dx > 0.5 ? _CardsAt.left : _CardsAt.right)
-                          : spots[s].dy > 0.5 && !wide
-                          // Low down the sides: above, out towards the
-                          // edge (below would run into your hand).
-                          ? (spots[s].dx > 0.5 ? _CardsAt.lowLeft : _CardsAt.lowRight)
-                          : (_cardsAbove(spots[s]) ? _CardsAt.above : _CardsAt.below),
+                      cards: cardsAt(s),
                     ),
             ),
           );
         }
 
-        // Table talk, on its own layer (never faded with a folded seat):
-        // beside the avatar along the top, above it down the sides,
-        // leaning inwards so it stays on screen. While the hands are up
-        // with their odds, the talk goes under the seats: the odds and
-        // cards stay readable.
-        final talkUnder = c.odds.isNotEmpty;
-        for (final MapEntry(key: s, value: said) in c.talk.entries) {
-          final spot = spots[s];
-          final at = px(spot);
-          final top = spot.dy <= 0.2;
-          final lean = spot.dx < 0.35 ? 0.0 : (spot.dx > 0.65 ? -1.0 : -0.5);
-          final bubble = Positioned(
-            left: top ? at.dx + 36 : at.dx + (lean == 0 ? -40 : (lean < -0.9 ? 40 : 0)),
-            top: top ? at.dy - 46 : at.dy - 78,
-            child: FractionalTranslation(
-              translation: Offset(top ? 0 : lean, 0),
-              child: IgnorePointer(child: SpeechBubble(said.text, key: ValueKey('talk${said.id}'))),
-            ),
+        // Table talk, on its own layer (never faded with a folded seat).
+        // Each bubble takes the first spot round its seat that's clear of
+        // the seats, cards, board, pot, bets and the other bubbles: above
+        // the seat down the sides, beside it (towards the middle) along the
+        // top, else below or the other side.
+        if (c.talk.isNotEmpty) {
+          final busy = _busyRects(
+            c: c,
+            size: size,
+            wide: wide,
+            spots: [for (final s in spots) px(s)],
+            cardsAt: cardsAt,
+            board: Rect.fromCenter(center: px(center), width: boardCard * 5 + 24, height: boardCard * 1.4),
+            potAt: potAt,
+            betAt: betAt,
+            under: px(center).dy + boardCard * 0.7 + 12,
           );
-          talkUnder ? children.insert(seatsAt, bubble) : children.add(bubble);
+          // Notices over the felt: your deal's deck and its prompts, Blinds
+          // up!, a big win.
+          final mid = size.width / 2;
+          if (c.phase == TablePhase.shuffle) {
+            busy.hard.add(
+              Rect.fromCenter(
+                center: px(wide ? const Offset(0.5, 0.56) : center),
+                width: 250,
+                height: boardCard * 1.4 + 110,
+              ),
+            );
+          }
+          if (c.banner != null && c.phase == TablePhase.dealing) {
+            busy.hard.add(Rect.fromLTWH(mid - 120, size.height * 0.22, 240, 44));
+          }
+          if (c.phase == TablePhase.payout && c.bigWin != null) {
+            busy.hard.add(Rect.fromLTWH(mid - 140, px(center).dy - boardCard * 0.7 - 70, 280, 70));
+          }
+          // A bubble stays where it first went (while that's still clear):
+          // it doesn't hop about as bets come and go.
+          final placed = _placed[c] ??= {};
+          placed.removeWhere((id, _) => !c.talk.values.any((t) => t.id == id));
+          for (final s in c.talk.keys.toList()..sort()) {
+            final said = c.talk[s]!;
+            final was = placed[said.id];
+            final at = was != null && was.size == size && !busy.hard.any((b) => b.overlaps(was.at))
+                ? was.at
+                : _talkSpot(said.text, context, px(spots[s]), spots[s], size, busy);
+            if (at == null) continue;
+            placed[said.id] = (size: size, at: at);
+            final bubble = BubbleAt(
+              at,
+              bubble: IgnorePointer(child: SpeechBubble(said.text, key: ValueKey('talk${said.id}'))),
+            );
+            busy.hard.add(at);
+            children.add(bubble);
+          }
         }
 
         if (h != null) {
@@ -347,6 +382,96 @@ class TableView extends StatelessWidget {
       },
     );
   }
+}
+
+/// Where a bot's speech bubble saying [text] goes, round its seat (centred
+/// on [at]; [spot] as a fraction of the table): above it down the sides,
+/// beside it (towards the middle) along the top, else below or the other
+/// side ([bubbleSpot]).
+Rect? _talkSpot(String text, BuildContext context, Offset at, Offset spot, Size size, _Busy busy) {
+  final inwards = spot.dx <= 0.5 ? BubbleSide.right : BubbleSide.left;
+  final outwards = spot.dx <= 0.5 ? BubbleSide.left : BubbleSide.right;
+  return bubbleSpot(
+    text: text,
+    context: context,
+    // Action badge above, face, name plate below.
+    seat: Rect.fromLTRB(at.dx - 56, at.dy - 68, at.dx + 56, at.dy + 54),
+    // Beside the face, clear of the name plate.
+    level: at.dy - 18,
+    area: size,
+    sides: spot.dy <= 0.2
+        ? [inwards, outwards, BubbleSide.below, BubbleSide.above]
+        : [BubbleSide.above, inwards, BubbleSide.below, outwards],
+    hard: busy.hard,
+    soft: busy.soft,
+  );
+}
+
+typedef _Busy = ({List<Rect> hard, List<Rect> soft});
+
+/// Where each table's bubbles went (by the line's id).
+final _placed = Expando<Map<int, ({Size size, Rect at})>>();
+
+/// What table talk must stay clear of: every seat (face, name, action
+/// badge, cards in hand or turned up), yours, the board and the note under
+/// it ([hard]); best clear of the pot and the bets too ([soft]).
+_Busy _busyRects({
+  required PokerController c,
+  required Size size,
+  required bool wide,
+  required List<Offset> spots,
+  required _CardsAt Function(int) cardsAt,
+  required Rect board,
+  required Offset potAt,
+  required Offset Function(int) betAt,
+  required double under,
+}) {
+  final payout = c.phase == TablePhase.payout;
+  final busy = <Rect>[board];
+  final soft = <Rect>[];
+  // Yours: avatar, cards and the hand's name (which sticks out on the
+  // right), the action badge above (on its side) or to the left.
+  final you = Rect.fromCenter(center: spots[0], width: 236, height: 136);
+  busy.add(Rect.fromLTRB(you.left, you.top - 20, you.right + 30, you.bottom));
+  if (!wide && c.handPlayer(0)?.lastAction != null) {
+    busy.add(Rect.fromLTWH(you.left - 76, you.top + 34, 72, 24));
+  }
+  for (var s = 1; s < spots.length; s++) {
+    final at = spots[s];
+    busy.add(Rect.fromLTRB(at.dx - 56, at.dy - 68, at.dx + 56, at.dy + 54));
+    if (c.revealed.contains(s)) {
+      final where = cardsAt(s);
+      final low = where == _CardsAt.lowLeft || where == _CardsAt.lowRight;
+      final w = low ? 28.0 : 34.0;
+      final dx = switch (where) {
+        _CardsAt.left => -66.0,
+        _CardsAt.right => 86.0,
+        _CardsAt.lowLeft => 26.0,
+        _CardsAt.lowRight => 8.0,
+        _ => 10.0,
+      };
+      final dy = switch (where) {
+        _CardsAt.above => -40.0,
+        _CardsAt.below => 112.0,
+        _CardsAt.lowLeft || _CardsAt.lowRight => -34.0,
+        _ => 22.0,
+      };
+      // The chance badge hangs under them.
+      busy.add(Rect.fromLTWH(at.dx - 46 + dx, at.dy - 59 + dy, w * 2.05, w * 1.4 + 18));
+    }
+  }
+  final h = c.hand;
+  if (h != null && !payout) {
+    if (h.collectedPot > 0) soft.add(Rect.fromCenter(center: potAt, width: 130, height: 44));
+    for (var s = 0; s < spots.length; s++) {
+      if ((c.handPlayer(s)?.bet ?? 0) == 0) continue;
+      soft.add(Rect.fromCenter(center: betAt(s), width: 100, height: 40));
+    }
+  }
+  if (c.odds.isNotEmpty || (payout && c.resultLines().isNotEmpty)) {
+    busy.add(Rect.fromLTWH(size.width * 0.25, under, size.width * 0.5, 60));
+  }
+  return (hard: busy, soft: soft);
 }
 
 /// Side seats in the upper half show turned-up cards above the avatar;

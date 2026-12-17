@@ -44,14 +44,15 @@ enum Talk {
   caughtBluff,
 }
 
-/// Each bot has a voice: the rookie is nervous and polite, the rock says
+/// Each bot has a voice (lines on a move never just name it: the seat's
+/// badge already says All-in!, Raise or Fold): the rookie is nervous and polite, the rock says
 /// as little as possible, the shark is smug, the maniac is loud, and so
 /// on: what they say hints at how they play.
 const _lines = <BotStyle, Map<Talk, List<String>>>{
   BotStyle.rookie: {
-    Talk.allIn: ['Oh no. Okay. All in!', 'I think this is right?', 'Here goes nothing…'],
-    Talk.bigRaise: ['Is this a lot?', 'I raise! I think.'],
-    Talk.fold: ['Nope, too scary.', 'You can have it!', 'I fold. Was that right?'],
+    Talk.allIn: ['Oh no. Okay. Here I go!', 'I think this is right?', 'Here goes nothing…'],
+    Talk.bigRaise: ['Is this a lot?', 'More? Okay, more!'],
+    Talk.fold: ['Nope, too scary.', 'You can have it!', 'Was that right?'],
     Talk.winBig: ['Wait, I won?!', 'Mum is going to be so proud!', 'I did it!!'],
     Talk.winSmall: ['Ooh, chips!', 'Yay!'],
     Talk.lucky: ['Sorry! Sorry!', 'I closed my eyes and it worked!'],
@@ -64,9 +65,9 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['I caught you? Really?', 'I called and it worked!'],
   },
   BotStyle.rock: {
-    Talk.allIn: ['All in.', 'I have it.'],
-    Talk.bigRaise: ['Raise.', 'Mm.'],
-    Talk.fold: ['Fold.', 'Not today.'],
+    Talk.allIn: ['I have it.', 'Mm. Yes.'],
+    Talk.bigRaise: ['More.', 'Mm.'],
+    Talk.fold: ['Not today.', 'No.'],
     Talk.winBig: ['As expected.', 'Patience pays.'],
     Talk.winSmall: ['Mm.', 'Fine.'],
     Talk.lucky: ["…I'll take it.", 'Variance.'],
@@ -79,7 +80,7 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['Thought so.', 'Expected.'],
   },
   BotStyle.shark: {
-    Talk.allIn: ['Your move.', 'All of it. Call me.', "Let's see your nerve."],
+    Talk.allIn: ['Your move.', 'Dare you.', "Let's see your nerve."],
     Talk.bigRaise: ['Make it bigger.', 'Pay to play.', 'Too rich for you?'],
     Talk.fold: ["I'll get you next time.", 'Enjoy it while it lasts.'],
     Talk.winBig: ['Thanks for the donation.', 'Ship it!', 'Too easy.'],
@@ -94,9 +95,9 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['Nice try, rookie.', 'I own you.'],
   },
   BotStyle.maniac: {
-    Talk.allIn: ['ALL IN BABY!', 'YOLO!', 'Who wants to gamble?!'],
-    Talk.bigRaise: ['RAISE! Woo!', 'More chips! MORE!', "Let's make it spicy!"],
-    Talk.fold: ['Boring! Fine.', 'Ugh, okay, fold.'],
+    Talk.allIn: ["LET'S GOOO!", 'YOLO!', 'Who wants to gamble?!'],
+    Talk.bigRaise: ['WOO! Bigger!', 'More chips! MORE!', "Let's make it spicy!"],
+    Talk.fold: ['Boring! Fine.', 'Ugh, okay, okay.'],
     Talk.winBig: ['WOOOO!', 'MONSTER POT!', "Can't stop, won't stop!"],
     Talk.winSmall: ['Easy money!', 'Gimme gimme!'],
     Talk.lucky: ['Never in doubt!!', 'The poker gods love me!'],
@@ -110,8 +111,8 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
   },
   BotStyle.grinder: {
     Talk.allIn: ['Standard.', 'Easy shove, by the chart.'],
-    Talk.bigRaise: ['Three-bet.', 'Raise, for value.'],
-    Talk.fold: ['Easy fold.', 'Not with that price.'],
+    Talk.bigRaise: ['For value.', 'By the numbers.'],
+    Talk.fold: ['Not worth it.', 'Not with that price.'],
     Talk.winBig: ['Good spot.', 'Plus EV.'],
     Talk.winSmall: ['Small ball.', 'Every chip counts.'],
     Talk.lucky: ['Had the odds. Barely.', 'That evens it out.'],
@@ -124,8 +125,8 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['Bluff-catcher works.', 'Priced in.'],
   },
   BotStyle.fish: {
-    Talk.allIn: ['Something tells me…', 'All in! I feel it!'],
-    Talk.bigRaise: ['Raise? Sure, why not!', 'Ooh, I like this one.'],
+    Talk.allIn: ['Something tells me…', 'I feel it! I really do!'],
+    Talk.bigRaise: ['Sure, why not!', 'Ooh, I like this one.'],
     Talk.fold: ['Fine, fine.', "I'd have hit it, you know."],
     Talk.winBig: ['Rivered you! Ha!', 'Knew it was coming!', 'Gutshot, baby!'],
     Talk.winSmall: ['Had to see it!', 'Worth the call!'],
@@ -139,8 +140,8 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['Told you I had to see it!', 'See? Always call!'],
   },
   BotStyle.trapper: {
-    Talk.allIn: ['Oh dear. All in, I suppose.', 'I think I have to…'],
-    Talk.bigRaise: ['Hm, maybe a raise.', 'Just a little bump.'],
+    Talk.allIn: ['Oh dear. I suppose I must.', 'I think I have to…'],
+    Talk.bigRaise: ['Hm, maybe a little more.', 'Just a little bump.'],
     Talk.fold: ['Too rich.', "You've got me."],
     Talk.winBig: ['Oh, did I not mention?', 'Snap.', 'Gotcha.'],
     Talk.winSmall: ['Little by little.', 'Mm, thank you.'],
@@ -154,7 +155,7 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['Mm, I wondered.', 'Patience, dear.'],
   },
   BotStyle.bully: {
-    Talk.allIn: ['You gonna call that?', 'Put it all in. Go on.', 'Pay up or fold.'],
+    Talk.allIn: ['You gonna call that?', 'Go on. Try me.', 'Pay up or get out.'],
     Talk.bigRaise: ['Bigger.', 'Pay to see it.', 'Too much for you?'],
     Talk.fold: ['Take it. Crumbs.', 'Fine. Next one’s mine.'],
     Talk.winBig: ['Who’s next?', 'Stack ’em up!', 'Don’t mind me.'],
@@ -169,8 +170,8 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['Nice try. Not on me.', 'Bluff me? Ha.'],
   },
   BotStyle.sheriff: {
-    Talk.allIn: ['Nobody pushes me around.', "All in. I'm not buying it."],
-    Talk.bigRaise: ["Raise. Let's see who's lying.", 'I smell a bluff.'],
+    Talk.allIn: ['Nobody pushes me around.', "I'm not buying it."],
+    Talk.bigRaise: ["Let's see who's lying.", 'I smell a bluff.'],
     Talk.fold: ["Fine. But I'm watching you.", 'This once.'],
     Talk.winBig: ['Knew you had nothing!', 'Caught ya!', 'Justice!'],
     Talk.winSmall: ['Called it.', 'Nice try.'],
@@ -184,9 +185,9 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
     Talk.caughtBluff: ['CAUGHT YOU!', 'Knew you were lying!'],
   },
   BotStyle.nit: {
-    Talk.allIn: ["I've waited all night for this.", 'All in. Finally.'],
-    Talk.bigRaise: ['Raise. I mean it.', 'This one I like.'],
-    Talk.fold: ['Fold.', 'Fold. Again.', 'Not good enough.'],
+    Talk.allIn: ["I've waited all night for this.", 'Finally. A real hand.'],
+    Talk.bigRaise: ['I mean it.', 'This one I like.'],
+    Talk.fold: ['Not good enough.', 'Again, no.', 'Patience.'],
     Talk.winBig: ['Told you I had it.', 'Worth the wait.'],
     Talk.winSmall: ['Mm.', 'Small but safe.'],
     Talk.lucky: ['Unusual for me.', 'Hm. Fortunate.'],
@@ -216,7 +217,7 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
   BotStyle.copycat: {
     Talk.allIn: ['Your move, my move.', 'Monkey see, monkey shove.'],
     Talk.bigRaise: ['Just like you.', 'Learned that from you.'],
-    Talk.fold: ['You fold, I fold.', 'Copying you: fold.'],
+    Talk.fold: ['Not copying that one.', 'You first, next time.'],
     Talk.winBig: ['Your style, my chips.', 'Thanks for the lesson.'],
     Talk.winSmall: ['Like you would.', 'Copied and pasted.'],
     Talk.lucky: ['You do that too!', 'Learned from the best.'],

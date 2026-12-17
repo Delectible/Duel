@@ -462,8 +462,15 @@ class _Player extends StatelessWidget {
             top: -8,
             child: Pop(key: ValueKey('pop${g.history.length}'), child: _tag('+${last.points}', Toon.green)),
           ),
+        // Just under the tile (whatever its height), clear of the score.
         if (said != null)
-          Positioned(top: 64, child: SpeechBubble(said, key: ValueKey('say$p-${c.speechId}'))),
+          Positioned(
+            bottom: -2,
+            child: FractionalTranslation(
+              translation: const Offset(0, 1),
+              child: SpeechBubble(said, key: ValueKey('say$p-${c.speechId}')),
+            ),
+          ),
       ],
     );
   }
