@@ -45,10 +45,9 @@ repo's own lessons file.
 - A CI job cancelled for want of a runner: rerun only the failed jobs
   (`POST actions/runs/<id>/rerun-failed-jobs`), don't re-push.
 - Fast-forward `main` only (check `git merge-base --is-ancestor`).
-- Never run the full test suite locally; CI's check job does. Run
-  analyze + the tests for what changed, plus the screen sweep / layout
-  tests right before a main push: most red builds came from a new
-  overlay or a layout breaking on one screen size, not from logic.
+- While iterating: analyze + the tests for what changed. Right before a
+  main push, more (see below): most red builds came from a new overlay or
+  a layout breaking on one screen size, not from logic.
 - Watch runs with a background Monitor / loop over
   `gh api repos/<o>/<r>/actions/runs/<id>/jobs` (one line per finished
   job, stop when the run completes, cover failures too); never
