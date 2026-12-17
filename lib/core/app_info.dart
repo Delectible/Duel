@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.9.0';
+  static const version = '1.9.1';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,10 +24,9 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'New: Farkle online with friends. A music and sound button in every game. Your phone and browser '
-      'follow each other into the same game. In a party, the Poker Lounge is the Sit & Go, guests can '
-      'browse every game, and a bot game asks before leaving the party. Blackjack Showdown reads better. '
-      'The browser keeps playing when hidden, runs smoother and fits big screens better.';
+      'Speech bubbles no longer cover faces, cards or each other, and poker bots stop saying their move '
+      'twice. Leave a cash or Blackjack table for over 5 minutes and you are stood up with your chips back, '
+      'and told so next time. Top up says Next hand while it waits; Blackjack chips sit in their circles.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
@@ -37,6 +36,7 @@ class AppInfo {
         'Farkle online',
         'Music and sound in every game',
         'Phone and browser follow each other',
+        'Speech bubbles stay clear',
       ],
     ),
     (
