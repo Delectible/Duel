@@ -14,6 +14,7 @@ import '../../../core/online/party.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/table/felts.dart';
+import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'action_bar.dart';
@@ -179,6 +180,7 @@ class _CashScreenState extends State<CashScreen> {
     // table: your chips stay on it, as a bot game in progress).
     if (_onlineTable) {
       _account.seatedAt = 'cash:${stake.name}';
+      _c.addListener(_leftIdle);
     } else {
       _account.saveBotGame({
         'game': 'cash',
@@ -205,6 +207,23 @@ class _CashScreenState extends State<CashScreen> {
     final nav = Navigator.of(context);
     nav.popUntil((r) => r == route);
     nav.pop();
+  }
+
+  /// The referee stood you up for being away (the app was in the
+  /// background over five minutes): the table closes and says so.
+  void _leftIdle() {
+    final note = _online?.leftIdle;
+    if (note == null || !mounted) return;
+    _c.removeListener(_leftIdle);
+    Seats.release(this);
+    _account.seatedAt = null;
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (route != null && route.isActive) {
+      nav.popUntil((r) => r == route);
+      nav.pop();
+    }
+    unawaited(showLeftTable(nav.context, cash: true, note: note));
   }
 
   /// Gets up: chips back to your balance (online: the referee's, after

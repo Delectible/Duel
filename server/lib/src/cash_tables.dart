@@ -17,8 +17,9 @@ extension CashTables on Referee {
   /// How long a person has for a move.
   static const cashTurn = Duration(seconds: 30);
 
-  /// Sitting out longer than this and you're stood up (chips back).
-  static const cashAway = Duration(minutes: 30);
+  /// Sitting out longer than this and you're stood up (chips back), as
+  /// for a phone gone quiet ([Presence.goneForGood]).
+  static const cashAway = Duration(minutes: 5);
 
   /// At most one line said per person this often.
   static const cashChatGap = Duration(seconds: 2);
@@ -33,14 +34,8 @@ extension CashTables on Referee {
     final tables = <Doc>[];
     String? mine;
     for (final stake in CashStake.values) {
-      final doc = await _cashTable(tx, stake);
+      final doc = await _cashLook(tx, stake);
       final t = CashTableState.fromJson(doc);
-      // Everyone at it closed the app: their turns run out, they're stood
-      // up (chips back), and the bots carry on alone.
-      if (t.people.isNotEmpty && await _cashCatchUp(tx, stake, doc, t, grace: const Duration(seconds: 60))) {
-        _bump(doc);
-        await _putCash(tx, stake, doc);
-      }
       if (t.people.isEmpty && doc['hand'] == null) {
         t.simulate(_now, _rng);
         doc.addAll(t.toJson());
@@ -53,6 +48,46 @@ extension CashTables on Referee {
     final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
     return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere};
   });
+
+  /// [stake]'s table caught up to now: people gone too long are stood up
+  /// (chips back), clocks that ran out are played, and the bots carry on
+  /// alone once nobody's left. Saved if anything changed.
+  Future<Doc> _cashLook(Tx tx, CashStake stake) async {
+    final doc = await _cashTable(tx, stake);
+    final t = CashTableState.fromJson(doc);
+    if (t.people.isNotEmpty && await _cashCatchUp(tx, stake, doc, t, grace: const Duration(seconds: 60))) {
+      _bump(doc);
+      await _putCash(tx, stake, doc);
+    }
+    return doc;
+  }
+
+  /// The hourly sweep: every cash table with people at it caught up
+  /// ([_cashLook]), so nobody gone stays seated for long even if nobody
+  /// looks. Returns how many tables changed.
+  Future<int> tidyCashTables() async {
+    var n = 0;
+    for (final stake in CashStake.values) {
+      await store.transaction((tx) async {
+        final before = await tx.get('cash/${stake.name}');
+        if (before != null && (await _cashLook(tx, stake))['version'] != before['version']) n++;
+      });
+    }
+    return n;
+  }
+
+  /// [p]'s call came after they'd been gone too long ([Presence.goneForGood]):
+  /// they (and anyone else gone) are stood up, and the table's returned
+  /// without them.
+  Future<Doc> _cashTooLate(Tx tx, CashStake stake) async {
+    final doc = await _cashTable(tx, stake);
+    final t = CashTableState.fromJson(doc);
+    if (await _cashDropGone(tx, stake, doc, t, await _hereAt(tx, _cashHere(stake)))) {
+      _bump(doc);
+      await _putCash(tx, stake, doc);
+    }
+    return doc;
+  }
 
   /// Sits [p] at [stake] with [buyIn] from their pips: in an open seat, or
   /// a bot's. Mid-hand they're dealt in from the next one. [checksIn]: an
@@ -70,6 +105,7 @@ extension CashTables on Referee {
           if (already.leaving) {
             already.leaving = false;
             doc.addAll(t.toJson());
+            _forgetIdle(doc, p.uid);
             _bump(doc);
             await _putCash(tx, stake, doc);
           }
@@ -90,6 +126,7 @@ extension CashTables on Referee {
         if (balance < buyIn) throw const RefereeError(409, "Your balance doesn't cover that");
         // The bots have been playing: catch up before anyone sits.
         if (t.people.isEmpty && doc['hand'] == null) t.simulate(_now, _rng);
+        _forgetIdle(doc, p.uid);
         // The open seat they picked (if it's still open), else any open one,
         // else a bot gets up (never one they pick).
         final want = seat;
@@ -130,7 +167,7 @@ extension CashTables on Referee {
   /// [p]'s move in the hand ([version]: the table as they saw it).
   Future<Doc> cashMove(Player p, String stakeName, int version, Doc move) => store.transaction((tx) async {
     final stake = _stake(stakeName);
-    await _sawAt(tx, _cashHere(stake), p.uid);
+    if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
     final doc = await _cashTable(tx, stake);
     if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
     final t = CashTableState.fromJson(doc);
@@ -172,9 +209,12 @@ extension CashTables on Referee {
     if (me == null) return doc;
     final checkIns = await _hereAt(tx, _cashHere(stake));
     var changed = false;
+    // Back after too long ([Presence.goneForGood]): not checked in; the
+    // step below stands them up.
+    final tooLate = _quiet(checkIns, p.uid, after: Presence.goneForGood);
     if (away) {
       _stepAway(tx, _cashHere(stake), checkIns, p.uid, device: device);
-    } else if (here) {
+    } else if (here && !tooLate) {
       _checkIn(tx, _cashHere(stake), checkIns, p.uid, device: device);
       if (me.away) {
         me
@@ -195,9 +235,10 @@ extension CashTables on Referee {
   /// The check-ins document for [stake]'s table.
   static String _cashHere(CashStake stake) => 'cash.${stake.name}';
 
-  /// One step on, if one is due: the next hand (the last has been up
-  /// [cashPause] + [grace]), or a turn that ran out ([grace] past the
-  /// deadline). Returns whether anything changed.
+  /// One step on, if one is due: people gone too long stood up
+  /// ([_cashDropGone]), the next hand (the last has been up [cashPause] +
+  /// [grace]), or a turn that ran out ([grace] past the deadline). Returns
+  /// whether anything changed.
   Future<bool> _cashStep(
     Tx tx,
     CashStake stake,
@@ -208,6 +249,59 @@ extension CashTables on Referee {
     bool deal = true,
   }) async {
     here ??= await _hereAt(tx, _cashHere(stake));
+    final dropped = await _cashDropGone(tx, stake, doc, t, here);
+    if (t.people.isEmpty) return dropped;
+    return await _cashStepOn(tx, stake, doc, t, grace: grace, here: here, deal: deal) || dropped;
+  }
+
+  /// Stands up the people gone too long: phones quiet for
+  /// [Presence.goneForGood], or sitting out for [cashAway]. Out of the hand
+  /// now (chips back to their wallet) or, still in it, folded and cashed
+  /// out once it's over; each noted on the table (`idle`). Returns whether
+  /// anyone was.
+  Future<bool> _cashDropGone(Tx tx, CashStake stake, Doc doc, CashTableState t, Doc here) async {
+    var changed = false;
+    for (var i = 0; i < cashSeats; i++) {
+      final s = t.seats[i];
+      if (s == null || s.bot || s.leaving) continue;
+      final away = s.sittingOut && _now - s.outSince! > cashAway.inMilliseconds;
+      if (!away && !_quiet(here, s.id, after: Presence.goneForGood)) continue;
+      changed = true;
+      if (_inHand(doc, i) && _handLive(doc)) {
+        s.leaving = true;
+        doc.addAll(t.toJson());
+        _noteIdle(doc, s.id);
+        if (doc['turn'] == i) {
+          final secret = await tx.get('cashSecrets/${stake.name}');
+          _append(doc, const Move.fold());
+          await _cashPlayOn(tx, stake, doc, t, secret!['seed']! as int);
+        }
+      } else {
+        _noteIdle(doc, s.id, chips: s.stack + s.topUp);
+        await _cashOut(tx, stake, s);
+        t.seats[i] = null;
+        doc.addAll(t.toJson());
+      }
+    }
+    if (!changed) return false;
+    if (t.people.isEmpty) {
+      _cashRest(doc, t);
+    } else if (!_handLive(doc) && t.people.every((s) => s.leaving)) {
+      // Nobody left to move it along: settle up now.
+      await _cashNextHand(tx, stake, doc, t, here: here);
+    }
+    return true;
+  }
+
+  Future<bool> _cashStepOn(
+    Tx tx,
+    CashStake stake,
+    Doc doc,
+    CashTableState t, {
+    required Duration grace,
+    required Doc here,
+    required bool deal,
+  }) async {
     if (!_handLive(doc)) {
       if (!deal) return false;
       final ended = doc['endedAt'] as int?;
@@ -246,8 +340,9 @@ extension CashTables on Referee {
     required Duration grace,
   }) async {
     var changed = false;
+    final here = await _hereAt(tx, _cashHere(stake));
     for (var i = 0; i < 12 && t.people.isNotEmpty; i++) {
-      if (!await _cashStep(tx, stake, doc, t, grace: grace)) break;
+      if (!await _cashStep(tx, stake, doc, t, grace: grace, here: here)) break;
       changed = true;
     }
     return changed;
@@ -288,7 +383,7 @@ extension CashTables on Referee {
   /// their turn now they fold) or is back (dealt in from the next hand).
   Future<Doc> cashSitOut(Player p, String stakeName, bool out) => store.transaction((tx) async {
     final stake = _stake(stakeName);
-    await _sawAt(tx, _cashHere(stake), p.uid);
+    if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
     final doc = await _cashTable(tx, stake);
     final t = CashTableState.fromJson(doc);
     final seat = t.seats.indexWhere((s) => s?.id == p.uid);
@@ -315,7 +410,7 @@ extension CashTables on Referee {
   /// table's version, so nobody's move is turned away for it.
   Future<Doc> cashSay(Player p, String stakeName, int line) => store.transaction((tx) async {
     final stake = _stake(stakeName);
-    await _sawAt(tx, _cashHere(stake), p.uid);
+    if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
     if (line < 0 || line >= cashChatLines.length) throw const RefereeError(400, 'No such line');
     final doc = await _cashTable(tx, stake);
     final t = CashTableState.fromJson(doc);
@@ -336,7 +431,7 @@ extension CashTables on Referee {
   /// they're not in a hand, else from the next one.
   Future<Doc> cashTopUp(Player p, String stakeName, int pips) => store.transaction((tx) async {
     final stake = _stake(stakeName);
-    await _sawAt(tx, _cashHere(stake), p.uid);
+    if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
     final doc = await _cashTable(tx, stake);
     final t = CashTableState.fromJson(doc);
     final s = t.seats.where((s) => s?.id == p.uid).firstOrNull;
@@ -535,6 +630,9 @@ extension CashTables on Referee {
         final away = s.sittingOut && _now - s.outSince! > cashAway.inMilliseconds;
         final gone = _quiet(here, s.id, after: Presence.goneForGood);
         if (s.leaving || s.stack + s.topUp == 0 || away || gone) {
+          if (away || gone || (s.leaving && _idleWithoutChips(doc, s.id))) {
+            _noteIdle(doc, s.id, chips: s.stack + s.topUp);
+          }
           await _cashOut(tx, stake, s);
           t.seats[i] = null;
           continue;

@@ -154,7 +154,7 @@ void main() {
     expect(seatOf(t, 'sam')?['out'], isNull);
     // Gone for good: sat out, then stood up with the chips back.
     final before = await balance('sam');
-    for (var i = 0; i < 60 && seatOf(t, 'sam') != null; i++) {
+    for (var i = 0; i < 160 && seatOf(t, 'sam') != null; i++) {
       final turn = t['turn'] as int?;
       if (turn != null && ((t['seats']! as List)[turn] as Map?)?['id'] == 'luca') {
         t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'fold'});
@@ -263,7 +263,7 @@ void main() {
   });
 
   test('sitting out: dealt out with seat and chips kept, folded on their turn; back in from the next hand; '
-      'stood up after half an hour away', () async {
+      'stood up after five minutes away', () async {
     var t = await ref.cashSit(luca, 'kitchen', 1000);
     final seat = (t['seats']! as List).indexWhere((s) => (s as Map?)?['id'] == 'luca');
     t = await ref.cashSitOut(luca, 'kitchen', true);
@@ -288,7 +288,14 @@ void main() {
     // Away too long: stood up, chips back.
     await ref.cashSitOut(luca, 'kitchen', true);
     final chips = (((await store.get('cash/kitchen'))!['seats']! as List)[seat] as Map)['stack']! as int;
-    now = now.add(const Duration(minutes: 31));
+    now = now.add(const Duration(minutes: 4));
+    await ref.cashLobby(luca);
+    expect(
+      ((await store.get('cash/kitchen'))!['seats']! as List).any((s) => (s as Map?)?['id'] == 'luca'),
+      isTrue,
+      reason: 'four minutes out: still seated',
+    );
+    now = now.add(const Duration(minutes: 2));
     for (var k = 0; k < 4; k++) {
       now = now.add(const Duration(seconds: 6));
       await ref.cashTick(sam, 'kitchen').catchError((Object _) => <String, Object?>{});

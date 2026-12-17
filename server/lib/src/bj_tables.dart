@@ -26,7 +26,7 @@ extension BjTables on Referee {
 
   /// A table nobody's phone has moved on for this long: everyone at it has
   /// gone (closed the app), and they're stood up.
-  static const bjStale = Duration(minutes: 2);
+  static const bjStale = Presence.goneForGood;
 
   /// How long a finished round stays up before betting opens again.
   static const bjPause = Duration(seconds: 4);
@@ -41,16 +41,7 @@ extension BjTables on Referee {
     final tables = <Doc>[];
     String? mine;
     for (final table in bjTables) {
-      final doc = await _bjTable(tx, table);
-      final secret = await _bjSecret(tx, table);
-      // Everyone at it closed the app: their turns run out and they're
-      // stood up; then the table goes quiet.
-      if (_bjPeople(doc).isNotEmpty &&
-          (await _bjClearStale(tx, table, doc, secret) ||
-              await _bjCatchUp(tx, table, doc, secret, grace: const Duration(seconds: 60)))) {
-        _bump(doc);
-        await _bjPut(tx, table, doc, secret);
-      }
+      final (doc, secret) = await _bjLook(tx, table);
       if (_bjPeople(doc).isEmpty && _bjShuffleBots(table, doc)) {
         _bump(doc);
         await _bjPut(tx, table, doc, secret);
@@ -62,6 +53,48 @@ extension BjTables on Referee {
     final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
     return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere};
   });
+
+  /// [table] caught up to now: people gone too long are stood up, clocks
+  /// that ran out are played, and the table goes quiet once nobody's left.
+  /// Saved if anything changed.
+  Future<(Doc, Doc)> _bjLook(Tx tx, BjTable table) async {
+    final doc = await _bjTable(tx, table);
+    final secret = await _bjSecret(tx, table);
+    if (_bjPeople(doc).isEmpty) return (doc, secret);
+    final stale = await _bjClearStale(tx, table, doc, secret);
+    final quiet = !stale && await _bjDropQuiet(tx, table, doc, secret, await _hereAt(tx, 'bj.${table.id}'));
+    if (stale || quiet || await _bjCatchUp(tx, table, doc, secret, grace: const Duration(seconds: 60))) {
+      _bump(doc);
+      await _bjPut(tx, table, doc, secret);
+    }
+    return (doc, secret);
+  }
+
+  /// The hourly sweep: every blackjack table with people at it caught up
+  /// ([_bjLook]). Returns how many tables changed.
+  Future<int> tidyBjTables() async {
+    var n = 0;
+    for (final table in bjTables) {
+      await store.transaction((tx) async {
+        final before = await tx.get('bj/${table.id}');
+        if (before != null && (await _bjLook(tx, table)).$1['version'] != before['version']) n++;
+      });
+    }
+    return n;
+  }
+
+  /// [p]'s call came after they'd been gone too long ([Presence.goneForGood]):
+  /// they (and anyone else gone) are stood up, and the table's returned
+  /// without them.
+  Future<Doc> _bjTooLate(Tx tx, BjTable table) async {
+    final doc = await _bjTable(tx, table);
+    final secret = await _bjSecret(tx, table);
+    if (await _bjDropQuiet(tx, table, doc, secret, await _hereAt(tx, 'bj.${table.id}'))) {
+      _bump(doc);
+      await _bjPut(tx, table, doc, secret);
+    }
+    return doc;
+  }
 
   /// Sits [p] at [tableId], in [seat] if it's open (else any open seat, or
   /// a bot's when the table's full).
@@ -103,6 +136,7 @@ extension BjTables on Referee {
     } else if (here.remove(p.uid) != null) {
       tx.set('here/bj.${table.id}', here);
     }
+    _forgetIdle(doc, p.uid);
     seats[at] = {
       'id': p.uid,
       'name': Referee.cleanName(p.name),
@@ -123,7 +157,7 @@ extension BjTables on Referee {
   /// person has answered, the cards go out.
   Future<Doc> bjBet(Player p, String tableId, int amount) => store.transaction((tx) async {
     final table = _bjTableOf(tableId);
-    await _sawAt(tx, 'bj.${table.id}', p.uid);
+    if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seat = _bjSeatOf(doc, p.uid);
@@ -150,7 +184,7 @@ extension BjTables on Referee {
   /// [p]'s answer to insurance.
   Future<Doc> bjInsure(Player p, String tableId, bool yes) => store.transaction((tx) async {
     final table = _bjTableOf(tableId);
-    await _sawAt(tx, 'bj.${table.id}', p.uid);
+    if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seat = _bjSeatOf(doc, p.uid);
@@ -168,7 +202,7 @@ extension BjTables on Referee {
   /// [p]'s move ([version]: the table as they saw it).
   Future<Doc> bjMove(Player p, String tableId, int version, String move) => store.transaction((tx) async {
     final table = _bjTableOf(tableId);
-    await _sawAt(tx, 'bj.${table.id}', p.uid);
+    if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
@@ -206,9 +240,12 @@ extension BjTables on Referee {
         if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
         final checkIns = await _hereAt(tx, 'bj.${table.id}');
         var changed = false;
+        // Back after too long ([Presence.goneForGood]): not checked in;
+        // stood up below.
+        final tooLate = _quiet(checkIns, p.uid, after: Presence.goneForGood);
         if (away) {
           _stepAway(tx, 'bj.${table.id}', checkIns, p.uid, device: device);
-        } else if (here) {
+        } else if (here && !tooLate) {
           _checkIn(tx, 'bj.${table.id}', checkIns, p.uid, device: device);
           // Back from a quiet spell: dealt in again from the next round.
           changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
@@ -233,6 +270,7 @@ extension BjTables on Referee {
       final id = seat?['id'] as String?;
       if (id == null || !_quiet(here, id)) continue;
       if (_quiet(here, id, after: Presence.goneForGood)) {
+        _noteIdle(doc, id);
         await _bjStandUp(tx, table, doc, secret, s);
         changed = true;
       } else if (seat!['away'] != true) {
@@ -335,7 +373,9 @@ extension BjTables on Referee {
     if (_now - last < bjStale.inMilliseconds) return false;
     var changed = false;
     for (var s = 0; s < bjSeatCount; s++) {
-      if (_bjSeats(doc)[s]?['id'] != null) {
+      final id = _bjSeats(doc)[s]?['id'];
+      if (id is String) {
+        _noteIdle(doc, id);
         await _bjStandUp(tx, table, doc, secret, s);
         changed = true;
       }

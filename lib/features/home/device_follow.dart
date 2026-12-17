@@ -9,6 +9,7 @@ import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
 import '../../core/session/seats.dart';
+import '../../core/table/left_table.dart';
 import '../../core/theme/toon.dart';
 import '../../games/blackjack/ui/bj_screen.dart';
 import '../../games/poker/ui/cash_screen.dart';
@@ -38,7 +39,10 @@ Future<bool> openSharedTable(
       final doc = r.tables.where((t) => t['stake'] == r.mine).firstOrNull;
       if (r.mine != id || doc == null) {
         debugPrint('devices: not seated at $key any more');
-        if (r.mine == null && party.account.seatedAt == key) party.account.seatedAt = null;
+        final note = r.mine == null
+            ? _goneFrom(party, key, r.tables.where((t) => t['stake'] == id).firstOrNull)
+            : null;
+        if (note != null && context.mounted) unawaited(showLeftTable(context, cash: true, note: note));
         return false;
       }
       screen = DoingMark(
@@ -51,7 +55,10 @@ Future<bool> openSharedTable(
       final doc = r.tables.where((t) => t['table'] == r.mine).firstOrNull;
       if (r.mine != id || doc == null) {
         debugPrint('devices: not seated at $key any more');
-        if (r.mine == null && party.account.seatedAt == key) party.account.seatedAt = null;
+        final note = r.mine == null
+            ? _goneFrom(party, key, r.tables.where((t) => t['table'] == id).firstOrNull)
+            : null;
+        if (note != null && context.mounted) unawaited(showLeftTable(context, cash: false, note: note));
         return false;
       }
       screen = DoingMark(
@@ -79,6 +86,15 @@ Future<bool> openSharedTable(
     // Its screen clears it once it holds the seat.
     if (!pushed && Seats.opening == key) Seats.opening = null;
   }
+}
+
+/// No longer seated at table [key] ([table]: its doc), which this phone
+/// thought you were at: forgotten. Returns the referee's note if it stood
+/// you up for being away (the caller says so: "You left the cash table").
+Map<Object?, Object?>? _goneFrom(PartyService party, String key, Doc? table) {
+  if (party.account.seatedAt != key) return null;
+  party.account.seatedAt = null;
+  return LeftTable.noteOf(table, party.uid);
 }
 
 /// "Your phone has a cash game going: joining it here." Goes by itself

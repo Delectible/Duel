@@ -21,6 +21,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/table/left_table.dart';
 import '../poker_notes.dart';
 import 'lounge_games.dart';
 import 'rivals.dart';

@@ -906,7 +906,6 @@ Bots first; online with a party comes later (each needs the referee).
   idle count and the sweep (all sort or filter on it), and Firestore's
   auto-delete skips them, so they never went. The list now adds them
   (unordered) and the sweep closes them when nobody's using them.
-
 - [~] **67.2 Fake players go by themselves**: Play's pre-launch robots
   now type a name (Alex, PlayerOne), one per build. The sweep forgets
   one-visit players (a visit under an hour, then nothing for a day) with
@@ -919,6 +918,23 @@ Bots first; online with a party comes later (each needs the referee).
 
 - [~] **67.4 Cashing out says "Cashed out."** online too, not "Cashing out
   after this hand".
+
+- [~] **67.5 Cash seat held for days after closing the app**: nothing runs
+  on the referee while nobody calls, and the first look after a long gap
+  only sat you out (your turn folded); the stand-up waited for the next
+  deal, so the lobby still said you were seated, the app reopened the
+  table and its check-in brought you back. Now anyone not checked in from
+  any device for 5 minutes (or sitting out 5 minutes, was 30) is stood up
+  the moment the table is touched (the lobby, anyone's check-in or move,
+  the hourly sweep), chips back; your own first call after that finds you
+  gone, never re-seated (`Presence.goneForGood` 5 min, `_cashDropGone`,
+  `_cashTooLate` / `_bjTooLate`, `tidyCashTables` / `tidyBjTables`).
+  The table notes it (`idle`: uid → {at, chips}, cleared when you sit), so
+  the app doesn't reopen the table on launch and says "You left the cash
+  table" / "You left the Blackjack table: you were away for over 5
+  minutes…" (`showLeftTable`, `core/table/left_table.dart`); coming back
+  to the open table after 5+ minutes in the background closes it with the
+  same note. Another of your devices still at the table keeps the seat.
 
 - [~] **67.6 Top up says "Next hand"**: a top-up made mid-hand turns the
   button green, "Next hand" (an hourglass in the side panel), until the

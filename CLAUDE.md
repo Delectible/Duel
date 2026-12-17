@@ -305,7 +305,9 @@ weights cut from the variable font.
   scheduler: `maybeSweep` rides on phones' `/v1/hello` and the mod desk,
   `POST /v1/sweep` too): games with no move for an hour end, parties
   untouched for an hour close (kept while a member is on its screen or in
-  its game: `_inUse`), with their `boards/` and `deck/`; cash-table cards
+  its game: `_inUse`), with their `boards/` and `deck/`; shared tables
+  with people caught up (`tidyCashTables` / `tidyBjTables`: those gone
+  5 min stood up); cash-table cards
   of people who've gone (`forgetCashHands`; leaving deletes them too). TTL
   groups (online.yml): matches, secrets, hands, parties, codes, transfers,
   links, limits, boards, deck, deckSecrets, inbox, modlog (90 days).
@@ -691,7 +693,7 @@ weights cut from the variable font.
   `cash/{stake}` docs never expire, `cashSecrets/{stake}` seed,
   `cash/{stake}/hands/{uid}`; lobby / sit / move / tick / leave / topup /
   sitout (`CashSeat.outSince`: dealt out, folded on their turn, stood up
-  after `cashAway`) / say (an index into `cashChatLines`, kept in the
+  after `cashAway`, 5 min) / say (an index into `cashChatLines`, kept in the
   doc's `said` without a version bump);
   real hands while a person sits, `_cashStep` / `_cashCatchUp` stand up
   people who've gone; **check-ins** (`server/lib/src/presence.dart`:
@@ -699,7 +701,14 @@ weights cut from the variable font.
   `checksIn`; moves count too; `here/{table}` docs): a phone quiet 15 s
   has its turn played at once and is sat out (`CashSeat.away`, back on
   its next check-in; blackjack: `away`, stands for them, back on a
-  check-in), stood up after 2 min; apps
+  check-in), stood up after 5 min (`goneForGood`) whenever the table is
+  next touched (lobby, anyone's tick or move, the sweep: `_cashDropGone`,
+  `_bjDropQuiet`); their own first call after that (`_sawAt` false, a
+  tick's `tooLate`) finds them gone, never re-seated; the table's `idle`
+  {uid: {at, chips}} says so (cleared on sitting), and the app shows
+  `showLeftTable` (`core/table/left_table.dart`) instead of reopening the
+  table on launch (`openSharedTable`), or closes an open one (screens'
+  `_leftIdle`); apps
   that never check in keep the 30 s clocks; check-ins between hands send
   `deal: false` (only the phone that has shown the hand deals); `sit` takes the open `seat` the player picked in
   the lobby's `chooseSeat`, a full table bumps a random bot). App: `CashService` (`core/online/cash_service.dart`),

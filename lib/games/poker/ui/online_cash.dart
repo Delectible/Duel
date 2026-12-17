@@ -119,6 +119,10 @@ class OnlineCashController extends PokerController {
   /// Still seated on the server.
   bool get seated => state.seats.any((s) => s?.id == service.uid);
 
+  /// The referee stood you up for being away five minutes ([LeftTable]):
+  /// its note, or null. The screen closes and says so.
+  Map<Object?, Object?>? get leftIdle => LeftTable.noteOf(_doc, service.uid);
+
   /// A call to the server failed: the HUD says it's reconnecting.
   bool trouble = false;
 
@@ -443,6 +447,8 @@ class OnlineCashController extends PokerController {
     if (d['version'] != _doc['version']) _stuckSince = null;
     _doc = d;
     trouble = false;
+    // Stood up for being away: nothing more to show here.
+    if (leftIdle != null) return _notify();
     _heardSaid(d);
     if (_hand?['no'] == _dealtNo && _dealtNo != null) _played = _hand;
     if (d['turnAt'] != _turnAt) {

@@ -1153,8 +1153,10 @@ class ModDesk {
 
   /// `POST /v1/sweep` or [maybeSweep] (anyone may call it; it runs at most
   /// every [sweepEvery] across instances): ends games and closes parties
-  /// idle for [idleFor], forgets their scoreboards and decks, and cards
-  /// left at cash tables by people who've gone.
+  /// idle for [idleFor], forgets their scoreboards and decks, catches up
+  /// the shared tables with people at them (those gone too long are stood
+  /// up, chips back: `tables`), and cards left at cash tables by people
+  /// who've gone.
   Future<Doc> sweep() async {
     final now = _now;
     final go = await store.transaction((tx) async {
@@ -1166,6 +1168,7 @@ class ModDesk {
     if (!go) return {'swept': false};
     final result = {
       ...await _clear(idleFor.inHours),
+      'tables': await referee.tidyCashTables() + await referee.tidyBjTables(),
       'hands': await _staleHands(),
       'visitors': await _oneVisitors(),
     };
