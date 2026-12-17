@@ -12,6 +12,11 @@ repo's own lessons file.
   then build without further check-ins.
 - Keep changes focused; don't gold-plate. Say plainly what wasn't checked.
 - Text he pastes mid-task is a new request: answer it in the same turn.
+- He reads on his phone. End a turn with one clear question when a
+  decision is his (push / hold), recommendation first.
+- Open-ended visual changes: show 2–3 screenshot options before building.
+- Keep his photos and personal data out of the public repos; renders go to
+  scratch or sent files only.
 
 ## Builds: fewer, and never wasted
 - Work collects on the session's work branch (pushed as a backup:
@@ -20,8 +25,26 @@ repo's own lessons file.
 - The build workflow ignores docs, `*.md` and server-only paths, so
   changelog, lessons and doc commits never build: push those to `main`
   freely. Know which paths trigger which workflow before pushing.
-- One release commit (version + build number + What's new), then a
-  docs-only "Changelog: x.y.z" commit with the hash.
+- One release commit (version + build number + in-app version + What's
+  new); unpushed changes share one version. Then a docs-only
+  "Changelog: x.y.z" commit with the hash.
+- Never ship a guess to fix in the next build: prove it here first with a
+  test that measures the thing (log rects / sizes frame by frame through
+  the gesture), screenshots, the data in hand. (Darkroom: "print grows on
+  swipe" was AnimatedSwitcher's loose Stack letting the image take its
+  intrinsic size; a 30-line probe test proved it before any build.)
+- Before asking for a push, lump in everything pending: fixes, the next
+  experiment's switches, extra measurements. One build should answer
+  several questions.
+- Measure without a build where possible: runtime Debug switches (A/B a
+  code path on the phone), data the app fetches from a branch (Darkroom's
+  `speed-plan` branch). When a phone report can't pinpoint a problem,
+  ship instrumentation that will with the next real change.
+- Risky new paths go behind a Debug switch, default off, with a
+  self-check and fallback: a failed experiment then costs no extra build.
+- A CI job cancelled for want of a runner: rerun only the failed jobs
+  (`POST actions/runs/<id>/rerun-failed-jobs`), don't re-push.
+- Fast-forward `main` only (check `git merge-base --is-ancestor`).
 - Never run the full test suite locally; CI's check job does. Run
   analyze + the tests for what changed, plus the screen sweep / layout
   tests right before a main push: most red builds came from a new
@@ -32,6 +55,10 @@ repo's own lessons file.
   foreground sleeps. Only REST `gh api` works (GraphQL is refused).
 - After the store upload job: wait ~2 min, then one PushNotification
   (version, build number, one-line what's new); notify failures too.
+  Promote to closed testing / TestFlight only once `play` has uploaded.
+- Every ~3 main builds, remind Luca if the App Store is behind TestFlight.
+- How much to test locally before a main push is each repo's call
+  (Darkroom: the full suite, ~5 min; Duel: sweep + desktop tests).
 
 ## Working method
 - Big independent pieces go to background agents in git worktrees
@@ -59,6 +86,19 @@ repo's own lessons file.
 - Flutter web (skwasm): text can be mis-measured after a window / DPR
   change; a debounced `reassembleApplication()` after `didChangeMetrics`
   fixes it.
+
+## Flutter gotchas
+- Flutter `Image` resets its frame state on a provider change even with
+  `gaplessPlayback`: placeholder / frameBuilder logic must track "already
+  shown" itself.
+- Impeller dithers gradients with a fixed 8x8 pattern that bakes into
+  exports as a dot grid; draw soft shading with `drawVertices` meshes.
+- Shader tests: `flutter test --enable-impeller` (lavapipe) in CI; the
+  Skia test backend rejects some constructs (uniform arrays with a
+  computed index): use plain uniforms. What passes only under lavapipe
+  stays Debug-only until a phone confirms it.
+- AnimatedSwitcher's default layoutBuilder is a loose Stack: children can
+  take their intrinsic size; give it a tight one when size must hold.
 
 ## Docs as memory
 - CLAUDE.md stays short: the rules for every session and a map of
