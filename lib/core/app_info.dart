@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.9.1';
+  static const version = '1.9.2';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,9 +24,9 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Speech bubbles no longer cover faces, cards or each other, and poker bots stop saying their move '
-      'twice. Leave a cash or Blackjack table for over 5 minutes and you are stood up with your chips back, '
-      'and told so next time. Top up says Next hand while it waits; Blackjack chips sit in their circles.';
+      "Liar's Dice tidied up: with lots of players the seats sit in two rows, on its side too, so cups, "
+      'names and speech no longer overlap, and lifted cups are not cut off. The commentary line fades '
+      'cleanly instead of showing two lines at once.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
