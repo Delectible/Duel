@@ -278,43 +278,63 @@ class _Table extends StatelessWidget {
       final others = [for (var p = 1; p < c.players; p++) p];
       // The others round the top of the table, you at the bottom.
       final n = others.length;
-      // Four or more: two staggered rows, so neighbours never overlap.
-      final zigzag = n >= 4 && !wide;
+      // Four or more: two staggered rows, so neighbours never overlap
+      // (on its side too: one arc can't fit five seats).
+      final zigzag = n >= 4;
       final cupW =
           (zigzag
                   ? min(size.width * 2 / n / 1.95, size.height * 0.15)
                   : min(size.width / max(3, n + 0.6), size.height * 0.2))
               .clamp(40.0, 78.0);
       final seatH = cupW * 0.98 + 66;
+      // Staggered seats only share a row with every other one, so names get
+      // the room between.
+      // Upright, the lower row starts under the top row's names.
+      final stagger = wide ? seatH * 0.62 : cupW * 0.98 + 40;
+      final seatW = zigzag ? max(cupW * 1.9, min(size.width * 2 / n - 10, 140.0)) : cupW * 1.9;
       Offset seatAt(int i) {
         if (zigzag) {
           final x = size.width * (i + 0.5) / n;
-          final top = cupW * 0.95 + 14;
-          return Offset(x, i.isOdd ? top : top + seatH * 0.62);
+          // Room above for the cup lifting in a reveal.
+          final top = cupW * 0.95 + cupW * 0.5 + 6;
+          return Offset(x, i.isOdd ? top : top + stagger);
         }
         final t = n == 1 ? 0.5 : i / (n - 1);
         final a = pi * (0.92 - t * 0.84);
         final cy = size.height * (wide ? 0.44 : 0.36);
         final rx = size.width * (wide ? 0.4 : 0.37);
         // The seat at the top stays on the table.
-        final ry = max(0.0, min(size.height * (wide ? 0.34 : 0.3), cy - cupW * 0.95 - 16));
+        final ry = max(0.0, min(size.height * (wide ? 0.34 : 0.3), cy - cupW * 1.45 - 6));
         return Offset(size.width / 2 + cos(a) * rx, cy - sin(a) * ry);
       }
 
       final plaqueTop = zigzag
-          ? cupW * 0.95 + 14 + seatH * 0.62 + seatH - cupW * 0.95 + 4
-          : size.height * (wide ? 0.4 : 0.44);
+          // Below the lower row, with room for its speech bubbles.
+          ? cupW * 0.5 + 6 + stagger + seatH + 12
+          // Clear of the seats near the middle, speech included.
+          : max(
+              size.height * (wide ? 0.4 : 0.44),
+              [
+                for (var i = 0; i < n; i++)
+                  if ((seatAt(i).dx - size.width / 2).abs() < cupW + 110)
+                    seatAt(i).dy - cupW * 0.95 + seatH + 10,
+              ].fold(0.0, max),
+            );
       return Stack(
         clipBehavior: Clip.none,
         children: [
           const Positioned.fill(
             child: RepaintBoundary(child: CustomPaint(painter: _TablePainter())),
           ),
-          for (final (i, p) in others.indexed)
+          // The top row last, so its speech sits over the cups below.
+          for (final (i, p) in [
+            ...others.indexed.where((e) => e.$1.isEven),
+            ...others.indexed.where((e) => e.$1.isOdd),
+          ])
             Positioned(
-              left: (seatAt(i).dx - cupW * 0.95).clamp(0.0, max(0.0, size.width - cupW * 1.9)),
+              left: (seatAt(i).dx - seatW / 2).clamp(0.0, max(0.0, size.width - seatW)),
               top: seatAt(i).dy - cupW * 0.95,
-              width: cupW * 1.9,
+              width: seatW,
               child: _Seat(c: c, p: p, cup: cupW),
             ),
           Positioned(
@@ -473,7 +493,7 @@ class _Seat extends StatelessWidget {
             children: [
               FaceRing(c.personas[p], size: 30, color: turn ? Tavern.candle : null),
               const SizedBox(width: 4),
-              Flexible(child: NamePlate(c.personas[p].name, line: _pips(g.counts[p]), maxWidth: 84)),
+              Flexible(child: NamePlate(c.personas[p].name, line: _pips(g.counts[p]), maxWidth: 110)),
             ],
           ),
           SizedBox(
@@ -604,7 +624,7 @@ class _Cup extends StatelessWidget {
       child: CustomPaint(size: Size(width, width * 0.95), painter: _CupPainter(color)),
     );
     Widget body = AnimatedSlide(
-      offset: lifted ? const Offset(0.0, -0.75) : Offset.zero,
+      offset: lifted ? const Offset(0.0, -0.5) : Offset.zero,
       duration: const Duration(milliseconds: 420),
       curve: Curves.easeOutBack,
       child: AnimatedRotation(

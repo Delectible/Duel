@@ -619,7 +619,10 @@ class LiarsController extends ChangeNotifier implements Resumable {
       case LiarsPhase.reveal:
         final r = g.reveal;
         if (r == null) return '';
-        final call = r.call == LiarsCall.liar ? 'calls ${_name(r.bidder)} a liar' : 'says spot on';
+        final you = r.caller == 0;
+        final call = r.call == LiarsCall.liar
+            ? '${you ? 'call' : 'calls'} ${_name(r.bidder)} a liar'
+            : '${you ? 'say' : 'says'} spot on';
         if (!verdict) {
           return '${_name(r.caller)} $call: counting ${faceNames[r.bid.face]}… $counted';
         }
