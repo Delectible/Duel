@@ -953,7 +953,7 @@ Bots first; online with a party comes later (each needs the referee).
   centres the pile itself on its spot (the amount hangs beside it), for
   Blackjack's painted circles, yours and the bots'.
 
-- [~] **67.9 Fix Liar's Dice** (requested 2026-12-17): four or more bots
+- [x] **67.9 Fix Liar's Dice** → 1.9.2 · 2026-12-18 · 75fd4d5 ·: four or more bots
   sit in two staggered rows on its side too (one arc overlapped cups,
   names and speech); cups lift less and the rows start lower, so a
   reveal isn't cut off at the top; the bid plaque sits below the seats
