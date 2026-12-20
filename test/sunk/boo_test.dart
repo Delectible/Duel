@@ -27,6 +27,9 @@ void main() {
                 children: [
                   for (var v = 1; v <= 8; v++) SunkCardView(card: SunkCard(SunkKind.treasure, v), width: 70),
                   for (final k in SunkKind.values.skip(1)) SunkCardView(card: SunkCard(k), width: 70),
+                  const SeaPile(count: 27, width: 70),
+                  for (var v = 1; v <= 8; v++) TreasureToken(v, size: 32),
+                  const TreasureToken(4, size: 32, empty: true),
                   const SunkCardView(card: null, width: 70),
                 ],
               ),

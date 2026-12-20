@@ -24,9 +24,19 @@ void main() {
           MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: Toon.theme(),
-            home: SunkScreen(bots: bots, difficulty: Difficulty.normal, target: 60, pace: 0.05, seed: bots),
+            home: SunkScreen(bots: bots, difficulty: Difficulty.normal, rounds: 2, pace: 0.05, seed: bots),
           ),
         );
+        // The first game's walkthrough: read it through.
+        for (var page = 0; page < 6 && has(const Key('intro ok')); page++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          if (bots == 3) await shot(tester, 'sunk_intro${page}_$phone');
+          await tester.tap(
+            find.byKey(has(const Key('intro next')) ? const Key('intro next') : const Key('intro ok')),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(has(const Key('intro ok')), isFalse);
         var dives = 0;
         final shots = <String>{};
         for (var i = 0; i < 80000 && !has(const Key('again')); i++) {
@@ -35,15 +45,15 @@ void main() {
           if (find.textContaining('SANK').evaluate().isNotEmpty && shots.add('sank')) {
             await shot(tester, 'sunk_${bots}bots_sank_$phone');
           }
-          final aim = find.byWidgetPredicate(
-            (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('aim '),
-          );
-          if (aim.evaluate().isNotEmpty) {
-            if (shots.add('aim')) await shot(tester, 'sunk_${bots}bots_aim_$phone');
-            await tester.tap(aim.first);
-          } else if (on(tester, const Key('take it'))) {
-            if (shots.add('map')) await shot(tester, 'sunk_${bots}bots_map_$phone');
-            await tester.tap(find.byKey(const Key('take it')));
+          if (find.text('BOO!').evaluate().isNotEmpty && shots.add('boo')) {
+            await shot(tester, 'sunk_${bots}bots_boo_$phone');
+          }
+          if (on(tester, const Key('keep new'))) {
+            if (shots.add('choose')) {
+              await tester.pump(const Duration(milliseconds: 400));
+              await shot(tester, 'sunk_${bots}bots_choose_$phone');
+            }
+            await tester.tap(find.byKey(Key(dives.isEven ? 'keep new' : 'keep drift')));
           } else if (on(tester, const Key('dive'))) {
             if (dives == 2 && shots.add('turn')) await shot(tester, 'sunk_${bots}bots_$phone');
             // Surface once the bag's worth a bit.

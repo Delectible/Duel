@@ -105,6 +105,11 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   bank}`; timeouts keep the best and bank. `FarkleController` takes a
   `link` (`FarkleScreen.online`) and plays the log back (bots' picks one
   by one). `gameSince` 1.9.0.
+- Online Sunk (`SunkOnline`): public `taken` (every card drawn, the
+  first drift too) and `round`; moves `{kind: dive | surface | pick,
+  drift}`; timeouts keep the card with fewer twins left, or surface.
+  State carries `rules: 2` (1.10.0 rules); a match from older rules ends
+  as a draw, stakes back. `gameSince` 1.10.0.
 - Online Four in a Row: `RowScreen.online` with `OnlineRowController`
   (implements `RowTable`, like the bot's `RowController`): you're always
   red (seats remapped), your drop shows at once, turn ring counted from

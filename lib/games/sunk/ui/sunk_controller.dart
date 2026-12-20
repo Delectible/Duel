@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../../../core/session/away.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
@@ -10,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
+import '../../../core/session/away.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../sunk_notes.dart';
@@ -18,19 +18,21 @@ import '../sunk_notes.dart';
 enum GhostMood { idle, watching, laughing, spooking, sulking, cheering }
 
 /// Runs Sunk: against bots here, or with your party (the referee deals the
-/// sea; this table replays its log from the cards drawn so far). Seat 0 is
-/// you. Every move's events are shown one at a time: a card rising from
-/// the wreck, a bust, the ghost's Boo!, a hook, a cut line.
+/// sea; this table replays its log from the cards turned up so far). Seat 0
+/// is you. A move's events are shown one at a time ([view] is the table as
+/// it stood after the one on show): a card turned up, kept or left in the
+/// drift, a sinking, Captain Boo's fright.
 class SunkController extends ChangeNotifier implements Resumable {
   SunkController({
     int bots = 2,
     this.difficulty = Difficulty.normal,
-    this.target = 120,
+    this.rounds = sunkRounds,
     this.pace = 1,
     this.you = const Persona.you(),
     Random? rng,
     this.link,
     Map<String, Object?>? saved,
+    this.wantsIntro,
   }) : _rng = rng ?? Random() {
     final l = link;
     if (l != null) {
@@ -39,11 +41,12 @@ class SunkController extends ChangeNotifier implements Resumable {
       game = SunkGame(
         players: n,
         sea: const [],
-        target: l.state['target'] as int? ?? 120,
+        rounds: l.state['rounds'] as int? ?? sunkRounds,
         first: l.local(l.state['first']! as int),
+        track: true,
       );
       game.source = _fromServer;
-      game.peekAt = _peekFromServer;
+      game.begin();
       final bots = (l.party.match?['bots'] as List?) ?? const [];
       _botSeats = {
         for (var p = 0; p < n; p++)
@@ -58,36 +61,58 @@ class SunkController extends ChangeNotifier implements Resumable {
       // (kept for the end card's recap)
       _caughtUp = [...game.events];
       game.events.clear();
+      game.views.clear();
+      _askIntro(block: false);
     } else {
-      personas = saved == null
-          ? [you, ...Persona.bots(bots, _rng)]
-          : personasFromJson(saved['personas'], you);
-      _start(saved);
+      // A save from the first rules can't be played on: start afresh.
+      final ok = saved != null && saved['rules'] == sunkRules;
+      personas = ok ? personasFromJson(saved['personas'], you) : [you, ...Persona.bots(bots, _rng)];
+      try {
+        _start(ok ? saved : null);
+      } on Object {
+        _start();
+      }
+      if (_askIntro(block: true)) return;
     }
     _after(700, _step);
   }
 
   final Difficulty difficulty;
-  final int target;
+  final int rounds;
   final double pace;
   final Persona you;
   final OnlineLink? link;
   final Random _rng;
+
+  /// Whether the first-game walkthrough should show (an account's first
+  /// game of Sunk).
+  final bool Function()? wantsIntro;
 
   late List<Persona> personas;
   late SunkGame game;
   late List<SunkBot?> _bots;
   Set<int> _botSeats = {};
 
-  /// The card on show (rising from the wreck), and who it's for.
-  SunkCard? reveal;
-  int? revealFor;
-  bool revealForced = false;
-  int reveals = 0;
+  /// The walkthrough's on show (a bot game waits for it).
+  bool intro = false;
+  bool _introBlocks = false;
 
-  /// A bust, a save, a boo, a hook or a cut on show (the table's banner).
+  /// The card just turned up, and whose it is (-1: the drift's first card).
+  SunkCard? flipped;
+  int flipFor = -1;
+  bool flipScared = false;
+  int flips = 0;
+
+  /// A sinking, a save, a surfacing, Captain Boo, a new round on show.
   SunkEvent? showing;
   int shows = 0;
+
+  /// The kept card on its way into a bag.
+  SunkKept? kept;
+  int keeps = 0;
+
+  /// Times a new card has gone face up in the drift (it slides in).
+  int drifts = 0;
 
   GhostMood mood = GhostMood.idle;
   String? ghostSays;
@@ -100,6 +125,23 @@ class SunkController extends ChangeNotifier implements Resumable {
   final Map<int, String> speech = {};
   int speechId = 0;
 
+  /// The table as it stood after the event on show (null: as it is now).
+  SunkView? _shown;
+  SunkView? _live;
+  int _liveAt = -1;
+
+  /// What the table shows.
+  SunkView get view {
+    final s = _shown;
+    if (s != null) return s;
+    final mark = game.events.length * 1000 + game.turn * 10 + (game.offer == null ? 0 : 1);
+    if (_live == null || _liveAt != mark) {
+      _live = SunkView(game);
+      _liveAt = mark;
+    }
+    return _live!;
+  }
+
   /// Busy showing what happened.
   bool _playing = false;
 
@@ -111,6 +153,9 @@ class SunkController extends ChangeNotifier implements Resumable {
 
   /// Events of a game rejoined online, before this table caught up.
   List<SunkEvent> _caughtUp = const [];
+
+  /// Specials explained once each per game, the first time they turn up.
+  final Set<SunkKind> _met = {};
 
   GameRecap? _recap;
   SunkGame? _recapOf;
@@ -156,11 +201,20 @@ class SunkController extends ChangeNotifier implements Resumable {
       game.diving(0) &&
       !_playing &&
       !_sent &&
+      !(intro && _introBlocks) &&
       (link == null || link!.next() == null);
 
-  bool get canDive => yourTurn && game.pending == null;
-  bool get aiming => yourTurn && (game.pending == SunkKind.hook || game.pending == SunkKind.cut);
-  bool get charting => yourTurn && game.pending == SunkKind.map;
+  bool get canDive => yourTurn && game.offer == null;
+  bool get choosing => yourTurn && game.offer != null;
+
+  /// Who dives after [p] (null: nobody else is down; [p] again if alone).
+  int? nextDiver(int p) {
+    for (var i = 1; i <= players; i++) {
+      final q = (p + i) % players;
+      if (game.diving(q)) return q;
+    }
+    return null;
+  }
 
   /// The sea's seed, who went first, the bots' styles and every move so
   /// far (bot games): the whole game, to play back.
@@ -174,6 +228,7 @@ class SunkController extends ChangeNotifier implements Resumable {
   Map<String, Object?>? snapshot() => online || game.isOver
       ? null
       : {
+          'rules': sunkRules,
           'seed': _seed,
           'first': _first,
           'personas': personasToJson(personas),
@@ -187,22 +242,22 @@ class SunkController extends ChangeNotifier implements Resumable {
     sunkPlay(game, c);
   }
 
-  static SunkChoice _choiceOf(Map<String, Object?> m) => switch (m['kind']) {
-    'draw' => const SunkChoice.draw(),
-    'surface' => const SunkChoice.surface(),
-    'aim' => SunkChoice.aim(m['target']! as int),
-    _ => SunkChoice.chart(take: m['take'] == true),
-  };
-
   void _start([Map<String, Object?>? saved]) {
     _caughtUp = const [];
+    _met.clear();
     _seed = saved?['seed'] as int? ?? newSeed(_rng);
     _first = saved?['first'] as int? ?? _rng.nextInt(personas.length);
     final styles = (saved?['styles'] as List?) ?? const [];
     // The sea's own shuffles, so a game played back deals the same cards.
     final sea = Random(_seed);
-    game = SunkGame(players: personas.length, sea: sunkDeck()..shuffle(sea), target: target, first: _first)
-      ..reshuffle = (c) => c.shuffle(sea);
+    game = SunkGame(
+      players: personas.length,
+      sea: sunkDeck()..shuffle(sea),
+      rounds: rounds,
+      first: _first,
+      track: true,
+    )..reshuffle = (c) => c.shuffle(sea);
+    game.begin();
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0
@@ -220,11 +275,17 @@ class SunkController extends ChangeNotifier implements Resumable {
     _moves.clear();
     // Picked up again: every move so far, at once.
     for (final m in saved == null ? const <Map<String, Object?>>[] : movesOf(saved)) {
-      _choose(_choiceOf(m));
+      _choose(SunkChoice.fromJson(m));
     }
+    // (kept for the end card's recap)
+    _caughtUp = [...game.events];
+    game.events.clear();
+    game.views.clear();
     speech.clear();
-    reveal = null;
+    flipped = null;
+    kept = null;
     showing = null;
+    _shown = null;
     mood = GhostMood.idle;
     _say(_pick(['Welcome to my wreck…', 'Treasure? Oh, there\'s treasure.', 'Dive, if you dare!']));
   }
@@ -234,6 +295,25 @@ class SunkController extends ChangeNotifier implements Resumable {
     _timer?.cancel();
     _start();
     _after(600, _step);
+    _notify();
+  }
+
+  /// Shows the walkthrough if it's wanted; [block]: the game waits for it.
+  bool _askIntro({required bool block}) {
+    if (!(wantsIntro?.call() ?? false)) return false;
+    intro = true;
+    _introBlocks = block;
+    return block;
+  }
+
+  /// The walkthrough's been read (or skipped).
+  void closeIntro() {
+    if (!intro) return;
+    intro = false;
+    if (_introBlocks) {
+      _introBlocks = false;
+      _after(400, _step);
+    }
     _notify();
   }
 
@@ -262,6 +342,9 @@ class SunkController extends ChangeNotifier implements Resumable {
 
   String name(int p) => p == 0 ? 'You' : personas[p].name;
 
+  /// [p]'s name, in the middle of a sentence ("your" / "Sam's").
+  String whose(int p) => p == 0 ? 'your' : '${personas[p].name}\'s';
+
   // --- Online ----------------------------------------------------------------------
 
   int _takenAt = 0;
@@ -273,37 +356,18 @@ class SunkController extends ChangeNotifier implements Resumable {
     return id == null ? null : SunkCard.parse(id as String);
   }
 
-  SunkCard? _peekFromServer() {
-    final mine = link!.party.mine;
-    if (mine == null || mine['at'] != link!.cursor || game.turn != 0) return null;
-    final id = mine['peek'];
-    return id is String ? SunkCard.parse(id) : null;
-  }
-
   void _heard() {
     if (_disposed) return;
     _notify();
   }
 
-  /// Plays a logged move (local seats).
-  void _apply(Map<String, Object?> m) {
-    final p = m['p']! as int;
-    switch (m['kind']) {
-      case 'draw':
-        game.draw(p);
-      case 'surface':
-        game.surface(p);
-      case 'aim':
-        game.aim(p, link!.local(m['target']! as int));
-      case 'chart':
-        game.chart(p, take: m['take'] == true);
-    }
-  }
+  /// Plays a logged move.
+  void _apply(Map<String, Object?> m) => sunkPlay(game, SunkChoice.fromJson(m));
 
   // --- The table moves on ------------------------------------------------------
 
   void _step() {
-    if (_disposed) return;
+    if (_disposed || (intro && _introBlocks)) return;
     if (game.isOver) return _finish();
     final l = link;
     if (l != null) {
@@ -315,7 +379,7 @@ class SunkController extends ChangeNotifier implements Resumable {
         return;
       }
       final p = m['p']! as int;
-      final think = isBot(p) ? 700 + ((m['tempo'] as int? ?? 40) * 18) : 250;
+      final think = isBot(p) ? 600 + ((m['tempo'] as int? ?? 40) * 14) : 250;
       thinking = p == 0 ? null : p;
       _notify();
       _after(p == 0 ? 0 : think, () {
@@ -338,10 +402,13 @@ class SunkController extends ChangeNotifier implements Resumable {
     final choice = bot.decide(game);
     thinking = p;
     _notify();
-    _after(600 + (bot.tempo(game) * 1600).round(), () {
+    final ms = choice.kind == 'pick'
+        ? 500 + (bot.tempo(game) * 700).round()
+        : 550 + (bot.tempo(game) * 1300).round();
+    _after(ms, () {
       thinking = null;
-      if (choice.kind == 'surface' && game.worth(p) >= 20 && _rng.nextDouble() < 0.5) {
-        _speak(p, _pick(['I\'m out!', 'Up I go.', 'Enough for me.']));
+      if (choice.kind == 'surface' && game.worth(p) >= 18 && _rng.nextDouble() < 0.5) {
+        _speak(p, _pick(['I\'m out!', 'Up I go.', 'Enough for me.', 'Air!']));
       }
       final before = game.events.length;
       _choose(choice);
@@ -358,18 +425,22 @@ class SunkController extends ChangeNotifier implements Resumable {
   void _play(int from) {
     _playing = true;
     final list = game.events.sublist(from);
+    final views = game.views.length == game.events.length ? game.views.sublist(from) : null;
     var i = 0;
     void next() {
       if (_disposed) return;
       if (i >= list.length) {
         _playing = false;
-        reveal = null;
+        _shown = null;
+        showing = null;
+        if (game.offer == null) flipped = null;
+        kept = null;
         _notify();
-        _after(350, _step);
+        _after(250, _step);
         return;
       }
-      final e = list[i++];
-      final ms = _show(e);
+      _shown = views?[i];
+      final ms = _show(list[i++]);
       _notify();
       _after(ms, next);
     }
@@ -380,19 +451,35 @@ class SunkController extends ChangeNotifier implements Resumable {
   /// Puts [e] on show; how long it stays.
   int _show(SunkEvent e) {
     switch (e) {
-      case SunkDrew(:final card, :final forced, :final player):
-        reveal = card;
-        revealFor = player;
-        revealForced = forced;
-        reveals++;
-        showing = null;
+      case SunkFlipped(:final card, :final player, :final scared):
+        flipped = card;
+        flipFor = player;
+        flipScared = scared;
+        flips++;
+        kept = null;
+        if (player >= 0) showing = null;
+        if (player < 0) drifts++;
         Sound.play(Sfx.deal);
-        if (card.kind == SunkKind.air) Sound.later(Sfx.collect, 250);
         if (card.isTreasure && card.value >= 7) mood = GhostMood.sulking;
-        return forced ? 650 : 900;
-      case SunkBusted(:final player, :final lost):
+        if (card.kind == SunkKind.air && _met.add(SunkKind.air)) {
+          _say('Spare Air? It saves you from one sinking…');
+          return 1500;
+        }
+        return player < 0 ? 450 : (scared ? 650 : 800);
+      case SunkChoosing():
+        return 200;
+      case SunkKept(:final card, :final fromDrift):
+        kept = e;
+        keeps++;
+        if (fromDrift) drifts++;
+        flipped = null;
+        Sound.play(card.kind == SunkKind.air ? Sfx.collect : Sfx.place, gain: 0.8);
+        return 500;
+      case SunkBusted(:final player, :final lost, :final scared):
         showing = e;
         shows++;
+        if (!scared) drifts++;
+        flipped = null;
         mood = GhostMood.laughing;
         _say(
           lost >= 20
@@ -401,55 +488,52 @@ class SunkController extends ChangeNotifier implements Resumable {
         );
         Sound.play(player == 0 ? Sfx.loseSmall : Sfx.clash);
         if (player != 0 && isBot(player) && _rng.nextDouble() < 0.6) {
-          _speak(player, _pick(['NO!', 'Ugh, a ${(e).card.value}!', 'Glub.']));
+          _speak(player, _pick(['NO!', 'Ugh, a ${e.card.value}!', 'Glub.']));
         }
         return 1500;
       case SunkSaved():
         showing = e;
         shows++;
+        if (flipFor == e.player && !flipScared) drifts++;
+        flipped = null;
         Sound.play(Sfx.pot, gain: 0.7);
         _say(_pick(['A spare tank? Cheater…', 'Lucky breath.']));
-        return 1100;
+        return 1200;
       case SunkSurfaced(:final player, :final points, :final haul):
         showing = e;
         shows++;
         mood = haul ? GhostMood.sulking : GhostMood.idle;
-        if (haul) _say(_pick(['My treasure! All of it!', 'A full haul?! Rude.']));
+        if (haul) _say(_pick(['Six treasures?! My wreck!', 'A full haul?! Rude.']));
         Sound.play(player == 0 ? (points >= 30 ? Sfx.winMedium : Sfx.winSmall) : Sfx.chips);
         return haul ? 1500 : 900;
       case SunkBoo(:final victims):
         showing = e;
         shows++;
         mood = GhostMood.spooking;
-        _say('BOO!');
+        _say(
+          _met.add(SunkKind.boo) && victims.isNotEmpty
+              ? 'BOO! Everyone else, flip one. No choosing!'
+              : 'BOO!',
+        );
         Sound.play(Sfx.tension);
-        return victims.isEmpty ? 900 : 1200;
-      case SunkHooked(:final from):
-        showing = e;
-        shows++;
-        Sound.play(Sfx.place);
-        if (isBot(from) && _rng.nextDouble() < 0.6) {
-          _speak(from, _pick(['Hey!', 'Give that back!', 'Thief!']));
-        }
-        return 1200;
-      case SunkCut(:final target):
-        showing = e;
-        shows++;
-        mood = GhostMood.cheering;
-        Sound.play(Sfx.fall);
-        if (isBot(target) && _rng.nextDouble() < 0.6) _speak(target, _pick(['My line!', 'Rude!', 'Noooo.']));
-        return 1200;
-      case SunkPeeked():
-        return 300;
+        return victims.isEmpty ? 900 : 1300;
       case SunkRoundOver():
         showing = e;
         shows++;
         mood = GhostMood.idle;
-        reveal = null;
+        flipped = null;
         speech.clear();
-        if (!game.isOver) _say(_pick(['Again! Dive again!', 'Back down you come…', 'Round ${game.round}…']));
+        if (!game.isOver) {
+          _say(_pick(['Again! Dive again!', 'Back down you come…', 'More treasure for me to guard…']));
+        }
         Sound.play(Sfx.shuffle, gain: 0.6);
         return 1700;
+      case SunkReshuffled():
+        showing = e;
+        shows++;
+        _say('Back into the sea it all goes…');
+        Sound.play(Sfx.shuffle, gain: 0.6);
+        return 1000;
     }
   }
 
@@ -463,19 +547,16 @@ class SunkController extends ChangeNotifier implements Resumable {
   // --- Your moves -----------------------------------------------------------------
 
   void dive() {
-    if (canDive) _mine({'kind': 'draw'});
+    if (canDive) _mine({'kind': 'dive'});
   }
 
   void surface() {
     if (canDive && game.bags[0].isNotEmpty) _mine({'kind': 'surface'});
   }
 
-  void aim(int target) {
-    if (aiming && game.targets.contains(target)) _mine({'kind': 'aim', 'target': target});
-  }
-
-  void chart({required bool take}) {
-    if (charting) _mine({'kind': 'chart', 'take': take});
+  /// Keep the drift card ([drift]) or the one you just turned up.
+  void keep({required bool drift}) {
+    if (choosing) _mine({'kind': 'pick', 'drift': drift});
   }
 
   void _mine(Map<String, Object?> m) {
@@ -483,17 +564,15 @@ class SunkController extends ChangeNotifier implements Resumable {
     final l = link;
     if (l == null) {
       final before = game.events.length;
-      _choose(_choiceOf(m));
+      _choose(SunkChoice.fromJson(m));
       _play(before);
       return;
     }
-    // Online the referee draws the card: wait for it to come back.
+    // Online the referee turns the card up: wait for it to come back.
     _sent = true;
     _notify();
-    final out = {...m};
-    if (m['target'] is int) out['target'] = l.pos(m['target']! as int);
     unawaited(
-      l.party.move(out).then((e) {
+      l.party.move({...m}).then((e) {
         if (e != null && !_disposed) {
           _sent = false;
           l.onReset?.call();
@@ -502,14 +581,14 @@ class SunkController extends ChangeNotifier implements Resumable {
     );
   }
 
-  /// The chance your next card sinks you.
+  /// The chance your next dive sinks you.
   double get risk => game.bustChance(0);
 
   // --- Words ---------------------------------------------------------------------
 
   String commentary() {
     final g = game;
-    if (g.isOver) {
+    if (g.isOver && !_playing) {
       final w = g.winners;
       if (w.length > 1) return 'A tie on ${g.scores[w.first]}: ${w.map(name).join(' & ')}.';
       return w.single == 0
@@ -519,42 +598,48 @@ class SunkController extends ChangeNotifier implements Resumable {
     final s = showing;
     if (_playing && s != null) {
       return switch (s) {
-        SunkBusted(:final player, :final card, :final lost) =>
-          '${name(player)} drew a second ${card.value}: sunk! ${lost > 0 ? '$lost lost.' : ''}',
+        SunkBusted(:final player, :final card, :final lost, :final scared) =>
+          '${name(player)} ${scared ? 'got a fright: a' : 'found only a'} second ${card.value}: sunk!'
+              '${lost > 0 ? ' $lost lost.' : ''}',
         SunkSaved(:final player) =>
           '${name(player)} ${player == 0 ? 'breathe' : 'breathes'} from a Spare Air tank: saved!',
-        SunkSurfaced(:final player, :final points, :final haul, :final run) =>
-          '${name(player)} ${player == 0 ? 'surface' : 'surfaces'} with $points${haul
-              ? ' (a full haul!)'
-              : run
-              ? ' (with a run)'
-              : ''}.',
+        SunkSurfaced(:final player, :final points, :final haul) =>
+          '${name(player)} ${player == 0 ? 'surface' : 'surfaces'} with $points'
+              '${haul ? ': six different, a full haul (+$sunkHaulBonus)!' : '.'}',
         SunkBoo(:final victims) =>
-          victims.isEmpty ? 'Boo! Nobody else is down there.' : 'Boo! Everyone else still diving draws one!',
-        SunkHooked(:final player, :final from, :final card) =>
-          '${name(player)} ${player == 0 ? 'hook' : 'hooks'} ${from == 0 ? 'your' : '${name(from)}\'s'} ${card?.value ?? ''}.',
-        SunkCut(:final player, :final target, :final card) =>
-          '${name(player)} ${player == 0 ? 'cut' : 'cuts'} ${target == 0 ? 'your' : '${name(target)}\'s'} line: the ${card?.value ?? ''} sinks.',
-        SunkRoundOver() => 'Everyone\'s up. Round ${g.round}!',
+          victims.isEmpty
+              ? 'Captain Boo! Nobody else is down there to scare.'
+              : 'Captain Boo! Everyone else still diving must flip a card and keep it.',
+        SunkRoundOver(:final round) =>
+          g.isOver ? 'That was the last round!' : 'Everyone\'s up. Round ${round + 1} of ${g.rounds}!',
+        SunkReshuffled() => 'The sea ran dry: the wreck\'s cards are shuffled back in.',
         _ => '',
       };
+    }
+    final k = kept;
+    if (_playing && k != null) {
+      final what = k.card.isTreasure ? 'the ${k.card.value}' : 'Spare Air';
+      final left = k.left;
+      return '${name(k.player)} ${k.player == 0 ? 'keep' : 'keeps'} $what'
+          '${left == null || k.scared ? '.' : ', leaving ${_label(left)} in the drift.'}';
     }
     if (_sent) return 'Diving…';
     if (!g.diving(0)) {
       return g.state[0] == SunkState.busted
-          ? 'You sank. Watching the others…'
-          : 'You\'re up. Watching the others…';
+          ? 'You sank this round. Watching the others…'
+          : 'You\'re up on the boat. Watching the others…';
     }
-    if (aiming) return '${g.pending == SunkKind.hook ? 'Hook' : 'Cut Line'}: tap a diver.';
-    if (charting) {
-      final c = g.peeked;
-      return c == null ? 'Reading the map…' : 'The map shows ${_label(c)}. Take it or leave it?';
+    if (choosing) {
+      final next = nextDiver(0);
+      return 'Keep one. The other stays face up'
+          '${next == null || next == 0 ? ' (for your next dive)' : ' for ${personas[next].name}'}.';
     }
     if (yourTurn) {
       final w = g.worth(0);
-      return w == 0
-          ? 'Your turn: dive for treasure.'
-          : 'Bag: $w. ${(risk * 100).round()}% chance the next card sinks you. Dive or surface?';
+      if (w == 0) return 'Your dive: flip a card from the sea.';
+      if (g.keeps(0, g.drift)) return 'Bag: $w. The drift card fits your bag, so a dive is safe.';
+      if (g.air[0] > 0) return 'Bag: $w. Your Spare Air makes this dive safe.';
+      return 'Bag: $w. ${(risk * 100).round()}% chance a dive sinks you. Dive or surface?';
     }
     final t = thinking ?? g.turn;
     return '${name(t)} ${t == 0 ? 'are' : 'is'} diving…';
@@ -563,10 +648,7 @@ class SunkController extends ChangeNotifier implements Resumable {
   static String _label(SunkCard c) => switch (c.kind) {
     SunkKind.treasure => 'a ${c.value}',
     SunkKind.air => 'Spare Air',
-    SunkKind.boo => 'the ghost',
-    SunkKind.hook => 'a Hook',
-    SunkKind.cut => 'a Cut Line',
-    SunkKind.map => 'another Map',
+    SunkKind.boo => 'Captain Boo',
   };
 
   @override

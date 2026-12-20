@@ -440,10 +440,12 @@ class LiarsOnline extends OnlineGame {
 }
 
 /// Sunk: the sea is dealt from the secret seed. Phones never see what's
-/// still in it, only the cards drawn so far (`taken`, in order, which is
-/// all a phone's replay needs) and, for whoever's reading a Map, the card
-/// it shows (`hands`). The log is `{p, kind: draw | surface | aim |
-/// chart, target, take, tempo}`.
+/// still in it, only the cards turned up so far (`taken`, in order, which
+/// is all a phone's replay needs; the first is the drift, turned up before
+/// anyone moves). Everything else is face up. The log is `{p, kind: dive |
+/// surface | pick, drift, tempo}`. A game from the first rules (`rules`
+/// missing: draw / aim / chart, a target score) can't be played on: it
+/// ends as a draw, stakes back.
 class SunkOnline extends OnlineGame {
   const SunkOnline();
 
@@ -457,33 +459,23 @@ class SunkOnline extends OnlineGame {
   static List<Map<Object?, Object?>> _moves(Doc state) =>
       (state['moves']! as List).cast<Map<Object?, Object?>>();
 
+  static bool _old(Doc state) => state['rules'] != sunkRules;
+
   static SunkGame replay(Doc state) {
     final seed = state['seed']! as int;
     var shuffles = 0;
     final g = SunkGame(
       players: state['n']! as int,
       sea: sunkDeck()..shuffle(Random(seed)),
-      target: state['target'] as int? ?? 120,
+      rounds: state['rounds'] as int? ?? sunkRounds,
       first: state['first']! as int,
     )..reshuffle = (cards) => cards.shuffle(Random(seed + (++shuffles) * 7919));
+    if (_old(state)) return g;
+    g.begin();
     for (final m in _moves(state)) {
-      _apply(g, m);
+      sunkPlay(g, SunkChoice.fromJson(m));
     }
     return g;
-  }
-
-  static void _apply(SunkGame g, Map<Object?, Object?> m) {
-    final p = m['p']! as int;
-    switch (m['kind']) {
-      case 'draw':
-        g.draw(p);
-      case 'surface':
-        g.surface(p);
-      case 'aim':
-        g.aim(p, m['target']! as int);
-      case 'chart':
-        g.chart(p, take: m['take'] == true);
-    }
   }
 
   @override
@@ -494,10 +486,11 @@ class SunkOnline extends OnlineGame {
     required Set<int> humans,
     Doc options = const {},
   }) => {
+    'rules': sunkRules,
     'seed': rng.nextInt(1 << 31),
     'n': players,
     'first': first,
-    'target': ((options['target'] as int?) ?? 120).clamp(40, 400),
+    'rounds': ((options['rounds'] as int?) ?? sunkRounds).clamp(1, 12),
     'order': [for (var i = 0; i < players; i++) i],
     'levels': List<String?>.filled(players, null),
     'moves': <Doc>[],
@@ -511,12 +504,14 @@ class SunkOnline extends OnlineGame {
 
   @override
   int? turn(Doc state) {
+    if (_old(state)) return null;
     final g = replay(state);
     return g.isOver ? null : g.turn;
   }
 
   @override
   Doc play(Doc state, int seat, Doc move) {
+    if (_old(state)) throw const MoveError('This game of Sunk is from an older Duel');
     final g = replay(state);
     if (g.isOver) throw const MoveError('The game is over');
     if (g.turn != seat) throw const MoveError('Not your turn');
@@ -524,18 +519,16 @@ class SunkOnline extends OnlineGame {
     final clean = <String, Object?>{'p': seat, 'kind': kind};
     try {
       switch (kind) {
-        case 'draw':
+        case 'dive':
         case 'surface':
           break;
-        case 'aim':
-          clean['target'] = move['target'];
-        case 'chart':
-          clean['take'] = move['take'] == true;
+        case 'pick':
+          clean['drift'] = move['drift'] == true;
         default:
-          throw const MoveError('Draw, surface, aim or chart');
+          throw const MoveError('Dive, surface or pick');
       }
       if (move['tempo'] is int) clean['tempo'] = move['tempo'];
-      _apply(g, clean);
+      sunkPlay(g, SunkChoice.fromJson(clean));
     } on StateError catch (e) {
       throw MoveError(e.message);
     } on TypeError {
@@ -549,6 +542,7 @@ class SunkOnline extends OnlineGame {
 
   @override
   Result? result(Doc state) {
+    if (_old(state)) return const Result(draw: true);
     final g = replay(state);
     return g.isOver ? _top(g.winners, g.players) : null;
   }
@@ -568,19 +562,19 @@ class SunkOnline extends OnlineGame {
 
   @override
   Doc autoMove(Doc state, int seat, Random rng) {
-    // Out of time: surface (or aim at anyone, or pass on the map).
+    // Out of time: keep the safer card, or surface (dive with an empty bag).
     final g = replay(state);
-    return switch (g.pending) {
-      SunkKind.hook || SunkKind.cut => {'kind': 'aim', 'target': g.targets.first},
-      SunkKind.map => {'kind': 'chart', 'take': false},
-      _ => {'kind': g.bags[seat].isEmpty ? 'draw' : 'surface'},
-    };
+    if (g.offer != null) {
+      int twins(SunkCard c) => c.isTreasure ? g.left[c.id] ?? 0 : -1;
+      return {'kind': 'pick', 'drift': twins(g.drift!) <= twins(g.offer!)};
+    }
+    return {'kind': g.bags[seat].isEmpty || g.keeps(seat, g.drift) ? 'dive' : 'surface'};
   }
 
   @override
   Doc? leave(Doc state, int seat) => state;
 
-  /// Everything but the seed: the cards drawn so far, in order.
+  /// Everything but the seed: the cards turned up so far, in order.
   @override
   Doc public(Doc state) {
     final g = replay(state);
@@ -589,14 +583,6 @@ class SunkOnline extends OnlineGame {
       'taken': [for (final c in g.taken) c?.id],
       'round': g.round,
     }..remove('seed');
-  }
-
-  /// What your Map shows.
-  @override
-  Doc? private(Doc state, int seat) {
-    final g = replay(state);
-    final peek = g.turn == seat ? g.peeked : null;
-    return {'peek': peek?.id, 'at': _moves(state).length};
   }
 
   @override
