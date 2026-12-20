@@ -101,6 +101,9 @@ repo's own lessons file.
   Skia test backend rejects some constructs (uniform arrays with a
   computed index): use plain uniforms. What passes only under lavapipe
   stays Debug-only until a phone confirms it.
+- Slow frames on a phone with no cause in sight (from Darkroom): ship a
+  debug report that times each step and lists the frames over 50 ms with
+  the steps they overlapped, before guessing at fixes.
 - AnimatedSwitcher's default layoutBuilder is a loose Stack: children can
   take their intrinsic size; give it a tight one when size must hold.
 
