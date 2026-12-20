@@ -442,3 +442,62 @@ class FadeBottom extends StatelessWidget {
     child: child,
   );
 }
+
+/// Gives under a finger: [child] shrinks a touch while pressed and springs
+/// back, like a real button. Only listens (taps still go to [child]); a
+/// finger that drags off (a scroll) lets go.
+class Squish extends StatefulWidget {
+  const Squish({super.key, required this.child, this.scale = 0.96});
+
+  final Widget child;
+  final double scale;
+
+  @override
+  State<Squish> createState() => _SquishState();
+}
+
+class _SquishState extends State<Squish> {
+  var _down = false;
+  Offset? _from;
+
+  void _set(bool down) {
+    if (down != _down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (e) {
+      _from = e.position;
+      _set(true);
+    },
+    onPointerMove: (e) {
+      if (_down && _from != null && (e.position - _from!).distance > 14) _set(false);
+    },
+    onPointerUp: (_) => _set(false),
+    onPointerCancel: (_) => _set(false),
+    child: AnimatedScale(
+      scale: _down ? widget.scale : 1,
+      duration: Duration(milliseconds: _down ? 70 : 220),
+      curve: _down ? Curves.easeOut : Curves.easeOutBack,
+      child: widget.child,
+    ),
+  );
+}
+
+/// A number that rolls to its new value instead of jumping (a balance
+/// going up after a win). [format] writes it.
+class RollingNumber extends StatelessWidget {
+  const RollingNumber({super.key, required this.value, required this.format, this.style});
+
+  final int value;
+  final String Function(int) format;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: value.toDouble()),
+    duration: const Duration(milliseconds: 700),
+    curve: Curves.easeOutCubic,
+    builder: (context, v, _) => Text(format(v.round()), style: style),
+  );
+}

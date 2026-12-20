@@ -188,10 +188,9 @@ class _TopBar extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: Toon.text(16),
                         ),
-                        Text(
-                          account.inDebt
-                              ? 'Debt ${account.money(-account.balance)}'
-                              : account.money(account.balance),
+                        RollingNumber(
+                          value: account.balance,
+                          format: (b) => b < 0 ? 'Debt ${account.money(-b)}' : account.money(b),
                           style: Toon.text(
                             14,
                             weight: FontWeight.w700,
@@ -326,23 +325,25 @@ class _LoungeTile extends StatelessWidget {
             ),
           );
         },
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          opacity: why == null ? 1 : 0.5,
-          child: Stack(
-            children: [
-              Positioned.fill(child: _face(party)),
-              if (why != null)
-                Positioned(
-                  right: 10,
-                  top: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: Toon.box(Toon.card, radius: 8, shadow: 2),
-                    child: Text(why, style: Toon.text(12)),
+        child: Squish(
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: why == null ? 1 : 0.5,
+            child: Stack(
+              children: [
+                Positioned.fill(child: _face(party)),
+                if (why != null)
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: Toon.box(Toon.card, radius: 8, shadow: 2),
+                      child: Text(why, style: Toon.text(12)),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ).tileLift,
@@ -430,51 +431,53 @@ class GameTile extends StatelessWidget {
       label: '${game.name}, ${game.playersLabel}${why == null ? '' : ', $why'}',
       child: GestureDetector(
         onTap: tap,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          opacity: playable ? 1 : 0.5,
-          child: ToonBox(
-            color: playable ? game.color : Toon.grey,
-            padding: const EdgeInsets.all(10),
-            child: Stack(
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Toon.paper.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        // The picture grows with the tile.
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: FittedBox(child: game.art(context)),
+        child: Squish(
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: playable ? 1 : 0.5,
+            child: ToonBox(
+              color: playable ? game.color : Toon.grey,
+              padding: const EdgeInsets.all(10),
+              child: Stack(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Toon.paper.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          // The picture grows with the tile.
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: FittedBox(child: game.art(context)),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      game.name,
-                      style: Toon.text(17, weight: FontWeight.w700),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(game.playersLabel, style: Toon.text(13, weight: FontWeight.w500)),
-                  ],
-                ),
-                if (why != null)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: Toon.box(Toon.card, radius: 8, shadow: 2),
-                      child: Text(why, style: Toon.text(12)),
-                    ),
+                      const SizedBox(height: 8),
+                      Text(
+                        game.name,
+                        style: Toon.text(17, weight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(game.playersLabel, style: Toon.text(13, weight: FontWeight.w500)),
+                    ],
                   ),
-              ],
+                  if (why != null)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: Toon.box(Toon.card, radius: 8, shadow: 2),
+                        child: Text(why, style: Toon.text(12)),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

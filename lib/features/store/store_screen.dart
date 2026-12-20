@@ -392,8 +392,9 @@ class _Balance extends StatelessWidget {
     key: const Key('store balance'),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     decoration: Toon.box(Toon.yellow, radius: 14, shadow: 3),
-    child: Text(
-      account.money(account.balance),
+    child: RollingNumber(
+      value: account.balance,
+      format: account.money,
       style: Toon.text(16, weight: FontWeight.w700, color: Toon.inkLight),
     ),
   );
