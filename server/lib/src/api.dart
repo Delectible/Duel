@@ -36,13 +36,14 @@ import 'store.dart';
 /// - POST /v1/cash/<stake>/say       {line}                  -> table
 /// - POST /v1/boards/<party>       {op...} (none: just read) -> board
 /// - POST /v1/deck/<party>         {op...} (none: just read) -> table + mine
-/// - POST /v1/bj                                             -> {tables, mine}
-/// - POST /v1/bj/<table>/sit         {seat, name, avatar}    -> table
+/// - POST /v1/bj                    {party}                 -> {tables, mine, elsewhere, home}
+/// - POST /v1/bj/<table>/sit         {seat, name, avatar, home} -> table
 /// - POST /v1/bj/<table>/bet         {amount}                -> table
 /// - POST /v1/bj/<table>/insure      {yes}                   -> table
 /// - POST /v1/bj/<table>/move        {version, move}         -> table
 /// - POST /v1/bj/<table>/tick        {here, away, device}    -> table
 /// - POST /v1/bj/<table>/leave                               -> table
+/// - POST /v1/bj/<table>/refill  (home tables)               -> table
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
 /// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
 ///
@@ -219,7 +220,11 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     )
     ..post('/v1/boards/<party>', (Request q, String party) => call(q, (p, b) => referee.board(p, party, b)))
     ..post('/v1/deck/<party>', (Request q, String party) => call(q, (p, b) => referee.deckTable(p, party, b)))
-    ..post('/v1/bj', (Request q) => call(q, (p, _) => referee.bjLobby(p)))
+    ..post(
+      '/v1/bj',
+      (Request q) =>
+          call(q, (p, b) => referee.bjLobby(p, party: b['party'] is String ? b['party']! as String : null)),
+    )
     ..post(
       '/v1/bj/<table>/sit',
       (Request q, String table) => call(
@@ -229,6 +234,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
           table,
           seat: b['seat'] is int ? b['seat']! as int : null,
           checksIn: b['checksIn'] == true,
+          home: b['home'],
         ),
       ),
     )
@@ -264,6 +270,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       ),
     )
     ..post('/v1/bj/<table>/leave', (Request q, String table) => call(q, (p, _) => referee.bjLeave(p, table)))
+    ..post(
+      '/v1/bj/<table>/refill',
+      (Request q, String table) => call(q, (p, _) => referee.bjRefill(p, table)),
+    )
     ..post(
       '/v1/wallet',
       (Request q) => call(

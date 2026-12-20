@@ -74,6 +74,14 @@ const blackjackGuide = [
         'half your bet. Set these in House rules in the lobby.',
     icon: Icons.gavel_rounded,
   ),
+  GuideStage(
+    'home',
+    'The home table',
+    'Play chips, not your balance: pick a starting stack and the bet limits, play the bots or your party, and Top '
+        'up back to the stack between hands. Leave mid-hand anywhere and the dealer stands for you; the round is '
+        'still paid.',
+    icon: Icons.home_rounded,
+  ),
 ];
 
 /// Showdown with the party: the same play, but everyone on the same chips,
@@ -120,18 +128,35 @@ class BjScreen extends StatefulWidget {
   }) : service = null,
        doc = null,
        link = null,
-       stake = null;
+       stake = null,
+       home = null,
+       chips = null;
 
-  /// A shared table online (you're already sitting at it: [doc]).
+  /// A home table here, against bots: play chips, [home]'s stack (or
+  /// [chips], coming back to it), limits and house rules.
+  BjScreen.home({super.key, required HomeSetup this.home, this.chips, this.seated, this.pace = 1, this.seed})
+    : table = home.table(),
+      bots = 2,
+      difficulty = null,
+      rules = home.rules,
+      service = null,
+      doc = null,
+      link = null,
+      stake = null;
+
+  /// A shared table online (you're already sitting at it: [doc]); a
+  /// party's home table too.
   BjScreen.online({super.key, required BjService this.service, required Doc this.doc, this.pace = 1})
-    : table = BjTable.byId(doc['table']! as String) ?? bjTables.first,
+    : table = BjTable.ofDoc(doc) ?? bjTables.first,
       bots = 0,
       difficulty = null,
       seated = null,
       rules = null,
       seed = null,
       link = null,
-      stake = null;
+      stake = null,
+      home = null,
+      chips = null;
 
   /// Showdown with the party: everyone on the same chips for a set number
   /// of rounds; most chips at the end wins the pot.
@@ -147,7 +172,13 @@ class BjScreen extends StatefulWidget {
        rules = null,
        seed = null,
        service = null,
-       doc = null;
+       doc = null,
+       home = null,
+       chips = null;
+
+  /// A home table here: its setup, and the chips you had (coming back).
+  final HomeSetup? home;
+  final int? chips;
 
   final OnlineLink? link;
   final StakeTicket? stake;
@@ -183,6 +214,15 @@ class _BjScreenState extends State<BjScreen> {
       ? ShowdownController(link: widget.link!, account: _account, pace: widget.pace)
       : widget.doc != null
       ? OnlineBjController(service: widget.service!, doc: widget.doc!, account: _account, pace: widget.pace)
+      : widget.home != null
+      ? HomeBjController(
+          setup: widget.home!,
+          chips: widget.chips,
+          seated: widget.seated,
+          account: _account,
+          pace: widget.pace,
+          rng: widget.seed == null ? null : Random(widget.seed),
+        )
       : BjController(
           table: widget.table,
           bots: widget.bots,
@@ -210,10 +250,10 @@ class _BjScreenState extends State<BjScreen> {
     Seats.hold(
       this,
       HeldSeat(
-        name: 'the Blackjack ${widget.table.name.toLowerCase()}',
-        cost: () => _c.midHand && _c.round != null
-            ? 'The dealer stands for you this round; your ${_account.money(_c.round!.staked(_c.youSeat))} stays in.'
-            : null,
+        name: widget.table.playChips
+            ? 'the home Blackjack table'
+            : 'the Blackjack ${widget.table.name.toLowerCase()}',
+        cost: () => _c.midHand && _c.round != null ? _midHandCost : null,
         leave: () async {
           _forgetSeat();
           await _c.leaveTable();
@@ -262,8 +302,14 @@ class _BjScreenState extends State<BjScreen> {
     unawaited(showLeftTable(nav.context, cash: false, note: note));
   }
 
-  /// The save of this local table: which one, and who's sitting at it
-  /// (between rounds; a round cut off is lost, as when you leave mid-hand).
+  /// What leaving mid-hand means: the dealer stands for you.
+  String get _midHandCost =>
+      'The dealer stands for you this round; your ${_c.money(_c.round!.staked(_c.youSeat))} stays in '
+      'and is paid as the round ends.';
+
+  /// The save of this local table: which one, who's sitting at it, and at
+  /// a home table your chips and its setup (between rounds; a round cut
+  /// off by the app closing is lost).
   String? _kept;
 
   void _keepSeat() {
@@ -272,13 +318,15 @@ class _BjScreenState extends State<BjScreen> {
       for (final (i, s) in _c.seats.indexed)
         i == _c.youSeat || s.open || s.bot == null ? null : BjSitter(s.persona),
     ]);
-    final key = '$crowd';
+    final home = widget.home;
+    final key = '$crowd ${home == null ? '' : _c.balance}';
     if (key == _kept) return;
     _kept = key;
     _account.saveBotGame({
       'game': 'blackjack',
       'table': widget.table.id,
       'seated': crowd,
+      if (home != null) ...{'home': home.toJson(), 'chips': _c.balance},
       'at': DateTime.now().millisecondsSinceEpoch,
     });
   }
@@ -322,14 +370,7 @@ class _BjScreenState extends State<BjScreen> {
   Future<void> _leave() async {
     final link = widget.link;
     if (link != null) return link.leave(context, widget.stake!, over: _showdown!.over);
-    if (_c.midHand &&
-        !await askToon(
-          context,
-          title: 'Leave mid-hand?',
-          body: widget.doc != null
-              ? 'The dealer stands for you this round; your ${_account.money(_c.round!.staked(_c.youSeat))} stays in.'
-              : 'Your ${_account.money(_c.round!.staked(_c.youSeat))} on the table stays there.',
-        )) {
+    if (_c.midHand && !await askToon(context, title: 'Leave mid-hand?', body: _midHandCost)) {
       return;
     }
     Seats.release(this);
@@ -360,6 +401,8 @@ class _BjScreenState extends State<BjScreen> {
                     title: _showdown != null ? 'Blackjack Showdown' : 'Blackjack',
                     subtitle: _showdown != null
                         ? 'Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
+                        : widget.table.playChips
+                        ? 'Home table${widget.doc != null ? ' · Party' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
                         : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
                     onLeave: _leave,
                     ticket: widget.stake,
@@ -369,7 +412,9 @@ class _BjScreenState extends State<BjScreen> {
                   commentary: CommentaryStrip(
                     text: _c.commentary(),
                     yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
-                    leading: _showdown != null ? _ChipsPill(n: _c.balance) : BalancePill(account: _c.account),
+                    leading: _showdown != null || widget.table.playChips
+                        ? _ChipsPill(n: _c.balance)
+                        : BalancePill(account: _c.account),
                   ),
                   table: Stack(
                     children: [
@@ -613,7 +658,9 @@ class _Table extends StatelessWidget {
       final size = Size(box.maxWidth, box.maxHeight);
       final wide = GameLayout.wide(context);
       Offset px(Offset f) => Offset(f.dx * size.width, f.dy * size.height);
-      final felt = Felt.forLevel(bjTables.indexOf(c.table).clamp(0, 3), bjTables.length);
+      final felt = c.table.playChips
+          ? _kitchen
+          : _clothOf(Felt.forLevel(bjTables.indexOf(c.table).clamp(0, 3), bjTables.length));
       final big = min(size.width * 0.15, size.height * (wide ? 0.16 : 0.1)).clamp(40.0, 62.0);
       final dealerW = big * 1.05;
       final small = big * 0.5;
@@ -658,7 +705,11 @@ class _Table extends StatelessWidget {
           top: 22,
           child: _ShoeView(c: c),
         ),
-        At(faceAt, key: const ValueKey('dealer face'), child: const _DealerFace()),
+        At(
+          faceAt,
+          key: const ValueKey('dealer face'),
+          child: _DealerFace(c: c),
+        ),
         At(
           dealerAt,
           key: const ValueKey('dealer'),
@@ -816,17 +867,19 @@ class _Table extends StatelessWidget {
   );
 }
 
-/// Dot, the dealer, at the head of the table.
+/// The dealer at the head of the table: Dot at the casino, Pops at home.
 class _DealerFace extends StatelessWidget {
-  const _DealerFace();
+  const _DealerFace({required this.c});
+
+  final BjController c;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      FaceRing(BjController.dealer, size: 44),
+      FaceRing(c.dealerPersona, size: 44),
       const SizedBox(width: 6),
-      const NamePlate('Dot', line: 'Dealer'),
+      NamePlate(c.dealerPersona.name, line: c.table.playChips ? 'Deals tonight' : 'Dealer'),
     ],
   );
 }
@@ -1247,10 +1300,29 @@ class _YourBet extends StatelessWidget {
   }
 }
 
+/// A table's colours (the felt, its lamp-lit middle, the printed lines and
+/// the rail): a casino [Felt] by the table's limits, or the home table's
+/// green baize on a kitchen table.
+typedef _Cloth = ({Color felt, Color lit, Color line, Color rail, bool gold, bool home});
+
+_Cloth _clothOf(Felt f) => (felt: f.felt, lit: f.lit, line: f.line, rail: f.rail, gold: f.gold, home: false);
+
+/// Green baize, cream chalk lines, a warm oak table round it.
+const _Cloth _kitchen = (
+  felt: Color(0xFF3C8A47),
+  lit: Color(0xFF5FB463),
+  line: Color(0xFFFFF4DC),
+  rail: Color(0xFFC08A52),
+  gold: false,
+  home: true,
+);
+
 /// The table, shaped like a real one: a straight edge for the dealer and
 /// a gentle curve round the players. Printed on the felt: the dealer's
 /// card box, a band of suits under it, a betting spot per seat, your card
-/// box and betting circle. No rules are printed.
+/// box and betting circle. No rules are printed. At home: the cloth is
+/// stitched to an oak table (its grain showing), the band chalked on, and
+/// someone's mug has left a ring.
 class _FeltPainter extends CustomPainter {
   _FeltPainter({
     required this.felt,
@@ -1260,7 +1332,7 @@ class _FeltPainter extends CustomPainter {
     required this.spots,
   });
 
-  final Felt felt;
+  final _Cloth felt;
   final Rect dealer, you;
   final Offset bet;
   final List<Offset> spots;
@@ -1294,6 +1366,7 @@ class _FeltPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = k.gold ? 1.5 : 3,
     );
+    if (k.home) _grain(canvas, outer);
     canvas.drawRRect(rail, ink);
     final feltRect = outer.deflate(13);
     final top = _shape(feltRect);
@@ -1330,11 +1403,15 @@ class _FeltPainter extends CustomPainter {
     );
     final band2 = band.deflate(13);
     const from = 0.22, sweep = pi - 0.44;
-    canvas.drawArc(band, from, sweep, false, line);
-    canvas.drawArc(band2, from, sweep, false, line);
+    if (k.home) {
+      _homeDecor(canvas, feltRect, band, from, sweep);
+    } else {
+      canvas.drawArc(band, from, sweep, false, line);
+      canvas.drawArc(band2, from, sweep, false, line);
+    }
     final mid = band.deflate(6.5);
     const n = 13;
-    for (var i = 0; i < n; i++) {
+    for (var i = 0; i < (k.home ? 0 : n); i++) {
       final a = from + sweep * (i + 0.5) / n;
       final p = Offset(mid.center.dx + cos(a) * mid.width / 2, mid.center.dy + sin(a) * mid.height / 2);
       const s = 7.5;
@@ -1372,6 +1449,71 @@ class _FeltPainter extends CustomPainter {
     }
     canvas.restore();
     canvas.drawRRect(top, ink);
+  }
+
+  /// The oak's grain along the rail, between its edge and the cloth.
+  void _grain(Canvas canvas, Rect outer) {
+    final grain = Paint()
+      ..color = const Color(0xFF8A5A2E).withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.save();
+    canvas.clipRRect(_shape(outer));
+    for (final d in [3.0, 6.5, 9.5]) {
+      canvas.drawRRect(_shape(outer.deflate(d)), grain..strokeWidth = d == 6.5 ? 1.8 : 1.0);
+    }
+    canvas.restore();
+  }
+
+  /// Home: a stitched hem round the cloth, the band chalked on with suits
+  /// between two dashed lines, and a mug ring by the dealer's elbow.
+  void _homeDecor(Canvas canvas, Rect cloth, Rect band, double from, double sweep) {
+    final k = felt;
+    final stitch = Paint()
+      ..color = k.line.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    for (final m in (Path()..addRRect(_shape(cloth.deflate(6)))).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 11) {
+        canvas.drawPath(m.extractPath(d, d + 6), stitch);
+      }
+    }
+    final chalk = Paint()
+      ..color = k.line.withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (final r in [band, band.deflate(13)]) {
+      for (final m in (Path()..addArc(r, from, sweep)).computeMetrics()) {
+        for (var d = 0.0; d < m.length; d += 14) {
+          canvas.drawPath(m.extractPath(d, d + 8), chalk);
+        }
+      }
+    }
+    final mid = band.deflate(6.5);
+    const n = 9;
+    for (var i = 0; i < n; i++) {
+      final a = from + sweep * (i + 0.5) / n;
+      final p = Offset(mid.center.dx + cos(a) * mid.width / 2, mid.center.dy + sin(a) * mid.height / 2);
+      const s = 8.0;
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(a - pi / 2);
+      canvas.drawPath(
+        suitPath(Suit.values[i % 4], s).shift(const Offset(-s / 2, -s / 2)),
+        Paint()..color = k.line.withValues(alpha: 0.5),
+      );
+      canvas.restore();
+    }
+    // Someone's mug was here.
+    final ring = Offset(cloth.left + cloth.width * 0.14, cloth.top + 26);
+    final stain = Paint()
+      ..color = const Color(0xFF5B3A1E).withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke;
+    // A full ring with a faint wash inside: a coffee stain, not a spinner.
+    canvas.drawCircle(ring, 14, Paint()..color = const Color(0xFF5B3A1E).withValues(alpha: 0.08));
+    canvas.drawCircle(ring, 14, stain..strokeWidth = 2.4);
+    canvas.drawArc(Rect.fromCircle(center: ring, radius: 11), 2.2, 2.4, false, stain..strokeWidth = 1.1);
   }
 
   static Path _diamond(Offset c, double r) => Path()
@@ -1503,6 +1645,22 @@ class _Controls extends StatelessWidget {
                   child: const FittedBox(child: Text('Clear', maxLines: 1)),
                 ),
               ),
+              // Home tables: play chips back up to the starting stack.
+              if (c.canTopUp) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: c.broke ? 2 : 1,
+                  child: ToonButton(
+                    key: const Key('top up'),
+                    color: Toon.yellow,
+                    tooltip: 'Back up to ${m(c.table.stack!)}',
+                    onPressed: c.topUp,
+                    child: FittedBox(
+                      child: Text(c.broke ? 'Top up · ${chips(c.table.stack!)}' : 'Top up', maxLines: 1),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,

@@ -9,7 +9,7 @@ part of 'bj_controller.dart';
 class OnlineBjController extends BjController {
   OnlineBjController({required this.service, required Doc doc, required super.account, super.pace})
     : _doc = doc,
-      super(table: BjTable.byId(doc['table']! as String) ?? bjTables.first, bots: 0, rules: _rulesOf(doc)) {
+      super(table: BjTable.ofDoc(doc) ?? bjTables.first, bots: 0, rules: _rulesOf(doc)) {
     _applySeats(doc);
     _apply(doc, first: true);
     _listen();
@@ -82,7 +82,7 @@ class OnlineBjController extends BjController {
   bool betIn = false;
   bool _sending = false;
 
-  static BjRules _rulesOf(Doc doc) => (BjTable.byId(doc['table']! as String) ?? bjTables.first).onlineRules;
+  static BjRules _rulesOf(Doc doc) => (BjTable.ofDoc(doc) ?? bjTables.first).onlineRules;
 
   int get _version => _doc['version'] as int? ?? 0;
 
@@ -136,6 +136,35 @@ class OnlineBjController extends BjController {
 
   @override
   bool get credit => false;
+
+  /// A home table's play chips: everyone's, as the referee has them.
+  Map<Object?, Object?> get _stacks => (_doc['stacks'] as Map?) ?? const {};
+
+  /// Pips here (the wallet, followed by the account); at a home table, your
+  /// play chips.
+  @override
+  int get balance => table.playChips ? _stacks[service.uid] as int? ?? 0 : super.balance;
+
+  /// Home tables keep your pips record out of it.
+  @override
+  bool get _pips => !table.playChips;
+
+  @override
+  bool get canTopUp => super.canTopUp && seated && !betIn && !_sending && _doc['phase'] == 'betting';
+
+  @override
+  void topUp() {
+    if (!canTopUp) return;
+    final no = _doc['no'];
+    _send(
+      () => service.refill(table.id),
+      then: () {
+        Sound.play(Sfx.chips);
+        _say(-1, 'Fresh chips. Good luck!');
+      },
+      still: () => _doc['phase'] == 'betting' && _doc['no'] == no,
+    );
+  }
 
   @override
   int get shoeLeft => _doc['left'] as int? ?? table.onlineRules.decks * 52;
@@ -219,11 +248,14 @@ class OnlineBjController extends BjController {
                     : Avatar.forName(s['name'] as String? ?? 'Player'),
               ),
               BjBot(style: BjStyle.bookie, difficulty: table.difficulty, rng: _rng),
-              0,
+              // Play chips are on show at a home table; pips never are.
+              _stacksIn(d)[s['id']] as int? ?? 0,
               person: true,
             ),
       ]);
   }
+
+  static Map<Object?, Object?> _stacksIn(Doc d) => (d['stacks'] as Map?) ?? const {};
 
   void _betting(Doc d) {
     final wants = (d['wants'] as Map?) ?? const {};
@@ -316,7 +348,11 @@ class OnlineBjController extends BjController {
   }
 
   @override
-  void _paid(int staked, int net) => account.payoutStats('blackjack', staked: staked, back: staked + net);
+  void _paid(int staked, int net) {
+    // Play chips: the referee moved them, and they're kept out of your record.
+    if (table.playChips) return;
+    account.payoutStats('blackjack', staked: staked, back: staked + net);
+  }
 
   @override
   void _afterRound() {
@@ -447,7 +483,8 @@ class OnlineBjController extends BjController {
         final waiting = _seatDocs.nonNulls.where((s) => s['id'] != null).length > 1;
         return waiting ? 'Bet in. Waiting for the others…' : 'Bet in. Dealing…';
       }
-      return 'Place a bet: ${account.money(table.min)} to ${account.money(table.max)}, then Deal.';
+      if (broke) return brokeLine;
+      return 'Place a bet: ${money(table.min)} to ${money(table.max)}, then Deal.';
     }
     if (phase == BjPhase.insurance && !canInsure) return 'Insurance? Waiting for the others…';
     return super.commentary();

@@ -206,6 +206,7 @@ class BjSession {
     Difficulty? difficulty,
     bool online = false,
     int most = 4,
+    String title = 'Blackjack Tables',
   }) {
     if (rounds < bjSessionRounds) return null;
     final met =
@@ -236,7 +237,7 @@ class BjSession {
     ]..sort((a, b) => a.place.compareTo(b.place));
     return GameRecap(
       gameId: bjGameId,
-      title: 'Blackjack Tables',
+      title: title,
       difficulty: difficulty,
       online: online,
       notes: const BjNotes(),

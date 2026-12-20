@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:duel_engine/blackjack/bj_tables.dart';
+
 import '../session/away.dart';
 import 'party.dart';
 
@@ -19,24 +21,34 @@ class BjService {
   /// times out after [limit].
   /// [elsewhere]: the other kind of table you're sitting at ({kind, id,
   /// name}): one seat at a time, so it's left first.
-  Future<({List<Doc> tables, String? mine, Doc? elsewhere})> lobby({
+  /// [home]: your party's home table (null: none set up yet, or no party);
+  /// [homes]: whether the referee has home tables at all (an older one
+  /// doesn't). The home table you sit at is in [tables] too.
+  Future<({List<Doc> tables, String? mine, Doc? elsewhere, Doc? home, bool homes})> lobby({
     Duration limit = const Duration(seconds: 5),
   }) async {
     await party.signedIn().timeout(limit);
-    final r = await backend.call('/v1/bj').timeout(limit);
+    final r = await backend.call('/v1/bj', {'party': ?party.partyId}).timeout(limit);
     return (
       tables: [for (final t in (r['tables'] as List?) ?? const []) (t as Map).cast<String, Object?>()],
       mine: r['mine'] as String?,
       elsewhere: (r['elsewhere'] as Map?)?.cast<String, Object?>(),
+      home: (r['home'] as Map?)?.cast<String, Object?>(),
+      homes: r.containsKey('home'),
     );
   }
 
-  Future<Doc> sit(String table, {int? seat}) => backend.call('/v1/bj/$table/sit', {
+  /// Sits you at [table]. [home]: an empty home table is set up this way.
+  Future<Doc> sit(String table, {int? seat, HomeSetup? home}) => backend.call('/v1/bj/$table/sit', {
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
     'avatar': party.account.avatar.toJson(),
     'checksIn': true,
+    'home': ?home?.toJson(),
   });
+
+  /// Tops your play chips back up to the starting stack (home tables).
+  Future<Doc> refill(String table) => backend.call('/v1/bj/$table/refill');
 
   /// Your bet for the coming round (0 = sit this one out).
   Future<Doc> bet(String table, int amount) => backend.call('/v1/bj/$table/bet', {'amount': amount});

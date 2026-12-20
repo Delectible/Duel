@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/blackjack/blackjack.dart';
+import 'package:duel_engine/cards.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
@@ -19,9 +20,12 @@ import '../../../core/session/play_setup.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/felts.dart';
+import '../../../core/cards/card_view.dart' show suitPath;
 import '../../../core/theme/sheet.dart';
 import '../../../core/theme/toon.dart';
+import '../../../features/home/connection_bar.dart';
 import '../../../features/party/party_call.dart';
+import '../../poker/lounge/lounge_kit.dart';
 import '../at_home.dart';
 import '../bj_notes.dart';
 import 'bj_screen.dart';
@@ -36,12 +40,40 @@ abstract final class Casino {
   static const gold = Color(0xFFF2C14E);
   static const cream = Color(0xFFFFF4DC);
   static const dim = Color(0xFF9DBFAF);
+  static const lamp = Color(0xFFFFE8A3);
+  static const ruby = Color(0xFFE0525E);
+
+  /// The floor as a room: the Lounge's layout and pieces in casino green.
+  static const skin = LoungeSkin(
+    bg: floor,
+    glow: Color(0xFF1F5E48),
+    night: night,
+    panel: panel,
+    gold: gold,
+    lamp: lamp,
+    cream: cream,
+    dim: dim,
+    ruby: ruby,
+  );
 }
 
-/// Blackjack Tables: the casino floor. Every table's open with its limits
-/// and who's sitting there (bots now; people when tables go online, like
-/// the cash games), your record, and the house rules you play by. Bets
-/// come straight off your balance.
+/// The home table's colours: an oak kitchen table, green baize, a checked
+/// cloth. Clearly not the casino.
+abstract final class Kitchen {
+  static const oak = Color(0xFFC08A52);
+  static const oakDark = Color(0xFF8A5A2E);
+  static const baize = Color(0xFF3C8A47);
+  static const cream = Color(0xFFFFF4DC);
+  static const check = Color(0xFFD9534F);
+}
+
+/// Blackjack Tables: the casino floor, laid out like the Poker Lounge (the
+/// party bar, the tables, a corner of things to read; your record,
+/// trophies and achievements) in its own casino colours. Every table's open
+/// with its limits and who's sitting there (Online: shared with everyone,
+/// Local: bots here), and the home table: play chips at the kitchen table,
+/// with bots or your party. Bets at the casino come straight off your
+/// balance.
 class BjLobby extends StatefulWidget {
   const BjLobby({super.key, this.pace = 1, this.seed, this.now, this.resume});
 
@@ -62,11 +94,19 @@ class BjLobby extends StatefulWidget {
 class _BjLobbyState extends State<BjLobby> {
   late List<List<BjSitter?>> _tables = LocalBjTables.at(_now());
 
+  /// The home table's crowd here (bots), like the casino tables'.
+  late List<BjSitter?> _homeCrowd = LocalBjTables.homeAt(_now());
+
   /// The shared tables (online), when the referee can be reached.
   BjService? _service;
   late bool _online = _service != null;
   Map<String, Doc>? _docs;
   String? _mine;
+
+  /// Your party's home table (null: not set up), and whether the referee
+  /// has home tables at all.
+  Doc? _home;
+  var _homes = false;
 
   /// You're seated at a cash table (one seat at a time).
   Doc? _elsewhere;
@@ -78,6 +118,9 @@ class _BjLobbyState extends State<BjLobby> {
   var _looked = false;
   Timer? _wakeNote;
 
+  /// The last home table set up here (this run of the app).
+  static HomeSetup? _lastHome;
+
   int _now() => widget.now?.call() ?? DateTime.now().millisecondsSinceEpoch;
 
   @override
@@ -88,9 +131,16 @@ class _BjLobbyState extends State<BjLobby> {
     if (_online) unawaited(_load());
     final back = widget.resume;
     final table = BjTable.byId('${back?['table']}');
-    if (back != null && table != null) {
+    final home = HomeSetup.fromJson(back?['home']);
+    if (back != null && (table != null || home != null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_sit(table, BjSitter.crowdFromJson(back['seated'])));
+        if (!mounted) return;
+        final crowd = BjSitter.crowdFromJson(back['seated']);
+        unawaited(
+          home != null
+              ? _sitHome(home, crowd, chips: back['chips'] is int ? back['chips']! as int : null)
+              : _sit(table!, crowd),
+        );
       });
     }
     // Only while you're looking: not from the background, nor from under
@@ -127,6 +177,8 @@ class _BjLobbyState extends State<BjLobby> {
         _docs = {for (final d in r.tables) d['table']! as String: d};
         _mine = r.mine;
         _elsewhere = r.elsewhere;
+        _home = r.home;
+        _homes = r.homes;
         _problem = null;
         _waking = false;
       });
@@ -145,14 +197,15 @@ class _BjLobbyState extends State<BjLobby> {
     if (online) unawaited(_load());
   }
 
-  /// Sits at a shared table (or back at yours) and opens it.
-  Future<void> _sitOnline(BjTable t) async {
+  /// Sits at a shared table (or back at yours) and opens it. [setup]: a
+  /// party's home table that's empty is set up this way.
+  Future<void> _sitOnline(String id, {HomeSetup? setup}) async {
     final service = _service!;
     Sound.play(Sfx.tap, gain: 0.6);
     // One seat at a time: a party game, another table (Blackjack or cash)
     // is left first, after asking.
-    if (_mine != t.id) {
-      final here = 'at ${_tableName(t.id)}';
+    if (_mine != id) {
+      final here = 'at ${_tableName(id)}';
       if (!await takeSeat(context, here) || !mounted) return;
       final other = _mine != null
           ? <String, Object?>{'kind': 'bj', 'id': _mine, 'name': _tableName(_mine!)}
@@ -165,21 +218,22 @@ class _BjLobbyState extends State<BjLobby> {
     }
     try {
       // Your other device follows the referee: it isn't to open this one too.
-      Seats.opening = 'bj:${t.id}';
-      final doc = _mine == t.id ? _docs![t.id]! : await service.sit(t.id);
+      Seats.opening = 'bj:$id';
+      final doc = _mine == id && _docs?[id] != null ? _docs![id]! : await service.sit(id, home: setup);
       if (!mounted) {
         Seats.opening = null;
         return;
       }
+      final table = BjTable.ofDoc(doc) ?? bjTables.first;
       final recap = await Navigator.of(context).push(
         MaterialPageRoute<GameRecap?>(
           builder: (_) => DoingMark(
-            doing: DoingNow('bj', game: 'blackjack', id: t.id),
+            doing: DoingNow('bj', game: 'blackjack', id: id),
             child: BjScreen.online(service: service, doc: doc, pace: widget.pace),
           ),
         ),
       );
-      if (recap != null && mounted) unawaited(showBjSession(context, recap, t));
+      if (recap != null && mounted) unawaited(showBjSession(context, recap, table));
     } on OnlineError catch (e) {
       Seats.opening = null;
       if (mounted) {
@@ -219,6 +273,7 @@ class _BjLobbyState extends State<BjLobby> {
     ..showSnackBar(const SnackBar(content: Text("Online isn't available right now: playing Local.")));
 
   static String _tableName(String id) {
+    if (isHomeTable(id)) return 'the home Blackjack table';
     for (final t in bjTables) {
       if (t.id == id) return 'the Blackjack ${t.name.toLowerCase()}';
     }
@@ -243,168 +298,213 @@ class _BjLobbyState extends State<BjLobby> {
     if (recap != null && mounted) unawaited(showBjSession(context, recap, t));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final account = AccountScope.of(context);
-    return Scaffold(
-      backgroundColor: Casino.floor,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              key: const Key('bj lobby'),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-              children: [
-                Row(
-                  children: [
-                    ToonButton(
-                      key: const Key('lobby back'),
-                      color: Casino.panel,
-                      padding: const EdgeInsets.all(8),
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Icon(Icons.arrow_back_rounded, size: 24, color: Casino.cream),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Blackjack Tables',
-                            style: Toon.text(26, weight: FontWeight.w700, color: Casino.gold),
-                          ),
-                          Text(
-                            'Sit anywhere, leave whenever',
-                            style: Toon.text(14, weight: FontWeight.w500, color: Casino.dim),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _FloorButton(
-                        key: const Key('how to play'),
-                        icon: Icons.help_outline_rounded,
-                        label: 'How to play',
-                        onTap: () => showGameGuide(context, title: 'Blackjack', stages: blackjackGuide),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _FloorButton(
-                        key: const Key('bj leaderboard'),
-                        icon: Icons.leaderboard_rounded,
-                        label: 'Leaderboard',
-                        onTap: () =>
-                            showLeaderboard(context, bjGameId, 'Blackjack Tables', notes: const BjNotes()),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _FloorButton(
-                        key: const Key('play at home'),
-                        icon: Icons.home_rounded,
-                        label: 'Play at home',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const HomeGuideScreen(
-                              name: 'Blackjack',
-                              color: Toon.green,
-                              guide: blackjackAtHome,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _Record(account: account),
-                const SizedBox(height: 12),
-                WhereSwitch(
-                  online: _online,
-                  onChanged: _service == null ? (_) => _noOnline() : _switch,
-                  on: Casino.gold,
-                  off: Casino.night,
-                  text: Casino.dim,
-                  textOn: Casino.night,
-                ),
-                const SizedBox(height: 12),
-                if (!_online)
-                  _HouseRules(account: account)
-                else
-                  Text(
-                    'Shared tables: everyone at a table plays its own house rules, and bets come straight off your '
-                    'balance.',
-                    style: Toon.text(14, weight: FontWeight.w500, color: Casino.dim),
-                  ),
-                const SizedBox(height: 16),
-                Text(
-                  'Tables',
-                  style: Toon.text(18, weight: FontWeight.w700, color: Casino.cream),
-                ),
-                const SizedBox(height: 8),
-                if (_online && _problem != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      _problem!,
-                      key: const Key('online problem'),
-                      style: Toon.text(14, weight: FontWeight.w600, color: Casino.gold),
-                    ),
-                  ),
-                if (_online && _docs == null && _problem == null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 30),
-                    child: Column(
-                      children: [
-                        const CircularProgressIndicator(color: Casino.gold),
-                        if (_waking) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            'Waking the tables…',
-                            key: const Key('waking tables'),
-                            style: Toon.text(15, color: Casino.gold),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                for (final (i, t) in bjTables.indexed)
-                  if (!_online)
-                    _TableCard(
-                      table: t,
-                      level: i,
-                      seated: _tables[i],
-                      account: account,
-                      onSit: () => _sit(t, _tables[i]),
-                    )
-                  else if (_docs?[t.id] case final doc?)
-                    _TableCard(
-                      table: t,
-                      level: i,
-                      seated: _sitters(doc),
-                      account: account,
-                      rules: t.onlineRules.summary,
-                      yours: _mine == t.id,
-                      onSit: () => _sitOnline(t),
-                    ),
-              ],
-            ),
+  /// The home table here, against bots: play chips ([chips]: coming back
+  /// with what you had).
+  Future<void> _sitHome(HomeSetup setup, List<BjSitter?> seated, {int? chips}) async {
+    Sound.play(Sfx.tap, gain: 0.6);
+    if (!await playWithoutParty(context) || !mounted) return;
+    _lastHome = setup;
+    final recap = await Navigator.of(context).push(
+      MaterialPageRoute<GameRecap?>(
+        builder: (_) => DoingMark(
+          doing: const DoingNow('bj', game: 'blackjack', id: 'home'),
+          child: BjScreen.home(
+            home: setup,
+            chips: chips,
+            seated: seated,
+            pace: widget.pace,
+            seed: widget.seed,
           ),
         ),
       ),
     );
+    if (mounted) setState(() => _homeCrowd = LocalBjTables.homeAt(_now()));
+    if (recap != null && mounted) unawaited(showBjSession(context, recap, setup.table()));
+  }
+
+  /// The home table: set it up (stack, limits, house rules) and sit, or
+  /// join your party's as it is.
+  Future<void> _openHome(Account account) async {
+    final party = _service?.party.partyId;
+    final shared = _online && _homes && party != null;
+    if (!shared) {
+      final setup = await showHomeSetup(context, account, last: _lastHome);
+      if (setup != null && mounted) await _sitHome(setup, _homeCrowd);
+      return;
+    }
+    final id = homeTableId(party);
+    final doc = _home;
+    final people = doc == null ? const <BjSitter>[] : _sitters(doc).nonNulls.toList();
+    if (_mine == id || people.isNotEmpty) return _sitOnline(id);
+    final setup = await showHomeSetup(
+      context,
+      account,
+      last: _lastHome ?? HomeSetup.fromJson(doc?['home']),
+      party: true,
+    );
+    if (setup == null || !mounted) return;
+    _lastHome = setup;
+    await _sitOnline(id, setup: setup);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.of(context);
+    final party = _service?.party.partyId;
+    final left = <Widget>[
+      LoungeHeader(
+        title: 'Blackjack Tables',
+        subtitle: 'Sit anywhere, leave whenever',
+        balance: account.money(account.balance),
+        skin: Casino.skin,
+        backKey: const Key('lobby back'),
+        balanceKey: const Key('lobby balance'),
+      ),
+      const SizedBox(height: 12),
+      // Who you're playing with, as on home (it keeps its own colours).
+      if (PlaySetupScope.read(context) != null) ...[const ConnectionBar(), const SizedBox(height: 18)],
+      const LoungeHeading('Tables', skin: Casino.skin),
+      WhereSwitch(
+        online: _online,
+        onChanged: _service == null ? (_) => _noOnline() : _switch,
+        on: Casino.gold,
+        off: Casino.night,
+        text: Casino.dim,
+        textOn: Casino.night,
+      ),
+      const SizedBox(height: 10),
+      if (!_online)
+        _HouseRules(account: account)
+      else
+        Text(
+          'Shared tables: everyone at a table plays its own house rules, and bets come straight off your '
+          'balance.',
+          style: Toon.text(14, weight: FontWeight.w500, color: Casino.dim),
+        ),
+      const SizedBox(height: 12),
+      if (_online && _problem != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            _problem!,
+            key: const Key('online problem'),
+            style: Toon.text(14, weight: FontWeight.w600, color: Casino.gold),
+          ),
+        ),
+      if (_online && _docs == null && _problem == null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 30),
+          child: Column(
+            children: [
+              const CircularProgressIndicator(color: Casino.gold),
+              if (_waking) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Waking the tables…',
+                  key: const Key('waking tables'),
+                  style: Toon.text(15, color: Casino.gold),
+                ),
+              ],
+            ],
+          ),
+        ),
+      for (final (i, t) in bjTables.indexed)
+        if (!_online)
+          _TableCard(
+            table: t,
+            level: i,
+            seated: _tables[i],
+            account: account,
+            onSit: () => _sit(t, _tables[i]),
+          )
+        else if (_docs?[t.id] case final doc?)
+          _TableCard(
+            table: t,
+            level: i,
+            seated: _sitters(doc),
+            account: account,
+            rules: t.onlineRules.summary,
+            yours: _mine == t.id,
+            onSit: () => _sitOnline(t.id),
+          ),
+      const SizedBox(height: 6),
+      const LoungeHeading('Home table', skin: Casino.skin),
+      _HomeCard(
+        account: account,
+        online: _online && _docs != null,
+        homes: _homes,
+        party: party != null,
+        doc: _online ? _home : null,
+        seated: _online && _home != null ? _sitters(_home!) : _homeCrowd,
+        yours: party != null && _mine == homeTableId(party),
+        onSit: () => _openHome(account),
+      ),
+      const SizedBox(height: 18),
+      const LoungeHeading('Blackjack corner', skin: Casino.skin),
+      const _Corner(),
+    ];
+    final feats = featsFor(bjGameId, 'Blackjack Tables', const BjNotes());
+    final earned = feats.where((f) => account.notebook.feats.containsKey(f.id)).length;
+    final right = <Widget>[
+      const LoungeHeading('Your blackjack', skin: Casino.skin),
+      _Record(account: account),
+      const SizedBox(height: 18),
+      const LoungeHeading('Trophies', skin: Casino.skin),
+      _Trophies(account: account),
+      const SizedBox(height: 18),
+      LoungeHeading('Achievements  $earned / ${feats.length}', skin: Casino.skin),
+      for (final f in feats)
+        LoungeAchievement(
+          key: Key('feat ${f.id}'),
+          title: f.title,
+          text: '${f.text} ${account.money(f.reward)}.',
+          earned: account.notebook.feats.containsKey(f.id),
+          skin: Casino.skin,
+        ),
+    ];
+    return LoungePage(
+      skin: Casino.skin,
+      listKey: const Key('bj lobby'),
+      behind: const RepaintBoundary(child: CustomPaint(painter: _Carpet())),
+      left: left,
+      right: right,
+    );
   }
 }
 
-/// Your balance and how blackjack has gone for you.
+/// The casino carpet: a faint diamond lattice with a suit in every few
+/// diamonds, under everything.
+class _Carpet extends CustomPainter {
+  const _Carpet();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const step = 54.0;
+    final line = Paint()
+      ..color = Casino.gold.withValues(alpha: 0.05)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x + size.height, size.height), line);
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), line);
+    }
+    final suit = Paint()..color = Casino.gold.withValues(alpha: 0.06);
+    var i = 0;
+    for (var y = step; y < size.height; y += step) {
+      for (var x = (y ~/ step).isEven ? step / 2 : step; x < size.width; x += step * 2) {
+        if ((i++ % 3) != 0) continue;
+        const s = 12.0;
+        canvas.drawPath(suitPath(Suit.values[i % 4], s).shift(Offset(x - s / 2, y - s / 2)), suit);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Carpet old) => false;
+}
+
+/// Your blackjack at the casino (the home table's play chips stay out of
+/// it), in the Lounge's numbers.
 class _Record extends StatelessWidget {
   const _Record({required this.account});
 
@@ -415,62 +515,38 @@ class _Record extends StatelessWidget {
     final st = account.stats('blackjack');
     final rate = st.played == 0 ? '–' : '${(100 * st.won / st.played).round()}%';
     final m = account.money;
-    Widget stat(String label, String value, {Color color = Casino.cream, Key? key}) => Expanded(
+    final sessions = account.notebook.record(bjGameId);
+    return LoungePanel(
+      skin: Casino.skin,
       child: Column(
+        key: const Key('bj record'),
         children: [
-          FittedBox(
-            child: Text(
-              value,
-              key: key,
-              style: Toon.text(18, weight: FontWeight.w700, color: color),
-            ),
+          Row(
+            children: [
+              LoungeNumber('${st.played}', 'hands', skin: Casino.skin),
+              LoungeNumber(rate, 'won', skin: Casino.skin),
+              LoungeNumber(
+                st.net == 0 ? '–' : '${st.net > 0 ? '+' : '−'}${chips(st.net.abs())}',
+                account.currency == CurrencyChoice.pips ? 'pips won' : 'won',
+                color: st.net > 0 ? Toon.green : (st.net < 0 ? Casino.ruby : Casino.cream),
+                skin: Casino.skin,
+              ),
+              LoungeNumber('${account.bjBlackjacks}', 'blackjacks', skin: Casino.skin),
+            ],
           ),
+          const SizedBox(height: 8),
           Text(
-            label,
-            style: Toon.text(12, weight: FontWeight.w600, color: Casino.dim),
-          ),
-        ],
-      ),
-    );
-    return Container(
-      key: const Key('bj record'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Casino.night,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Casino.gold, width: 2),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.account_balance_wallet_rounded, color: Casino.gold, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                account.currency == CurrencyChoice.pips ? 'Your pips' : 'Your money',
-                style: Toon.text(14, weight: FontWeight.w600, color: Casino.dim),
-              ),
-              const Spacer(),
-              Text(
-                m(account.balance),
-                key: const Key('lobby balance'),
-                style: Toon.text(18, weight: FontWeight.w700, color: Casino.gold),
-              ),
-            ],
-          ),
-          const Divider(color: Casino.panel, height: 18, thickness: 2),
-          Row(
-            children: [
-              stat('Hands', '${st.played}'),
-              stat('Won', rate),
-              stat(
-                'Net',
-                st.net == 0 ? '–' : '${st.net > 0 ? '+' : ''}${m(st.net)}',
-                color: st.net > 0 ? Toon.green : (st.net < 0 ? Toon.red : Casino.cream),
-              ),
-              stat('Blackjacks', '${account.bjBlackjacks}'),
-              stat('Best win', account.bjBest == 0 ? '–' : m(account.bjBest)),
-            ],
+            [
+              if (account.bjBest > 0) 'Best round: +${m(account.bjBest)}.',
+              if (sessions.played > 0)
+                '${sessions.played} ${sessions.played == 1 ? 'sitting' : 'sittings'} written down, '
+                    '${sessions.won} left up.'
+              else
+                'Play five rounds at a table and the sitting is written down.',
+            ].join(' '),
+            key: const Key('bj record line'),
+            textAlign: TextAlign.center,
+            style: Toon.text(13, weight: FontWeight.w500, color: Casino.lamp),
           ),
         ],
       ),
@@ -478,7 +554,496 @@ class _Record extends StatelessWidget {
   }
 }
 
-/// The house rules you play by, and Change.
+/// Milestones from every sitting written down: a chip for each, lit once
+/// you get there (and how far you are till then).
+class _Trophies extends StatelessWidget {
+  const _Trophies({required this.account});
+
+  final Account account;
+
+  static const _all = [
+    ('blackjacks', 10, 'Ten naturals', Icons.style_rounded),
+    ('handsWon', 100, '100 hands won', Icons.thumb_up_alt_rounded),
+    ('doubles', 25, '25 doubles', Icons.exposure_plus_2_rounded),
+    ('splits', 25, '25 splits', Icons.call_split_rounded),
+    ('fiveCard21', 1, 'Five-card 21', Icons.filter_5_rounded),
+    ('bookRun', 50, '50 by the book', Icons.menu_book_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final traits = account.notebook.record(bjGameId).traits;
+    return LoungePanel(
+      skin: Casino.skin,
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+      child: Wrap(
+        key: const Key('bj trophies'),
+        alignment: WrapAlignment.center,
+        spacing: 4,
+        runSpacing: 10,
+        children: [
+          for (final (key, goal, label, icon) in _all)
+            () {
+              final have = traits[key] ?? 0;
+              final lit = have >= goal;
+              return SizedBox(
+                key: Key('bj trophy $key'),
+                width: 74,
+                child: Column(
+                  children: [
+                    Opacity(
+                      opacity: lit ? 1 : 0.45,
+                      child: _CasinoChip(
+                        color: lit ? Casino.gold : Casino.panel,
+                        size: 44,
+                        child: Icon(icon, size: 20, color: lit ? Casino.night : Casino.dim),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      lit ? label : '$label\n${min(have, goal)} / $goal',
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: Toon.text(10, weight: FontWeight.w600, color: lit ? Casino.lamp : Casino.dim),
+                    ),
+                  ],
+                ),
+              );
+            }(),
+        ],
+      ),
+    );
+  }
+}
+
+/// A casino chip from above: a coloured disc with notches round its rim,
+/// ink outlined, something in the middle.
+class _CasinoChip extends StatelessWidget {
+  const _CasinoChip({required this.color, required this.size, this.child});
+
+  final Color color;
+  final double size;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(
+      painter: _ChipPainter(color),
+      child: Center(child: child),
+    ),
+  );
+}
+
+class _ChipPainter extends CustomPainter {
+  _ChipPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.shortestSide / 2 - 1.5;
+    canvas.drawCircle(c.translate(0, 2), r, Paint()..color = Colors.black.withValues(alpha: 0.35));
+    canvas.drawCircle(c, r, Paint()..color = color);
+    final notch = Paint()
+      ..color = Colors.white.withValues(alpha: 0.75)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.22;
+    for (var i = 0; i < 6; i++) {
+      final a = i * pi / 3;
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r * 0.86), a - 0.2, 0.4, false, notch);
+    }
+    canvas.drawCircle(
+      c,
+      r * 0.62,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = Casino.night
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ChipPainter old) => old.color != color;
+}
+
+/// The home table: an oak kitchen table with green baize, play chips, and
+/// who's at it (bots here; online, your party). Sitting asks how to set it
+/// up, unless your party's already playing there.
+class _HomeCard extends StatelessWidget {
+  const _HomeCard({
+    required this.account,
+    required this.online,
+    required this.homes,
+    required this.party,
+    required this.doc,
+    required this.seated,
+    required this.yours,
+    required this.onSit,
+  });
+
+  final Account account;
+
+  /// The Online side, with the tables loaded.
+  final bool online;
+
+  /// The referee has home tables.
+  final bool homes;
+
+  /// You're in a party.
+  final bool party;
+
+  /// Your party's home table, set up (online).
+  final Doc? doc;
+  final List<BjSitter?> seated;
+  final bool yours;
+  final VoidCallback onSit;
+
+  @override
+  Widget build(BuildContext context) {
+    final shared = online && homes && party;
+    final setup = shared ? HomeSetup.fromJson(doc?['home']) : null;
+    final people = seated.nonNulls.where((s) => !s.bot).toList();
+    final busy = shared && people.isNotEmpty;
+    final String about, action;
+    if (!online) {
+      about = 'You, a few bots and a box of play chips. Pick the stack, the limits and your house rules.';
+      action = 'Set up';
+    } else if (!homes) {
+      about = "Online home tables aren't here yet: this one's yours and the bots'.";
+      action = 'Set up';
+    } else if (!party) {
+      about = 'Start a party to share one with friends. Until then: you, the bots and play chips.';
+      action = 'Set up';
+    } else if (yours) {
+      about = "Your party's table. You're sitting here.";
+      action = 'Your seat';
+    } else if (busy) {
+      about =
+          "Your party's table: ${people.map((p) => p.persona.name).join(', ')} ${people.length == 1 ? 'is' : 'are'} playing.";
+      action = 'Join';
+    } else {
+      about = "Your party's own table: set it up and the others can join you. No bots.";
+      action = 'Set up';
+    }
+    return GestureDetector(
+      key: const Key('home table'),
+      onTap: onSit,
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: Kitchen.oak,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Casino.night, width: 2.5),
+          boxShadow: const [BoxShadow(color: Casino.night, offset: Offset(0, 4))],
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          decoration: BoxDecoration(
+            color: Kitchen.baize,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: Kitchen.oakDark, width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const _CasinoChip(
+                    color: Kitchen.check,
+                    size: 38,
+                    child: Icon(Icons.home_rounded, size: 18, color: Colors.white),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Home table',
+                          style: Toon.text(19, weight: FontWeight.w700, color: Kitchen.cream),
+                        ),
+                        Text(
+                          'Play chips · nothing touches your pips',
+                          key: const Key('home chips note'),
+                          style: Toon.text(12, weight: FontWeight.w600, color: Toon.yellow),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    key: const Key('home sit'),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: Toon.box(Toon.yellow, radius: 10, shadow: 2),
+                    child: Text(
+                      action,
+                      style: Toon.text(14, weight: FontWeight.w700, color: Toon.inkLight),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 92,
+                child: _MiniTable(cloth: _kitchenCloth, seated: seated),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                about,
+                key: const Key('home about'),
+                style: Toon.text(13, weight: FontWeight.w600, color: Kitchen.cream),
+              ),
+              if (setup != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Stacks of ${chips(setup.stack)} · bets ${chips(setup.min)}–${chips(setup.max)} · '
+                  '${setup.rules.summary}',
+                  key: const Key('home setup line'),
+                  style: Toon.text(12, weight: FontWeight.w500, color: Kitchen.cream.withValues(alpha: 0.8)),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ).tileLift;
+  }
+}
+
+/// Setting up a home table: the stack everyone starts with, the bet
+/// limits, and the house rules (yours). Returns the setup, or null.
+Future<HomeSetup?> showHomeSetup(
+  BuildContext context,
+  Account account, {
+  HomeSetup? last,
+  bool party = false,
+}) => showModalBottomSheet<HomeSetup>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  backgroundColor: Kitchen.baize,
+  builder: (context) => _HomeSetupSheet(account: account, start: last ?? HomeSetup.usual, party: party),
+);
+
+class _HomeSetupSheet extends StatefulWidget {
+  const _HomeSetupSheet({required this.account, required this.start, required this.party});
+
+  final Account account;
+  final HomeSetup start;
+  final bool party;
+
+  @override
+  State<_HomeSetupSheet> createState() => _HomeSetupSheetState();
+}
+
+class _HomeSetupSheetState extends State<_HomeSetupSheet> {
+  late var _setup = widget.start.copyWith(rules: widget.account.bjRules);
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.account,
+    builder: (context, _) {
+      _setup = _setup.copyWith(rules: widget.account.bjRules);
+      final limits = HomeSetup.limitsFor(_setup.stack);
+      Widget pick<T>(
+        String id,
+        List<T> options,
+        T picked,
+        String Function(T) label,
+        ValueChanged<T> onPick,
+      ) => Row(
+        children: [
+          for (final (i, o) in options.indexed)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: ToonButton(
+                  key: Key('home $id $i'),
+                  color: o == picked ? Toon.yellow : Kitchen.oak,
+                  radius: 10,
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  onPressed: () => setState(() => onPick(o)),
+                  child: FittedBox(
+                    child: Text(
+                      label(o),
+                      style: Toon.text(15, weight: FontWeight.w700, color: Toon.inkLight),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+      Text title(String t) => Text(
+        t,
+        style: Toon.text(16, weight: FontWeight.w700, color: Kitchen.cream),
+      );
+      Text help(String t) => Text(
+        t,
+        style: Toon.text(13, weight: FontWeight.w500, color: Kitchen.cream.withValues(alpha: 0.8)),
+      );
+      return SafeArea(
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              key: const Key('home setup'),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Home table',
+                    style: Toon.text(22, weight: FontWeight.w700, color: Toon.yellow),
+                  ),
+                  help(
+                    widget.party
+                        ? 'Your party plays here with play chips: everyone starts with the same stack and can top '
+                              'up to it between hands. Nothing touches anyone\'s pips.'
+                        : 'Play chips against the bots: start with a stack, top up whenever you like. Nothing '
+                              'touches your pips.',
+                  ),
+                  const SizedBox(height: 14),
+                  title('Everyone starts with'),
+                  const SizedBox(height: 6),
+                  pick('stack', homeStacks, _setup.stack, chips, (s) => _setup = _setup.copyWith(stack: s)),
+                  const SizedBox(height: 14),
+                  title('Bets'),
+                  const SizedBox(height: 6),
+                  pick(
+                    'bets',
+                    limits,
+                    (_setup.min, _setup.max),
+                    (l) => '${chips(l.$1)}–${chips(l.$2)}',
+                    (l) => _setup = _setup.copyWith(min: l.$1, max: l.$2),
+                  ),
+                  const SizedBox(height: 14),
+                  title('House rules'),
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    key: const Key('home rules'),
+                    onTap: () => showHouseRules(context, widget.account),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+                      decoration: BoxDecoration(
+                        color: Kitchen.oak.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Kitchen.oakDark, width: 2),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _setup.rules.summary,
+                              style: Toon.text(14, weight: FontWeight.w600, color: Kitchen.cream),
+                            ),
+                          ),
+                          Text(
+                            'Change',
+                            style: Toon.text(14, weight: FontWeight.w700, color: Toon.yellow),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ).clickable,
+                  const SizedBox(height: 18),
+                  ToonButton(
+                    key: const Key('home go'),
+                    color: Toon.yellow,
+                    onPressed: () => Navigator.of(context).pop(_setup),
+                    child: FittedBox(
+                      child: Text(
+                        'Sit down with ${chips(_setup.stack)} chips',
+                        maxLines: 1,
+                        style: Toon.text(17, weight: FontWeight.w700, color: Toon.inkLight),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Things to read between hands: how to play, the leaderboard, playing at
+/// home, and a tip that changes every day.
+class _Corner extends StatelessWidget {
+  const _Corner();
+
+  static const tips = [
+    'Always split Aces and 8s. Never split 10s or 5s.',
+    'Double 11 against anything the dealer shows; 10 against 2 to 9.',
+    'Stand on 12 against a 4, 5 or 6: let the dealer bust.',
+    'Hit 12 to 16 against a 7 or higher. Standing there loses more.',
+    'Skip insurance unless you count cards: it loses in the long run.',
+    'Look for 3 to 2 blackjacks. 6 to 5 quietly costs you more than you\'d think.',
+    'A soft 17 (Ace and 6) is never a stand: hit it, or double against a weak dealer.',
+    'Counting: low cards out of the shoe (2 to 6) are good news for you.',
+    'Fewer decks favour you: the count moves faster, and naturals come more often.',
+    'Set a stop before you sit down, and leave when you reach it, up or down.',
+    'The dealer has no choices. You do: that\'s your whole edge.',
+    'Surrender hard 16 against a 9, 10 or Ace when the house allows it.',
+    'The home table is the place to try a new habit: play chips, same cards.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(String key, IconData icon, String label, VoidCallback onTap) => Expanded(
+      child: LoungeCornerButton(key: Key(key), icon: icon, label: label, onTap: onTap, skin: Casino.skin),
+    );
+    return Column(
+      children: [
+        const LoungeTip(tips: tips, skin: Casino.skin, tipKey: Key('bj tip')),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            button(
+              'how to play',
+              Icons.help_outline_rounded,
+              'How to play',
+              () => showGameGuide(context, title: 'Blackjack', stages: blackjackGuide),
+            ),
+            const SizedBox(width: 10),
+            button(
+              'bj leaderboard',
+              Icons.leaderboard_rounded,
+              'Leaderboard',
+              () => showLeaderboard(context, bjGameId, 'Blackjack Tables', notes: const BjNotes()),
+            ),
+            const SizedBox(width: 10),
+            button(
+              'play at home',
+              Icons.home_rounded,
+              'Play at home',
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const HomeGuideScreen(name: 'Blackjack', color: Toon.green, guide: blackjackAtHome),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The house rules you play by at the casino tables here, and Change.
 class _HouseRules extends StatelessWidget {
   const _HouseRules({required this.account});
 
@@ -552,7 +1117,7 @@ Future<void> showHouseRules(BuildContext context, Account account) => showModalB
                 style: Toon.text(22, weight: FontWeight.w700, color: Casino.gold),
               ),
               Text(
-                'For every table, from the next shoe. ★ is the usual rule.',
+                'Local tables and the home table, from when you next sit down. ★ is the usual rule.',
                 style: Toon.text(14, weight: FontWeight.w500, color: Casino.dim),
               ),
               const SizedBox(height: 12),
@@ -718,6 +1283,7 @@ class _TableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = account.money;
     final felt = Felt.forLevel(level, bjTables.length);
+    final cloth = (felt: felt.felt, rail: felt.rail, line: felt.line, home: false);
     final open = table.openFor(account.balance);
     final bots = seated.nonNulls.where((s) => s.bot).length;
     final people = seated.nonNulls.where((s) => !s.bot).toList();
@@ -740,6 +1306,21 @@ class _TableCard extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  // The table's chip: its colour, its smallest bet.
+                  _CasinoChip(
+                    color: felt == Felt.black ? const Color(0xFF2E2A27) : felt.lit,
+                    size: 42,
+                    child: FittedBox(
+                      child: Padding(
+                        padding: const EdgeInsets.all(9),
+                        child: Text(
+                          chips(table.min),
+                          style: Toon.text(14, weight: FontWeight.w800, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -788,7 +1369,7 @@ class _TableCard extends StatelessWidget {
               const SizedBox(height: 10),
               SizedBox(
                 height: 92,
-                child: _MiniTable(felt: felt, seated: seated),
+                child: _MiniTable(cloth: cloth, seated: seated),
               ),
               const SizedBox(height: 6),
               Text(
@@ -811,12 +1392,18 @@ class _TableCard extends StatelessWidget {
   }
 }
 
+/// A table's colours from above: its felt, rail and printed lines (the
+/// home table: baize on oak).
+typedef _MiniCloth = ({Color felt, Color rail, Color line, bool home});
+
+const _MiniCloth _kitchenCloth = (felt: Kitchen.baize, rail: Kitchen.oak, line: Kitchen.cream, home: true);
+
 /// A half-moon table from above: the dealer's side flat at the top, five
 /// seats round the curve, faces where someone sits.
 class _MiniTable extends StatelessWidget {
-  const _MiniTable({required this.felt, required this.seated});
+  const _MiniTable({required this.cloth, required this.seated});
 
-  final Felt felt;
+  final _MiniCloth cloth;
   final List<BjSitter?> seated;
 
   @override
@@ -842,7 +1429,7 @@ class _MiniTable extends StatelessWidget {
                 right: w * 0.06,
                 top: 0,
                 height: h - 10,
-                child: CustomPaint(painter: _HalfMoon(felt)),
+                child: CustomPaint(painter: _HalfMoon(cloth)),
               ),
               for (var i = 0; i < seated.length; i++)
                 Positioned(
@@ -855,7 +1442,7 @@ class _MiniTable extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.black.withValues(alpha: 0.15),
-                            border: Border.all(color: felt.line.withValues(alpha: 0.6), width: 2),
+                            border: Border.all(color: cloth.line.withValues(alpha: 0.6), width: 2),
                           ),
                         )
                       : Container(
@@ -879,7 +1466,7 @@ class _MiniTable extends StatelessWidget {
 class _HalfMoon extends CustomPainter {
   _HalfMoon(this.felt);
 
-  final Felt felt;
+  final _MiniCloth felt;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -900,6 +1487,18 @@ class _HalfMoon extends CustomPainter {
         ..strokeWidth = 1.5
         ..color = felt.line.withValues(alpha: 0.6),
     );
+    // At home: a little stitching round the cloth.
+    if (felt.home) {
+      final stitch = Paint()
+        ..color = felt.line.withValues(alpha: 0.4)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2;
+      for (final m in moon(10).computeMetrics()) {
+        for (var d = 0.0; d < m.length; d += 9) {
+          canvas.drawPath(m.extractPath(d, d + 5), stitch);
+        }
+      }
+    }
     // The dealer's chip tray.
     final tray = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(w / 2, 6), width: 54, height: 9),
@@ -917,37 +1516,6 @@ class _HalfMoon extends CustomPainter {
 
   @override
   bool shouldRepaint(_HalfMoon old) => old.felt != felt;
-}
-
-class _FloorButton extends StatelessWidget {
-  const _FloorButton({super.key, required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ToonButton(
-    color: Casino.panel,
-    radius: 12,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-    onPressed: onTap,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 20, color: Casino.gold),
-        const SizedBox(width: 6),
-        Flexible(
-          child: FittedBox(
-            child: Text(
-              label,
-              style: Toon.text(15, weight: FontWeight.w700, color: Casino.cream),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 /// Back on the floor after a sitting: how it went (everyone's chips and

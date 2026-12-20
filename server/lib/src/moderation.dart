@@ -191,7 +191,7 @@ extension Moderation on Referee {
         await _putCash(tx, stake, doc);
         tx.delete('here/${CashTables._cashHere(stake)}');
       } else {
-        final t = _bjTableOf(id);
+        final t = await _bjTableIn(tx, id);
         final doc = await _bjTable(tx, t);
         final secret = await _bjSecret(tx, t);
         for (var s = 0; s < bjSeatCount; s++) {

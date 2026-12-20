@@ -23,6 +23,7 @@ import '../bj_notes.dart';
 import 'bj_tables.dart';
 import 'bj_talk.dart';
 
+part 'bj_home.dart';
 part 'bj_online.dart';
 part 'bj_showdown.dart';
 
@@ -117,6 +118,11 @@ class BjController extends ChangeNotifier {
 
   static final dealer = Persona.bot('Dot', Look.shades);
 
+  /// Who deals here: Dot at the casino; Pops at a home table.
+  Persona get dealerPersona => table.playChips ? homeDealer : dealer;
+
+  static final homeDealer = Persona.bot('Pops', Look.cap);
+
   /// Seats at the table: you always in the middle one.
   static const seatCount = 5;
   final List<BjSeat> seats = [];
@@ -128,12 +134,22 @@ class BjController extends ChangeNotifier {
   /// Bets come off your balance here; online the referee moves the pips.
   bool get _local => true;
 
+  /// [n] goes on the table from what you play with (a bet, a double, a
+  /// split, insurance): your pips here (online the referee takes them).
+  void _take(int n) {
+    if (_local) account.wager(n);
+  }
+
   /// Bets are pips (Showdown: the game's own chips, kept out of your
   /// Blackjack record).
   bool get _pips => true;
 
-  /// An amount as the table counts it (your currency; Showdown: chips).
-  String money(int n) => account.money(n);
+  /// An amount as the table counts it (your currency; Showdown and home
+  /// tables: chips).
+  String money(int n) => table.playChips ? chipWord(n) : account.money(n);
+
+  /// "1,000 chips".
+  static String chipWord(int n) => '${chips(n)} ${n == 1 ? 'chip' : 'chips'}';
 
   /// The shoe as shown.
   int get shoeLeft => shoe.left;
@@ -158,9 +174,10 @@ class BjController extends ChangeNotifier {
   /// [bjSessionRounds] rounds (made once).
   GameRecap? endSession() => _sessionRecap ??= session.recap(
     me: account.persona,
-    money: account.money,
+    money: money,
     difficulty: table.difficulty,
     online: !_local,
+    title: table.playChips ? 'Blackjack home table' : 'Blackjack Tables',
   );
 
   /// Cards shown so far, per seat per hand (the round's events are played
@@ -326,7 +343,7 @@ class BjController extends ChangeNotifier {
     if (!canDeal) return;
     news = null;
     if (shoe.due) _freshShoe();
-    account.wager(bet);
+    _take(bet);
     you.bet = bet;
     for (final (i, s) in seats.indexed) {
       if (i == youSeat || s.open) continue;
@@ -393,7 +410,7 @@ class BjController extends ChangeNotifier {
             ..insert(hand + 1, 1);
           Sound.play(Sfx.chips);
           if (seat == youSeat) {
-            if (_local) account.wager(r.hands[seat][hand].bet);
+            _take(r.hands[seat][hand].bet);
             _botSays(BjTalk.youSplit, chance: 0.5);
           } else {
             seats[seat].chips -= r.hands[seat][hand].bet;
@@ -409,7 +426,7 @@ class BjController extends ChangeNotifier {
           Sound.play(Sfx.chips);
           final extra = r.hands[seat][hand].bet ~/ 2;
           if (seat == youSeat) {
-            if (_local) account.wager(extra);
+            _take(extra);
             Sound.play(Sfx.tension);
             _botSays(BjTalk.youDouble, chance: 0.6);
           } else {
@@ -454,7 +471,7 @@ class BjController extends ChangeNotifier {
       case BjInsured(:final seat, :final amount):
         Sound.play(Sfx.chips);
         if (seat == youSeat) {
-          if (_local) account.wager(amount);
+          _take(amount);
         } else {
           seats[seat].chips -= amount;
         }
@@ -551,26 +568,7 @@ class BjController extends ChangeNotifier {
     final r = round!;
     resultsUp = true;
     phase = BjPhase.paid;
-    final staked = r.staked(youSeat);
-    final net = r.net(youSeat);
-    session.settled(r, youSeat, [
-      for (final (i, s) in seats.indexed) i == youSeat || s.open ? null : (who: s.persona, bot: !s.person),
-    ]);
-    _paid(staked, net);
-    lastNet = net;
-    lastBlackjack = r.hands[youSeat].any((h) => h.result == BjResult.blackjack);
-    if (r.hands[youSeat].isNotEmpty && _pips) {
-      account.bjRound(blackjack: lastBlackjack, net: net);
-      if (net < 0) {
-        _lostRun++;
-      } else if (net > 0) {
-        _lostRun = 0;
-      }
-    }
-    for (final (i, s) in seats.indexed) {
-      if (i == youSeat || s.bet == null) continue;
-      s.chips += r.staked(i) + r.net(i);
-    }
+    final net = _payRound(r);
     final big = table.min * 4;
     if (net >= big || lastBlackjack && net > 0) {
       Sound.play(Sfx.winBig);
@@ -598,6 +596,32 @@ class BjController extends ChangeNotifier {
     _afterRound();
   }
 
+  /// The round's settled: everyone's paid (you, through [_paid]), and it
+  /// goes in the session. Returns your net.
+  int _payRound(BjRound r) {
+    final staked = r.staked(youSeat);
+    final net = r.net(youSeat);
+    session.settled(r, youSeat, [
+      for (final (i, s) in seats.indexed) i == youSeat || s.open ? null : (who: s.persona, bot: !s.person),
+    ]);
+    _paid(staked, net);
+    lastNet = net;
+    lastBlackjack = r.hands[youSeat].any((h) => h.result == BjResult.blackjack);
+    if (r.hands[youSeat].isNotEmpty) {
+      if (_pips) account.bjRound(blackjack: lastBlackjack, net: net);
+      if (net < 0) {
+        _lostRun++;
+      } else if (net > 0) {
+        _lostRun = 0;
+      }
+    }
+    for (final (i, s) in seats.indexed) {
+      if (i == youSeat || s.bet == null) continue;
+      s.chips += r.staked(i) + r.net(i);
+    }
+    return net;
+  }
+
   static int? _seatOf(BjEvent e) => switch (e) {
     BjDealt(:final seat) || BjMoved(:final seat) || BjBusted(:final seat) => seat,
     _ => null,
@@ -615,8 +639,63 @@ class BjController extends ChangeNotifier {
   /// After the round's shown: the next one (online: the referee's).
   void _afterRound() => _after(2600, _nextRound);
 
-  /// Standing up from the table (online: tells the referee).
-  Future<void> leaveTable() async {}
+  /// Standing up from the table (online: tells the referee). Mid-round,
+  /// the dealer stands for you, as at a shared table: the round plays out
+  /// at once and you're paid for it.
+  Future<void> leaveTable() async => _finishForYou();
+
+  /// Plays the round on the table out at once, standing for you (you say
+  /// no to insurance), and pays it (quietly: you're leaving).
+  void _finishForYou() {
+    final r = round;
+    if (r == null || !midHand || r.hands[youSeat].isEmpty && r.settled) return;
+    _timer?.cancel();
+    _next = null;
+    // What playback hasn't shown yet still moves the chips.
+    void money(BjEvent e) {
+      switch (e) {
+        case BjMoved(:final seat, :final hand, move: BjMove.split):
+          seat == youSeat ? _take(r.hands[seat][hand].bet) : seats[seat].chips -= r.hands[seat][hand].bet;
+        case BjMoved(:final seat, :final hand, move: BjMove.double):
+          final extra = r.hands[seat][hand].bet ~/ 2;
+          seat == youSeat ? _take(extra) : seats[seat].chips -= extra;
+        case BjInsured(:final seat, :final amount):
+          seat == youSeat ? _take(amount) : seats[seat].chips -= amount;
+        default:
+          break;
+      }
+    }
+
+    for (var guard = 0; guard < 500; guard++) {
+      while (_cursor < r.events.length) {
+        money(r.events[_cursor++]);
+      }
+      if (r.settled) break;
+      if (r.insuring) {
+        if (phase == BjPhase.insurance && canInsure) session.insured(false, trueCount: shoe.trueCount);
+        r.insure({
+          for (final (i, s) in seats.indexed)
+            if (i != youSeat &&
+                s.bot != null &&
+                s.bet != null &&
+                s.chips >= s.bet! ~/ 2 &&
+                s.bot!.insure(shoe.trueCount))
+              i,
+        });
+        continue;
+      }
+      final (s, _) = r.turn!;
+      if (s == youSeat || seats[s].bot == null) {
+        r.act(BjMove.stand);
+      } else {
+        r.act(seats[s].bot!.decide(r.current, r.upCard, r.moves(balance: seats[s].chips)));
+      }
+    }
+    if (!r.settled) return;
+    phase = BjPhase.paid;
+    resultsUp = true;
+    _payRound(r);
+  }
 
   /// Back to betting; broke bots leave and someone new sits down.
   void _nextRound() {
@@ -699,6 +778,24 @@ class BjController extends ChangeNotifier {
   /// What the controls say while you wait on others (null: the usual).
   String? get waitLine => null;
 
+  /// Not enough left for this table's smallest bet.
+  bool get broke => maxBet < table.min;
+
+  /// What to do about it: top up at home, or find a cheaper table.
+  String get brokeLine => table.playChips
+      ? 'Out of chips. Top up to ${money(table.stack!)} and play on.'
+      : 'Not enough for the ${money(table.min)} minimum here.'
+            '${_local && table.id != bjTables.first.id ? ' The ${bjTables.first.name.toLowerCase()} deals on credit.' : ''}';
+
+  // --- Home tables: play chips -------------------------------------------------
+
+  /// Your play chips can be topped back up to the starting stack (between
+  /// hands).
+  bool get canTopUp => table.playChips && phase == BjPhase.betting && balance < table.stack!;
+
+  /// Back up to the starting stack (home tables).
+  void topUp() {}
+
   String _name(int i) => i == youSeat ? 'You' : seats[i].persona.name;
 
   String commentary() {
@@ -706,7 +803,9 @@ class BjController extends ChangeNotifier {
     switch (phase) {
       case BjPhase.betting:
         final n = news;
-        final base = bet < table.min
+        final base = broke
+            ? brokeLine
+            : bet < table.min
             ? 'Place a bet: ${money(table.min)} to ${money(table.max)}.'
             : 'Betting ${money(bet)}. Tap Deal, or change it with the chips.';
         return n == null ? base : '$n $base';

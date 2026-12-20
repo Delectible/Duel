@@ -357,10 +357,25 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `bj_bot.dart` (`basicStrategy`, `BjStyle`s, Hard bots count, `insure`).
   No stake: `GameInfo.staked: false`; bets go straight off the balance
   (`Account.wager` / `payout`, stats 'blackjack'; `bjRules`, `bjRound`
-  record). `ui/bj_lobby.dart` (`BjLobby`: the casino floor in `Casino`
-  colours, like the cash lobby: record, house rules sheet
-  `showHouseRules`, table cards with who's sitting from `LocalBjTables`;
-  bots only, built for shared tables later). `ui/bj_tables.dart`
+  record). `ui/bj_lobby.dart` (`BjLobby`: the Poker Lounge's skeleton in
+  `Casino` colours: `LoungePage` / `LoungeHeader` / `LoungeHeading` /
+  `LoungeNumber` / `LoungeAchievement` / `LoungeTip` from
+  `games/poker/lounge/lounge_kit.dart` with a `LoungeSkin`; party bar,
+  table cards (casino chip, who's sitting from `LocalBjTables`), house
+  rules sheet `showHouseRules`, the home table card, a corner (tip, how
+  to play, leaderboard, at home); right: record, trophies, achievements).
+  **Home table** (`HomeSetup` in engine `bj_tables.dart`: stack 500 /
+  1,000 / 5,000, limits that fit it, house rules; `BjTable.stack` set =
+  play chips, `playChips`): kitchen-table look (`Kitchen` palette, the
+  `_kitchen` cloth: baize, oak rail, stitched hem, chalk band, mug
+  ring; Pops deals), set up in `showHomeSetup`. Local: `HomeBjController`
+  (part `ui/bj_home.dart`: chips in the controller, `_take` / `_paid`
+  hooks, `topUp` back to the stack between hands; saves `home` + `chips`
+  for resume). Online: the party's `home-<partyId>` table (no bots;
+  whoever sits at an empty one sets it up; chips in the doc's `stacks`,
+  `/v1/bj/<id>/refill`); neither touches pips or the 'blackjack' stats.
+  Leaving mid-hand (local too): the dealer stands for you and the round
+  is paid (`_finishForYou`). `ui/bj_tables.dart`
   (`bjTables` limits + bot `difficulty`, open at the max bet, first on
   credit; `BjSitter`, `LocalBjTables`),
   Online (like cash tables): engine `blackjack/bj_tables.dart`
@@ -369,7 +384,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   half the time a deal that would lose by the book is burnt (local; online
   when you're the only person, `bjSecrets` `lost` per uid);
   `bjSeatCount`), referee `server/lib/src/bj_tables.dart` (`BjTables`
-  extension: `bj/{table}` docs never expire, `bjSecrets/{table}` shoe
+  extension: casino `bj/{table}` docs never expire (home ones do, via
+  `_put`), `bjSecrets/{table}` shoe
   seed + pos; lobby / sit / bet / insure / move / tick / leave; bets off
   the wallet at the deal, the rest at settle; bots play there; cards
   public but the hole card until it turns), app `core/online/

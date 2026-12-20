@@ -141,6 +141,15 @@ extension Presence on Referee {
         return {'kind': 'bj', 'id': table.id, 'name': 'the Blackjack ${table.name.toLowerCase()}'};
       }
     }
+    // A party's home table: found through where they're noted as sitting.
+    final at = (await tx.get('players/$uid'))?['at'];
+    final home = at is Map && at['kind'] == 'bj' ? at['id'] : null;
+    if (home is String && homeTableParty(home) != null && except != 'bj.$home') {
+      final seats = ((await tx.get('bj/$home'))?['seats'] as List?) ?? const [];
+      if (seats.any((s) => s is Map && s['id'] == uid)) {
+        return {'kind': 'bj', 'id': home, 'name': 'the home Blackjack table'};
+      }
+    }
     return null;
   }
 
