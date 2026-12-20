@@ -161,7 +161,7 @@ class SunkView {
 /// the next diver sees). A treasure number you already hold can't be kept:
 /// if neither card can be, you sink and lose your bag (Spare Air saves
 /// you once). Surface: bank your bag and sit out the rest of the round.
-/// Five different numbers: you surface at once with a bonus. Captain Boo,
+/// Six different numbers: you surface at once with a bonus. Captain Boo,
 /// flipped, makes everyone else still diving flip a card they must keep
 /// (or sink), then you flip again. After the last round, most treasure
 /// wins. The sea's only reshuffled when it runs dry: what's left in it is
