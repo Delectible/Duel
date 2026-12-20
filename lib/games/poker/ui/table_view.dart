@@ -213,7 +213,7 @@ class TableView extends StatelessWidget {
             final was = placed[said.id];
             final at = was != null && was.size == size && !busy.hard.any((b) => b.overlaps(was.at))
                 ? was.at
-                : _talkSpot(said.text, context, px(spots[s]), spots[s], size, busy);
+                : _talkSpot(said.text, context, px(spots[s]), spots[s], size, busy, always: c.finale);
             if (at == null) continue;
             placed[said.id] = (size: size, at: at);
             final bubble = BubbleAt(
@@ -388,7 +388,17 @@ class TableView extends StatelessWidget {
 /// on [at]; [spot] as a fraction of the table): above it down the sides,
 /// beside it (towards the middle) along the top, else below or the other
 /// side ([bubbleSpot]).
-Rect? _talkSpot(String text, BuildContext context, Offset at, Offset spot, Size size, _Busy busy) {
+/// [always]: placed even where nothing's clear (the least in the way):
+/// the Final Table's lines are the point of it, never dropped.
+Rect? _talkSpot(
+  String text,
+  BuildContext context,
+  Offset at,
+  Offset spot,
+  Size size,
+  _Busy busy, {
+  bool always = false,
+}) {
   final inwards = spot.dx <= 0.5 ? BubbleSide.right : BubbleSide.left;
   final outwards = spot.dx <= 0.5 ? BubbleSide.left : BubbleSide.right;
   return bubbleSpot(
@@ -404,6 +414,7 @@ Rect? _talkSpot(String text, BuildContext context, Offset at, Offset spot, Size 
         : [BubbleSide.above, inwards, BubbleSide.below, outwards],
     hard: busy.hard,
     soft: busy.soft,
+    always: always,
   );
 }
 
@@ -1029,7 +1040,7 @@ class _BotSeat extends StatelessWidget {
                 stack: p?.stack ?? table.stack,
                 note: out ? (c.isCash ? 'Next hand' : 'Out · ${_ordinal(table.place ?? 0)}') : null,
                 bounty: c.bountySeat == seat && !out,
-                rival: c.rival != null && seat == 1,
+                rival: (c.rival != null && seat == 1) || c.bossAt(seat) != null,
               ),
             ),
             if (c.actingSeat == seat)

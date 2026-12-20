@@ -647,11 +647,18 @@ class _Spot {
     }
 
     if (!facingRaise) {
-      final limpers = h.players.where((p) => p.bet == bb && p != me && !p.folded).length - 1;
+      // Callers in front (the big blind isn't one; with no blinds, everyone
+      // who paid to play is).
+      final limpers =
+          h.players.where((p) => p.bet == bb && p != me && !p.folded).length - (h.toPlay > 0 ? 0 : 1);
       // Steal from tight blinds in late position.
-      final steal = behind <= 2 ? _foldiness(_blindSeats()) * 0.15 * adapt * reading : 0.0;
+      // (No blinds: nothing in the middle to steal.)
+      final steal = behind <= 2 && h.toPlay == 0 ? _foldiness(_blindSeats()) * 0.15 * adapt * reading : 0.0;
       if (rank <= open + steal) {
         if (legal.callAmount > 0 && roll < limps) return const Move.call();
+        // No blinds: only the better hands raise; the rest stay in for the
+        // price of playing.
+        if (h.toPlay > 0 && rank > open * 0.3 && roll > aggression * 0.2) return const Move.call();
         final size = switch (style.sizing) {
           Sizing.wild => 2.0 + rng.nextDouble() * 3,
           Sizing.big => 3.5,
@@ -666,7 +673,14 @@ class _Spot {
       if (legal.callAmount <= bb && rank <= open * 1.6 && roll < limps + loose) {
         return const Move.call();
       }
-      if (behind <= 2 && roll < bluff * 0.8) {
+      // No blinds (the Kitchen Table): a few chips to see a flop, deep
+      // stacks behind. Stay in with anything that can make a hand, more of
+      // them the more people have already stayed (a bigger pot to win).
+      if (h.toPlay > 0 && legal.callAmount <= h.toPlay) {
+        final wide = (open * 2 + 0.1 + 0.06 * max(0, limpers) + loose * 0.5).clamp(0.0, 0.85);
+        if (rank <= wide) return const Move.call();
+      }
+      if (behind <= 2 && roll < bluff * (h.toPlay > 0 ? 0.3 : 0.8)) {
         bluffing = true;
         return _raiseTo((2.5 * bb).round());
       }
@@ -1021,6 +1035,8 @@ class _Spot {
   /// Players still to act after this one before the flop.
   int _playersBehind() {
     final n = h.players.length;
+    // No blinds: the action starts left of the button and ends on it.
+    if (h.toPlay > 0) return n - 1 - (i - h.button - 1) % n;
     if (h.headsUp) return i == h.button ? 1 : 0;
     final o = (i - h.button - 1) % n; // 0 = SB, 1 = BB, 2 = first to act, ...
     if (o == 0) return 1;
@@ -1041,7 +1057,10 @@ class _Spot {
     };
   }
 
-  Iterable<int> _blindSeats() => [seats[h.smallBlindIndex], seats[h.bigBlindIndex]];
+  /// Who a late open steals from: the blinds (with no blinds, the last to
+  /// act, the button).
+  Iterable<int> _blindSeats() =>
+      h.toPlay > 0 ? [seats[h.button]] : [seats[h.smallBlindIndex], seats[h.bigBlindIndex]];
 
   int? _lastRaiser() {
     final r = reads;

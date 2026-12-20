@@ -119,6 +119,55 @@ void main() {
     });
   }
 
+  testWidgets('an app from before the Kitchen Table rules is asked to update, and pays nothing', (
+    tester,
+  ) async {
+    usePhone(tester, phones['small']!);
+    final srv = FakeServer(seed: 5);
+    srv.oldApps.add('luca');
+    final account = Account()..name = 'Luca';
+    account.bonus('test', 2900);
+    final party = PartyService(srv.player('luca'), account: account);
+    Future<void> wait([int ms = 400]) async {
+      for (var i = 0; i < 4; i++) {
+        unawaited(srv.publish());
+        await tester.pump(Duration(milliseconds: ms ~/ 4));
+      }
+    }
+
+    await wait(1500);
+    await tester.pumpWidget(
+      AccountScope(
+        account: account,
+        child: PlaySetupScope(
+          setup: PlaySetup(party: party),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: Toon.theme(),
+            home: const CashLobbyScreen(pace: 0.05),
+          ),
+        ),
+      ),
+    );
+    await wait(800);
+    final before = account.balance;
+    await tester.tap(find.byKey(const Key('table kitchen')));
+    await wait();
+    await pickSeat(tester, () => wait());
+    await tester.tap(find.byKey(const Key('buy in go')));
+    await wait(1200);
+    expect(find.byKey(const Key('update needed')), findsOneWidget);
+    expect(find.textContaining('new rules'), findsOneWidget);
+    expect(find.byType(CashScreen), findsNothing);
+    expect(account.balance, before, reason: 'nothing taken');
+    await shot(tester, 'kitchen_update_needed_small');
+    await tester.tap(find.byKey(const Key('not now')));
+    await wait();
+    expect(find.byKey(const Key('update needed')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await wait(16000);
+  });
+
   testWidgets('online table: hands play out between the server and the phone', (tester) async {
     usePhone(tester, phones['small']!);
     final srv = FakeServer(seed: 5);

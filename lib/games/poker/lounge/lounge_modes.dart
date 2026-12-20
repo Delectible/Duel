@@ -33,7 +33,6 @@ class LoungeMode {
     required this.how,
     this.tableTitle,
     this.table = const [],
-    this.notes = const [],
     this.open = false,
   });
 
@@ -49,9 +48,6 @@ class LoungeMode {
   /// A table of what's on offer (stakes, bosses), with its heading.
   final String? tableTitle;
   final List<({String name, String detail, String note})> table;
-
-  /// Still to settle, or worth knowing.
-  final List<String> notes;
 
   /// Playable now.
   final bool open;
@@ -80,6 +76,8 @@ class LoungeMode {
           'away: come back later and the table has moved on.',
       'Your balance is your chips. Sit down with 50 to 100 big blinds from it (no credit here), and '
           'top up between hands.',
+      'The Kitchen Table plays house rules: no blinds. Everyone is dealt in for free; before the flop, put '
+          'in 5 to play the hand (or raise), else fold. If nobody else stays in, you take your 5 back.',
       'Cash out whenever you like and your chips go straight back to your balance. Mid-hand, what you\'ve '
           'already bet stays in the pot.',
       'No house cut: everything you win comes from another player or a bot, and everything you lose goes to '
@@ -92,7 +90,7 @@ class LoungeMode {
     table: [
       (
         name: 'Kitchen Table',
-        detail: 'Blinds 5 / 10 · buy in {500}–{1000} · easy bots',
+        detail: 'No blinds, 5 to play · buy in {500}–{1000} · easy bots',
         note: 'Open to everyone',
       ),
       (
@@ -140,7 +138,6 @@ class LoungeMode {
       (name: 'Regular', detail: 'Buy-in {500} · pool {9000}', note: 'Any time'),
       (name: 'Main Event', detail: 'Buy-in {5000} · pool {90000}', note: 'Unlocks after a Regular cash'),
     ],
-    notes: ['Bots only for now. Later: the same with friends, everyone in the party at the tables.'],
   );
 
   static const bosses = LoungeMode(
@@ -161,7 +158,6 @@ class LoungeMode {
       'They remember how you play, too, from game to game, and the higher up the ladder, the more they use '
           'it. Their habits get subtler as you climb.',
     ],
-    notes: ['Bots only for now.'],
     tableTitle: 'The bosses',
     table: [
       (name: 'Lucky Lou', detail: 'Calls every river. Never folds a draw.', note: 'Boss 1'),
@@ -343,21 +339,6 @@ class LoungeModeScreen extends StatelessWidget {
                               ),
                             ],
                           ),
-                        ),
-                    ],
-                  ),
-                if (mode.notes.isNotEmpty)
-                  panel(
-                    children: [
-                      Text(
-                        mode.open ? 'Worth knowing' : 'To agree on',
-                        style: text(19, weight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 6),
-                      for (final n in mode.notes)
-                        Text(
-                          '• $n',
-                          style: text(14, weight: FontWeight.w500, color: Lounge.dim),
                         ),
                     ],
                   ),

@@ -171,9 +171,13 @@ class LoungeHeader extends StatelessWidget {
     this.skin = LoungeSkin.poker,
     this.backKey = const Key('lounge back'),
     this.balanceKey = const Key('lounge balance'),
+    this.subtitleKey,
+    this.subtitleColor,
   });
 
   final String title, subtitle, balance;
+  final Key? subtitleKey;
+  final Color? subtitleColor;
   final LoungeSkin skin;
   final Key backKey, balanceKey;
 
@@ -204,7 +208,12 @@ class LoungeHeader extends StatelessWidget {
             ),
             Text(
               subtitle,
-              style: Toon.text(14, weight: FontWeight.w500, color: skin.dim),
+              key: subtitleKey,
+              style: Toon.text(
+                14,
+                weight: subtitleColor == null ? FontWeight.w500 : FontWeight.w700,
+                color: subtitleColor ?? skin.dim,
+              ),
             ),
           ],
         ),

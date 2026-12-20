@@ -10,6 +10,7 @@ import '../../../core/theme/toon.dart';
 import '../../../features/home/connection_bar.dart';
 import '../../../features/preview/game_preview_screen.dart';
 import '../../catalog.dart';
+import '../ui/final_table.dart';
 import '../ui/hand_chart.dart';
 import '../ui/rivals.dart';
 import 'cash_lobby.dart';
@@ -30,10 +31,14 @@ class LoungeScreen extends StatelessWidget {
     final account = AccountScope.of(context);
     final setup = PlaySetupScope.of(context);
     final holdem = games.firstWhere((g) => g.id == 'holdem');
+    final won = account.earned.containsKey(Achievement.finalTable);
     final left = [
       LoungeHeader(
         title: 'Poker Lounge',
-        subtitle: "Texas Hold'em, every way",
+        // The Final Table's title, once won.
+        subtitle: won ? FinalTable.title : "Texas Hold'em, every way",
+        subtitleKey: won ? const Key('lounge title') : null,
+        subtitleColor: won ? Lounge.ruby : null,
         balance: account.money(account.balance),
       ),
       const SizedBox(height: 12),
@@ -58,15 +63,13 @@ class LoungeScreen extends StatelessWidget {
       const LoungeHeading('Rivals'),
       _Rivals(account: account),
       const SizedBox(height: 18),
-      LoungeHeading('Achievements  ${account.earned.length} / ${Achievement.values.length}'),
+      LoungeHeading('Achievements  ${account.earned.length} / ${_Achievements.shown(account).length}'),
       _Achievements(account: account),
     ];
     return LoungePage(skin: LoungeSkin.poker, listKey: const Key('lounge'), left: left, right: right);
   }
 }
 
-/// The four ways to play: Sit & Go opens its preview (bots or your party);
-/// the rest show what they'll be.
 class _Modes extends StatelessWidget {
   const _Modes({required this.holdem, required this.setup});
 
@@ -303,10 +306,16 @@ class _Achievements extends StatelessWidget {
 
   final Account account;
 
+  /// The achievements listed: the Final Table's stays secret until it opens.
+  static List<Achievement> shown(Account account) => [
+    for (final a in Achievement.values)
+      if (!a.secret || FinalTable.open(account.bossesBeaten) || account.earned.containsKey(a)) a,
+  ];
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final a in Achievement.values)
+      for (final a in shown(account))
         LoungeAchievement(
           key: Key('achievement ${a.name}'),
           title: a.title,

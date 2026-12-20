@@ -33,17 +33,20 @@ class CashService {
     );
   }
 
-  /// Sits down with [buyIn], in [seat] if it's still open.
+  /// Sits down with [buyIn], in [seat] if it's still open. Every call that
+  /// plays sends the rules this app knows ([cashRules]): a table whose
+  /// rules are newer answers 426 (update Duel).
   Future<Doc> sit(CashStake stake, int buyIn, {int? seat}) => backend.call('/v1/cash/${stake.name}/sit', {
     'buyIn': buyIn,
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
     'avatar': party.account.avatar.toJson(),
     'checksIn': true,
+    'rules': cashRules,
   });
 
   Future<Doc> move(CashStake stake, int version, Doc move) =>
-      backend.call('/v1/cash/${stake.name}/move', {'version': version, 'move': move});
+      backend.call('/v1/cash/${stake.name}/move', {'version': version, 'move': move, 'rules': cashRules});
 
   /// Moves the table on if something's due, and says this phone's still
   /// here (the referee sits out, then stands up, people whose phones go
@@ -53,6 +56,7 @@ class CashService {
     if (Absent.now) 'away': true else 'here': true,
     if (!deal) 'deal': false,
     'device': ?party.device,
+    'rules': cashRules,
   });
 
   Future<Doc> leave(CashStake stake) => backend.call('/v1/cash/${stake.name}/leave');

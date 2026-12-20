@@ -204,7 +204,14 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   (blinds, 50–100 BB buy-ins, unlock = full buy-in, bot difficulty),
   `CashTableState` (six `CashSeat`s, JSON; `simulate` plays bots on in
   quick sums while no person sits), `CashGame` (a `SitAndGo` with fixed
-  blinds, empty seats, `nextButton`)). Referee `server/lib/src/
+  blinds, empty seats, `nextButton`)). The Kitchen Table plays house
+  rules: `CashStake.toPlay` 5 → `PokerHand(toPlay:)` posts no blinds,
+  everyone dealt in free, 5 to stay before the flop (or raise), else
+  fold; a lone stayer takes it back (`stakeRates` in `cash_screen.dart`
+  for its words, `cashGuide(toPlay:)`). Rule changes the old app can't
+  replay: `cashRules` (engine) sent as `rules` on sit / move / tick, the
+  referee's `_rulesCheck` answers 426 below `CashStake.rulesSince`
+  (`showUpdateNeeded` in `version_notice.dart`). Referee `server/lib/src/
   cash_tables.dart` (part of referee.dart, `CashTables` extension:
   `cash/{stake}` docs never expire, `cashSecrets/{stake}` seed,
   `cash/{stake}/hands/{uid}`; lobby / sit / move / tick / leave / topup /
@@ -250,7 +257,13 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   (`Boss.ladder`: rival + `Quirk` + stake / multiple, quirk strength and
   memory weight rising up the ladder; `TournamentTier`; `memoryLine`),
   played on `PokerScreen.lounge(LoungeGame)`. Bosses: a `PokerController`
-  with `boss` (seat 1). Tournaments: engine `duel_engine/poker/
+  with `boss` (seat 1). **The Final Table** (`ui/final_table.dart`,
+  `LoungeGame.finale`, `PokerController.finale`): all five bosses, hidden
+  everywhere (row, trophy, `Achievement.secret`) until
+  `FinalTable.open(bossesBeaten)`; a one-time tip (`FinalTable.tip`);
+  sharper `FinalTable.bot`s, the truce (`FinalTable.truced`, while three
+  bosses are left), scripted talk (`_script`, `_finaleTalk`), `Felt.finale`;
+  record in `Account.rivalRecord(FinalTable.record)`. Tournaments: engine `duel_engine/poker/
   tournament.dart` (`Tournament`: 18 `Entrant`s, three tables,
   `playHand` for the other tables, `endRound` places, `balance` breaks /
   evens tables, you never move; `TournamentTable`) and

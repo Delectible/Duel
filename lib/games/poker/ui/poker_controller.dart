@@ -23,6 +23,7 @@ import '../../../core/online/party.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/table/left_table.dart';
 import '../poker_notes.dart';
+import 'final_table.dart';
 import 'lounge_games.dart';
 import 'rivals.dart';
 import 'table_talk.dart';
@@ -75,10 +76,22 @@ class PokerController extends ChangeNotifier {
     this.bountySeat,
     this.boss,
     this.rivalMemory,
+    this.finale = false,
+    this.finaleRecord = (theirs: 0, yours: 0),
+    ReadMemory Function(String name)? memoryOf,
     Map<String, Object?>? saved,
   }) : _rng = rng ?? Random(),
-       assert(bots >= 1 && bots <= 5) {
+       assert(bots >= 1 && bots <= 5),
+       assert(!finale || bots == Boss.ladder.length) {
+    _resumed = saved != null;
+    _bossMemory = memoryOf;
     personas = [you, ...Persona.bots(bots, _rng)];
+    // The Final Table: every boss, up the ladder from seat 1.
+    if (finale) {
+      for (var i = 1; i < personas.length; i++) {
+        personas[i] = FinalTable.at(i).rival.persona;
+      }
+    }
     // A rival takes seat 1 (its own name, face and way of playing).
     if (rival case final r?) {
       personas[1] = r.persona;
@@ -92,7 +105,7 @@ class PokerController extends ChangeNotifier {
       final faces = saved['faces']! as List;
       final looks = (saved['looks']! as List).cast<String>();
       for (var i = 1; i < personas.length && i < names.length; i++) {
-        if (i == 1 && rival != null) continue;
+        if ((i == 1 && rival != null) || finale) continue;
         personas[i] = Persona(
           name: names[i],
           look: Look.values.asNameMap()[looks[i]] ?? Look.cap,
@@ -109,10 +122,19 @@ class PokerController extends ChangeNotifier {
     final deck = [...BotStyle.values]..shuffle(_rng);
     _styles = [for (var i = 0; i <= bots; i++) i == 0 ? null : deck[(i - 1) % deck.length]];
     if (rival case final r?) _styles[1] = r.style;
+    if (finale) {
+      for (var i = 1; i < _styles.length; i++) {
+        _styles[i] = FinalTable.at(i).rival.style;
+      }
+    }
     if (saved != null) {
       final styles = (saved['styles']! as List).cast<String?>();
       // Seat 1's a rival or boss: its own style.
-      for (var i = rival == null ? 1 : 2; i < _styles.length && i < styles.length; i++) {
+      for (
+        var i = finale ? _styles.length : (rival == null ? 1 : 2);
+        i < _styles.length && i < styles.length;
+        i++
+      ) {
         _styles[i] = BotStyle.values.asNameMap()[styles[i]] ?? _styles[i];
       }
       final stacks = (saved['stacks']! as List).cast<int>();
@@ -126,12 +148,21 @@ class PokerController extends ChangeNotifier {
       handNumber = game.handsPlayed;
       _shownLevel = game.level;
     }
+    // The Final Table: the bosses brought more chips than you.
+    if (finale && saved == null) {
+      for (final p in game.players.skip(1)) {
+        p.stack = FinalTable.bossStack;
+      }
+    }
     reads = TableReads(personas.length);
     final b = boss;
     _bots = [
       for (final (i, s) in _styles.indexed)
         s == null
             ? null
+            : finale
+            // A boss at the Final Table: sharper than at its own.
+            ? FinalTable.bot(FinalTable.at(i), _rng, memoryOf?.call(FinalTable.at(i).name))
             : i == 1 && b != null
             // The boss: its habit, its level, and what it remembers of you.
             ? PokerBot(
@@ -157,6 +188,23 @@ class PokerController extends ChangeNotifier {
   /// The Boss Tables: the boss in seat 1 (as [rival]).
   final Boss? boss;
 
+  /// The Final Table: all five bosses, seats 1 to 5 ([FinalTable]).
+  final bool finale;
+
+  /// How the Final Table has gone for you before (bosses' wins, yours).
+  final ({int theirs, int yours}) finaleRecord;
+
+  /// Picked up again from a save.
+  var _resumed = false;
+
+  /// The boss in [seat], if there is one.
+  Boss? bossAt(int seat) => finale
+      ? (seat >= 1 && seat <= Boss.ladder.length ? FinalTable.at(seat) : null)
+      : (seat == 1 ? boss : null);
+
+  /// You won the Final Table (last one standing).
+  bool get wonFinale => finale && yourPlace == 1;
+
   /// What the rival (or boss) in seat 1 remembers of you from past games.
   final ReadMemory? rivalMemory;
 
@@ -180,7 +228,11 @@ class PokerController extends ChangeNotifier {
   };
 
   /// The game's name in the top bar.
-  String get title => boss == null ? "Texas Hold'em" : 'vs ${boss!.name}';
+  String get title => finale
+      ? FinalTable.name
+      : boss == null
+      ? "Texas Hold'em"
+      : 'vs ${boss!.name}';
 
   /// How many started (the game-over card: "of 6 players").
   int get fieldSize => personas.length;
@@ -195,6 +247,8 @@ class PokerController extends ChangeNotifier {
     this.resultTimeout,
   }) : _rng = Random(),
        boss = null,
+       finale = false,
+       finaleRecord = (theirs: 0, yours: 0),
        rivalMemory = null {
     personas = seats;
     game = SitAndGo(
@@ -224,6 +278,8 @@ class PokerController extends ChangeNotifier {
     // ignore: prefer_initializing_formals
   }) : _rng = rng,
        boss = null,
+       finale = false,
+       finaleRecord = (theirs: 0, yours: 0),
        rivalMemory = null {
     personas = seats;
     game = table;
@@ -232,6 +288,8 @@ class PokerController extends ChangeNotifier {
     _bots = [
       for (final s in styles) s == null ? null : PokerBot(style: s, difficulty: difficulty, rng: _rng),
     ];
+    // The Kitchen Table's house rule, said as you sit down.
+    if (table.toPlay > 0) _nextBanner = 'No blinds: ${chips(table.toPlay)} to play';
     rival = null;
     rivalRecord = (theirs: 0, yours: 0);
     bountySeat = null;
@@ -442,6 +500,7 @@ class PokerController extends ChangeNotifier {
     final r = h.result;
     final main = r?.pots.first;
     final by = main != null && main.winners.length == 1 ? game.handSeats[main.winners.single] : null;
+    if (finale) _finaleTalk(by);
     for (final seat in justBusted) {
       events.add(KnockOut(seat, by, handNumber));
       if (seat == bountySeat) {
@@ -472,6 +531,113 @@ class PokerController extends ChangeNotifier {
       if (_lowBlinds <= 2) _found(Achievement.comeback);
     }
   }
+
+  // --- The Final Table ---------------------------------------------------------
+
+  /// What [name] remembers of you (the Final Table's bosses).
+  ReadMemory _memoryOf(String name) => _bossMemory?.call(name) ?? ReadMemory();
+
+  ReadMemory Function(String name)? _bossMemory;
+
+  /// Bosses still in the game.
+  int get bossesLeft => finale ? game.players.where((p) => p.seat != 0 && p.place == null).length : 0;
+
+  /// The bosses' truce ([FinalTable]): while enough of them are left, a
+  /// boss doesn't bet into another with you out of the hand or all in,
+  /// unless it's going all in itself.
+  bool get truce => finale && bossesLeft >= FinalTable.truceUntil;
+
+  var _checkedDown = -1;
+
+  Move _truce(int seat, PokerHand h, Move m) {
+    if (!truce || m.kind != MoveKind.raise) return m;
+    final me = handPlayer(0);
+    final youAllIn = me != null && me.allIn;
+    final p = h.players[h.toAct!];
+    final out = FinalTable.truced(
+      m,
+      youIn: me != null && !me.folded,
+      youAllIn: youAllIn,
+      shove: m.amount >= p.stack + p.bet,
+      toCall: h.legalMoves().callAmount,
+      roll: _rng.nextDouble(),
+    );
+    if (out != m && youAllIn && _checkedDown != handNumber && _rng.nextDouble() < 0.5) {
+      // Said once a hand at most.
+      _checkedDown = handNumber;
+      final (who, line) = FinalTable.checkItDown[_rng.nextInt(FinalTable.checkItDown.length)];
+      if (game.players[who].place == null) _sayLine(who, line);
+    }
+    return out;
+  }
+
+  final _scriptTimers = <Timer>[];
+
+  /// Lines said one after another ([gap] ms apart at this table's pace),
+  /// skipping bosses already out.
+  void _script(List<(int, String)> lines, {int gap = 1900}) {
+    for (final (k, (seat, text)) in lines.indexed) {
+      _scriptTimers.add(
+        GameTimer(Duration(milliseconds: (k * gap * pace).round()), () {
+          if (_disposed || game.players[seat].place != null) return;
+          _sayLine(seat, text);
+        }),
+      );
+    }
+  }
+
+  /// After a hand at the Final Table: who said what about the knockouts,
+  /// the truce ending, the last boss; or now and then some table talk.
+  void _finaleTalk(int? by) {
+    final left = [
+      for (final p in game.players)
+        if (p.seat != 0 && p.place == null) p.seat,
+    ];
+    final youIn = game.players[0].place == null;
+    final lines = <(int, String)>[];
+    for (final seat in justBusted) {
+      if (seat == 0) {
+        if (by != null && by != 0) lines.add((by, FinalTable.gotYou[by]!));
+        continue;
+      }
+      lines.add((seat, FinalTable.out[seat]!));
+      if (by == 0 && left.isNotEmpty) {
+        final who = left[_rng.nextInt(left.length)];
+        lines.add((who, FinalTable.youGotOne[who]!));
+      } else if (by != null && by != 0 && by != seat) {
+        lines.add((by, FinalTable.gotABoss[by]!));
+      }
+    }
+    if (youIn && justBusted.isNotEmpty) {
+      if (left.length == 1) {
+        _nextBanner = 'Heads-up: you vs ${personas[left.single].name}';
+        lines.add((left.single, FinalTable.headsUp[left.single]!));
+      } else if (left.length == FinalTable.truceUntil - 1 && !_truceOff) {
+        _truceOff = true;
+        _nextBanner = 'The truce is off!';
+        final loud = left.reduce((a, b) => game.players[a].stack >= game.players[b].stack ? a : b);
+        lines.add((loud, FinalTable.truceOff[loud]!));
+      }
+    }
+    if (lines.isEmpty && youIn && left.length >= 2 && _rng.nextDouble() < 0.22) {
+      // Between hands: the bosses chat, or one has a word for you.
+      final pairs = [
+        for (final b in FinalTable.banter)
+          if (left.contains(b.$1) && left.contains(b.$3)) b,
+      ];
+      if (pairs.isNotEmpty && _rng.nextDouble() < 0.7) {
+        final b = pairs[_rng.nextInt(pairs.length)];
+        lines.addAll([(b.$1, b.$2), (b.$3, b.$4)]);
+      } else {
+        final who = left[_rng.nextInt(left.length)];
+        final say = FinalTable.atYou[who]!;
+        lines.add((who, say[_rng.nextInt(say.length)]));
+      }
+    }
+    if (lines.isNotEmpty) _script(lines, gap: 1700);
+  }
+
+  var _truceOff = false;
 
   /// A bot says [text] (its own words, not from the table talk).
   void _sayLine(int seat, String text) {
@@ -620,6 +786,17 @@ class PokerController extends ChangeNotifier {
   int? get yourPlace => game.players[0].place;
 
   void start() {
+    if (finale) {
+      // The bosses greet you, one after another, as they remember you.
+      final known = memoryLine(_memoryOf(FinalTable.at(FinalTable.madame).name));
+      _script(
+        _resumed
+            ? FinalTable.resumed
+            : FinalTable.intro(finaleRecord.yours, finaleRecord.theirs, remembered: known),
+      );
+      if (!_resumed) _nextBanner = 'Last one standing wins';
+      if (!truce) _truceOff = true;
+    }
     if (rival case final r?) {
       // Hello, and (once it knows you) what it remembers of how you play.
       final known = rivalMemory == null ? null : memoryLine(rivalMemory!);
@@ -669,10 +846,11 @@ class PokerController extends ChangeNotifier {
       return;
     }
     final decision = bot.think(h, reads: reads, seats: game.handSeats);
+    final move = _truce(seat, h, decision.move);
     _botMove = () {
       _botMove = null;
       final youBet = _youAreAggressor(h);
-      _play(h, decision.move);
+      _play(h, move);
       _talkAbout(seat, h, youBet: youBet);
       _afterMove();
     };
@@ -1137,8 +1315,9 @@ class PokerController extends ChangeNotifier {
   void _endHand() {
     final h = hand!;
     justBusted = game.finishHand();
+    // (The Final Table's bosses have their own words: _finaleTalk.)
     for (final seat in justBusted) {
-      _say(seat, Talk.bust, chance: 0.8);
+      if (!finale) _say(seat, Talk.bust, chance: 0.8);
     }
     _noteBusts(h);
     _handEnded();
@@ -1169,6 +1348,19 @@ class PokerController extends ChangeNotifier {
       final who = names.length == 1
           ? names.first
           : '${names.sublist(0, names.length - 1).join(', ')} & ${names.last}';
+      // No blinds and nobody else paid to play: the money just goes back.
+      if (h.toPlay > 0 && !r.showdown && pot.winners.length == 1) {
+        final w = h.players[pot.winners.single];
+        if (pot.amount == w.committed) {
+          final you = names.first == 'You';
+          lines.add(
+            pot.amount == 0
+                ? 'Nobody else stayed in'
+                : 'Nobody else stayed: ${names.first} ${you ? 'take' : 'takes'} ${chips(pot.amount)} back',
+          );
+          continue;
+        }
+      }
       final wins = names.length == 1 ? (names.first == 'You' ? 'win' : 'wins') : 'split';
       final what = k == 0 ? '' : ' (side pot)';
       final how = pot.hand == null ? '' : ' with ${pot.hand!.describe()}';
@@ -1215,7 +1407,7 @@ class PokerController extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _countdown?.cancel();
-    for (final t in _talkTimers.values) {
+    for (final t in [..._talkTimers.values, ..._scriptTimers]) {
       t.cancel();
     }
     super.dispose();

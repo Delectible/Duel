@@ -123,7 +123,7 @@ class _ActionBarState extends State<ActionBar> {
       children: [
         tick(_Pre.checkFold, toCall > 0 ? 'Fold' : 'Check / Fold'),
         const SizedBox(width: 6),
-        tick(_Pre.call, toCall > 0 ? 'Call ${chips(toCall)}' : 'Check'),
+        tick(_Pre.call, toCall > 0 ? '${_toPlay(h) ? 'Play' : 'Call'} ${chips(toCall)}' : 'Check'),
         const SizedBox(width: 6),
         tick(_Pre.callAny, 'Call any'),
       ],
@@ -151,6 +151,10 @@ class _ActionBarState extends State<ActionBar> {
       ],
     ),
   );
+
+  /// No blinds (the Kitchen Table), before the flop with nobody raising:
+  /// calling is paying to play the hand ("Play 5").
+  static bool _toPlay(PokerHand h) => h.toPlay > 0 && h.street == Street.preflop && h.currentBet == h.toPlay;
 
   void _act(Move m) {
     setState(() => _raising = false);
@@ -422,7 +426,9 @@ class _ActionBarState extends State<ActionBar> {
           child: Text(
             legal.canCheck
                 ? 'Check'
-                : (callAll ? 'All-in ${chips(legal.callAmount)}' : 'Call ${chips(legal.callAmount)}'),
+                : (callAll
+                      ? 'All-in ${chips(legal.callAmount)}'
+                      : '${_toPlay(h) ? 'Play' : 'Call'} ${chips(legal.callAmount)}'),
             maxLines: 1,
           ),
         ),

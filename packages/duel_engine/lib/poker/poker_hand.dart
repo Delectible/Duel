@@ -125,6 +125,12 @@ class HandResult {
 
 /// One hand of no-limit Texas Hold'em.
 ///
+/// [toPlay] > 0 is the Kitchen Table's house rule: no blinds. Everyone is
+/// dealt in for free and, before the flop, faces a bet of [toPlay]
+/// (starting left of the button): put it in (a call) or raise to stay,
+/// else fold. Nobody else staying, the last one in takes back what they
+/// put in. After the flop it's the usual no-limit.
+///
 /// Usage: create, then while [result] is null: if [toAct] is set, [apply] that
 /// player's move; else (betting round over) call [nextStreet]. The caller
 /// paces the steps (dealing animations, bots thinking).
@@ -136,6 +142,7 @@ class PokerHand {
     required this.bigBlind,
     required Random rng,
     Deck? deck,
+    this.toPlay = 0,
   }) : players = List.unmodifiable(players),
        _deck = deck ?? Deck.shuffled(rng) {
     assert(players.length >= 2 && players.length <= 10);
@@ -150,8 +157,14 @@ class PokerHand {
   final int button;
   final int smallBlind;
   final int bigBlind;
+
+  /// No blinds: what it costs to play the hand (see the class doc); 0 for
+  /// the usual blinds.
+  final int toPlay;
   final Deck _deck;
 
+  /// Who posts the blinds. With [toPlay] nobody does: both are the button
+  /// (it acts last before the flop, like the big blind).
   late final int smallBlindIndex;
   late final int bigBlindIndex;
 
@@ -214,6 +227,14 @@ class PokerHand {
   int _next(int i) => (i + 1) % players.length;
 
   void _start() {
+    if (toPlay > 0) {
+      smallBlindIndex = bigBlindIndex = button;
+      _dealHoles();
+      currentBet = toPlay;
+      minRaise = max(toPlay, bigBlind);
+      toAct = _firstToAct(_next(button));
+      return;
+    }
     if (headsUp) {
       // Heads-up: the button posts the small blind and acts first preflop.
       smallBlindIndex = button;
@@ -222,16 +243,20 @@ class PokerHand {
       smallBlindIndex = _next(button);
       bigBlindIndex = _next(smallBlindIndex);
     }
-    for (var round = 0; round < 2; round++) {
-      for (var k = 1; k <= players.length; k++) {
-        players[(button + k) % players.length].hole.add(_deck.draw());
-      }
-    }
+    _dealHoles();
     _post(smallBlindIndex, smallBlind, ActionLabel.smallBlind);
     _post(bigBlindIndex, bigBlind, ActionLabel.bigBlind);
     currentBet = bigBlind;
     minRaise = bigBlind;
     toAct = _firstToAct(_next(bigBlindIndex));
+  }
+
+  void _dealHoles() {
+    for (var round = 0; round < 2; round++) {
+      for (var k = 1; k <= players.length; k++) {
+        players[(button + k) % players.length].hole.add(_deck.draw());
+      }
+    }
   }
 
   void _post(int i, int amount, ActionLabel label) {
@@ -397,6 +422,9 @@ class PokerHand {
       }
       prev = level;
     }
+    // Nothing went in (no blinds, and everyone else folded before paying
+    // to play): the last one in wins an empty pot.
+    if (pots.isEmpty) pots.add((amount: 0, eligible: contenders));
 
     final winnings = <int, int>{};
     final results = <PotResult>[];

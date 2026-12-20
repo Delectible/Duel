@@ -21,6 +21,19 @@ extension CashTables on Referee {
   /// for a phone gone quiet ([Presence.goneForGood]).
   static const cashAway = Duration(minutes: 5);
 
+  /// An app that plays [stake] by older rules (it sent [rules] below the
+  /// table's [CashStake.rulesSince]: the Kitchen Table's no blinds, from
+  /// 1.10) would replay its hands wrongly: it's asked to update (426).
+  static void _rulesCheck(CashStake stake, int rules) {
+    if (rules >= stake.rulesSince) return;
+    throw RefereeError(
+      426,
+      '${stake.label.startsWith('The ') ? stake.label : 'The ${stake.label}'} has new rules: '
+      'update Duel to play there',
+      const {'update': true},
+    );
+  }
+
   /// At most one line said per person this often.
   static const cashChatGap = Duration(seconds: 2);
 
@@ -92,99 +105,110 @@ extension CashTables on Referee {
   /// Sits [p] at [stake] with [buyIn] from their pips: in an open seat, or
   /// a bot's. Mid-hand they're dealt in from the next one. [checksIn]: an
   /// app that checks in ([Presence]); counted as here from now.
-  Future<Doc> cashSit(Player p, String stakeName, int buyIn, {int? seat, bool checksIn = false}) =>
-      store.transaction((tx) async {
-        final stake = _stake(stakeName);
-        await _oneSeat(tx, p.uid, _cashHere(stake));
-        final doc = await _cashTable(tx, stake);
-        final t = CashTableState.fromJson(doc);
-        final already = t.people.where((s) => s.id == p.uid).firstOrNull;
-        if (already != null) {
-          // Cashing out after this hand (on another device, say): sitting
-          // back down keeps the seat and its chips.
-          if (already.leaving) {
-            already.leaving = false;
-            doc.addAll(t.toJson());
-            _forgetIdle(doc, p.uid);
-            _bump(doc);
-            await _putCash(tx, stake, doc);
-          }
-          return doc;
-        }
-        await _modGate();
-        final w = await tx.get('wallets/${p.uid}');
-        if (w == null) {
-          throw const RefereeError(409, 'Your balance is still being set up: try again in a moment');
-        }
-        final balance = w['balance']! as int;
-        if (balance < stake.unlockAt) {
-          throw RefereeError(409, '${stake.label} unlocks once your balance reaches ${stake.unlockAt}');
-        }
-        if (buyIn < stake.minBuyIn || buyIn > stake.maxBuyIn) {
-          throw RefereeError(400, 'Buy in with ${stake.minBuyIn} to ${stake.maxBuyIn}');
-        }
-        if (balance < buyIn) throw const RefereeError(409, "Your balance doesn't cover that");
-        // The bots have been playing: catch up before anyone sits.
-        if (t.people.isEmpty && doc['hand'] == null) t.simulate(_now, _rng);
-        _forgetIdle(doc, p.uid);
-        // The open seat they picked (if it's still open), else any open one,
-        // else a bot gets up (never one they pick).
-        final want = seat;
-        var at = want != null && want >= 0 && want < cashSeats && t.seats[want] == null
-            ? want
-            : t.seats.indexOf(null);
-        if (at < 0) {
-          final bots = [
-            for (var i = 0; i < cashSeats; i++)
-              if (t.seats[i]!.bot && !_inHand(doc, i)) i,
-          ];
-          if (bots.isEmpty) throw const RefereeError(409, 'The table is full');
-          at = bots[_rng.nextInt(bots.length)];
-        }
-        t.seats[at] = CashSeat(
-          id: p.uid,
-          name: Referee.cleanName(p.name),
-          stack: buyIn,
-          avatar: p.avatar,
-          waiting: _handLive(doc),
-        );
-        _setWallet(tx, p.uid, {...w, 'balance': balance - buyIn});
-        // Here from now (an app that checks in); an older app is never judged
-        // by an earlier visit's check-ins.
-        final here = await _hereAt(tx, _cashHere(stake));
-        if (checksIn) {
-          _checkIn(tx, _cashHere(stake), here, p.uid);
-        } else if (here.remove(p.uid) != null) {
-          tx.set('here/${_cashHere(stake)}', here);
-        }
+  /// [rules]: the app's `cashRules` ([_rulesCheck]; over HTTP an app that
+  /// doesn't say has 0).
+  Future<Doc> cashSit(
+    Player p,
+    String stakeName,
+    int buyIn, {
+    int? seat,
+    bool checksIn = false,
+    int rules = cashRules,
+  }) => store.transaction((tx) async {
+    final stake = _stake(stakeName);
+    _rulesCheck(stake, rules);
+    await _oneSeat(tx, p.uid, _cashHere(stake));
+    final doc = await _cashTable(tx, stake);
+    final t = CashTableState.fromJson(doc);
+    final already = t.people.where((s) => s.id == p.uid).firstOrNull;
+    if (already != null) {
+      // Cashing out after this hand (on another device, say): sitting
+      // back down keeps the seat and its chips.
+      if (already.leaving) {
+        already.leaving = false;
         doc.addAll(t.toJson());
-        if (!_handLive(doc)) await _cashNextHand(tx, stake, doc, t, here: here);
+        _forgetIdle(doc, p.uid);
         _bump(doc);
         await _putCash(tx, stake, doc);
-        return doc;
-      });
-
-  /// [p]'s move in the hand ([version]: the table as they saw it).
-  Future<Doc> cashMove(Player p, String stakeName, int version, Doc move) => store.transaction((tx) async {
-    final stake = _stake(stakeName);
-    if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
-    final doc = await _cashTable(tx, stake);
-    if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
-    final t = CashTableState.fromJson(doc);
-    final seat = t.seats.indexWhere((s) => s?.id == p.uid);
-    if (seat < 0) throw const RefereeError(403, "You're not at this table");
-    if (doc['turn'] != seat) throw const RefereeError(409, 'Not your turn');
-    final secret = await tx.get('cashSecrets/${stake.name}');
-    final (_, h) = _replay(stake, doc, secret!['seed']! as int);
-    final m = _checkMove(h, move);
-    _append(doc, m);
-    t.seats[seat]!.timeouts = 0;
+      }
+      return doc;
+    }
+    await _modGate();
+    final w = await tx.get('wallets/${p.uid}');
+    if (w == null) {
+      throw const RefereeError(409, 'Your balance is still being set up: try again in a moment');
+    }
+    final balance = w['balance']! as int;
+    if (balance < stake.unlockAt) {
+      throw RefereeError(409, '${stake.label} unlocks once your balance reaches ${stake.unlockAt}');
+    }
+    if (buyIn < stake.minBuyIn || buyIn > stake.maxBuyIn) {
+      throw RefereeError(400, 'Buy in with ${stake.minBuyIn} to ${stake.maxBuyIn}');
+    }
+    if (balance < buyIn) throw const RefereeError(409, "Your balance doesn't cover that");
+    // The bots have been playing: catch up before anyone sits.
+    if (t.people.isEmpty && doc['hand'] == null) t.simulate(_now, _rng);
+    _forgetIdle(doc, p.uid);
+    // The open seat they picked (if it's still open), else any open one,
+    // else a bot gets up (never one they pick).
+    final want = seat;
+    var at = want != null && want >= 0 && want < cashSeats && t.seats[want] == null
+        ? want
+        : t.seats.indexOf(null);
+    if (at < 0) {
+      final bots = [
+        for (var i = 0; i < cashSeats; i++)
+          if (t.seats[i]!.bot && !_inHand(doc, i)) i,
+      ];
+      if (bots.isEmpty) throw const RefereeError(409, 'The table is full');
+      at = bots[_rng.nextInt(bots.length)];
+    }
+    t.seats[at] = CashSeat(
+      id: p.uid,
+      name: Referee.cleanName(p.name),
+      stack: buyIn,
+      avatar: p.avatar,
+      waiting: _handLive(doc),
+    );
+    _setWallet(tx, p.uid, {...w, 'balance': balance - buyIn});
+    // Here from now (an app that checks in); an older app is never judged
+    // by an earlier visit's check-ins.
+    final here = await _hereAt(tx, _cashHere(stake));
+    if (checksIn) {
+      _checkIn(tx, _cashHere(stake), here, p.uid);
+    } else if (here.remove(p.uid) != null) {
+      tx.set('here/${_cashHere(stake)}', here);
+    }
     doc.addAll(t.toJson());
-    await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);
+    if (!_handLive(doc)) await _cashNextHand(tx, stake, doc, t, here: here);
     _bump(doc);
     await _putCash(tx, stake, doc);
     return doc;
   });
+
+  /// [p]'s move in the hand ([version]: the table as they saw it).
+  Future<Doc> cashMove(Player p, String stakeName, int version, Doc move, {int rules = cashRules}) =>
+      store.transaction((tx) async {
+        final stake = _stake(stakeName);
+        _rulesCheck(stake, rules);
+        if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
+        final doc = await _cashTable(tx, stake);
+        if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
+        final t = CashTableState.fromJson(doc);
+        final seat = t.seats.indexWhere((s) => s?.id == p.uid);
+        if (seat < 0) throw const RefereeError(403, "You're not at this table");
+        if (doc['turn'] != seat) throw const RefereeError(409, 'Not your turn');
+        final secret = await tx.get('cashSecrets/${stake.name}');
+        final (_, h) = _replay(stake, doc, secret!['seed']! as int);
+        final m = _checkMove(h, move);
+        _append(doc, m);
+        t.seats[seat]!.timeouts = 0;
+        doc.addAll(t.toJson());
+        await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);
+        _bump(doc);
+        await _putCash(tx, stake, doc);
+        return doc;
+      });
 
   /// Deals the next hand once the last one has been up a few seconds (any
   /// phone at the table asks), or claims a person's turn that ran out
@@ -201,12 +225,17 @@ extension CashTables on Referee {
     bool deal = true,
     bool away = false,
     String? device,
+    int rules = cashRules,
   }) => store.transaction((tx) async {
     final stake = _stake(stakeName);
     final doc = await _cashTable(tx, stake);
     final t = CashTableState.fromJson(doc);
     final me = t.people.where((s) => s.id == p.uid).firstOrNull;
     if (me == null) return doc;
+    // Seated from an older app (sat before the rules changed): it isn't
+    // checked in, so it's sat out, then stood up with its chips, like any
+    // phone gone quiet; sitting again asks it to update.
+    _rulesCheck(stake, rules);
     final checkIns = await _hereAt(tx, _cashHere(stake));
     var changed = false;
     // Back after too long ([Presence.goneForGood]): not checked in; the

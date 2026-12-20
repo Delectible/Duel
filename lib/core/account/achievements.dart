@@ -21,15 +21,20 @@ enum Achievement {
   ladder('Top of the ladder', 'Beat all five bosses.'),
   tourneyCash('In the money', 'Finish in the top three of a tournament.'),
   tourneyWin('Champion', 'Win a tournament.'),
-  mainEvent('Main Event champion', 'Win the Main Event.');
+  mainEvent('Main Event champion', 'Win the Main Event.'),
+  finalTable('Boss of Bosses', 'Last one standing at the Final Table, against all five bosses at once.');
 
   const Achievement(this.title, this.text);
 
   final String title;
   final String text;
 
+  /// Kept out of sight until the Final Table unlocks (Madame Nine beaten).
+  bool get secret => this == finalTable;
+
   /// Pips paid the first time.
   int get reward => switch (this) {
+    finalTable => 5000,
     firstWin || hardWin || fullTable => 50,
     ladder || mainEvent || royal => 500,
     bossMadame || tourneyWin || quads => 250,

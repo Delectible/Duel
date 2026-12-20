@@ -61,6 +61,39 @@ const pokerGuide = [
   ),
 ];
 
+/// The guide at a cash table: cashing out instead of a Sit & Go's end,
+/// and at the Kitchen Table ([toPlay] > 0) its no-blinds house rule.
+List<GuideStage> cashGuide({int toPlay = 0}) => [
+  for (final g in pokerGuide)
+    if (toPlay > 0 && g.id == 'deal')
+      const GuideStage(
+        'deal',
+        'The deal: no blinds',
+        'The Kitchen Table plays house rules: no blinds. Everyone is dealt in for free, so you can look at '
+            'your cards before you pay anything. When the button reaches you, shuffle and deal.',
+        icon: Icons.style_rounded,
+      )
+    else if (toPlay > 0 && g.id == 'preflop')
+      GuideStage(
+        'preflop',
+        'Before the flop: $toPlay to play',
+        'To play the hand, put in $toPlay (Play $toPlay) or raise. Fold and you are out of the hand, at no '
+            'cost. It starts left of the button. If nobody else stays in, you take your $toPlay back. From the '
+            'flop on it is the usual betting.',
+        icon: Icons.front_hand_rounded,
+      )
+    else if (g.id == 'end')
+      const GuideStage(
+        'end',
+        'Cashing out',
+        'Your chips are your pips. Top up between hands, buy back in if you run out, and cash out whenever '
+            'you like: whatever is in front of you goes back to your balance.',
+        icon: Icons.paid_rounded,
+      )
+    else
+      g,
+];
+
 /// Which stage the table is in, for "You are here".
 String? pokerStage(PokerController c) {
   switch (c.phase) {
@@ -76,3 +109,24 @@ String? pokerStage(PokerController c) {
       return h.street == Street.preflop ? 'preflop' : 'board';
   }
 }
+
+/// The guide at the Final Table: what's different about it, then the hand.
+const finaleGuide = [
+  GuideStage(
+    'finale',
+    'The Final Table',
+    'All five bosses at once, each sharper than at their own table, and all of them remember how you '
+        'play. They sit down with 2,000 chips each to your 1,500. You have to be the last one standing: '
+        'second place pays nothing.',
+    icon: Icons.local_fire_department_rounded,
+  ),
+  GuideStage(
+    'truce',
+    'The truce',
+    'While three or more bosses are left, they go easy on each other: with you out of the hand they '
+        'rarely bet into one another, and with you all in they check it down to see you beaten. The chips '
+        'have to come from you taking them. With two bosses left the truce is off.',
+    icon: Icons.handshake_rounded,
+  ),
+  ...pokerGuide,
+];

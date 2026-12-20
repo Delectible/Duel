@@ -24,6 +24,13 @@ import 'table_stats.dart';
 import 'table_view.dart';
 import '../../../core/session/screen_awake.dart';
 
+/// A table's price of play in a few words: "Blinds 25 / 50", or at the
+/// Kitchen Table "No blinds · 5 to play".
+/// [short]: for the table's top bar ("5 to play": the table says the rest).
+String stakeRates(CashStake s, {bool short = false}) => s.toPlay > 0
+    ? '${short ? '' : 'No blinds · '}${chips(s.toPlay)} to play'
+    : 'Blinds ${chips(s.smallBlind)} / ${chips(s.bigBlind)}';
+
 /// How many pips to sit down (or buy back in, or top up) with: from the
 /// table's minimum (or [least]) up to its full buy-in, never more than
 /// you have. Null if you change your mind.
@@ -58,7 +65,7 @@ Future<int?> chooseBuyIn(
               Text('$title · ${stake.label}', style: Toon.text(22, weight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(
-                'Blinds ${chips(stake.smallBlind)} / ${chips(bb)} · ${chips(bottom)} to ${chips(top)}',
+                '${stakeRates(stake)} · ${chips(bottom)} to ${chips(top)}',
                 style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
               ),
               const SizedBox(height: 14),
@@ -71,7 +78,9 @@ Future<int?> chooseBuyIn(
               ),
               Center(
                 child: Text(
-                  '${(pick / bb).round()} big blinds',
+                  stake.toPlay > 0
+                      ? '${(pick / stake.toPlay).round()} times the ${chips(stake.toPlay)} to play'
+                      : '${(pick / bb).round()} big blinds',
                   style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
                 ),
               ),
@@ -508,7 +517,7 @@ class _CashHud extends StatelessWidget {
                   Text(
                     trouble
                         ? 'Reconnecting…'
-                        : 'Blinds ${chips(c.game.blinds.$1)} / ${chips(c.game.blinds.$2)}'
+                        : '${stakeRates((c.game as CashGame).stake, short: true)}'
                               '${pending > 0 ? ' · +${chips(pending)} next hand' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -567,7 +576,11 @@ class _CashHud extends StatelessWidget {
         const OtherDevicesChip(),
         const SoundButton(),
         const SizedBox(width: 6),
-        GuideButton(title: "Texas Hold'em", stages: pokerGuide, current: () => pokerStage(c)),
+        GuideButton(
+          title: "Texas Hold'em",
+          stages: cashGuide(toPlay: c.game.toPlay),
+          current: () => pokerStage(c),
+        ),
       ],
     ),
   );

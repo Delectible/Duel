@@ -16,6 +16,7 @@ import '../../../core/session/seats.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/party/party_call.dart';
+import '../../../features/party/version_notice.dart';
 import '../ui/cash_screen.dart';
 import 'lounge_modes.dart';
 import '../../../core/web/desktop.dart';
@@ -211,6 +212,11 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         return;
       } on OnlineError catch (e) {
         Seats.opening = null;
+        // The table's rules are newer than this app's: the store.
+        if (e.status == 426) {
+          if (mounted) await showUpdateNeeded(context, e.message);
+          return;
+        }
         if (mounted) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
@@ -466,7 +472,7 @@ class _TableCard extends StatelessWidget {
                           style: Toon.text(19, weight: FontWeight.w700, color: Lounge.cream),
                         ),
                         Text(
-                          'Blinds ${chips(s.smallBlind)} / ${chips(s.bigBlind)} · '
+                          '${stakeRates(s)} · '
                           'buy in ${chips(s.minBuyIn)}–${chips(s.maxBuyIn)}',
                           style: Toon.text(13, weight: FontWeight.w500, color: Lounge.dim),
                         ),
