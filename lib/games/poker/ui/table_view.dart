@@ -192,20 +192,25 @@ class TableView extends StatelessWidget {
           // Notices over the felt: your deal's deck and its prompts, Blinds
           // up!, a big win.
           final mid = size.width / 2;
+          // The board and the notices: what the Final Table may talk over.
+          final middle = [busy.hard.first];
           if (c.phase == TablePhase.shuffle) {
-            busy.hard.add(
+            middle.add(
               Rect.fromCenter(
                 center: px(wide ? const Offset(0.5, 0.56) : center),
                 width: 250,
                 height: boardCard * 1.4 + 110,
               ),
             );
+            busy.hard.add(middle.last);
           }
           if (c.banner != null && c.phase == TablePhase.dealing) {
-            busy.hard.add(Rect.fromLTWH(mid - 120, size.height * 0.22, 240, 44));
+            middle.add(Rect.fromLTWH(mid - 120, size.height * 0.22, 240, 44));
+            busy.hard.add(middle.last);
           }
           if (c.phase == TablePhase.payout && c.bigWin != null) {
-            busy.hard.add(Rect.fromLTWH(mid - 140, px(center).dy - boardCard * 0.7 - 70, 280, 70));
+            middle.add(Rect.fromLTWH(mid - 140, px(center).dy - boardCard * 0.7 - 70, 280, 70));
+            busy.hard.add(middle.last);
           }
           // A bubble stays where it first went (while that's still clear):
           // it doesn't hop about as bets come and go.
@@ -216,7 +221,16 @@ class TableView extends StatelessWidget {
             final was = placed[said.id];
             final at = was != null && was.size == size && !busy.hard.any((b) => b.overlaps(was.at))
                 ? was.at
-                : _talkSpot(said.text, context, px(spots[s]), spots[s], size, busy, always: c.finale);
+                : _talkSpot(
+                    said.text,
+                    context,
+                    px(spots[s]),
+                    spots[s],
+                    size,
+                    busy,
+                    always: c.finale,
+                    middle: middle,
+                  );
             if (at == null) continue;
             placed[said.id] = (size: size, at: at);
             final bubble = BubbleAt(
@@ -405,6 +419,7 @@ Rect? _talkSpot(
   Size size,
   _Busy busy, {
   bool always = false,
+  List<Rect> middle = const [],
 }) {
   final inwards = spot.dx <= 0.5 ? BubbleSide.right : BubbleSide.left;
   final outwards = spot.dx <= 0.5 ? BubbleSide.left : BubbleSide.right;
@@ -419,8 +434,9 @@ Rect? _talkSpot(
     sides: spot.dy <= 0.2
         ? [inwards, outwards, BubbleSide.below, BubbleSide.above]
         : [BubbleSide.above, inwards, BubbleSide.below, outwards],
-    hard: busy.hard,
-    soft: busy.soft,
+    // The Final Table: over the board or a notice sooner than over a face.
+    hard: always ? busy.hard.where((r) => !middle.contains(r)).toList() : busy.hard,
+    soft: always ? [...busy.soft, ...middle, ...middle] : busy.soft,
     always: always,
   );
 }
@@ -449,9 +465,15 @@ _Busy _busyRects({
   final soft = <Rect>[];
   // Yours: avatar, cards and the hand's name (which sticks out on the
   // right), the action badge above (on its side) or to the left.
-  final you = Rect.fromCenter(center: spots[0], width: 236, height: 136);
-  busy.add(Rect.fromLTRB(you.left, you.top - 20, you.right + 30, you.bottom));
+  // (Shuffling: no cards yet, only the face and name.)
+  if (c.phase == TablePhase.shuffle) {
+    busy.add(Rect.fromCenter(center: spots[0], width: 120, height: 136));
+  } else {
+    final you = Rect.fromCenter(center: spots[0], width: 236, height: 136);
+    busy.add(Rect.fromLTRB(you.left, you.top - 20, you.right + 30, you.bottom));
+  }
   if (!wide && c.handPlayer(0)?.lastAction != null) {
+    final you = Rect.fromCenter(center: spots[0], width: 236, height: 136);
     busy.add(Rect.fromLTWH(you.left - 76, you.top + 34, 72, 24));
   }
   for (var s = 1; s < spots.length; s++) {

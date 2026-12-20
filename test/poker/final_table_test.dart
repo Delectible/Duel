@@ -220,7 +220,8 @@ void main() {
       for (final b in Boss.ladder) {
         expect(atTable(b.name), findsOneWidget);
       }
-      // The bosses say hello, one after another.
+      // The bosses say hello, one after another (the first bubble settled).
+      await tester.pump(const Duration(milliseconds: 500));
       await shot(tester, 'finale_table_$phone');
 
       // All in every hand until it's over.

@@ -484,7 +484,13 @@ Rect? bubbleSpot({
     // nearest first.
     final tries = [
       for (final (_, r) in first) r,
-      for (final step in [16.0, 32.0, 48.0, 64.0])
+      for (final step in [
+        16.0,
+        32.0,
+        48.0,
+        64.0,
+        if (always) ...[80.0, 96.0, 112.0],
+      ])
         for (final (side, r) in first)
           for (final sign in [1.0, -1.0])
             side == BubbleSide.above || side == BubbleSide.below
