@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -86,6 +87,19 @@ abstract final class Toon {
         brightness: dark ? Brightness.dark : Brightness.light,
       ),
       scaffoldBackgroundColor: paper,
+      // Android's own page change (and its predictive back: hold the back
+      // swipe and the screen behind shows), but quicker than Flutter's
+      // 450 ms, which felt like the app was loading on the way back.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _SnappyBack(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: _SnappyBack(),
+          TargetPlatform.windows: _SnappyBack(),
+          TargetPlatform.fuchsia: _SnappyBack(),
+        },
+      ),
     );
     return base.copyWith(
       // Plain text on the page (Toon.text without a colour) is [fg].
@@ -337,4 +351,15 @@ void rebuildAll() {
   }
 
   WidgetsBinding.instance.rootElement?.visitChildren(mark);
+}
+
+/// [PredictiveBackPageTransitionsBuilder], in 280 ms there and 220 back.
+class _SnappyBack extends PredictiveBackPageTransitionsBuilder {
+  const _SnappyBack();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 280);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
 }
