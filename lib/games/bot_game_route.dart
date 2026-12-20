@@ -55,7 +55,12 @@ Widget? savedBotGame(Account account) {
   // A local table: back in your seat (Blackjack through the floor, so
   // leaving shows how the session went).
   if (save['game'] == 'blackjack') {
-    if (BjTable.byId('${save['table']}') == null) return _drop(account);
+    // A casino table by id, or the home table with its setup and chips.
+    final home = (save['home'] as Map?)?.cast<String, Object?>();
+    final known = home == null
+        ? BjTable.byId('${save['table']}') != null
+        : HomeSetup.fromJson(home) != null && save['chips'] is int;
+    if (!known) return _drop(account);
     return DoingMark(
       doing: const DoingNow('bj', game: 'blackjack'),
       child: BjLobby(resume: save),

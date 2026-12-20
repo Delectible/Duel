@@ -6,7 +6,6 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/help/home_guide.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
-import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/home/connection_bar.dart';
 import '../../../features/preview/game_preview_screen.dart';
@@ -14,6 +13,7 @@ import '../../catalog.dart';
 import '../ui/hand_chart.dart';
 import '../ui/rivals.dart';
 import 'cash_lobby.dart';
+import 'lounge_kit.dart';
 import 'lounge_modes.dart';
 import 'lounge_play.dart';
 import '../../../core/web/desktop.dart';
@@ -31,168 +31,38 @@ class LoungeScreen extends StatelessWidget {
     final setup = PlaySetupScope.of(context);
     final holdem = games.firstWhere((g) => g.id == 'holdem');
     final left = [
-      _Header(account: account),
+      LoungeHeader(
+        title: 'Poker Lounge',
+        subtitle: "Texas Hold'em, every way",
+        balance: account.money(account.balance),
+      ),
       const SizedBox(height: 12),
       // Who you're playing with, as on home (it keeps its own colours).
       const ConnectionBar(),
       const SizedBox(height: 18),
       // A boss or tournament left mid-way.
       const ContinueLoungeGame(),
-      const _Heading('Tables'),
+      const LoungeHeading('Tables'),
       _Modes(holdem: holdem, setup: setup),
       const SizedBox(height: 18),
-      const _Heading('Lounge corner'),
+      const LoungeHeading('Lounge corner'),
       _Corner(holdem: holdem),
     ];
     final right = [
-      const _Heading('Your poker'),
+      const LoungeHeading('Your poker'),
       _Record(account: account),
       const SizedBox(height: 18),
-      const _Heading('Trophies'),
+      const LoungeHeading('Trophies'),
       const TrophyShelf(),
       const SizedBox(height: 18),
-      const _Heading('Rivals'),
+      const LoungeHeading('Rivals'),
       _Rivals(account: account),
       const SizedBox(height: 18),
-      _Heading('Achievements  ${account.earned.length} / ${Achievement.values.length}'),
+      LoungeHeading('Achievements  ${account.earned.length} / ${Achievement.values.length}'),
       _Achievements(account: account),
     ];
-    return Scaffold(
-      backgroundColor: Lounge.navy,
-      body: DefaultTextStyle.merge(
-        style: const TextStyle(color: Lounge.cream),
-        child: Container(
-          // The lamp over the table.
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0, -1.1),
-              radius: 1.3,
-              colors: [Color(0xFF2B3F6B), Lounge.navy, Lounge.night],
-              stops: [0, 0.55, 1],
-            ),
-          ),
-          child: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
-                  // Big windows: centred, not a mile wide.
-                  final side = gutter(box.maxWidth, SplitPage.maxTwo);
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: ListView(padding: EdgeInsets.fromLTRB(side, 12, 8, 24), children: left),
-                      ),
-                      Expanded(
-                        child: ListView(padding: EdgeInsets.fromLTRB(8, 12, side, 24), children: right),
-                      ),
-                    ],
-                  );
-                }
-                final side = gutter(box.maxWidth, SplitPage.maxOne);
-                return ListView(
-                  key: const Key('lounge'),
-                  padding: EdgeInsets.fromLTRB(side, 12, side, 24),
-                  children: [...left, const SizedBox(height: 18), ...right],
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
+    return LoungePage(skin: LoungeSkin.poker, listKey: const Key('lounge'), left: left, right: right);
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Row(
-      children: [
-        Text(
-          text,
-          style: Toon.text(20, weight: FontWeight.w700, color: Lounge.gold),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Container(height: 2, color: Lounge.gold.withValues(alpha: 0.35))),
-      ],
-    ),
-  );
-}
-
-/// A card in the lounge: dark panel, gold rim.
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child, this.padding = const EdgeInsets.all(12)});
-
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: padding,
-    decoration: BoxDecoration(
-      color: Lounge.panel,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: Lounge.gold.withValues(alpha: 0.55), width: 2),
-      boxShadow: const [BoxShadow(color: Lounge.night, offset: Offset(0, 4))],
-    ),
-    child: child,
-  );
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.account});
-
-  final Account account;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      ToonButton(
-        key: const Key('lounge back'),
-        color: Lounge.panel,
-        padding: const EdgeInsets.all(8),
-        tooltip: 'Back to the games',
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Icon(Icons.arrow_back_rounded, size: 24, color: Lounge.cream),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Poker Lounge',
-              style: Toon.text(28, weight: FontWeight.w700, color: Lounge.gold),
-            ),
-            Text(
-              "Texas Hold'em, every way",
-              style: Toon.text(14, weight: FontWeight.w500, color: Lounge.dim),
-            ),
-          ],
-        ),
-      ),
-      Container(
-        key: const Key('lounge balance'),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: Lounge.night,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Lounge.gold, width: 2),
-        ),
-        child: Text(
-          account.money(account.balance),
-          style: Toon.text(15, weight: FontWeight.w700, color: Lounge.lamp),
-        ),
-      ),
-    ],
-  );
 }
 
 /// The four ways to play: Sit & Go opens its preview (bots or your party);
@@ -331,24 +201,8 @@ class _Record extends StatelessWidget {
         best = (name: r.name, diff: rec.wins - rec.losses);
       }
     }
-    Widget number(String value, String label, {Color color = Lounge.cream}) => Expanded(
-      child: Column(
-        children: [
-          FittedBox(
-            child: Text(
-              value,
-              style: Toon.text(20, weight: FontWeight.w800, color: color),
-            ),
-          ),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: Toon.text(11, weight: FontWeight.w600, color: Lounge.dim),
-          ),
-        ],
-      ),
-    );
-    return _Panel(
+    Widget number(String value, String label, {Color? color}) => LoungeNumber(value, label, color: color);
+    return LoungePanel(
       child: Column(
         children: [
           Row(
@@ -394,7 +248,7 @@ class _Rivals extends StatelessWidget {
         final ra = account.rivalRecord(a.name), rb = account.rivalRecord(b.name);
         return (rb.wins - rb.losses).compareTo(ra.wins - ra.losses);
       });
-    return _Panel(
+    return LoungePanel(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
         key: const Key('lounge rivals'),
@@ -453,52 +307,12 @@ class _Achievements extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       for (final a in Achievement.values)
-        () {
-          final earned = account.earned.containsKey(a);
-          return Container(
-            key: Key('achievement ${a.name}'),
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: earned ? Lounge.gold : Lounge.panel,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: earned ? Lounge.lamp : Lounge.gold.withValues(alpha: 0.3), width: 2),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  earned ? Icons.emoji_events_rounded : Icons.lock_rounded,
-                  size: 22,
-                  color: earned ? Lounge.night : Lounge.dim,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        a.title,
-                        style: Toon.text(
-                          15,
-                          weight: FontWeight.w700,
-                          color: earned ? Lounge.night : Lounge.cream,
-                        ),
-                      ),
-                      Text(
-                        a.text,
-                        style: Toon.text(
-                          12,
-                          weight: FontWeight.w500,
-                          color: earned ? Lounge.night : Lounge.dim,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        }(),
+        LoungeAchievement(
+          key: Key('achievement ${a.name}'),
+          title: a.title,
+          text: a.text,
+          earned: account.earned.containsKey(a),
+        ),
     ],
   );
 }
@@ -530,52 +344,12 @@ class _Corner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final day = DateTime.now().difference(DateTime(2026)).inDays;
     Widget button(String key, IconData icon, String label, VoidCallback onTap) => Expanded(
-      child: ToonButton(
-        key: Key(key),
-        color: Lounge.panel,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        onPressed: onTap,
-        child: Column(
-          children: [
-            Icon(icon, size: 24, color: Lounge.gold),
-            const SizedBox(height: 4),
-            FittedBox(
-              child: Text(label, maxLines: 1, style: Toon.text(14, color: Lounge.cream)),
-            ),
-          ],
-        ),
-      ),
+      child: LoungeCornerButton(key: Key(key), icon: icon, label: label, onTap: onTap),
     );
     return Column(
       children: [
-        _Panel(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.lightbulb_rounded, color: Lounge.lamp, size: 26),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tip of the day',
-                      style: Toon.text(15, weight: FontWeight.w700, color: Lounge.lamp),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tips[day % tips.length],
-                      key: const Key('lounge tip'),
-                      style: Toon.text(14, weight: FontWeight.w500, color: Lounge.cream),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        const LoungeTip(tips: tips, tipKey: Key('lounge tip')),
         const SizedBox(height: 10),
         Row(
           children: [

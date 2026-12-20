@@ -114,7 +114,7 @@ void main() {
       await tester.tap(find.byKey(const Key('bj session done')));
       await tester.pumpAndSettle();
       expect(has(const Key('bj session')), isFalse);
-      await tester.scrollUntilVisible(find.byKey(const Key('bj leaderboard')), -120, scrollable: list);
+      await tester.scrollUntilVisible(find.byKey(const Key('bj leaderboard')), 120, scrollable: list);
       await tester.ensureVisible(find.byKey(const Key('bj leaderboard')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('bj leaderboard')));

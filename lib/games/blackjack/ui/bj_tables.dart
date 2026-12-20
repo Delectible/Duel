@@ -34,6 +34,20 @@ abstract final class LocalBjTables {
   /// A new crowd every 20 minutes.
   static const _window = 20 * 60 * 1000;
 
+  /// Who's round the home table here: one to three bots, changing with
+  /// the casino's crowd.
+  static List<BjSitter?> homeAt(int now) {
+    final rng = Random(4241 + now ~/ _window);
+    final n = 1 + rng.nextInt(3);
+    final seats = [for (var s = 0; s < BjController.seatCount; s++) s]..shuffle(rng);
+    final taken = seats.take(n).toSet();
+    final people = Persona.bots(n, rng);
+    var p = 0;
+    return [
+      for (var s = 0; s < BjController.seatCount; s++) taken.contains(s) ? BjSitter(people[p++]) : null,
+    ];
+  }
+
   static List<List<BjSitter?>> at(int now) => [
     for (final (i, _) in bjTables.indexed)
       () {
