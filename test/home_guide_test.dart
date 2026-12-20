@@ -35,6 +35,18 @@ void main() {
         usePhone(tester, size);
         await tester.pumpWidget(DuelApp(setup: PlaySetup()..botCount = 1));
         await openFromHome(tester, game.id, game.name);
+        // Blackjack's floor: the corner is further down one of its lists.
+        final home = find.byKey(const Key('play at home')).hitTestable();
+        final lists = find.descendant(
+          of: find.byKey(const Key('bj lobby')),
+          matching: find.byType(Scrollable),
+        );
+        for (var i = 0; i < lists.evaluate().length && home.evaluate().isEmpty; i++) {
+          for (var k = 0; k < 15 && home.evaluate().isEmpty; k++) {
+            await tester.drag(lists.at(i), const Offset(0, -250), warnIfMissed: false);
+            await tester.pumpAndSettle();
+          }
+        }
         await tester.tap(find.byKey(const Key('play at home')));
         await tester.pumpAndSettle();
         // Bank! asks first: the dice-and-scores helper or the rules.
