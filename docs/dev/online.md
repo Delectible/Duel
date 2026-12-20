@@ -139,12 +139,12 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   scheduler: `maybeSweep` rides on phones' `/v1/hello` and the mod desk,
   `POST /v1/sweep` too): games with no move for an hour end, parties
   untouched for an hour close (kept while a member is on its screen or in
-  its game: `_inUse`), with their `boards/` and `deck/`; shared tables
+  its game: `_inUse`), with their `boards/`, `chips/` and `deck/`; shared tables
   with people caught up (`tidyCashTables` / `tidyBjTables`: those gone
   5 min stood up); cash-table cards
   of people who've gone (`forgetCashHands`; leaving deletes them too). TTL
   groups (online.yml): matches, secrets, hands, parties, codes, transfers,
-  links, limits, boards, deck, deckSecrets, inbox, modlog (90 days).
+  links, limits, boards, chips, deck, deckSecrets, inbox, modlog (90 days).
 - Moderators (`lib/features/moderator/`, debug menu > Moderator): the
   password once (`ModLoginScreen` → `POST /v1/mod/register`; server
   `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then
@@ -262,6 +262,27 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   Followers only read: opening or closing a screen this way never sits
   down or gets up. debugPrint lines start `devices:`. Tests:
   `server/test/devices_test.dart`, `test/online/devices_follow_test.dart`.
+- Tabletop's chip bank on everyone's phones (`server/lib/src/chips.dart`,
+  `POST /v1/chips/<party> {op…, id}`; `{}` just reads, and seats anyone
+  new): one public doc `chips/{party}` {table (engine
+  `duel_engine/chip_table/chip_table.dart` `ChipTable` JSON, null until
+  set up), members, host, version}. Same rules as the card dealer: members
+  read, only the referee writes (`_put`, party life). Seats follow the
+  members on every call (`syncMembers`: newcomers sit down with the
+  starting stack; leavers' seats stay, `gone`, chips and all, until they
+  rejoin or the host removes them). Rights in `ChipTable.apply`: your own
+  chips (anyone's for a seat with no phone), anyone pays / splits the pot,
+  the host fixes stacks, resets and sets up (anyone the first time); undo
+  is the mover's or the host's and carries `last` (refused if someone
+  moved since). Each op's `id` is remembered (`seen`), so a resend after a
+  lost answer counts once. App: `ChipsController.shared`
+  (`features/tabletop/tools/chip_bank.dart`): moves show at once, queue,
+  go one at a time (3 tries with the same id), are replayed on top of each
+  newer doc, and are put back with "Lost the connection" if the network
+  stays down; follows the doc (re-listens 3 s after an error) and re-reads
+  when the party's members change. The one-phone mode never touches the
+  referee (`Account.toolState('chips')`). Tests: `server/test/chips_test.dart`,
+  `test/tabletop/chip_bank_test.dart`.
 - `firebase/`: `firestore.rules` (+ emulator config). Test locally from
   `firebase/`: `firebase emulators:exec --only firestore --project
   demo-duel "cd ../server && dart test"`.

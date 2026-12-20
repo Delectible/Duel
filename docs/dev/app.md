@@ -418,7 +418,12 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   layered faces + edge slices with perspective; `CoinToss`; `SpinWheel`),
   `CardDealer` (engine `duel_engine/deck_table/deck_table.dart`; party:
   referee `deck/{party}` + `deck/{party}/hands/{uid}`, `server/lib/src/
-  decks.dart`, `POST /v1/deck/<party>`), `ChipBank` (`settleUp`)), Bank!'s
+  decks.dart`, `POST /v1/deck/<party>`), `ChipBank` (engine
+  `duel_engine/chip_table/chip_table.dart`: seats, bets, pot, split, undo;
+  `tools/chip_table_view.dart`: seat panels round the felt, chip piles via
+  poker's `paintChip`; `ChipsController` local or party: referee
+  `chips/{party}`, `server/lib/src/chips.dart`, `POST /v1/chips/<party>`;
+  `settleUp`)), Bank!'s
   helper; tools keep state in `Account.toolState`; any `GameInfo.tabletop`
   game is kept off home's grid (none now); Play at home: every guide). Score counter (`scorer/`): engine
   `duel_engine/scoreboard/scoreboard.dart` (`ScoreBoard`: players, a log

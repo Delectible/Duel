@@ -80,9 +80,11 @@ extension Moderation on Referee {
     };
   });
 
-  /// A party's scoreboard and shared deck (and everyone's hand of it).
+  /// A party's scoreboard, chip bank and shared deck (and everyone's hand
+  /// of it).
   void _dropTools(Tx tx, String id, Object? members, Doc? deck) {
     tx.delete('boards/$id');
+    tx.delete('chips/$id');
     tx.delete('deck/$id');
     tx.delete('deckSecrets/$id');
     final hands = {

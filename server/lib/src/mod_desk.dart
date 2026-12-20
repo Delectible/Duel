@@ -1062,9 +1062,9 @@ class ModDesk {
         // Gone meanwhile.
       }
     }
-    // Scoreboards and shared decks whose party has gone.
+    // Scoreboards, chip banks and shared decks whose party has gone.
     var tools = 0;
-    for (final kind in const ['boards', 'deck']) {
+    for (final kind in const ['boards', 'deck', 'chips']) {
       final stale = await browser.list(
         DocQuery(
           kind,
