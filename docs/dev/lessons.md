@@ -43,6 +43,14 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
   PNGs mid-reveal (cups lifted, everyone talking), and give anything that
   pops up (bubbles, lifted cups) its own room: a fixed slot smaller than
   the bubble lets it spill under the next widget.
+- `Toon.on(colour)` once gave dark text on dark tiles in light mode (it
+  fell back to `fg`); it now picks ink above luminance 0.2, light text
+  below, the same in both modes. Check new tile colours in light mode.
+- Page changes: Flutter's Android default (predictive back with a
+  FadeForwards fallback) takes 450 ms and the home slides under your
+  finger meanwhile, which read as "touches don't register". `Toon.theme`
+  sets a quicker builder; keep `enableOnBackInvokedCallback` in the
+  manifest so the hold-to-peek back works.
 - Browser checks: Playwright against a local `flutter build web --wasm`
   served with COOP / COEP headers; change the DPR through CDP
   (`Emulation.setDeviceMetricsOverride`) to reproduce zoom glitches.
