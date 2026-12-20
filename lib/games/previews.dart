@@ -687,20 +687,25 @@ class LiarsPreview extends StatelessWidget {
   }
 }
 
-/// Sunk: the sea, Captain Boo over the wreck, divers' bags.
+/// Sunk: the sea, the drift and a card just turned up, Captain Boo over
+/// the wreck, divers' bags.
 class SunkPreview extends StatelessWidget {
   const SunkPreview({super.key});
 
   @override
   Widget build(BuildContext context) {
     final bots = Persona.bots(2, Random(13));
-    Widget diver(Persona p, List<int> bag) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Face(p, size: 26),
-        const SizedBox(height: 2),
-        Row(mainAxisSize: MainAxisSize.min, children: [for (final v in bag) TreasureToken(v, size: 16)]),
-      ],
+    Widget diver(Persona p, List<int> bag) => Container(
+      padding: const EdgeInsets.fromLTRB(3, 3, 6, 3),
+      decoration: Toon.box(Toon.cardFace, radius: 12, shadow: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Face(p, size: 24),
+          const SizedBox(width: 4),
+          for (final v in bag) TreasureToken(v, size: 15),
+        ],
+      ),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
@@ -720,9 +725,12 @@ class SunkPreview extends StatelessWidget {
               ),
               const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  SunkCardView(card: SunkCard(SunkKind.treasure, 8), width: 46),
-                  CaptainBoo(size: 70, t: 0.3, mood: GhostMood.watching),
+                  SeaPile(count: 27, width: 40),
+                  SunkCardView(card: SunkCard(SunkKind.treasure, 3), width: 44),
+                  SunkCardView(card: SunkCard(SunkKind.treasure, 8), width: 44, glow: true),
+                  CaptainBoo(size: 64, t: 0.3, mood: GhostMood.watching),
                 ],
               ),
             ],

@@ -26,6 +26,7 @@ import 'crazy_eights/at_home.dart';
 import 'crazy_eights/ui/eights_screen.dart';
 import 'package:duel_engine/blackjack/showdown.dart';
 import 'package:duel_engine/blitz/blitz.dart';
+import 'package:duel_engine/sunk/sunk.dart';
 
 import 'blitz/at_home.dart';
 import 'blitz/ui/blitz_screen.dart';
@@ -624,22 +625,27 @@ final games = <GameInfo>[
     art: (_) => const SunkArt(),
     board: (_) => const SunkPreview(),
     rules: const [
-      'Dive (draw a card) or surface to bank your bag. Treasures are worth 1 to 8.',
-      'Draw a number you already hold and you sink: the bag\'s lost. Spare Air saves you once.',
-      'A run of three adds 10; six different treasures surface you with 20 more.',
-      'Boo! makes everyone else still diving draw. Hook steals, Cut Line sinks, a Map peeks.',
-      'First past the target after a round: the most treasure wins.',
+      'Dive: flip a card from the sea, then keep it or the face-up drift card. Or surface to bank your bag.',
+      'Each number fits in your bag once. Nothing you can keep? You sink and lose the bag.',
+      'There\'s one 1, two 2s … eight 8s: big treasures score more but are likelier to come again.',
+      'Six different treasures: +15. Most treasure after the last round wins.',
     ],
-    minutes: (players) => 6 + players * 2,
+    minutes: (players) => 2 + players,
     atHome: sunkAtHome,
     choice: const GameChoice(
-      label: 'Play to',
-      values: [80, 120, 180],
+      label: 'Rounds',
+      values: sunkRoundChoices,
       names: ['Quick', 'Normal', 'Long'],
       initial: 1,
+      online: 'rounds',
     ),
-    open: (setup, stake, target) =>
-        SunkScreen(bots: setup.botCount, difficulty: setup.difficulty, stake: stake, target: target ?? 120),
+    open: (setup, stake, rounds) => SunkScreen(
+      bots: setup.botCount,
+      difficulty: setup.difficulty,
+      stake: stake,
+      // (a save from the first rules kept its target score here)
+      rounds: sunkRoundChoices.contains(rounds) ? rounds! : sunkRounds,
+    ),
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'sunk',

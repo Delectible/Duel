@@ -274,18 +274,37 @@ void main() {
   testWidgets('Sunk picks up where it was', (tester) async {
     await resumes<SunkController>(
       tester,
-      make: (saved) => SunkController(bots: 2, target: 40, rng: Random(13), pace: pace, saved: saved),
+      make: (saved) => SunkController(bots: 2, rounds: 2, rng: Random(13), pace: pace, saved: saved),
       you: (c) {
-        if (c.aiming) return c.aim(c.game.targets.first);
-        if (c.charting) return c.chart(take: true);
+        if (c.choosing) return c.keep(drift: true);
         if (!c.canDive) return;
         if (c.game.worth(0) >= 8) return c.surface();
         c.dive();
       },
       over: (c) => c.game.isOver,
-      same: (c) => [c.game.scores, '${c.game.bags}', c.game.turn, c.game.round],
+      same: (c) => [c.game.scores, '${c.game.bags}', c.game.turn, c.game.round, c.game.drift, c.game.left],
       moves: 8,
     );
+  });
+
+  testWidgets('a Sunk save from the first rules starts a fresh game', (tester) async {
+    final old = {
+      'seed': 5,
+      'first': 0,
+      'personas': <Object?>[],
+      'styles': ['steady', 'steady', 'steady'],
+      'moves': [
+        {'kind': 'draw'},
+        {'kind': 'aim', 'target': 1},
+        {'kind': 'chart', 'take': true},
+      ],
+    };
+    final c = SunkController(bots: 2, rounds: 2, rng: Random(3), pace: pace, saved: old);
+    expect(c.game.events, isEmpty);
+    expect(c.game.scores, [0, 0, 0]);
+    expect(c.personas, hasLength(3));
+    expect(progress(c), 0);
+    c.dispose();
   });
 
   testWidgets('BS picks up where it was', (tester) async {

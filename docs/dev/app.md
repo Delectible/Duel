@@ -461,16 +461,24 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `farkle_bot.dart`; `ui/farkle_controller.dart`, `ui/farkle_screen.dart`
   (`Tray` colours); dice thrown by `games/bank/thrown_dice.dart`
   (`ThrownDice`: any number, tappable).
-- `lib/games/sunk/` (Sunk, our own push-your-luck game): engine
-  `sunk/sunk.dart` (`SunkGame`: the sea, bags, Spare Air, Boo! / Hook /
-  Cut Line / Map, run and haul bonuses, rounds to the target; `source` /
-  `peekAt` let a phone replay from the referee's drawn cards) +
-  `sunk_bot.dart` (`SunkBot`: risk vs gain, styles, aims, maps;
-  `tool/sunk/simulate.dart`); referee `SunkOnline` in `party_games.dart`
-  (public `taken`, the Map's card in `hands`); `ui/sunk_controller.dart`
-  (bots here or the link; `GhostMood`), `ui/sunk_art.dart` (`Deep`
-  colours, `SeaPainter`, `BubblesPainter`, `CaptainBoo`, `SunkCardView`,
-  `TreasureToken`), `ui/sunk_screen.dart` (`sunkGuide`).
+- `lib/games/sunk/` (Sunk, our own push-your-luck game; rules v2 since
+  1.10.0, `sunkRules`): engine `sunk/sunk.dart` (`SunkGame`: the sea
+  (1×1 … 8×8 treasures, 3 Spare Air, 3 Captain Boo), one face-up drift
+  card, dive = keep the new card or the drift (`offer` / `pick`), twins
+  sink, six different = +15 haul, fixed rounds (`sunkRoundChoices`),
+  `left` = the public sea tracker, `views` snapshots for playback;
+  `begin()` flips the first drift; `source` lets a phone replay from the
+  referee's drawn cards) + `sunk_bot.dart` (`SunkBot`: Hard counts twins
+  left and what it leaves the next diver; `SunkChoice` dive / surface /
+  pick; balance numbers in `tool/sunk/simulate.dart` and
+  `test/sunk/sunk_test.dart`); referee `SunkOnline` in `party_games.dart`
+  (public `taken` incl. the first drift, `rules`; an older state ends as
+  a draw); `ui/sunk_controller.dart` (bots here or the link; saves
+  without `rules: 2` start fresh; `GhostMood`; the first-game `intro`),
+  `ui/sunk_art.dart` (`Deep` colours, `SeaPainter`, `BubblesPainter`,
+  `CaptainBoo`, `SunkCardView`, `TreasureToken`, `SeaPile`),
+  `ui/sunk_screen.dart` (`sunkGuide`, `SunkIntro`: tip `sunk.intro`, the
+  sea tracker strip).
 - `lib/games/bs/` (BS, the bluffing game): engine `bs/bs.dart` (`BsGame`:
   claims Aces → Kings and round, answers secret until all are in (first
   caller round from the player counts), the Ghost: cards not dealt
