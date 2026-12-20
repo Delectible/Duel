@@ -321,4 +321,93 @@ void main() {
     await expectLater(ref.cashSay(luca, 'kitchen', 99), throwsA(isA<RefereeError>()));
     await expectLater(ref.cashSay(sam, 'kitchen', 1), throwsA(isA<RefereeError>()), reason: 'not seated');
   });
+
+  test('showing: a person who lost a showdown stays face down unless they show; one everyone folded to '
+      'may show; nobody else can', () async {
+    await ref.cashSit(luca, 'kitchen', 1000);
+    var t = await ref.cashSit(sam, 'kitchen', 1000);
+    Player who(int seat) => ((t['seats']! as List)[seat] as Map)['id'] == 'luca' ? luca : sam;
+    int? seatOf(Player p) {
+      final i = (t['seats']! as List).indexWhere((s) => s is Map && s['id'] == p.uid);
+      return i < 0 ? null : i;
+    }
+
+    var mucks = 0, folds = 0;
+    for (var i = 0; i < 2000 && (mucks < 2 || folds < 1); i++) {
+      final hand = t['hand'] as Map?;
+      if (hand != null && hand['won'] != null) {
+        final no = hand['no']! as int;
+        final mucked = ((hand['mucked'] as List?) ?? const []).cast<int>();
+        final shown = (hand['shown'] as Map?) ?? const {};
+        final won = hand['won']! as Map;
+        for (final seat in mucked) {
+          // Bots never muck; the cards are there to settle the pot.
+          expect(((t['seats']! as List)[seat] as Map)['bot'], isNot(true));
+          expect(shown['$seat'], isNotNull);
+        }
+        if (mucked.isNotEmpty && mucks < 2) {
+          mucks++;
+          final seat = mucked.first;
+          // Someone else can't show for them, nor a hand gone by.
+          for (final p in [luca, sam]) {
+            if (seatOf(p) != seat && !mucked.contains(seatOf(p))) {
+              await expectLater(ref.cashShow(p, 'kitchen', no), throwsA(isA<RefereeError>()));
+            }
+          }
+          final v = t['version'];
+          t = await ref.cashShow(who(seat), 'kitchen', no);
+          final h = t['hand']! as Map;
+          expect(h['mucked'], isNot(contains(seat)));
+          expect(h['showed'], contains(seat));
+          expect(t['version'], v, reason: 'a move in flight still lands');
+        } else if (shown.isEmpty && won.length == 1 && folds < 1) {
+          final seat = int.parse('${won.keys.single}');
+          final s = (t['seats']! as List)[seat] as Map;
+          if (s['bot'] != true) {
+            folds++;
+            final p = who(seat);
+            t = await ref.cashShow(p, 'kitchen', no);
+            final h = t['hand']! as Map;
+            expect((h['shown']! as Map)['$seat'], (await store.get('cash/kitchen/hands/${p.uid}'))!['cards']);
+            expect(h['showed'], [seat]);
+            // Twice is once.
+            t = await ref.cashShow(p, 'kitchen', no);
+            expect((t['hand']! as Map)['showed'], [seat]);
+          }
+        }
+        final loser = mucked.isEmpty ? null : who(mucked.first);
+        now = now.add(const Duration(seconds: 6));
+        t = await ref.cashTick(luca, 'kitchen');
+        // Too late once the next hand is dealt: nothing happens.
+        if ((t['hand'] as Map?)?['no'] != no && loser != null && seatOf(loser) != null) {
+          final after = await ref.cashShow(loser, 'kitchen', no);
+          expect((after['hand'] as Map?)?['no'], isNot(no));
+        }
+        continue;
+      }
+      final turn = t['turn'] as int?;
+      if (turn != null) {
+        // The people call everything (showdowns) and now and then bet out
+        // (everyone folds to them).
+        final v = t['version']! as int;
+        try {
+          t = await ref.cashMove(who(turn), 'kitchen', v, {
+            'kind': i % 5 == 0 ? 'raise' : 'call',
+            'amount': 150,
+          });
+        } on RefereeError {
+          t = await ref.cashMove(who(turn), 'kitchen', v, {'kind': 'call'});
+        }
+      } else {
+        now = now.add(const Duration(seconds: 6));
+        t = await ref.cashTick(luca, 'kitchen');
+      }
+      // Topped up so nobody goes broke.
+      for (final p in [luca, sam]) {
+        if (seatOf(p) == null && await balance(p.uid) >= 1000) t = await ref.cashSit(p, 'kitchen', 1000);
+      }
+    }
+    expect(mucks, 2);
+    expect(folds, 1);
+  });
 }

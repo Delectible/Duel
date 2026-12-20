@@ -62,6 +62,11 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
   served with COOP / COEP headers; change the DPR through CDP
   (`Emulation.setDeviceMetricsOverride`) to reproduce zoom glitches.
 
+- Widget tests run games at pace 0 with a frozen `DateTime.now`: a rule
+  keyed on wall-clock time ("away 5 s") never fires there, and a check
+  that passes either way proves nothing. Key rules on state (hands
+  behind), and break the fix once to see the new test fail (70.3).
+
 ## Music
 - Real tempos of the CC0 tracks were 1.5x the first estimate (lounge 129,
   tiki 102, lofi 158, tavern 173, arcade 77): check beats by ear / grid.
@@ -93,6 +98,9 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
 - Firestore queries ordered or filtered on a field skip docs without it,
   and TTL never deletes them: the mod desk's count said 15 parties while
   the list was empty (67.1). Compare counts with lists.
+- A move made "aside" after a hand (poker's Show) reaches other phones
+  after they've moved on unless they wait for it: hold the table while
+  someone may still act, and say it late rather than drop it (70.1).
 - Two devices, one player: check-ins are per device; a hidden laptop must
   never sit out the phone's seat (66.6).
 - Flutter web (skwasm): text can be measured wrong after a window / DPR

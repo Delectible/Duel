@@ -24,14 +24,14 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'New: the table helper works with your party. Tap Party in any helper to start or change one. '
-      'The host runs each helper and everyone else watches it live on their phone: Bank! scores and '
-      'rolls, dice, coin, spinner and teams. The host keeps the score, or lets players enter their own. '
-      'In the chip bank the host is the banker.';
+      'New: the table helper works with your party. Tap Party to start or change one. The host runs '
+      'each helper and everyone watches live: Bank! scores and rolls, dice, coin, spinner and teams. '
+      'In the chip bank the host is the banker. Online poker: cards you show reach everyone, long '
+      'chat bubbles stay up to read, and coming back to the app jumps to the current hand.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
-    ('1.11', ['Parties in the table helper', 'The host runs each helper']),
+    ('1.11', ['Parties in the table helper', 'The host runs each helper', 'Online poker shows and catch-up']),
     (
       '1.10',
       [

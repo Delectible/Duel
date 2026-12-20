@@ -67,7 +67,18 @@ class OnlinePokerController extends PokerController {
       clock: clock,
     );
     c._catchUp();
+    // Opened mid-hand (or back after a while): what's already happened in
+    // it plays straight through, no thinking.
+    c._rushHand = c._handIdx;
+    c._rushTo = c._moves.length;
+    // Shows from hands before now aren't news.
+    for (final (k, hand) in c._hands.indexed) {
+      for (final s in (hand['showed'] as List?) ?? const []) {
+        c._lateShows.add((k, s as int));
+      }
+    }
     party.addListener(c._onData);
+    Away.notifier.addListener(c._awayChanged);
     return c;
   }
 
@@ -232,7 +243,7 @@ class OnlinePokerController extends PokerController {
     // Bots take their time (and give their tells) while you're in the
     // hand; once you've folded the table moves along.
     final tempo = _loggedTempo;
-    final think = seat == 0
+    final think = seat == 0 || (_rushHand == _handIdx && _cursor < _rushTo)
         ? 0
         : _isBot(seat)
         ? (!youAreIn
@@ -265,6 +276,55 @@ class OnlinePokerController extends PokerController {
   @override
   void _handEnded() => _cursor = 0;
 
+  // --- Coming back to the app -------------------------------------------------
+
+  /// Moves of hand [_rushHand] up to [_rushTo] play at once: they happened
+  /// while this phone was away.
+  int? _rushHand;
+  int _rushTo = 0;
+  DateTime? _awayAt;
+
+  /// Back from the background: hands that finished meanwhile aren't played
+  /// through. The table's a hand or more past the one being shown: a fresh
+  /// table at the current hand. Otherwise the moves made meanwhile play at
+  /// once.
+  void _awayChanged() {
+    if (_disposed) return;
+    if (Away.now) {
+      _awayAt = _clock();
+      return;
+    }
+    if (_awayAt == null) return;
+    _awayAt = null;
+    // What happened meanwhile may still be on its way: watch a few seconds.
+    _backAt = _clock();
+    _rushHand = _handIdx;
+    _rushTo = _moves.length;
+    _jumpIfBehind();
+  }
+
+  /// When the app came back after a while (null: long enough ago).
+  DateTime? _backAt;
+
+  /// Just back, and the table's past the hand this phone is showing: a
+  /// fresh one at the current hand. Otherwise what's new plays at once.
+  void _jumpIfBehind() {
+    final back = _backAt;
+    if (back == null) return;
+    if (_clock().difference(back) > const Duration(seconds: 6)) {
+      _backAt = null;
+      return;
+    }
+    // A whole hand or more went by: straight to the current one. (Only the
+    // hand being shown finished: its end plays at once.)
+    if (_hands.length - 1 > _handIdx + 1 && !matchOver) {
+      _backAt = null;
+      onReset?.call();
+      return;
+    }
+    if (_rushHand == _handIdx) _rushTo = max(_rushTo, _moves.length);
+  }
+
   /// New moves, cards or a new hand from the server: carry on.
   void _onData() {
     if (_disposed) return;
@@ -275,6 +335,8 @@ class OnlinePokerController extends PokerController {
       _heard = _clock();
     }
     if (phase == TablePhase.payout) _refreshShows();
+    _lateShow();
+    _jumpIfBehind();
     final parked = _parked;
     if (parked != null) {
       _parked = null;
@@ -304,12 +366,53 @@ class OnlinePokerController extends PokerController {
         if (!mucked.contains(i)) i,
       ...showed,
     ];
+    _showCards(h);
     for (final i in up) {
-      final seat = game.handSeats[i];
-      if (seat == 0 || revealed.contains(seat)) continue;
-      _showCards(h);
-      revealed.add(seat);
-      reads.reveal(h, game.handSeats, i);
+      if (showed.contains(i)) {
+        _lateShows.add((_handIdx, _server(game.handSeats[i])));
+        _othersShowed(h, i);
+      } else {
+        final seat = game.handSeats[i];
+        if (seat == 0 || revealed.contains(seat)) continue;
+        revealed.add(seat);
+        reads.reveal(h, game.handSeats, i);
+      }
+    }
+  }
+
+  @override
+  void _atPayout() => _refreshShows();
+
+  /// Everyone folded to a person (not you, not a bot): they may show.
+  @override
+  bool _othersMayShow(PokerHand h) {
+    final w = h.showable;
+    if (w == null || h.result?.showdown != false) return false;
+    final seat = game.handSeats[w];
+    return seat != 0 && !_isBot(seat);
+  }
+
+  /// Shows for hands this phone has already moved past: [hand, seat]
+  /// already said.
+  final _lateShows = <(int, int)>{};
+
+  /// Someone showed after this phone moved on from that hand: a bubble by
+  /// their seat with the cards, so nobody misses it.
+  void _lateShow() {
+    for (var k = max(0, _handIdx - 2); k < min(_handIdx, _hands.length); k++) {
+      final hand = _hands[k];
+      final shown = (hand['shown'] as Map?) ?? const {};
+      for (final s in (hand['showed'] as List?) ?? const []) {
+        final server = s as int;
+        if (server == mySeat || !_lateShows.add((k, server))) continue;
+        final cards = shown['$server'];
+        if (cards is! List) continue;
+        _showLine(
+          _local(server),
+          PokerController.shownLine([for (final c in cards) PlayingCard.parse('$c')]),
+          real: true,
+        );
+      }
     }
   }
 
@@ -432,6 +535,7 @@ class OnlinePokerController extends PokerController {
 
   @override
   void dispose() {
+    Away.notifier.removeListener(_awayChanged);
     party.removeListener(_onData);
     _tick?.cancel();
     super.dispose();

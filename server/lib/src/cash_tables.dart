@@ -9,7 +9,8 @@ part of 'referee.dart';
 /// - `cash/{stake}`: the table ([CashTableState] JSON) plus `version`,
 ///   `hand` (the hand being played, or the last: `no`, `seats` and
 ///   `stacks` at the start, `button`, `moves` ([kind, amount, tempo%]),
-///   the `board` so far, `shown` cards, and `won` once over), `turn` (a
+///   the `board` so far, `shown` cards (`mucked`: people's that stay face
+///   down; `showed`: turned up after the hand), and `won` once over), `turn` (a
 ///   seat), `deadline`, `turnAt`, `endedAt` (when the hand finished).
 /// - `cashSecrets/{stake}`: the hand's shuffle (`seed`).
 /// - `cash/{stake}/hands/{uid}`: a person's own two cards (`no`, `cards`).
@@ -456,6 +457,43 @@ extension CashTables on Referee {
     return doc;
   });
 
+  /// [p] turns their cards up after hand [no]: they lost a showdown
+  /// (`mucked` till now), or everyone folded to them. Every phone at the
+  /// table shows them. Like [cashSay], the table's version stays.
+  Future<Doc> cashShow(Player p, String stakeName, int no) => store.transaction((tx) async {
+    final stake = _stake(stakeName);
+    if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
+    final doc = await _cashTable(tx, stake);
+    final t = CashTableState.fromJson(doc);
+    final seat = t.seats.indexWhere((s) => s?.id == p.uid);
+    if (seat < 0) throw const RefereeError(403, "You're not at this table");
+    final hand = {...?_hand(doc)?.cast<String, Object?>()};
+    // The table's moved on: too late to show anyone.
+    if (hand['no'] != no || hand['won'] == null) return doc;
+    final showed = [...((hand['showed'] as List?) ?? const [])];
+    if (showed.contains(seat)) return doc;
+    final mucked = [...((hand['mucked'] as List?) ?? const [])];
+    final shown = {...((hand['shown'] as Map?) ?? const {})};
+    final won = (hand['won'] as Map?) ?? const {};
+    if (mucked.remove(seat)) {
+      // Lost the showdown: the cards are already there, now face up.
+    } else if (shown.isEmpty && won.length == 1 && won.containsKey('$seat')) {
+      // Everyone folded to them.
+      final mine = await tx.get('cash/${stake.name}/hands/${p.uid}');
+      if (mine == null || mine['no'] != no) throw const RefereeError(400, 'Nothing to show');
+      shown['$seat'] = mine['cards'];
+    } else {
+      throw const RefereeError(400, 'Nothing to show');
+    }
+    hand
+      ..['shown'] = shown
+      ..['mucked'] = mucked
+      ..['showed'] = [...showed, seat];
+    doc['hand'] = hand;
+    await _putCash(tx, stake, doc);
+    return doc;
+  });
+
   /// More chips from [p]'s pips (up to the table's full buy-in): now if
   /// they're not in a hand, else from the next one.
   Future<Doc> cashTopUp(Player p, String stakeName, int pips) => store.transaction((tx) async {
@@ -576,7 +614,7 @@ extension CashTables on Referee {
     for (var guard = 0; guard < 500; guard++) {
       final (g, h) = _replay(stake, doc, seed);
       from ??= h.street;
-      _publishBoard(doc, h, g);
+      _publishBoard(doc, h, g, t);
       if (h.result != null) {
         _settle(doc, t, g, h);
         return;
@@ -620,14 +658,22 @@ extension CashTables on Referee {
     return min(ms, 30000);
   }
 
-  static void _publishBoard(Doc doc, PokerHand h, CashGame g) {
+  static void _publishBoard(Doc doc, PokerHand h, CashGame g, CashTableState t) {
     final hand = {...(_hand(doc)!).cast<String, Object?>()};
     hand['board'] = [for (final c in h.board) '$c'];
     final r = h.result;
     if (r != null) {
+      // Every hand at the showdown, for the phones to settle the pot; a
+      // person's losing hand stays face down there (`mucked`) unless
+      // they show it ([cashShow]). Bots always show.
       hand['shown'] = {
         for (final k in r.shown.keys) '${g.handSeats[k]}': [for (final c in h.players[k].hole) '$c'],
       };
+      final mucked = [
+        for (final k in h.muckable)
+          if (t.seats[g.handSeats[k]] case final s? when !s.bot) g.handSeats[k],
+      ];
+      if (mucked.isNotEmpty) hand['mucked'] = mucked;
     }
     doc['hand'] = hand;
   }

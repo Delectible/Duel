@@ -71,6 +71,9 @@ class CashService {
   /// Says [cashChatLines][line] to the table.
   Future<Doc> say(CashStake stake, int line) => backend.call('/v1/cash/${stake.name}/say', {'line': line});
 
+  /// Turns your cards up after hand [no] for the table to see.
+  Future<Doc> show(CashStake stake, int no) => backend.call('/v1/cash/${stake.name}/show', {'no': no});
+
   Stream<Doc?> watch(CashStake stake) => backend.watch('cash/${stake.name}');
 
   Stream<Doc?> mine(CashStake stake) => backend.watch('cash/${stake.name}/hands/$uid');

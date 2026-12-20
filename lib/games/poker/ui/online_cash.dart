@@ -51,6 +51,12 @@ class OnlineCashController extends PokerController {
     c._seatFrom(t, null);
     // Lines said before you sat down aren't news.
     c._saidSeen = ((doc['said'] as Map?)?['n'] as int?) ?? 0;
+    // Sat down mid-hand or opened again: what's happened plays at once.
+    c._rushNo = (doc['hand'] as Map?)?['no'] as int?;
+    c._rushTo = ((doc['hand'] as Map?)?['moves'] as List?)?.length ?? 0;
+    for (final s in ((doc['hand'] as Map?)?['showed'] as List?) ?? const []) {
+      if (c._rushNo case final no?) c._showsSeen.add((no, s as int));
+    }
     c._listen();
     return c;
   }
@@ -310,7 +316,7 @@ class OnlineCashController extends PokerController {
     final tempo = raw.length > 2 ? (raw[2]! as int) / 100 : null;
     // Bots take their time even when you've folded or sat out (you're
     // watching the table); only a phone that's fallen behind hurries.
-    final think = seat == 0
+    final think = seat == 0 || (_rushNo == _dealtNo && _cursor < _rushTo)
         ? 0
         : _movedOn
         ? 150
@@ -402,6 +408,68 @@ class OnlineCashController extends PokerController {
     _finishedNo = _dealtNo;
   }
 
+  // --- Showing cards after a hand -----------------------------------------
+
+  /// Losing hands at a showdown that stay face down: yours unless you
+  /// showed, and other people's as the referee has them.
+  @override
+  Set<int> _mucked(PokerHand h) => {
+    ...super._mucked(h),
+    for (final s in (_played?['mucked'] as List?) ?? const []) ?handIndex(_local(s as int)),
+  };
+
+  @override
+  void _shown(int i) {
+    final no = _dealtNo;
+    if (no == null) return;
+    unawaited(service.show(stake, no).then((d) => _onDoc(d), onError: (Object _) {}));
+  }
+
+  /// Everyone folded to a person (not you, not a bot): they may show.
+  @override
+  bool _othersMayShow(PokerHand h) {
+    final w = h.showable;
+    if (w == null || h.result?.showdown != false) return false;
+    final seat = state.seats[_server(game.handSeats[w])];
+    return game.handSeats[w] != 0 && seat != null && !seat.bot;
+  }
+
+  @override
+  void _atPayout() => _heardShows();
+
+  /// Shows already turned up here, by hand number.
+  final _showsSeen = <(int, int)>{};
+
+  /// Someone showed: up on the table while it's still on that hand, else
+  /// (this phone moved on) a bubble by their seat with the cards.
+  void _heardShows() {
+    final played = _played;
+    final h = hand;
+    if (played != null && h != null && h.result != null && phase == TablePhase.payout) {
+      for (final s in (played['showed'] as List?) ?? const []) {
+        final server = s as int;
+        if (server == mySeat || !_showsSeen.add((played['no']! as int, server))) continue;
+        _showCards(h);
+        if (handIndex(_local(server)) case final i?) _othersShowed(h, i);
+      }
+    }
+    final last = _hand;
+    final no = last?['no'] as int?;
+    if (last == null || no == null || no != _finishedNo) return;
+    final shown = (last['shown'] as Map?) ?? const {};
+    for (final s in (last['showed'] as List?) ?? const []) {
+      final server = s as int;
+      if (server == mySeat || !_showsSeen.add((no, server))) continue;
+      final cards = shown['$server'];
+      if (cards is! List) continue;
+      _showLine(
+        _local(server),
+        PokerController.shownLine([for (final c in cards) PlayingCard.parse('$c')]),
+        real: true,
+      );
+    }
+  }
+
   /// Gives up on a hand this phone can't finish (its moves were missed)
   /// and deals the server's current one.
   void _resync() {
@@ -418,6 +486,48 @@ class OnlineCashController extends PokerController {
     if (phase == TablePhase.finished) return _notify();
     phase = TablePhase.dealing;
     _newHand();
+  }
+
+  // --- Coming back to the app -------------------------------------------------
+
+  /// Moves of hand [_rushNo] up to [_rushTo] play at once: they happened
+  /// while this phone was away (or before it sat down).
+  int? _rushNo;
+  int _rushTo = 0;
+  DateTime? _awayAt, _backAt;
+
+  /// Back from the background: a hand or more past the one being shown,
+  /// straight to the current one; what's happened in it plays at once.
+  void _awayChanged() {
+    if (_disposed) return;
+    if (Away.now) {
+      _awayAt = _clock();
+      return;
+    }
+    if (_awayAt == null) return;
+    _awayAt = null;
+    _backAt = _clock();
+    _jumpIfBehind();
+  }
+
+  /// Just back (a few seconds, while the table's news arrives): on to the
+  /// server's hand, and its moves so far at once.
+  void _jumpIfBehind() {
+    final back = _backAt;
+    if (back == null) return;
+    if (_clock().difference(back) > const Duration(seconds: 6)) {
+      _backAt = null;
+      return;
+    }
+    final no = _handNo;
+    // A whole hand or more went by: straight to the server's. (Only the
+    // hand being shown finished: its end plays at once.)
+    if (_movedOn && no != null && no > (_dealtNo ?? no) + 1 && phase != TablePhase.finished) {
+      _resync();
+    }
+    final moves = ((_hand?['moves'] as List?) ?? const []).length;
+    _rushTo = _rushNo == no ? max(_rushTo, moves) : moves;
+    _rushNo = no;
   }
 
   /// Out of chips as the server has it (sitting out a hand isn't broke).
@@ -451,6 +561,8 @@ class OnlineCashController extends PokerController {
     if (leftIdle != null) return _notify();
     _heardSaid(d);
     if (_hand?['no'] == _dealtNo && _dealtNo != null) _played = _hand;
+    _heardShows();
+    _jumpIfBehind();
     if (d['turnAt'] != _turnAt) {
       _turnAt = d['turnAt'];
       _heard = _clock();
@@ -481,6 +593,7 @@ class OnlineCashController extends PokerController {
   void start() {
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
     Absent.notifier.addListener(_absentChanged);
+    Away.notifier.addListener(_awayChanged);
     _newHand();
   }
 
@@ -625,6 +738,7 @@ class OnlineCashController extends PokerController {
     _tick?.cancel();
     _relisten?.cancel();
     Absent.notifier.removeListener(_absentChanged);
+    Away.notifier.removeListener(_awayChanged);
     IdleWatch.expect(this, false);
     for (final s in _subs) {
       unawaited(s.cancel());

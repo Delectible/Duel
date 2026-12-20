@@ -366,6 +366,11 @@ class CommentaryStrip extends StatelessWidget {
   }
 }
 
+/// How long a [SpeechBubble] saying [text] stays up (milliseconds, at
+/// normal pace): at least [least], longer for a long line, so there's
+/// time to read it (about 14 letters a second, and a moment to look).
+int readMs(String text, {int least = 3200}) => max(least, 1500 + text.length * 70);
+
 /// A speech bubble with a little tail, popping in.
 class SpeechBubble extends StatelessWidget {
   const SpeechBubble(this.text, {super.key, this.color});

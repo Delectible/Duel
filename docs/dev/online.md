@@ -294,6 +294,16 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   Followers only read: opening or closing a screen this way never sits
   down or gets up. debugPrint lines start `devices:`. Tests:
   `server/test/devices_test.dart`, `test/online/devices_follow_test.dart`.
+- Poker shows online: party Sit & Go `{'kind':'show','hand':k}` (aside
+  move, state `shows`); cash tables `POST /v1/cash/<stake>/show {no}`
+  (`cashShow`: a person's losing showdown hand is `mucked` till shown;
+  the winner everyone folded to adds their cards to `shown`; `showed`
+  lists both; version unchanged). Phones: `_othersMayShow` holds the
+  payout `showWindow` for a person who may show, `_othersShowed` keeps
+  shown cards up `seeShown`; too late, a bubble by their seat
+  (`shownLine`). Back from the background (`Away`), a hand or more
+  behind: party poker rebuilds (`onReset`), cash `_resync`s; the current
+  hand's moves so far play at once (`_rushTo`).
 - Tabletop's watch-the-host helpers (`server/lib/src/tools.dart`,
   `POST /v1/tools/<party> {tool, state}`; `{}` just reads): one doc
   `tools/{party}` {members, host, version, and per tool (dice, coin,

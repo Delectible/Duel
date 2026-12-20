@@ -22,6 +22,7 @@ import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/table/left_table.dart';
+import '../../../core/table/table_bits.dart' show readMs;
 import '../poker_notes.dart';
 import 'final_table.dart';
 import 'lounge_games.dart';
@@ -581,9 +582,13 @@ class PokerController extends ChangeNotifier {
   /// Lines said one after another ([gap] ms apart at this table's pace),
   /// skipping bosses already out.
   void _script(List<(int, String)> lines, {int gap = 1900}) {
+    // Each line after the last has been read (a long one takes longer).
+    var at = 0;
     for (final (k, (seat, text)) in lines.indexed) {
+      if (k > 0) at += max(gap, readMs(lines[k - 1].$2) - 1500);
+      final ms = at;
       _scriptTimers.add(
-        GameTimer(Duration(milliseconds: (k * gap * pace).round()), () {
+        GameTimer(Duration(milliseconds: (ms * pace).round()), () {
           if (_disposed || game.players[seat].place != null) return;
           _sayLine(seat, text);
         }),
@@ -655,12 +660,18 @@ class PokerController extends ChangeNotifier {
   /// say).
   void _showLine(int seat, String text, {bool real = false}) {
     talk[seat] = (text: text, id: ++_talkId);
+    _talkUntil[seat] = DateTime.now().add(
+      Duration(milliseconds: (readMs(text) * 0.7 * (real ? 1 : pace)).round()),
+    );
     _talkTimers[seat]?.cancel();
-    _talkTimers[seat] = GameTimer(Duration(milliseconds: real ? 4500 : (4500 * pace).round()), () {
-      if (_disposed) return;
-      talk.remove(seat);
-      _notify();
-    });
+    _talkTimers[seat] = GameTimer(
+      Duration(milliseconds: real ? readMs(text, least: 4500) : (readMs(text, least: 4500) * pace).round()),
+      () {
+        if (_disposed) return;
+        talk.remove(seat);
+        _notify();
+      },
+    );
     _notify();
   }
 
@@ -739,6 +750,10 @@ class PokerController extends ChangeNotifier {
   final Map<int, ({String text, int id})> talk = {};
   var _talkId = 0;
   final _talkTimers = <int, Timer>{};
+
+  /// Until when each seat's line is still being read (bots wait to speak
+  /// again).
+  final _talkUntil = <int, DateTime>{};
 
   /// All in with cards face up: each contender's chance to win, by seat.
   Map<int, double> odds = const {};
@@ -929,9 +944,13 @@ class PokerController extends ChangeNotifier {
     final rng = _talkRandom(seat);
     if (style == null || rng.nextDouble() > chance) return;
     if (talk.length >= 2 && !talk.containsKey(seat)) return;
-    talk[seat] = (text: talkLine(style, what, rng), id: ++_talkId);
+    // Still saying the last thing: let it be read first.
+    if (talk.containsKey(seat) && DateTime.now().isBefore(_talkUntil[seat] ?? DateTime(0))) return;
+    final text = talkLine(style, what, rng);
+    talk[seat] = (text: text, id: ++_talkId);
+    _talkUntil[seat] = DateTime.now().add(Duration(milliseconds: (readMs(text) * 0.7 * pace).round()));
     _talkTimers[seat]?.cancel();
-    _talkTimers[seat] = GameTimer(Duration(milliseconds: (3200 * pace).round()), () {
+    _talkTimers[seat] = GameTimer(Duration(milliseconds: (readMs(text) * pace).round()), () {
       if (_disposed) return;
       talk.remove(seat);
       _notify();
@@ -1143,11 +1162,13 @@ class PokerController extends ChangeNotifier {
       if (canShowCards) {
         waitingForYou = true;
         _notify();
-        _after(5000, nextHand);
+        _after(showWindow, nextHand);
         return;
       }
       _notify();
-      _after(1500, _endHand);
+      // Online: someone else may still turn theirs up; give them the time.
+      _after(_othersMayShow(h) ? showWindow + 1500 : 1500, _endHand);
+      _atPayout();
       return;
     }
     // Who won and with what: wait until you've read it (Next hand).
@@ -1166,7 +1187,12 @@ class PokerController extends ChangeNotifier {
       });
     }
     _notify();
+    _atPayout();
   }
+
+  /// Online: anything the table heard before this phone got to the
+  /// payout (someone already showed).
+  void _atPayout() {}
 
   /// Chips to the winner, and how it went for you: a small or medium win
   /// (a big pot), a small or medium loss at a showdown.
@@ -1304,6 +1330,52 @@ class PokerController extends ChangeNotifier {
 
   /// Online: tells the server you showed.
   void _shown(int i) {}
+
+  /// How long the winner everyone folded to has to show their cards
+  /// (milliseconds, at normal pace).
+  static const showWindow = 5000;
+
+  /// Online: another person (not a bot) won with everyone folding and
+  /// may still show; the table waits for them.
+  bool _othersMayShow(PokerHand h) => false;
+
+  /// Online: someone else turned their cards up (hand index [i]) after
+  /// the hand: up they go, and the table stays on them a while to look.
+  void _othersShowed(PokerHand h, int i) {
+    final seat = game.handSeats[i];
+    if (seat == 0 || revealed.contains(seat)) return;
+    revealed.add(seat);
+    reads.reveal(h, game.handSeats, i);
+    Sound.play(Sfx.place);
+    if (phase != TablePhase.payout) return _notify();
+    if (waitingForYou && secondsLeft != null) {
+      // The showdown's countdown: time to see them before it moves on.
+      secondsLeft = max(secondsLeft!, seeShown ~/ 1000);
+    } else if (!waitingForYou) {
+      _after(seeShown, _endHand);
+    }
+    _notify();
+  }
+
+  /// What a person who showed too late for the table to turn their
+  /// cards up says instead: "I had the King of spades and the 7 of hearts".
+  static String shownLine(List<PlayingCard> cards) {
+    String name(PlayingCard c) {
+      final r = switch (c.rank) {
+        14 => 'Ace',
+        13 => 'King',
+        12 => 'Queen',
+        11 => 'Jack',
+        _ => '${c.rank}',
+      };
+      return 'the $r of ${c.suit.name}';
+    }
+
+    return 'I had ${cards.map(name).join(' and ')}';
+  }
+
+  /// How long shown cards stay up for everyone to see (milliseconds).
+  static const seeShown = 4000;
 
   /// You may turn your cards up after a hand (not watching, nor where
   /// nobody else would see them).

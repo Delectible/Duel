@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/avatars/faces.dart';
+import 'package:duel/core/session/away.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/games/poker/ui/table_view.dart';
 import 'package:duel/main.dart';
@@ -255,6 +256,193 @@ void main() {
     expect(find.textContaining('placed by their chances'), findsOneWidget);
     expect(find.text('Rematch'), findsOneWidget);
     await shot(tester, 'online_poker_lineup');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('Sam shows their cards after a hand: Luca sees them, long enough to look', (tester) async {
+    usePhone(tester, phones['small']!);
+    final srv = FakeServer(seed: 9);
+    final account = Account()..name = 'Luca';
+    final party = PartyService(srv.player('luca'), account: account);
+    final sam = PartyService(srv.player('sam'), account: Account()..name = 'Sam');
+
+    Future<void> wait([int ms = 300]) async {
+      for (var i = 0; i < 4; i++) {
+        unawaited(srv.publish());
+        await tester.pump(Duration(milliseconds: ms ~/ 4));
+      }
+    }
+
+    Future<T> run<T>(Future<T> Function() f) async {
+      late T result;
+      var done = false;
+      unawaited(
+        f().then((v) {
+          result = v;
+          done = true;
+        }),
+      );
+      for (var i = 0; i < 400 && !done; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(done, isTrue);
+      return result;
+    }
+
+    await tester.pumpWidget(
+      DuelApp(
+        account: account,
+        setup: PlaySetup(party: party),
+        party: party,
+      ),
+    );
+    await wait();
+    await run(party.create);
+    await run(() => sam.join(party.code!));
+    await run(
+      () => party.setBots(const [
+        PartyBot(name: 'Pip', look: Look.cap, difficulty: Difficulty.easy),
+        PartyBot(name: 'Finn', look: Look.fin, difficulty: Difficulty.easy),
+      ]),
+    );
+    await run(() => party.start('holdem'));
+    await wait(1500);
+    final table = tester.widget<TableView>(find.byType(TableView)).c;
+    final n = table.personas.length;
+    final samLocal = (sam.seat - party.seat) % n;
+
+    server.PokerTable truth() {
+      final id = party.match!['id'];
+      return server.PokerGame.replay(
+        ((srv.store.docs['secrets/$id']!['state']! as Map).cast<String, Object?>()),
+      );
+    }
+
+    // Luca folds; Sam bets. Each hand everyone folds to Sam, Sam shows.
+    final showed = <int>{};
+    DateTime? seenAt;
+    var seenFor = Duration.zero;
+    var clock = Duration.zero;
+    for (var step = 0; step < 3000 && party.match!['status'] == 'live' && seenFor.inSeconds < 3; step++) {
+      await wait(200);
+      clock += const Duration(milliseconds: 200);
+      // A hand Sam showed (not a showdown, where everyone's turned up).
+      if (showed.contains(table.game.handsPlayed) &&
+          table.revealed.contains(samLocal) &&
+          table.phase.name == 'payout') {
+        seenAt ??= DateTime.utc(0).add(clock);
+        seenFor = DateTime.utc(0).add(clock).difference(seenAt);
+        continue;
+      }
+      seenAt = null;
+      final t = truth();
+      for (final (k, allowed) in t.canShow.indexed) {
+        // Everyone folded to Sam (the case where the table used to move on).
+        final shown = (t.history[k]['shown'] as Map?) ?? const {};
+        if (allowed.contains(sam.seat) && shown.isEmpty && showed.add(k)) {
+          await run(() => sam.move({'kind': 'show', 'hand': k}));
+        }
+      }
+      if (table.yourTurn) {
+        final legal = table.hand!.legalMoves();
+        table.act(legal.canCheck ? const Move.check() : const Move.fold());
+        continue;
+      }
+      final m = sam.match!;
+      if (m['status'] == 'live' && m['turn'] == sam.seat) {
+        Future<String?> go(String kind) => sam.move({'kind': kind, 'amount': 600});
+        if (await run(() => go('raise')) != null && await run(() => go('call')) != null) {
+          await run(() => go('check'));
+        }
+      }
+    }
+    expect(showed, isNotEmpty, reason: 'Sam had something to show');
+    expect(seenFor.inSeconds, greaterThanOrEqualTo(3), reason: "Sam's cards up on Luca's table for a while");
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('back after a while: the table is at the current hand, not replaying the ones missed', (
+    tester,
+  ) async {
+    usePhone(tester, phones['small']!);
+    final srv = FakeServer(seed: 3);
+    final account = Account()..name = 'Luca';
+    final party = PartyService(srv.player('luca'), account: account);
+    final sam = PartyService(srv.player('sam'), account: Account()..name = 'Sam');
+
+    Future<void> wait([int ms = 300]) async {
+      for (var i = 0; i < 4; i++) {
+        unawaited(srv.publish());
+        await tester.pump(Duration(milliseconds: ms ~/ 4));
+      }
+    }
+
+    Future<T> run<T>(Future<T> Function() f) async {
+      late T result;
+      var done = false;
+      unawaited(
+        f().then((v) {
+          result = v;
+          done = true;
+        }),
+      );
+      for (var i = 0; i < 400 && !done; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(done, isTrue);
+      return result;
+    }
+
+    await tester.pumpWidget(
+      DuelApp(
+        account: account,
+        setup: PlaySetup(party: party),
+        party: party,
+      ),
+    );
+    await wait();
+    await run(party.create);
+    await run(() => sam.join(party.code!));
+    await run(
+      () => party.setBots(const [
+        PartyBot(name: 'Pip', look: Look.cap, difficulty: Difficulty.easy),
+        PartyBot(name: 'Finn', look: Look.fin, difficulty: Difficulty.easy),
+      ]),
+    );
+    await run(() => party.start('holdem'));
+    await wait(1500);
+    int serverHands() => ((party.match!['state']! as Map)['hands']! as List).length;
+
+    // Luca's phone goes in a pocket; the others play six hands.
+    Away.set(true);
+    final from = serverHands();
+    for (var step = 0; step < 600 && serverHands() < from + 6; step++) {
+      await wait(200);
+      final m = sam.match!;
+      if (m['status'] != 'live') break;
+      if (m['turn'] == sam.seat) {
+        if (await run(() => sam.move({'kind': 'check'})) != null) await run(() => sam.move({'kind': 'fold'}));
+      } else if (m['turn'] == party.seat) {
+        // Luca folds (no bot standing in, which would rebuild the table).
+        if (await run(() => party.move({'kind': 'check'})) != null) {
+          await run(() => party.move({'kind': 'fold'}));
+        }
+      }
+    }
+    expect(serverHands(), greaterThanOrEqualTo(from + 6));
+    final left = tester.widget<TableView>(find.byType(TableView)).c;
+    expect(left.game.handsPlayed, lessThan(serverHands() - 2), reason: 'nothing played on while away');
+
+    // Back: a moment later this phone is on the hand being played.
+    Away.set(false);
+    await wait(1000);
+    final table = tester.widget<TableView>(find.byType(TableView)).c;
+    expect(table.game.handsPlayed, serverHands() - 1);
+    // A fresh table from the server's state, not the missed hands played
+    // through one by one.
+    expect(identical(table, left), isFalse);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   }, timeout: const Timeout(Duration(minutes: 5)));
