@@ -702,55 +702,149 @@ class _CupPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    // Upside down: a narrow rounded top, flaring to the rim on the table.
+    // A stitched leather dice cup, upside down on the table: a domed base
+    // on top, sides flaring a little to a thick rolled lip.
+    final top = h * 0.1, lipTop = h * 0.8, foot = h * 0.97;
+    final l0 = w * 0.17, l1 = w * 0.09; // left edge at the top and at the lip
+    double leftAt(double y) => l0 + (l1 - l0) * ((y - top) / (lipTop - top));
+    final dark = Color.lerp(color, Colors.black, 0.5)!;
+    final deep = Color.lerp(color, Colors.black, 0.28)!;
+    final light = Color.lerp(color, const Color(0xFFFFF1D6), 0.32)!;
+    // Round, like a cylinder: dark at both sides, a worn highlight left of
+    // the middle.
+    Shader round(Rect r) => LinearGradient(
+      colors: [dark, light, color, deep, dark],
+      stops: const [0, 0.3, 0.52, 0.82, 1],
+    ).createShader(r);
+
     final body = Path()
-      ..moveTo(w * 0.22, h * 0.1)
-      ..quadraticBezierTo(w * 0.5, -h * 0.02, w * 0.78, h * 0.1)
-      ..lineTo(w * 0.95, h * 0.86)
-      ..quadraticBezierTo(w * 0.5, h * 1.0, w * 0.05, h * 0.86)
+      ..moveTo(l0, top)
+      ..cubicTo(l0 + w * 0.02, top - h * 0.1, w - l0 - w * 0.02, top - h * 0.1, w - l0, top)
+      ..lineTo(w - l1, lipTop)
+      ..lineTo(l1, lipTop)
       ..close();
-    canvas.drawPath(body.shift(const Offset(2, 3)), Paint()..color = Colors.black.withValues(alpha: 0.3));
-    canvas.drawPath(
-      body,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [Color.lerp(color, Colors.white, 0.18)!, color, Color.lerp(color, Colors.black, 0.35)!],
-          stops: const [0, 0.45, 1],
-        ).createShader(Offset.zero & size),
+    final lip = RRect.fromLTRBR(
+      l1 - w * 0.05,
+      lipTop - h * 0.02,
+      w - l1 + w * 0.05,
+      foot,
+      Radius.circular(h * 0.09),
     );
-    // Two bands, and stitching down the side.
-    final band = Paint()..color = Color.lerp(color, Colors.black, 0.45)!;
-    for (final y in [0.24, 0.74]) {
-      final x0 = w * (0.22 - (y - 0.1) * 0.23), x1 = w - x0;
-      canvas.drawRRect(
-        RRect.fromLTRBR(x0 - 1, h * y, x1 + 1, h * y + h * 0.07, const Radius.circular(3)),
-        band,
-      );
-    }
-    final stitch = Paint()
-      ..color = Tavern.brass.withValues(alpha: 0.85)
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-    for (var y = h * 0.34; y < h * 0.7; y += h * 0.06) {
-      canvas.drawLine(Offset(w * 0.5, y), Offset(w * 0.5, y + h * 0.03), stitch);
-    }
-    // A shine.
+
+    // Shadow on the table.
+    canvas.drawOval(
+      Rect.fromLTRB(l1 - w * 0.06, foot - h * 0.05, w - l1 + w * 0.1, foot + h * 0.05),
+      Paint()..color = Colors.black.withValues(alpha: 0.28),
+    );
+    canvas.drawPath(body, Paint()..shader = round(Offset.zero & size));
+    // The domed base catches the light.
     canvas.drawPath(
       Path()
-        ..moveTo(w * 0.3, h * 0.16)
-        ..lineTo(w * 0.36, h * 0.16)
-        ..lineTo(w * 0.24, h * 0.8)
-        ..lineTo(w * 0.17, h * 0.8)
-        ..close(),
-      Paint()..color = Colors.white.withValues(alpha: 0.14),
+        ..moveTo(l0, top)
+        ..cubicTo(l0 + w * 0.02, top - h * 0.1, w - l0 - w * 0.02, top - h * 0.1, w - l0, top)
+        ..quadraticBezierTo(w / 2, top + h * 0.05, l0, top),
+      Paint()..color = light.withValues(alpha: 0.55),
     );
+
+    // Two stitched seams round the cup (below the dome, above the lip).
+    final stitch = Paint()
+      ..color = const Color(0xFFF3E2B8)
+      ..strokeWidth = max(1.2, w * 0.022)
+      ..strokeCap = StrokeCap.round;
+    final groove = Paint()
+      ..color = dark.withValues(alpha: 0.7)
+      ..strokeWidth = max(1.0, w * 0.018)
+      ..style = PaintingStyle.stroke;
+    for (final y in [top + h * 0.1, lipTop - h * 0.09]) {
+      final x0 = leftAt(y) + w * 0.03, x1 = w - x0;
+      final sag = h * 0.035;
+      final arc = Path()
+        ..moveTo(x0, y)
+        ..quadraticBezierTo(w / 2, y + sag * 2, x1, y);
+      canvas.drawPath(arc.shift(Offset(0, h * 0.02)), groove);
+      const n = 9;
+      for (var k = 0; k < n; k++) {
+        final t0 = (k + 0.2) / n, t1 = (k + 0.65) / n;
+        Offset at(double t) {
+          final x = x0 + (x1 - x0) * t;
+          return Offset(x, y + sag * 4 * t * (1 - t));
+        }
+
+        canvas.drawLine(at(t0), at(t1), stitch);
+      }
+    }
+    // The side seam, cross-stitched.
+    final seamX = w * 0.62;
+    final s0 = top + h * 0.17, s1 = lipTop - h * 0.15;
+    canvas.drawLine(Offset(seamX, s0), Offset(seamX + w * 0.015, s1), groove);
+    for (var y = s0 + h * 0.02; y < s1; y += h * 0.075) {
+      final x = seamX + w * 0.015 * ((y - s0) / (s1 - s0));
+      final d = w * 0.035;
+      canvas.drawLine(Offset(x - d, y - d * 0.6), Offset(x + d, y + d * 0.6), stitch);
+      canvas.drawLine(Offset(x - d, y + d * 0.6), Offset(x + d, y - d * 0.6), stitch);
+    }
+    // A worn scuff and a little grain.
     canvas.drawPath(
-      body,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..color = Toon.ink,
+      Path()
+        ..moveTo(w * 0.27, top + h * 0.2)
+        ..quadraticBezierTo(w * 0.22, h * 0.45, w * 0.24, lipTop - h * 0.14)
+        ..lineTo(w * 0.3, lipTop - h * 0.14)
+        ..quadraticBezierTo(w * 0.28, h * 0.45, w * 0.33, top + h * 0.2)
+        ..close(),
+      Paint()..color = Colors.white.withValues(alpha: 0.13),
     );
+    final grain = Paint()..color = dark.withValues(alpha: 0.35);
+    for (final (gx, gy) in const [
+      (0.4, 0.36),
+      (0.71, 0.48),
+      (0.5, 0.6),
+      (0.36, 0.55),
+      (0.8, 0.32),
+      (0.45, 0.44),
+    ]) {
+      canvas.drawCircle(Offset(w * gx, h * gy), max(0.6, w * 0.01), grain);
+    }
+
+    // The rolled lip: a thick leather band, lit along its top.
+    canvas.drawRRect(
+      lip,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(light, color, 0.3)!, deep, dark],
+          stops: const [0, 0.55, 1],
+        ).createShader(lip.outerRect),
+    );
+    canvas.drawRRect(
+      lip,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.black.withValues(alpha: 0.3),
+            Colors.transparent,
+            Colors.black.withValues(alpha: 0.3),
+          ],
+          stops: const [0, 0.4, 1],
+        ).createShader(lip.outerRect),
+    );
+
+    // Light along the roll of the lip.
+    canvas.drawLine(
+      Offset(lip.left + w * 0.08, lip.top + h * 0.035),
+      Offset(lip.right - w * 0.12, lip.top + h * 0.035),
+      Paint()
+        ..color = light.withValues(alpha: 0.7)
+        ..strokeWidth = max(1.2, h * 0.025)
+        ..strokeCap = StrokeCap.round,
+    );
+    final ink = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeJoin = StrokeJoin.round
+      ..color = Toon.ink;
+    canvas.drawPath(body, ink);
+    canvas.drawRRect(lip, ink);
   }
 
   @override
