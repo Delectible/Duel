@@ -15,6 +15,10 @@ import 'poker/poker_notes.dart';
 import 'blitz/blitz_notes.dart';
 import 'goofspiel/gops_notes.dart';
 import 'four_in_a_row/row_notes.dart';
+import 'mahjong/at_home.dart';
+import 'mahjong/mahjong_notes.dart';
+import 'mahjong/ui/mahjong_art.dart';
+import 'mahjong/ui/mahjong_screen.dart';
 import 'sunk/sunk_notes.dart';
 
 import '../core/account/stake.dart';
@@ -645,6 +649,39 @@ final games = <GameInfo>[
       gameId: 'sunk',
       builder: (link, ticket) => SunkScreen.online(link: link, stake: ticket),
     ),
+  ),
+  GameInfo(
+    id: 'mahjong',
+    notes: const MahjongNotes(),
+    name: 'Mahjong',
+    blurb: 'Draw, throw, shout Pung!',
+    // Always four at the table: bots fill the empty seats.
+    minPlayers: 2,
+    maxPlayers: 4,
+    color: const Color(0xFF2FA37E),
+    art: (_) => const MahjongArt(),
+    board: (_) => const MahjongPreview(),
+    rules: const [
+      'Four at the table, 13 tiles each. On your turn draw one and throw one.',
+      'Win with four sets and a pair: pungs (three the same), kongs (four) and chows (runs of three in a suit).',
+      'Call a throw you need: Pung or Kong from anyone, Chow from the player before you, Mahjong! to win with it.',
+      'Special hands score fan: one suit, all pungs, dragons, your wind. The thrower pays for a win off their tile.',
+    ],
+    minutes: (_) => 12,
+    atHome: mahjongAtHome,
+    note: (players) => players < 4 ? 'Bots fill the empty seats' : 'Four at the table',
+    opponentsFor: (_) => 3,
+    choice: const GameChoice(
+      label: 'Length',
+      values: [1, 4],
+      names: ['One hand', 'East round'],
+      initial: 1,
+      showValues: false,
+      info: 'East round: four hands, everyone deals once. One hand: a quick game of a single deal.',
+      online: 'hands',
+    ),
+    open: (setup, stake, hands) =>
+        MahjongScreen(difficulty: setup.difficulty, stake: stake, hands: hands ?? 4),
   ),
   GameInfo(
     id: 'connect4',

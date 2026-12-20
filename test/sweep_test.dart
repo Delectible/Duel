@@ -11,6 +11,7 @@ import 'package:duel/games/bank/ui/bank_screen.dart';
 import 'package:duel/games/farkle/ui/farkle_screen.dart';
 import 'package:duel/games/bs/ui/bs_screen.dart';
 import 'package:duel/games/liars/ui/liars_screen.dart';
+import 'package:duel/games/mahjong/ui/mahjong_screen.dart';
 import 'package:duel/games/sunk/ui/sunk_screen.dart';
 import 'package:duel/games/blackjack/ui/bj_lobby.dart';
 import 'package:duel/games/blackjack/ui/bj_screen.dart';
@@ -84,6 +85,7 @@ void main() {
         ('liars', const LiarsScreen(bots: 3, pace: 0.2, seed: 2)),
         ('sunk', const SunkScreen(bots: 3, pace: 0.2, seed: 2)),
         ('bs', const BsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ('mahjong', const MahjongScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
       ]) {
         testWidgets('$name, $look, $phone', (tester) async {
           usePhone(tester, size);
