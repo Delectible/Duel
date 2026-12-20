@@ -182,14 +182,14 @@ class _BankScreenState extends State<BankScreen> {
                     leading: _Score(points: _c.game.scores[0]),
                   ),
                   table: _Table(c: _c),
-                // A keyboard: Space rolls, B banks.
-                controls: GameKeys(
-                  keys: {
-                    LogicalKeyboardKey.space: _c.yourRoll ? _c.roll : null,
-                    LogicalKeyboardKey.keyB: _c.canBank ? _c.bank : null,
-                  },
-                  child: _Controls(c: _c),
-                ),
+                  // A keyboard: Space rolls, B banks.
+                  controls: GameKeys(
+                    keys: {
+                      LogicalKeyboardKey.space: _c.yourRoll ? _c.roll : null,
+                      LogicalKeyboardKey.keyB: _c.canBank ? _c.bank : null,
+                    },
+                    child: _Controls(c: _c),
+                  ),
                 ),
                 if (_c.phase == BankPhase.over) Positioned.fill(child: _over(context)),
               ],

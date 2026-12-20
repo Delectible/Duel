@@ -365,9 +365,11 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                       child: Column(
                         children: [
                           Expanded(
-                            child: ListView(
-                              padding: const EdgeInsets.fromLTRB(8, 12, 16, 12),
-                              children: rules,
+                            child: FadeBottom(
+                              child: ListView(
+                                padding: const EdgeInsets.fromLTRB(8, 12, 16, 12),
+                                children: rules,
+                              ),
                             ),
                           ),
                           bar,
@@ -383,17 +385,19 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
               child: Column(
                 children: [
                   Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                      children: [
-                        header,
-                        const SizedBox(height: 12),
-                        chips,
-                        const SizedBox(height: 14),
-                        board(210),
-                        const SizedBox(height: 14),
-                        ...rules,
-                      ],
+                    child: FadeBottom(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        children: [
+                          header,
+                          const SizedBox(height: 12),
+                          chips,
+                          const SizedBox(height: 14),
+                          board(210),
+                          const SizedBox(height: 14),
+                          ...rules,
+                        ],
+                      ),
                     ),
                   ),
                   bar,

@@ -340,20 +340,23 @@ class _ScorerSetupState extends State<ScorerSetup> {
                               children: [
                                 Icon(p.icon, size: 26, color: p == _preset ? Toon.inkLight : null),
                                 const SizedBox(height: 2),
-                                Text(
-                                  p.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Toon.text(
-                                    13,
-                                    weight: FontWeight.w700,
-                                    color: p == _preset ? Toon.inkLight : null,
+                                // Long names shrink to fit, not cut off.
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    p.name,
+                                    maxLines: 1,
+                                    style: Toon.text(
+                                      13,
+                                      weight: FontWeight.w700,
+                                      color: p == _preset ? Toon.inkLight : null,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                      ).clickable,
+                        ).clickable,
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -389,7 +392,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                               height: 30,
                               decoration: Toon.box(scoreColor(color), radius: 15, shadow: 0),
                             ),
-                        ).clickable,
+                          ).clickable,
                           const SizedBox(width: 10),
                           Expanded(
                             child: GestureDetector(
@@ -398,10 +401,10 @@ class _ScorerSetupState extends State<ScorerSetup> {
                                 if (n != null) setState(() => _players[i] = (n, color));
                               },
                               child: Text(name, style: Toon.text(16, weight: FontWeight.w600)),
-                          ).clickable,
+                            ).clickable,
                           ),
                           IconButton(
-                          tooltip: 'Remove',
+                            tooltip: 'Remove',
                             onPressed: () => setState(() => _players.removeAt(i)),
                             icon: const Icon(Icons.close_rounded),
                           ),
@@ -697,8 +700,8 @@ class _ScorerScreenState extends State<ScorerScreen> {
                   spacing: 6,
                   children: [
                     for (final s in b.steps)
-                      InputChip(
-                        label: Text('$s'),
+                      ToonChip(
+                        label: '$s',
                         onDeleted: () => c.apply({
                           'op': 'settings',
                           'steps': [...b.steps]..remove(s),
@@ -902,39 +905,39 @@ class _ScorerScreenState extends State<ScorerScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: MouseDragScroll(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (final (i, s) in b.steps.indexed)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: GestureDetector(
-                                    key: Key('step $s'),
-                                    onTap: () => setState(() => _step = i),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 150),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                                      decoration: Toon.box(
-                                        i == _step ? Toon.yellow : Toon.card,
-                                        radius: 12,
-                                        shadow: i == _step ? 2 : 0,
-                                      ),
-                                      child: Text(
-                                        '$s',
-                                        style: Toon.text(
-                                          16,
-                                          weight: FontWeight.w700,
-                                          color: i == _step ? Toon.inkLight : null,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final (i, s) in b.steps.indexed)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: GestureDetector(
+                                      key: Key('step $s'),
+                                      onTap: () => setState(() => _step = i),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 150),
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                                        decoration: Toon.box(
+                                          i == _step ? Toon.yellow : Toon.card,
+                                          radius: 12,
+                                          shadow: i == _step ? 2 : 0,
+                                        ),
+                                        child: Text(
+                                          '$s',
+                                          style: Toon.text(
+                                            16,
+                                            weight: FontWeight.w700,
+                                            color: i == _step ? Toon.inkLight : null,
+                                          ),
                                         ),
                                       ),
-                                    ),
                                     ).clickable,
-                                ),
-                            ],
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                       ),
                     ] else ...[
                       Expanded(
@@ -1281,96 +1284,96 @@ class _RoundsTable extends StatelessWidget {
         );
         return MouseDragScroll(
           child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: SizedBox(
-            width: max(box.maxWidth - 24, 40 + colW * players.length),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    cell(const SizedBox(), width: 40),
-                    for (final p in players)
-                      GestureDetector(
-                        onTap: () => onTapPlayer(p),
-                        child: Container(
-                          width: colW - 6,
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                          decoration: Toon.box(scoreColor(p.color), radius: 14, shadow: 2),
-                          child: Column(
-                            children: [
-                              Text(
-                                p.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Toon.text(
-                                  14,
-                                  weight: FontWeight.w700,
-                                  color: Toon.on(scoreColor(p.color)),
-                                ),
-                              ),
-                              FittedBox(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (leaders.contains(p))
-                                      Icon(
-                                        Icons.emoji_events_rounded,
-                                        size: 18,
-                                        color: Toon.on(scoreColor(p.color)),
-                                      ),
-                                    Text(
-                                      '${b.score(p.id)}',
-                                      style: Toon.text(
-                                        28,
-                                        weight: FontWeight.w700,
-                                        color: Toon.on(scoreColor(p.color)),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ).clickable,
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: rounds.isEmpty
-                      ? Center(
-                          child: Text('No rounds yet', style: Toon.text(15, color: Toon.muted)),
-                        )
-                      : ListView(
-                          children: [
-                            for (final r in rounds)
-                              Row(
-                                children: [
-                                  cell(
-                                    Text(
-                                      'R$r',
-                                      style: Toon.text(13, weight: FontWeight.w700, color: Toon.muted),
-                                    ),
-                                    width: 40,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: SizedBox(
+              width: max(box.maxWidth - 24, 40 + colW * players.length),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      cell(const SizedBox(), width: 40),
+                      for (final p in players)
+                        GestureDetector(
+                          onTap: () => onTapPlayer(p),
+                          child: Container(
+                            width: colW - 6,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                            decoration: Toon.box(scoreColor(p.color), radius: 14, shadow: 2),
+                            child: Column(
+                              children: [
+                                Text(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Toon.text(
+                                    14,
+                                    weight: FontWeight.w700,
+                                    color: Toon.on(scoreColor(p.color)),
                                   ),
-                                  for (final p in players)
+                                ),
+                                FittedBox(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (leaders.contains(p))
+                                        Icon(
+                                          Icons.emoji_events_rounded,
+                                          size: 18,
+                                          color: Toon.on(scoreColor(p.color)),
+                                        ),
+                                      Text(
+                                        '${b.score(p.id)}',
+                                        style: Toon.text(
+                                          28,
+                                          weight: FontWeight.w700,
+                                          color: Toon.on(scoreColor(p.color)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ).clickable,
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: rounds.isEmpty
+                        ? Center(
+                            child: Text('No rounds yet', style: Toon.text(15, color: Toon.muted)),
+                          )
+                        : ListView(
+                            children: [
+                              for (final r in rounds)
+                                Row(
+                                  children: [
                                     cell(
                                       Text(
-                                        b.roundScore(p.id, r) == null ? '–' : '${b.roundScore(p.id, r)}',
-                                        style: Toon.text(17, weight: FontWeight.w600),
+                                        'R$r',
+                                        style: Toon.text(13, weight: FontWeight.w700, color: Toon.muted),
                                       ),
-                                      color: r.isEven ? Toon.card.withValues(alpha: 0.5) : null,
+                                      width: 40,
                                     ),
-                                ],
-                              ),
-                          ],
-                        ),
-                ),
-              ],
+                                    for (final p in players)
+                                      cell(
+                                        Text(
+                                          b.roundScore(p.id, r) == null ? '–' : '${b.roundScore(p.id, r)}',
+                                          style: Toon.text(17, weight: FontWeight.w600),
+                                        ),
+                                        color: r.isEven ? Toon.card.withValues(alpha: 0.5) : null,
+                                      ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
             ),
-          ),
           ),
         );
       },

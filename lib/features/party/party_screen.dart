@@ -113,6 +113,16 @@ class _PartyScreenState extends State<PartyScreen> {
           left: [
             header,
             const SizedBox(height: 16),
+            // Not a bare note: a picture of what's missing.
+            Center(
+              child: Container(
+                width: 96,
+                height: 96,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: Toon.box(Toon.blue, radius: 48, shadow: 4),
+                child: const Icon(Icons.wifi_off_rounded, size: 48, color: Toon.inkLight),
+              ),
+            ),
             ToonBox(
               child: Text(
                 !Online.configured

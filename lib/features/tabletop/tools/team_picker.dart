@@ -126,8 +126,8 @@ class _TeamPickerState extends State<TeamPicker> {
             runSpacing: 6,
             children: [
               for (final (i, n) in _names.indexed)
-                InputChip(
-                  label: Text(n, style: Toon.text(14, weight: FontWeight.w600)),
+                ToonChip(
+                  label: n,
                   onDeleted: _names.length > 2
                       ? () {
                           setState(() => _names.removeAt(i));
@@ -135,11 +135,12 @@ class _TeamPickerState extends State<TeamPicker> {
                         }
                       : null,
                 ),
-              ActionChip(
+              ToonChip(
                 key: const Key('add name'),
-                avatar: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add'),
-                onPressed: _add,
+                icon: Icons.add_rounded,
+                label: 'Add',
+                color: Toon.yellow,
+                onTap: _add,
               ),
             ],
           ),

@@ -67,9 +67,13 @@ abstract final class Toon {
   static const radius = 16.0;
   static const font = 'Fredoka';
 
-  /// Text that reads on [background]: dark ink on bright colours, [fg] on
-  /// the page and panels.
-  static Color on(Color background) => background.computeLuminance() > 0.35 ? inkLight : fg;
+  /// Text that reads on [background]: dark ink on the bright colours (red,
+  /// blue, purple and up) and light panels, in both modes; light text on
+  /// dark ones (dark panels, deep reds and greens).
+  static Color on(Color background) => background.computeLuminance() > 0.2 ? inkLight : light;
+
+  /// Light text on dark colours, in both modes.
+  static const light = Color(0xFFF2EDE1);
 
   /// Without [color] the text takes the colour of what it sits on: [fg] on
   /// the page, dark ink on bright buttons and panels (ToonButton / ToonBox
@@ -362,4 +366,79 @@ class _SnappyBack extends PredictiveBackPageTransitionsBuilder {
 
   @override
   Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
+}
+
+/// A small rounded tag in Duel's style: a name to remove (the ✕), or a
+/// little action ([onTap], with an [icon]). In place of Material's chips.
+class ToonChip extends StatelessWidget {
+  const ToonChip({super.key, required this.label, this.icon, this.color, this.onTap, this.onDeleted});
+
+  final String label;
+  final IconData? icon;
+  final Color? color;
+  final VoidCallback? onTap;
+  final VoidCallback? onDeleted;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Toon.card;
+    final fg = Toon.on(c);
+    return Semantics(
+      button: onTap != null,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap == null
+            ? null
+            : () {
+                Sound.play(Sfx.tap, gain: 0.5);
+                onTap!();
+              },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 2),
+          padding: EdgeInsets.fromLTRB(icon == null ? 12 : 8, 6, onDeleted == null ? 12 : 4, 6),
+          decoration: Toon.box(c, radius: 12, shadow: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 4)],
+              Text(
+                label,
+                style: Toon.text(14, weight: FontWeight.w700, color: fg),
+              ),
+              if (onDeleted != null)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onDeleted,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(Icons.close_rounded, size: 16, color: fg.withValues(alpha: 0.7)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades the bottom of a scrolling list into the page, so text that runs
+/// on below reads as "more below", not as cut off.
+class FadeBottom extends StatelessWidget {
+  const FadeBottom({super.key, required this.child, this.height = 28});
+
+  final Widget child;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (r) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: const [Colors.black, Colors.black, Colors.transparent],
+      stops: [0, r.height <= height ? 0 : 1 - height / r.height, 1],
+    ).createShader(r),
+    child: child,
+  );
 }

@@ -184,20 +184,20 @@ class _EightsScreenState extends State<EightsScreen> {
                     ),
                     commentary: _Commentary(c: _c),
                     table: _Table(c: _c),
-                  // A keyboard: 1–9 play that card of your hand (left to
-                  // right), D draws.
-                  controls: GameKeys(
-                    keys: {
-                      ...GameKeys.numbered([
-                        for (final card in sortBySuit(_c.game.hands[0]))
-                          _c.yourPlayable.contains(card) ? () => _c.play(card) : null,
-                      ]),
-                      LogicalKeyboardKey.keyD: _c.yourTurn && _c.game.drawn == null && _c.game.canDraw
-                          ? _c.draw
-                          : null,
-                    },
-                    child: _Actions(c: _c),
-                  ),
+                    // A keyboard: 1–9 play that card of your hand (left to
+                    // right), D draws.
+                    controls: GameKeys(
+                      keys: {
+                        ...GameKeys.numbered([
+                          for (final card in sortBySuit(_c.game.hands[0]))
+                            _c.yourPlayable.contains(card) ? () => _c.play(card) : null,
+                        ]),
+                        LogicalKeyboardKey.keyD: _c.yourTurn && _c.game.drawn == null && _c.game.canDraw
+                            ? _c.draw
+                            : null,
+                      },
+                      child: _Actions(c: _c),
+                    ),
                   ),
                   if (_c.phase == EightsPhase.over)
                     Positioned.fill(
