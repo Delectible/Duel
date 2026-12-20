@@ -7,6 +7,7 @@ import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/tabletop/tabletop_screen.dart';
 import 'package:duel/features/tabletop/tools/card_dealer.dart';
 import 'package:duel/features/tabletop/tools/chip_bank.dart';
+import 'package:duel/features/tabletop/tools/chip_table_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -138,34 +139,15 @@ void main() {
       await tester.pageBack();
       await settle(tester);
 
-      // Chip bank: two buy in, cash out, settle.
+      // Chip bank: deal the chips, a bet goes in front of Luca.
       await open(tester, 'chips');
-      await tester.tap(find.byKey(const Key('buy in Luca')));
-      final list = find.descendant(of: find.byType(ChipBank), matching: find.byType(Scrollable)).first;
-      await tester.scrollUntilVisible(find.byKey(const Key('buy in Player 2')), 60, scrollable: list);
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('buy in Player 2')));
-      await tester.pump();
-      for (final (name, keys) in [
-        ('Luca', ['3', '0']),
-        ('Player 2', ['1', '0']),
-      ]) {
-        await tester.scrollUntilVisible(find.byKey(Key('cash out $name')), -60, scrollable: list);
-        await tester.pump();
-        await tester.tap(find.byKey(Key('cash out $name')));
-        await settle(tester);
-        for (final k in keys) {
-          await tester.tap(find.byKey(Key('key $k')));
-          await tester.pump();
-        }
-        await tester.tap(find.byKey(const Key('pad plus')));
-        await settle(tester);
-      }
-      await shot(tester, 'tool_chips_$phone');
-      expect(find.text('The chips add up.'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('settle up')));
+      await tester.tap(find.byKey(const Key('deal chips')));
       await settle(tester);
-      expect(find.text('Player 2'), findsWidgets);
+      expect(find.byType(SeatPanel), findsNWidgets(4));
+      await tester.tap(find.byKey(const Key('chip Luca 25')));
+      await settle(tester);
+      await shot(tester, 'tool_chips_$phone');
+      expect(find.byKey(const Key('bet Luca')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

@@ -7,6 +7,7 @@ import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/blackjack/second_chance.dart';
 import 'package:duel_engine/cards.dart';
+import 'package:duel_engine/chip_table/chip_table.dart';
 import 'package:duel_engine/names.dart';
 import 'package:duel_engine/poker/bot.dart';
 import 'package:duel_engine/poker/cash.dart';
@@ -23,6 +24,7 @@ import 'tokens.dart';
 
 part 'bj_tables.dart';
 part 'boards.dart';
+part 'chips.dart';
 part 'decks.dart';
 part 'cash_tables.dart';
 part 'moderation.dart';
@@ -837,6 +839,7 @@ class Referee {
         path.startsWith('parties/') ||
         path.startsWith('codes/') ||
         path.startsWith('boards/') ||
+        path.startsWith('chips/') ||
         path.startsWith('deck');
     final expireAt = _clock().toUtc().add(party ? partyLife : gameLife);
     tx.set(path, {...doc, 'expireAt': expireAt});

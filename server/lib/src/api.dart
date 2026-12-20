@@ -36,6 +36,7 @@ import 'store.dart';
 /// - POST /v1/cash/<stake>/say       {line}                  -> table
 /// - POST /v1/boards/<party>       {op...} (none: just read) -> board
 /// - POST /v1/deck/<party>         {op...} (none: just read) -> table + mine
+/// - POST /v1/chips/<party>        {op...} (none: just read) -> chip table
 /// - POST /v1/bj                    {party}                 -> {tables, mine, elsewhere, home}
 /// - POST /v1/bj/<table>/sit         {seat, name, avatar, home} -> table
 /// - POST /v1/bj/<table>/bet         {amount}                -> table
@@ -220,6 +221,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     )
     ..post('/v1/boards/<party>', (Request q, String party) => call(q, (p, b) => referee.board(p, party, b)))
     ..post('/v1/deck/<party>', (Request q, String party) => call(q, (p, b) => referee.deckTable(p, party, b)))
+    ..post(
+      '/v1/chips/<party>',
+      (Request q, String party) => call(q, (p, b) => referee.chipTable(p, party, b)),
+    )
     ..post(
       '/v1/bj',
       (Request q) =>

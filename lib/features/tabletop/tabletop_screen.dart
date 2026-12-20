@@ -193,7 +193,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                             Toon.blue,
                             Icons.toll_rounded,
                             'Chip bank',
-                            'Home poker: who owes whom',
+                            'Stacks, bets and the pot',
                             const ChipBank(),
                           ),
                           (

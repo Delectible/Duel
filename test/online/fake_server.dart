@@ -87,7 +87,10 @@ class FakeServer {
         visible = doc != null;
       } else {
         final key =
-            w.path.startsWith('parties/') || w.path.startsWith('boards/') || w.path.startsWith('deck/')
+            w.path.startsWith('parties/') ||
+                w.path.startsWith('boards/') ||
+                w.path.startsWith('chips/') ||
+                w.path.startsWith('deck/')
             ? 'members'
             : 'seats';
         visible = doc != null && (doc[key]! as List).contains(w.uid);

@@ -95,6 +95,18 @@ class ChipPile extends StatelessWidget {
   }
 }
 
+/// One chip seen from a little above, its top face centred at [c]: [w]
+/// wide, [t] thick (the poker table's size by default; Tabletop's chip bank
+/// draws them bigger).
+void paintChip(
+  Canvas canvas,
+  Offset c,
+  Color color, {
+  bool top = true,
+  double w = ChipPile.chipWidth,
+  double t = ChipPile._thick,
+}) => _ChipsPainter._chip(canvas, c, color, top: top, w: w, t: t);
+
 class _ChipsPainter extends CustomPainter {
   _ChipsPainter(this.piles);
 
@@ -114,9 +126,16 @@ class _ChipsPainter extends CustomPainter {
     }
   }
 
-  /// One chip whose top face is centred at [c].
-  void _chip(Canvas canvas, Offset c, Color color, {required bool top}) {
-    const w = ChipPile.chipWidth, t = ChipPile._thick, e = w * 0.5;
+  /// One chip whose top face is centred at [c], [w] wide and [t] thick.
+  static void _chip(
+    Canvas canvas,
+    Offset c,
+    Color color, {
+    required bool top,
+    double w = ChipPile.chipWidth,
+    double t = ChipPile._thick,
+  }) {
+    final e = w * 0.5;
     final face = Rect.fromCenter(center: c, width: w, height: e);
     final ink = Paint()
       ..color = Toon.inkLight
@@ -127,7 +146,7 @@ class _ChipsPainter extends CustomPainter {
     // The edge: a band below the face, darker.
     final side = Path()
       ..moveTo(face.left, c.dy)
-      ..arcTo(face.shift(const Offset(0, t)), pi, -pi, false)
+      ..arcTo(face.shift(Offset(0, t)), pi, -pi, false)
       ..lineTo(face.right, c.dy)
       ..arcTo(face, 0, pi, false)
       ..close();
@@ -137,7 +156,7 @@ class _ChipsPainter extends CustomPainter {
     for (final a in [0.35, 0.95, 1.55, 2.15, 2.75]) {
       final x = c.dx - cos(a) * w / 2 * 0.98;
       final y = c.dy + sin(a) * e / 2;
-      canvas.drawRect(Rect.fromLTWH(x - 1.2, y + 0.4, 2.4, t - 0.8), stripes);
+      canvas.drawRect(Rect.fromLTWH(x - w * 0.055, y + 0.4, w * 0.11, t - 0.8), stripes);
     }
     canvas.drawPath(side, ink);
     // The face.
@@ -147,7 +166,7 @@ class _ChipsPainter extends CustomPainter {
       for (var k = 0; k < 6; k++) {
         final a = k * pi / 3 + 0.3;
         final p = c + Offset(cos(a) * w * 0.4, sin(a) * e * 0.4);
-        canvas.drawOval(Rect.fromCenter(center: p, width: 3.2, height: 1.8), stripes);
+        canvas.drawOval(Rect.fromCenter(center: p, width: w * 0.145, height: w * 0.082), stripes);
       }
       canvas.drawOval(
         face.deflate(w * 0.2),

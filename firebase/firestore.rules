@@ -66,6 +66,11 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow write: if false;
     }
+    // A party's chip bank: its members can read it.
+    match /chips/{partyId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow write: if false;
+    }
     // A party's card dealer: members see the table, each their own hand.
     match /deck/{partyId} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;

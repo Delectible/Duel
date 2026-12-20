@@ -77,7 +77,7 @@ jobs:
             curl -fsS -X POST "$API/releases" -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d "{\"name\":\"$RELEASE\",\"rulesetName\":\"$RULESET\"}" > /dev/null
           echo "Rules live: $RULESET" >> "$GITHUB_STEP_SUMMARY"
       # Firestore deletes documents once their expireAt has passed (games a
-      # day after the last move, parties, scoreboards and decks after 30
+      # day after the last move, parties, scoreboards, chip banks and decks after 30
       # days, move codes after 10 minutes, wrong-code counts after a day,
       # the moderators' log after 90 days, home Blackjack tables a day after
       # their last change (the casino tables have no expireAt: they stay);
@@ -88,7 +88,7 @@ jobs:
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT }}
         run: |
-          for group in matches secrets hands parties codes transfers links limits boards deck deckSecrets modlog inbox invites bj bjSecrets; do
+          for group in matches secrets hands parties codes transfers links limits boards chips deck deckSecrets modlog inbox invites bj bjSecrets; do
             gcloud firestore fields ttls update expireAt --collection-group="$group" \
               --enable-ttl --async --quiet --project "$PROJECT" ||
               echo "::warning::Couldn't turn on auto-delete for $group"
