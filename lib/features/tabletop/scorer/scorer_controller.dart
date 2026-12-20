@@ -55,7 +55,8 @@ class ScorerController extends ChangeNotifier {
 
   ScorePlayer? get me => shared ? _board.players.where((p) => p.uid == uid).firstOrNull : null;
 
-  bool canScore(ScorePlayer p) => host || _board.anyoneScores || (p.uid != null && p.uid == uid);
+  bool canScore(ScorePlayer p) =>
+      host || _board.anyoneScores || (_board.selfScores && p.uid != null && p.uid == uid);
   bool canEdit(ScorePlayer p) => host || (p.uid != null && p.uid == uid);
   bool get canAddSelf => shared && me == null;
   bool get canAddAny => host;

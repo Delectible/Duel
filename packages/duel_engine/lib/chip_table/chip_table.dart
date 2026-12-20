@@ -225,9 +225,9 @@ class ChipTable {
   bool mayUndo(String? by, {bool host = true}) =>
       _undo.isNotEmpty && (by == null || host || _undo.last['by'] == by);
 
-  /// May [by] move [s]'s chips?
-  bool mayMove(ChipSeat s, String? by, {bool host = true}) =>
-      by == null || host || s.uid == null || s.uid == by;
+  /// May [by] move [s]'s chips? Your own; the host (the banker) anyone's,
+  /// those without a phone too.
+  bool mayMove(ChipSeat s, String? by, {bool host = true}) => by == null || host || s.uid == by;
 
   void _say(String s) {
     log.add(s);
@@ -305,10 +305,11 @@ class ChipTable {
     }
     final snapshot = _core();
     String? what;
-    final atTable = by == null || host || seatOf(by) != null;
+    // The banker's moves (the pot, the button, top-ups): the host's.
+    final boss = by == null || host;
     switch (kind) {
       case 'setup':
-        need(by == null || host || seats.isEmpty, 'Only the host can start a new game');
+        need(boss, 'Only the host can start a new game');
         final raw = op['chips'];
         if (raw is List && raw.isNotEmpty) {
           chips = [for (final c in raw) ChipKind.fromJson(c as Map)];
@@ -342,7 +343,7 @@ class ChipTable {
         s.stack += s.bet;
         s.bet = 0;
       case 'ante':
-        need(atTable, 'You\'re not at the table');
+        need(boss, 'Only the host can take antes');
         final n = amount();
         var any = false;
         for (final s in seats) {
@@ -355,8 +356,8 @@ class ChipTable {
         need(any, 'Nobody has chips');
         what = 'Everyone put in ${_fmt(n)}';
       case 'gather':
-        need(atTable, 'You\'re not at the table');
         final only = op['p'] == null ? null : who();
+        need(boss || (only != null && mayMove(only, by, host: host)), 'Only the host collects the bets');
         final moving = only == null ? seats : [only];
         final sum = moving.fold(0, (a, s) => a + s.bet);
         need(sum > 0, 'No bets to collect');
@@ -366,7 +367,7 @@ class ChipTable {
         pot += sum;
         what = only == null ? 'Bets into the pot: ${_fmt(pot)}' : '${only.name}\'s ${_fmt(sum)} into the pot';
       case 'win':
-        need(atTable, 'You\'re not at the table');
+        need(boss, 'Only the host pays the pot');
         final s = who();
         final sum = _collect();
         need(sum > 0, 'The pot is empty');
@@ -375,7 +376,7 @@ class ChipTable {
         _moveButton();
         what = '${s.name} won ${_fmt(sum)}';
       case 'split':
-        need(atTable, 'You\'re not at the table');
+        need(boss, 'Only the host pays the pot');
         final ids = [for (final p in (op['ps'] as List?) ?? const []) '$p'];
         final winners = [
           for (final s in _fromButton())
@@ -394,7 +395,7 @@ class ChipTable {
             ? '${winners.first.name} won ${_fmt(sum)}'
             : 'Split ${_fmt(sum)}: ${[for (final (i, s) in winners.indexed) '${s.name} ${_fmt(shares[i])}'].join(', ')}';
       case 'take':
-        need(atTable, 'You\'re not at the table');
+        need(boss, 'Only the host pays the pot');
         final s = who();
         final n = amount();
         _collect();
@@ -403,7 +404,8 @@ class ChipTable {
         s.stack += n;
         what = '${s.name} took ${_fmt(n)} from the pot';
       case 'topup':
-        final s = mine();
+        need(boss, 'Only the host can top up');
+        final s = who();
         final n = amount();
         s.stack += n;
         s.bought += n;
@@ -443,6 +445,7 @@ class ChipTable {
         _checkChips();
         what = 'New chip values';
       case 'button':
+        need(boss, 'Only the host moves the button');
         final s = who();
         button = s.id;
         what = '${s.name} deals';

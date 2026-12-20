@@ -90,17 +90,29 @@ void main() {
       throwsA(isA<ChipError>()),
     );
     t.apply({'op': 'bet', 'p': 'ben', 'n': 5}, by: 'ben', host: false);
-    // Anyone may move the chips of someone without a phone.
-    t.apply({'op': 'bet', 'p': t.seats[2].id, 'n': 5, 'id': 'x'}, by: 'ann', host: false);
-    t.apply({'op': 'bet', 'p': t.seats[2].id, 'n': 5, 'id': 'x'}, by: 'ann', host: false);
-    expect(t.seats[2].bet, 5);
-    expect(t.mayUndo('ben', host: false), isFalse);
-    expect(() => t.apply({'op': 'undo'}, by: 'ben', host: false), throwsA(isA<ChipError>()));
+    // Someone without a phone: the host (the banker) moves their chips.
     expect(
-      () => t.apply({'op': 'undo', 'last': t.moves - 1}, by: 'ann', host: false),
+      () => t.apply({'op': 'bet', 'p': t.seats[2].id, 'n': 5}, by: 'ben', host: false),
       throwsA(isA<ChipError>()),
     );
-    t.apply({'op': 'undo', 'last': t.moves}, by: 'ann', host: false);
+    t.apply({'op': 'bet', 'p': t.seats[2].id, 'n': 5, 'id': 'x'}, by: 'ann');
+    t.apply({'op': 'bet', 'p': t.seats[2].id, 'n': 5, 'id': 'x'}, by: 'ann');
+    expect(t.seats[2].bet, 5);
+    // The pot, the button, top-ups and antes: the host's too.
+    for (final op in [
+      {'op': 'gather'},
+      {'op': 'win', 'p': 'ben'},
+      {'op': 'button', 'p': 'ben'},
+      {'op': 'topup', 'p': 'ben', 'n': 10},
+      {'op': 'ante', 'n': 1},
+      {'op': 'setup'},
+    ]) {
+      expect(() => t.apply(op, by: 'ben', host: false), throwsA(isA<ChipError>()), reason: '${op['op']}');
+    }
+    expect(t.mayUndo('ben', host: false), isFalse);
+    expect(() => t.apply({'op': 'undo'}, by: 'ben', host: false), throwsA(isA<ChipError>()));
+    expect(() => t.apply({'op': 'undo', 'last': t.moves - 1}, by: 'ann'), throwsA(isA<ChipError>()));
+    t.apply({'op': 'undo', 'last': t.moves}, by: 'ann');
     expect(t.seats[2].bet, 0);
     // Then Ben's bet (his own), and back to nothing.
     t.apply({'op': 'undo'}, by: 'ben', host: false);

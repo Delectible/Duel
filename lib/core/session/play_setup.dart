@@ -70,6 +70,9 @@ class PlaySetupScope extends InheritedNotifier<PlaySetup> {
   static PlaySetup of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PlaySetupScope>()!.notifier!;
 
+  static PlaySetup? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PlaySetupScope>()?.notifier;
+
   static PlaySetup? read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<PlaySetupScope>()?.notifier;
 }

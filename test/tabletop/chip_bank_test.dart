@@ -222,8 +222,11 @@ void main() {
     sam.account.saveToolState('chips', {'party': true});
     await tester.pumpWidget(wrap(ChipBank(controller: guest), sam.account, party: sam));
     await pump();
-    expect(find.byKey(const Key('chip setup')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('deal chips')));
+    // Only the host (the banker) sets it up; Sam waits.
+    expect(find.byKey(const Key('chip setup')), findsNothing);
+    expect(find.text('Waiting for the host to set up the chips'), findsOneWidget);
+    expect(await run(() => guest.apply({'op': 'setup', 'start': 500})), isFalse);
+    expect(await run(() => host.apply({'op': 'setup', 'start': 500})), isTrue);
     await pump(20);
     expect(guest.table!.seats.map((s) => s.name), ['Luca', 'Sam']);
     expect(host.table!.seats.map((s) => s.name), ['Luca', 'Sam']);

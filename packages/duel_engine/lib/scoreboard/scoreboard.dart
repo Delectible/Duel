@@ -83,9 +83,10 @@ class ScoreError implements Exception {
 /// (shared with a party) who may change whose score.
 ///
 /// Shared, the referee applies every change through [apply], checking
-/// rights: everyone may add themselves once and change their own score
-/// (anyone's when the host turns on [anyoneScores]); the host may add any
-/// number of players and change anything.
+/// rights: everyone may add themselves once; only the host scores, unless
+/// the host lets players score their own ([selfScores]) or anyone's
+/// ([anyoneScores]); the host may add any number of players and change
+/// anything.
 class ScoreBoard {
   ScoreBoard({
     this.name = 'Scoreboard',
@@ -97,6 +98,7 @@ class ScoreBoard {
     this.mode = ScoreMode.counter,
     this.rounds,
     this.anyoneScores = false,
+    this.selfScores = false,
     List<ScorePlayer>? players,
     List<ScoreEntry>? log,
     this.round = 1,
@@ -121,8 +123,12 @@ class ScoreBoard {
   /// How many rounds it lasts, or null.
   int? rounds;
 
-  /// Shared: anyone may change anyone's score (else just their own).
+  /// Shared: anyone may change anyone's score.
   bool anyoneScores;
+
+  /// Shared: each player may change their own score (else only the host
+  /// scores; everyone else watches).
+  bool selfScores;
 
   final List<ScorePlayer> players;
   final List<ScoreEntry> log;
@@ -227,7 +233,7 @@ class ScoreBoard {
       case 'score':
         final p = player('${op['id']}');
         need(p != null, 'No such player');
-        need(boss || anyoneScores || mine(p!), 'You can only change your own score');
+        need(boss || anyoneScores || (selfScores && mine(p!)), 'Only the host keeps the score');
         final delta = op['delta'];
         need(delta is int && delta.abs() <= 1000000, 'Not a number');
         log.add(
@@ -239,7 +245,7 @@ class ScoreBoard {
         for (final MapEntry(:key, :value) in scores.entries) {
           final p = player('$key');
           need(p != null, 'No such player');
-          need(boss || anyoneScores || mine(p!), 'You can only enter your own score');
+          need(boss || anyoneScores || (selfScores && mine(p!)), 'Only the host keeps the score');
           need(value is int && value.abs() <= 1000000, 'Not a number');
         }
         for (final MapEntry(:key, :value) in scores.entries) {
@@ -310,6 +316,7 @@ class ScoreBoard {
     if (op['mode'] is String) mode = ScoreMode.values.asNameMap()[op['mode']] ?? mode;
     if (op.containsKey('rounds')) rounds = op['rounds'] as int?;
     if (op['anyoneScores'] is bool) anyoneScores = op['anyoneScores']! as bool;
+    if (op['selfScores'] is bool) selfScores = op['selfScores']! as bool;
   }
 
   Map<String, Object?> toJson() => {
@@ -322,6 +329,7 @@ class ScoreBoard {
     'mode': mode.name,
     'rounds': rounds,
     'anyoneScores': anyoneScores,
+    'selfScores': selfScores,
     'players': [for (final p in players) p.toJson()],
     'log': [for (final e in log) e.toJson()],
     'round': round,
@@ -340,6 +348,7 @@ class ScoreBoard {
     mode: ScoreMode.values.asNameMap()[j['mode']] ?? ScoreMode.counter,
     rounds: j['rounds'] as int?,
     anyoneScores: j['anyoneScores'] as bool? ?? false,
+    selfScores: j['selfScores'] as bool? ?? false,
     players: [for (final p in (j['players'] as List?) ?? const []) ScorePlayer.fromJson(p as Map)],
     log: [for (final e in (j['log'] as List?) ?? const []) ScoreEntry.fromJson(e as Map)],
     round: j['round'] as int? ?? 1,

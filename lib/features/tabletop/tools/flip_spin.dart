@@ -10,6 +10,7 @@ import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../scorer/presets.dart';
+import 'shared_tool.dart';
 import 'tool_page.dart';
 import '../../../core/web/desktop.dart';
 
@@ -29,10 +30,36 @@ class FlipSpin extends StatefulWidget {
 class _FlipSpinState extends State<FlipSpin> {
   late var _wheel = widget.wheel;
 
+  /// In a party: the host's coin and wheel (a watcher follows whichever
+  /// the host used last).
+  late final SharedTool _coin = SharedTool.of(context, 'coin')..addListener(() => _follow(false));
+  late final SharedTool _spin = SharedTool.of(context, 'wheel')..addListener(() => _follow(true));
+
+  @override
+  void initState() {
+    super.initState();
+    (_coin, _spin);
+  }
+
+  void _follow(bool wheel) {
+    if (_coin.watching && mounted && _wheel != wheel) setState(() => _wheel = wheel);
+  }
+
+  @override
+  void dispose() {
+    _coin.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => ToolPage(
     title: _wheel ? 'Spinner' : 'Coin flip',
-    subtitle: _wheel ? 'Spin the wheel to pick' : 'Tap the coin (or swipe it up) to flip',
+    subtitle: _coin.watching
+        ? (_wheel ? 'The host spins · you watch' : 'The host flips · you watch')
+        : _wheel
+        ? 'Spin the wheel to pick'
+        : 'Tap the coin (or swipe it up) to flip',
     actions: [
       for (final w in [false, true])
         Padding(
@@ -47,7 +74,7 @@ class _FlipSpinState extends State<FlipSpin> {
           ),
         ),
     ],
-    child: _wheel ? SpinWheel(seed: widget.seed) : CoinToss(seed: widget.seed),
+    child: _wheel ? SpinWheel(seed: widget.seed, shared: _spin) : CoinToss(seed: widget.seed, shared: _coin),
   );
 }
 
@@ -298,9 +325,12 @@ class _RimWords extends CustomPainter {
 /// rises; it lands, rocks on its rim and settles flat, heads or tails. A
 /// tally of the flips so far underneath.
 class CoinToss extends StatefulWidget {
-  const CoinToss({super.key, this.seed});
+  const CoinToss({super.key, this.seed, this.shared});
 
   final int? seed;
+
+  /// In a party: the host flips, everyone sees it.
+  final SharedTool? shared;
 
   @override
   State<CoinToss> createState() => _CoinTossState();
@@ -327,16 +357,69 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
 
   double get _rest => _heads ? _tilt : _tilt + pi;
 
+  SharedTool? get _t => widget.shared;
+  bool get _watching => _t?.watching ?? false;
+  var _flips = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _t?.addListener(_heard);
+    // A watcher arriving late: the tally so far.
+    final s = _t?.state;
+    if (_watching && s != null) {
+      _flips = s['flip'] as int? ?? 0;
+      _results.addAll([for (final r in (s['results'] as List?) ?? const []) r == true]);
+    }
+  }
+
+  @override
+  void didUpdateWidget(CoinToss old) {
+    super.didUpdateWidget(old);
+    if (old.shared != widget.shared) {
+      old.shared?.removeListener(_heard);
+      widget.shared?.addListener(_heard);
+    }
+  }
+
+  void _heard() {
+    final s = _t?.state;
+    if (!_watching || s == null || !mounted) return;
+    final flip = s['flip'] as int? ?? 0;
+    if (s['cleared'] == true && flip == _flips) {
+      setState(_results.clear);
+      return;
+    }
+    if (flip == _flips || _a.isAnimating) return;
+    _flips = flip;
+    _launch(s['heads'] == true, (s['turns'] as int? ?? 7), (s['wobble'] as num? ?? 1).toDouble());
+  }
+
   void _flip() {
-    if (_a.isAnimating) return;
+    if (_a.isAnimating || _watching) return;
+    final heads = _rng.nextBool();
+    final turns = 6 + _rng.nextInt(3);
+    final wobble = _rng.nextBool() ? 1.0 : -1.0;
+    _flips++;
+    _t?.send({
+      'flip': _flips,
+      'heads': heads,
+      'turns': turns,
+      'wobble': wobble,
+      'results': [heads, ..._results.take(39)],
+    });
+    _launch(heads, turns, wobble);
+  }
+
+  void _launch(bool heads, int turns, double wobble) {
     final from = _restNow;
-    _heads = _rng.nextBool();
+    _heads = heads;
     _from = from;
     // Whole turns (more for a stronger flick), to land just past flat.
     final target = _rest + 0.55;
     final base = ((target - from) % (2 * pi) + 2 * pi) % (2 * pi);
-    _spins = base + (6 + _rng.nextInt(3)) * 2 * pi;
-    _wobbleDir = _rng.nextBool() ? 1 : -1;
+    _spins = base + turns * 2 * pi;
+    _wobbleDir = wobble;
     _landed = false;
     _thudPlayed = false;
     HapticFeedback.lightImpact();
@@ -359,6 +442,7 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
 
   @override
   void dispose() {
+    _t?.removeListener(_heard);
     _a.dispose();
     super.dispose();
   }
@@ -478,7 +562,7 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
                       right: 0,
                       top: box.maxHeight * 0.1,
                       child: Text(
-                        'Tap to flip',
+                        _watching ? 'Waiting for the host to flip' : 'Tap to flip',
                         textAlign: TextAlign.center,
                         style: Toon.text(22, weight: FontWeight.w700, color: Toon.muted),
                       ),
@@ -496,10 +580,13 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
                             _Tally('Heads', heads),
                             const SizedBox(width: 12),
                             _Tally('Tails', tails),
-                            if (_results.isNotEmpty) ...[
+                            if (_results.isNotEmpty && !_watching) ...[
                               const SizedBox(width: 12),
                               TextButton(
-                                onPressed: () => setState(_results.clear),
+                                onPressed: () {
+                                  setState(_results.clear);
+                                  _t?.send({'flip': _flips, 'cleared': true, 'results': const []});
+                                },
                                 child: const Text('Clear'),
                               ),
                             ],
@@ -564,9 +651,12 @@ class _Tally extends StatelessWidget {
 /// tap Spin; it whirs round, slows, the pointer clicking over each slice,
 /// and stops on one.
 class SpinWheel extends StatefulWidget {
-  const SpinWheel({super.key, this.seed});
+  const SpinWheel({super.key, this.seed, this.shared});
 
   final int? seed;
+
+  /// In a party: the host spins (and writes the choices), everyone sees it.
+  final SharedTool? shared;
 
   @override
   State<SpinWheel> createState() => _SpinWheelState();
@@ -599,6 +689,69 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
 
   void _save() => _account?.saveToolState('wheel', {'choices': _choices});
 
+  SharedTool? get _t => widget.shared;
+  bool get _watching => _t?.watching ?? false;
+  var _spins = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _t?.addListener(_heard);
+    final s = _t?.state;
+    if (_watching && s != null) {
+      _spins = s['spin'] as int? ?? 0;
+      _choose(s);
+      final at = (s['angle'] as num?)?.toDouble();
+      if (at != null) _angle = at % (2 * pi);
+      _winner = s['spun'] == true ? _sliceAt(_angle) : null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(SpinWheel old) {
+    super.didUpdateWidget(old);
+    if (old.shared != widget.shared) {
+      old.shared?.removeListener(_heard);
+      widget.shared?.addListener(_heard);
+    }
+  }
+
+  void _choose(Map<String, Object?> s) {
+    final c = s['choices'];
+    if (c is List && c.length >= 2) {
+      _choices
+        ..clear()
+        ..addAll([for (final x in c) '$x']);
+    }
+  }
+
+  /// Tell the party (the host's phone): the choices, and the spin.
+  void _share({double? to}) => _t?.send({
+    'spin': _spins,
+    'choices': _choices,
+    'from': _angle,
+    'angle': to ?? _angle,
+    'spun': to != null,
+  });
+
+  void _heard() {
+    final s = _t?.state;
+    if (!_watching || s == null || !mounted) return;
+    final spin = s['spin'] as int? ?? 0;
+    if (spin == _spins) {
+      setState(() {
+        _choose(s);
+        _winner = null;
+      });
+      return;
+    }
+    _spins = spin;
+    _a.stop();
+    setState(() => _choose(s));
+    _angle = ((s['from'] as num?)?.toDouble() ?? _angle);
+    _go((s['angle'] as num?)?.toDouble() ?? _angle);
+  }
+
   double get _now => _a.isAnimating || _a.value > 0
       ? _from + (_to - _from) * const Cubic(0.12, 0.9, 0.18, 1).transform(_a.value)
       : _angle;
@@ -612,9 +765,16 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
   }
 
   void _spin([double strength = 1]) {
-    if (_a.isAnimating || _choices.length < 2) return;
+    if (_a.isAnimating || _choices.length < 2 || _watching) return;
+    final to = _angle + (5 + _rng.nextDouble() * 3) * 2 * pi * strength.clamp(0.7, 1.5);
+    _spins++;
+    _share(to: to);
+    _go(to);
+  }
+
+  void _go(double to) {
     _from = _angle;
-    _to = _angle + (5 + _rng.nextDouble() * 3) * 2 * pi * strength.clamp(0.7, 1.5);
+    _to = to;
     _winner = null;
     _lastSlice = _sliceAt(_from);
     Sound.play(Sfx.shuffle, gain: 0.6);
@@ -645,6 +805,7 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _t?.removeListener(_heard);
     _a.dispose();
     super.dispose();
   }
@@ -686,6 +847,7 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
       _winner = null;
     });
     _save();
+    _share();
   }
 
   @override
@@ -695,8 +857,8 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
       final size = min(box.maxWidth * (wide ? 0.5 : 0.9), box.maxHeight * (wide ? 0.9 : 0.66));
       final wheel = GestureDetector(
         key: const Key('wheel'),
-        onTap: _spin,
-        onPanEnd: (d) => _spin(d.velocity.pixelsPerSecond.distance / 1500),
+        onTap: _watching ? null : _spin,
+        onPanEnd: _watching ? null : (d) => _spin(d.velocity.pixelsPerSecond.distance / 1500),
         child: SizedBox.square(
           dimension: size,
           child: Stack(
@@ -742,7 +904,9 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
             child: Center(
               child: _winner == null
                   ? Text(
-                      _a.isAnimating ? 'Round and round…' : 'Tap or flick the wheel',
+                      _a.isAnimating
+                          ? 'Round and round…'
+                          : (_watching ? 'Waiting for the host to spin' : 'Tap or flick the wheel'),
                       style: Toon.text(18, weight: FontWeight.w600, color: Toon.muted),
                     )
                   : Pop(
@@ -760,26 +924,27 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ToonButton(
-                key: const Key('edit wheel'),
-                color: Toon.card,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                onPressed: _a.isAnimating ? null : _edit,
-                child: const Text('Edit choices'),
-              ),
-              const SizedBox(width: 10),
-              ToonButton(
-                key: const Key('spin'),
-                color: Toon.green,
-                padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-                onPressed: _a.isAnimating ? null : _spin,
-                child: const Text('Spin'),
-              ),
-            ],
-          ),
+          if (!_watching)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ToonButton(
+                  key: const Key('edit wheel'),
+                  color: Toon.card,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  onPressed: _a.isAnimating ? null : _edit,
+                  child: const Text('Edit choices'),
+                ),
+                const SizedBox(width: 10),
+                ToonButton(
+                  key: const Key('spin'),
+                  color: Toon.green,
+                  padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+                  onPressed: _a.isAnimating ? null : _spin,
+                  child: const Text('Spin'),
+                ),
+              ],
+            ),
         ],
       );
       return Padding(

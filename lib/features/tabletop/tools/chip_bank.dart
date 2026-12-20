@@ -99,8 +99,8 @@ class ChipsController extends ChangeNotifier {
   bool canMove(ChipSeat s) => _view?.mayMove(s, uid, host: host) ?? false;
   bool get canUndo => _view?.mayUndo(uid, host: host) ?? false;
 
-  /// May this phone start a new game (the host's, or anyone's the first time)?
-  bool get canSetup => host || (_view?.seats.isEmpty ?? true);
+  /// May this phone start a new game (the host's: the banker)?
+  bool get canSetup => host;
 
   String? get _pid => party?.partyId;
   String get _memberKey => '${party?.members.map((m) => '${m.uid}:${m.persona.name}').join(',')}';
@@ -487,14 +487,8 @@ class _ChipBankState extends State<ChipBank> {
     final t = c.table!;
     final op = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (context) => _SeatMenu(
-        table: t,
-        seat: s,
-        turns: turns,
-        canMove: c.canMove(s),
-        host: c.host,
-        atTable: !c.shared || c.host || c.me != null,
-      ),
+      builder: (context) =>
+          _SeatMenu(table: t, seat: s, turns: turns, canMove: c.canMove(s), host: c.host, atTable: c.host),
     );
     if (op == null || !mounted) return;
     final kind = op['op'];
@@ -834,7 +828,8 @@ class _ChipBankState extends State<ChipBank> {
       for (final s in t.seats)
         if (_winners.contains(s.id)) s,
     ];
-    final atTable = !c.shared || c.host || c.me != null;
+    // The pot and the bets in the middle: the host's (the banker).
+    final atTable = c.host;
     Widget button(String key, String label, Color color, VoidCallback? onTap) => Padding(
       padding: const EdgeInsets.all(3),
       child: ToonButton(
@@ -1125,7 +1120,7 @@ class _SeatMenuState extends State<_SeatMenu> {
                 () => _done({'op': 'back', 'p': s.id}),
                 icon: Icons.undo_rounded,
               ),
-            if (widget.canMove)
+            if (widget.host)
               _button(
                 'menu topup',
                 'Top up',

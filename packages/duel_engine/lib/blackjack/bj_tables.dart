@@ -133,7 +133,11 @@ class HomeSetup {
 
   @override
   bool operator ==(Object other) =>
-      other is HomeSetup && other.stack == stack && other.min == min && other.max == max && other.rules == rules;
+      other is HomeSetup &&
+      other.stack == stack &&
+      other.min == min &&
+      other.max == max &&
+      other.rules == rules;
 
   @override
   int get hashCode => Object.hash(stack, min, max, rules);
@@ -143,14 +147,7 @@ class HomeSetup {
 /// casino's rules (H17, 8 decks; blackjack still pays 3:2) and the
 /// high-limit rooms the friendlier ones (fewer decks, surrender).
 const bjTables = [
-  BjTable(
-    'corner',
-    'Corner table',
-    10,
-    100,
-    Difficulty.easy,
-    BjRules(decks: 8, hitSoft17: true),
-  ),
+  BjTable('corner', 'Corner table', 10, 100, Difficulty.easy, BjRules(decks: 8, hitSoft17: true)),
   BjTable('main', 'Main floor', 50, 500, Difficulty.normal, BjRules()),
   BjTable('high', 'High limit', 250, 2500, Difficulty.hard, BjRules(decks: 2, surrender: true)),
   BjTable(

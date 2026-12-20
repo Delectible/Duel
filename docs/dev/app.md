@@ -460,12 +460,15 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   poker's `paintChip`; `ChipsController` local or party: referee
   `chips/{party}`, `server/lib/src/chips.dart`, `POST /v1/chips/<party>`;
   `settleUp`)), Bank!'s
-  helper; tools keep state in `Account.toolState`; any `GameInfo.tabletop`
+  helper; in a party (`PartyButton` on every helper) the host drives
+  dice, coin, spinner, teams and Bank!'s helper and the others watch
+  (`SharedTool`, referee `tools/{party}`, see online.md); tools keep
+  state in `Account.toolState`; any `GameInfo.tabletop`
   game is kept off home's grid (none now); Play at home: every guide). Score counter (`scorer/`): engine
   `duel_engine/scoreboard/scoreboard.dart` (`ScoreBoard`: players, a log
   of changes, settings; `apply(op, by:, host:)` checks rights: add
-  yourself once, score your own (anyone's with `anyoneScores`), the host
-  anything), `presets.dart` (`ScorePreset`s, `QuickScore`s,
+  yourself once; the host scores, players their own with `selfScores`,
+  anyone's with `anyoneScores`), `presets.dart` (`ScorePreset`s, `QuickScore`s,
   `spadesRound`), `ScorerController` (local: saved in
   `Account.scoreBoards`; shared: referee `boards/{party}` via
   `POST /v1/boards/<party>`, `server/lib/src/boards.dart`),

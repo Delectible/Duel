@@ -10,12 +10,16 @@ import '../../../core/account/stake.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
+import '../../../core/session/play_setup.dart';
+import '../../../features/tabletop/tools/shared_tool.dart';
 import 'bank_bits.dart';
 import '../../../core/web/desktop.dart';
 
 /// Playing Bank! in person: the phone in the middle of the table keeps the
 /// bank and the scores. With [dice] it rolls them too (big, for everyone to
-/// see); without, you roll real dice and tap in what came up.
+/// see); without, you roll real dice and tap in what came up. In a party
+/// the host keeps the game and everyone else's phone shows it live: the
+/// dice, the bank and the leaderboard.
 class BankCompanionSetup extends StatefulWidget {
   const BankCompanionSetup({super.key});
 
@@ -27,12 +31,32 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
   var _dice = true;
   var _rounds = 15;
   late final List<TextEditingController> _names = [
-    TextEditingController(text: AccountScope.maybeRead(context)?.name ?? 'Player 1'),
-    TextEditingController(text: 'Player 2'),
+    // With your party: everyone in it.
+    if (sharedParty(PlaySetupScope.read(context)?.party) case final p?)
+      for (final n in memberNames(p)) TextEditingController(text: n)
+    else ...[
+      TextEditingController(text: AccountScope.maybeRead(context)?.name ?? 'Player 1'),
+      TextEditingController(text: 'Player 2'),
+    ],
   ];
+
+  /// The party's Bank! game (the host's; everyone else watches it).
+  late final SharedTool _t = SharedTool.of(context, 'bank')..addListener(_heard);
+
+  @override
+  void initState() {
+    super.initState();
+    _t;
+    _names; // Built now: a watcher may never show them, and dispose can't look up the party.
+  }
+
+  void _heard() {
+    if (_t.watching && mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    _t.dispose();
     for (final n in _names) {
       n.dispose();
     }
@@ -54,126 +78,158 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              ToonButton(
-                color: Toon.card,
-                padding: const EdgeInsets.all(8),
-                tooltip: 'Back',
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text('Bank! at the table', style: Toon.text(24, weight: FontWeight.w700)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Put the phone in the middle. It keeps the bank and everyone\'s score; anyone can tap a name to bank.',
-            style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
-          ),
-          const SizedBox(height: 16),
-          Text('Dice', style: Toon.text(18, weight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              _option(
-                'Roll on the phone',
-                _dice,
-                () => setState(() => _dice = true),
-                key: const Key('mode dice'),
-              ),
-              const SizedBox(width: 8),
-              _option(
-                'Our own dice',
-                !_dice,
-                () => setState(() => _dice = false),
-                key: const Key('mode scores'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _dice
-                ? 'Big dice on screen, rolled with a tap, with all the drama.'
-                : 'Scoring only: roll your own dice and tap in the total (and whether it was doubles).',
-            style: Toon.text(13, color: Toon.muted),
-          ),
-          const SizedBox(height: 16),
-          Text('Rounds', style: Toon.text(18, weight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              for (final (i, r) in [10, 15, 20].indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                _option('$r', _rounds == r, () => setState(() => _rounds = r), key: Key('rounds $r')),
+  Widget build(BuildContext context) {
+    final s = _t.state;
+    if (_t.watching && s != null && s['names'] is List) {
+      // The host's game, live (a new one when the host starts again).
+      return BankCompanion(
+        key: ValueKey('bank ${s['game']}'),
+        names: [for (final n in s['names']! as List) '$n'],
+        rounds: s['rounds'] as int? ?? 15,
+        dice: s['dice'] != false,
+        shared: _t,
+      );
+    }
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                ToonButton(
+                  color: Toon.card,
+                  padding: const EdgeInsets.all(8),
+                  tooltip: 'Back',
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Icon(Icons.arrow_back_rounded),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Bank! at the table', style: Toon.text(24, weight: FontWeight.w700)),
+                ),
+                const PartyButton(),
               ],
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text('Players', style: Toon.text(18, weight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          for (final (i, n) in _names.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
+            ),
+            const SizedBox(height: 6),
+            if (_t.watching) ...[
+              const SizedBox(height: 40),
+              const Center(child: WatchingNote('Waiting for the host to start')),
+              const SizedBox(height: 12),
+              Text(
+                'The host keeps the bank and the scores. Your phone shows the game and the leaderboard as it goes.',
+                textAlign: TextAlign.center,
+                style: Toon.text(15, color: Toon.muted),
+              ),
+            ] else ...[
+              Text(
+                _t.shared
+                    ? 'You keep the bank and the scores: your party sees the game and the leaderboard on their phones.'
+                    : 'Put the phone in the middle. It keeps the bank and everyone\'s score; anyone can tap a name to bank.',
+                style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
+              ),
+              const SizedBox(height: 16),
+              Text('Dice', style: Toon.text(18, weight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Row(
                 children: [
-                  Expanded(
-                    child: TextField(
-                      key: Key('name $i'),
-                      controller: n,
-                      textCapitalization: TextCapitalization.words,
-                      style: Toon.text(16),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: true,
-                        fillColor: Toon.card,
-                        hintText: 'Player ${i + 1}',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
+                  _option(
+                    'Roll on the phone',
+                    _dice,
+                    () => setState(() => _dice = true),
+                    key: const Key('mode dice'),
                   ),
-                  if (_names.length > 2)
-                    IconButton(
-                      tooltip: 'Remove',
-                      onPressed: () => setState(() => _names.removeAt(i).dispose()),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
+                  const SizedBox(width: 8),
+                  _option(
+                    'Our own dice',
+                    !_dice,
+                    () => setState(() => _dice = false),
+                    key: const Key('mode scores'),
+                  ),
                 ],
               ),
-            ),
-          if (_names.length < 12)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('add player'),
-                onPressed: () => setState(() => _names.add(TextEditingController())),
-                icon: const Icon(Icons.person_add_rounded),
-                label: Text('Add a player', style: Toon.text(15)),
+              const SizedBox(height: 4),
+              Text(
+                _dice
+                    ? 'Big dice on screen, rolled with a tap, with all the drama.'
+                    : 'Scoring only: roll your own dice and tap in the total (and whether it was doubles).',
+                style: Toon.text(13, color: Toon.muted),
               ),
-            ),
-          const SizedBox(height: 16),
-          ToonButton(
-            key: const Key('start companion'),
-            color: Toon.green,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => BankCompanion(names: _players, rounds: _rounds, dice: _dice),
+              const SizedBox(height: 16),
+              Text('Rounds', style: Toon.text(18, weight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (final (i, r) in [10, 15, 20].indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    _option('$r', _rounds == r, () => setState(() => _rounds = r), key: Key('rounds $r')),
+                  ],
+                ],
               ),
-            ),
-            child: Text('Start', style: Toon.text(20, weight: FontWeight.w700)),
-          ),
-        ],
+              const SizedBox(height: 16),
+              Text('Players', style: Toon.text(18, weight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              for (final (i, n) in _names.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: Key('name $i'),
+                          controller: n,
+                          textCapitalization: TextCapitalization.words,
+                          style: Toon.text(16),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            filled: true,
+                            fillColor: Toon.card,
+                            hintText: 'Player ${i + 1}',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                      if (_names.length > 2)
+                        IconButton(
+                          tooltip: 'Remove',
+                          onPressed: () => setState(() => _names.removeAt(i).dispose()),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                    ],
+                  ),
+                ),
+              if (_names.length < 12)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('add player'),
+                    onPressed: () => setState(() => _names.add(TextEditingController())),
+                    icon: const Icon(Icons.person_add_rounded),
+                    label: Text('Add a player', style: Toon.text(15)),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              ToonButton(
+                key: const Key('start companion'),
+                color: Toon.green,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BankCompanion(
+                      names: _players,
+                      rounds: _rounds,
+                      dice: _dice,
+                      shared: _t.shared ? _t : null,
+                    ),
+                  ),
+                ),
+                child: Text('Start', style: Toon.text(20, weight: FontWeight.w700)),
+              ),
+            ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// One thing that happened, so it can be undone (the game is rebuilt from
@@ -204,12 +260,22 @@ class _Adjust extends _Step {
 }
 
 class BankCompanion extends StatefulWidget {
-  const BankCompanion({super.key, required this.names, required this.rounds, required this.dice, this.seed});
+  const BankCompanion({
+    super.key,
+    required this.names,
+    required this.rounds,
+    required this.dice,
+    this.seed,
+    this.shared,
+  });
 
   final List<String> names;
   final int rounds;
   final bool dice;
   final int? seed;
+
+  /// In a party: the host's game, on everyone's phone (the others watch).
+  final SharedTool? shared;
 
   @override
   State<BankCompanion> createState() => _BankCompanionState();
@@ -228,10 +294,84 @@ class _BankCompanionState extends State<BankCompanion> {
   /// The stage before this roll (shown until the dice land).
   var _stageBefore = 0;
 
+  SharedTool? get _t => widget.shared;
+  bool get _watching => _t?.watching ?? false;
+
+  /// This game (a watcher starts over when the host starts a new one).
+  final int _game = DateTime.now().millisecondsSinceEpoch;
+
+  @override
+  void initState() {
+    super.initState();
+    _t?.addListener(_heard);
+    if (_watching) {
+      // Arriving late: the game so far.
+      _steps.addAll(_decode(_t!.state?['steps']));
+      _g = _rebuild();
+    } else {
+      _share();
+    }
+  }
+
   @override
   void dispose() {
+    _t?.removeListener(_heard);
     _land?.cancel();
     super.dispose();
+  }
+
+  static List<Object> _encode(_Step s) => switch (s) {
+    _Roll(:final a, :final b) => ['r', a, b],
+    _Banked(:final p) => ['b', p],
+    _NextRound() => ['n'],
+    _SetRoller(:final p) => ['s', p],
+    _Adjust(:final p, :final score) => ['a', p, score],
+  };
+
+  static List<_Step> _decode(Object? raw) => [
+    for (final e in (raw as List?) ?? const [])
+      if (e is List && e.isNotEmpty)
+        switch (e[0]) {
+          'r' => _Roll(e[1] as int, e[2] as int),
+          'b' => _Banked(e[1] as int),
+          'n' => _NextRound(),
+          's' => _SetRoller(e[1] as int),
+          _ => _Adjust(e[1] as int, e[2] as int),
+        },
+  ];
+
+  /// Tell the party (the host's phone): the whole game, step by step.
+  void _share() => _t?.send({
+    'game': _game,
+    'names': widget.names,
+    'rounds': widget.rounds,
+    'dice': widget.dice,
+    'steps': [for (final s in _steps) _encode(s)],
+  });
+
+  /// The host did something: a roll or a bank plays out as it did there;
+  /// anything else (undo, next round, a fixed score) just shows.
+  void _heard() {
+    if (!_watching || !mounted) return;
+    final steps = _decode(_t!.state?['steps']);
+    final same =
+        steps.length == _steps.length + 1 &&
+        [for (final s in _steps) _encode(s).join()].join('|') ==
+            [for (final s in steps.take(_steps.length)) _encode(s).join()].join('|');
+    final last = steps.isEmpty ? null : steps.last;
+    if (same && last is _Roll) return _roll(last.a, last.b);
+    if (same && last is _Banked) return _bank(last.p);
+    if ([for (final s in steps) _encode(s).join()].join('|') ==
+        [for (final s in _steps) _encode(s).join()].join('|')) {
+      return;
+    }
+    setState(() {
+      _steps
+        ..clear()
+        ..addAll(steps);
+      _g = _rebuild();
+      _rollId++;
+    });
   }
 
   BankGame _rebuild() {
@@ -260,15 +400,17 @@ class _BankCompanionState extends State<BankCompanion> {
       _steps.add(s);
       _g = _rebuild();
     });
+    _share();
   }
 
   void _undo() {
-    if (_steps.isEmpty) return;
+    if (_steps.isEmpty || _watching) return;
     setState(() {
       _steps.removeLast();
       _g = _rebuild();
       _rollId++;
     });
+    _share();
   }
 
   void _roll([int? a, int? b]) {
@@ -479,7 +621,7 @@ class _BankCompanionState extends State<BankCompanion> {
         ),
       ),
     );
-    if (pick != null && mounted) await _edit(pick);
+    if (pick != null && mounted && !_watching) await _edit(pick);
   }
 
   Future<void> _edit(int p) async {
@@ -541,6 +683,7 @@ class _BankCompanionState extends State<BankCompanion> {
   Future<void> _leave() async {
     final ok =
         _steps.isEmpty ||
+        _watching ||
         await askToon(
           context,
           title: 'End this game?',
@@ -637,9 +780,21 @@ class _BankCompanionState extends State<BankCompanion> {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            'Round ${_g.round} of ${_g.rounds}',
-            style: Toon.text(20, weight: FontWeight.w700, color: Colors.white),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Round ${_g.round} of ${_g.rounds}',
+                style: Toon.text(20, weight: FontWeight.w700, color: Colors.white),
+              ),
+              if (_t?.shared ?? false)
+                Text(
+                  _watching ? 'The host keeps score · you watch' : 'Your party sees it all',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Toon.text(12, weight: FontWeight.w600, color: Colors.white70),
+                ),
+            ],
           ),
         ),
         ToonButton(
@@ -650,17 +805,20 @@ class _BankCompanionState extends State<BankCompanion> {
           onPressed: _board,
           child: const Icon(Icons.emoji_events_rounded),
         ),
-        const SizedBox(width: 8),
-        ToonButton(
-          key: const Key('undo'),
-          color: Toon.card,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          onPressed: _steps.isEmpty ? null : _undo,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [Icon(Icons.undo_rounded, size: 20), SizedBox(width: 4), Text('Undo')],
+        if (!_watching) ...[
+          const SizedBox(width: 8),
+          ToonButton(
+            key: const Key('undo'),
+            color: Toon.card,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            onPressed: _steps.isEmpty ? null : _undo,
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [Icon(Icons.undo_rounded, size: 20), SizedBox(width: 4), Text('Undo')],
+            ),
           ),
-        ),
+        ],
+        const PartyButton(),
       ],
     ),
   );
@@ -683,14 +841,16 @@ class _BankCompanionState extends State<BankCompanion> {
               if (widget.dice)
                 SwipeToRoll(
                   key: const Key('roll'),
-                  enabled: !g.roundOver && !_rolling,
+                  enabled: !g.roundOver && !_rolling && !_watching,
                   onRoll: _roll,
-                  hint: 'Swipe up or tap to roll',
+                  hint: _watching ? 'The host rolls' : 'Swipe up or tap to roll',
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 30),
                     child: RollingDice(a: r?.a ?? 6, b: r?.b ?? 6, roll: _rollId, size: dice),
                   ),
                 )
+              else if (_watching)
+                const WatchingNote('The host taps in the rolls')
               else
                 _pad(),
               const SizedBox(height: 14),
@@ -783,9 +943,9 @@ class _BankCompanionState extends State<BankCompanion> {
       for (final p in order)
         GestureDetector(
           key: Key('player $p'),
-          onTap: g.canBank(p) ? () => _bank(p) : null,
-          onLongPress: () => _setRoller(p),
-          onSecondaryTap: () => _setRoller(p),
+          onTap: g.canBank(p) && !_watching ? () => _bank(p) : null,
+          onLongPress: _watching ? null : () => _setRoller(p),
+          onSecondaryTap: _watching ? null : () => _setRoller(p),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: wide ? double.infinity : 150,
@@ -823,7 +983,9 @@ class _BankCompanionState extends State<BankCompanion> {
                         ],
                       ),
                       Text(
-                        g.banked[p] ? 'Banked ${g.bankedAt[p]}' : (g.canBank(p) ? 'Tap to BANK' : ' '),
+                        g.banked[p]
+                            ? 'Banked ${g.bankedAt[p]}'
+                            : (g.canBank(p) ? (_watching ? 'Can bank' : 'Tap to BANK') : ' '),
                         style: Toon.text(12, color: Toon.inkLight),
                       ),
                     ],
@@ -909,35 +1071,43 @@ class _BankCompanionState extends State<BankCompanion> {
                             ),
                           ),
                         const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ToonButton(
-                                color: Toon.card,
-                                onPressed: _undo,
-                                child: const FittedBox(child: Text('Undo', maxLines: 1)),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 2,
-                              child: ToonButton(
-                                key: const Key('next round'),
-                                color: Toon.green,
-                                onPressed: done
-                                    ? () => setState(() {
-                                        _steps.clear();
-                                        _g = _rebuild();
-                                        _rollId++;
-                                      })
-                                    : () => _do(_NextRound()),
-                                child: FittedBox(
-                                  child: Text(done ? 'Play again' : 'Next round', maxLines: 1),
+                        if (_watching)
+                          WatchingNote(
+                            done ? 'The host starts the next game' : 'The host starts the next round',
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ToonButton(
+                                  color: Toon.card,
+                                  onPressed: _undo,
+                                  child: const FittedBox(child: Text('Undo', maxLines: 1)),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: ToonButton(
+                                  key: const Key('next round'),
+                                  color: Toon.green,
+                                  onPressed: done
+                                      ? () {
+                                          setState(() {
+                                            _steps.clear();
+                                            _g = _rebuild();
+                                            _rollId++;
+                                          });
+                                          _share();
+                                        }
+                                      : () => _do(_NextRound()),
+                                  child: FittedBox(
+                                    child: Text(done ? 'Play again' : 'Next round', maxLines: 1),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                   ),

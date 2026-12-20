@@ -899,6 +899,17 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 69. Parties in the table helper (requested 2026-12-20)
+
+- [~] **69.1 Party button in the table helper**: on the helper's home,
+  every tool and the scorer; make or change a party without leaving.
+- [~] **69.2 The host runs each helper**: Bank! helper, dice, coin,
+  spinner and team picker are the host's, everyone else's phone shows
+  the same thing live. The scorer is the host's unless they switch on
+  "Players enter their own score" (or "Anyone"). Chip bank and cards:
+  your own chips and cards stay yours; setup, dealing, the pot, top-ups,
+  edits and resets are the host's. Who goes first stays on one phone.
+
 ### 68. The big batch after 1.9.2 (requested 2026-12-20)
 
 Luca's answers to the questions are folded into each item.

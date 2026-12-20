@@ -154,6 +154,8 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => ToolPage(
+    // Fingers on one screen: no party.
+    party: false,
     title: 'Who\'s first?',
     subtitle: _mode == _Mode.one
         ? 'Everyone put a finger on the screen'

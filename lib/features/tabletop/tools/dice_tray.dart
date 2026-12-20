@@ -7,13 +7,15 @@ import '../../../core/theme/toon.dart';
 import '../../../games/bank/dice.dart';
 import '../../../games/bank/thrown_dice.dart';
 import '../../../games/bank/ui/bank_bits.dart';
+import 'shared_tool.dart';
 import 'tool_page.dart';
 import '../../../core/web/desktop.dart';
 
 /// Real dice when yours have gone missing: up to eight, thrown onto a felt
 /// tray the way Bank! and Farkle throw them (swipe up or tap). Tap a die to
 /// set it aside (it stays put while you roll the rest); the total and the
-/// last few rolls show above.
+/// last few rolls show above. In a party the host rolls and everyone's
+/// phone shows the same throw.
 class DiceTray extends StatefulWidget {
   const DiceTray({super.key, this.seed});
 
@@ -38,6 +40,45 @@ class _DiceTrayState extends State<DiceTray> {
 
   int get _rolling => _count - _kept.length - _held.length;
 
+  late final SharedTool _t = SharedTool.of(context, 'dice')..addListener(_heard);
+
+  @override
+  void initState() {
+    super.initState();
+    _t;
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  /// Tell the party (the host's phone).
+  void _share() =>
+      _t.send({'count': _count, 'tray': _tray, 'kept': _kept, 'held': _held.toList(), 'roll': _rollId});
+
+  /// The host did something: show it.
+  void _heard() {
+    final s = _t.state;
+    if (!_t.watching || s == null || !mounted) return;
+    List<int> ints(Object? l) => [for (final v in (l as List?) ?? const []) v as int];
+    final roll = s['roll'] as int? ?? 0;
+    final thrown = roll != _rollId && ints(s['tray']).isNotEmpty;
+    setState(() {
+      _count = s['count'] as int? ?? _count;
+      _tray = ints(s['tray']);
+      _kept
+        ..clear()
+        ..addAll(ints(s['kept']));
+      _held
+        ..clear()
+        ..addAll(ints(s['held']));
+      _rollId = roll;
+    });
+    if (thrown) _landAfterThrow();
+  }
+
   /// Everything set aside: before, and from this throw.
   List<int> get _aside => [..._kept, for (final i in _held) _tray[i]];
 
@@ -48,8 +89,13 @@ class _DiceTrayState extends State<DiceTray> {
       _held.clear();
       _tray = [for (var i = 0; i < _count - _kept.length; i++) 1 + _rng.nextInt(6)];
       _rollId++;
-      _landing = true;
     });
+    _share();
+    _landAfterThrow();
+  }
+
+  void _landAfterThrow() {
+    setState(() => _landing = true);
     Sound.play(Sfx.shuffle);
     Future<void>.delayed(const Duration(milliseconds: throwMs + 40), () {
       if (!mounted) return;
@@ -63,15 +109,16 @@ class _DiceTrayState extends State<DiceTray> {
   }
 
   void _keep(int i) {
-    if (_landing) return;
+    if (_landing || _t.watching) return;
     setState(() => _held.add(i));
+    _share();
     Sound.play(Sfx.place, gain: 0.5);
   }
 
   /// Back from the side: a die from this throw goes back where it lay; one
   /// from before rolls again next time.
   void _unkeep(int i) {
-    if (_landing) return;
+    if (_landing || _t.watching) return;
     setState(() {
       if (i < _kept.length) {
         _kept.removeAt(i);
@@ -80,6 +127,7 @@ class _DiceTrayState extends State<DiceTray> {
       }
     });
     Sound.play(Sfx.tap, gain: 0.5);
+    _share();
   }
 
   void _setCount(int n) {
@@ -89,6 +137,7 @@ class _DiceTrayState extends State<DiceTray> {
       _kept.clear();
       _held.clear();
     });
+    _share();
   }
 
   @override
@@ -98,12 +147,14 @@ class _DiceTrayState extends State<DiceTray> {
     final shown = !_landing && (_tray.isNotEmpty || _kept.isNotEmpty);
     return ToolPage(
       title: 'Dice tray',
-      subtitle: 'Swipe up to roll · tap a die to set it aside',
+      subtitle: _t.watching
+          ? 'The host rolls · you watch'
+          : (_t.shared ? 'Your party sees every roll' : 'Swipe up to roll · tap a die to set it aside'),
       actions: [
         ToonButton(
           color: Toon.card,
           padding: const EdgeInsets.all(8),
-          onPressed: _count > 1 ? () => _setCount(_count - 1) : null,
+          onPressed: _count > 1 && !_t.watching ? () => _setCount(_count - 1) : null,
           child: const Icon(Icons.remove_rounded, size: 18),
         ),
         SizedBox(
@@ -123,7 +174,7 @@ class _DiceTrayState extends State<DiceTray> {
           key: const Key('more dice'),
           color: Toon.card,
           padding: const EdgeInsets.all(8),
-          onPressed: _count < 8 ? () => _setCount(_count + 1) : null,
+          onPressed: _count < 8 && !_t.watching ? () => _setCount(_count + 1) : null,
           child: const Icon(Icons.add_rounded, size: 18),
         ),
       ],
@@ -188,7 +239,10 @@ class _DiceTrayState extends State<DiceTray> {
               height: 52,
               child: aside.isEmpty
                   ? Center(
-                      child: Text('Tap a die to set it aside', style: Toon.text(13, color: Toon.muted)),
+                      child: Text(
+                        _t.watching ? 'Dice set aside show here' : 'Tap a die to set it aside',
+                        style: Toon.text(13, color: Toon.muted),
+                      ),
                     )
                   : Center(
                       child: Row(
@@ -241,9 +295,11 @@ class _DiceTrayState extends State<DiceTray> {
                       ).clamp(36.0, 92.0);
                       return SwipeToRoll(
                         key: const Key('roll'),
-                        enabled: !_landing && _rolling > 0,
+                        enabled: !_landing && _rolling > 0 && !_t.watching,
                         onRoll: _roll,
-                        hint: _tray.isEmpty ? 'Swipe up to roll' : null,
+                        hint: _tray.isEmpty
+                            ? (_t.watching ? 'Waiting for the host to roll' : 'Swipe up to roll')
+                            : null,
                         child: Stack(
                           children: [
                             SizedBox.fromSize(size: area),
@@ -254,12 +310,12 @@ class _DiceTrayState extends State<DiceTray> {
                                 size: size,
                                 area: area,
                                 hidden: _held,
-                                onTap: _landing ? null : _keep,
+                                onTap: _landing || _t.watching ? null : _keep,
                               ),
                             if (_rolling == 0)
                               Center(
                                 child: Text(
-                                  'All set aside: tap one to roll it again',
+                                  _t.watching ? 'All set aside' : 'All set aside: tap one to roll it again',
                                   textAlign: TextAlign.center,
                                   style: Toon.text(16, weight: FontWeight.w600, color: Colors.white70),
                                 ),

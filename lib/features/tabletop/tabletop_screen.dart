@@ -11,6 +11,7 @@ import 'tools/card_dealer.dart';
 import 'tools/chip_bank.dart';
 import 'tools/dice_tray.dart';
 import 'tools/flip_spin.dart';
+import 'tools/shared_tool.dart';
 import 'tools/team_picker.dart';
 import 'tools/turn_picker.dart';
 import '../../core/web/desktop.dart';
@@ -74,6 +75,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                           ],
                         ),
                       ),
+                      const PartyButton(),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -126,7 +128,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                         'Spades, Cribbage, Euchre, Farkle and more. Share one board with your party.',
                     onTap: () => Navigator.of(
                       context,
-                    ).push(MaterialPageRoute<void>(builder: (_) => const ScorerHome())),
+                    ).push(MaterialPageRoute<void>(builder: (_) => const PartyKeyed(child: ScorerHome()))),
                   ),
                 ),
               ),
@@ -211,8 +213,9 @@ class _TabletopScreenState extends State<TabletopScreen> {
                         icon: icon,
                         title: title,
                         line: line,
-                        onTap: () =>
-                            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+                        onTap: () => Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute<void>(builder: (_) => PartyKeyed(child: page))),
                       ),
                   ],
                 ),

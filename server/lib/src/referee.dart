@@ -26,6 +26,7 @@ part 'bj_tables.dart';
 part 'boards.dart';
 part 'chips.dart';
 part 'decks.dart';
+part 'tools.dart';
 part 'cash_tables.dart';
 part 'moderation.dart';
 part 'friends.dart';
@@ -893,6 +894,7 @@ class Referee {
         path.startsWith('codes/') ||
         path.startsWith('boards/') ||
         path.startsWith('chips/') ||
+        path.startsWith('tools/') ||
         path.startsWith('deck');
     final expireAt = _clock().toUtc().add(party ? partyLife : gameLife);
     tx.set(path, {...doc, 'expireAt': expireAt});

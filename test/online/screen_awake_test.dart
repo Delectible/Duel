@@ -65,7 +65,13 @@ void main() {
       final luca = Account()..name = 'Luca';
       final phone = PartyService(srv.player('luca'), account: luca);
       final sam = PartyService(srv.player('sam'), account: Account()..name = 'Sam');
-      await tester.pumpWidget(DuelApp(account: luca, setup: PlaySetup(party: phone), party: phone));
+      await tester.pumpWidget(
+        DuelApp(
+          account: luca,
+          setup: PlaySetup(party: phone),
+          party: phone,
+        ),
+      );
       await wait();
       expect(await run(phone.create), isNull);
       expect(await run(() => sam.join(phone.code!)), isNull);

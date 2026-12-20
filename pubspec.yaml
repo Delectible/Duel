@@ -3,7 +3,7 @@ description: >-
   Card games, head to head: play against another player online or against
   a bot.
 publish_to: none
-version: 1.10.0+64
+version: 1.11.0+65
 
 environment:
   sdk: ^3.12.0

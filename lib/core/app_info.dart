@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.10.0';
+  static const version = '1.11.0';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,14 +24,14 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'New: Mahjong for up to four. Blackjack gets its own lounge and a home table with real chips. '
-      'Sunk has new rules. The chip bank is rebuilt and works across phones. Poker tournaments play '
-      'live with every table on the board, and with friends online. Kitchen Table cash games: put in 5 '
-      'to stay. Beat all five bosses to find a secret table. A stitched leather dice cup, snappier back '
-      'gesture and lots of polish.';
+      'New: the table helper works with your party. Tap Party in any helper to start or change one. '
+      'The host runs each helper and everyone else watches it live on their phone: Bank! scores and '
+      'rolls, dice, coin, spinner and teams. The host keeps the score, or lets players enter their own. '
+      'In the chip bank the host is the banker.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
+    ('1.11', ['Parties in the table helper', 'The host runs each helper']),
     (
       '1.10',
       [

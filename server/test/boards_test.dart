@@ -29,6 +29,16 @@ void main() {
     d = await ref.board(luca, id, {'op': 'add', 'name': 'Gran'});
     d = await ref.board(luca, id, {'op': 'add', 'name': 'Grandpa'});
     final samId = idOf(d, 'Sam'), gran = idOf(d, 'Gran');
+    // The host keeps the score until players may enter their own.
+    await expectLater(
+      ref.board(sam, id, {'op': 'score', 'id': samId, 'delta': 5}),
+      throwsA(isA<RefereeError>()),
+    );
+    await expectLater(
+      ref.board(sam, id, {'op': 'settings', 'selfScores': true}),
+      throwsA(isA<RefereeError>()),
+    );
+    d = await ref.board(luca, id, {'op': 'settings', 'selfScores': true});
     d = await ref.board(sam, id, {'op': 'score', 'id': samId, 'delta': 5});
     await expectLater(
       ref.board(sam, id, {'op': 'score', 'id': gran, 'delta': 5}),

@@ -294,6 +294,17 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   Followers only read: opening or closing a screen this way never sits
   down or gets up. debugPrint lines start `devices:`. Tests:
   `server/test/devices_test.dart`, `test/online/devices_follow_test.dart`.
+- Tabletop's watch-the-host helpers (`server/lib/src/tools.dart`,
+  `POST /v1/tools/<party> {tool, state}`; `{}` just reads): one doc
+  `tools/{party}` {members, host, version, and per tool (dice, coin,
+  wheel, teams, bank) `{state, n}`, `n` bumped on each change}. Only the
+  host writes (403 otherwise), state ≤ 20000 JSON chars; members read;
+  `_put` (party life), dropped with the party. App: `SharedTool`
+  (`features/tabletop/tools/shared_tool.dart`): watches the doc,
+  `send()` for the host, `watching` for everyone else; `PartyKeyed`
+  rebuilds a tool when the party changes; `PartyButton` opens the party
+  screen from any helper. Tests: `server/test/tools_test.dart`,
+  `test/tabletop/shared_tools_test.dart` (two phones side by side).
 - Tabletop's chip bank on everyone's phones (`server/lib/src/chips.dart`,
   `POST /v1/chips/<party> {op…, id}`; `{}` just reads, and seats anyone
   new): one public doc `chips/{party}` {table (engine
@@ -303,8 +314,9 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   members on every call (`syncMembers`: newcomers sit down with the
   starting stack; leavers' seats stay, `gone`, chips and all, until they
   rejoin or the host removes them). Rights in `ChipTable.apply`: your own
-  chips (anyone's for a seat with no phone), anyone pays / splits the pot,
-  the host fixes stacks, resets and sets up (anyone the first time); undo
+  chips (a seat with no phone is the host's); the host is the banker:
+  setup, antes, paying / splitting the pot, top-ups, fixing stacks,
+  resets, the button (`host:` from `party['host']`); undo
   is the mover's or the host's and carries `last` (refused if someone
   moved since). Each op's `id` is remembered (`seen`), so a resend after a
   lost answer counts once. App: `ChipsController.shared`

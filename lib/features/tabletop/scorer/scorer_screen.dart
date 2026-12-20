@@ -12,6 +12,7 @@ import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
 import 'presets.dart';
 import 'scorer_controller.dart';
+import '../tools/shared_tool.dart';
 import 'scorer_tools.dart';
 import '../../../core/web/desktop.dart';
 
@@ -42,7 +43,7 @@ class ScorerHome extends StatelessWidget {
                 title: 'Party scoreboard',
                 body: party.isHost
                     ? 'One board for everyone in your party. You can add anyone and change anything.'
-                    : 'One board for everyone in your party. Add yourself and keep your own score.',
+                    : 'One board for everyone in your party. The host keeps the score; you see it live.',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => ScorerScreen(
@@ -164,6 +165,7 @@ class _Header extends StatelessWidget {
         ),
       ),
       ...actions,
+      const PartyButton(),
     ],
   );
 }
@@ -721,20 +723,32 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 value: b.mode == ScoreMode.rounds,
                 onChanged: (v) => c.apply({'op': 'settings', 'mode': v ? 'rounds' : 'counter'}),
               ),
-              if (c.shared)
+              if (c.shared) ...[
+                SwitchListTile(
+                  key: const Key('self scores'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Players enter their own score', style: Toon.text(15, weight: FontWeight.w600)),
+                  subtitle: Text(
+                    b.selfScores || b.anyoneScores
+                        ? 'Each person changes their own; you change anyone.'
+                        : 'Only you keep the score; everyone else watches.',
+                    style: Toon.text(12, color: Toon.muted),
+                  ),
+                  value: b.selfScores || b.anyoneScores,
+                  onChanged: b.anyoneScores ? null : (v) => c.apply({'op': 'settings', 'selfScores': v}),
+                ),
                 SwitchListTile(
                   key: const Key('anyone scores'),
                   contentPadding: EdgeInsets.zero,
                   title: Text('Anyone can change any score', style: Toon.text(15, weight: FontWeight.w600)),
                   subtitle: Text(
-                    b.anyoneScores
-                        ? 'Everyone in the party can score for anyone.'
-                        : 'Each person changes only their own; you change anyone.',
+                    'Everyone in the party can score for anyone.',
                     style: Toon.text(12, color: Toon.muted),
                   ),
                   value: b.anyoneScores,
                   onChanged: (v) => c.apply({'op': 'settings', 'anyoneScores': v}),
                 ),
+              ],
               const SizedBox(height: 8),
               ToonButton(
                 key: const Key('reset scores'),
@@ -1015,7 +1029,7 @@ class _Empty extends StatelessWidget {
             c.shared
                 ? (c.host
                       ? 'Set up the game, or let everyone add themselves.'
-                      : 'Add yourself to keep score.')
+                      : 'Add yourself: the host keeps the score.')
                 : 'Add the players from the menu.',
             textAlign: TextAlign.center,
             style: Toon.text(14, color: Toon.muted),

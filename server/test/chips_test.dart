@@ -4,7 +4,7 @@ import 'package:duel_server/duel_server.dart';
 import 'package:test/test.dart';
 
 /// The party's chip bank: anyone sets it up the first time, seats follow
-/// the members, each moves their own chips, anyone pays the pot, two phones
+/// the members, each moves their own chips, the host pays the pot, two phones
 /// at once both count, a resent move counts once, undo is the mover's.
 void main() {
   const luca = Player(uid: 'luca', name: 'Luca'), sam = Player(uid: 'sam', name: 'Sam');
@@ -29,8 +29,9 @@ void main() {
       throwsA(isA<RefereeError>()),
     );
 
-    // A guest may set it up the first time; the party sits down.
-    t = await ref.chipTable(sam, id, {
+    // Only the host (the banker) sets it up; the party sits down.
+    await expectLater(ref.chipTable(sam, id, {'op': 'setup', 'start': 200}), throwsA(isA<RefereeError>()));
+    t = await ref.chipTable(luca, id, {
       'op': 'setup',
       'start': 200,
       'chips': [
@@ -44,19 +45,21 @@ void main() {
       ['Luca', 'Sam', 'Grandma'],
     );
     expect(seat(t, 'sam')['stack'], 200);
-    // Not again: that's the host's.
-    await expectLater(ref.chipTable(sam, id, {'op': 'setup', 'start': 999}), throwsA(isA<RefereeError>()));
-
-    // Your own chips only (the host's and Grandma's are anyone's to move).
+    // Your own chips only (Grandma has no phone: the host moves hers).
     await expectLater(
       ref.chipTable(sam, id, {'op': 'bet', 'p': 'luca', 'n': 5}),
       throwsA(isA<RefereeError>()),
     );
     await ref.chipTable(sam, id, {'op': 'bet', 'p': 'sam', 'n': 20});
-    await ref.chipTable(sam, id, {'op': 'bet', 'p': 's0', 'n': 21});
+    await expectLater(
+      ref.chipTable(sam, id, {'op': 'bet', 'p': 's0', 'n': 21}),
+      throwsA(isA<RefereeError>()),
+    );
+    await ref.chipTable(luca, id, {'op': 'bet', 'p': 's0', 'n': 21});
     await ref.chipTable(luca, id, {'op': 'bet', 'p': 'luca', 'n': 21});
-    // Anyone pays the pot; the odd chip goes to the first from the dealer's left.
-    t = await ref.chipTable(sam, id, {
+    // The host pays the pot; the odd chip goes to the first from the dealer's left.
+    await expectLater(ref.chipTable(sam, id, {'op': 'win', 'p': 'sam'}), throwsA(isA<RefereeError>()));
+    t = await ref.chipTable(luca, id, {
       'op': 'split',
       'ps': ['luca', 'sam'],
     });

@@ -94,6 +94,7 @@ class FakeServer {
             w.path.startsWith('parties/') ||
                 w.path.startsWith('boards/') ||
                 w.path.startsWith('chips/') ||
+                w.path.startsWith('tools/') ||
                 w.path.startsWith('deck/')
             ? 'members'
             : 'seats';

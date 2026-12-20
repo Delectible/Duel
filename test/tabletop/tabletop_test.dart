@@ -49,6 +49,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.byKey(const Key('guide liars')));
+      await settle(tester);
       await tester.tap(find.byKey(const Key('guide liars')));
       await settle(tester);
       await shot(tester, 'tabletop_guide_$phone');
@@ -130,7 +132,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the party board: add yourself once, score your own; the host does anything', (tester) async {
+  testWidgets('the party board: add yourself once; the host keeps score unless they share it', (
+    tester,
+  ) async {
     usePhone(tester, phones['pixel9pro']!);
     final srv = FakeServer();
     final luca = PartyService(srv.player('luca'), account: Account()..name = 'Luca');
@@ -164,6 +168,12 @@ void main() {
     await settle(tester);
     final samP = guest.board.players.firstWhere((p) => p.name == 'Sam');
     final gran = guest.board.players.firstWhere((p) => p.name == 'Gran');
+    // Only the host scores, to start with: everyone else watches.
+    expect(guest.canScore(samP), isFalse);
+    expect(await run(() => guest.score(samP, 5)), isFalse);
+    expect(await run(() => host.apply({'op': 'settings', 'selfScores': true})), isTrue);
+    await settle(tester);
+    // Then each their own.
     expect(guest.canScore(samP), isTrue);
     expect(guest.canScore(gran), isFalse);
     expect(await run(() => guest.score(samP, 5)), isTrue);

@@ -2,7 +2,7 @@ part of 'referee.dart';
 
 /// A party's chip bank (Tabletop's chips on everyone's phone): one table
 /// per party, `chips/{party}` (the [ChipTable] JSON in `table`, null until
-/// someone sets it up; the party's `members` and `host` for reading rights;
+/// the host sets it up; the party's `members` and `host` for reading rights;
 /// a `version`). Nothing is secret. Seats follow the members: newcomers sit
 /// down with the starting stack, leavers' chips stay until they're back or
 /// the host takes the seat away. Every move goes through [ChipTable.apply]

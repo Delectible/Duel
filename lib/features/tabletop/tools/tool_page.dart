@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toon.dart';
+import 'shared_tool.dart';
 
 /// A Tabletop tool's page: back, a title and a line under it, then the tool.
 class ToolPage extends StatelessWidget {
@@ -11,7 +12,11 @@ class ToolPage extends StatelessWidget {
     required this.child,
     this.actions = const [],
     this.background,
+    this.party = true,
   });
+
+  /// The party button at the end of the actions.
+  final bool party;
 
   final String title, subtitle;
   final Widget child;
@@ -64,6 +69,7 @@ class ToolPage extends StatelessWidget {
                   ),
                 ),
                 ...actions,
+                if (party) const PartyButton(),
               ],
             ),
           ),
