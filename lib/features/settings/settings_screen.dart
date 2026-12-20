@@ -192,7 +192,7 @@ class SettingsScreen extends StatelessWidget {
           const StakeRules(),
           const SizedBox(height: 16),
           // Hidden: the debug menu (and the moderator's desk): hold About
-          // 5 s, or right-click it twice.
+          // 3 s, or right-click it twice.
           DebugDoor(
             key: const Key('debug door'),
             onOpen: () => showDebugSheet(context),

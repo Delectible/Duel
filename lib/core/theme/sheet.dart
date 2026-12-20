@@ -6,16 +6,31 @@ import 'toon.dart';
 /// the screen) and slides away whole: drag or flick the handle, the top,
 /// or the list once it's scrolled to the top, and it closes in one go. Its
 /// contents never get squashed while it moves.
-Future<T?> showToonSheet<T>(BuildContext context, {double height = 0.85, required WidgetBuilder builder}) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Toon.paper,
-      builder: (context) => _PullToClose(
-        child: SizedBox(height: MediaQuery.sizeOf(context).height * height, child: builder(context)),
-      ),
+///
+/// With [fit] the sheet is only as tall as what's in it (up to [height]):
+/// [builder] then gives a list with `shrinkWrap: true`.
+Future<T?> showToonSheet<T>(
+  BuildContext context, {
+  double height = 0.85,
+  bool fit = false,
+  required WidgetBuilder builder,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  backgroundColor: Toon.paper,
+  builder: (context) {
+    final h = MediaQuery.sizeOf(context).height * height;
+    return _PullToClose(
+      child: fit
+          ? ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: h),
+              child: builder(context),
+            )
+          : SizedBox(height: h, child: builder(context)),
     );
+  },
+);
 
 /// Pulling a list down past its top (or flicking it down there) closes
 /// the sheet, like dragging the sheet itself.

@@ -68,6 +68,27 @@ void main() {
         await f.up();
       }
       await settle(tester, 4);
+
+      // Order: the numbers stay after the fingers lift, until Again.
+      await tester.tap(find.byKey(const Key('mode order')));
+      await tester.pump();
+      final again = [
+        for (final (i, f) in [const Offset(0.3, 0.3), const Offset(0.7, 0.6)].indexed)
+          await tester.startGesture(
+            Offset(area.left + area.width * f.dx, area.top + area.height * f.dy),
+            pointer: 61 + i,
+          ),
+      ];
+      await settle(tester, 50);
+      for (final f in again) {
+        await f.up();
+      }
+      await settle(tester, 4);
+      expect(find.byKey(const Key('turn again')), findsOneWidget);
+      await shot(tester, 'tool_order_$phone');
+      await tester.tap(find.byKey(const Key('turn again')));
+      await settle(tester, 4);
+      expect(find.byKey(const Key('turn again')), findsNothing);
       await tester.pageBack();
       await settle(tester);
 

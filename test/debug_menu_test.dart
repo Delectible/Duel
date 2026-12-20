@@ -12,7 +12,7 @@ import 'screens.dart';
 
 void main() {
   for (final MapEntry(key: phone, value: size) in phones.entries) {
-    testWidgets('$phone: holding About 5 s opens the debug menu; the frame rate shows', (tester) async {
+    testWidgets('$phone: holding About 3 s opens the debug menu; the frame rate shows', (tester) async {
       usePhone(tester, size);
       addTearDown(() => Perf.instance.fps = false);
       final account = Account();
@@ -49,7 +49,7 @@ void main() {
       await tester.ensureVisible(about);
       await tester.pumpAndSettle();
       final hold = await tester.startGesture(tester.getCenter(find.byKey(const Key('about'))));
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 3));
       await hold.up();
       await tester.pumpAndSettle();
       // The hold's lift isn't a tap: About stays shut.
@@ -133,10 +133,10 @@ void main() {
 
     final sheet = find.byKey(const Key('debug sheet'));
 
-    testWidgets('a 4 s hold does nothing; 5 s opens it', (tester) async {
+    testWidgets('a 2 s hold does nothing; 3 s opens it', (tester) async {
       final about = await settings(tester);
       var g = await tester.startGesture(tester.getCenter(about));
-      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 2));
       await g.up();
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
@@ -144,7 +144,7 @@ void main() {
       Navigator.of(tester.element(about)).popUntil((r) => r.isFirst);
       await tester.pumpAndSettle();
       g = await tester.startGesture(tester.getCenter(about));
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
       expect(sheet, findsOneWidget);
       await g.up();

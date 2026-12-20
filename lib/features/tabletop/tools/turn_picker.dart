@@ -5,13 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/sound/sound.dart';
+import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../scorer/presets.dart';
 import 'tool_page.dart';
 
 /// Who goes first: everyone puts a finger on the screen; once they've all
 /// held still for a moment the circles spin round and one is picked (or,
-/// in Order, every finger gets its number). Lift every finger to go again.
+/// in Order, every finger gets its number). One: lift every finger to go
+/// again. Order: the numbers stay where the fingers were until Again.
 class TurnPicker extends StatefulWidget {
   const TurnPicker({super.key, this.seed});
 
@@ -51,6 +53,22 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
   Map<int, int>? _order;
   bool get _picked => _winner != null || _order != null;
 
+  /// The fingers still on the screen (an Order's numbers outlive them).
+  final Set<int> _down = {};
+
+  void _again() {
+    setState(() {
+      _fingers.clear();
+      _down.clear();
+      _winner = null;
+      _order = null;
+      _colors.clear();
+      _reveal.reset();
+      _pulse.stop();
+    });
+    _restart();
+  }
+
   @override
   void dispose() {
     _wait?.cancel();
@@ -85,8 +103,9 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
     _reveal.forward(from: 0);
   }
 
-  void _down(PointerDownEvent e) {
+  void _press(PointerDownEvent e) {
     if (_picked) return;
+    _down.add(e.pointer);
     setState(() {
       _fingers[e.pointer] = e.localPosition;
       final used = _colors.values.toSet();
@@ -102,12 +121,18 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
   }
 
   void _move(PointerMoveEvent e) {
-    if (!_fingers.containsKey(e.pointer)) return;
+    if (!_down.contains(e.pointer)) return;
     setState(() => _fingers[e.pointer] = e.localPosition);
   }
 
   void _up(PointerEvent e) {
-    if (!_fingers.containsKey(e.pointer)) return;
+    if (!_down.remove(e.pointer)) return;
+    if (_order != null) {
+      // The numbers stay put for everyone to see, until Again.
+      if (_down.isEmpty) _pulse.stop();
+      setState(() {});
+      return;
+    }
     setState(() {
       if (!_picked || _fingers.length == 1) {
         _fingers.remove(e.pointer);
@@ -142,7 +167,10 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
             key: Key('mode ${m.name}'),
             color: m == _mode ? Toon.yellow : Toon.card,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            onPressed: () => setState(() => _mode = m),
+            onPressed: () {
+              if (_order != null && _down.isEmpty) _again();
+              setState(() => _mode = m);
+            },
             child: Text(
               m == _Mode.one ? 'One' : 'Order',
               style: TextStyle(color: m == _mode ? Toon.inkLight : null),
@@ -153,7 +181,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
     child: Listener(
       key: const Key('touch area'),
       behavior: HitTestBehavior.opaque,
-      onPointerDown: _down,
+      onPointerDown: _press,
       onPointerMove: _move,
       onPointerUp: _up,
       onPointerCancel: _up,
@@ -172,25 +200,47 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
             ),
             child: hint,
           ),
-          child: Center(
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: _fingers.isEmpty ? 1 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.touch_app_rounded, size: 72, color: Colors.white54),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Two or more fingers,\nthen hold still',
-                      textAlign: TextAlign.center,
-                      style: Toon.text(20, weight: FontWeight.w700, color: Colors.white70),
+          child: Stack(
+            children: [
+              Center(
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: _fingers.isEmpty ? 1 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.touch_app_rounded, size: 72, color: Colors.white54),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Two or more fingers,\nthen hold still',
+                          textAlign: TextAlign.center,
+                          style: Toon.text(20, weight: FontWeight.w700, color: Colors.white70),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              // An Order stays on the screen until someone asks for another.
+              if (_order != null && _down.isEmpty)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 24,
+                  child: Center(
+                    child: Pop(
+                      child: ToonButton(
+                        key: const Key('turn again'),
+                        color: Toon.yellow,
+                        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                        onPressed: _again,
+                        child: const Text('Again'),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

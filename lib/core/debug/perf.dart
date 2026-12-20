@@ -19,7 +19,7 @@ import 'diagnostics.dart';
 import 'web_info.dart';
 import '../theme/toon.dart';
 
-/// The hidden debug menu's switches (hold About in Settings 5 s). Kept
+/// The hidden debug menu's switches (hold About in Settings 3 s). Kept
 /// for this run of the app only.
 class Perf extends ChangeNotifier {
   Perf._();
@@ -210,7 +210,7 @@ class DebugDoor extends StatefulWidget {
   final VoidCallback onOpen;
   final Widget child;
 
-  static const hold = Duration(seconds: 5);
+  static const hold = Duration(seconds: 3);
   static const twice = Duration(seconds: 1);
 
   @override

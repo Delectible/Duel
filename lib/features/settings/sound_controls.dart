@@ -123,9 +123,11 @@ Future<void> showSoundSheet(BuildContext context) {
   final account = AccountScope.of(context);
   return showToonSheet<void>(
     context,
-    // On its side the whole sheet fits only when it's tall.
-    height: MediaQuery.sizeOf(context).height < 600 ? 0.9 : 0.6,
+    // Only as tall as the controls (scrolls on a short screen).
+    height: 0.9,
+    fit: true,
     builder: (context) => ListView(
+      shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
         Center(
