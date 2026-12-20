@@ -51,6 +51,13 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
   finger meanwhile, which read as "touches don't register". `Toon.theme`
   sets a quicker builder; keep `enableOnBackInvokedCallback` in the
   manifest so the hold-to-peek back works.
+- A `MouseRegion` between a `Draggable` and its `GestureDetector` swallowed
+  drags in widget tests (chip bank, 68.10): wrap the Draggable from
+  outside instead.
+- Parallel agents in worktrees: give each its own files; the clashes on
+  merge were always the shared lists (`api.dart` routes, the TTL line in
+  `online.yml`, `docs/dev/app.md`). Keep both sides, then re-run the
+  version-gated online tests (a new `gameSince` needs the version bump).
 - Browser checks: Playwright against a local `flutter build web --wasm`
   served with COOP / COEP headers; change the DPR through CDP
   (`Emulation.setDeviceMetricsOverride`) to reproduce zoom glitches.

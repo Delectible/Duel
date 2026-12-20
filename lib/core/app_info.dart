@@ -24,12 +24,26 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      "Liar's Dice tidied up: with lots of players the seats sit in two rows, on its side too, so cups, "
-      'names and speech no longer overlap, and lifted cups are not cut off. The commentary line fades '
-      'cleanly instead of showing two lines at once.';
+      'New: Mahjong for up to four. Blackjack gets its own lounge and a home table with real chips. '
+      'Sunk has new rules. The chip bank is rebuilt and works across phones. Poker tournaments play '
+      'live with every table on the board, and with friends online. Kitchen Table cash games: put in 5 '
+      'to stay. Beat all five bosses to find a secret table. A stitched leather dice cup, snappier back '
+      'gesture and lots of polish.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
+    (
+      '1.10',
+      [
+        'Mahjong',
+        'Blackjack lounge and home table',
+        'Sunk, rethought',
+        'Chip bank across phones',
+        'Live and online tournaments',
+        'Kitchen Table poker',
+        'A secret final table',
+      ],
+    ),
     (
       '1.9',
       [
