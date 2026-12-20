@@ -40,6 +40,12 @@ void main() {
     await openFromHome(tester, bj.id, bj.name);
     expect(find.byType(GamePreviewScreen), findsNothing);
     expect(find.byKey(const Key('bj lobby')), findsOneWidget);
+    // The corner (How to play, Play at home) is further down the floor.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('play at home')),
+      300,
+      scrollable: find.descendant(of: find.byKey(const Key('bj lobby')), matching: find.byType(Scrollable)),
+    );
     expect(find.byKey(const Key('how to play')), findsOneWidget);
     expect(find.byKey(const Key('play at home')), findsOneWidget);
   });
