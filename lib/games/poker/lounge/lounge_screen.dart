@@ -11,6 +11,7 @@ import '../../../core/theme/toon.dart';
 import '../../../features/home/connection_bar.dart';
 import '../../../features/preview/game_preview_screen.dart';
 import '../../catalog.dart';
+import '../ui/final_table.dart';
 import '../ui/hand_chart.dart';
 import '../ui/rivals.dart';
 import 'cash_lobby.dart';
@@ -54,7 +55,7 @@ class LoungeScreen extends StatelessWidget {
       const _Heading('Rivals'),
       _Rivals(account: account),
       const SizedBox(height: 18),
-      _Heading('Achievements  ${account.earned.length} / ${Achievement.values.length}'),
+      _Heading('Achievements  ${account.earned.length} / ${_Achievements.shown(account).length}'),
       _Achievements(account: account),
     ];
     return Scaffold(
@@ -171,10 +172,18 @@ class _Header extends StatelessWidget {
               'Poker Lounge',
               style: Toon.text(28, weight: FontWeight.w700, color: Lounge.gold),
             ),
-            Text(
-              "Texas Hold'em, every way",
-              style: Toon.text(14, weight: FontWeight.w500, color: Lounge.dim),
-            ),
+            // The Final Table's title, once won.
+            if (account.earned.containsKey(Achievement.finalTable))
+              Text(
+                FinalTable.title,
+                key: const Key('lounge title'),
+                style: Toon.text(14, weight: FontWeight.w700, color: Lounge.ruby),
+              )
+            else
+              Text(
+                "Texas Hold'em, every way",
+                style: Toon.text(14, weight: FontWeight.w500, color: Lounge.dim),
+              ),
           ],
         ),
       ),
@@ -449,10 +458,16 @@ class _Achievements extends StatelessWidget {
 
   final Account account;
 
+  /// The achievements listed: the Final Table's stays secret until it opens.
+  static List<Achievement> shown(Account account) => [
+    for (final a in Achievement.values)
+      if (!a.secret || FinalTable.open(account.bossesBeaten) || account.earned.containsKey(a)) a,
+  ];
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final a in Achievement.values)
+      for (final a in shown(account))
         () {
           final earned = account.earned.containsKey(a);
           return Container(

@@ -23,31 +23,43 @@ import 'poker_guide.dart';
 import 'poker_controller.dart';
 import 'package:duel_engine/poker/bot.dart';
 import 'package:duel_engine/poker/tournament.dart';
+import 'final_table.dart';
 import 'lounge_games.dart';
 import 'rivals.dart';
+import '../../../core/cards/card_view.dart';
+import '../../../core/table/felts.dart';
 import 'table_stats.dart';
 import 'table_view.dart';
 import '../../../core/session/screen_awake.dart';
 
-/// A Poker Lounge game against bots: a boss on the ladder, or a
-/// tournament. [saved] picks one up again (the app closed mid-game).
+/// A Poker Lounge game against bots: a boss on the ladder, the Final
+/// Table, or a tournament. [saved] picks one up again (the app closed
+/// mid-game).
 class LoungeGame {
-  const LoungeGame.boss(Boss this.boss, {this.saved}) : tier = null;
-  const LoungeGame.tournament(TournamentTier this.tier, {this.saved}) : boss = null;
+  const LoungeGame.boss(Boss this.boss, {this.saved}) : tier = null, finale = false;
+  const LoungeGame.tournament(TournamentTier this.tier, {this.saved}) : boss = null, finale = false;
+  const LoungeGame.finale({this.saved}) : boss = null, tier = null, finale = true;
 
   final Boss? boss;
   final TournamentTier? tier;
+
+  /// The Final Table: every boss at once ([FinalTable]).
+  final bool finale;
+
+  /// The bots at the table, and their level.
+  int get bots => finale ? Boss.ladder.length : (boss != null ? 3 : tournamentSeats - 1);
 
   /// The game so far ([PokerController.snapshot]), to carry on from.
   final Map<String, Object?>? saved;
 
   /// For the stats.
-  String get gameId => boss != null ? 'bosses' : 'tournament';
+  String get gameId => boss != null || finale ? 'bosses' : 'tournament';
 
   /// The game in progress, as [Account.saveLoungeGame] keeps it.
   Map<String, Object?> save(Map<String, Object?> game, int stake) => {
     'kind': gameId,
     if (boss != null) 'boss': boss!.name,
+    if (finale) 'finale': true,
     if (tier != null) 'tier': tier!.name,
     'stake': stake,
     'game': game,
@@ -59,6 +71,7 @@ class LoungeGame {
     final game = (j['game'] as Map?)?.cast<String, Object?>();
     if (game == null) return null;
     if (Boss.byName('${j['boss']}') case final b?) return LoungeGame.boss(b, saved: game);
+    if (j['finale'] == true) return LoungeGame.finale(saved: game);
     final tier = TournamentTier.byName(j['tier'] as String?);
     return tier == null ? null : LoungeGame.tournament(tier, saved: game);
   }
@@ -67,7 +80,7 @@ class LoungeGame {
   static int savedStake(Map<String, Object?>? j) => j?['stake'] as int? ?? 0;
 
   /// "Lucky Lou" / "Regular tournament", for the Continue button.
-  String get label => boss?.name ?? '${tier!.label} tournament';
+  String get label => finale ? FinalTable.name : boss?.name ?? '${tier!.label} tournament';
 }
 
 /// Texas Hold'em Sit & Go against [bots] bots.
@@ -96,8 +109,8 @@ class PokerScreen extends StatefulWidget {
   /// the boss's stake, already taken).
   PokerScreen.lounge({super.key, required LoungeGame this.lounge, this.stake, this.pace = 1, this.seed})
     : party = null,
-      bots = lounge.boss != null ? 3 : tournamentSeats - 1,
-      difficulty = lounge.boss?.tableDifficulty ?? lounge.tier!.difficulty,
+      bots = lounge.bots,
+      difficulty = lounge.finale ? Difficulty.hard : lounge.boss?.tableDifficulty ?? lounge.tier!.difficulty,
       resultTimeout = null;
 
   final PartyService? party;
@@ -351,7 +364,20 @@ class _PokerScreenState extends State<PokerScreen> {
     _saved = null;
     final rng = widget.seed == null ? null : Random(widget.seed);
     final PokerController c;
-    if (lounge.boss case final b?) {
+    if (lounge.finale) {
+      final record = _account.rivalRecord(FinalTable.record);
+      c = _c = PokerController(
+        bots: widget.bots,
+        difficulty: widget.difficulty,
+        pace: widget.pace,
+        rng: rng,
+        you: _account.persona,
+        finale: true,
+        finaleRecord: (theirs: record.losses, yours: record.wins),
+        memoryOf: _account.memoryOf,
+        saved: saved,
+      );
+    } else if (lounge.boss case final b?) {
       final record = _account.rivalRecord(b.name);
       _rivalDone = false;
       c = _c = PokerController(
@@ -416,6 +442,17 @@ class _PokerScreenState extends State<PokerScreen> {
     if (_c.phase != TablePhase.finished || _ticket.settled) return;
     final lounge = widget.lounge!;
     _account.saveLoungeGame(null);
+    if (lounge.finale) {
+      // Last one standing, or nothing. Every boss saw how you played.
+      final won = _c.wonFinale;
+      _ticket.settlePrize(won ? FinalTable.prize : 0);
+      _account.rivalResult(FinalTable.record, won: won);
+      for (final b in Boss.ladder) {
+        _account.remember(b.name, _c.reads.players[0]);
+      }
+      if (won) _c.found.add(Achievement.finalTable);
+      return;
+    }
     if (lounge.boss case final b?) {
       final won = _c.beatRival;
       _ticket.settlePrize(won ? b.prize + (_c.yourPlace == 1 ? b.tableBonus : 0) : 0);
@@ -511,7 +548,12 @@ class _PokerScreenState extends State<PokerScreen> {
                   GameLayout(
                     top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
                     commentary: TableInfo(c: _c),
-                    table: TableView(c: _c),
+                    table: widget.lounge?.finale ?? false
+                        // The Final Table: its own dark felt, gold-trimmed cards.
+                        ? GoldCards(
+                            child: TableView(c: _c, felt: Felt.finale),
+                          )
+                        : TableView(c: _c),
                     controls: ActionBar(c: _c),
                   ),
                   if (widget.party case final party?) ReconnectingBar(on: party.trouble),
@@ -629,7 +671,7 @@ extension on _PokerScreenState {
   String _againLabel() {
     final party = widget.party;
     if (widget.lounge?.tier == TournamentTier.freeroll) return 'Tomorrow';
-    if (widget.lounge?.boss != null) return 'Rematch';
+    if (widget.lounge?.boss != null || (widget.lounge?.finale ?? false)) return 'Rematch';
     if (party == null) return 'Play again';
     final m = party.match;
     if (m == null || m['status'] != 'over') return 'Still playing…';
@@ -709,7 +751,11 @@ class _Hud extends StatelessWidget {
           const SizedBox(width: 8),
           // On its side the music button sits with the table's info.
           if (!SidePanel.of(context)) ...[const SoundButton(), const SizedBox(width: 6)],
-          GuideButton(title: "Texas Hold'em", stages: pokerGuide, current: () => pokerStage(c)),
+          GuideButton(
+            title: c.finale ? FinalTable.name : "Texas Hold'em",
+            stages: c.finale ? finaleGuide : pokerGuide,
+            current: () => pokerStage(c),
+          ),
         ],
       ),
     );
@@ -740,14 +786,20 @@ class _GameOver extends StatelessWidget {
     final players = c.fieldSize;
     final boss = c.boss;
     final tour = c is TournamentController ? c as TournamentController : null;
-    final title = boss != null
+    final title = c.finale
+        ? (won ? 'You beat them all!' : 'The bosses win')
+        : boss != null
         ? (c.beatRival ? 'You beat ${boss.name}!' : '${boss.name} wins')
         : tour != null && won
         ? 'Champion!'
         : won
         ? 'You won!'
         : 'Out in ${_ordinal(place)}';
-    final subtitle = boss != null
+    final subtitle = c.finale
+        ? (won
+              ? 'Last one standing at ${FinalTable.name}. Nobody has ever done that.'
+              : 'You went out ${_ordinal(place)} of $players. They\'ll be waiting for you.')
+        : boss != null
         ? 'You finished ${_ordinal(place)} of $players.'
               '${c.beatRival && boss.last ? ' The whole ladder is yours!' : ''}'
         : tour != null
@@ -759,6 +811,27 @@ class _GameOver extends StatelessWidget {
         : won
         ? 'You took every chip at a table of $players.'
         : 'Of $players players.';
+    // The boss has the last word (at the Final Table: the winner, or
+    // Madame Nine if it's you).
+    final hands = c.game.handsPlayed;
+    final (int, String)? last = c.finale
+        ? (won
+              ? (FinalTable.madame, 'The student surpasses all of us. Remarkable.')
+              : () {
+                  // The winner, or (they play on without you) the chip leader.
+                  final left = c.game.players.where((p) => p.seat != 0 && (p.place ?? 1) == 1);
+                  final top = left.isEmpty ? null : left.reduce((a, b) => b.stack > a.stack ? b : a);
+                  final seat = top?.seat ?? FinalTable.madame;
+                  return (seat, FinalTable.gotYou[seat]!);
+                }())
+        : boss == null
+        ? null
+        : (
+            1,
+            c.beatRival
+                ? boss.rival.lostToYou[hands % boss.rival.lostToYou.length]
+                : boss.rival.beatYou[hands % boss.rival.beatYou.length],
+          );
     return ColoredBox(
       color: Toon.ink.withValues(alpha: 0.5),
       child: Center(
@@ -795,6 +868,29 @@ class _GameOver extends StatelessWidget {
                       '${c.game.handsPlayed} hand${c.game.handsPlayed == 1 ? '' : 's'}',
                       style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
                     ),
+                    if (last case (final seat, final words)) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        key: const Key('last word'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Face(c.personas[seat], size: 44),
+                          const SizedBox(width: 8),
+                          // (Not a popping SpeechBubble: the card itself pops.)
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: Toon.box(Toon.cardFace, radius: 12, shadow: 2),
+                              child: Text(
+                                words,
+                                textAlign: TextAlign.center,
+                                style: Toon.text(14, color: Toon.on(Toon.cardFace)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     GameSummary(
                       c: c,
                       footer: c is OnlinePokerController

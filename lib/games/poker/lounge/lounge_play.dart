@@ -7,8 +7,12 @@ import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/doing.dart';
 import '../../../core/sound/sound.dart';
+import 'package:duel_engine/difficulty.dart';
+
+import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/party/party_call.dart';
+import '../ui/final_table.dart';
 import '../ui/lounge_games.dart';
 import '../ui/poker_screen.dart';
 import 'lounge_modes.dart';
@@ -30,8 +34,8 @@ Future<void> openLoungeGame(
           account: account,
           gameId: game.gameId,
           stake: account.placeStake(stake),
-          opponents: game.boss != null ? 3 : tournamentPlayers - 1,
-          difficulty: game.boss?.tableDifficulty ?? game.tier!.difficulty,
+          opponents: game.finale ? game.bots : (game.boss != null ? 3 : tournamentPlayers - 1),
+          difficulty: game.finale ? Difficulty.hard : game.boss?.tableDifficulty ?? game.tier!.difficulty,
         );
   if (game.tier == TournamentTier.freeroll && game.saved == null) account.enterFreeroll();
   Sound.play(Sfx.tap, gain: 0.6);
@@ -93,6 +97,7 @@ class _Row extends StatelessWidget {
     this.locked = false,
     this.done = false,
     this.color = Lounge.gold,
+    this.background = Lounge.night,
   });
 
   final String id;
@@ -102,7 +107,10 @@ class _Row extends StatelessWidget {
   final String button;
   final VoidCallback? onPlay;
   final bool locked, done;
-  final Color color;
+  final Color color, background;
+
+  /// The Final Table's row: its own red.
+  bool get finale => color == FinaleColors.blood;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -110,7 +118,7 @@ class _Row extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: Lounge.night,
+      color: background,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: done ? Lounge.gold : color.withValues(alpha: locked ? 0.25 : 0.6), width: 2),
     ),
@@ -122,19 +130,26 @@ class _Row extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      name,
-                      style: _text(17, weight: FontWeight.w700, color: locked ? Lounge.dim : Lounge.lamp),
-                    ),
-                  ),
-                  if (done) ...[
-                    const SizedBox(width: 6),
-                    const Icon(Icons.emoji_events_rounded, size: 18, color: Lounge.gold),
+              // The trophy follows the name, wrapped or not.
+              Text.rich(
+                TextSpan(
+                  text: name,
+                  children: [
+                    if (done)
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Icon(
+                            Icons.emoji_events_rounded,
+                            size: 18,
+                            color: color == FinaleColors.blood ? FinaleColors.ember : Lounge.gold,
+                          ),
+                        ),
+                      ),
                   ],
-                ],
+                ),
+                style: _text(17, weight: FontWeight.w700, color: locked ? Lounge.dim : Lounge.lamp),
               ),
               for (final l in lines)
                 Text(
@@ -157,13 +172,13 @@ class _Row extends StatelessWidget {
                 )
               : ToonButton(
                   key: Key('play $id'),
-                  color: Lounge.gold,
+                  color: finale ? FinaleColors.blood : Lounge.gold,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   onPressed: onPlay,
                   child: Text(
                     button,
                     textAlign: TextAlign.center,
-                    style: _text(14, weight: FontWeight.w700, color: Lounge.night),
+                    style: _text(14, weight: FontWeight.w700, color: finale ? Lounge.cream : Lounge.night),
                   ),
                 ),
         ),
@@ -245,20 +260,53 @@ class _Tiers extends StatelessWidget {
   }
 }
 
-class _Ladder extends StatelessWidget {
+/// The Final Table's colours: near-black plum, blood red.
+abstract final class FinaleColors {
+  static const plum = Color(0xFF1C1022);
+  static const blood = Color(0xFFD0414F);
+  static const ember = Color(0xFFFF8A80);
+}
+
+class _Ladder extends StatefulWidget {
   const _Ladder({required this.pace, this.seed});
 
   final double pace;
   final int? seed;
 
   @override
+  State<_Ladder> createState() => _LadderState();
+}
+
+class _LadderState extends State<_Ladder> {
+  final _finale = GlobalKey();
+
+  double get pace => widget.pace;
+  int? get seed => widget.seed;
+
+  @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
     final busy = account.loungeGame != null;
+    final finale = FinalTable.open(account.bossesBeaten);
     return Column(
       key: const Key('boss ladder'),
       children: [
         ContinueLoungeGame(pace: pace),
+        // Just unlocked: a word of warning (once), pointing the way.
+        if (finale && !account.sawTip(FinalTable.tip))
+          _FinaleTip(
+            onOk: () {
+              // Seen (tips don't tell the account's listeners): gone, and
+              // the way down to the table.
+              setState(() => account.tipShown(FinalTable.tip));
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final row = _finale.currentContext;
+                if (row != null && row.mounted) {
+                  Scrollable.ensureVisible(row, duration: const Duration(milliseconds: 500), alignment: 0.5);
+                }
+              });
+            },
+          ),
         for (final b in Boss.ladder)
           () {
             final rec = account.rivalRecord(b.name);
@@ -293,9 +341,119 @@ class _Ladder extends StatelessWidget {
                   : () => openLoungeGame(context, LoungeGame.boss(b), stake: b.stake, pace: pace, seed: seed),
             );
           }(),
+        if (finale)
+          () {
+            final rec = account.rivalRecord(FinalTable.record);
+            final why = busy
+                ? 'Finish your game first'
+                : account.balance < FinalTable.stake
+                ? 'Not enough ${account.currency.noun}'
+                : null;
+            return KeyedSubtree(
+              key: _finale,
+              child: _Row(
+                id: 'finale',
+                color: FinaleColors.blood,
+                background: FinaleColors.plum,
+                done: rec.wins > 0,
+                leading: const _BossCrowd(),
+                name: FinalTable.name,
+                lines: [
+                  'All five bosses at once, ${chips(FinalTable.bossStack)} chips each to your 1,500. '
+                      'Last one standing wins.',
+                  'Stake ${account.money(FinalTable.stake)} · win it for ${account.money(FinalTable.prize)}',
+                  if (rec.wins + rec.losses > 0)
+                    'Tried ${rec.wins + rec.losses} · won ${rec.wins}'
+                  else
+                    'They have been expecting you.',
+                ],
+                button: why ?? (rec.wins > 0 ? 'Rematch' : 'Sit down'),
+                onPlay: why != null
+                    ? null
+                    : () => openLoungeGame(
+                        context,
+                        const LoungeGame.finale(),
+                        stake: FinalTable.stake,
+                        pace: pace,
+                        seed: seed,
+                      ),
+              ),
+            );
+          }(),
       ],
     );
   }
+}
+
+/// The five bosses huddled together (the Final Table's face).
+class _BossCrowd extends StatelessWidget {
+  const _BossCrowd();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 46,
+    height: 46,
+    child: Stack(
+      children: [
+        for (final (k, at) in const [
+          Offset(0, 0),
+          Offset(22, 0),
+          Offset(0, 22),
+          Offset(22, 22),
+          Offset(11, 11),
+        ].indexed)
+          Positioned(left: at.dx, top: at.dy, child: Face(Boss.ladder[k].rival.persona, size: 24)),
+      ],
+    ),
+  );
+}
+
+/// The note once the Final Table unlocks: something is waiting below.
+class _FinaleTip extends StatelessWidget {
+  const _FinaleTip({required this.onOk});
+
+  final VoidCallback onOk;
+
+  @override
+  Widget build(BuildContext context) => Pop(
+    child: Container(
+      key: const Key('finale tip'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: FinaleColors.plum,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: FinaleColors.blood, width: 2.5),
+        boxShadow: const [BoxShadow(color: Lounge.night, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.local_fire_department_rounded, color: FinaleColors.blood, size: 30),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(FinalTable.unlocked, style: _text(15, color: Lounge.cream)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ToonButton(
+            key: const Key('intro ok'),
+            color: FinaleColors.blood,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            onPressed: onOk,
+            child: Text(
+              'Gulp. Show me',
+              style: _text(14, weight: FontWeight.w700, color: Lounge.cream),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// "Continue" for the lounge game left mid-way (the app closed): on the
@@ -325,6 +483,8 @@ class ContinueLoungeGame extends StatelessWidget {
         children: [
           if (game.boss case final b?)
             Face(b.rival.persona, size: 44)
+          else if (game.finale)
+            const _BossCrowd()
           else
             const Icon(Icons.emoji_events_rounded, color: Lounge.gold, size: 40),
           const SizedBox(width: 10),
@@ -417,6 +577,21 @@ class TrophyShelf extends StatelessWidget {
                     ],
                   ),
                 ),
+              // The Final Table: only once it's open.
+              if (FinalTable.open(account.bossesBeaten))
+                () {
+                  final won = account.rivalRecord(FinalTable.record).wins > 0;
+                  return slot(
+                    key: const Key('trophy finale'),
+                    lit: won,
+                    label: won ? FinalTable.title : 'Final Table',
+                    child: Icon(
+                      Icons.workspace_premium_rounded,
+                      size: 40,
+                      color: won ? FinaleColors.ember : Lounge.dim,
+                    ),
+                  );
+                }(),
               for (final t in TournamentTier.values)
                 () {
                   final best = account.tourneyRecord(t.name).best;

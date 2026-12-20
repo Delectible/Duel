@@ -109,3 +109,24 @@ String? pokerStage(PokerController c) {
       return h.street == Street.preflop ? 'preflop' : 'board';
   }
 }
+
+/// The guide at the Final Table: what's different about it, then the hand.
+const finaleGuide = [
+  GuideStage(
+    'finale',
+    'The Final Table',
+    'All five bosses at once, each sharper than at their own table, and all of them remember how you '
+        'play. They sit down with 2,000 chips each to your 1,500. You have to be the last one standing: '
+        'second place pays nothing.',
+    icon: Icons.local_fire_department_rounded,
+  ),
+  GuideStage(
+    'truce',
+    'The truce',
+    'While three or more bosses are left, they go easy on each other: with you out of the hand they '
+        'rarely bet into one another, and with you all in they check it down to see you beaten. The chips '
+        'have to come from you taking them. With two bosses left the truce is off.',
+    icon: Icons.handshake_rounded,
+  ),
+  ...pokerGuide,
+];

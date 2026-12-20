@@ -491,7 +491,18 @@ List<({String key, IconData icon, Color color, String title, String text})> _bad
       text: 'There\'s a price on their head: knock them out yourself for a bonus of half your stake.',
     ));
   }
-  if (seat == 1 && c.boss != null) {
+  if (c.finale && c.bossAt(seat) != null) {
+    final b = c.bossAt(seat)!;
+    out.add((
+      key: 'boss',
+      icon: Icons.local_fire_department_rounded,
+      color: Toon.orange,
+      title: 'Boss ${b.rung + 1}',
+      text:
+          '${b.habit} Sharper here than at their own table, and they remember how you play. '
+          '${c.truce ? 'The bosses keep a truce while three or more are left.' : 'The truce is off.'}',
+    ));
+  } else if (seat == 1 && c.boss != null) {
     final b = c.boss!;
     out.add((
       key: 'boss',
