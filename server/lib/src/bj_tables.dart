@@ -19,6 +19,14 @@ part of 'referee.dart';
 ///   net, once done), `left` / `decks` (the shoe), `shuffles`, `version`.
 /// - `bjSecrets/{table}`: the shoe's `seed` and `pos` (cards dealt from it
 ///   before this round).
+///
+/// A party's home table (`bj/home-{party}`, [isHomeTable]) works the same
+/// with play chips: no bots, only the party's members sit; whoever sits at
+/// it while it's empty sets it up (`home`: [HomeSetup], its stack, limits
+/// and house rules); everyone's chips are in `stacks` (uid -> chips, kept
+/// while they're up, so coming back finds them), never their wallet; and
+/// anyone refills to the starting stack between hands. Home tables expire
+/// a day after the last change, like games.
 extension BjTables on Referee {
   static const bjTurn = Duration(seconds: 25);
   static const bjBetting = Duration(seconds: 15);
@@ -36,8 +44,11 @@ extension BjTables on Referee {
 
   static const _looks = ['cap', 'shades', 'fin', 'spiky'];
 
-  /// Every table, caught up to now, and the one you're sitting at.
-  Future<Doc> bjLobby(Player p) => store.transaction((tx) async {
+  /// Every table, caught up to now, and the one you're sitting at. [party]:
+  /// your party, whose home table comes too (`home`: its doc, null if it
+  /// hasn't been set up; the key is there for apps to tell this referee
+  /// has home tables), and the home table you're seated at, if another.
+  Future<Doc> bjLobby(Player p, {String? party}) => store.transaction((tx) async {
     final tables = <Doc>[];
     String? mine;
     for (final table in bjTables) {
@@ -49,10 +60,34 @@ extension BjTables on Referee {
       if (_bjPeople(doc).any((s) => s['id'] == p.uid)) mine = table.id;
       tables.add(doc);
     }
+    final ours = party != null && await _inParty(tx, party, p.uid) ? homeTableId(party) : null;
+    final at = (await tx.get('players/${p.uid}'))?['at'];
+    final homes = {?ours, if (at is Map && at['kind'] == 'bj' && at['id'] is String) at['id']! as String}
+      ..removeWhere((id) => homeTableParty(id) == null);
+    Doc? home;
+    for (final id in homes) {
+      final saved = await tx.get('bj/$id');
+      final table = saved == null ? null : BjTable.ofDoc(saved);
+      if (table == null) continue;
+      final (doc, _) = await _bjLook(tx, table);
+      if (_bjPeople(doc).any((s) => s['id'] == p.uid)) mine = table.id;
+      if (id == ours) home = doc;
+      tables.add(doc);
+    }
+    return _bjLobbyAnswer(tx, p, tables, mine, home);
+  });
+
+  Future<Doc> _bjLobbyAnswer(Tx tx, Player p, List<Doc> tables, String? mine, Doc? home) async {
     // Sitting at a cash table: the app asks to leave it first.
     final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
-    return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere};
-  });
+    return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere, 'home': home};
+  }
+
+  /// [uid] is one of [party]'s members.
+  Future<bool> _inParty(Tx tx, String party, String uid) async {
+    final members = (await tx.get('parties/$party'))?['members'];
+    return members is List && members.contains(uid);
+  }
 
   /// [table] caught up to now: people gone too long are stood up, clocks
   /// that ran out are played, and the table goes quiet once nobody's left.
@@ -99,24 +134,83 @@ extension BjTables on Referee {
   /// Sits [p] at [tableId], in [seat] if it's open (else any open seat, or
   /// a bot's when the table's full).
   /// [checksIn]: an app that checks in ([Presence]); counted as here from now.
-  Future<Doc> bjSit(Player p, String tableId, {int? seat, bool checksIn = false}) => store.transaction((
-    tx,
-  ) async {
-    final table = _bjTableOf(tableId);
-    // One seat at a time: the app asks to leave another table first.
-    await _oneSeat(tx, p.uid, 'bj.${table.id}');
-    final doc = await _bjTable(tx, table);
-    final secret = await _bjSecret(tx, table);
+  /// [home]: at a party's home table that's empty, how to set it up
+  /// ([HomeSetup]; the usual if not given); at one with people, it's
+  /// joined as it is.
+  Future<Doc> bjSit(Player p, String tableId, {int? seat, bool checksIn = false, Object? home}) =>
+      store.transaction((tx) async {
+        final party = homeTableParty(tableId);
+        final BjTable table;
+        final Doc doc, secret;
+        if (party != null) {
+          if (!await _inParty(tx, party, p.uid)) {
+            throw const RefereeError(403, "That's another party's home table");
+          }
+          (table, doc, secret) = await _bjHomeFor(tx, tableId, HomeSetup.fromJson(home));
+        } else {
+          table = _bjTableOf(tableId);
+          doc = await _bjTable(tx, table);
+          secret = await _bjSecret(tx, table);
+        }
+        // One seat at a time: the app asks to leave another table first.
+        await _oneSeat(tx, p.uid, 'bj.${table.id}');
+        return _bjSitDown(tx, p, table, doc, secret, seat: seat, checksIn: checksIn);
+      });
+
+  /// A party's home table to sit at: caught up (the gone stood up); set up
+  /// afresh as [setup] while nobody's at it.
+  Future<(BjTable, Doc, Doc)> _bjHomeFor(Tx tx, String id, HomeSetup? setup) async {
+    final saved = await tx.get('bj/$id');
+    var table = saved == null ? null : BjTable.ofDoc(saved);
+    if (table == null) {
+      table = (setup ?? HomeSetup.usual).table(id: id);
+      return (table, await _bjTable(tx, table), await _bjSecret(tx, table));
+    }
+    final (doc, secret) = await _bjLook(tx, table);
+    final fresh = setup?.table(id: id);
+    if (fresh == null || fresh == table || _bjPeople(doc).isNotEmpty) return (table, doc, secret);
+    // A new setup: new limits, rules and stacks, and a new shoe for them.
+    doc
+      ..['home'] = setup!.toJson()
+      ..['rules'] = setup.rules.toJson()
+      ..['decks'] = setup.rules.decks
+      ..['stacks'] = <String, Object?>{}
+      ..['refills'] = <String, Object?>{}
+      ..['shuffles'] = (doc['shuffles'] as int? ?? 0) + 1;
+    secret
+      ..['seed'] = _rng.nextInt(1 << 31)
+      ..['pos'] = 0;
+    doc['left'] = _bjShoe(fresh, secret).left;
+    return (fresh, doc, secret);
+  }
+
+  Future<Doc> _bjSitDown(
+    Tx tx,
+    Player p,
+    BjTable table,
+    Doc doc,
+    Doc secret, {
+    int? seat,
+    bool checksIn = false,
+  }) async {
     final seats = _bjSeats(doc);
     if (seats.any((s) => s?['id'] == p.uid)) return doc;
     await _modGate();
-    final w = await tx.get('wallets/${p.uid}');
-    if (w == null) throw const RefereeError(409, 'Your balance is still being set up: try again in a moment');
-    final balance = w['balance']! as int;
-    if (balance < table.unlock) {
-      throw RefereeError(409, '${table.name} opens once your balance reaches ${table.unlock}');
+    if (table.playChips) {
+      // Play chips: a stack to start with (or the one left from before).
+      final stacks = _bjMap(doc['stacks']);
+      if (stacks[p.uid] is! int) doc['stacks'] = {...stacks, p.uid: table.stack};
+    } else {
+      final w = await tx.get('wallets/${p.uid}');
+      if (w == null) {
+        throw const RefereeError(409, 'Your balance is still being set up: try again in a moment');
+      }
+      final balance = w['balance']! as int;
+      if (balance < table.unlock) {
+        throw RefereeError(409, '${table.name} opens once your balance reaches ${table.unlock}');
+      }
+      if (balance < table.min) throw RefereeError(409, 'You need ${table.min} to play at the ${table.name}');
     }
-    if (balance < table.min) throw RefereeError(409, 'You need ${table.min} to play at the ${table.name}');
     var at = seat != null && seat >= 0 && seat < bjSeatCount && seats[seat] == null
         ? seat
         : seats.indexOf(null);
@@ -151,12 +245,37 @@ extension BjTables on Referee {
     _bump(doc);
     await _bjPut(tx, table, doc, secret);
     return doc;
+  }
+
+  /// [p] tops their play chips back up to the starting stack at a home
+  /// table (not while they have a hand in play).
+  Future<Doc> bjRefill(Player p, String tableId) => store.transaction((tx) async {
+    final table = await _bjTableIn(tx, tableId);
+    if (!table.playChips) throw const RefereeError(400, 'Only home tables have play chips');
+    if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
+    final doc = await _bjTable(tx, table);
+    final secret = await _bjSecret(tx, table);
+    final seat = _bjSeatOf(doc, p.uid);
+    if (_bjInRound(doc, seat) && doc['phase'] != 'done') {
+      throw const RefereeError(409, 'Refill once this hand is over');
+    }
+    final stacks = _bjMap(doc['stacks']);
+    final have = stacks[p.uid] as int? ?? 0;
+    if (have >= table.stack!) return doc;
+    final refills = _bjMap(doc['refills']);
+    doc
+      ..['stacks'] = {...stacks, p.uid: table.stack}
+      ..['refills'] = {...refills, p.uid: (refills[p.uid] as int? ?? 0) + 1};
+    _bjBack(doc, seat);
+    _bump(doc);
+    await _bjPut(tx, table, doc, secret);
+    return doc;
   });
 
   /// [p]'s bet for the coming round (0 = sitting this one out). Once every
   /// person has answered, the cards go out.
   Future<Doc> bjBet(Player p, String tableId, int amount) => store.transaction((tx) async {
-    final table = _bjTableOf(tableId);
+    final table = await _bjTableIn(tx, tableId);
     if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
@@ -169,8 +288,12 @@ extension BjTables on Referee {
       if (amount < table.min || amount > table.max) {
         throw RefereeError(400, 'Bet ${table.min} to ${table.max}');
       }
-      final balance = (await tx.get('wallets/${p.uid}'))?['balance'] as int? ?? 0;
-      if (balance < amount) throw const RefereeError(409, "Your balance doesn't cover that");
+      if (await _bjFunds(tx, table, doc, p.uid) < amount) {
+        throw RefereeError(
+          409,
+          table.playChips ? "You haven't the chips for that" : "Your balance doesn't cover that",
+        );
+      }
     }
     final wants = _bjMap(doc['wants']);
     wants['$seat'] = amount;
@@ -183,7 +306,7 @@ extension BjTables on Referee {
 
   /// [p]'s answer to insurance.
   Future<Doc> bjInsure(Player p, String tableId, bool yes) => store.transaction((tx) async {
-    final table = _bjTableOf(tableId);
+    final table = await _bjTableIn(tx, tableId);
     if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
@@ -201,7 +324,7 @@ extension BjTables on Referee {
 
   /// [p]'s move ([version]: the table as they saw it).
   Future<Doc> bjMove(Player p, String tableId, int version, String move) => store.transaction((tx) async {
-    final table = _bjTableOf(tableId);
+    final table = await _bjTableIn(tx, tableId);
     if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
@@ -212,9 +335,9 @@ extension BjTables on Referee {
     final m = BjMove.values.where((v) => v.name == move).firstOrNull;
     if (m == null) throw const RefereeError(400, 'Not a move');
     final r = _bjReplay(table, doc, secret);
-    final balance = (await tx.get('wallets/${p.uid}'))?['balance'] as int? ?? 0;
-    // What they can still cover: the wallet, less what doubles and splits
-    // already put on the table this round.
+    final balance = await _bjFunds(tx, table, doc, p.uid);
+    // What they can still cover: the wallet (or play chips), less what
+    // doubles and splits already put on the table this round.
     final free = balance - (r.round.staked(seat) - _bjBet(doc, seat)!);
     if (!r.round.moves(balance: free).contains(m)) throw const RefereeError(409, "You can't do that now");
     _bjMoves(doc).add([seat, m.name]);
@@ -234,7 +357,7 @@ extension BjTables on Referee {
   /// [device]: which of their devices is checking in.
   Future<Doc> bjTick(Player p, String tableId, {bool here = false, bool away = false, String? device}) =>
       store.transaction((tx) async {
-        final table = _bjTableOf(tableId);
+        final table = await _bjTableIn(tx, tableId);
         final doc = await _bjTable(tx, table);
         final secret = await _bjSecret(tx, table);
         if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
@@ -327,7 +450,7 @@ extension BjTables on Referee {
 
   /// Stands [p] up: now, or (mid-round, with cards) once the round's over.
   Future<Doc> bjLeave(Player p, String tableId) => store.transaction((tx) async {
-    final table = _bjTableOf(tableId);
+    final table = await _bjTableIn(tx, tableId);
     final doc = await _bjTable(tx, table);
     final secret = await _bjSecret(tx, table);
     final seat = _bjSeats(doc).indexWhere((s) => s?['id'] == p.uid);
@@ -478,11 +601,10 @@ extension BjTables on Referee {
       }
       final want = wants['$s'] as int? ?? 0;
       final uid = seat['id']! as String;
-      final w = await tx.get('wallets/$uid');
-      final balance = w?['balance'] as int? ?? 0;
-      if (want >= table.min && want <= balance && seat['leaving'] != true) {
+      final balance = await _bjFunds(tx, table, doc, uid);
+      if (want >= table.min && want <= table.max && want <= balance && seat['leaving'] != true) {
         bets[s] = want;
-        _setWallet(tx, uid, {...w!, 'balance': balance - want});
+        await _bjPay(tx, table, doc, uid, -want);
         seat['skips'] = 0;
       } else if (seat['away'] == true && seat['leaving'] != true) {
         // Sat out while their phone is quiet: no bet, no skip counted.
@@ -535,8 +657,7 @@ extension BjTables on Referee {
       if (seat['bot'] == true) {
         if ((seat['chips']! as int) >= bet ~/ 2 && _bjBot(table, seat).insure(shoe.trueCount)) insured.add(s);
       } else if (answers['$s'] == true) {
-        final balance = (await tx.get('wallets/${seat['id']}'))?['balance'] as int? ?? 0;
-        if (balance >= bet ~/ 2) insured.add(s);
+        if (await _bjFunds(tx, table, doc, seat['id']! as String) >= bet ~/ 2) insured.add(s);
       }
     }
     doc['insured'] = insured;
@@ -600,20 +721,14 @@ extension BjTables on Referee {
       final goneUid = _bjMap(doc['gone'])['$s'] as String?;
       if (seat == null || goneUid != null) {
         // They got up mid-round: still paid.
-        if (goneUid != null) {
-          final w = await tx.get('wallets/$goneUid');
-          if (w != null) {
-            _setWallet(tx, goneUid, {...w, 'balance': (w['balance']! as int) + _bjBet(doc, s)! + net});
-          }
-        }
+        if (goneUid != null) await _bjPay(tx, table, doc, goneUid, _bjBet(doc, s)! + net);
         continue;
       }
       if (seat['bot'] == true) {
         seat['chips'] = (seat['chips']! as int) + net;
       } else {
         final uid = seat['id']! as String;
-        final w = await tx.get('wallets/$uid');
-        if (w != null) _setWallet(tx, uid, {...w, 'balance': (w['balance']! as int) + _bjBet(doc, s)! + net});
+        await _bjPay(tx, table, doc, uid, _bjBet(doc, s)! + net);
         // Losses in a row, for the second chance.
         final lost = {..._bjMap(secret['lost'])};
         if (net < 0) {
@@ -657,7 +772,8 @@ extension BjTables on Referee {
       for (var s = 0; s < bjSeatCount; s++)
         if (seats[s] == null) s,
     ];
-    if (open.isNotEmpty && _rng.nextDouble() < 0.15) {
+    // Bots come and go at the casino; a home table is the party's own.
+    if (open.isNotEmpty && !table.playChips && _rng.nextDouble() < 0.15) {
       seats[open[_rng.nextInt(open.length)]] = _bjNewBot(table, seats);
     }
     doc['seats'] = [
@@ -712,9 +828,58 @@ extension BjTables on Referee {
 
   BjTable _bjTableOf(String id) => BjTable.byId(id) ?? (throw const RefereeError(404, 'No such table'));
 
+  /// The table [id]: a casino table, or a home table as it's been set up.
+  Future<BjTable> _bjTableIn(Tx tx, String id) async {
+    if (homeTableParty(id) == null) return _bjTableOf(id);
+    final doc = await tx.get('bj/$id');
+    return (doc == null ? null : BjTable.ofDoc(doc)) ?? (throw const RefereeError(404, 'No such table'));
+  }
+
+  /// What [uid] has to bet with at [table]: their pips (wallet), or at a
+  /// home table their play chips.
+  Future<int> _bjFunds(Tx tx, BjTable table, Doc doc, String uid) async => table.playChips
+      ? _bjMap(doc['stacks'])[uid] as int? ?? 0
+      : (await tx.get('wallets/$uid'))?['balance'] as int? ?? 0;
+
+  /// [delta] into (or out of) [uid]'s pips, or their play chips at a home
+  /// table.
+  Future<void> _bjPay(Tx tx, BjTable table, Doc doc, String uid, int delta) async {
+    if (table.playChips) {
+      final stacks = _bjMap(doc['stacks']);
+      doc['stacks'] = {...stacks, uid: (stacks[uid] as int? ?? 0) + delta};
+      return;
+    }
+    final w = await tx.get('wallets/$uid');
+    if (w != null) _setWallet(tx, uid, {...w, 'balance': (w['balance']! as int) + delta});
+  }
+
+  /// What people see the table called ("the Blackjack main floor").
+  static String _bjName(BjTable table) =>
+      table.playChips ? 'the home Blackjack table' : 'the Blackjack ${table.name.toLowerCase()}';
+
   Future<Doc> _bjTable(Tx tx, BjTable table) async {
     final doc = await tx.get('bj/${table.id}');
     if (doc != null) return doc;
+    if (table.playChips) {
+      // A home table: nobody there yet, no bots ever.
+      return {
+        'table': table.id,
+        'home': HomeSetup(
+          stack: table.stack!,
+          min: table.min,
+          max: table.max,
+          rules: table.onlineRules,
+        ).toJson(),
+        'seats': List<Doc?>.filled(bjSeatCount, null),
+        'stacks': <String, Object?>{},
+        'phase': 'idle',
+        'no': 0,
+        'version': 0,
+        'shuffles': 0,
+        'decks': table.onlineRules.decks,
+        'rules': table.onlineRules.toJson(),
+      };
+    }
     final seats = List<Doc?>.filled(bjSeatCount, null);
     final n = 1 + _rng.nextInt(4);
     final at = [for (var s = 0; s < bjSeatCount; s++) s]..shuffle(_rng);
@@ -742,10 +907,15 @@ extension BjTables on Referee {
   Future<void> _bjPut(Tx tx, BjTable table, Doc doc, Doc secret) async {
     final key = 'bj.${table.id}';
     final before = await _seatsBefore(tx, key, () async => _bjSeated(await tx.get('bj/${table.id}')));
-    tx.set('bj/${table.id}', doc);
-    tx.set('bjSecrets/${table.id}', secret);
-    final name = 'the Blackjack ${table.name.toLowerCase()}';
-    await _noteSeats(tx, key, 'bj', table.id, name, before, _bjSeated(doc));
+    if (table.playChips) {
+      // A home table goes a day after its last change.
+      _put(tx, 'bj/${table.id}', doc);
+      _put(tx, 'bjSecrets/${table.id}', secret);
+    } else {
+      tx.set('bj/${table.id}', doc);
+      tx.set('bjSecrets/${table.id}', secret);
+    }
+    await _noteSeats(tx, key, 'bj', table.id, _bjName(table), before, _bjSeated(doc));
   }
 
   static Set<String> _bjSeated(Doc? doc) => {
