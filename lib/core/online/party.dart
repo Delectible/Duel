@@ -108,6 +108,9 @@ class PartyService extends ChangeNotifier {
   final Account account;
   final DateTime Function() _clock;
 
+  /// This phone's time, as the service keeps it (tests: the test clock).
+  DateTime get clockNow => _clock();
+
   /// Away from the table while the app runs ([Absent]: a hidden desktop
   /// tab, "Are you still here?"): a bot holds your seat meanwhile.
   final ValueListenable<bool> _absent;

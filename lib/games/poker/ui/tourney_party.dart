@@ -1,0 +1,916 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'package:duel_engine/poker/tournament.dart';
+import '../../../core/account/account.dart';
+import '../../../core/account/stake.dart';
+import '../../../core/avatars/faces.dart';
+import '../../../core/help/game_guide.dart';
+import '../../../core/online/party.dart';
+import '../../../core/online/reconnecting.dart';
+import '../../../core/session/away.dart';
+import '../../../core/session/screen_awake.dart';
+import '../../../core/table/table_bits.dart';
+import '../../../core/theme/desktop.dart';
+import '../../../core/theme/toon.dart';
+import '../../../features/party/lobby.dart';
+import '../../../features/party/party_call.dart';
+import '../../../features/settings/sound_controls.dart';
+import '../lounge/lounge_modes.dart';
+import 'action_bar.dart';
+import 'poker_controller.dart';
+import 'poker_guide.dart';
+import 'table_stats.dart';
+import 'table_view.dart';
+import 'tourney_live.dart';
+
+/// The poker tournament with your party, online: everyone in the party
+/// (and its bots) in a field of 12, 18 or 27 filled with bots, every table
+/// playing at once on the referee's clock. You play your own table here;
+/// the LIVE board shows every table, and once you're out you can watch any
+/// of them with the hole cam. Leaving (or your phone going quiet) sits you
+/// out: your chips are blinded away until you're back, as in a real
+/// tournament, and you can still finish in the money.
+
+String _ordinal(int n) => switch (n % 100) {
+  11 || 12 || 13 => '${n}th',
+  _ => switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th',
+  },
+};
+
+/// The tournament in a party match's public state.
+Tournament? tourneyOf(Doc? m) {
+  final j = ((m?['state'] as Map?)?['t'] as Map?)?.cast<String, Object?>();
+  return j == null ? null : Tournament.fromJson(j);
+}
+
+/// Follows the party's tournament: the feed every screen reads (the board,
+/// the tables), the referee's clock, your cards and the hole cam, and
+/// claims whatever is due (the referee has no clock of its own: every
+/// phone in the tournament asks once something's due, the first to ask
+/// moves it on).
+class TourneyLink {
+  TourneyLink(this.party, {required Persona you, this.onReset})
+    : matchId = party.match!['id']! as String,
+      _last = party.match {
+    final m = party.match!;
+    final t = tourneyOf(m)!;
+    final stake = m['stake'] as int? ?? 0;
+    feed = TourneyFeed(
+      t,
+      you: you,
+      title: 'Party tournament',
+      pool: stake * t.field,
+      meId: party.uid,
+      prizes: stake > 0,
+    )..clock = serverNow;
+    _heard(m);
+    party.addListener(_changed);
+    _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
+    _changed();
+  }
+
+  final PartyService party;
+  final String matchId;
+
+  /// Something went wrong between your table and the referee (a move
+  /// turned down): the screen builds your table afresh.
+  final VoidCallback? onReset;
+
+  late final TourneyFeed feed;
+  late final Timer _tick;
+  var _disposed = false;
+
+  Doc? _last;
+
+  /// This link's match (as it last was once the party has moved on).
+  Doc? get match {
+    final m = party.match;
+    if (m?['id'] == matchId) _last = m;
+    return _last;
+  }
+
+  bool get live => match?['status'] == 'live';
+
+  // --- The referee's clock ----------------------------------------------------
+
+  int _serverAt = 0;
+  DateTime _heardAt = DateTime.now();
+  Object? _turnAt;
+
+  /// The referee's time now, from its last word (`turnAt`: when it wrote
+  /// the match) and this phone's clock since.
+  int serverNow() => _serverAt + party.clockNow.difference(_heardAt).inMilliseconds;
+
+  void _heard(Doc m) {
+    final at = m['turnAt'];
+    if (at == _turnAt || at is! int) return;
+    _turnAt = at;
+    _serverAt = at;
+    _heardAt = party.clockNow;
+  }
+
+  // --- Following the match ----------------------------------------------------
+
+  String? _mineKey;
+
+  void _changed() {
+    if (_disposed) return;
+    final m = match;
+    if (m == null) return;
+    _heard(m);
+    var changed = false;
+    final t = tourneyOf(m);
+    if (t != null && m['version'] != _version) {
+      _version = m['version'];
+      feed.t = t;
+      changed = true;
+    }
+    // Your cards, and the hole cam once you're out.
+    final mine = party.mine;
+    final key = '${mine?['me']}|${mine?['cam']}';
+    if (key != _mineKey) {
+      _mineKey = key;
+      final me = (mine?['me'] as Map?)?.cast<String, Object?>();
+      feed.mine = me == null
+          ? null
+          : (
+              table: me['table']! as int,
+              no: me['no']! as int,
+              cards: [for (final c in me['cards']! as List) '$c'],
+            );
+      final cam = (mine?['cam'] as Map?) ?? const {};
+      feed
+        ..holes = {
+          for (final e in cam.entries)
+            int.parse('${e.key}'): {
+              for (final h in (((e.value as Map)['holes'] as Map?) ?? const {}).entries)
+                int.parse('${h.key}'): [for (final c in h.value as List) '$c'],
+            },
+        }
+        ..holeNo = {for (final e in cam.entries) int.parse('${e.key}'): (e.value as Map)['no'] as int};
+      if (!changed) feed.changed();
+    }
+  }
+
+  Object? _version;
+  int? _claimed;
+  DateTime _claimedAt = DateTime.now();
+
+  /// Every second: the board's clock ticks, and anything due is claimed
+  /// (once per version, again every few seconds if nothing came of it).
+  void _second() {
+    if (_disposed || party.match?['id'] != matchId) return;
+    party.watchdog();
+    feed.changed();
+    final m = match;
+    if (m == null || !live) return;
+    final due = m['deadline'] as int?;
+    if (due == null) return;
+    final now = party.clockNow;
+    if (serverNow() < due + 1200) return;
+    final v = m['version'] as int?;
+    if (_claimed == v && now.difference(_claimedAt).inSeconds < 4) return;
+    _claimed = v;
+    _claimedAt = now;
+    unawaited(party.claimTimeout());
+  }
+
+  /// Your move at your table (the referee checks it against the hand).
+  void send(Map<String, Object?> move) {
+    unawaited(
+      party.move(move).then((e) {
+        if (e != null && !_disposed) onReset?.call();
+      }),
+    );
+  }
+
+  /// Back from sitting out.
+  Future<String?> back() => party.move(const {'k': 'back'});
+
+  void dispose() {
+    _disposed = true;
+    _tick.cancel();
+    party.removeListener(_changed);
+    feed.dispose();
+  }
+}
+
+/// The tournament's screen: your table (or the last one you sat at, once
+/// you're out), the blinds clock and LIVE board, and its moments: the seat
+/// draw, the final table, sitting out, going out, the champion.
+class TourneyPartyScreen extends StatefulWidget {
+  const TourneyPartyScreen({super.key, required this.party, this.pace = 1});
+
+  final PartyService party;
+
+  /// Multiplies the table's delays (tests).
+  final double pace;
+
+  @override
+  State<TourneyPartyScreen> createState() => _TourneyPartyScreenState();
+}
+
+class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
+  TourneyLink? _link;
+  LiveTableController? _c;
+  StakeTicket? _ticket;
+  String? _matchId;
+  late Account _account;
+
+  /// The seat draw is up (a tournament that hasn't started).
+  var _draw = false;
+
+  /// The last final-table call shown, and the one showing.
+  var _finalSeen = 0;
+  int? _finalShow;
+
+  /// What the overlays were last built for (rebuilt only when it changes).
+  String? _shape;
+
+  PartyService get party => widget.party;
+  TourneyFeed? get _feed => _link?.feed;
+
+  @override
+  void initState() {
+    super.initState();
+    _account = AccountScope.maybeRead(context) ?? Account();
+    party.showing(this, 'tourney');
+    party.addListener(_follow);
+    _follow();
+  }
+
+  void _follow() {
+    if (!mounted) return;
+    final m = party.match;
+    if (m == null || m['game'] != 'tourney' || tourneyOf(m) == null) return;
+    if (m['id'] != _matchId) return setState(() => _fresh(m));
+    _place();
+    _settle();
+    final feed = _feed!;
+    final me = feed.me;
+    final fin = feed.t.events.where((e) => e.kind == 'final').lastOrNull?.n ?? 0;
+    if (fin > _finalSeen) {
+      _finalSeen = fin;
+      if (me?.live ?? false) _finalShow = fin;
+    }
+    final shape = [
+      me?.live,
+      me?.away,
+      me?.table,
+      feed.t.over,
+      m['status'],
+      party.leftGame,
+      party.trouble,
+      _finalShow,
+      _c?.tableNo,
+    ].join('|');
+    if (shape != _shape) setState(() => _shape = shape);
+  }
+
+  /// A new tournament: its feed, its stake, your table.
+  void _fresh(Doc m) {
+    _matchId = m['id'] as String?;
+    _c?.dispose();
+    _c = null;
+    _link?.dispose();
+    final link = _link = TourneyLink(party, you: _account.persona, onReset: _resetTable);
+    _ticket = party.ticket(_account, m);
+    final t = link.feed.t;
+    _draw = link.feed.now < t.startedAt && (link.feed.me?.live ?? false);
+    _finalSeen = t.events.where((e) => e.kind == 'final').lastOrNull?.n ?? 0;
+    _finalShow = null;
+    _place();
+  }
+
+  /// Your table: where the tournament sits you (a new one once the hand
+  /// you were in is over there). Out, you stay at the last one.
+  void _place() {
+    final link = _link;
+    final me = link?.feed.me;
+    if (link == null || me == null) return;
+    final c = _c;
+    if (c != null && c.tableNo == me.table && c.mySeat == me.seat) return;
+    if (c != null && !me.live) return;
+    if (c != null && c.hand != null && c.handIndex(0) != null) return;
+    c?.removeListener(_place);
+    c?.dispose();
+    // Kept before it starts: starting tells its listeners (this) at once.
+    final next = _c = LiveTableController.seated(
+      link.feed,
+      me.table,
+      me.seat,
+      send: link.send,
+      pace: widget.pace,
+    )..addListener(_place);
+    next.start();
+    if (mounted && c != null) setState(() {});
+  }
+
+  /// A move was turned down: your table from the tournament as it is.
+  void _resetTable() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _c?.removeListener(_place);
+        _c?.dispose();
+        _c = null;
+        _place();
+      });
+    });
+  }
+
+  /// Over: the stats (the referee moved the pips).
+  void _settle() {
+    final t = _ticket, m = party.match;
+    if (t == null || t.settled || m == null || m['id'] != _matchId || m['status'] != 'over') return;
+    final payouts = (m['result'] as Map?)?['payouts'];
+    if (t.stake > 0 && payouts is! Map) return;
+    final won = ((payouts as Map?)?['${party.seat}'] as int?) ?? 0;
+    final me = _feed?.me;
+    t.settle(
+      t.stake == 0
+          ? (me?.place == 1 ? Outcome.win : Outcome.loss)
+          : won > t.stake
+          ? Outcome.win
+          : won == t.stake
+          ? Outcome.tie
+          : Outcome.loss,
+    );
+  }
+
+  Future<void> _leave() async {
+    final me = _feed?.me;
+    final going = party.inGame && party.match?['id'] == _matchId && party.match?['status'] == 'live';
+    if (going && (me?.live ?? false)) {
+      final ok = await askToon(
+        context,
+        title: 'Leave the tournament?',
+        body:
+            'You sit out from now: your chips are blinded away, and you can still finish in the money. '
+            'Rejoin from the party any time.',
+      );
+      if (!ok || !mounted) return;
+    }
+    // Out already, only watching: you just go (it plays on without you).
+    if (going) await party.forfeit();
+    if (mounted) await toParty(context);
+  }
+
+  void _openBoard() {
+    final feed = _feed;
+    if (feed != null) unawaited(openTourneyBoard(context, feed, table: _c, pace: widget.pace));
+  }
+
+  @override
+  void dispose() {
+    party.removeListener(_follow);
+    party.hidden(this);
+    _c?.removeListener(_place);
+    _c?.dispose();
+    _link?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = _feed, c = _c, ticket = _ticket;
+    if (feed == null || c == null || ticket == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final m = party.match?['id'] == _matchId ? party.match : null;
+    final me = feed.me;
+    final over = m?['status'] == 'over' || feed.t.over;
+    final out = me != null && !me.live && !over;
+    return KeepAwake(
+      on: party.inGame && m != null && !over && (me?.live ?? false),
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_leave());
+        },
+        child: Scaffold(
+          body: Zoom.game(
+            child: SafeArea(
+              child: Stack(
+                children: [
+                  ListenableBuilder(
+                    listenable: c,
+                    builder: (context, _) => GameLayout(
+                      top: _Top(c: c, feed: feed, ticket: ticket, onLeave: _leave),
+                      commentary: TableInfo(c: c),
+                      table: TableView(c: c),
+                      controls: ActionBar(c: c),
+                    ),
+                  ),
+                  ReconnectingBar(on: party.trouble),
+                  if (party.leftGame && m != null)
+                    Positioned.fill(
+                      child: LeftCard(party: party, onLeave: () => toParty(context)),
+                    )
+                  else if (me != null && me.live && me.away && !over)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 12,
+                      child: _SittingOut(onBack: () => unawaited(_link?.back())),
+                    ),
+                  if (_finalShow case final n?)
+                    Positioned.fill(
+                      child: FinalTableBanner(key: ValueKey('final $n'), feed: feed, pace: widget.pace),
+                    ),
+                  if (_draw)
+                    Positioned.fill(
+                      child: SeatDraw(
+                        feed: feed,
+                        pace: widget.pace,
+                        onDone: () {
+                          if (mounted) setState(() => _draw = false);
+                        },
+                      ),
+                    ),
+                  if (out)
+                    Positioned.fill(
+                      child: _OutCard(feed: feed, me: me, onWatch: _openBoard, onLeave: _leave),
+                    ),
+                  if (over && m != null)
+                    Positioned.fill(
+                      child: _Finished(
+                        feed: feed,
+                        party: party,
+                        ticket: ticket,
+                        face: _account.persona,
+                        onBoard: _openBoard,
+                        onLeave: () => toParty(context),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Back, the title and stake, who's left and the blinds clock.
+class _Top extends StatelessWidget {
+  const _Top({required this.c, required this.feed, required this.ticket, required this.onLeave});
+
+  final LiveTableController c;
+  final TourneyFeed feed;
+  final StakeTicket ticket;
+  final VoidCallback onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = SidePanel.of(context);
+    return Padding(
+      padding: side ? const EdgeInsets.fromLTRB(12, 4, 12, 2) : const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Row(
+        children: [
+          ToonButton(
+            key: const Key('leave tourney'),
+            color: Toon.card,
+            padding: const EdgeInsets.all(8),
+            tooltip: 'Leave',
+            onPressed: onLeave,
+            child: const Icon(Icons.arrow_back_rounded),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Table ${c.tableNo + 1}',
+                      maxLines: 1,
+                      style: Toon.text(18, weight: FontWeight.w700),
+                    ),
+                    StakeBadge(ticket),
+                  ],
+                ),
+                ListenableBuilder(
+                  listenable: feed,
+                  builder: (context, _) {
+                    final t = feed.t;
+                    final (sb, bb) = t.blindsAtNow(feed.now);
+                    final clock = levelClock(t, feed.now);
+                    return Text(
+                      '${t.left} left · '
+                      'Blinds ${chips(sb)} / ${chips(bb)}${clock == null ? '' : ' · up in $clock'}',
+                      key: const Key('tourney clock'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (!side) ...[const SoundButton(), const SizedBox(width: 6)],
+          GuideButton(title: "Texas Hold'em", stages: pokerGuide, current: () => pokerStage(c)),
+        ],
+      ),
+    );
+  }
+}
+
+/// You're sitting out (your clock ran out, or your phone went quiet):
+/// dealt in again once you say so.
+class _SittingOut extends StatelessWidget {
+  const _SittingOut({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Pop(
+      child: Container(
+        key: const Key('sitting out'),
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+        decoration: Toon.box(Toon.paper, radius: 16, shadow: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                'You\'re sitting out: your hands fold.',
+                style: Toon.text(15, weight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 10),
+            ToonButton(
+              key: const Key('im back'),
+              color: Toon.green,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              onPressed: onBack,
+              child: const Text("I'm back"),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Out before the end: your place, your prize (paid at the end), and the
+/// rest to watch.
+class _OutCard extends StatelessWidget {
+  const _OutCard({required this.feed, required this.me, required this.onWatch, required this.onLeave});
+
+  final TourneyFeed feed;
+  final Entrant me;
+  final VoidCallback onWatch;
+  final VoidCallback onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.maybeRead(context) ?? Account();
+    final t = feed.t;
+    final place = me.place ?? t.left + 1;
+    final prize = t.prizeFor(feed.pool, place);
+    final cashed = place <= t.shares.length;
+    return ColoredBox(
+      color: Toon.ink.withValues(alpha: 0.55),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Pop(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: ToonBox(
+                key: const Key('tourney out'),
+                color: Toon.paper,
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Face(feed.you, size: 64),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Out in ${_ordinal(place)}',
+                      textAlign: TextAlign.center,
+                      style: Toon.text(28, weight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      cashed
+                          ? (prize > 0
+                                ? 'In the money! ${account.money(prize)} is yours when it ends.'
+                                : 'In the money: ${_ordinal(place)} of ${t.field}.')
+                          : '${t.left} still in. Watch the rest: every table, every card.',
+                      textAlign: TextAlign.center,
+                      style: Toon.text(16, weight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ToonButton(
+                            key: const Key('over leave'),
+                            color: Toon.card,
+                            onPressed: onLeave,
+                            child: const FittedBox(child: Text('Back to party', maxLines: 1)),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ToonButton(
+                            key: const Key('watch rest'),
+                            color: Toon.red,
+                            onPressed: onWatch,
+                            child: const FittedBox(child: Text('Watch the rest', maxLines: 1)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// It's over: the champion, your place and prize, the podium.
+class _Finished extends StatelessWidget {
+  const _Finished({
+    required this.feed,
+    required this.party,
+    required this.ticket,
+    required this.face,
+    required this.onBoard,
+    required this.onLeave,
+  });
+
+  final TourneyFeed feed;
+  final PartyService party;
+  final StakeTicket ticket;
+  final Persona face;
+  final VoidCallback onBoard;
+  final VoidCallback onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.maybeRead(context) ?? Account();
+    final t = feed.t;
+    final me = feed.me;
+    final standings = t.standings;
+    final place = me == null ? null : (me.place ?? standings.indexOf(me) + 1);
+    final champ = standings.firstOrNull;
+    final m = party.match;
+    final asked = ((m?['rematch'] as List?) ?? const []).contains(party.uid);
+    final ended = (m?['result'] as Map?)?['reason'] == 'ended';
+    return GameOverCard(
+      face: face,
+      won: place == 1,
+      title: place == 1
+          ? 'Champion!'
+          : place == null
+          ? 'It\'s over'
+          : 'You finished ${_ordinal(place)}',
+      subtitle: ended
+          ? 'The tournament was stopped: places as the chips stood.'
+          : place == 1
+          ? 'You beat all ${t.field} players.'
+          : '${champ?.name ?? 'Someone'} won the tournament.',
+      ticket: ticket,
+      extra: Column(
+        key: const Key('podium'),
+        children: [
+          for (final (k, e) in standings.take(t.shares.length).indexed)
+            Text(
+              '${_ordinal(e.place ?? k + 1)}  ${e.name}'
+              '${feed.pool > 0 ? '  ${account.money(t.prizeFor(feed.pool, e.place ?? k + 1))}' : ''}',
+              style: Toon.text(
+                15,
+                weight: e.id == party.uid ? FontWeight.w700 : FontWeight.w500,
+                color: e.id == party.uid ? Toon.fg : Toon.muted,
+              ),
+            ),
+        ],
+      ),
+      onAgain: asked || m?['status'] != 'over' ? null : () => unawaited(party.rematch()),
+      againLabel: asked ? 'Waiting…' : 'Play again',
+      leaveLabel: 'Back to party',
+      onLeave: onLeave,
+    );
+  }
+}
+
+// --- Setting it up in the Poker Lounge ------------------------------------------
+
+/// The party's tournament in the lounge: how it works, and the host's
+/// picks (field, seating, buy-in).
+const partyTourneyMode = LoungeMode(
+  id: 'party tourney',
+  name: 'Party Tournament',
+  tagline: 'Your party in a field of bots. Every table live.',
+  icon: Icons.emoji_events_rounded,
+  color: Lounge.sky,
+  open: true,
+  how: [
+    'Everyone in the party takes a seat in a field of 12, 18 or 27 (bots fill the rest), two to five tables '
+        'of six. Everyone starts with 1,500 chips; the blinds go up every three minutes at every table.',
+    'Seating: the draw spreads you around the tables at random, as on TV; Together puts the party at one '
+        'table.',
+    'Every table plays at once. Tap LIVE for the board: every table, the chip counts, the prizes. Out of '
+        'it? Watch any table with every card face up.',
+    'Tables break up as players go, and the last six meet at the final table.',
+    'With a buy-in, everyone pays it (the bots\' from the bank) and the top three are paid (four of 27): '
+        'half, 30% and 20% of the pool.',
+    'Your time runs out, or you leave? You sit out: your hands fold and the blinds eat your chips, but you '
+        'can come back, and still finish in the money.',
+  ],
+);
+
+/// The Party Tournament page (Friend mode, in the Poker Lounge).
+class PartyTourneyScreen extends StatelessWidget {
+  const PartyTourneyScreen({super.key, required this.party});
+
+  final PartyService party;
+
+  @override
+  Widget build(BuildContext context) => LoungeModeScreen(
+    mode: partyTourneyMode,
+    play: PartyTourneySetup(party: party),
+  );
+}
+
+/// The host's picks and Start.
+class PartyTourneySetup extends StatefulWidget {
+  const PartyTourneySetup({super.key, required this.party});
+
+  final PartyService party;
+
+  @override
+  State<PartyTourneySetup> createState() => _PartyTourneySetupState();
+}
+
+class _PartyTourneySetupState extends State<PartyTourneySetup> {
+  var _field = tournamentPlayers;
+  var _together = false;
+  var _buyIn = 0;
+  var _busy = false;
+
+  /// The buy-ins, as the lounge's own (none, Regular, Main Event).
+  static const buyIns = [0, 500, 5000];
+
+  /// The bots play as the lounge's at the same buy-in.
+  static String _level(int buyIn) => switch (buyIn) {
+    0 => 'easy',
+    500 => 'normal',
+    _ => 'hard',
+  };
+
+  Future<void> _start() async {
+    final party = widget.party;
+    setState(() => _busy = true);
+    final options = {'field': _field, 'seating': _together ? 'together' : 'draw', 'level': _level(_buyIn)};
+    final error = party.mode == 'vote'
+        ? await party.vote('tourney', stake: _buyIn, options: options)
+        : await party.start('tourney', stake: _buyIn, options: options);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.of(context);
+    final party = widget.party;
+    TextStyle text(double size, {FontWeight weight = FontWeight.w600, Color color = Lounge.cream}) =>
+        TextStyle(fontFamily: 'Fredoka', fontSize: size, fontWeight: weight, color: color, height: 1.3);
+    Widget pick<T>(String label, List<(T, String)> options, T value, void Function(T) onPick) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: text(15, weight: FontWeight.w700, color: Lounge.dim),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (v, name) in options)
+                ToonButton(
+                  key: Key('$label $v'),
+                  color: v == value ? Lounge.gold : Lounge.night,
+                  radius: 12,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  onPressed: () => setState(() => onPick(v)),
+                  child: Text(
+                    name,
+                    style: text(15, weight: FontWeight.w700, color: v == value ? Lounge.night : Lounge.cream),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return ListenableBuilder(
+      listenable: party,
+      builder: (context, _) {
+        final pool = _buyIn * _field;
+        final shares = Tournament.paidFor(_field);
+        final playing = party.playing;
+        final vote = party.mode == 'vote';
+        final canPick = party.canStart || vote;
+        final people = party.size;
+        final why = !party.inParty
+            ? 'Playing with friends needs the internet.'
+            : playing
+            ? (party.match?['game'] == 'tourney'
+                  ? 'The tournament is on.'
+                  : 'A game is being played. Finish it first.')
+            : people < 2
+            ? 'Needs 2+ players: invite a friend.'
+            : !canPick
+            ? '${party.hostName} picks and starts it. It opens here by itself.'
+            : null;
+        return Container(
+          key: const Key('party tourney setup'),
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Lounge.panel,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Lounge.gold, width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              pick('Players', [for (final f in tournamentFields) (f, '$f')], _field, (v) => _field = v),
+              pick(
+                'Seating',
+                const [(false, 'The draw'), (true, 'Together')],
+                _together,
+                (v) => _together = v,
+              ),
+              pick(
+                'Buy-in',
+                [for (final b in buyIns) (b, b == 0 ? 'For fun' : account.money(b))],
+                _buyIn,
+                (v) => _buyIn = v,
+              ),
+              Text(
+                '${tablesFor(_field)} tables · ${people.clamp(0, _field)} of you, ${_field - people} bots'
+                '${pool > 0 ? ' · pool ${account.money(pool)}, top ${shares.length} paid' : ' · no pips'}',
+                key: const Key('tourney summary'),
+                style: text(14, weight: FontWeight.w500, color: Lounge.dim),
+              ),
+              const SizedBox(height: 12),
+              if (why != null)
+                Text(
+                  why,
+                  key: const Key('tourney why'),
+                  style: text(15, color: Lounge.lamp),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: ToonButton(
+                    key: const Key('start tourney'),
+                    color: Lounge.gold,
+                    onPressed: _busy || party.busy ? null : _start,
+                    child: Text(
+                      vote ? 'Vote for it' : 'Start the tournament',
+                      style: text(17, weight: FontWeight.w700, color: Lounge.night),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

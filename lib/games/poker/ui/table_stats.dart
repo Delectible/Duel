@@ -116,7 +116,8 @@ class TableInfo extends StatelessWidget {
           icon: rank == 1 ? Icons.emoji_events_rounded : null,
           color: rank == 1 ? Toon.yellow : null,
         ),
-      if (mine > 0 || !c.isCash)
+      // (Out of a tournament: no stack to count.)
+      if (mine > 0 || (!c.isCash && field == null))
         pill('You ${(mine / bb).toStringAsFixed(mine >= bb * 10 ? 0 : 1)} BB', key: const Key('your bb')),
       if (field != null)
         pill(

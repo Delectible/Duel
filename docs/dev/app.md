@@ -251,11 +251,18 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   memory weight rising up the ladder; `TournamentTier`; `memoryLine`),
   played on `PokerScreen.lounge(LoungeGame)`. Bosses: a `PokerController`
   with `boss` (seat 1). Tournaments: engine `duel_engine/poker/
-  tournament.dart` (`Tournament`: 18 `Entrant`s, three tables,
-  `playHand` for the other tables, `endRound` places, `balance` breaks /
-  evens tables, you never move; `TournamentTable`) and
+  tournament.dart` (`Tournament`: 12 / 18 / 27 `Entrant`s, tables of
+  six on one clock: `advance(time)` plays every table hand by hand
+  (`LiveHand` timelines, bots' moves timed for the screen), blinds by
+  time (`levelMs`), tables break / even out between their hands, events
+  for the ticker; `act` for a person; `toJson(secret:)`) and
   `TournamentController` (part of `poker_controller.dart`: your table,
-  turned round, reseated between hands). Saved after every hand
+  turned round; `TourneyFeed` / `TourneyView` shared with the board).
+  `ui/tourney_live.dart`: LIVE board (`openTourneyBoard`: every table, chip
+  counts, prizes, news), `WatchTableScreen` (a `LiveTableController`,
+  `ui/live_table.dart`, replaying a table from the feed; hole cam once
+  you're out), `TourneyTicker`, `SeatDraw`, `FinalTableBanner`. In a party:
+  `ui/tourney_party.dart` (see `docs/dev/online.md`). Saved after every hand
   (`afterHand` → `Account.saveLoungeGame`, `PokerController.snapshot` /
   `saved`); prizes via `StakeTicket.settlePrize`; `Account.bossesBeaten`,
   `tourneyRecord`, `freerollPlayed`. **Memory**: `PokerBot.memory`

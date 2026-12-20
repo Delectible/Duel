@@ -37,6 +37,7 @@ import 'go_fish/at_home.dart';
 import 'go_fish/ui/fish_screen.dart';
 import 'poker/at_home.dart';
 import 'poker/ui/poker_screen.dart';
+import 'poker/ui/tourney_party.dart';
 import 'spades/at_home.dart';
 import 'goofspiel/at_home.dart';
 import 'goofspiel/ui/gops_screen.dart';
@@ -197,7 +198,7 @@ class GameInfo {
       if (party == null) return ('Offline', 'Playing with friends needs the internet.');
       // One game at a time (the preview shows this game's own way back in).
       if (party.playing) {
-        final playing = games.where((g) => g.id == party.match!['game']).firstOrNull?.name ?? 'A game';
+        final playing = gameById(party.match!['game'])?.name ?? 'A game';
         if (party.match!['game'] == id) {
           return (
             'In progress',
@@ -666,3 +667,32 @@ final games = <GameInfo>[
     openOnline: (party) => RowScreen.online(party: party),
   ),
 ];
+
+/// Party games that aren't tiles of their own: the poker tournament, set
+/// up in the Poker Lounge (Friend mode). Opened on every phone like the
+/// rest ([gameById]).
+final partyGames = <GameInfo>[
+  GameInfo(
+    id: 'tourney',
+    notes: const PokerNotes(),
+    name: 'Poker Tournament',
+    blurb: 'Your party in a field of bots',
+    minPlayers: 2,
+    maxPlayers: 6,
+    color: Toon.green,
+    art: (_) => const HoldemArt(),
+    board: (_) => const HoldemPreview(),
+    rules: const [
+      'Your party and bots in a field of 12, 18 or 27, at tables of six. Everyone starts with 1,500 chips.',
+      'Every table plays at once; the blinds go up every three minutes. Tables break up as players go, '
+          'down to the final table.',
+      'Last one with chips wins. With a buy-in, the top three (four of 27) are paid from the pool.',
+    ],
+    minutes: (_) => 40,
+    atHome: holdemAtHome,
+    openOnline: (party) => TourneyPartyScreen(party: party),
+  ),
+];
+
+/// A game by its id: home's or a party game.
+GameInfo? gameById(Object? id) => [...games, ...partyGames].where((g) => g.id == id).firstOrNull;

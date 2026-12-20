@@ -954,7 +954,7 @@ class PokerController extends ChangeNotifier {
     reads.endHand(h, game.handSeats, number: handNumber, mucked: mucked);
     _noteHand(h, r);
     final me = handIndex(0);
-    canShowCards = !spectating && me != null && (h.muckable.contains(me) || h.showable == me);
+    canShowCards = _mayShow && me != null && (h.muckable.contains(me) || h.showable == me);
     _celebrate(h, r);
     _payoutSound(h, r);
     odds = const {};
@@ -1127,6 +1127,10 @@ class PokerController extends ChangeNotifier {
   /// Online: tells the server you showed.
   void _shown(int i) {}
 
+  /// You may turn your cards up after a hand (not watching, nor where
+  /// nobody else would see them).
+  bool get _mayShow => !spectating;
+
   /// You've read the result: on to the next hand.
   void nextHand() {
     if (!waitingForYou) return;
@@ -1169,7 +1173,7 @@ class PokerController extends ChangeNotifier {
       // A side pot only one player is in is an uncalled bet coming back.
       if (k > 0 && pot.eligible.length == 1) continue;
       final names = pot.winners
-          .map((i) => game.handSeats[i] == 0 ? 'You' : personas[game.handSeats[i]].name)
+          .map((i) => game.handSeats[i] == 0 && !spectating ? 'You' : personas[game.handSeats[i]].name)
           .toList();
       final who = names.length == 1
           ? names.first

@@ -616,7 +616,8 @@ class Tournament {
     final tt = tables[t];
     if (tt.external) return null;
     final h = tt.hand;
-    if (h == null || h.settled) return _canDeal(t) ? now : null;
+    // The first hands wait for the start (online: the seat draw shows).
+    if (h == null || h.settled) return _canDeal(t) ? max(now, startedAt) : null;
     if (h.over) return h.ends;
     final turn = tt.turn;
     if (turn == null) return now;

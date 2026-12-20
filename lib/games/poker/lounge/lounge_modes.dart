@@ -140,7 +140,7 @@ class LoungeMode {
       (name: 'Regular', detail: 'Buy-in {500} · pool {9000}', note: 'Any time'),
       (name: 'Main Event', detail: 'Buy-in {5000} · pool {90000}', note: 'Unlocks after a Regular cash'),
     ],
-    notes: ['Bots only for now. Later: the same with friends, everyone in the party at the tables.'],
+    notes: ['With friends: start a party, then the Poker Lounge offers the Party Tournament.'],
   );
 
   static const bosses = LoungeMode(

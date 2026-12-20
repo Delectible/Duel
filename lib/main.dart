@@ -404,7 +404,7 @@ String tabTitle(DoingNow doing) {
     'party' => 'Party',
     'cash' => 'Cash Games',
     'bj' => 'Blackjack',
-    _ => games.where((g) => g.id == doing.game).firstOrNull?.name,
+    _ => gameById(doing.game)?.name,
   };
   return name == null ? AppInfo.name : '$name · ${AppInfo.name}';
 }

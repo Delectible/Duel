@@ -16,7 +16,9 @@ import '../../core/theme/desktop.dart' show roomy;
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
+import '../../games/poker/lounge/lounge_modes.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
+import '../../games/poker/ui/tourney_party.dart';
 import '../friends/link_device.dart';
 import '../friends/other_devices.dart';
 import '../tabletop/tabletop_screen.dart';
@@ -298,9 +300,8 @@ class _StoreButton extends StatelessWidget {
 }
 
 /// The way into the Poker Lounge (Hold'em in all its forms): a tile in the
-/// lounge's own night colours. With your party it's the Sit & Go (the one
-/// way to play poker together): its preview opens directly, as Blackjack's
-/// Showdown does.
+/// lounge's own night colours. With your party it asks which: the Sit &
+/// Go (its preview) or the tournament (its setup).
 class _LoungeTile extends StatelessWidget {
   const _LoungeTile({required this.setup});
 
@@ -320,6 +321,10 @@ class _LoungeTile extends StatelessWidget {
         key: const Key('poker lounge'),
         onTap: () {
           Sound.play(Sfx.tap, gain: 0.6);
+          if (party && setup.party != null) {
+            unawaited(_partyPoker(context, setup.party!, holdem));
+            return;
+          }
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => party ? GamePreviewScreen(game: holdem) : const LoungeScreen(),
@@ -376,12 +381,97 @@ class _LoungeTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         Text(
-          party ? 'Sit & Go together' : "Hold'em, every way",
+          party ? 'Sit & Go or a tournament' : "Hold'em, every way",
           style: Toon.text(13, weight: FontWeight.w500, color: const Color(0xFFF7F1E3)),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
       ],
+    ),
+  );
+}
+
+/// Poker with the party: the Sit & Go (one table) or the tournament (the
+/// party in a field of bots).
+Future<void> _partyPoker(BuildContext context, PartyService party, GameInfo holdem) async {
+  TextStyle text(double size, {FontWeight weight = FontWeight.w600, Color color = Lounge.cream}) =>
+      TextStyle(fontFamily: 'Fredoka', fontSize: size, fontWeight: weight, color: color, height: 1.25);
+  Widget row(BuildContext ctx, String key, IconData icon, String name, String line, Widget Function() open) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: ToonButton(
+          key: Key(key),
+          color: Lounge.night,
+          radius: 14,
+          padding: const EdgeInsets.all(12),
+          onPressed: () {
+            final nav = Navigator.of(ctx)..pop();
+            nav.push(MaterialPageRoute<void>(builder: (_) => open()));
+          },
+          child: Row(
+            children: [
+              Icon(icon, color: Lounge.gold, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: text(18, weight: FontWeight.w700, color: Lounge.lamp),
+                    ),
+                    Text(
+                      line,
+                      style: text(13, weight: FontWeight.w500, color: Lounge.dim),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: Lounge.navy,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Lounge.gold, width: 2),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            key: const Key('party poker'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Poker with your party',
+                style: text(22, weight: FontWeight.w700, color: Lounge.gold),
+              ),
+              row(
+                ctx,
+                'lounge sitgo',
+                Icons.groups_rounded,
+                "Sit & Go",
+                'One table, everyone at it. Last one with chips wins.',
+                () => GamePreviewScreen(game: holdem),
+              ),
+              row(
+                ctx,
+                'lounge party tourney',
+                Icons.emoji_events_rounded,
+                'Tournament',
+                'Your party in a field of 12 to 27. Every table live.',
+                () => PartyTourneyScreen(party: party),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -598,7 +688,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     // Open the game for everyone playing it (not for someone who left it:
     // they come back through Game In Progress).
     if (party == null || !party.inGame) return _hangUp();
-    final game = games.where((g) => g.id == party.match!['game']).firstOrNull;
+    final game = gameById(party.match!['game']);
     final open = game?.openOnline;
     if (open == null) return _hangUp();
     // Still showing the last game (its result, say) while the party has
@@ -680,7 +770,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     if (!mounted) return;
     _declined = null;
     nav.popUntil((r) => r.isFirst);
-    final open = games.where((g) => g.id == party.match?['game']).firstOrNull?.openOnline;
+    final open = gameById(party.match?['game'])?.openOnline;
     if (open == null || !party.inGame) {
       party.onScreen = false;
       return;

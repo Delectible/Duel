@@ -44,8 +44,13 @@ class TourneyFeed extends ChangeNotifier {
   int get now => clock?.call() ?? _t.now;
 
   /// Hole cards of the hands being played, by table (online: from the
-  /// hole cam, once you're out; offline the tournament has them).
+  /// hole cam, once you're out; offline the tournament has them), and the
+  /// hand each is for.
   Map<int, Map<int, List<String>>> holes = const {};
+  Map<int, int> holeNo = const {};
+
+  /// Online: your own two cards, in hand [no] at [table].
+  ({int table, int no, List<String> cards})? mine;
 
   /// You, as the tournament has you (null: watching, not playing).
   Entrant? get me => meId == null ? _t.entrants.where((e) => e.you).firstOrNull : _t.byId(meId!);
@@ -59,7 +64,7 @@ class TourneyFeed extends ChangeNotifier {
     if (!holeCam) return null;
     final h = _t.tables[table].hand;
     if (h == null || h.no != no) return null;
-    return h.holes ?? holes[table];
+    return h.holes ?? (holeNo[table] == no ? holes[table] : null);
   }
 
   final _personas = <String, Persona>{};

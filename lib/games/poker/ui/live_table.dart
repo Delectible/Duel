@@ -5,7 +5,11 @@ part of 'poker_controller.dart';
 /// at the players' own pace, catching up when it's behind. Out of the
 /// tournament you see everyone's cards (the hole cam) and their chances;
 /// still in, only what's shown at the table.
-class LiveTableController extends PokerController {
+///
+/// Online you also play your own table this way ([LiveTableController.seated]):
+/// your seat turned round to the bottom, your own two cards, and your moves
+/// sent to the referee.
+class LiveTableController extends PokerController implements TourneyView {
   LiveTableController._({
     required this.feed,
     required this.tableNo,
@@ -13,6 +17,8 @@ class LiveTableController extends PokerController {
     required super.seats,
     required _LiveTable super.table,
     super.pace,
+    this.mySeat = 0,
+    this.send,
   }) : super._cash(
          difficulty: Difficulty.normal,
          styles: List.filled(tournamentSeats, null),
@@ -34,7 +40,41 @@ class LiveTableController extends PokerController {
     return c;
   }
 
+  /// Playing [table] online from [seat] (its seat at the table, turned
+  /// round to the bottom): your moves go to [send].
+  factory LiveTableController.seated(
+    TourneyFeed feed,
+    int table,
+    int seat, {
+    required void Function(Map<String, Object?> move) send,
+    double pace = 1,
+  }) {
+    final c = LiveTableController._(
+      feed: feed,
+      tableNo: table,
+      you: feed.you,
+      seats: List.filled(tournamentSeats, CashController._open),
+      table: _LiveTable(feed.t),
+      pace: pace,
+      mySeat: seat,
+      send: send,
+    );
+    c._seatFrom(null);
+    return c;
+  }
+
+  @override
   final TourneyFeed feed;
+
+  /// Your seat at the table (playing), turned round to local seat 0.
+  final int mySeat;
+
+  /// Sends your move (playing); null: watching.
+  final void Function(Map<String, Object?> move)? send;
+
+  /// Local seat (you at 0 when playing) from the table's seat, and back.
+  int _l(int seat) => (seat - mySeat) % tournamentSeats;
+  int _s(int local) => (local + mySeat) % tournamentSeats;
 
   /// The table watched.
   final int tableNo;
@@ -42,7 +82,20 @@ class LiveTableController extends PokerController {
   _LiveTable get _table => game as _LiveTable;
 
   @override
-  bool get spectating => true;
+  bool get spectating => send == null;
+
+  @override
+  bool get online => send != null;
+
+  @override
+  bool isBotSeat(int seat) {
+    final e = _who(_s(seat));
+    return e != null && !e.person;
+  }
+
+  /// Your cards stay yours: nobody else would see them turned up.
+  @override
+  bool get _mayShow => false;
 
   @override
   String get title => 'Table ${tableNo + 1}';
@@ -84,15 +137,16 @@ class LiveTableController extends PokerController {
     for (var s = 0; s < tournamentSeats; s++) {
       final k = lh?.seats.indexOf(s) ?? -1;
       final e = lh == null ? feed.t.at(tableNo, s) : (k >= 0 ? _who(s) : null);
+      final l = _l(s);
       if (e == null) {
-        _table.clear(s);
-        personas[s] = CashController._open;
+        _table.clear(l);
+        personas[l] = CashController._open;
         continue;
       }
       final persona = feed.persona(e);
-      if (personas[s].name != persona.name) reads.players[s] = PlayerReads();
-      personas[s] = persona;
-      _table.sit(s, e.name, lh == null ? e.stack : lh.stacks[k]);
+      if (personas[l].name != persona.name) reads.players[l] = PlayerReads();
+      personas[l] = persona;
+      _table.sit(l, e.name, lh == null ? e.stack : lh.stacks[k]);
     }
   }
 
@@ -118,9 +172,14 @@ class LiveTableController extends PokerController {
       if (hand == null) _seatFrom(null);
       return false;
     }
+    // Playing: your cards first.
+    if (send != null && lh.seats.contains(mySeat)) {
+      final mine = feed.mine;
+      if (mine == null || mine.table != tableNo || mine.no != lh.no) return false;
+    }
     _seatFrom(lh);
     _table
-      ..nextButton = lh.button
+      ..nextButton = _l(lh.button)
       ..blindsNow = (lh.sb, lh.bb)
       ..levelNow = feed.t.levelAt(lh.at);
     return true;
@@ -152,18 +211,34 @@ class LiveTableController extends PokerController {
     _dealtNo = lh.no;
     _played = lh;
     _pos = lh.at + LiveHand.dealMs(lh.seats.length);
+    // Playing: your own two cards.
+    final mine = feed.mine;
+    final me = handIndex(0);
+    if (send != null && mine != null && mine.no == lh.no && mine.table == tableNo && me != null) {
+      h.players[me].hole
+        ..clear()
+        ..addAll([for (final c in mine.cards) PlayingCard.parse(c)]);
+    }
     // The hole cam: every hand face up, and their chances.
-    final holes = feed.holesAt(tableNo, lh.no);
-    if (holes == null) return;
+    if (_camCards(h)) _camOdds(h);
+  }
+
+  /// Turns up the hole cam's cards for [h] (if they've come). True if any.
+  bool _camCards(PokerHand h) {
+    final holes = feed.holesAt(tableNo, _dealtNo ?? -1);
+    if (holes == null) return false;
+    var any = false;
     for (final (k, p) in h.players.indexed) {
-      final cards = holes[game.handSeats[k]];
-      if (cards == null) continue;
+      final local = game.handSeats[k];
+      final cards = holes[_s(local)];
+      if (cards == null || revealed.contains(local)) continue;
       p.hole
         ..clear()
         ..addAll([for (final c in cards) PlayingCard.parse(c)]);
-      revealed.add(game.handSeats[k]);
+      revealed.add(local);
+      any = true;
     }
-    _camOdds(h);
+    return any;
   }
 
   /// Hole cam: everyone's chances, as the cards come.
@@ -178,10 +253,12 @@ class LiveTableController extends PokerController {
   }
 
   void _showCards(PokerHand h) {
+    // Tables with someone still in: the hole cam once it's played out.
+    _camCards(h);
     final shown = _played?.shown ?? const {};
     for (final e in shown.entries) {
-      final i = handIndex(e.key);
-      if (i == null || revealed.contains(e.key)) continue;
+      final i = handIndex(_l(e.key));
+      if (i == null || revealed.contains(_l(e.key))) continue;
       h.players[i].hole
         ..clear()
         ..addAll([for (final c in e.value) PlayingCard.parse(c)]);
@@ -208,7 +285,8 @@ class LiveTableController extends PokerController {
   @override
   Set<int> _mucked(PokerHand h) => {
     for (final i in h.result?.shown.keys ?? const <int>[])
-      if (!(_played?.shown.containsKey(game.handSeats[i]) ?? true) && !revealed.contains(game.handSeats[i]))
+      if (!(_played?.shown.containsKey(_s(game.handSeats[i])) ?? true) &&
+          !revealed.contains(game.handSeats[i]))
         i,
   };
 
@@ -223,6 +301,13 @@ class LiveTableController extends PokerController {
     if (_cursor >= lh.moves.length) {
       // The table moved on and this hand's moves never all came: catch up.
       if (_movedOn) return _resync();
+      // Yours: the buttons are up (once). If your time runs out, the
+      // referee's move for you comes next.
+      if (seat == 0 && _yourTurnNow && _turnFor != (lh.no, _cursor)) {
+        _turnFor = (lh.no, _cursor);
+        hurrying = false;
+        Sound.play(Sfx.yourTurn, gain: 0.7);
+      }
       _park(_step);
       return;
     }
@@ -239,6 +324,42 @@ class LiveTableController extends PokerController {
       _afterMove();
     });
   }
+
+  /// The hand and move your turn sounded for.
+  (int, int)? _turnFor;
+
+  /// The tournament is waiting on you here (playing).
+  bool get _yourTurnNow {
+    final tt = _tt;
+    return send != null && tt != null && tt.turn == mySeat && tt.hand?.no == _dealtNo && !tt.hand!.over;
+  }
+
+  @override
+  bool get yourTurn => super.yourTurn && _yourTurnNow && (_played?.moves.length ?? 0) <= _cursor;
+
+  /// Your move: shown at once, sent to the referee (which checks it).
+  @override
+  void act(Move move) {
+    final lh = _played;
+    final out = send;
+    if (!yourTurn || out == null || lh == null) return;
+    _parked = null;
+    _cursor++;
+    _pos = max(_pos, feed.now);
+    super.act(move);
+    out({'k': 'act', 'table': tableNo, 'no': lh.no, 'kind': move.kind.name, 'amount': move.amount});
+  }
+
+  /// Seconds left on your turn (the referee's clock).
+  @override
+  int? get turnSecondsLeft {
+    final d = _tt?.deadline;
+    if (!yourTurn || d == null) return null;
+    return ((d - feed.now) / 1000).ceil().clamp(0, Tournament.turnMs ~/ 1000);
+  }
+
+  @override
+  int get turnSeconds => Tournament.turnMs ~/ 1000;
 
   @override
   void _handEnded() {
@@ -267,7 +388,7 @@ class LiveTableController extends PokerController {
 
   @override
   BotStyle? _talkStyle(int seat) {
-    final e = _who(seat);
+    final e = _who(_s(seat));
     return e == null || e.person ? null : e.botStyle;
   }
 
@@ -278,6 +399,10 @@ class LiveTableController extends PokerController {
 
   void _onFeed() {
     if (_disposed) return;
+    // Online the tournament comes afresh each time: the hand being shown
+    // is the table's newest copy of it.
+    final live = _live;
+    if (live != null && _played != null && live.no == _played!.no) _played = live;
     // The table's dealt the next hand: don't sit on this one's result.
     if (waitingForYou && _movedOn) return nextHand();
     final parked = _parked;

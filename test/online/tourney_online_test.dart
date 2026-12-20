@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:duel/core/account/account.dart';
+import 'package:duel/core/online/party.dart';
+import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/games/poker/ui/poker_controller.dart';
+import 'package:duel/games/poker/ui/table_view.dart';
+import 'package:duel/games/poker/ui/tourney_live.dart';
+import 'package:duel/games/poker/ui/tourney_party.dart';
+import 'package:duel/main.dart';
+import 'package:duel_engine/poker/tournament.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../screens.dart';
+import 'fake_server.dart';
+
+/// The poker tournament in a party: Luca's phone on screen, Sam's driven by
+/// its party service, the referee (in memory) running every table on its
+/// clock. The phones' clocks are the test's, so time only moves when the
+/// test says.
+void main() {
+  late FakeServer srv;
+  late WidgetTester t;
+
+  /// [ms] of everyone's time: the referee's clock and the phone's frames.
+  Future<void> wait([int ms = 300]) async {
+    final step = ms ~/ 6;
+    for (var i = 0; i < 6; i++) {
+      srv.now = srv.now.add(Duration(milliseconds: step));
+      unawaited(srv.publish());
+      await t.pump(Duration(milliseconds: step));
+    }
+  }
+
+  Future<T> run<T>(Future<T> Function() f) async {
+    late T result;
+    var done = false;
+    unawaited(
+      f().then((v) {
+        result = v;
+        done = true;
+      }),
+    );
+    for (var i = 0; i < 200 && !done; i++) {
+      unawaited(srv.publish());
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    expect(done, isTrue);
+    return result;
+  }
+
+  /// The tournament as the referee last published it.
+  Tournament? tourney(PartyService p) => tourneyOf(p.match);
+
+  /// Sam calls (or checks) when it's Sam's turn.
+  Future<void> samPlays(PartyService sam) async {
+    final tt = tourney(sam);
+    final me = tt?.byId(sam.uid!);
+    if (tt == null || me == null || !me.live) return;
+    final table = tt.tables[me.table];
+    final h = table.hand;
+    if (h == null || h.over || table.turn != me.seat) return;
+    final e = await run(
+      () => sam.move({'k': 'act', 'table': me.table, 'no': h.no, 'kind': 'call', 'amount': 0}),
+    );
+    expect(e, isNull, reason: 'Sam\'s call goes in');
+  }
+
+  Future<(PartyService, PartyService)> start(WidgetTester tester, String phone) async {
+    t = tester;
+    usePhone(tester, phones[phone]!);
+    srv = FakeServer(seed: 7);
+    final account = Account()..name = 'Luca';
+    final luca = PartyService(srv.player('luca'), account: account, clock: () => srv.now);
+    final sam = PartyService(srv.player('sam'), account: Account()..name = 'Sam', clock: () => srv.now);
+    final setup = PlaySetup(party: luca)..mode = PlayMode.friends;
+    await tester.pumpWidget(DuelApp(account: account, setup: setup, party: luca));
+    await wait();
+    expect(await run(luca.create), isNull);
+    expect(await run(() => sam.join(luca.code!)), isNull);
+    await wait();
+    // Both run the app the tournament ships in (older apps are told to
+    // update: the referee's own tests cover that).
+    final id = luca.partyId!;
+    luca.versionNoticeSeen = sam.versionNoticeSeen = '1.10.0';
+    await run(
+      () => srv.store.transaction((tx) async {
+        final p = (await tx.get('parties/$id'))!;
+        final versions = (p['versions']! as Map).map((k, _) => MapEntry(k, '1.10.0'));
+        tx.set('parties/$id', {...p, 'versions': versions});
+      }),
+    );
+    await wait();
+
+    // The Poker Lounge asks: the Sit & Go, or the tournament.
+    final tile = find.byKey(const Key('poker lounge'));
+    await tester.scrollUntilVisible(tile, 150, scrollable: find.byType(Scrollable).last);
+    await wait();
+    await tester.tap(tile);
+    await wait(600);
+    await tester.tap(find.byKey(const Key('lounge party tourney')));
+    await wait(600);
+    final setupCard = find.byKey(const Key('party tourney setup'));
+    await tester.ensureVisible(setupCard);
+    await wait();
+    await tester.tap(find.byKey(const Key('Players 12')));
+    await wait();
+    expect(find.textContaining('2 of you, 10 bots'), findsOneWidget);
+    await shot(tester, 'party_tourney_setup_$phone');
+    await tester.ensureVisible(find.byKey(const Key('start tourney')));
+    await wait();
+    await tester.tap(find.byKey(const Key('start tourney')));
+    await wait(900);
+    expect(find.byType(TourneyPartyScreen), findsOneWidget);
+    expect(sam.playing, isTrue);
+    return (luca, sam);
+  }
+
+  for (final phone in const ['pixel9pro', 'small', 'small_land']) {
+    testWidgets('party tournament on $phone: the draw, your table, the LIVE board, sitting out, the podium', (
+      tester,
+    ) async {
+      final (luca, sam) = await start(tester, phone);
+      final tt = tourney(luca)!;
+      expect(tt.field, 12);
+      expect(tt.entrants.where((e) => e.person).map((e) => e.name), containsAll(['Luca', 'Sam']));
+
+      // The seat draw, then your table: your own two cards, nobody else's.
+      expect(find.byType(SeatDraw), findsOneWidget);
+      await wait(1500);
+      await shot(tester, 'party_tourney_draw_$phone');
+      for (var i = 0; i < 40 && find.byType(SeatDraw).evaluate().isNotEmpty; i++) {
+        await wait(500);
+      }
+      expect(find.byType(SeatDraw), findsNothing, reason: 'the draw is done');
+      final screen = tester.state(find.byType(TourneyPartyScreen));
+      LiveTableController table() =>
+          tester.widget<TableView>(find.byType(TableView)).c as LiveTableController;
+      expect(table().online, isTrue);
+
+      // Play a few hands: Luca calls (or checks) on screen, Sam from the
+      // service, the bots on the referee's clock.
+      var shotTaken = false;
+      var acted = 0;
+      for (var step = 0; step < 600 && acted < 3 && luca.playing; step++) {
+        await wait(400);
+        final c = table();
+        if (c.yourTurn && find.byKey(const Key('call')).evaluate().isNotEmpty) {
+          if (!shotTaken) {
+            final me = c.handIndex(0);
+            expect(me, isNotNull);
+            expect(c.hand!.players[me!].hole, hasLength(2), reason: 'your own cards');
+            await wait(900); // The buttons in.
+            await shot(tester, 'party_tourney_table_$phone');
+            shotTaken = true;
+          }
+          await tester.tap(find.byKey(const Key('call')));
+          acted++;
+          continue;
+        }
+        await samPlays(sam);
+      }
+      expect(acted, greaterThan(0), reason: 'Luca got to play');
+      expect(tester.takeException(), isNull);
+      expect(screen.mounted, isTrue);
+
+      // The LIVE board: every table, the field, then watch one.
+      await tester.tap(find.byKey(const Key('live board')));
+      await wait(900);
+      expect(find.byKey(const Key('tourney board')), findsOneWidget);
+      await shot(tester, 'party_tourney_board_$phone');
+      final other = tourney(luca)!.byId(luca.uid!)!.table == 0 ? 1 : 0;
+      final watch = find.byKey(Key('watch table $other'));
+      await tester.ensureVisible(watch);
+      await wait();
+      await tester.tap(watch);
+      await wait(1500);
+      expect(find.byKey(const Key('watch back')), findsOneWidget);
+      await shot(tester, 'party_tourney_watch_$phone');
+      await tester.tap(find.byKey(const Key('watch back')));
+      await wait(900);
+      await tester.tap(find.byKey(const Key('board back')));
+      await wait(900);
+      expect(find.byKey(const Key('tourney board')), findsNothing);
+
+      // Luca stops playing: the clock runs out, Luca sits out, "I'm back".
+      for (var i = 0; i < 400 && find.byKey(const Key('im back')).evaluate().isEmpty; i++) {
+        await wait(500);
+        await samPlays(sam);
+        if (!luca.playing) break;
+      }
+      expect(find.byKey(const Key('sitting out')), findsOneWidget, reason: 'the clock ran out');
+      expect(tourney(luca)!.byId(luca.uid!)!.away, isTrue);
+      await wait(900);
+      await shot(tester, 'party_tourney_away_$phone');
+      await tester.tap(find.byKey(const Key('im back')));
+      await wait(900);
+      expect(tourney(luca)!.byId(luca.uid!)!.away, isFalse);
+      expect(find.byKey(const Key('sitting out')), findsNothing);
+
+      // Sam goes: the tournament plays on (Sam sits out, blinded away).
+      expect(await run(sam.forfeit), isNull);
+      await wait(900);
+      expect(luca.match!['status'], 'live');
+      expect(tourney(luca)!.byId(sam.uid!)!.left, isTrue);
+
+      // The host calls it: places by chips, the podium.
+      expect(await run(luca.endGame), isNull);
+      await wait(1500);
+      expect(luca.match!['status'], 'over');
+      expect(find.byKey(const Key('podium')), findsOneWidget);
+      await shot(tester, 'party_tourney_podium_$phone');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await wait();
+    });
+  }
+
+  testWidgets('party tournament: busted, the hole cam and the rest of it from the rail', (tester) async {
+    final (luca, sam) = await start(tester, 'pixel9pro');
+    for (var i = 0; i < 40 && find.byType(SeatDraw).evaluate().isNotEmpty; i++) {
+      await wait(500);
+    }
+    // Luca shoves every hand until out (Sam and the bots on their clocks).
+    LiveTableController table() => tester.widget<TableView>(find.byType(TableView)).c as LiveTableController;
+    for (var step = 0; step < 3000 && find.byKey(const Key('tourney out')).evaluate().isEmpty; step++) {
+      await wait(400);
+      if (!luca.playing) break;
+      final c = table();
+      if (c.yourTurn && find.byKey(const Key('call')).evaluate().isNotEmpty) {
+        final e = tourney(luca)!.byId(luca.uid!)!;
+        final h = tourney(luca)!.tables[e.table].hand!;
+        await run(
+          () => luca.move({'k': 'act', 'table': e.table, 'no': h.no, 'kind': 'raise', 'amount': 1 << 30}),
+        );
+        continue;
+      }
+      await samPlays(sam);
+    }
+    if (luca.match?['status'] == 'over') return; // Luca won it outright: nothing to watch.
+    expect(find.byKey(const Key('tourney out')), findsOneWidget, reason: 'Luca went out');
+    await shot(tester, 'party_tourney_out_pixel9pro');
+    // Out: the hole cam opens up (everyone's cards, the referee says so).
+    final cam = (luca.mine?['cam'] as Map?)?.cast<String, Object?>();
+    expect(cam, isNotNull, reason: 'the hole cam, once busted');
+    await tester.tap(find.byKey(const Key('watch rest')));
+    await wait(1500);
+    expect(find.byKey(const Key('tourney board')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('watch table 0')));
+    await wait(3000);
+    await shot(tester, 'party_tourney_holecam_pixel9pro');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await wait();
+  });
+}
