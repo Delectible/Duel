@@ -10,17 +10,31 @@ import 'sit_and_go.dart';
 /// The cash tables, one per stake. Sit down with 50 to 100 big blinds of
 /// your own pips, cash out whenever; bots get tougher as the stakes rise.
 /// A table unlocks once your balance covers its full buy-in.
+///
+/// The Kitchen Table plays house rules ([toPlay]): no blinds, everyone's
+/// dealt in free and puts in 5 before the flop to play the hand (or
+/// folds). Its [smallBlind] / [bigBlind] only size the buy-ins and the
+/// bots' stacks.
 enum CashStake {
-  kitchen('Kitchen Table', 5, 10, Difficulty.easy),
+  kitchen('Kitchen Table', 5, 10, Difficulty.easy, toPlay: 5),
   backRoom('Back Room', 25, 50, Difficulty.normal),
   highRollers('High Rollers', 100, 200, Difficulty.hard),
   penthouse('The Penthouse', 500, 1000, Difficulty.hard);
 
-  const CashStake(this.label, this.smallBlind, this.bigBlind, this.difficulty);
+  const CashStake(this.label, this.smallBlind, this.bigBlind, this.difficulty, {this.toPlay = 0});
 
   final String label;
   final int smallBlind, bigBlind;
   final Difficulty difficulty;
+
+  /// No blinds: what it costs to play a hand (see [PokerHand.toPlay]); 0
+  /// for blinds.
+  final int toPlay;
+
+  /// The [cashRules] an app needs to sit here online: the Kitchen Table's
+  /// no-blinds rule came with 1 (Duel 1.10). An app that doesn't send it
+  /// would replay the hands wrongly, so the referee asks it to update.
+  int get rulesSince => toPlay > 0 ? 1 : 0;
 
   int get minBuyIn => bigBlind * 50;
   int get maxBuyIn => bigBlind * 100;
@@ -31,6 +45,11 @@ enum CashStake {
 
 /// Seats at a cash table.
 const cashSeats = 6;
+
+/// The cash-table rules this code plays by (sent by the app when it sits
+/// down and checks in; see [CashStake.rulesSince]). Raise it whenever a
+/// table's rules change in a way older apps would replay differently.
+const cashRules = 1;
 
 /// About how long a hand takes at a real table: how fast the bots' tables
 /// move on while nobody's watching.
@@ -310,8 +329,14 @@ class CashGame extends SitAndGo {
   @override
   int get nextButtonSeat => nextButton ?? super.nextButtonSeat;
 
+  /// No blinds at the Kitchen Table: the hand's sizes (raises, bets)
+  /// count in its 5 to play.
   @override
-  (int, int) get blinds => (stake.smallBlind, stake.bigBlind);
+  (int, int) get blinds =>
+      stake.toPlay > 0 ? (stake.toPlay, stake.toPlay) : (stake.smallBlind, stake.bigBlind);
+
+  @override
+  int get toPlay => stake.toPlay;
 
   @override
   int get level => 0;

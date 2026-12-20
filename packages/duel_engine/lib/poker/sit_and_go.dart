@@ -83,6 +83,10 @@ class SitAndGo {
   int? get handsToNextLevel =>
       level >= blindLevels.length - 1 ? null : config.handsPerLevel - handsPlayed % config.handsPerLevel;
 
+  /// No blinds: what each player pays to play a hand (the Kitchen Table's
+  /// rule, [PokerHand.toPlay]); 0 for the usual blinds.
+  int get toPlay => 0;
+
   /// The blinds of the next level, if there is one.
   (int, int)? get nextBlinds => level >= blindLevels.length - 1 ? null : blindLevels[level + 1];
 
@@ -115,6 +119,7 @@ class SitAndGo {
       bigBlind: bb,
       rng: rng,
       deck: deck,
+      toPlay: toPlay,
     );
   }
 

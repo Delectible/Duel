@@ -80,6 +80,8 @@ class LoungeMode {
           'away: come back later and the table has moved on.',
       'Your balance is your chips. Sit down with 50 to 100 big blinds from it (no credit here), and '
           'top up between hands.',
+      'The Kitchen Table plays house rules: no blinds. Everyone is dealt in for free; before the flop, put '
+          'in 5 to play the hand (or raise), else fold. If nobody else stays in, you take your 5 back.',
       'Cash out whenever you like and your chips go straight back to your balance. Mid-hand, what you\'ve '
           'already bet stays in the pot.',
       'No house cut: everything you win comes from another player or a bot, and everything you lose goes to '
@@ -92,7 +94,7 @@ class LoungeMode {
     table: [
       (
         name: 'Kitchen Table',
-        detail: 'Blinds 5 / 10 · buy in {500}–{1000} · easy bots',
+        detail: 'No blinds, 5 to play · buy in {500}–{1000} · easy bots',
         note: 'Open to everyone',
       ),
       (

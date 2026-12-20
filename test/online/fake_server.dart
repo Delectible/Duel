@@ -49,6 +49,10 @@ class FakeServer {
   /// listeners).
   final slowAnswers = <String, Duration>{};
 
+  /// Phones (by uid) playing an app from before the cash tables' rules
+  /// number: their calls go without `rules`.
+  final oldApps = <String>{};
+
   /// Every listener fails (as Firestore's do when the connection breaks):
   /// they end with an error.
   void breakListeners() {
@@ -130,6 +134,7 @@ class FakeBackend implements OnlineBackend {
 
   @override
   Future<Doc> call(String path, [Doc body = const {}]) async {
+    if (server.oldApps.contains(uid)) body = {...body}..remove('rules');
     if (server.offline || server.cut.contains(uid)) throw StateError('offline');
     if (server.dropCalls > 0) {
       server.dropCalls--;

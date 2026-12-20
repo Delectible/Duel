@@ -232,6 +232,8 @@ class PokerController extends ChangeNotifier {
     _bots = [
       for (final s in styles) s == null ? null : PokerBot(style: s, difficulty: difficulty, rng: _rng),
     ];
+    // The Kitchen Table's house rule, said as you sit down.
+    if (table.toPlay > 0) _nextBanner = 'No blinds: ${chips(table.toPlay)} to play';
     rival = null;
     rivalRecord = (theirs: 0, yours: 0);
     bountySeat = null;
@@ -1169,6 +1171,19 @@ class PokerController extends ChangeNotifier {
       final who = names.length == 1
           ? names.first
           : '${names.sublist(0, names.length - 1).join(', ')} & ${names.last}';
+      // No blinds and nobody else paid to play: the money just goes back.
+      if (h.toPlay > 0 && !r.showdown && pot.winners.length == 1) {
+        final w = h.players[pot.winners.single];
+        if (pot.amount == w.committed) {
+          final you = names.first == 'You';
+          lines.add(
+            pot.amount == 0
+                ? 'Nobody else stayed in'
+                : 'Nobody else stayed: ${names.first} ${you ? 'take' : 'takes'} ${chips(pot.amount)} back',
+          );
+          continue;
+        }
+      }
       final wins = names.length == 1 ? (names.first == 'You' ? 'win' : 'wins') : 'split';
       final what = k == 0 ? '' : ' (side pot)';
       final how = pot.hand == null ? '' : ' with ${pot.hand!.describe()}';

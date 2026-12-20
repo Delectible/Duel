@@ -27,9 +27,10 @@ import 'store.dart';
 /// - POST /v1/matches/<id>/away      {idle, device}          -> match (a bot keeps your seat)
 /// - POST /v1/wallet                 {carry, id, delta}      -> wallet
 /// - POST /v1/cash                                           -> {tables, mine}
-/// - POST /v1/cash/<stake>/sit       {buyIn, seat, name, avatar} -> table
-/// - POST /v1/cash/<stake>/move      {version, move}         -> table
-/// - POST /v1/cash/<stake>/tick      {here, deal, away, device} -> table
+/// - POST /v1/cash/<stake>/sit       {buyIn, seat, name, avatar, rules} -> table
+/// - POST /v1/cash/<stake>/move      {version, move, rules}  -> table
+/// - POST /v1/cash/<stake>/tick      {here, deal, away, device, rules} -> table
+///   (`rules`: the app's `cashRules`; too old for a table's: 426 update)
 /// - POST /v1/cash/<stake>/leave                             -> table
 /// - POST /v1/cash/<stake>/topup     {pips}                  -> table
 /// - POST /v1/cash/<stake>/sitout    {out}                   -> table
@@ -173,6 +174,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
           b['buyIn'] is int ? b['buyIn']! as int : 0,
           seat: b['seat'] is int ? b['seat']! as int : null,
           checksIn: b['checksIn'] == true,
+          rules: b['rules'] is int ? b['rules']! as int : 0,
         ),
       ),
     )
@@ -182,7 +184,13 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
         final version = b['version'];
         final move = b['move'];
         if (version is! int || move is! Map) throw const RefereeError(400, 'Send {version, move}');
-        return referee.cashMove(p, stake, version, move.cast<String, Object?>());
+        return referee.cashMove(
+          p,
+          stake,
+          version,
+          move.cast<String, Object?>(),
+          rules: b['rules'] is int ? b['rules']! as int : 0,
+        );
       }),
     )
     ..post(
@@ -196,6 +204,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
           deal: b['deal'] != false,
           away: b['away'] == true,
           device: b['device'] is String ? b['device']! as String : null,
+          rules: b['rules'] is int ? b['rules']! as int : 0,
         ),
       ),
     )

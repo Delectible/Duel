@@ -112,7 +112,10 @@ class TableInfo extends StatelessWidget {
           icon: rank == 1 ? Icons.emoji_events_rounded : null,
           color: rank == 1 ? Toon.yellow : null,
         ),
-      if (mine > 0 || !c.isCash)
+      // No blinds (the Kitchen Table): your chips, not big blinds.
+      if (c.game.toPlay > 0 && mine > 0)
+        pill('You ${chips(mine)}', key: const Key('your bb'))
+      else if (mine > 0 || !c.isCash)
         pill('You ${(mine / bb).toStringAsFixed(mine >= bb * 10 ? 0 : 1)} BB', key: const Key('your bb')),
       if (field != null)
         pill(
@@ -419,7 +422,13 @@ class _ReadCard extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            stat('Stack', chips(stack), hint: '${(stack / bb).toStringAsFixed(1)} big blinds'),
+            stat(
+              'Stack',
+              chips(stack),
+              hint: c.game.toPlay > 0
+                  ? '${stack ~/ c.game.toPlay} times the ${chips(c.game.toPlay)} to play'
+                  : '${(stack / bb).toStringAsFixed(1)} big blinds',
+            ),
             stat(
               'Hands seen',
               '${r.hands}',
@@ -695,7 +704,10 @@ String? oddsLine(PokerController c) {
   if (h == null || me == null || me.hole.length < 2) return null;
   final legal = h.legalMoves();
   final parts = <String>[];
-  if (!legal.canCheck && legal.callAmount > 0) {
+  if (h.toPlay > 0 && h.street == Street.preflop && h.pot == 0) {
+    // No blinds and nobody in yet: nothing to win but the hand to come.
+    parts.add('Nobody in yet: ${chips(legal.callAmount)} to see the flop');
+  } else if (!legal.canCheck && legal.callAmount > 0) {
     final call = legal.callAmount;
     final pot = h.pot;
     final ratio = pot / call;

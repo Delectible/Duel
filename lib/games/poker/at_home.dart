@@ -49,5 +49,8 @@ const holdemAtHome = HomeGuide(
     'Move the button one seat left, put in new blinds and deal the next hand. If you run out of chips you are '
         'out. The last player with chips wins the game.',
     'Tip: double the blinds every 10 hands or so, so the game does not go on forever.',
+    'Kitchen table rules (a friendly game for cash): no blinds. Everyone is dealt in for free; before the flop, '
+        'each player in turn (starting left of the button) puts in 1 chip to play the hand, or raises, or folds. '
+        'If nobody else stays in, the last player takes their chip back. Then play on as usual.',
   ],
 );

@@ -109,7 +109,11 @@ void main() {
     expect(Absent.now, isTrue);
     for (var i = 0; i < 6; i++) {
       await run(
-        () => phone.party.backend.call('/v1/cash/kitchen/tick', {'here': true, 'device': phone.party.device}),
+        () => phone.party.backend.call('/v1/cash/kitchen/tick', {
+          'here': true,
+          'device': phone.party.device,
+          'rules': cashRules,
+        }),
       );
       await wait(5000);
       final seat = CashTableState.fromJson(srv.store.docs['cash/kitchen']!).people.single;
