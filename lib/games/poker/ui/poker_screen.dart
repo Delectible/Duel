@@ -27,6 +27,7 @@ import 'lounge_games.dart';
 import 'rivals.dart';
 import 'table_stats.dart';
 import 'table_view.dart';
+import 'tourney_live.dart';
 import '../../../core/session/screen_awake.dart';
 
 /// A Poker Lounge game against bots: a boss on the ladder, or a
@@ -388,10 +389,22 @@ class _PokerScreenState extends State<PokerScreen> {
     void save() => _account.saveLoungeGame(lounge.save(c.snapshot(), _ticket.stake));
     c
       ..afterHand = save
-      ..addListener(_settle)
-      ..start();
+      ..addListener(_settle);
+    // A new tournament: the seat draw first, then shuffle up and deal.
+    _draw = c is TournamentController && saved == null ? c : null;
+    if (_draw == null) c.start();
     save();
     return c;
+  }
+
+  /// The seat draw showing (the tournament starts once it's done).
+  TournamentController? _draw;
+
+  void _drawn() {
+    final c = _draw;
+    if (c == null || !mounted) return;
+    setState(() => _draw = null);
+    if (identical(c, _c)) c.start();
   }
 
   /// The tournament's 17 bots: the three rivals and fourteen others, each
@@ -429,12 +442,12 @@ class _PokerScreenState extends State<PokerScreen> {
     final c = _c as TournamentController;
     final tier = lounge.tier!;
     final place = c.yourPlace ?? c.tournament.left + 1;
-    _ticket.settlePrize(Tournament.prize(tier.pool, place));
+    _ticket.settlePrize(c.tournament.prizeFor(tier.pool, place));
     _account.tourneyResult(tier.name, place);
     for (final r in c.rivalsMet) {
       _account.remember(r.name, r.reads);
     }
-    if (place <= 3) _c.found.add(Achievement.tourneyCash);
+    if (place <= c.tournament.shares.length) _c.found.add(Achievement.tourneyCash);
     if (place == 1) _c.found.add(Achievement.tourneyWin);
     if (place == 1 && tier == TournamentTier.main) _c.found.add(Achievement.mainEvent);
   }
@@ -525,6 +538,18 @@ class _PokerScreenState extends State<PokerScreen> {
                     Positioned.fill(child: PausedCard(party: widget.party!)),
                   if (_endedEarly != null && _c.phase != TablePhase.finished)
                     Positioned.fill(child: _endedCard()),
+                  if (_c case final TournamentController t when t.finalHand == t.handNumber)
+                    Positioned.fill(
+                      child: FinalTableBanner(
+                        key: ValueKey('final ${t.handNumber}'),
+                        feed: t.feed,
+                        pace: widget.pace,
+                      ),
+                    ),
+                  if (_draw case final d?)
+                    Positioned.fill(
+                      child: SeatDraw(feed: d.feed, pace: widget.pace, onDone: _drawn),
+                    ),
                   if (_c.phase == TablePhase.finished)
                     Positioned.fill(
                       child: _GameOver(
@@ -683,16 +708,34 @@ class _Hud extends StatelessWidget {
                     StakeBadge(ticket),
                   ],
                 ),
-                Text(
-                  '${narrow ? 'Hand $hand · ' : ''}'
-                  '${c is TournamentController ? '${(c as TournamentController).tournament.left} left · ' : ''}'
-                  'Blinds ${chips(sb)} / ${chips(bb)}'
-                  '${left == null ? '' : ' · up in $left hand${left == 1 ? '' : 's'}'}',
-                  // Two lines at most: the side panel's height is tight.
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                ),
+                if (c case final TourneyView v)
+                  // A tournament: who's left and the blinds clock, ticking.
+                  ListenableBuilder(
+                    listenable: v.feed,
+                    builder: (context, _) {
+                      final t = v.feed.t;
+                      final (sb, bb) = t.blindsAtNow(v.feed.now);
+                      final clock = levelClock(t, v.feed.now);
+                      return Text(
+                        '${t.left} left · '
+                        'Blinds ${chips(sb)} / ${chips(bb)}${clock == null ? '' : ' · up in $clock'}',
+                        key: const Key('tourney clock'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                      );
+                    },
+                  )
+                else
+                  Text(
+                    '${narrow ? 'Hand $hand · ' : ''}'
+                    'Blinds ${chips(sb)} / ${chips(bb)}'
+                    '${left == null ? '' : ' · up in $left hand${left == 1 ? '' : 's'}'}',
+                    // Two lines at most: the side panel's height is tight.
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                  ),
               ],
             ),
           ),
@@ -753,82 +796,128 @@ class _GameOver extends StatelessWidget {
         : tour != null
         ? (won
               ? 'You beat all $players players.'
-              : place <= Tournament.paid.length
+              : place <= tour.tournament.shares.length
               ? 'In the money: ${_ordinal(place)} of $players.'
-              : 'Of $players players. The top ${Tournament.paid.length} are paid.')
+              : 'Of $players players. The top ${tour.tournament.shares.length} are paid.')
         : won
         ? 'You took every chip at a table of $players.'
         : 'Of $players players.';
     return ColoredBox(
       color: Toon.ink.withValues(alpha: 0.5),
-      child: Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.7, end: 1),
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOutBack,
-          builder: (context, s, child) => Transform.scale(scale: s, child: child),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: ToonBox(
-                color: Toon.paper,
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Face(c.personas[0], size: 72),
-                    const SizedBox(height: 10),
-                    Text(
-                      title,
-                      key: const Key('over title'),
-                      textAlign: TextAlign.center,
-                      style: Toon.text(30, weight: FontWeight.w700),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // The champion's moment.
+          if (tour != null && won) const IgnorePointer(child: RepaintBoundary(child: SuitConfetti())),
+          _card(context, title: title, subtitle: subtitle, tour: tour, won: won),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required TournamentController? tour,
+    required bool won,
+  }) {
+    return Center(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.7, end: 1),
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutBack,
+        builder: (context, s, child) => Transform.scale(scale: s, child: child),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: ToonBox(
+              color: Toon.paper,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Face(c.personas[0], size: 72),
+                  const SizedBox(height: 10),
+                  Text(
+                    title,
+                    key: const Key('over title'),
+                    textAlign: TextAlign.center,
+                    style: Toon.text(30, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: Toon.text(16, weight: FontWeight.w500),
+                  ),
+                  Text(
+                    '${c.game.handsPlayed} hand${c.game.handsPlayed == 1 ? '' : 's'}',
+                    style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                  GameSummary(
+                    c: c,
+                    footer: c is OnlinePokerController
+                        ? _Lineup(c: c as OnlinePokerController)
+                        : tour != null
+                        ? _Podium(c: tour)
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  StakeResult(ticket),
+                  // Out with others still playing: watch the rest, as on TV.
+                  if (tour != null && !won)
+                    ListenableBuilder(
+                      listenable: tour.feed,
+                      builder: (context, _) => tour.tournament.over
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: ToonButton(
+                                  key: const Key('watch rest'),
+                                  color: Toon.red,
+                                  onPressed: () => openTourneyBoard(context, tour.feed, pace: tour.pace),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.live_tv_rounded, color: Colors.white),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Watch the rest',
+                                        style: Toon.text(17, weight: FontWeight.w700, color: Colors.white),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      textAlign: TextAlign.center,
-                      style: Toon.text(16, weight: FontWeight.w500),
-                    ),
-                    Text(
-                      '${c.game.handsPlayed} hand${c.game.handsPlayed == 1 ? '' : 's'}',
-                      style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                    ),
-                    GameSummary(
-                      c: c,
-                      footer: c is OnlinePokerController
-                          ? _Lineup(c: c as OnlinePokerController)
-                          : tour != null
-                          ? _Podium(c: tour)
-                          : null,
-                    ),
-                    const SizedBox(height: 10),
-                    StakeResult(ticket),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ToonButton(
-                            key: const Key('over leave'),
-                            color: Toon.card,
-                            onPressed: onLeave,
-                            child: FittedBox(child: Text(leaveLabel, maxLines: 1)),
-                          ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ToonButton(
+                          key: const Key('over leave'),
+                          color: Toon.card,
+                          onPressed: onLeave,
+                          child: FittedBox(child: Text(leaveLabel, maxLines: 1)),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ToonButton(
-                            key: const Key('again'),
-                            color: Toon.green,
-                            onPressed: onAgain,
-                            child: FittedBox(child: Text(againLabel, maxLines: 1)),
-                          ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ToonButton(
+                          key: const Key('again'),
+                          color: Toon.green,
+                          onPressed: onAgain,
+                          child: FittedBox(child: Text(againLabel, maxLines: 1)),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -838,11 +927,14 @@ class _GameOver extends StatelessWidget {
   }
 }
 
-String _ordinal(int n) => switch (n) {
-  1 => '1st',
-  2 => '2nd',
-  3 => '3rd',
-  _ => '${n}th',
+String _ordinal(int n) => switch (n % 100) {
+  11 || 12 || 13 => '${n}th',
+  _ => switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th',
+  },
 };
 
 /// Online: a note under the finishing order.
@@ -870,7 +962,8 @@ class _Lineup extends StatelessWidget {
   }
 }
 
-/// A tournament's prize places (and yours, if you were out before).
+/// A tournament's prize places (and yours, if you were out before), as
+/// they're decided.
 class _Podium extends StatelessWidget {
   const _Podium({required this.c});
 
@@ -879,29 +972,35 @@ class _Podium extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.maybeRead(context) ?? Account();
-    final t = c.tournament;
-    final order = t.standings;
-    final me = order.indexWhere((e) => e.you);
-    return Container(
-      key: const Key('podium'),
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.all(8),
-      decoration: Toon.box(Toon.card, radius: 12, shadow: 2),
-      child: Column(
-        children: [
-          Text(
-            t.over ? 'Prize places' : 'Still playing: ${t.left} left',
-            style: Toon.text(14, weight: FontWeight.w700),
+    return ListenableBuilder(
+      listenable: c.feed,
+      builder: (context, _) {
+        final t = c.tournament;
+        final order = t.standings;
+        final me = order.indexWhere((e) => e.you);
+        final paid = t.shares.length;
+        return Container(
+          key: const Key('podium'),
+          margin: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.all(8),
+          decoration: Toon.box(Toon.card, radius: 12, shadow: 2),
+          child: Column(
+            children: [
+              Text(
+                t.over ? 'Prize places' : 'Still playing: ${t.left} left',
+                style: Toon.text(14, weight: FontWeight.w700),
+              ),
+              for (var k = 0; k < paid && k < order.length; k++)
+                Text(
+                  '${_ordinal(k + 1)}  ${order[k].you ? 'You' : order[k].name}'
+                  '${t.over && c.tier.pool > 0 ? '  ${account.money(t.prizeFor(c.tier.pool, k + 1))}' : ''}',
+                  style: Toon.text(13, weight: order[k].you ? FontWeight.w800 : FontWeight.w500),
+                ),
+              if (me >= paid) Text('${_ordinal(me + 1)}  You', style: Toon.text(13)),
+            ],
           ),
-          for (var k = 0; k < Tournament.paid.length && k < order.length; k++)
-            Text(
-              '${_ordinal(k + 1)}  ${order[k].you ? 'You' : order[k].name}'
-              '${t.over ? '  ${account.money(Tournament.prize(c.tier.pool, k + 1))}' : ''}',
-              style: Toon.text(13, weight: order[k].you ? FontWeight.w800 : FontWeight.w500),
-            ),
-          if (me >= Tournament.paid.length) Text('${_ordinal(me + 1)}  You', style: Toon.text(13)),
-        ],
-      ),
+        );
+      },
     );
   }
 }

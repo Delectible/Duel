@@ -32,6 +32,7 @@ part 'online_poker.dart';
 part 'cash_controller.dart';
 part 'online_cash.dart';
 part 'tournament_controller.dart';
+part 'live_table.dart';
 
 enum TablePhase {
   /// Your deal: shuffle the deck, then tap Deal.
@@ -245,6 +246,10 @@ class PokerController extends ChangeNotifier {
 
   /// Online: people (and the host's bots) rather than your bots.
   bool get online => false;
+
+  /// Watching a table you're not at (a tournament's other tables): seat 0
+  /// is another player, drawn like the rest.
+  bool get spectating => false;
 
   GameRecap? _recap;
 
@@ -949,7 +954,7 @@ class PokerController extends ChangeNotifier {
     reads.endHand(h, game.handSeats, number: handNumber, mucked: mucked);
     _noteHand(h, r);
     final me = handIndex(0);
-    canShowCards = me != null && (h.muckable.contains(me) || h.showable == me);
+    canShowCards = !spectating && me != null && (h.muckable.contains(me) || h.showable == me);
     _celebrate(h, r);
     _payoutSound(h, r);
     odds = const {};

@@ -128,7 +128,7 @@ class TableView extends StatelessWidget {
           final dealer = px(Offset.lerp(spots[c.game.handSeats[h.button]], center, 0.35)!);
           final order = (i - h.button - 1) % n;
           // Where this seat's (first) card lands, from the seat's centre.
-          final card = s == 0 ? const Offset(-2, -19) : const Offset(30, -17);
+          final card = s == 0 && !c.spectating ? const Offset(-2, -19) : const Offset(30, -17);
           return _Deal(
             from: dealer - (px(spots[s]) + card),
             delays: [for (var k = 0; k < 2; k++) (k * n + order) * PokerController.dealGap],
@@ -139,7 +139,10 @@ class TableView extends StatelessWidget {
         // On its side the table is short: seats along the top and up the
         // sides show turned-up cards beside them (towards the middle), on
         // screen and clear of the board.
-        _CardsAt cardsAt(int s) => wide && spots[s].dy < 0.5
+        _CardsAt cardsAt(int s) => s == 0
+            // Watching: the bottom seat's cards turn up beside it.
+            ? _CardsAt.right
+            : wide && spots[s].dy < 0.5
             ? (spots[s].dx > 0.5 ? _CardsAt.left : _CardsAt.right)
             : spots[s].dy > 0.5 && !wide
             // Low down the sides: above, out towards the edge (below would
@@ -155,7 +158,7 @@ class TableView extends StatelessWidget {
               // go, and the seats must keep their animations' state.
               key: ValueKey('seat $s'),
               px(spots[s]),
-              child: s == 0
+              child: s == 0 && !c.spectating
                   ? _YourSeat(c: c, deal: dealFor(0))
                   : _BotSeat(
                       c: c,
@@ -297,7 +300,11 @@ class TableView extends StatelessWidget {
         }
 
         // All in: a banner under the board while it runs out.
-        if (c.odds.isNotEmpty && c.phase != TablePhase.payout) {
+        // (Watching with every hand face up, the chances show all along:
+        // the banner's only for a real all in.)
+        if (c.odds.isNotEmpty &&
+            c.phase != TablePhase.payout &&
+            (!c.spectating || (h?.isAllInRunout ?? false) || (h?.ranOut ?? false))) {
           children.add(
             Positioned(
               key: const ValueKey('all in'),
@@ -890,11 +897,14 @@ class _NamePlate extends StatelessWidget {
   );
 }
 
-String _ordinal(int n) => switch (n) {
-  1 => '1st',
-  2 => '2nd',
-  3 => '3rd',
-  _ => '${n}th',
+String _ordinal(int n) => switch (n % 100) {
+  11 || 12 || 13 => '${n}th',
+  _ => switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th',
+  },
 };
 
 class _BotSeat extends StatelessWidget {
@@ -997,6 +1007,10 @@ class _BotSeat extends StatelessWidget {
                   deal: deal,
                   seat: seat,
                   chance: c.odds[seat],
+                  // Cards turned up above the seat: the chance over them,
+                  // clear of the seat's badges.
+                  chanceAbove:
+                      cards == _CardsAt.above || cards == _CardsAt.lowLeft || cards == _CardsAt.lowRight,
                 ),
               ),
             // Just folded: the cards slide into the middle and vanish.
@@ -1054,7 +1068,10 @@ class _HoleCards extends StatelessWidget {
     required this.seat,
     this.deal,
     this.chance,
+    this.chanceAbove = false,
   });
+
+  final bool chanceAbove;
 
   final List<PlayingCard> cards;
   final bool faceUp;
@@ -1092,7 +1109,9 @@ class _HoleCards extends StatelessWidget {
             ),
           ),
         if (faceUp && chance != null)
-          Positioned(left: 0, right: 0, bottom: -14, child: Center(child: _ChanceBadge(chance!))),
+          chanceAbove
+              ? Positioned(left: 0, right: 0, top: -16, child: Center(child: _ChanceBadge(chance!)))
+              : Positioned(left: 0, right: 0, bottom: -14, child: Center(child: _ChanceBadge(chance!))),
       ],
     ),
   );
