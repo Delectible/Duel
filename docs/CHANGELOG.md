@@ -940,7 +940,7 @@ Luca's answers to the questions are folded into each item.
   host picks the size (12 / 18 / 27), the seating (random or together)
   and the buy-in (a pip tier or for fun).
 - [x] **68.15 Sound sheet** → 1.10.0 · 2026-12-20 · e2286cd ·: only as tall as it needs.
-- [ ] **68.16 Animations and quality of life**.
+- [x] **68.16 Animations and quality of life** → 1.10.0 · 2026-12-20 · e2286cd ·: rolling balances, press squish, toon chips, faded list ends, a clearer offline party screen.
 - [x] **68.17 Kitchen Table without blinds** → 1.10.0 · 2026-12-20 · e2286cd ·: everyone is dealt in; to
   stay before the flop you put in 5 (or raise); no 5 is a fold. A lone
   stayer takes the 5 back. Solo and online.
