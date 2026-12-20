@@ -899,6 +899,53 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 68. The big batch after 1.9.2 (requested 2026-12-20)
+
+Luca's answers to the questions are folded into each item.
+
+- [ ] **68.1 Blackjack lobby like the Poker Lounge**: the same skeleton
+  (header and balance, party bar, Tables cards, record in the Lounge's
+  stat style, trophies, achievements, a corner to read) in Blackjack's
+  own casino skin, with decoration.
+- [ ] **68.2 Blackjack home table**: play chips, not pips. The host picks
+  a starting stack and the limits, refills any time; bots or a party.
+  Clearly distinct from the casino tables.
+- [ ] **68.3 Blackjack scenario audit**: every way a game can go (splits,
+  doubles, insurance, busts, leaving, top-ups, online drop-outs) makes
+  sense.
+- [ ] **68.4 Visual audit**: fix and refine with the same identity
+  (Toon, Fredoka, ink outlines); bigger ideas written up.
+- [ ] **68.5 Mahjong**: simple Hong Kong style, you and 3 bots, claims as
+  quick buttons, a few named scoring hands, East round or a single hand.
+  Real tile faces in a toon finish.
+- [ ] **68.6 Predictive back**: Android's hold-to-peek back gesture in
+  menus.
+- [ ] **68.7 Debug menu**: hold 3 s, not 5.
+- [ ] **68.8 Back to home is slow**: half a second when touches don't
+  register.
+- [ ] **68.9 Team picker order mode**: the numbers stay until Again.
+- [ ] **68.10 Chip bank rework**: named hands with real chips, a pot,
+  drag to bet, sweep or split the pot, top-ups, edits, presets, chip
+  colour values; one phone on the table by default, synced phones in a
+  party too.
+- [ ] **68.11 Liar's Dice cup**: a stitched leather cup.
+- [ ] **68.12 Sunk rethink**: simpler to start, deeper to master,
+  balanced by simulation, a clearer explanation, less cheesy art.
+- [ ] **68.13 Boss tables**: polish; a secret final table with all five
+  bosses (last one standing, big stake and prize) that only appears once
+  Madame Nine is beaten, with an ominous tip; "Worth knowing" goes.
+- [ ] **68.14 Tournaments live**: a live board (tables, players left,
+  leaderboard, payouts, blinds); the other tables play out live and can
+  be watched (hole cards once you're out); party tournaments online, the
+  host picks the size (12 / 18 / 27), the seating (random or together)
+  and the buy-in (a pip tier or for fun).
+- [ ] **68.15 Sound sheet**: only as tall as it needs.
+- [ ] **68.16 Animations and quality of life**.
+- [ ] **68.17 Kitchen Table without blinds**: everyone is dealt in; to
+  stay before the flop you put in 5 (or raise); no 5 is a fold. A lone
+  stayer takes the 5 back. Solo and online.
+- [ ] **68.18 New game ideas**: suggested in chat.
+
 ### 67. After 1.9.0 (requested 2026-12-16)
 
 - [x] **67.1 15 parties always open** → server · 2026-12-16 · 23fcde5 ·: the mod desk counted 15 parties but
