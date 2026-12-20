@@ -1,12 +1,120 @@
 part of 'poker_controller.dart';
 
-/// Your table in a tournament ([Tournament]): 18 players at three tables.
-/// You play your table here; between hands the other tables each play a
-/// hand straight through, those out are placed, and players move: a table
-/// breaks up, the tables are evened out, until the final table. You never
-/// move (everyone comes to you); seats are turned round so you're at the
-/// bottom.
-class TournamentController extends PokerController {
+/// A tournament as it stands, for the live board, the ticker and the
+/// tables you watch. Told when it moves on (every second while it runs);
+/// the table you're playing doesn't listen, so it isn't redrawn for it.
+class TourneyFeed extends ChangeNotifier {
+  TourneyFeed(
+    this._t, {
+    required this.you,
+    required this.title,
+    required this.pool,
+    this.meId,
+    this.prizes = true,
+  });
+
+  Tournament _t;
+  Tournament get t => _t;
+
+  /// Online: the tournament as the referee last had it.
+  set t(Tournament v) {
+    _t = v;
+    _personas.removeWhere((name, _) => !v.entrants.any((e) => e.name == name));
+    changed();
+  }
+
+  /// Your face (your entrant's).
+  final Persona you;
+
+  /// "Regular", "Party tournament".
+  final String title;
+
+  /// The prize pool (0: played for fun).
+  final int pool;
+
+  /// Online: your uid (offline you're the entrant with none).
+  final String? meId;
+
+  /// Prize money is paid (pips or dollars); false: for fun.
+  final bool prizes;
+
+  /// The time on the tournament's clock (online: the referee's, from this
+  /// phone's).
+  int Function()? clock;
+  int get now => clock?.call() ?? _t.now;
+
+  /// Hole cards of the hands being played, by table (online: from the
+  /// hole cam, once you're out; offline the tournament has them), and the
+  /// hand each is for.
+  Map<int, Map<int, List<String>>> holes = const {};
+  Map<int, int> holeNo = const {};
+
+  /// Online: your own two cards, in hand [no] at [table].
+  ({int table, int no, List<String> cards})? mine;
+
+  /// You, as the tournament has you (null: watching, not playing).
+  Entrant? get me => meId == null ? _t.entrants.where((e) => e.you).firstOrNull : _t.byId(meId!);
+
+  /// You're out (or never in): every hand's cards are up for you, as on
+  /// TV. Never while you're still playing.
+  bool get holeCam => !(me?.live ?? false);
+
+  /// The cards in [table]'s hand [no], if you may see them.
+  Map<int, List<String>>? holesAt(int table, int no) {
+    if (!holeCam) return null;
+    final h = _t.tables[table].hand;
+    if (h == null || h.no != no) return null;
+    return h.holes ?? (holeNo[table] == no ? holes[table] : null);
+  }
+
+  final _personas = <String, Persona>{};
+
+  /// [e]'s face: yours, a rival's, a bot's or a friend's.
+  Persona persona(Entrant e) {
+    if (e.you || (meId != null && e.id == meId)) return you;
+    return _personas[e.name] ??= personaOf(e);
+  }
+
+  var _disposed = false;
+
+  void changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+/// [e]'s face: a rival's own, a bot's look, a person's avatar.
+Persona personaOf(Entrant e) {
+  if (e.person) {
+    return Persona(
+      name: e.name,
+      look: Look.headband,
+      avatar: e.avatar == null ? Avatar.forName(e.name) : Avatar.fromJson(e.avatar!.cast<String, dynamic>()),
+    );
+  }
+  final rival = Rival.all.where((r) => r.name == e.name).firstOrNull;
+  return rival?.persona ?? Persona.bot(e.name, Look.values.asNameMap()[e.look] ?? Look.cap);
+}
+
+/// A table in a [Tournament]: the screen shows its live board, ticker and
+/// clock.
+abstract interface class TourneyView {
+  TourneyFeed get feed;
+}
+
+/// Your table in a tournament ([Tournament]): 12 to 27 players at two to
+/// five tables. You play your table here; the others play on by
+/// themselves on the tournament's clock, hand by hand, while you do
+/// (bots think, the blinds go up on time at every table, tables break up
+/// and players move to fill seats, until the final table). You never move
+/// (everyone comes to you); seats are turned round so you're at the
+/// bottom. Out, you can watch the rest.
+class TournamentController extends PokerController implements TourneyView {
   TournamentController._({
     required this.tournament,
     required this.tier,
@@ -19,6 +127,7 @@ class TournamentController extends PokerController {
     super.pace,
   }) : _home = tournament.you.table,
        _homeSeat = tournament.you.seat,
+       feed = TourneyFeed(tournament, you: you, title: tier.label, pool: tier.pool, prizes: tier.pool > 0),
        super._cash(difficulty: tier.difficulty);
 
   /// Sits you at your table in [t] (a new tournament, or one picked up
@@ -33,7 +142,16 @@ class TournamentController extends PokerController {
   }) {
     final r = rng ?? Random();
     final home = t.you.table, hs = t.you.seat;
-    final table = TournamentTable(tournament: t, rng: r, button: (t.buttons[home] - hs) % tournamentSeats);
+    // Your table is played here; it never breaks.
+    t.tables[home]
+      ..external = true
+      ..hand = null;
+    t.protect = home;
+    final table = TournamentTable(
+      tournament: t,
+      rng: r,
+      button: (t.tables[home].button - hs) % tournamentSeats,
+    );
     final c = TournamentController._(
       tournament: t,
       tier: tier,
@@ -47,7 +165,7 @@ class TournamentController extends PokerController {
     );
     table.sit(0, you.name, t.you.stack);
     c.personas[0] = you;
-    c._reseat();
+    c._reseat(first: true);
     return c;
   }
 
@@ -55,6 +173,9 @@ class TournamentController extends PokerController {
   final TournamentTier tier;
   final ReadMemory? Function(String name) memoryOf;
   final int _home, _homeSeat;
+
+  @override
+  final TourneyFeed feed;
 
   /// Who sits in each of your table's seats (local, you at 0).
   final List<Entrant?> _at = List.filled(tournamentSeats, null);
@@ -67,15 +188,16 @@ class TournamentController extends PokerController {
   String get title => tier.label;
 
   @override
-  int get fieldSize => tournamentPlayers;
+  int get fieldSize => tournament.field;
 
   @override
   int? get yourPlace => tournament.you.place ?? (tournament.over ? 1 : null);
 
   /// Your table as the tournament has it: newcomers sit down (a fresh read,
-  /// a rival's memory), the empty seats clear.
-  void _reseat() {
+  /// a rival's memory), the empty seats clear. Says who joined.
+  void _reseat({bool first = false}) {
     _at[0] = tournament.you;
+    final joined = <String>[];
     for (var l = 1; l < tournamentSeats; l++) {
       final e = tournament.at(_home, _tournamentSeat(l));
       if (identical(e, _at[l])) continue;
@@ -88,9 +210,10 @@ class TournamentController extends PokerController {
         _bots[l] = null;
         continue;
       }
+      joined.add(e.name);
       final rival = Rival.all.where((r) => r.name == e.name).firstOrNull;
       table.sit(l, e.name, e.stack);
-      personas[l] = rival?.persona ?? Persona.bot(e.name, Look.values.asNameMap()[e.look] ?? Look.cap);
+      personas[l] = feed.persona(e);
       _styles[l] = e.botStyle;
       final memory = rival == null ? null : memoryOf(e.name);
       _bots[l] = PokerBot(
@@ -102,6 +225,10 @@ class TournamentController extends PokerController {
         memoryWeight: rivalMemoryWeight(difficulty),
       );
     }
+    if (first || joined.isEmpty) return;
+    _nextBanner = joined.length == 1
+        ? '${joined.single} joins your table'
+        : '${joined.length} players join your table';
   }
 
   /// Rivals who sat at your table this tournament (they remember you).
@@ -111,37 +238,108 @@ class TournamentController extends PokerController {
         (name: e.name, reads: reads.players[0]),
   ];
 
+  // --- The clock ----------------------------------------------------------------
+
+  Timer? _clock;
+
+  /// The bots at the other tables (one each, so each keeps its way).
+  final _others = <String, PokerBot>{};
+
+  PokerBot _bot(Entrant e) =>
+      _others[e.name] ??= PokerBot(style: e.botStyle, difficulty: difficulty, rng: _rng);
+
+  /// Seconds the table has waited on you in a row: past [_patience] the
+  /// tournament's clock waits too (a bot game shouldn't punish a phone put
+  /// down).
+  var _waited = 0;
+  static const _patience = 45;
+
+  /// The tournament's events already passed on as banners here.
+  int _heard = 0;
+
   @override
-  void _betweenHands() {
-    // Your table's hand into the tournament, then the other tables' hands.
-    for (var l = 0; l < tournamentSeats; l++) {
-      _at[l]?.stack = game.players[l].stack;
+  void start() {
+    _heard = tournament.events.lastOrNull?.n ?? 0;
+    _clock = awakeTimer(Duration(milliseconds: (1000 * pace).round().clamp(1, 1000)), (_) => _second());
+    super.start();
+  }
+
+  /// A second on the tournament's clock: the other tables play on.
+  void _second() {
+    if (_disposed) return;
+    final waiting =
+        tournament.you.live && (yourTurn || waitingForYou || canShowCards || phase == TablePhase.shuffle);
+    _waited = waiting ? _waited + 1 : 0;
+    if (_waited > _patience || tournament.over) return;
+    tournament.advance(tournament.now + 1000, bot: _bot, rng: _rng);
+    final last = tournament.events.lastOrNull?.n ?? 0;
+    if (last > _heard) {
+      for (final e in tournament.events.where((e) => e.n > _heard)) {
+        if (e.kind == 'final' && tournament.you.live) _finalNext = true;
+      }
+      _heard = last;
     }
-    tournament.buttons[_home] = (game.buttonSeat + _homeSeat) % tournamentSeats;
-    for (final t in tournament.tables) {
-      if (t == _home) continue;
-      tournament.playHand(t, (e) => PokerBot(style: e.botStyle, difficulty: difficulty, rng: _rng), _rng);
-    }
-    final before = tournament.tables.length;
-    tournament.endRound();
-    final moves = tournament.balance(_rng);
-    if (!tournament.you.live) return;
-    _reseat();
-    final joined = [
-      for (final m in moves)
-        if (m.to == _home) m.who.name,
-    ];
-    final tables = tournament.tables.length;
-    if (tables == 1 && before > 1) {
-      _nextBanner = 'Final table!';
-    } else if (joined.isNotEmpty) {
-      _nextBanner = joined.length == 1
-          ? '${joined.single} joins your table'
-          : '${joined.length} players join your table';
-    } else if (tables < before) {
-      _nextBanner = 'A table breaks up: $tables left';
+    feed.changed();
+    // Waiting for players to come to your table.
+    final parked = _parked;
+    if (parked != null && tournament.you.live && tournament.playersAt(_home).length >= 2) {
+      _parked = null;
+      parked();
     }
   }
+
+  /// Your table plays on once there are two of you.
+  @override
+  bool _canDeal() {
+    _reseat();
+    return tournament.playersAt(_home).length >= 2;
+  }
+
+  /// The stacks going into the hand, by tournament seat (who finishes
+  /// lower when two go out at once).
+  Map<int, int> _started = const {};
+
+  /// The final table's first hand (its moment on screen).
+  int? finalHand;
+  var _finalNext = false;
+
+  @override
+  void _dealt(PokerHand h) {
+    if (_finalNext) {
+      _finalNext = false;
+      finalHand = handNumber + 1;
+    }
+    _started = {for (final p in h.players) _tournamentSeat(p.seat): game.players[p.seat].stack};
+  }
+
+  @override
+  void _betweenHands() {
+    // Your table's hand into the tournament: stacks, who's out, who moves.
+    final stacks = {
+      for (var l = 0; l < tournamentSeats; l++)
+        if (_at[l] != null) _tournamentSeat(l): game.players[l].stack,
+    };
+    final before = tournament.liveTables.length;
+    tournament.homeHandOver(_home, stacks, _started, _tournamentSeat(game.buttonSeat), _rng);
+    _heard = tournament.events.lastOrNull?.n ?? _heard;
+    if (!tournament.you.live) {
+      // Out: your table plays on by itself (watch the rest).
+      tournament.release(_home);
+      feed.changed();
+      return;
+    }
+    _reseat();
+    final tables = tournament.liveTables.length;
+    if (tables == 1 && before > 1) {
+      _finalNext = true;
+    } else if (tables < before && _nextBanner == null) {
+      _nextBanner = 'A table breaks up: $tables left';
+    }
+    feed.changed();
+  }
+
+  @override
+  bool get _youBusted => !tournament.you.live;
 
   @override
   List<({int place, Persona who, bool you})> get lineup {
@@ -158,4 +356,11 @@ class TournamentController extends PokerController {
   /// To pick it up again (between hands).
   @override
   Map<String, Object?> snapshot() => tournament.toJson();
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    feed.dispose();
+    super.dispose();
+  }
 }

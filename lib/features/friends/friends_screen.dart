@@ -316,7 +316,7 @@ String friendStatus(Friend f, {DateTime? now}) {
       _ => '${ago.inDays} days ago',
     }}';
   }
-  final game = games.where((g) => g.id == f.game).firstOrNull?.name;
+  final game = gameById(f.game)?.name;
   return switch (f.doing) {
     'match' => game == null ? 'Playing online' : 'Playing $game',
     'bot' => game == null ? 'Playing the bots' : 'Playing $game with bots',

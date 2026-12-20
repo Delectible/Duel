@@ -195,7 +195,7 @@ void main() {
       shove: false,
       done: () {
         final g = account.loungeGame?['game'] as Map?;
-        if (g != null) fewest = min(fewest, Tournament.fromJson(g.cast<String, Object?>()).tables.length);
+        if (g != null) fewest = min(fewest, Tournament.fromJson(g.cast<String, Object?>()).liveTables.length);
         joined |= find.textContaining('your table').evaluate().isNotEmpty;
         return false;
       },

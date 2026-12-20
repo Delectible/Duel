@@ -8,6 +8,7 @@ import 'card_games.dart';
 import 'party_games.dart';
 import 'poker_game.dart';
 import 'store.dart';
+import 'tourney_game.dart';
 
 /// A move the rules don't allow (or that's not this player's turn).
 class MoveError implements Exception {
@@ -105,6 +106,52 @@ abstract class OnlineGame {
   Duration show(Doc before, Doc after) => Duration.zero;
 }
 
+/// A game that runs on a clock instead of turn by turn (the poker
+/// tournament: many tables at once, each at its own pace). The referee
+/// has no scheduler, so the game is brought up to the time on every call
+/// ([atTime]): any phone asks once [dueAt] has passed (`claimTimeout`).
+/// Moves are all unversioned (the game checks them itself), nobody waits
+/// for the host when someone leaves (their seat sits out: [seatsOut]), and
+/// the pot is shared out by place ([payouts]).
+abstract class ClockedGame extends OnlineGame {
+  const ClockedGame();
+
+  /// The stake a host may set (one of the game's buy-ins; anything else
+  /// is free).
+  int stakeFor(int stake);
+
+  /// The game with its people named (the match's [seats] uids, [names]
+  /// and [avatars] by seat), started at [now].
+  Doc seat(
+    Doc state, {
+    required List<String> seats,
+    required List<String> names,
+    required List<Doc?> avatars,
+    required int now,
+    required Random rng,
+  });
+
+  /// Brought up to [now] (null: nothing was due).
+  Doc? atTime(Doc state, int now, Random rng);
+
+  /// When it next needs a call (null: not until someone moves).
+  int? dueAt(Doc state);
+
+  /// [left] seats have left (and [away] ones are away, a phone gone quiet):
+  /// their turns are played for them at once.
+  Doc seatsOut(Doc state, {required Set<int> left, required Set<int> away});
+
+  /// What each seat ([seats]: the match's) is paid from the pot of a
+  /// finished (or ended) game, from its [public] state; [stake] each.
+  Map<int, int> payouts(Doc public, int stake, List<String> seats);
+
+  @override
+  bool unversioned(Doc move) => true;
+
+  @override
+  int? turn(Doc state) => null;
+}
+
 /// Four in a Row: the state is just who started and the columns played.
 class RowGame extends OnlineGame {
   const RowGame();
@@ -186,4 +233,5 @@ const onlineGames = <String, OnlineGame>{
   'bs': BsOnline(),
   'farkle': FarkleOnline(),
   'blackjack': BjShowdown(),
+  'tourney': TourneyGame(),
 };

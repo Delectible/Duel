@@ -17,48 +17,227 @@ Tournament _fresh(Random rng) => Tournament.fresh(
   rng: rng,
 );
 
+PokerBot Function(Entrant) _bots(Random rng) =>
+    (e) => PokerBot(style: e.botStyle, difficulty: Difficulty.normal, rng: rng);
+
+/// Checks what must always hold: every chip still there, nobody sharing a
+/// seat, no table over six.
+void _sound(Tournament t) {
+  final inHands = 0;
+  expect(t.entrants.fold(0, (s, e) => s + e.stack) + inHands, t.field * Tournament.startingStack);
+  final seats = <(int, int)>{};
+  for (final e in t.entrants.where((e) => e.live)) {
+    expect(seats.add((e.table, e.seat)), isTrue, reason: 'two players in one seat');
+  }
+  for (final table in t.liveTables) {
+    expect(t.playersAt(table).length, lessThanOrEqualTo(tournamentSeats));
+  }
+}
+
 void main() {
-  for (final seed in [1, 2, 3]) {
-    test('bots play an 18-player tournament to the end (seed $seed): tables break, nobody shares a seat, '
-        'you never move', () {
-      final rng = Random(seed);
-      var t = _fresh(rng);
-      final home = t.you.table;
-      final chips = tournamentPlayers * Tournament.startingStack;
-      PokerBot bot(Entrant e) => PokerBot(style: e.botStyle, difficulty: Difficulty.normal, rng: rng);
-      var rounds = 0;
+  for (final field in tournamentFields) {
+    test('a field of $field plays out live: tables at their own pace, tables break, a final table, '
+        'everyone placed', () {
+      final rng = Random(field);
+      final t = Tournament.field(
+        people: const [],
+        bots: [
+          for (var i = 0; i < field; i++)
+            (name: 'Bot$i', look: 'cap', style: BotStyle.values[i % BotStyle.values.length].name),
+        ],
+        rng: rng,
+      );
+      expect(t.tables.length, tablesFor(field));
+      expect(
+        [for (var x = 0; x < t.tables.length; x++) t.playersAt(x).length].reduce(max),
+        lessThanOrEqualTo(6),
+      );
+      var time = 0, fewest = t.tables.length, settledAt = <int>{};
       while (!t.over) {
-        expect(++rounds, lessThan(400), reason: 'the blinds should end it');
-        for (final table in t.tables) {
-          t.playHand(table, bot, rng);
+        time += 1000;
+        expect(time, lessThan(3 * 3600 * 1000), reason: 'the blinds should end it');
+        t.advance(time, bot: _bots(rng), rng: rng);
+        // Settled hands only: mid-hand the chips are in the pot.
+        if (t.tables.every((x) => x.between)) _sound(t);
+        fewest = min(fewest, t.liveTables.length);
+        for (final (k, x) in t.tables.indexed) {
+          if (x.hand?.settled ?? false) settledAt.add(k);
         }
-        t.endRound();
-        t.balance(rng);
-        // Saved and restored between rounds, as the app does.
-        t = Tournament.fromJson(t.toJson());
-        expect(t.entrants.fold(0, (s, e) => s + e.stack), chips);
-        final seats = <(int, int)>{};
-        for (final e in t.entrants.where((e) => e.live)) {
-          expect(seats.add((e.table, e.seat)), isTrue, reason: 'two players in one seat');
+        if (time % 60000 == 0) {
+          // Saved and picked up again now and then, as the app does.
+          final copy = Tournament.fromJson(t.toJson());
+          expect(copy.toJson(), t.toJson());
         }
-        for (final table in t.tables) {
-          expect(t.playersAt(table).length, lessThanOrEqualTo(tournamentSeats));
-          if (t.tables.length > 1) expect(t.playersAt(table).length, greaterThanOrEqualTo(2));
-        }
-        if (t.you.live) expect(t.you.table, home, reason: 'you never move');
-        if (t.left <= tournamentSeats) expect(t.tables.length, 1, reason: 'a final table');
       }
-      expect({for (final e in t.entrants) e.place}, {for (var p = 1; p <= tournamentPlayers; p++) p});
-      // About 20-30 minutes at a person's pace (a hand every ~25 s): ~50 rounds.
-      expect(rounds, inInclusiveRange(30, 90));
+      expect(fewest, 1);
+      expect({for (final e in t.entrants) e.place}, {for (var p = 1; p <= field; p++) p});
+      expect(t.events.any((e) => e.kind == 'final'), isTrue);
+      expect(t.events.any((e) => e.kind == 'win'), isTrue);
+      expect(t.champion, isNotNull);
+      // About half an hour to an hour.
+      expect(time, inInclusiveRange(15 * 60000, 120 * 60000));
     });
   }
 
-  test('prizes: 50 / 30 / 20 of the pool', () {
+  test('a hand takes its time: bots\' moves are timed for the screen, the next hand waits', () {
+    final rng = Random(4);
+    final t = Tournament.field(
+      people: const [],
+      bots: [for (var i = 0; i < 12; i++) (name: 'Bot$i', look: 'cap', style: 'shark')],
+      rng: rng,
+    );
+    t.advance(0, bot: _bots(rng), rng: rng);
+    final h = t.tables[0].hand!;
+    expect(h.over, isTrue, reason: 'a table of bots is worked out at once');
+    expect(h.ends! - h.at, greaterThan(4000), reason: 'but shown over several seconds');
+    t.advance(h.ends! - 1, bot: _bots(rng), rng: rng);
+    expect(t.tables[0].hand!.no, 1, reason: 'not over on screen yet');
+    t.advance(h.ends!, bot: _bots(rng), rng: rng);
+    expect(t.tables[0].hand!.no, 2);
+    expect(t.tables[0].hand!.at, h.ends);
+  });
+
+  test('people: the clock waits on them, a timeout sits them out, a move brings them back', () {
+    final rng = Random(5);
+    final t = Tournament.field(
+      people: [
+        (name: 'Ann', look: 'cap', id: 'ann', avatar: null),
+        (name: 'Bo', look: 'cap', id: 'bo', avatar: null),
+      ],
+      bots: [for (var i = 0; i < 10; i++) (name: 'Bot$i', look: 'cap', style: 'rock')],
+      rng: rng,
+      together: true,
+    );
+    final ann = t.byId('ann')!, bo = t.byId('bo')!;
+    expect(ann.table, bo.table, reason: 'friends together');
+    var time = 0;
+    // Play until it's Ann's turn.
+    while (t.tables[ann.table].turn != ann.seat || t.tables[ann.table].hand!.over) {
+      time += 500;
+      t.advance(time, bot: _bots(rng), rng: rng);
+      final tt = t.tables[ann.table];
+      if (tt.turn == bo.seat && !tt.hand!.over) {
+        t.act(bo, bo.table, tt.hand!.no, MoveKind.fold, 0, time: time, bot: _bots(rng));
+      }
+    }
+    final tt = t.tables[ann.table];
+    expect(tt.deadline, greaterThan(time));
+    // Waits: nothing moves at Ann's table until her time is up.
+    final moves = tt.hand!.moves.length;
+    t.advance(tt.deadline! - 1, bot: _bots(rng), rng: rng);
+    expect(tt.hand!.moves.length, moves);
+    expect(
+      () => t.act(bo, ann.table, tt.hand!.no, MoveKind.fold, 0, time: time, bot: _bots(rng)),
+      throwsA(isA<TourneyError>()),
+    );
+    t.advance(tt.deadline!, bot: _bots(rng), rng: rng);
+    expect(ann.away, isTrue, reason: 'sat out');
+    expect(tt.hand!.moves.length, greaterThan(moves));
+    // Away: her turns are played at once.
+    for (var k = 0; k < 200 && tt.turn != ann.seat; k++) {
+      time += 500;
+      t.advance(time, bot: _bots(rng), rng: rng);
+      if (tt.turn == bo.seat && !tt.hand!.over) {
+        t.act(bo, bo.table, tt.hand!.no, MoveKind.fold, 0, time: time, bot: _bots(rng));
+      }
+    }
+    expect(tt.turn, isNot(ann.seat));
+    ann.away = false;
+    for (var k = 0; k < 400 && tt.turn != ann.seat; k++) {
+      time += 500;
+      t.advance(time, bot: _bots(rng), rng: rng);
+      if (tt.turn == bo.seat && !tt.hand!.over) {
+        t.act(bo, bo.table, tt.hand!.no, MoveKind.fold, 0, time: time, bot: _bots(rng));
+      }
+    }
+    expect(tt.turn, ann.seat);
+    final before = tt.hand!.moves.length;
+    t.act(ann, ann.table, tt.hand!.no, MoveKind.call, 0, time: time, bot: _bots(rng));
+    expect(tt.hand!.moves[before].first, isIn([MoveKind.call.index, MoveKind.check.index]));
+    // What phones see: no shuffle, nobody's cards.
+    final public = t.toJson(secret: false).toString();
+    expect(public, isNot(contains('seed')));
+    expect(public, isNot(contains('holes')));
+  });
+
+  test('offline: your table is played by the app; you never move; out, it plays on', () {
+    final rng = Random(6);
+    final t = _fresh(rng);
+    final home = t.you.table;
+    t.tables[home].external = true;
+    t.protect = home;
+    var time = 0;
+    var arrivals = 0;
+    while (t.you.live && !t.over && time < 3 * 3600 * 1000) {
+      time += 1000;
+      t.advance(time, bot: _bots(rng), rng: rng);
+      if (time % 40000 == 0) {
+        // A hand at your table: you lose a little each time; a bot or two
+        // goes out now and then.
+        final here = t.playersAt(home);
+        final stacks = {for (final e in here) e.seat: e.stack};
+        final started = {...stacks};
+        final me = t.you.seat;
+        final loser = here.firstWhere((e) => !e.you);
+        final gainer = here.firstWhere((e) => e != loser && !e.you, orElse: () => t.you);
+        stacks[gainer.seat] = stacks[gainer.seat]! + stacks[loser.seat]!;
+        stacks[loser.seat] = 0;
+        if (gainer != t.you) {
+          final lost = min(400, stacks[me]!);
+          stacks[me] = stacks[me]! - lost;
+          stacks[gainer.seat] = stacks[gainer.seat]! + lost;
+        }
+        final moved = t.homeHandOver(home, stacks, started, me, rng);
+        arrivals += moved.where((m) => m.to == home).length;
+        expect(t.you.table, home, reason: 'you never move');
+        _sound(t);
+      }
+    }
+    expect(t.tables[home].external, isTrue);
+    expect(arrivals + t.events.where((e) => e.kind == 'move' && e.table == home).length, greaterThan(0));
+    if (!t.over) {
+      expect(t.you.place, isNotNull);
+      t.release(home);
+      t.finishFast(bot: _bots(rng), rng: rng);
+      expect(t.over, isTrue);
+      expect({for (final e in t.entrants) e.place}, {for (var p = 1; p <= tournamentPlayers; p++) p});
+    }
+  });
+
+  test('an old save (round by round) still opens', () {
+    final old = {
+      'e': [
+        for (var i = 0; i < 18; i++)
+          {
+            'n': 'P$i',
+            'l': 'cap',
+            'st': i == 0 ? null : 'rock',
+            's': 1500,
+            't': i ~/ 6,
+            'seat': i % 6,
+            'ss': 1500,
+            'p': null,
+          },
+      ],
+      'b': [0, 1, 2],
+      'r': 12,
+    };
+    final t = Tournament.fromJson(old);
+    expect(t.left, 18);
+    expect(t.tables.length, 3);
+    expect(t.level, 2);
+    final rng = Random(1);
+    t.advance(t.now + 1000, bot: _bots(rng), rng: rng);
+    expect(t.tables.where((x) => x.hand != null), isNotEmpty);
+  });
+
+  test('prizes: 50 / 30 / 20 of the pool; four paid of 27', () {
     expect(Tournament.prize(9000, 1), 4500);
     expect(Tournament.prize(9000, 2), 2700);
     expect(Tournament.prize(9000, 3), 1800);
     expect(Tournament.prize(9000, 4), 0);
+    expect(Tournament.prizeIn(10000, 4, 27), 1500);
+    expect(Tournament.prizeIn(10000, 5, 27), 0);
   });
 
   test('a bot remembers how you played, fading a little each game', () {

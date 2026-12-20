@@ -234,7 +234,12 @@ extension PartyPresence on Referee {
   /// The first app version that plays each game added since online play
   /// began (older apps don't have it: they're asked to update), or whose
   /// rules changed since (Sunk's second rules: 1.10.0).
-  static const gameSince = {'blackjack': (1, 8, 2), 'farkle': (1, 9, 0), 'sunk': (1, 10, 0)};
+  static const gameSince = {
+    'blackjack': (1, 8, 2),
+    'farkle': (1, 9, 0),
+    'sunk': (1, 10, 0),
+    'tourney': (1, 10, 0),
+  };
 
   /// [gameId] is newer than someone's app: it won't start for them.
   void _gameVersionCheck(Doc party, List<String> people, String gameId) {

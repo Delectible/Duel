@@ -159,10 +159,23 @@ void main() {
     await wait();
   });
 
-  testWidgets('with a party the Poker Lounge tile is the Sit & Go\'s preview', (tester) async {
+  testWidgets('with a party the Poker Lounge tile asks: the Sit & Go\'s preview, or the tournament', (
+    tester,
+  ) async {
     final (_, _, setup) = await twoPhones(tester, host: true);
-    expect(find.text('Sit & Go together'), findsOneWidget);
+    expect(find.text('Sit & Go or a tournament'), findsOneWidget);
     await tester.tap(find.byKey(const Key('poker lounge')));
+    await wait(600);
+    expect(find.byKey(const Key('party poker')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lounge party tourney')));
+    await wait(600);
+    expect(find.byKey(const Key('party tourney setup')), findsOneWidget);
+    expect(find.byKey(const Key('start tourney')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mode back')));
+    await wait(600);
+    await tester.tap(find.byKey(const Key('poker lounge')));
+    await wait(600);
+    await tester.tap(find.byKey(const Key('lounge sitgo')));
     await wait(600);
     expect(find.byType(GamePreviewScreen), findsOneWidget);
     expect(find.text("Hold'em Sit & Go"), findsOneWidget);

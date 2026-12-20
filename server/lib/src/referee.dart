@@ -285,7 +285,12 @@ class Referee {
         if (!members.contains(p.uid)) throw const RefereeError(403, "You're not in this party");
         if (!onlineGames.containsKey(gameId)) throw RefereeError(400, "$gameId can't be played online yet");
         final votes = {...((party['votes'] as Map?) ?? const {}).cast<String, Object?>()};
-        votes[p.uid] = {'game': gameId, 'stake': stake.clamp(0, maxStake), 'options': options, 'at': _now};
+        votes[p.uid] = {
+          'game': gameId,
+          'stake': _stakeFor(onlineGames[gameId]!, stake),
+          'options': options,
+          'at': _now,
+        };
         party['votes'] = votes;
         if (!members.every(votes.containsKey)) {
           _put(tx, 'parties/$partyId', party);
@@ -353,8 +358,9 @@ class Referee {
       names,
       [for (final s in seats) botSeats[s]],
       first: _rng.nextInt(seats.length),
-      stake: stake.clamp(0, maxStake),
+      stake: _stakeFor(game, stake),
       options: options,
+      avatars: (party['avatars'] as Map?) ?? const {},
     );
     party['matchId'] = match['id'];
     _nowPlaying(party, match);
@@ -362,6 +368,11 @@ class Referee {
     _startPushes(tx, match);
     return match;
   }
+
+  /// What [game] may be played for: up to [maxStake], or a clocked
+  /// game's own buy-ins (the poker tournament's).
+  static int _stakeFor(OnlineGame game, int stake) =>
+      game is ClockedGame ? game.stakeFor(stake) : stake.clamp(0, maxStake);
 
   Future<Doc> _newMatch(
     Tx tx,
@@ -373,6 +384,7 @@ class Referee {
     required int first,
     int stake = 0,
     Doc options = const {},
+    Map<Object?, Object?> avatars = const {},
   }) async {
     await _modGate();
     final humans = {
@@ -392,10 +404,21 @@ class Referee {
         _setWallet(tx, seats[i], {...w, 'balance': balance - stake});
       }
     }
-    final state = game.withBots(
+    var state = game.withBots(
       game.start(seats.length, _rng, first: first, humans: humans, options: options),
       bots,
     );
+    // A clocked game (the tournament) seats everyone by name now.
+    if (game is ClockedGame) {
+      state = game.seat(
+        state,
+        seats: seats,
+        names: [for (final s in seats) '${names[s] ?? 'Player'}'],
+        avatars: [for (final s in seats) (avatars[s] as Map?)?.cast<String, Object?>()],
+        now: _now,
+        rng: _rng,
+      );
+    }
     final match = <String, Object?>{
       'id': _id(),
       'game': game.id,
@@ -448,7 +471,8 @@ class Referee {
     final before = await _state(tx, id);
     final Doc state;
     try {
-      state = game.play(before, seat, move);
+      // A clocked game's moves happen at the referee's time.
+      state = game.play(before, seat, game is ClockedGame ? {...move, 'at': _now} : move);
     } on MoveError catch (e) {
       throw RefereeError(400, e.message);
     }
@@ -464,6 +488,17 @@ class Referee {
     final match = await _match(tx, id);
     final claimer = _seat(match, p);
     if (match['status'] != 'live') throw const RefereeError(409, 'The game is over');
+    final clocked = onlineGames[match['game']];
+    if (clocked is ClockedGame) {
+      // Something's due (a hand to deal or settle, a clock run out): the
+      // game is brought up to now. Already done by another phone: nothing.
+      final state = await _state(tx, id);
+      final due = clocked.dueAt(state);
+      if (due == null || _now < due) return match;
+      _active(match, claimer);
+      await _commit(tx, match, clocked, state, state);
+      return match;
+    }
     final deadline = match['deadline'] as int?;
     if (match['paused'] != null || deadline == null) {
       throw const RefereeError(409, 'Paused: waiting for the host');
@@ -549,6 +584,13 @@ class Referee {
       for (var i = 0; i < seats.length; i++)
         if (bots[i] == null && !left.contains(i)) i,
     ];
+    // A clocked game (the tournament) goes on without them: they sit out
+    // (and may still finish in the money); with nobody left it plays
+    // itself out.
+    if (game is ClockedGame) {
+      await _commit(tx, match, game, before, before);
+      return;
+    }
     final anyBots = bots.any((b) => b != null) || _standIns(match).isNotEmpty;
     final after = game.leave(before, seat);
     if (people.length == 1 && !anyBots && seats.length == 2) {
@@ -638,7 +680,9 @@ class Referee {
       (match['timeouts']! as List)[seat] = 0;
       _active(match, seat);
       final game = onlineGames[match['game']]!;
-      final state = await _state(tx, id);
+      final saved = await _state(tx, id);
+      // A clocked game had them sitting out: dealt in again.
+      final state = game is ClockedGame ? game.rejoin(saved, seat) : saved;
       if (match['paused'] != null) {
         match['version'] = (match['version']! as int) + 1;
         await _save(tx, match);
@@ -714,6 +758,7 @@ class Referee {
     if (people.every(votes.contains)) {
       final first = ((match['first'] as int? ?? 0) + 1) % seats.length;
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
+      final party = await tx.get('parties/${match['party']}');
       final next = await _newMatch(
         tx,
         game,
@@ -724,9 +769,9 @@ class Referee {
         first: first,
         stake: match['stake'] as int? ?? 0,
         options: (match['options'] as Map?)?.cast<String, Object?>() ?? const {},
+        avatars: (party?['avatars'] as Map?) ?? const {},
       );
       match['next'] = next['id'];
-      final party = await tx.get('parties/${match['party']}');
       if (party != null) {
         party['matchId'] = next['id'];
         _nowPlaying(party, next);
@@ -801,7 +846,15 @@ class Referee {
       bool person(int i) => bots[i] == null && !left.contains(i);
       final payouts = <String, int>{};
       final reason = result['reason'];
-      if (reason == 'draw' || reason == 'ended') {
+      final game = onlineGames[match['game']];
+      if (game is ClockedGame) {
+        // By place, whoever left (the tournament's prizes; ended early:
+        // places as the chips stand).
+        final public = ((match['state'] as Map?) ?? const {}).cast<String, Object?>();
+        for (final e in game.payouts(public, stake, seats).entries) {
+          payouts['${e.key}'] = e.value;
+        }
+      } else if (reason == 'draw' || reason == 'ended') {
         for (var i = 0; i < seats.length; i++) {
           if (person(i)) payouts['$i'] = stake;
         }
@@ -901,6 +954,7 @@ class Referee {
     Doc state, {
     bool keepClock = false,
   }) async {
+    if (game is ClockedGame) return _commitClocked(tx, match, game, before, state);
     final bots = match['bots']! as List;
     final gone = (match['gone']! as List).cast<int>();
     final standIns = _standIns(match);
@@ -941,6 +995,43 @@ class Referee {
       if (bots[i] != null) continue;
       final mine = game.private(state, i);
       if (mine != null) _put(tx, 'matches/$id/hands/$uid', mine);
+    }
+    await _save(tx, match);
+  }
+
+  /// [_commit] for a clocked game: who's sitting out (left, or a phone
+  /// gone quiet), brought up to now, and the next time anything's due as
+  /// the deadline (any phone claims it). Each person's own part is written
+  /// only when it changed.
+  Future<void> _commitClocked(Tx tx, Doc match, ClockedGame game, Doc before, Doc state) async {
+    state = game.seatsOut(
+      state,
+      left: {..._left(match)},
+      away: {for (final k in _standIns(match).keys) int.parse(k)},
+    );
+    state = game.atTime(state, _now, _rng) ?? state;
+    final id = match['id']! as String;
+    match['state'] = game.public(state);
+    match['version'] = (match['version']! as int) + 1;
+    final result = game.result(state);
+    if (result != null) {
+      _finish(match, result, reason: 'won');
+    } else {
+      match['turn'] = null;
+      match['deadline'] = game.dueAt(state);
+      match['turnAt'] = _now;
+    }
+    _put(tx, 'secrets/$id', {'state': state});
+    final seats = (match['seats']! as List).cast<String>();
+    final bots = match['bots']! as List;
+    // A new match writes everyone's; after that only what changed.
+    final fresh = match['version'] == 1;
+    for (final (i, uid) in seats.indexed) {
+      if (bots[i] != null) continue;
+      final mine = game.private(state, i);
+      if (mine == null) continue;
+      if (!fresh && PartyPresence._sameJson(mine, game.private(before, i))) continue;
+      _put(tx, 'matches/$id/hands/$uid', mine);
     }
     await _save(tx, match);
   }

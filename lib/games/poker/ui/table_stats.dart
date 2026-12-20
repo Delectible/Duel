@@ -9,7 +9,6 @@ import 'package:duel_engine/poker/cash.dart';
 import 'package:duel_engine/poker/coach.dart';
 import 'package:duel_engine/poker/poker_hand.dart';
 import 'package:duel_engine/poker/reads.dart';
-import 'package:duel_engine/poker/tournament.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/recap/recap_view.dart';
@@ -18,6 +17,7 @@ import '../poker_notes.dart';
 import '../../../core/table/table_bits.dart';
 import 'lounge_games.dart';
 import 'poker_controller.dart';
+import 'tourney_live.dart';
 import '../../../core/theme/sheet.dart';
 
 /// The numbers a poker player keeps an eye on: the strip over the table
@@ -26,11 +26,14 @@ import '../../../core/theme/sheet.dart';
 
 String _pct(double v) => '${(v * 100).round()}%';
 
-String _ordinal(int n) => switch (n) {
-  1 => '1st',
-  2 => '2nd',
-  3 => '3rd',
-  _ => '${n}th',
+String _ordinal(int n) => switch (n % 100) {
+  11 || 12 || 13 => '${n}th',
+  _ => switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th',
+  },
 };
 
 /// The seat with the most chips (null on a tie or before anyone's ahead).
@@ -91,12 +94,13 @@ class TableInfo extends StatelessWidget {
       ),
     );
     // A tournament: your place among everyone still in, and the prize line.
-    final tour = c is TournamentController ? c as TournamentController : null;
-    final field = tour?.tournament;
-    final fieldRank = field == null
+    final feed = c is TourneyView ? (c as TourneyView).feed : null;
+    final field = feed?.t;
+    final me = feed?.me;
+    final fieldRank = field == null || me == null
         ? 0
-        : field.standings.where((e) => e.live).toList().indexWhere((e) => e.you) + 1;
-    final paid = Tournament.paid.length;
+        : field.standings.where((e) => e.live).toList().indexOf(me) + 1;
+    final paid = field?.shares.length ?? 0;
     final pills = [
       if (mine > 0 && field != null && fieldRank > 0)
         pill(
@@ -115,7 +119,8 @@ class TableInfo extends StatelessWidget {
       // No blinds (the Kitchen Table): your chips, not big blinds.
       if (c.game.toPlay > 0 && mine > 0)
         pill('You ${chips(mine)}', key: const Key('your bb'))
-      else if (mine > 0 || !c.isCash)
+      // (Out of a tournament: no stack to count.)
+      else if (mine > 0 || (!c.isCash && field == null))
         pill('You ${(mine / bb).toStringAsFixed(mine >= bb * 10 ? 0 : 1)} BB', key: const Key('your bb')),
       if (field != null)
         pill(
@@ -148,17 +153,36 @@ class TableInfo extends StatelessWidget {
         ],
       ),
     );
+    // A tournament: the live board (every table, the standings), and the
+    // news from the other tables over the pills.
+    final live = feed == null
+        ? null
+        : LiveButton(
+            onPressed: () => openTourneyBoard(context, feed, table: c, pace: c.pace),
+          );
+    Widget news(Widget child) => feed == null
+        ? child
+        : TourneyTicker(
+            feed: feed,
+            pace: c.pace,
+            // Your own table's news you saw happen.
+            skip: (e) =>
+                e.kind == 'level' || (me != null && me.live && e.table == me.table && e.kind != 'final'),
+            child: child,
+          );
     // In the landscape side panel there's room to wrap onto two lines (and
     // the music button moves here from the crowded top bar; not at cash
     // tables, whose top bar keeps it).
     if (SidePanel.of(context)) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [...pills, history, if (!c.isCash) const SoundButton(small: true)],
+        child: news(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [?live, ...pills, history, if (!c.isCash) const SoundButton(small: true)],
+          ),
         ),
       );
     }
@@ -167,17 +191,20 @@ class TableInfo extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                children: [
-                  for (final (k, p) in pills.indexed) ...[if (k > 0) const SizedBox(width: 6), p],
-                ],
+            child: news(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: [
+                    for (final (k, p) in pills.indexed) ...[if (k > 0) const SizedBox(width: 6), p],
+                  ],
+                ),
               ),
             ),
           ),
           const SizedBox(width: 6),
+          if (live != null) ...[live, const SizedBox(width: 6)],
           history,
         ],
       ),

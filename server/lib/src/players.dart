@@ -465,6 +465,7 @@ extension Players on Referee {
     'bs': 'BS',
     'farkle': 'Farkle',
     'blackjack': 'Blackjack Showdown',
+    'tourney': 'the poker tournament',
   };
 
   /// A party game has started: tell the people in it who aren't in the app.

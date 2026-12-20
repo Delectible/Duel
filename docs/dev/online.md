@@ -122,6 +122,33 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   server's moves through the same table via the controller's hooks:
   `_canDeal`, `_nextDeck` (`Deck.lazy`), `_canAdvance`, `_actFor`; you at
   seat 0, seats turned round). Your cards: `party.mine`.
+- Poker Tournament in a party (game id `tourney`, since 1.10.0 via
+  `PartyPresence.gameSince`; older apps are told to update): Poker
+  Lounge tile (in a party) → `party poker` chooser → `PartyTourneyScreen`
+  (`games/poker/ui/tourney_party.dart`; host picks field 12/18/27, the
+  draw or together, buy-in 0/500/5000 = bot level easy/normal/hard; bots
+  fill the field). Not a turn game: server `ClockedGame` (`games.dart`)
+  with `TourneyGame` (`tourney_game.dart`) wraps the engine `Tournament`
+  (`toJson(secret: false)` public; seed + holes only in `secrets/{id}`).
+  The referee has no scheduler: every call (moves, `claimTimeout` from
+  any phone once `deadline` = `Tournament.nextDue` has passed) runs
+  `atTime` to now (`_commitClocked`): bots' moves, 30 s clocks, blinds,
+  breaking tables. Moves `{k: act, table, no, kind, amount}`, `{k: back}`
+  (stop sitting out), `{k: tick}`; the referee stamps `at`. Clock out or
+  `away` / left / stand-in = sitting out (auto check/fold, blinded); leaving
+  (`forfeit`) is sitting out for good, still paid by place; all people
+  gone = `finishFast`; host's End = places by chips. Rejoin clears it.
+  Private `hands/{uid}`: `me` (table, hand no, your two cards) and `cam`
+  (busted: every live hand's cards; tables with someone still in only once
+  their hand's over), written only when they change. Payouts
+  `TourneyGame.payouts` (`prizeFor(stake × field, place)`, people only).
+  App: `TourneyLink` (feed from the match; server time = `turnAt` + the
+  phone's elapsed `party.clockNow`; claims the clock 1.2 s past due),
+  `LiveTableController.seated` (your table from the feed, your seat at
+  the bottom, `send` = `party.move`; moves shown at once, a refused one
+  resets the table). `partyGames` / `gameById` in `catalog.dart` hold
+  games only a party plays. Tests: `server/test/tourney_test.dart`,
+  `test/online/tourney_online_test.dart`.
 - Referee: `server/` (own Dart package, excluded from the app's analyze):
   `Referee` (parties, matches, moves with a `version` check, timeouts,
   forfeit, rematch, wallets) over a `Store` (`MemoryStore` in tests,

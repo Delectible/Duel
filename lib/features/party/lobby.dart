@@ -12,7 +12,7 @@ import '../../games/catalog.dart';
 /// left, Game In Progress, and the host ending a game. Everything here
 /// reads the match the server keeps, so every phone shows the same.
 
-String gameName(String? id) => games.where((g) => g.id == id).firstOrNull?.name ?? 'The game';
+String gameName(String? id) => gameById(id)?.name ?? 'The game';
 
 /// What happens if you leave now (for the leave dialog).
 String leaveNote(PartyService party) {
@@ -355,7 +355,7 @@ Future<bool> rejoin(BuildContext context, PartyService party) async {
 
 /// Opens the party's game screen (if it isn't showing already).
 void openGame(BuildContext context, PartyService party) {
-  final open = games.where((g) => g.id == party.match?['game']).firstOrNull?.openOnline;
+  final open = gameById(party.match?['game'])?.openOnline;
   if (open == null || party.onScreen) return;
   party.onScreen = true;
   unawaited(pushGame(Navigator.of(context), party, open));

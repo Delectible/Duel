@@ -33,6 +33,7 @@ part 'online_poker.dart';
 part 'cash_controller.dart';
 part 'online_cash.dart';
 part 'tournament_controller.dart';
+part 'live_table.dart';
 
 enum TablePhase {
   /// Your deal: shuffle the deck, then tap Deal.
@@ -303,6 +304,10 @@ class PokerController extends ChangeNotifier {
 
   /// Online: people (and the host's bots) rather than your bots.
   bool get online => false;
+
+  /// Watching a table you're not at (a tournament's other tables): seat 0
+  /// is another player, drawn like the rest.
+  bool get spectating => false;
 
   GameRecap? _recap;
 
@@ -1127,7 +1132,7 @@ class PokerController extends ChangeNotifier {
     reads.endHand(h, game.handSeats, number: handNumber, mucked: mucked);
     _noteHand(h, r);
     final me = handIndex(0);
-    canShowCards = me != null && (h.muckable.contains(me) || h.showable == me);
+    canShowCards = _mayShow && me != null && (h.muckable.contains(me) || h.showable == me);
     _celebrate(h, r);
     _payoutSound(h, r);
     odds = const {};
@@ -1300,6 +1305,10 @@ class PokerController extends ChangeNotifier {
   /// Online: tells the server you showed.
   void _shown(int i) {}
 
+  /// You may turn your cards up after a hand (not watching, nor where
+  /// nobody else would see them).
+  bool get _mayShow => !spectating;
+
   /// You've read the result: on to the next hand.
   void nextHand() {
     if (!waitingForYou) return;
@@ -1343,7 +1352,7 @@ class PokerController extends ChangeNotifier {
       // A side pot only one player is in is an uncalled bet coming back.
       if (k > 0 && pot.eligible.length == 1) continue;
       final names = pot.winners
-          .map((i) => game.handSeats[i] == 0 ? 'You' : personas[game.handSeats[i]].name)
+          .map((i) => game.handSeats[i] == 0 && !spectating ? 'You' : personas[game.handSeats[i]].name)
           .toList();
       final who = names.length == 1
           ? names.first
