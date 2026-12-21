@@ -40,6 +40,9 @@ abstract final class Doing {
 
   static DoingNow get now => notifier.value;
 
+  /// What [route]'s screen is doing, if it says ([DoingMark]).
+  static DoingNow? markOf(Route<Object?> route) => _marks[route];
+
   static final observer = DoingObserver();
 
   static final _marks = <Route<Object?>, DoingNow>{};

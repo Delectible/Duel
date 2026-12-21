@@ -751,7 +751,12 @@ class _Hud extends StatelessWidget {
                   runSpacing: 2,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(c.title, maxLines: 1, style: Toon.text(18, weight: FontWeight.w700)),
+                    // Smaller rather than cut short, beside the music and Help.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(c.title, maxLines: 1, style: Toon.text(18, weight: FontWeight.w700)),
+                    ),
                     StakeBadge(ticket),
                   ],
                 ),
@@ -763,7 +768,7 @@ class _Hud extends StatelessWidget {
                       return Text(
                         clockLine(v.feed.t, v.feed.now, side: SidePanel.of(context)),
                         key: const Key('tourney clock'),
-                        maxLines: 2,
+                        maxLines: SidePanel.of(context) ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
                       );
@@ -774,8 +779,9 @@ class _Hud extends StatelessWidget {
                     '${narrow ? 'Hand $hand · ' : ''}'
                     'Blinds ${chips(sb)} / ${chips(bb)}'
                     '${left == null ? '' : ' · up in $left hand${left == 1 ? '' : 's'}'}',
-                    // Two lines at most: the side panel's height is tight.
-                    maxLines: 2,
+                    // Two lines at most (three in the side panel, narrower
+                    // beside the music and Help).
+                    maxLines: SidePanel.of(context) ? 3 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
                   ),
@@ -793,8 +799,9 @@ class _Hud extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 8),
-          // On its side the music button sits with the table's info.
-          if (!SidePanel.of(context)) ...[const SoundButton(), const SizedBox(width: 6)],
+          // Music by Help, as in every game (on its side too).
+          const SoundButton(),
+          const SizedBox(width: 6),
           GuideButton(
             title: c.finale ? FinalTable.name : "Texas Hold'em",
             stages: c.finale ? finaleGuide : pokerGuide,

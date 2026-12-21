@@ -7,6 +7,7 @@ import '../../core/theme/sheet.dart';
 import '../../core/theme/toon.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
+import '../../core/web/desktop.dart';
 
 /// The shared cash and blackjack tables: who's sitting, what's stuck, and
 /// the buttons to stand someone up or reset a table. Check-ins, card
@@ -94,7 +95,7 @@ class TablesTab extends StatelessWidget {
           ],
         ),
         for (final (title, kind) in const [('Cash tables', 'cash'), ('Blackjack tables', 'bj')]) ...[
-          ModHeading(title, note: 'tap to stand someone up'),
+          ModHeading(title, note: Desktop.words('tap to stand someone up')),
           for (final t in docs(data[kind]))
             ModRow(
               key: Key('mod table ${t['table']}'),
@@ -148,14 +149,14 @@ class TablesTab extends StatelessWidget {
           title: 'More',
           note: 'check-ins, card dealers, scoreboards',
           children: [
-            const ModHeading('Check-ins', note: 'phones at the shared tables'),
+            const ModHeading('Check-ins', note: 'devices at the shared tables'),
             if (docs(data['here']).isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
             for (final h in docs(data['here']))
               ModRow(
                 title: '${h['id']}',
                 lines: [
                   doc(h['phones']).isEmpty
-                      ? 'No phones'
+                      ? 'No devices'
                       : doc(
                           h['phones'],
                         ).entries.map((e) => '${short(e.key)} ${ago(asInt(e.value), span: true)}').join(', '),

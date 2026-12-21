@@ -477,7 +477,7 @@ class _DrawPile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                glow ? 'Tap to draw' : '$count left',
+                glow ? Desktop.words('Tap to draw') : '$count left',
                 style: Toon.text(12, color: glow ? Toon.ink : Colors.white),
               ),
             ),

@@ -327,8 +327,9 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                         canRequestFocus: false,
                         skipTraversal: true,
                         onKeyEvent: _escape,
-                        // Big browser windows: drawn larger.
-                        child: Zoom.app(child: child!),
+                        // Big browser windows: drawn larger, SnackBars
+                        // not a strip across them.
+                        child: Zoom.app(child: SnackWidth(child: child!)),
                       ),
                     ),
                   ),

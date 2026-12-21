@@ -15,6 +15,7 @@ import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
+import '../../core/web/desktop.dart';
 
 /// What you see when you tap a game: the basics, how long it takes for
 /// your table, a sample board, then Play! or Nevermind.
@@ -186,7 +187,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                 ),
               ),
               Expanded(
-                child: Text(rule, style: Toon.text(16, weight: FontWeight.w500)),
+                child: Text(Desktop.words(rule), style: Toon.text(16, weight: FontWeight.w500)),
               ),
             ],
           ),
@@ -234,7 +235,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           ],
           if (blocked != null) ...[
             Text(
-              blocked.$2,
+              Desktop.words(blocked.$2),
               textAlign: TextAlign.center,
               style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
             ),

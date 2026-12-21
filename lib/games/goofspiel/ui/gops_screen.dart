@@ -639,7 +639,7 @@ class _Actions extends StatelessWidget {
               child: Center(
                 child: Text(switch (c.phase) {
                   GopsPhase.dealing => 'Dealing…',
-                  GopsPhase.bidding when c.canBid => 'Tap a card to bid it',
+                  GopsPhase.bidding when c.canBid => Desktop.words('Tap a card to bid it'),
                   GopsPhase.bidding => 'Waiting for the others…',
                   GopsPhase.revealing => 'Turning the bids over…',
                   GopsPhase.over => '',

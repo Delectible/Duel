@@ -18,6 +18,7 @@ import 'tools/dice_tray.dart';
 import 'tools/flip_spin.dart';
 import 'tools/team_picker.dart';
 import 'tools/turn_picker.dart';
+import '../../core/session/places.dart';
 
 /// A Tabletop helper: its tile and its page. In a party the host opens it
 /// for everyone ([HelperKind.id] is the party's `helper.kind`); [party]
@@ -158,7 +159,7 @@ HelperInfo? helperById(String? id) => helpers.where((h) => h.id == id).firstOrNu
 /// A helper's page, as a route: alone ([alone]: even in a party, with the
 /// party out of sight) or the party's session.
 Route<void> helperRoute(HelperInfo h, {bool alone = false}) => MaterialPageRoute<void>(
-  settings: RouteSettings(name: 'helper ${h.id}'),
+  settings: RouteSettings(name: 'helper ${h.id}', arguments: Place.helper(h.id)),
   builder: (context) {
     final page = HelperFrame(
       kind: h,
@@ -326,12 +327,20 @@ class _OnlyTheHost extends StatelessWidget {
 }
 
 /// Opens the party's running helper (a member's app following the host,
-/// or the host back into it).
+/// or the host back into it): a jump, so back from it goes up (to home, or
+/// to Tabletop if that's where you were), not back through the menus.
 void openPartyHelper(NavigatorState nav, PartyService p) {
   final h = p.helper;
   final info = helperById(h?.kind);
   if (h == null || info == null || HelperSessions.showing(p, h.id)) return;
-  unawaited(HelperSessions.push(p, nav, h.id, helperRoute(info)));
+  unawaited(
+    jump(
+      nav,
+      Place.helper(info.id),
+      over: const {Place.tabletop},
+      open: () => HelperSessions.push(p, nav, h.id, helperRoute(info)),
+    ),
+  );
 }
 
 /// Around home: a member's app opens each helper the host opens, by

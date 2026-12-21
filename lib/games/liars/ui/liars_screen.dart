@@ -1045,7 +1045,7 @@ class _YourCup extends StatelessWidget {
               Positioned(
                 top: 0,
                 child: Text(
-                  'Tap to look',
+                  Desktop.words('Tap to look'),
                   style: Toon.text(12, weight: FontWeight.w600, color: Colors.white70),
                 ),
               ),

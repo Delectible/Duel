@@ -6,6 +6,7 @@ import '../../core/online/party.dart';
 import '../../core/session/away.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
+import '../../core/session/places.dart';
 
 /// Leaving and coming back to a party's game, the same on every screen:
 /// what leaving means, the pause while the host decides about someone who
@@ -369,18 +370,17 @@ void openGame(BuildContext context, PartyService party) {
 /// nothing would open it again).
 Future<void> pushGame(NavigatorState nav, PartyService party, Widget Function(PartyService) open) {
   var built = false;
-  return nav
-      .push(
-        MaterialPageRoute<void>(
-          builder: (_) {
-            built = true;
-            return open(party);
-          },
-        ),
-      )
-      .whenComplete(() {
-        if (!built) party.onScreen = false;
-      });
+  final route = MaterialPageRoute<void>(
+    builder: (_) {
+      built = true;
+      return open(party);
+    },
+  );
+  // A jump (a notification, say) opens over it, never closes it.
+  Jump.keep(route);
+  return nav.push(route).whenComplete(() {
+    if (!built) party.onScreen = false;
+  });
 }
 
 void _snack(BuildContext context, String text) => ScaffoldMessenger.of(context)

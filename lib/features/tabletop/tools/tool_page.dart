@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
+import '../../../core/web/desktop.dart';
 import '../../settings/sound_controls.dart';
 import '../helper_session.dart';
 import 'shared_tool.dart';
@@ -18,7 +20,19 @@ class ToolPage extends StatelessWidget {
     this.background,
     this.party = true,
     this.music,
+    this.form = false,
   });
+
+  /// A form (names, a button: the team picker): in a big window the header
+  /// lines up with it, [formSide] in from each side; the child pads its
+  /// own scroll view by [formSide] (so the wheel works anywhere).
+  final bool form;
+
+  /// A form's side padding in this window.
+  static double formSide(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return gutter(width, formMax(width));
+  }
 
   /// The party button at the end of the actions.
   final bool party;
@@ -38,7 +52,9 @@ class ToolPage extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            padding: form
+                ? EdgeInsets.fromLTRB(formSide(context) - 4, 10, formSide(context) - 4, 8)
+                : const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: Row(
               children: [
                 ToonButton(
@@ -64,7 +80,7 @@ class ToolPage extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        subtitle,
+                        Desktop.words(subtitle),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Toon.text(

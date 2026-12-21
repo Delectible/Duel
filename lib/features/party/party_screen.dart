@@ -172,7 +172,7 @@ class _PartyScreenState extends State<PartyScreen> {
 
   /// How games get picked: the choices.
   static const _modes = [
-    ('host', 'The host', 'You pick; it starts on every phone.', Icons.star_rounded),
+    ('host', 'The host', 'You pick; it starts for everyone.', Icons.star_rounded),
     ('vote', 'A vote', 'Everyone picks; most votes wins (a coin toss on a tie).', Icons.how_to_vote_rounded),
     ('first', 'First come', 'Whoever hits Play first picks.', Icons.bolt_rounded),
   ];
@@ -232,7 +232,7 @@ class _PartyScreenState extends State<PartyScreen> {
 
   List<Widget> _start(PartyService party) => [
     Text(
-      'Play with a friend on their own phone. Start a party and send them the code, '
+      'Play with a friend on their own phone or computer. Start a party and send them the code, '
       'or type in the code they sent you.',
       style: Toon.text(16, weight: FontWeight.w500),
     ),
@@ -440,7 +440,7 @@ class _PartyScreenState extends State<PartyScreen> {
                 'first' => 'Everyone is here. Whoever picks a game first on the home screen starts it.',
                 _ =>
                   party.isHost
-                      ? 'Everyone is here. Pick a game on the home screen and it starts on every phone.'
+                      ? 'Everyone is here. Pick a game on the home screen and it starts for everyone.'
                       : '${party.hostName} picks the game. It starts here by itself.',
               },
         style: Toon.text(16, weight: FontWeight.w500),

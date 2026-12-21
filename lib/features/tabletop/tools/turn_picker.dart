@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
+import '../../../core/web/desktop.dart';
 import '../scorer/presets.dart';
 import 'tool_page.dart';
 
@@ -14,6 +16,8 @@ import 'tool_page.dart';
 /// held still for a moment the circles spin round and one is picked (or,
 /// in Order, every finger gets its number). One: lift every finger to go
 /// again. Order: the numbers stay where the fingers were until Again.
+/// A mouse is one finger: each click leaves a spot (a click on one takes
+/// it away), and the pick waits a little longer between clicks.
 class TurnPicker extends StatefulWidget {
   const TurnPicker({super.key, this.seed});
 
@@ -33,10 +37,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
 
   /// Counting down to the pick (restarts when a finger comes or goes).
   Timer? _wait;
-  late final AnimationController _count = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  );
+  late final AnimationController _count = AnimationController(vsync: this, duration: _hold);
   // Pulses the fingers' rings: only while there are fingers down (nothing
   // to pulse otherwise, and it would redraw the screen every frame).
   late final AnimationController _pulse = AnimationController(
@@ -56,10 +57,17 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
   /// The fingers still on the screen (an Order's numbers outlive them).
   final Set<int> _down = {};
 
+  /// Spots left by mouse clicks: they stay until clicked again, or Again.
+  final Set<int> _clicked = {};
+  final _area = GlobalKey();
+
+  static const _hold = Duration(milliseconds: 1600), _clicks = Duration(milliseconds: 2600);
+
   void _again() {
     setState(() {
       _fingers.clear();
       _down.clear();
+      _clicked.clear();
       _winner = null;
       _order = null;
       _colors.clear();
@@ -83,6 +91,8 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
     _count.reset();
     if (_picked) return;
     if (_fingers.length >= 2) {
+      // Clicks take turns at one mouse: a little longer to wait.
+      _count.duration = _clicked.isEmpty ? _hold : _clicks;
       _count.forward();
       _wait = Timer(_count.duration!, _pick);
     }
@@ -101,15 +111,43 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
     HapticFeedback.heavyImpact();
     Sound.play(Sfx.winSmall);
     _reveal.forward(from: 0);
+    // Clicked spots: nobody's holding on, nothing to breathe for.
+    if (_down.isEmpty) _pulse.stop();
   }
 
   void _press(PointerDownEvent e) {
     if (_picked) return;
+    if (e.kind == PointerDeviceKind.mouse && e.buttons == kPrimaryButton) return _click(e);
+    if (e.kind == PointerDeviceKind.mouse) return;
     _down.add(e.pointer);
+    _add(e.pointer, e.localPosition);
+  }
+
+  /// A mouse click: a spot that stays, or one taken away.
+  void _click(PointerDownEvent e) {
+    final size = _area.currentContext?.size ?? Size.zero;
+    final reach = min(size.width, size.height) * 0.13;
+    final hit = _clicked.where((id) => (_fingers[id]! - e.localPosition).distance <= reach).lastOrNull;
+    if (hit == null) {
+      _clicked.add(e.pointer);
+      _add(e.pointer, e.localPosition);
+      return;
+    }
     setState(() {
-      _fingers[e.pointer] = e.localPosition;
+      _clicked.remove(hit);
+      _fingers.remove(hit);
+      _colors.remove(hit);
+      if (_fingers.isEmpty) _pulse.stop();
+    });
+    Sound.play(Sfx.tap, gain: 0.3);
+    _restart();
+  }
+
+  void _add(int id, Offset at) {
+    setState(() {
+      _fingers[id] = at;
       final used = _colors.values.toSet();
-      _colors[e.pointer] = List.generate(
+      _colors[id] = List.generate(
         scoreColors.length,
         (i) => i,
       ).firstWhere((i) => !used.contains(i), orElse: () => 0);
@@ -157,9 +195,12 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
     // Fingers on one screen: no party.
     party: false,
     title: 'Who\'s first?',
-    subtitle: _mode == _Mode.one
-        ? 'Everyone put a finger on the screen'
-        : 'Everyone put a finger down for the order',
+    subtitle: switch ((_mode, Desktop.hints)) {
+      (_Mode.one, false) => 'Everyone put a finger on the screen',
+      (_Mode.order, false) => 'Everyone put a finger down for the order',
+      (_Mode.one, true) => 'Everyone click a spot of their own',
+      (_Mode.order, true) => 'Everyone click a spot for the order',
+    },
     background: const Color(0xFF1B1B2F),
     actions: [
       for (final m in _Mode.values)
@@ -188,6 +229,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
       onPointerUp: _up,
       onPointerCancel: _up,
       child: RepaintBoundary(
+        key: _area,
         child: AnimatedBuilder(
           animation: Listenable.merge([_count, _pulse, _reveal]),
           builder: (context, hint) => CustomPaint(
@@ -212,10 +254,16 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.touch_app_rounded, size: 72, color: Colors.white54),
+                        Icon(
+                          Desktop.hints ? Icons.mouse_rounded : Icons.touch_app_rounded,
+                          size: 72,
+                          color: Colors.white54,
+                        ),
                         const SizedBox(height: 10),
                         Text(
-                          'Two or more fingers,\nthen hold still',
+                          Desktop.hints
+                              ? 'Each player clicks a spot,\nthen wait'
+                              : 'Two or more fingers,\nthen hold still',
                           textAlign: TextAlign.center,
                           style: Toon.text(20, weight: FontWeight.w700, color: Colors.white70),
                         ),
@@ -224,8 +272,9 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
                   ),
                 ),
               ),
-              // An Order stays on the screen until someone asks for another.
-              if (_order != null && _down.isEmpty)
+              // An Order stays on the screen until someone asks for another
+              // (and a mouse's pick: it has no finger to lift).
+              if (_picked && _down.isEmpty)
                 Positioned(
                   left: 0,
                   right: 0,

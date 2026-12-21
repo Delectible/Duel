@@ -19,6 +19,11 @@ enum ScreenKind {
   final String noun;
   final IconData icon;
 
+  /// One of these shared by everyone at the table: "One phone in the
+  /// middle", "One tablet in the middle", "One computer for everyone" (a
+  /// computer isn't laid on the table).
+  String get oneForAll => this == desktop ? 'One computer for everyone' : 'One $noun in the middle';
+
   /// This app: a desktop browser is a computer; a big screen a tablet.
   static ScreenKind get here {
     if (debugHere != null) return debugHere!;

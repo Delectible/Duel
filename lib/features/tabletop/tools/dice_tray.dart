@@ -240,7 +240,7 @@ class _DiceTrayState extends State<DiceTray> {
               child: aside.isEmpty
                   ? Center(
                       child: Text(
-                        _t.watching ? 'Dice set aside show here' : 'Tap a die to set it aside',
+                        _t.watching ? 'Dice set aside show here' : Desktop.words('Tap a die to set it aside'),
                         style: Toon.text(13, color: Toon.muted),
                       ),
                     )
@@ -289,10 +289,12 @@ class _DiceTrayState extends State<DiceTray> {
                   child: LayoutBuilder(
                     builder: (context, box) {
                       final area = Size(box.maxWidth, box.maxHeight);
+                      // A big tray (a computer, a tablet) takes bigger dice.
+                      final most = box.maxWidth >= 1000 && box.maxHeight >= 400 ? 140.0 : 92.0;
                       final size = min(
                         box.maxWidth / 4.4,
                         box.maxHeight / (_rolling > 3 ? 3.6 : 2.4),
-                      ).clamp(36.0, 92.0);
+                      ).clamp(36.0, most);
                       return SwipeToRoll(
                         key: const Key('roll'),
                         enabled: !_landing && _rolling > 0 && !_t.watching,
@@ -315,7 +317,9 @@ class _DiceTrayState extends State<DiceTray> {
                             if (_rolling == 0)
                               Center(
                                 child: Text(
-                                  _t.watching ? 'All set aside' : 'All set aside: tap one to roll it again',
+                                  _t.watching
+                                      ? 'All set aside'
+                                      : Desktop.words('All set aside: tap one to roll it again'),
                                   textAlign: TextAlign.center,
                                   style: Toon.text(16, weight: FontWeight.w600, color: Colors.white70),
                                 ),

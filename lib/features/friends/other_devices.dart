@@ -76,7 +76,7 @@ class OtherDevicesBanner extends StatelessWidget {
                         Text(
                           others.length == 1
                               ? '${first.label}: ${deviceDoing(first, at: mine.at)}'
-                              : 'Tap to see what each is doing',
+                              : Desktop.words('Tap to see what each is doing'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),

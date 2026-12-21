@@ -11,7 +11,7 @@ import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
-import '../../../core/theme/desktop.dart' show Zoom;
+import '../../../core/theme/desktop.dart' show Zoom, formMax;
 import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
 import 'presets.dart';
@@ -65,8 +65,9 @@ class ScorerHome extends StatelessWidget {
     final account = AccountScope.of(context);
     final party = context.dependOnInheritedWidgetOfExactType<PlaySetupScope>()?.notifier?.party;
     final inParty = party != null && party.party != null;
-    // Big windows: centred, not a mile wide.
-    final side = gutter(MediaQuery.sizeOf(context).width, 960);
+    // Big windows: centred, a form's width.
+    final width = MediaQuery.sizeOf(context).width;
+    final side = gutter(width, formMax(width));
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -353,8 +354,9 @@ class _ScorerSetupState extends State<ScorerSetup> {
 
   @override
   Widget build(BuildContext context) {
-    // Big windows: centred, not a mile wide.
-    final side = gutter(MediaQuery.sizeOf(context).width, 960);
+    // Big windows: centred, a form's width.
+    final width = MediaQuery.sizeOf(context).width;
+    final side = gutter(width, formMax(width));
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -413,7 +415,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(_preset.tip ?? _preset.blurb, style: Toon.text(13, color: Toon.muted)),
+                  Text(Desktop.words(_preset.tip ?? _preset.blurb), style: Toon.text(13, color: Toon.muted)),
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -1297,6 +1299,8 @@ class _Tiles extends StatelessWidget {
       final gap = 8.0;
       final w = (box.maxWidth - 24 - gap * (cols - 1)) / cols;
       final h = max(84.0, (box.maxHeight - gap * (rows - 1) - 4) / rows);
+      // Big tiles (a computer, a tablet) get big words; a phone's stay.
+      final grow = (min(w, h * 1.4) / 420).clamp(1.0, 2.2);
       return SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Wrap(
@@ -1307,7 +1311,15 @@ class _Tiles extends StatelessWidget {
               SizedBox(
                 width: w,
                 height: h,
-                child: _Tile(c: c, p: p, step: step, onTap: onTap, onHold: onHold, onMenu: onMenu),
+                child: _Tile(
+                  c: c,
+                  p: p,
+                  step: step,
+                  grow: grow,
+                  onTap: onTap,
+                  onHold: onHold,
+                  onMenu: onMenu,
+                ),
               ),
           ],
         ),
@@ -1321,6 +1333,7 @@ class _Tile extends StatelessWidget {
     required this.c,
     required this.p,
     required this.step,
+    this.grow = 1,
     required this.onTap,
     required this.onHold,
     required this.onMenu,
@@ -1329,6 +1342,9 @@ class _Tile extends StatelessWidget {
   final ScorerController c;
   final ScorePlayer p;
   final int step;
+
+  /// How much bigger the words are than on a phone.
+  final double grow;
   final void Function(ScorePlayer, int) onTap;
   final void Function(ScorePlayer) onHold;
   final void Function(ScorePlayer) onMenu;
@@ -1368,7 +1384,7 @@ class _Tile extends StatelessWidget {
                         child: Text(
                           '+$step',
                           style: Toon.text(
-                            15,
+                            15 * grow,
                             weight: FontWeight.w700,
                             color: ink.withValues(alpha: allowed ? 0.7 : 0.25),
                           ),
@@ -1390,7 +1406,7 @@ class _Tile extends StatelessWidget {
                         child: Text(
                           '−$step',
                           style: Toon.text(
-                            15,
+                            15 * grow,
                             weight: FontWeight.w700,
                             color: ink.withValues(alpha: allowed ? 0.7 : 0.25),
                           ),
@@ -1411,19 +1427,19 @@ class _Tile extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        if (leading) Icon(Icons.emoji_events_rounded, size: 18, color: ink),
+                        if (leading) Icon(Icons.emoji_events_rounded, size: 18 * grow, color: ink),
                         if (leading) const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             '${p.name}${mine ? ' (you)' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Toon.text(17, weight: FontWeight.w700, color: ink),
+                            style: Toon.text(17 * grow, weight: FontWeight.w700, color: ink),
                           ),
                         ),
                         if (c.screenOf(p) case final screen?) ...[
                           const SizedBox(width: 4),
-                          ScreenIcon(screen, size: 15, color: ink.withValues(alpha: 0.7)),
+                          ScreenIcon(screen, size: 15 * grow, color: ink.withValues(alpha: 0.7)),
                         ],
                       ],
                     ),
@@ -1433,7 +1449,7 @@ class _Tile extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           '$score',
-                          style: Toon.text(54, weight: FontWeight.w700, color: ink),
+                          style: Toon.text(54 * grow, weight: FontWeight.w700, color: ink),
                         ),
                       ),
                     ),
@@ -1465,7 +1481,7 @@ class _Tile extends StatelessWidget {
                     ),
                     child: Text(
                       '${recent.$1 >= 0 ? '+' : ''}${recent.$1}',
-                      style: Toon.text(16, weight: FontWeight.w700, color: Colors.white),
+                      style: Toon.text(16 * grow, weight: FontWeight.w700, color: Colors.white),
                     ),
                   ),
                 ),

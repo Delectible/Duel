@@ -9,6 +9,7 @@ import '../../core/account/account.dart';
 import '../../core/debug/web_info.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
+import '../../core/online/screen_kind.dart';
 import '../../core/online/social.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -40,7 +41,12 @@ class DeviceButtons extends StatelessWidget {
                 children: [
                   Text('Your devices', textAlign: TextAlign.start, style: Toon.text(16)),
                   Text(
-                    'Play as you on a tablet, another phone or in a browser; link one, or enter a code.',
+                    // The others, from this one.
+                    'Play as you on ${switch (ScreenKind.here) {
+                      ScreenKind.desktop => 'your phone, a tablet or another browser',
+                      ScreenKind.tablet => 'your phone, another tablet or in a browser',
+                      ScreenKind.phone => 'a tablet, another phone or in a browser',
+                    }}; link one, or enter a code.',
                     textAlign: TextAlign.start,
                     style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
                   ),

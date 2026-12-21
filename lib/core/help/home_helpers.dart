@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/tabletop/helpers.dart';
+import '../online/screen_kind.dart';
 import '../sound/sound.dart';
 import '../theme/toon.dart';
 import 'home_guide.dart';
@@ -33,7 +34,7 @@ class HandyHelpers extends StatelessWidget {
     children: [
       Text('Handy helpers', style: Toon.text(17, weight: FontWeight.w700)),
       Text(
-        'Let the phone help at the table.',
+        'Let your ${ScreenKind.here.noun} help at the table.',
         style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
       ),
       const SizedBox(height: 8),

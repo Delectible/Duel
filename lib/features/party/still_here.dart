@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/session/away.dart';
 import '../../core/theme/toon.dart';
+import '../../core/web/desktop.dart';
 
 /// "Are you still here?" over the whole app: an online game waited on you
 /// a minute without a tap ([IdleWatch]). A bot holds your seat meanwhile;
@@ -44,7 +45,9 @@ class StillHere extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'A bot is playing for you so nobody waits. Tap to take your seat back.',
+                            Desktop.words(
+                              'A bot is playing for you so nobody waits. Tap to take your seat back.',
+                            ),
                             textAlign: TextAlign.center,
                             style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
                           ),

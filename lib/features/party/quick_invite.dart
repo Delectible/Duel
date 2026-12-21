@@ -8,6 +8,7 @@ import '../../core/avatars/faces.dart';
 import '../../core/online/friends_service.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
+import '../../core/session/places.dart';
 import '../../core/theme/toon.dart';
 import '../friends/friends_screen.dart';
 
@@ -83,9 +84,7 @@ class _QuickInviteState extends State<QuickInvite> {
   }
 
   void _all() => unawaited(
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => FriendsScreen(fromParty: true, mode: widget.mode))),
+    Navigator.of(context).push(placeRoute(Place.friends, (_) => FriendsScreen(mode: widget.mode))),
   );
 
   @override

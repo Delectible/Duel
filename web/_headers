@@ -12,7 +12,9 @@
   Referrer-Policy: strict-origin-when-cross-origin
 
 # Sounds, music, fonts: they rarely change and music is big. A week, then
-# checked again (names don't change between builds, so not forever).
+# checked again (names don't change between builds, so not forever). The
+# icon font is cut to each build's icons: CI names it by its content
+# (MaterialIcons-<hash>.otf), or an old cached one would lack new icons.
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400

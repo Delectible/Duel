@@ -108,6 +108,43 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   game screen: `body: Zoom.game(child: SafeArea(...))`. Check with
   `test/desktop_test.dart` (`desktops` in `test/screens.dart`, eight
   windows; `DESKTOPS=hd,qhd` for a few, `SHOTS=dir` for pictures).
+  **Nothing stretches across a big window:** forms (fields, name lists,
+  a setup page) cap at `formMax(width)` (720 from 1000 wide, else 960, so
+  a phone on its side keeps its width): `MaxWidth.form`, or
+  `gutter(width, formMax(width))` in a scroll view, `ToolPage(form: true)`
+  (`ToolPage.formSide` for its list). Dialogs cap at 460 (`Toon.theme`),
+  bottom sheets at 640 (Material 3), SnackBars at 560 from 1000 wide
+  (`SnackWidth` in main.dart's builder; a floating one spans the window
+  otherwise). `test/desktop_test.dart` checks a form and a SnackBar at
+  1920 x 1080.
+  **Words and icons follow the device:** never "phone" for this one:
+  `ScreenKind.here.noun` / `.icon` / `.oneForAll` ("One computer for
+  everyone"). Touch words go through `Desktop.words(text)` (tap → click,
+  swipe up → click, tap in → enter; only with `Desktop.hints`, so phones
+  and tablets keep theirs): `CommentaryStrip`, the guides, `ToolPage`
+  subtitles, `SwipeHint` (says Space only with `space: true`, where Space
+  rolls) and game previews already do. **Music by Help:** the
+  `SoundButton` sits just before the `GuideButton` (`GameTopBar`; poker's
+  own bars too), upright, on its side and on a desktop; never in a side
+  panel's stats.
+- **Back goes up** (`core/session/places.dart`): home is the root; the
+  party, Friends and Tabletop sit under it; a Tabletop helper under
+  Tabletop. A tap down into a menu is a plain push and back retraces it.
+  A sideways jump (a banner's Join / Back to it, a notification, an
+  invite, a join link, the friend invite's trip to the party) calls
+  `jump(nav, place, open:, over:)`: it pops everything above home, keeps
+  `place` if it's already open (nothing opens) and any of `over` (the
+  party's helper keeps Tabletop under it), then `open` pushes it. So the
+  phone's back, predictive back, the browser's back and Escape (all one
+  stack) go up from where you landed. Never closed by a jump: games and
+  tables (`DoingMark` bot / cash / bj / match), party games (`pushGame`)
+  and the party's open helper (`HelperSessions.push`), via `Jump.keep`;
+  the jump opens over them. Screens a jump looks for are pushed with
+  `placeRoute(Place.x, ...)` (the place rides in `RouteSettings.arguments`;
+  a route name would show in the browser's address bar). A new place: add
+  a `Place`, push it with `placeRoute` everywhere, jump to it from banners.
+  Tests: `test/back_up_test.dart`, the helper-banner one in
+  `test/tabletop/shared_tools_test.dart`.
 - `lib/features/profile/`, `lib/features/settings/`, `lib/features/store/`:
   the buttons atop home (Profile, Store, Settings).
 - **Store** (`core/store/`: `shop.dart` `Shop` prices per face part /

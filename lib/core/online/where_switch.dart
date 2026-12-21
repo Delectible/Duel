@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/toon.dart';
+import 'screen_kind.dart';
 import '../web/desktop.dart';
 
 /// Online or Local, for the tables that come both ways (Cash Games,
@@ -60,10 +61,7 @@ class WhereSwitch extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(color: off, borderRadius: BorderRadius.circular(13)),
         child: Row(
-          children: [
-            half(true, Icons.public_rounded, 'Online'),
-            half(false, Icons.phone_iphone_rounded, 'Local'),
-          ],
+          children: [half(true, Icons.public_rounded, 'Online'), half(false, ScreenKind.here.icon, 'Local')],
         ),
       ),
     );

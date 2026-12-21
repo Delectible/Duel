@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/toon.dart';
 import '../theme/sheet.dart';
+import '../web/desktop.dart';
 
 /// One stage of a game, for the mid-game "How to play" sheet.
 class GuideStage {
@@ -151,7 +152,7 @@ class _Stage extends StatelessWidget {
               children: [
                 Text('$number. ${stage.title}', style: Toon.text(17, weight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(stage.body, style: Toon.text(15, weight: FontWeight.w500)),
+                Text(Desktop.words(stage.body), style: Toon.text(15, weight: FontWeight.w500)),
               ],
             ),
           ),

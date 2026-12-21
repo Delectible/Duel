@@ -36,8 +36,8 @@ class _AdminTabState extends State<AdminTab> {
       context,
       title: clearing ? 'Clear the notice?' : 'Show this notice?',
       text: clearing
-          ? 'Phones stop showing it, and new games can start.'
-          : 'Every phone shows it at the top of home${_paused ? ', and no new games start or seats are taken '
+          ? 'Players stop seeing it, and new games can start.'
+          : 'Every player sees it at the top of home${_paused ? ', and no new games start or seats are taken '
                       'until you lift the pause (games already going carry on)' : ''}.',
       go: clearing ? 'Clear' : 'Show it',
     );

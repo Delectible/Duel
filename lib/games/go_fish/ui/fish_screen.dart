@@ -492,7 +492,7 @@ class _Pond extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              glow ? 'Tap to fish!' : (n == 0 ? 'Pond empty' : 'Pond · $n'),
+              glow ? Desktop.words('Tap to fish!') : (n == 0 ? 'Pond empty' : 'Pond · $n'),
               style: Toon.text(12, color: glow ? Toon.inkLight : Colors.white),
             ),
           ),
@@ -757,7 +757,7 @@ class _Actions extends StatelessWidget {
             c.phase == FishPhase.dealing
                 ? 'Dealing…'
                 : c.yourTurn
-                ? 'Tap a card to ask for its rank'
+                ? Desktop.words('Tap a card to ask for its rank')
                 : (c.game.isOver
                       ? ''
                       : c.game.turn == 0

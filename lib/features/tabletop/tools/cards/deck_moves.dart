@@ -2,6 +2,7 @@ import 'package:duel_engine/deck_table/deck_table.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/help/game_guide.dart';
+import '../../../../core/online/screen_kind.dart';
 
 /// A move a player makes with their own cards, as the dealer offers it:
 /// [pick] moves need cards picked first.
@@ -106,51 +107,57 @@ String _or(List<String> xs) =>
     xs.length < 2 ? xs.join() : '${xs.take(xs.length - 1).join(', ')} or ${xs.last}';
 
 /// The ? sheet: the game being played, then how the dealer works.
-List<GuideStage> dealerGuide(DeckGame? game) => [
-  if (game != null) GuideStage('game', game.name, game.how, icon: Icons.style_rounded),
-  const GuideStage(
-    'setup',
-    'Pick a game',
-    'Choose what you\'re playing and the dealer deals the right number each, turns up what the game '
-        'needs and offers its moves (the flop, the house\'s card, passing in Hearts). Your own deal: any '
-        'number each. The deck can have jokers, two decks, or fewer cards (Euchre\'s 24).',
-    icon: Icons.grid_view_rounded,
-  ),
-  const GuideStage(
-    'phone',
-    'One phone',
-    'Lay the phone in the middle: the deck, the pile and the middle of the table are on it. Hands stay '
-        'hidden: hold your cards to peek, or tap Open to play them while everyone else looks away. '
-        'Next (bottom right) hides them and hands the phone on; tap a name at the top to jump to anyone.',
-    icon: Icons.tablet_android_rounded,
-  ),
-  const GuideStage(
-    'party',
-    'Everyone\'s phones',
-    'In a party your hand is on your phone only and everyone sees the table. The host deals and runs '
-        'the table (the flop, new hands); you move your own cards.',
-    icon: Icons.groups_rounded,
-  ),
-  const GuideStage(
-    'cards',
-    'Your cards',
-    'Tap cards to pick them, then play them into the middle, put them on the pile, lay them down in '
-        'front of you, give or pass them. With nothing picked: draw, take the pile\'s top card, show or '
-        'fold. More lists every move.',
-    icon: Icons.touch_app_rounded,
-  ),
-  const GuideStage(
-    'table',
-    'The table',
-    'The deck (tap it to draw), the pile (face up: tap to take its top card), cards put away face down '
-        '(burned, folded), the middle (a board, a trick, the house) and what each player has laid down.',
-    icon: Icons.table_restaurant_rounded,
-  ),
-  const GuideStage(
-    'undo',
-    'Mistakes and new hands',
-    'Undo takes back the last move: yours, or anyone\'s if you\'re the host. New hand gathers every '
-        'card, shuffles and deals again, the next player dealing.',
-    icon: Icons.undo_rounded,
-  ),
-];
+List<GuideStage> dealerGuide(DeckGame? game) {
+  final here = ScreenKind.here;
+  final lay = here == ScreenKind.desktop
+      ? 'Everyone shares this computer'
+      : 'Lay the ${here.noun} in the middle';
+  return [
+    if (game != null) GuideStage('game', game.name, game.how, icon: Icons.style_rounded),
+    const GuideStage(
+      'setup',
+      'Pick a game',
+      'Choose what you\'re playing and the dealer deals the right number each, turns up what the game '
+          'needs and offers its moves (the flop, the house\'s card, passing in Hearts). Your own deal: any '
+          'number each. The deck can have jokers, two decks, or fewer cards (Euchre\'s 24).',
+      icon: Icons.grid_view_rounded,
+    ),
+    GuideStage(
+      'phone',
+      'One ${here.noun}',
+      '$lay: the deck, the pile and the middle of the table are on it. Hands stay hidden: hold your '
+          'cards to peek, or Open them to play while everyone else looks away. Next (bottom right) hides '
+          'them and hands over; pick a name at the top to jump to anyone.',
+      icon: here.icon,
+    ),
+    const GuideStage(
+      'party',
+      'Everyone\'s own screen',
+      'In a party your hand is on your own screen only and everyone sees the table. The host deals and '
+          'runs the table (the flop, new hands); you move your own cards.',
+      icon: Icons.groups_rounded,
+    ),
+    const GuideStage(
+      'cards',
+      'Your cards',
+      'Tap cards to pick them, then play them into the middle, put them on the pile, lay them down in '
+          'front of you, give or pass them. With nothing picked: draw, take the pile\'s top card, show or '
+          'fold. More lists every move.',
+      icon: Icons.touch_app_rounded,
+    ),
+    const GuideStage(
+      'table',
+      'The table',
+      'The deck (tap it to draw), the pile (face up: tap to take its top card), cards put away face down '
+          '(burned, folded), the middle (a board, a trick, the house) and what each player has laid down.',
+      icon: Icons.table_restaurant_rounded,
+    ),
+    const GuideStage(
+      'undo',
+      'Mistakes and new hands',
+      'Undo takes back the last move: yours, or anyone\'s if you\'re the host. New hand gathers every '
+          'card, shuffles and deals again, the next player dealing.',
+      icon: Icons.undo_rounded,
+    ),
+  ];
+}

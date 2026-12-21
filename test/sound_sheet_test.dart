@@ -2,7 +2,11 @@ import 'package:duel/core/account/account.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/sound/sound.dart';
 import 'package:duel/core/table/table_bits.dart';
+import 'package:duel/core/theme/desktop.dart';
 import 'package:duel/core/theme/toon.dart';
+import 'package:duel/games/crazy_eights/ui/eights_screen.dart';
+import 'package:duel/games/poker/ui/poker_screen.dart';
+import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,5 +74,44 @@ void main() {
       expect(a.musicVolume, 1);
       await tester.pumpWidget(const SizedBox());
     });
+  }
+
+  // 71.12: the music button sits up by Help in every game, upright, on its
+  // side and on a desktop (poker had it among the table's stats).
+  for (final MapEntry(key: name, value: size) in {...phones, 'hd': desktops['hd']!}.entries) {
+    for (final (game, screen) in [
+      ('poker', const PokerScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+      ('eights', const EightsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+    ]) {
+      testWidgets('music by Help: $game, $name', (tester) async {
+        if (name == 'hd') {
+          useDesktop(tester, size);
+        } else {
+          usePhone(tester, size);
+        }
+        await tester.pumpWidget(
+          AccountScope(
+            account: Account(),
+            child: PlaySetupScope(
+              setup: PlaySetup(),
+              child: MaterialApp(
+                theme: Toon.theme(),
+                builder: (context, child) => Zoom.app(child: child!),
+                home: screen,
+              ),
+            ),
+          ),
+        );
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final music = tester.getRect(find.byKey(const Key('sound sheet')));
+        final help = tester.getRect(find.byKey(const Key('guide')));
+        expect((music.center.dy - help.center.dy).abs(), lessThan(4), reason: 'same row');
+        expect(help.left - music.right, inInclusiveRange(0, 16), reason: 'just before Help');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
   }
 }

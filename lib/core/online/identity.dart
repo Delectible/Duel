@@ -164,14 +164,14 @@ class IdentityBackend implements OnlineBackend {
   /// whose referee already has [key].
   Future<String> become(String token, {required String key}) async {
     final auth = _auth;
-    if (auth == null) throw const OnlineError("This phone can't switch players");
+    if (auth == null) throw const OnlineError("Can't switch players here");
     return keep(await auth.signInWithToken(token), key: key);
   }
 
   /// Starts again as a brand-new player (this phone's player moved away).
   Future<String> startAfresh() async {
     final auth = _auth;
-    if (auth == null) throw const OnlineError("This phone can't switch players");
+    if (auth == null) throw const OnlineError("Can't switch players here");
     return keep(await auth.signInFresh());
   }
 

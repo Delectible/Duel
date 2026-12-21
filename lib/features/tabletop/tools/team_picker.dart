@@ -139,11 +139,13 @@ class _TeamPickerState extends State<TeamPicker> {
   @override
   Widget build(BuildContext context) {
     final made = _made;
+    final side = ToolPage.formSide(context);
     return ToolPage(
       title: 'Team picker',
       subtitle: _t.watching ? 'The host picks · you watch' : 'Fair teams, picked at random',
+      form: true,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        padding: EdgeInsets.fromLTRB(side, 0, side, 20),
         children: [
           Row(
             children: [
