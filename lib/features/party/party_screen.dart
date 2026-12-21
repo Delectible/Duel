@@ -10,6 +10,7 @@ import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/party.dart';
+import '../../core/online/reconnecting.dart';
 import '../../core/online/social.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -79,6 +80,18 @@ class _PartyScreenState extends State<PartyScreen> {
     }
   }
 
+  /// The button whose call is on its way ('create', 'join', 'leave'): it
+  /// shows the hopping dots ([Pending]) until the referee answers.
+  String? _sent;
+
+  /// Sends what button [what] asked for; says what came of it.
+  Future<void> _send(String what, Future<String?> Function() call) async {
+    setState(() => _sent = what);
+    final said = await call();
+    if (mounted) setState(() => _sent = null);
+    _say(said);
+  }
+
   void _say(String? message) {
     if (message == null || !mounted) return;
     ScaffoldMessenger.of(context)
@@ -145,14 +158,18 @@ class _PartyScreenState extends State<PartyScreen> {
     return DoingMark(
       doing: const DoingNow('party'),
       child: Scaffold(
-        body: SplitPage(
-          left: [
-            header,
-            const SizedBox(height: 16),
-            ...party.inParty ? _inParty(party) : _start(party),
-            ..._friends(party),
-          ],
-          right: party.inParty ? _members(party) : _join(party),
+        // The same chip as in a game while calls aren't getting through.
+        body: LineStatus(
+          party: party,
+          child: SplitPage(
+            left: [
+              header,
+              const SizedBox(height: 16),
+              ...party.inParty ? _inParty(party) : _start(party),
+              ..._friends(party),
+            ],
+            right: party.inParty ? _members(party) : _join(party),
+          ),
         ),
       ),
     );
@@ -281,14 +298,17 @@ class _PartyScreenState extends State<PartyScreen> {
       key: const Key('create party'),
       color: Toon.purple,
       padding: const EdgeInsets.all(16),
-      onPressed: party.busy ? null : () async => _say(await party.create(mode: _mode)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.celebration_rounded),
-          const SizedBox(width: 8),
-          Text('Start a party', style: Toon.text(20, weight: FontWeight.w700)),
-        ],
+      onPressed: party.busy ? null : () => _send('create', () => party.create(mode: _mode)),
+      child: Pending(
+        on: _sent == 'create',
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.celebration_rounded),
+            const SizedBox(width: 8),
+            Text('Start a party', style: Toon.text(20, weight: FontWeight.w700)),
+          ],
+        ),
       ),
     ),
     const SizedBox(height: 16),
@@ -333,7 +353,10 @@ class _PartyScreenState extends State<PartyScreen> {
                 color: Toon.green,
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 onPressed: party.busy ? null : () => _joinNow(party),
-                child: Text('Join', style: Toon.text(18, weight: FontWeight.w700)),
+                child: Pending(
+                  on: _sent == 'join',
+                  child: Text('Join', style: Toon.text(18, weight: FontWeight.w700)),
+                ),
               ),
             ],
           ),
@@ -345,7 +368,7 @@ class _PartyScreenState extends State<PartyScreen> {
 
   Future<void> _joinNow(PartyService party) async {
     FocusScope.of(context).unfocus();
-    _say(await party.join(_code.text));
+    await _send('join', () => party.join(_code.text));
   }
 
   // --- In a party --------------------------------------------------------------
@@ -528,14 +551,17 @@ class _PartyScreenState extends State<PartyScreen> {
         key: const Key('leave party'),
         color: Toon.card,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        onPressed: party.busy ? null : () async => _say(await party.leave()),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.logout_rounded, size: 20),
-            const SizedBox(width: 6),
-            Text('Leave party', style: Toon.text(16)),
-          ],
+        onPressed: party.busy ? null : () => _send('leave', party.leave),
+        child: Pending(
+          on: _sent == 'leave',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.logout_rounded, size: 20),
+              const SizedBox(width: 6),
+              Text('Leave party', style: Toon.text(16)),
+            ],
+          ),
         ),
       ),
     ),

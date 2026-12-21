@@ -9,6 +9,7 @@ import '../../core/online/doing.dart';
 import '../../core/online/friends_service.dart';
 import '../../core/online/join_link.dart';
 import '../../core/online/party.dart';
+import '../../core/online/reconnecting.dart';
 import '../../core/online/social.dart';
 import '../../core/session/away.dart';
 import '../../core/theme/split_page.dart';
@@ -109,18 +110,21 @@ class _FriendsScreenState extends State<FriendsScreen> {
     return DoingMark(
       doing: DoingNow.menu,
       child: Scaffold(
-        body: ListenableBuilder(
-          listenable: social.friends,
-          builder: (context, _) => SplitPage(
-            left: [
-              header,
-              const SizedBox(height: 16),
-              // Your party's Tabletop helper, open and not on screen.
-              const HelperBanner(),
-              ..._yourCode(social),
-              ..._add(social),
-            ],
-            right: _list(social),
+        body: LineStatus(
+          party: social.party,
+          child: ListenableBuilder(
+            listenable: social.friends,
+            builder: (context, _) => SplitPage(
+              left: [
+                header,
+                const SizedBox(height: 16),
+                // Your party's Tabletop helper, open and not on screen.
+                const HelperBanner(),
+                ..._yourCode(social),
+                ..._add(social),
+              ],
+              right: _list(social),
+            ),
           ),
         ),
       ),
@@ -198,7 +202,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
                 color: Toon.green,
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 onPressed: social.friends.busy ? null : () => _addNow(social),
-                child: Text('Add', style: Toon.text(18, weight: FontWeight.w700)),
+                child: Pending(
+                  on: _adding,
+                  child: Text('Add', style: Toon.text(18, weight: FontWeight.w700)),
+                ),
               ),
             ],
           ),
@@ -208,9 +215,15 @@ class _FriendsScreenState extends State<FriendsScreen> {
     const SizedBox(height: 16),
   ];
 
+  /// Add's call is on its way (its dots hop).
+  var _adding = false;
+
   Future<void> _addNow(Social social) async {
     FocusScope.of(context).unfocus();
+    setState(() => _adding = true);
     final error = await social.friends.addByCode(_code.text);
+    if (!mounted) return;
+    setState(() => _adding = false);
     if (error == null) _code.clear();
     _say(error ?? 'Friends now!');
   }

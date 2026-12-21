@@ -890,6 +890,27 @@ class ToonMeter extends StatelessWidget {
   );
 }
 
+/// A button's label while what it sent is on its way: the dots hop in
+/// its place and the label keeps its room, so the button doesn't change
+/// size. On the control that was pressed (the others just wait), so it's
+/// plain the tap was heard.
+class Pending extends StatelessWidget {
+  const Pending({super.key, required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      // Hidden, not removed: its size is the button's.
+      Visibility.maintain(visible: !on, child: child),
+      if (on) const ToonSpinner(key: Key('pending'), size: 6),
+    ],
+  );
+}
+
 /// Waiting: three dots in Duel's colours taking turns to hop. (Still, with
 /// motion reduced.) In place of Material's spinning ring.
 class ToonSpinner extends StatefulWidget {

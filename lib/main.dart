@@ -40,6 +40,7 @@ import 'features/home/other_tab.dart';
 import 'core/sound/sound.dart';
 
 Future<void> main() async {
+  Startup.begin();
   WidgetsFlutterBinding.ensureInitialized();
   // The debug menu's log: the app's own lines and errors, on this device.
   Diagnostics.start();
@@ -68,16 +69,20 @@ Future<void> main() async {
     WebPage.watchInstall();
   }
   final account = Account(store: await _store());
+  Startup.mark('account');
   final setup = PlaySetup();
   // The app shows straight away; online joins in when Firebase has started
   // (never waited for: a slow or stuck start mustn't hold up the app).
   runApp(DuelApp(account: account, setup: setup, curtain: true));
   // Markers in the phone's log (adb logcat) for checking a launch.
-  WidgetsBinding.instance.addPostFrameCallback((_) => debugPrint('Duel: first frame'));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Startup.mark('first frame');
+    debugPrint('Duel: first frame');
+  });
   // The launch curtain stays up while these settle (at most a few seconds).
-  Startup.track(_goOnline(account, setup));
+  Startup.track(Startup.timed('online', _goOnline(account, setup)));
   // Never waited for either: no audio just means no sounds.
-  Startup.track(Sound.start());
+  Startup.track(Startup.timed('sounds', Sound.start()));
   // Live online games keep the screen on (tests never start it).
   ScreenAwake.start();
 }

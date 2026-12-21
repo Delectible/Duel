@@ -11,10 +11,12 @@ import 'package:flutter/services.dart';
 import '../../features/moderator/moderator.dart';
 import '../account/account.dart';
 import '../app_info.dart';
+import '../online/link_stats.dart';
 import '../online/online.dart';
 import '../online/party.dart';
 import '../online/social.dart';
 import '../sound/web_sfx.dart';
+import '../startup/launch_curtain.dart';
 import 'diagnostics.dart';
 import 'web_info.dart';
 import '../theme/toon.dart';
@@ -615,6 +617,11 @@ class _DeviceInfoState extends State<_DeviceInfo> {
         '${size.width.round()} x ${size.height.round()} at ${view.devicePixelRatio.toStringAsFixed(2)}x',
       ),
       ('Online', Online.ready ? (party?.trouble == true ? 'reconnecting' : 'on') : 'off'),
+      // How the line and the drawing have done this run (for reports from
+      // a real phone: nothing here can be seen from outside).
+      if (Online.ready) ('Server line', LinkStats.instance.summary),
+      if (Startup.times.isNotEmpty) ('Start-up', Startup.times),
+      ('Frames', Frames.summary),
       if (uid != null) ('Player', uid),
       if (social != null) ('This device', social.identity.store.installId),
       ('Errors this run', '${Diagnostics.errors}'),
@@ -655,35 +662,46 @@ class _DeviceInfoState extends State<_DeviceInfo> {
       ..showSnackBar(const SnackBar(content: Text('Report copied')));
   }
 
-  void _showLog(BuildContext context) => unawaited(
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Toon.paper,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.8,
-          child: ListView(
-            key: const Key('debug log'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            children: [
-              Text('Log (kept over restarts)', style: Toon.text(22, weight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              if (Diagnostics.lines.isEmpty) Text('Nothing yet.', style: Toon.text(14, color: Toon.muted)),
-              for (final line in Diagnostics.lines.toList().reversed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: SelectableText(
-                    line,
-                    style: Toon.text(
-                      12,
-                      weight: FontWeight.w500,
-                      color: line.contains(' ERROR ') ? Toon.red : null,
-                    ).copyWith(fontFamily: 'monospace'),
-                  ),
-                ),
-            ],
-          ),
+  void _showLog(BuildContext context) {
+    // Newest first, as they stood when the sheet opened.
+    final lines = Diagnostics.lines.toList().reversed.toList();
+    unawaited(_logSheet(context, lines));
+  }
+
+  Future<void> _logSheet(BuildContext context, List<String> lines) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Toon.paper,
+    builder: (context) => SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.8,
+        // Up to 1,500 lines: only the ones on screen are built (all of
+        // them at once took the sheet a visible moment to open).
+        child: ListView.builder(
+          key: const Key('debug log'),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          itemCount: lines.length + 1 + (lines.isEmpty ? 1 : 0),
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('Log (kept over restarts)', style: Toon.text(22, weight: FontWeight.w700)),
+              );
+            }
+            if (lines.isEmpty) return Text('Nothing yet.', style: Toon.text(14, color: Toon.muted));
+            final line = lines[i - 1];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: SelectableText(
+                line,
+                style: Toon.text(
+                  12,
+                  weight: FontWeight.w500,
+                  color: line.contains(' ERROR ') ? Toon.red : null,
+                ).copyWith(fontFamily: 'monospace'),
+              ),
+            );
+          },
         ),
       ),
     ),
