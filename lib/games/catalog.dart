@@ -461,6 +461,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'crazy8',
+      watchable: true,
       builder: (link, ticket) => EightsScreen.online(link: link, stake: ticket),
     ),
   ),

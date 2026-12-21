@@ -72,6 +72,13 @@ class EightsController extends ChangeNotifier implements Resumable {
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
 
+  /// Watching the party's game (not seated): every seat plays from the
+  /// log, seat 0 (the host's) included, its hand face down.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
+
   final Difficulty difficulty;
 
   /// Your face and name at the table.
@@ -101,7 +108,7 @@ class EightsController extends ChangeNotifier implements Resumable {
 
   int get players => game.players;
 
-  bool get yourTurn => phase == EightsPhase.playing && game.turn == 0 && !game.isOver;
+  bool get yourTurn => phase == EightsPhase.playing && isYou(game.turn) && !game.isOver;
 
   List<PlayingCard> get yourPlayable => yourTurn ? game.playable(0) : const [];
 
@@ -130,7 +137,7 @@ class EightsController extends ChangeNotifier implements Resumable {
             place: places[p],
             line: p == game.winner ? 'Out' : '${left[p]} left',
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
           ),
       ],
@@ -209,7 +216,7 @@ class EightsController extends ChangeNotifier implements Resumable {
 
   void _step() {
     if (game.isOver) {
-      if (phase != EightsPhase.over) Sound.play(game.winner == 0 ? Sfx.winBig : Sfx.loseBig);
+      if (phase != EightsPhase.over) Sound.play(isYou(game.winner!) || watching ? Sfx.winBig : Sfx.loseBig);
       phase = EightsPhase.over;
       _notify();
       return;
@@ -222,10 +229,10 @@ class EightsController extends ChangeNotifier implements Resumable {
       // The server's next move (yours too, if it played for you).
       final m = link.next();
       if (m == null) {
-        if (p != 0) link.waiting = _step;
+        if (!isYou(p)) link.waiting = _step;
         return;
       }
-      _after(p == 0 ? 0 : 700 + _rng.nextInt(500), () {
+      _after(isYou(p) ? 0 : 700 + _rng.nextInt(500), () {
         link.cursor++;
         _apply(m);
         _afterMove();
@@ -337,13 +344,16 @@ class EightsController extends ChangeNotifier implements Resumable {
   String commentary() {
     final g = game;
     if (phase == EightsPhase.dealing) {
-      return 'Dealing ${g.players == 2 ? 7 : 5} cards each. ${_name(g.turn)} ${g.turn == 0 ? 'go' : 'goes'} first.';
+      return 'Dealing ${g.players == 2 ? 7 : 5} cards each. ${_name(g.turn)} ${isYou(g.turn) ? 'go' : 'goes'} first.';
     }
     if (g.isOver) {
       final w = g.winner!;
       final blocked = (g.events.last as Won).blocked;
-      if (blocked) return 'Nobody can go: ${w == 0 ? 'you win' : '${_name(w)} wins'} with the fewest cards.';
-      return w == 0 ? 'You played your last card. You win!' : '${_name(w)} played their last card and wins.';
+      if (blocked)
+        return 'Nobody can go: ${isYou(w) ? 'you win' : '${_name(w)} wins'} with the fewest cards.';
+      return isYou(w)
+          ? 'You played your last card. You win!'
+          : '${_name(w)} played their last card and wins.';
     }
     if (phase == EightsPhase.pickSuit) return 'Eights are wild: pick the suit the next player has to follow.';
     if (yourTurn) {
@@ -408,7 +418,7 @@ class EightsController extends ChangeNotifier implements Resumable {
     return null;
   }
 
-  String _name(int p) => p == 0 ? 'You' : personas[p].name;
+  String _name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   @override
   void dispose() {

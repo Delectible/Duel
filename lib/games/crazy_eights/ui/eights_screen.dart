@@ -199,7 +199,7 @@ class _EightsScreenState extends State<EightsScreen> {
                       child: _Actions(c: _c),
                     ),
                   ),
-                  if (_c.phase == EightsPhase.over)
+                  if (_c.phase == EightsPhase.over && !_c.watching)
                     Positioned.fill(
                       child: _GameOver(
                         c: _c,
@@ -745,6 +745,9 @@ class _Hand extends StatelessWidget {
     final hand = sortBySuit(c.game.hands[0]);
     final playable = c.yourPlayable.toSet();
     final drawn = c.game.drawn;
+    // Watching: the host's hand, face down, with their name.
+    final watching = c.watching;
+    final turn = c.game.turn == 0 && !c.game.isOver && c.phase != EightsPhase.dealing;
     return LayoutBuilder(
       builder: (context, box) {
         final w = cardWidth;
@@ -769,16 +772,31 @@ class _Hand extends StatelessWidget {
                     key: ValueKey('hd${c.round}-${card.id}'),
                     delay: c.phase == EightsPhase.dealing ? i * 110 : 0,
                     from: const Offset(0, -160),
-                    child: GestureDetector(
-                      key: ValueKey('card ${card.id}'),
-                      onTap: playable.contains(card) ? () => c.play(card) : null,
-                      child: CardView(
-                        card: card,
-                        width: w,
-                        glow: playable.contains(card) || card == drawn || card == c.pendingEight,
-                        dim: c.yourTurn && !playable.contains(card),
-                      ),
-                    ).lifts,
+                    child: watching
+                        ? CardView(card: null, width: w, faceUp: false)
+                        : GestureDetector(
+                            key: ValueKey('card ${card.id}'),
+                            onTap: playable.contains(card) ? () => c.play(card) : null,
+                            child: CardView(
+                              card: card,
+                              width: w,
+                              glow: playable.contains(card) || card == drawn || card == c.pendingEight,
+                              dim: c.yourTurn && !playable.contains(card),
+                            ),
+                          ).lifts,
+                  ),
+                ),
+              if (watching)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: -6,
+                  child: Center(
+                    child: NamePlate(
+                      c.personas[0].name,
+                      line: '$n card${n == 1 ? '' : 's'}',
+                      color: turn ? Toon.yellow : null,
+                    ),
                   ),
                 ),
             ],

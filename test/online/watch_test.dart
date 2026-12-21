@@ -50,9 +50,10 @@ void main() {
     return result;
   }
 
-  /// Every card shown face up on Kit's screen.
+  /// Every card shown face up on Kit's screen (the game's route: home's
+  /// tiles below have card art of their own).
   Set<String> faceUp() => {
-    for (final v in t.widgetList<CardView>(find.byType(CardView, skipOffstage: false)))
+    for (final v in t.widgetList<CardView>(find.byType(CardView)))
       if (v.faceUp && v.card != null) '${v.card}',
   };
 
@@ -174,6 +175,21 @@ void main() {
     t = tester;
     await watch('bank', options: {'rounds': 2});
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  for (final phone in const ['small', 'small_land']) {
+    testWidgets('$phone: Crazy Eights: every hand face down, the host’s too', (tester) async {
+      t = tester;
+      await watch(
+        'crazy8',
+        phone: phone,
+        bots: 1,
+        hidden: (secret) {
+          final g = (server.onlineGames['crazy8']! as server.EightsGame).replay(secret)!;
+          return {for (final h in g.hands) ...h.map((c) => '$c'), ...g.drawPile.map((c) => '$c')};
+        },
+      );
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  }
 }
 
 /// Kit's backend, noting every call to the referee.
