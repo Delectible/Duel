@@ -86,6 +86,13 @@ class SpadesController extends ChangeNotifier implements Resumable {
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
 
+  /// Watching the party's game (not seated): every seat plays from the
+  /// log, seat 0 (the host's) included, its hand face down.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
+
   GameRecap? _recap;
   Spades? _recapOf;
 
@@ -113,7 +120,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
             place: place[p],
             line: '${game.scores[game.team(p)]} pts',
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
           ),
       ],
@@ -156,10 +163,10 @@ class SpadesController extends ChangeNotifier implements Resumable {
     if (link == null) return false;
     final m = link.next();
     if (m == null) {
-      if (p != 0) link.waiting = _step;
+      if (!isYou(p)) link.waiting = _step;
       return true;
     }
-    _after(p == 0 ? 0 : 700, () {
+    _after(isYou(p) ? 0 : 700, () {
       link.cursor++;
       if (m['kind'] == 'play') {
         _played(p, PlayingCard.parse('${m['card']}'));
@@ -204,7 +211,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
   int get players => game.players;
   bool get teams => players == 4;
 
-  bool get yourTurn => game.turn == 0 && !game.isOver;
+  bool get yourTurn => isYou(game.turn) && !game.isOver;
   bool get yourDraw => stage == SpadesStage.drawing && yourTurn;
   bool get yourBidTurn => stage == SpadesStage.bidding && yourTurn;
   bool get yourPlay => stage == SpadesStage.playing && yourTurn;
@@ -274,13 +281,17 @@ class SpadesController extends ChangeNotifier implements Resumable {
     final g = game;
     switch (g.phase) {
       case SpadesPhase.gameOver:
-        if (stage != SpadesStage.over) Sound.play(g.winner == g.team(0) ? Sfx.winBig : Sfx.loseBig);
+        if (stage != SpadesStage.over) {
+          Sound.play(watching || g.winner == g.team(0) ? Sfx.winBig : Sfx.loseBig);
+        }
         stage = SpadesStage.over;
         _notify();
       case SpadesPhase.handOver:
         if (stage != SpadesStage.handOver) _handSound();
         stage = SpadesStage.handOver;
         _notify();
+        // Watching: nobody to tap Next hand; the scores stay up a while.
+        if (watching) _after(5000, nextHand);
       case SpadesPhase.draw:
         stage = SpadesStage.drawing;
         _notify();
@@ -387,11 +398,11 @@ class SpadesController extends ChangeNotifier implements Resumable {
 
   // --- Words -------------------------------------------------------------------
 
-  String name(int p) => p == 0 ? 'You' : personas[p].name;
+  String name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   String teamName(int t) {
-    if (!teams) return t == 0 ? 'You' : personas[1].name;
-    return t == 0 ? 'You & ${personas[2].name}' : '${personas[1].name} & ${personas[3].name}';
+    if (!teams) return name(t);
+    return t == 0 ? '${name(0)} & ${personas[2].name}' : '${personas[1].name} & ${personas[3].name}';
   }
 
   String bidWord(int b) => b == 0 ? 'Nil' : '$b';
@@ -401,6 +412,9 @@ class SpadesController extends ChangeNotifier implements Resumable {
     final g = game;
     switch (stage) {
       case SpadesStage.dealing:
+        if (watching) {
+          return 'Dealing 13 cards each. ${teamName(0)} play ${teamName(1)}, partners sitting opposite.';
+        }
         return 'Dealing 13 cards each. ${personas[2].name} is your partner, sitting opposite.';
       case SpadesStage.drawing:
         final have = g.hands[0].length;
@@ -410,11 +424,12 @@ class SpadesController extends ChangeNotifier implements Resumable {
           return '$start${have == 0 ? 'Draw your 13 cards: k' : 'You have $have of 13. K'}eep '
               '${cardName(g.offered!)}, or pass and take the next card instead.';
         }
+        if (watching) return '${name(g.turn)} is drawing…';
         return '$start${name(g.turn)} is drawing… (you have $have of 13)';
       case SpadesStage.bidding:
         final said = [
           for (var p = 0; p < players; p++)
-            if (p != 0 && g.bids[p] != null) '${name(p)} ${bidWord(g.bids[p]!)}',
+            if (!isYou(p) && g.bids[p] != null) '${name(p)} ${bidWord(g.bids[p]!)}',
         ];
         final sofar = said.isEmpty ? '' : 'Bids: ${said.join(', ')}. ';
         if (yourBidTurn) {
@@ -424,7 +439,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
       case SpadesStage.trickDone:
         final t = lastTrick!;
         final card = t.cards.firstWhere((c) => c.$1 == t.player).$2;
-        final who = t.player == 0 ? 'You win' : '${name(t.player)} wins';
+        final who = isYou(t.player) ? 'You win' : '${name(t.player)} wins';
         return '$who the trick with ${cardName(card)}.${_brokeNote(t)}';
       case SpadesStage.playing:
         if (yourPlay) return _yourPlayLine();
@@ -433,9 +448,10 @@ class SpadesController extends ChangeNotifier implements Resumable {
         return 'Hand over: here are the scores.';
       case SpadesStage.over:
         final w = g.winner!;
-        return w == 0
-            ? '${teams ? 'You and ${personas[2].name} win' : 'You win'}, ${g.scores[0]} to ${g.scores[1]}!'
-            : '${teamName(1)} ${teams ? 'win' : 'wins'}, ${g.scores[1]} to ${g.scores[0]}.';
+        if (w == 0 && !watching) {
+          return '${teams ? 'You and ${personas[2].name} win' : 'You win'}, ${g.scores[0]} to ${g.scores[1]}!';
+        }
+        return '${teamName(w)} ${teams ? 'win' : 'wins'}, ${g.scores[w]} to ${g.scores[1 - w]}.';
     }
   }
 

@@ -385,6 +385,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'spades',
+      watchable: true,
       builder: (link, ticket) =>
           link.seated ? SpadesScreen.online(link: link, stake: ticket) : PartnerPicker(party: party),
     ),

@@ -349,8 +349,9 @@ class EightsController extends ChangeNotifier implements Resumable {
     if (g.isOver) {
       final w = g.winner!;
       final blocked = (g.events.last as Won).blocked;
-      if (blocked)
+      if (blocked) {
         return 'Nobody can go: ${isYou(w) ? 'you win' : '${_name(w)} wins'} with the fewest cards.';
+      }
       return isYou(w)
           ? 'You played your last card. You win!'
           : '${_name(w)} played their last card and wins.';

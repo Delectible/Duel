@@ -281,6 +281,23 @@ void main() {
     );
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  for (final (phone, bots) in const [('small', 0), ('small_land', 2)]) {
+    testWidgets('$phone: Spades with ${bots + 2}: every hand face down, the host’s too', (tester) async {
+      t = tester;
+      await watch(
+        'spades',
+        phone: phone,
+        bots: bots,
+        options: const {'target': 150},
+        full: true,
+        hidden: (secret) {
+          final g = (server.onlineGames['spades']! as server.SpadesGame).replay(secret)!;
+          return {for (final h in g.hands) ...h.map((c) => '$c'), ...g.stock.map((c) => '$c')};
+        },
+      );
+    }, timeout: const Timeout(Duration(minutes: 4)));
+  }
+
   for (final phone in const ['small', 'small_land']) {
     testWidgets('$phone: Crazy Eights: every hand face down, the host’s too', (tester) async {
       t = tester;
