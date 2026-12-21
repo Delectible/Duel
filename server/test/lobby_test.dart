@@ -217,12 +217,39 @@ void main() {
     final (_, start) = await table();
     final id = start['id']! as String;
     await ref.forfeit(sam, id);
-    var m = await ref.decide(luca, id, 'end');
+    // Kit leaves too: Luca alone with the bot, it ends. Kit and Sam left.
+    await ref.decide(luca, id, 'bot');
+    var m = await ref.forfeit(kit, id);
+    expect((m['result']! as Map)['reason'], 'ended');
     await expectLater(ref.rematch(sam, id), throwsA(isA<RefereeError>()));
-    await ref.rematch(luca, id);
-    m = await ref.rematch(kit, id);
+    // Stopped early: Luca hosts, so Luca's Rematch is a new game for the
+    // whole party (Sam and Kit are still in it).
+    m = await ref.rematch(luca, id);
     final next = (await store.get('matches/${m['next']}'))!;
-    expect(next['seats'], unorderedEquals(['luca', 'kit', 'bot:0']));
+    expect(next['seats'], unorderedEquals(['luca', 'sam', 'kit', 'bot:0']));
+  });
+
+  test('a finished game the host left: the others vote, the host is asked', () async {
+    final (_, start) = await table();
+    final id = start['id']! as String;
+    await ref.forfeit(luca, id);
+    // Sam decides now (the crown passed on): a bot for Luca.
+    var m = (await store.get('matches/$id'))!;
+    expect(paused(m)['decider'], 'sam');
+    m = await ref.decide(sam, id, 'bot');
+    // Play it out; the host (Sam now) and Kit are still in.
+    for (var i = 0; i < 3000 && m['status'] == 'live'; i++) {
+      final p = turn(m);
+      m = await ref
+          .move(p, id, m['version']! as int, {'kind': 'call'})
+          .catchError((Object _) => ref.move(p, id, m['version']! as int, {'kind': 'check'}));
+    }
+    expect(m['status'], 'over');
+    // Sam hosts and is still in: a vote between Sam and Kit.
+    m = await ref.rematch(kit, id);
+    expect(m['next'], isNull);
+    m = await ref.rematch(sam, id);
+    expect(m['next'], isNotNull);
   });
 
   test('random leaving, deciding and coming back never breaks a game', () async {

@@ -16,6 +16,7 @@ class Push {
     this.data = const {},
     this.onlyIfAway = false,
     this.inboxOnly = false,
+    this.tag,
   });
 
   final String uid;
@@ -30,6 +31,10 @@ class Push {
   /// reminder of something already sent.
   final bool inboxOnly;
 
+  /// Notifications with the same tag replace each other on the phone (a
+  /// rematch ask naming one more person): null, each stands alone.
+  final String? tag;
+
   /// The same, with its inbox `note` id in [data].
   Push withNote(String id) => Push(
     uid: uid,
@@ -38,6 +43,7 @@ class Push {
     data: {...data, 'note': id},
     onlyIfAway: onlyIfAway,
     inboxOnly: inboxOnly,
+    tag: tag,
   );
 
   @override
@@ -112,15 +118,17 @@ class FcmPusher implements Pusher {
           'data': push.data,
           'android': {
             'priority': 'HIGH',
-            'notification': {'channel_id': channel},
+            'notification': {'channel_id': channel, 'tag': ?push.tag},
           },
           'apns': {
+            'headers': {'apns-collapse-id': ?push.tag},
             'payload': {
               'aps': {'sound': 'default'},
             },
           },
           // The browser: a tap opens this (an invite's join link).
           'webpush': {
+            'notification': {'tag': ?push.tag},
             'fcm_options': {'link': webLink(push)},
           },
         },

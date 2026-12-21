@@ -140,14 +140,14 @@ extension Friends on Referee {
   /// one): their phone gets a notification that opens Duel in the party,
   /// and the invite waits in their Friends screen for [inviteLife]. Asking
   /// again into the same party only reminds them in the app (no second
-  /// notification). Answers {party}.
-  Future<Doc> invite(Player p, String to, {String? party}) async {
+  /// notification). Answers {party}. [mode]: how a new party picks games.
+  Future<Doc> invite(Player p, String to, {String? party, String mode = 'host'}) async {
     if (!(await _list(null, p.uid)).containsKey(to)) {
       throw const RefereeError(403, 'Add them as a friend first');
     }
     var doc = party == null ? null : await store.get('parties/$party');
     if (doc == null || !((doc['members'] as List?) ?? const []).contains(p.uid)) {
-      doc = await createParty(p);
+      doc = await createParty(p, mode: mode);
     }
     if ((doc['members']! as List).contains(to)) return {'party': doc, 'already': true};
     final me = await store.get('players/${p.uid}');
