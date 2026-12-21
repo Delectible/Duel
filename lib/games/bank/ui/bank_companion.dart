@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:duel_engine/bank/bank.dart';
 import 'package:duel_engine/bank/bank_table.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -542,7 +541,7 @@ class _BankCompanionState extends State<BankCompanion> {
   void _setRoller(int p) {
     final g = _g;
     if (!_boss || g.roundOver || g.banked[p] || g.roller == p || _rolling) return;
-    HapticFeedback.selectionClick();
+    Haptics.tick();
     Sound.play(Sfx.tap);
     unawaited(c.apply({'op': 'roller', 'p': p}));
   }

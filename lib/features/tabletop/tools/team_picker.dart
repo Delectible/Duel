@@ -101,7 +101,7 @@ class _TeamPickerState extends State<TeamPicker> {
 
   Future<void> _add() async {
     final c = TextEditingController();
-    final name = await showDialog<String>(
+    final name = await showToonDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Toon.paper,

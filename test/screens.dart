@@ -72,6 +72,9 @@ Future<void> openFromHome(
     await wait();
   }
   final tile = gameId == 'holdem' ? find.byKey(const Key('poker lounge')) : find.text(name);
+  // Home's tiles ease up into place on the first show: scroll to where
+  // they end up, not to where they start.
+  await wait();
   await tester.scrollUntilVisible(tile, 150, scrollable: find.byType(Scrollable).last);
   await wait();
   await tester.tap(tile);

@@ -552,7 +552,7 @@ class _ChipBankState extends State<ChipBank> {
 
   Future<void> _seatMenu(ChipSeat s, int turns) async {
     final t = c.table!;
-    final op = await showDialog<Map<String, Object?>>(
+    final op = await showToonDialog<Map<String, Object?>>(
       context: context,
       builder: (context) => _SeatMenu(
         table: t,
@@ -585,7 +585,7 @@ class _ChipBankState extends State<ChipBank> {
   }
 
   Future<void> _reset() async {
-    final ok = await showDialog<bool>(
+    final ok = await showToonDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Toon.paper,
@@ -1096,7 +1096,7 @@ class _ChipBankState extends State<ChipBank> {
 
 Future<String?> _askName(BuildContext context, {required String title, String initial = ''}) {
   final c = TextEditingController(text: initial);
-  return showDialog<String>(
+  return showToonDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: Toon.paper,

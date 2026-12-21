@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
@@ -16,7 +15,7 @@ Future<void> showCoinToss(
   required GameInfo tails,
   required int winner,
 }) {
-  return showDialog<void>(
+  return showToonDialog<void>(
     context: context,
     barrierDismissible: false,
     barrierColor: Toon.ink.withValues(alpha: 0.6),
@@ -60,11 +59,11 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    HapticFeedback.mediumImpact();
+    Haptics.confirm();
     _a.addListener(() {
       if (!_landed && _a.value >= _flight) {
         _landed = true;
-        HapticFeedback.heavyImpact();
+        Haptics.thud();
         setState(() {});
       }
     });

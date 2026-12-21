@@ -91,9 +91,9 @@ final List<HelperInfo> helpers = [
     id: 'dice',
     title: 'Dice tray',
     called: 'the dice tray',
-    line: 'Up to 8 dice, keep some',
+    line: 'Roll up to 8 dice',
     icon: Icons.casino_rounded,
-    color: const Color(0xFF8A2B3A),
+    color: Toon.orange,
     tileKey: 'tool dice',
     page: (_) => const DiceTray(),
   ),
@@ -103,7 +103,7 @@ final List<HelperInfo> helpers = [
     called: 'the coin flip',
     line: 'Heads or tails',
     icon: Icons.monetization_on_rounded,
-    color: const Color(0xFFD9A441),
+    color: Toon.yellow,
     tileKey: 'tool coin',
     page: (_) => const FlipSpin(),
   ),
@@ -121,9 +121,9 @@ final List<HelperInfo> helpers = [
     id: 'dealer',
     title: 'Card dealer',
     called: 'the card dealer',
-    line: 'A deck, hands kept secret',
+    line: 'Deals secret hands',
     icon: Icons.style_rounded,
-    color: const Color(0xFF2E7D5B),
+    color: Toon.teal,
     tileKey: 'tool dealer',
     page: (_) => const CardDealer(),
     gameLike: true,
@@ -132,7 +132,7 @@ final List<HelperInfo> helpers = [
     id: 'chips',
     title: 'Chip bank',
     called: 'the chip bank',
-    line: 'Stacks, bets and the pot',
+    line: 'Stacks, bets, the pot',
     icon: Icons.toll_rounded,
     color: Toon.blue,
     tileKey: 'tool chips',
@@ -144,9 +144,9 @@ final List<HelperInfo> helpers = [
     id: 'bank',
     title: 'Bank! helper',
     called: 'Bank!',
-    line: 'Real dice, scores on screen',
+    line: 'Your dice, its scores',
     icon: Icons.savings_rounded,
-    color: const Color(0xFF7B5CD6),
+    color: Toon.red,
     tileKey: 'tool bank helper',
     page: (_) => const BankCompanionSetup(),
     gameLike: true,
@@ -198,7 +198,7 @@ Future<void> openHelper(BuildContext context, String id) async {
       await HelperSessions.push(p, nav, running!.id, helperRoute(open));
       return;
     }
-    final pick = await showDialog<String>(
+    final pick = await showToonDialog<String>(
       context: context,
       builder: (context) => _OnlyTheHost(host: p.hostName, helper: h),
     );
@@ -243,7 +243,7 @@ Future<void> openHelper(BuildContext context, String id) async {
 
 /// The host, moving the party from one game-like helper to another.
 Future<bool> askToonSwitch(BuildContext context, {required HelperKind from, required HelperKind to}) async {
-  final ok = await showDialog<bool>(
+  final ok = await showToonDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: Toon.paper,

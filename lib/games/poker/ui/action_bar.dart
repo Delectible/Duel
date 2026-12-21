@@ -70,7 +70,7 @@ class _ActionBarState extends State<ActionBar> {
           if (mounted && c.yourTurn) _act(m);
         });
       } else {
-        HapticFeedback.mediumImpact();
+        Haptics.confirm();
       }
     } else if (!c.yourTurn) {
       _turnSeen = false;

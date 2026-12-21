@@ -10,7 +10,7 @@ import '../../core/theme/toon.dart';
 /// version, and offer the store. Nothing is blocked.
 Future<void> showVersionNotice(BuildContext context, PartyService party, String newer) async {
   party.versionNoticeSeen = newer;
-  final update = await showDialog<bool>(
+  final update = await showToonDialog<bool>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
@@ -62,7 +62,7 @@ Future<void> showVersionNotice(BuildContext context, PartyService party, String 
 /// The referee turned something down because this app is too old for it
 /// (a 426: new rules at a table, say): [why] in its words, and the store.
 Future<void> showUpdateNeeded(BuildContext context, String why) async {
-  final update = await showDialog<bool>(
+  final update = await showToonDialog<bool>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,

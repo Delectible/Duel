@@ -431,7 +431,7 @@ class _DrawPile extends StatelessWidget {
         onTap: onTap == null
             ? null
             : () {
-                HapticFeedback.lightImpact();
+                Haptics.tap();
                 onTap!();
               },
         child: Column(

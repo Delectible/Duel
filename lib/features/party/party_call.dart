@@ -95,7 +95,7 @@ Future<bool> leavePartyForBots(BuildContext context) async {
       ),
     ),
   );
-  final answer = await showDialog<String>(
+  final answer = await showToonDialog<String>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,

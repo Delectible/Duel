@@ -120,7 +120,7 @@ class _GetTheAppState extends State<GetTheApp> {
 }
 
 /// How to add Duel to an iPhone's Home Screen (Safari, or Chrome on iOS).
-Future<void> _homeScreenSteps(BuildContext context) => showDialog<void>(
+Future<void> _homeScreenSteps(BuildContext context) => showToonDialog<void>(
   context: context,
   builder: (context) {
     Widget step(IconData icon, String text) => Padding(

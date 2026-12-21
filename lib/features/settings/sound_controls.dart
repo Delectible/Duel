@@ -25,72 +25,88 @@ class SoundControls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Sound', style: Toon.text(18, weight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        ToonButton(
-          key: const Key('sound'),
-          color: account.sound ? Toon.yellow : Toon.card,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          onPressed: () => account.sound = !account.sound,
-          child: Row(
-            children: [
-              Icon(account.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Sound effects',
-                  textAlign: TextAlign.start,
-                  style: Toon.text(16, color: Toon.on(account.sound ? Toon.yellow : Toon.card)),
-                ),
-              ),
-              Text(
-                account.sound ? 'On' : 'Off',
-                style: Toon.text(
-                  16,
-                  weight: FontWeight.w700,
-                  color: Toon.on(account.sound ? Toon.yellow : Toon.card),
-                ),
-              ),
-            ],
-          ),
+        SettingsGroup(
+          title: 'Sound',
+          children: [
+            SettingsRow.toggle(
+              switchKey: const Key('sound'),
+              icon: account.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              tint: Toon.orange,
+              label: 'Sound effects',
+              value: account.sound,
+              onChanged: (v) => account.sound = v,
+              below: account.sound
+                  ? _Volume(
+                      key: const Key('volume'),
+                      value: account.volume,
+                      label: 'Sound effects volume',
+                      onChanged: (v) => account.volume = v,
+                      // Hear how loud that is.
+                      onChangeEnd: (_) => Sound.play(Sfx.chips),
+                    )
+                  : null,
+            ),
+          ],
         ),
-        if (account.sound)
-          Row(
-            children: [
-              const Icon(Icons.volume_down_rounded),
-              Expanded(
-                child: Slider(
-                  key: const Key('volume'),
-                  value: account.volume,
-                  activeColor: Toon.purple,
-                  onChanged: (v) => account.volume = v,
-                  onChangeEnd: (_) => Sound.play(Sfx.chips),
+        SettingsGroup(
+          title: 'Music',
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+                  child: MusicPicker(account: account),
                 ),
-              ),
-              const Icon(Icons.volume_up_rounded),
-            ],
-          ),
-        const SizedBox(height: 16),
-        Text('Music', style: Toon.text(18, weight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        MusicPicker(account: account),
-        if (account.music != null)
-          Row(
-            children: [
-              const Icon(Icons.volume_down_rounded),
-              Expanded(
-                child: Slider(
-                  key: const Key('music volume'),
-                  value: account.musicVolume,
-                  activeColor: Toon.purple,
-                  onChanged: (v) => account.musicVolume = v,
+                Fold(
+                  child: account.music != null
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                          child: _Volume(
+                            key: const Key('music volume'),
+                            value: account.musicVolume,
+                            label: 'Music volume',
+                            onChanged: (v) => account.musicVolume = v,
+                          ),
+                        )
+                      : null,
                 ),
-              ),
-              const Icon(Icons.volume_up_rounded),
-            ],
-          ),
+              ],
+            ),
+          ],
+        ),
       ],
     ),
+  );
+}
+
+/// A volume: quiet on the left, loud on the right.
+class _Volume extends StatelessWidget {
+  const _Volume({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.onChanged,
+    this.onChangeEnd,
+  });
+
+  final double value;
+  final String label;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(Icons.volume_mute_rounded, size: 20, color: Toon.muted),
+      const SizedBox(width: 6),
+      Expanded(
+        child: ToonSlider(value: value, label: label, onChanged: onChanged, onChangeEnd: onChangeEnd),
+      ),
+      const SizedBox(width: 8),
+      Icon(Icons.volume_up_rounded, size: 20, color: Toon.muted),
+    ],
   );
 }
 
@@ -165,7 +181,7 @@ class MusicPicker extends StatelessWidget {
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: Toon.inkLight, width: 2),
+              side: BorderSide(color: Toon.ink, width: Toon.outline),
             ),
           ),
         ),

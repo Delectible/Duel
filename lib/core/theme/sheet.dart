@@ -19,6 +19,13 @@ Future<T?> showToonSheet<T>(
   isScrollControlled: true,
   showDragHandle: true,
   backgroundColor: Toon.paper,
+  // Up with a soft landing, away a little quicker.
+  sheetAnimationStyle: AnimationStyle(
+    duration: Motion.of(Motion.slow),
+    reverseDuration: Motion.of(Motion.normal),
+    curve: Motion.ease,
+    reverseCurve: Motion.exit,
+  ),
   builder: (context) {
     final h = MediaQuery.sizeOf(context).height * height;
     return _PullToClose(

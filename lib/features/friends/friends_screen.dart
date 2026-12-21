@@ -451,7 +451,7 @@ class _FriendTile extends StatelessWidget {
   }
 
   Future<void> _remove(BuildContext context) async {
-    final sure = await showDialog<bool>(
+    final sure = await showToonDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Toon.card,

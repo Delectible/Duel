@@ -1,19 +1,28 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
-import '../../core/online/screen_kind.dart';
 import '../../core/app_info.dart';
 import '../../core/debug/perf.dart';
+import '../../core/online/screen_kind.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';
-import '../home/home_screen.dart';
 import '../friends/link_device.dart';
+import '../home/home_screen.dart';
 import 'sound_controls.dart';
 
+/// Settings: panels of rows (an icon, a name, its control), a choice shown
+/// as segments with the pick gliding, at most one short line of help.
+/// Every change takes effect as you make it.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  /// A phone or tablet's own app: it can vibrate.
+  static bool get _vibrates =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
   @override
   Widget build(BuildContext context) {
@@ -21,200 +30,141 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       body: SplitPage(
         left: [
-          Row(
+          const PageHeader('Settings'),
+          const SizedBox(height: Toon.gap20),
+          SettingsGroup(
+            title: 'Look',
             children: [
-              ToonButton(
-                color: Toon.card,
-                padding: const EdgeInsets.all(8),
-                tooltip: 'Back',
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Icon(Icons.arrow_back_rounded),
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: ToonSegmented<ThemeChoice>(
+                  values: ThemeChoice.values,
+                  value: account.theme,
+                  stacked: true,
+                  keyOf: (t) => Key('theme ${t.name}'),
+                  icon: (t) => switch (t) {
+                    ThemeChoice.system => Icons.brightness_auto_rounded,
+                    ThemeChoice.light => Icons.light_mode_rounded,
+                    ThemeChoice.dark => Icons.dark_mode_rounded,
+                  },
+                  // "Match computer" in a desktop browser.
+                  label: (t) => t == ThemeChoice.system ? 'Match ${ScreenKind.here.noun}' : t.label,
+                  onChanged: (t) => account.theme = t,
+                ),
               ),
-              const SizedBox(width: 12),
-              Text('Settings', style: Toon.text(26, weight: FontWeight.w700)),
+              SettingsRow(
+                icon: Icons.payments_rounded,
+                tint: Toon.yellow,
+                label: 'Money shown as',
+                note: 'Display only.',
+                // What your balance would look like.
+                trailing: Text(
+                  account.currency.format(1240),
+                  key: const Key('currency sample'),
+                  style: Toon.text(16, weight: FontWeight.w700),
+                ),
+                below: ToonSegmented<CurrencyChoice>(
+                  values: CurrencyChoice.values,
+                  value: account.currency,
+                  keyOf: (c) => Key('currency ${c.name}'),
+                  label: (c) => c == CurrencyChoice.pips ? 'Pips' : c.symbol,
+                  onChanged: (c) => account.currency = c,
+                ),
+              ),
+              SettingsRow.toggle(
+                switchKey: const Key('reduce motion'),
+                icon: Icons.slow_motion_video_rounded,
+                tint: Toon.purple,
+                label: 'Reduce motion',
+                note: 'Less sliding and easing in.',
+                value: account.reduceMotion,
+                onChanged: (v) => account.reduceMotion = v,
+              ),
             ],
           ),
-          const SizedBox(height: 20),
-          Text('Look', style: Toon.text(18, weight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Row(
+          SettingsGroup(
+            title: 'Play',
             children: [
-              for (final t in ThemeChoice.values) ...[
-                if (t != ThemeChoice.values.first) const SizedBox(width: 8),
-                Expanded(
-                  child: ToonButton(
-                    key: Key('theme ${t.name}'),
-                    color: account.theme == t ? Toon.yellow : Toon.card,
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-                    onPressed: () => account.theme = t,
-                    child: Column(
-                      children: [
-                        Icon(switch (t) {
-                          ThemeChoice.system => Icons.brightness_auto_rounded,
-                          ThemeChoice.light => Icons.light_mode_rounded,
-                          ThemeChoice.dark => Icons.dark_mode_rounded,
-                        }),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          child: Text(
-                            // "Match computer" in a desktop browser.
-                            t == ThemeChoice.system ? 'Match ${ScreenKind.here.noun}' : t.label,
-                            style: Toon.text(
-                              15,
-                              color: Toon.on(account.theme == t ? Toon.yellow : Toon.card),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+              if (_vibrates)
+                SettingsRow.toggle(
+                  switchKey: const Key('haptics'),
+                  icon: Icons.vibration_rounded,
+                  tint: Toon.teal,
+                  label: 'Vibration',
+                  note: 'A light tap as you press.',
+                  value: account.haptics,
+                  onChanged: (v) {
+                    account.haptics = v;
+                    // Feel it come on.
+                    if (v) Haptics.confirm();
+                  },
                 ),
-              ],
+              SettingsRow.toggle(
+                switchKey: const Key('poker odds'),
+                icon: Icons.percent_rounded,
+                tint: Toon.green,
+                label: "Hold'em hints",
+                note: 'Odds, outs and what your hand is.',
+                value: account.pokerOdds,
+                onChanged: (v) => account.pokerOdds = v,
+              ),
+              // A desktop browser: carry on while the tab is hidden.
+              if (Desktop.browser)
+                SettingsRow.toggle(
+                  switchKey: const Key('keep playing'),
+                  icon: Icons.tab_rounded,
+                  tint: Toon.blue,
+                  label: 'Keep playing in the background',
+                  note: 'With the tab hidden, music and bot games carry on; online, a bot holds your seat.',
+                  value: account.keepPlaying,
+                  onChanged: (v) => account.keepPlaying = v,
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-          SoundControls(account: account),
-          const SizedBox(height: 16),
-          Text("Hold'em", style: Toon.text(18, weight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          ToonButton(
-            key: const Key('poker odds'),
-            color: account.pokerOdds ? Toon.yellow : Toon.card,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            onPressed: () => account.pokerOdds = !account.pokerOdds,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Odds, outs and your hand',
-                    textAlign: TextAlign.start,
-                    style: Toon.text(16, color: Toon.on(account.pokerOdds ? Toon.yellow : Toon.card)),
-                  ),
-                ),
-                Text(
-                  account.pokerOdds ? 'On' : 'Off',
-                  style: Toon.text(
-                    16,
-                    weight: FontWeight.w700,
-                    color: Toon.on(account.pokerOdds ? Toon.yellow : Toon.card),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            'What a call costs against the pot, the cards that would help you, your chance when all in, and '
-            'what your hand is. Off: you\'re on your own (the hands chart is still there).',
-            style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-          ),
-          const SizedBox(height: 16),
-          // A desktop browser: carry on while the tab is hidden.
-          if (Desktop.browser) ...[
-            Text('In the background', style: Toon.text(18, weight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            ToonButton(
-              key: const Key('keep playing'),
-              color: account.keepPlaying ? Toon.yellow : Toon.card,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              onPressed: () => account.keepPlaying = !account.keepPlaying,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Keep playing in the background',
-                      textAlign: TextAlign.start,
-                      style: Toon.text(16, color: Toon.on(account.keepPlaying ? Toon.yellow : Toon.card)),
-                    ),
-                  ),
-                  Text(
-                    account.keepPlaying ? 'On' : 'Off',
-                    style: Toon.text(
-                      16,
-                      weight: FontWeight.w700,
-                      color: Toon.on(account.keepPlaying ? Toon.yellow : Toon.card),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              'Music, sounds and bot games carry on when Duel\'s tab is hidden or minimised. Online, a bot '
-              'holds your seat after 10 seconds until you\'re back. Off: everything pauses.',
-              style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-            ),
-            const SizedBox(height: 16),
-          ],
         ],
-        right: [
-          Text('Money shown as', style: Toon.text(18, weight: FontWeight.w700)),
-          Text(
-            'Display only: one pip is one dollar, one euro, one yen.',
-            style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-          ),
-          const SizedBox(height: 8),
-          for (final c in CurrencyChoice.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ToonButton(
-                key: Key('currency ${c.name}'),
-                color: account.currency == c ? Toon.yellow : Toon.card,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                onPressed: () => account.currency = c,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c == CurrencyChoice.pips ? 'Pips (Duel’s own)' : c.label,
-                        textAlign: TextAlign.start,
-                        style: Toon.text(16, color: Toon.on(account.currency == c ? Toon.yellow : Toon.card)),
-                      ),
-                    ),
-                    Text(
-                      c.format(1240),
-                      style: Toon.text(
-                        16,
-                        weight: FontWeight.w700,
-                        color: Toon.on(account.currency == c ? Toon.yellow : Toon.card),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-        // Upright these come after the currencies; on its side, under Look.
+        right: [SoundControls(account: account)],
+        // Upright these come last; on its side, under Play.
         after: [
-          const SizedBox(height: 8),
           // Online only: linking devices, your devices.
           const DeviceButtons(),
           // The browser: turning on its notifications.
           const WebPushButton(),
-          Text('How money works', style: Toon.text(18, weight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          const StakeRules(),
-          const SizedBox(height: 16),
-          // Hidden: the debug menu (and the moderator's desk): hold About
-          // 3 s, or right-click it twice.
-          DebugDoor(
-            key: const Key('debug door'),
-            onOpen: () => showDebugSheet(context),
-            child: Builder(
-              builder: (context) => ToonButton(
-                key: const Key('about'),
-                color: Toon.card,
-                onPressed: () {
-                  final door = context.findAncestorStateOfType<DebugDoorState>();
-                  if (door != null && door.held) {
-                    door.held = false;
-                    return;
-                  }
-                  showAboutSheet(context);
-                },
-                child: const Text('About ${AppInfo.name} ${AppInfo.version}'),
+          SettingsGroup(
+            title: 'About',
+            children: [
+              SettingsRow.link(
+                key: const Key('how money works'),
+                icon: Icons.savings_rounded,
+                tint: Toon.yellow,
+                label: 'How ${account.currency.noun == 'pips' ? 'pips work' : 'money works'}',
+                onTap: () => showStakeRules(context),
               ),
-            ),
+              // Hidden: the debug menu (and the moderator's desk): hold
+              // About 5 s, or right-click it twice.
+              DebugDoor(
+                key: const Key('debug door'),
+                onOpen: () => showDebugSheet(context),
+                child: Builder(
+                  builder: (context) => SettingsRow.link(
+                    key: const Key('about'),
+                    icon: Icons.info_rounded,
+                    tint: Toon.card,
+                    label: 'About ${AppInfo.name}',
+                    value: AppInfo.version,
+                    onTap: () {
+                      final door = context.findAncestorStateOfType<DebugDoorState>();
+                      if (door != null && door.held) {
+                        door.held = false;
+                        return;
+                      }
+                      showAboutSheet(context);
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: Toon.gap8),
         ],
       ),
     );

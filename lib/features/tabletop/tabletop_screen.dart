@@ -46,63 +46,20 @@ class _TabletopScreenState extends State<TabletopScreen> {
               padding: EdgeInsets.fromLTRB(side, 12, side, 8),
               sliver: SliverList.list(
                 children: [
-                  Row(
-                    children: [
-                      ToonButton(
-                        color: Toon.card,
-                        padding: const EdgeInsets.all(8),
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Icon(Icons.arrow_back_rounded),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Tabletop', style: Toon.text(26, weight: FontWeight.w700)),
-                            Text(
-                              'Tools and instructions for playing at home.',
-                              maxLines: 2,
-                              style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const PartyButton(),
-                    ],
+                  const PageHeader(
+                    'Tabletop',
+                    subtitle: 'For playing at a real table.',
+                    trailing: PartyButton(),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      for (final t in TabletopTab.values)
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(right: t == TabletopTab.hybrid ? 8 : 0),
-                            child: ToonButton(
-                              key: Key('tabletop ${t.name}'),
-                              color: t == _tab ? Toon.yellow : Toon.card,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              onPressed: () => setState(() => _tab = t),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(t.icon, size: 20, color: t == _tab ? Toon.inkLight : null),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      t.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(color: t == _tab ? Toon.inkLight : null),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                  ToonSegmented<TabletopTab>(
+                    values: TabletopTab.values,
+                    value: _tab,
+                    size: 16,
+                    keyOf: (t) => Key('tabletop ${t.name}'),
+                    icon: (t) => t.icon,
+                    label: (t) => t.label,
+                    onChanged: (t) => setState(() => _tab = t),
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -120,10 +77,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                       color: scorer.color,
                       icon: scorer.icon,
                       title: scorer.title,
-                      body: Desktop.words(
-                        'Keep score for any game: tap counters or round-by-round tables, with presets for Hearts, '
-                        'Spades, Cribbage, Euchre, Farkle and more. Share one board with your party.',
-                      ),
+                      body: 'Any game, with presets for the classics.',
                       onTap: () => openHelper(context, scorer.id),
                     ),
                   ],
@@ -135,7 +89,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                   crossAxisCount: MediaQuery.sizeOf(context).width > 700 ? 4 : 2,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 1.25,
+                  childAspectRatio: 1.05,
                   children: [
                     for (final h in helpers)
                       if (h != scorer)
@@ -156,9 +110,8 @@ class _TabletopScreenState extends State<TabletopScreen> {
                 sliver: SliverList.list(
                   children: [
                     Text(
-                      'How to play each game with your own cards or dice, step by step, written for someone who has '
-                      'never played.',
-                      style: Toon.text(14, color: Toon.muted),
+                      'Every game with your own cards or dice, step by step.',
+                      style: Toon.note.copyWith(fontSize: 14),
                     ),
                     const SizedBox(height: 10),
                     for (final g in [...games]..sort((a, b) => a.name.compareTo(b.name)))
@@ -218,6 +171,32 @@ class _TabletopScreenState extends State<TabletopScreen> {
   }
 }
 
+/// A tool's picture: its icon on a white sticker, tipped a little, as the
+/// games' tiles have their cards.
+class _Sticker extends StatelessWidget {
+  const _Sticker(this.icon, {this.size = 56});
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Transform.rotate(
+    angle: -0.09,
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Toon.cardFace,
+        borderRadius: BorderRadius.circular(size * 0.26),
+        border: Border.all(color: Toon.inkLight, width: Toon.outline),
+        boxShadow: const [BoxShadow(color: Toon.inkLight, offset: Offset(0, 3))],
+      ),
+      child: Icon(icon, size: size * 0.62, color: Toon.inkLight),
+    ),
+  );
+}
+
+/// The Score counter's wide tile.
 class _Feature extends StatelessWidget {
   const _Feature({
     super.key,
@@ -234,39 +213,58 @@ class _Feature extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: () {
-      Sound.play(Sfx.tap, gain: 0.6);
-      onTap();
-    },
-    child: ToonBox(
-      color: color,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Icon(icon, size: 40, color: Toon.on(color)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Toon.text(19, weight: FontWeight.w700, color: Toon.on(color)),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '$title, $body',
+    child: GestureDetector(
+      onTap: () {
+        Sound.play(Sfx.tap, gain: 0.6);
+        onTap();
+      },
+      child: Squish(
+        child: ToonBox(
+          color: color,
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Container(
+                width: 84,
+                height: 72,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Toon.paper.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 2),
-                Text(body, style: Toon.text(13, color: Toon.on(color))),
-              ],
-            ),
+                child: _Sticker(icon, size: 50),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Toon.text(19, weight: FontWeight.w700, color: Toon.on(color)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      body,
+                      style: Toon.text(13, weight: FontWeight.w500, color: Toon.on(color)),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: Toon.on(color)),
+            ],
           ),
-          Icon(Icons.chevron_right_rounded, color: Toon.on(color)),
-        ],
+        ),
       ),
-    ),
-  ).clickable;
+    ).tileLift,
+  );
 }
 
-/// A tool's tile: a colour, an icon, a name and a line.
+/// A tool's tile, like a game's on home: its colour, a picture, a name
+/// and one short line.
 class _Tool extends StatelessWidget {
   const _Tool({
     super.key,
@@ -283,36 +281,52 @@ class _Tool extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: () {
-      Sound.play(Sfx.tap, gain: 0.6);
-      onTap();
-    },
-    child: ToonBox(
-      color: color,
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 32, color: Toon.on(color)),
-          const Spacer(),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              maxLines: 1,
-              style: Toon.text(17, weight: FontWeight.w700, color: Toon.on(color)),
-            ),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '$title, $line',
+    child: GestureDetector(
+      onTap: () {
+        Sound.play(Sfx.tap, gain: 0.6);
+        onTap();
+      },
+      child: Squish(
+        child: ToonBox(
+          color: color,
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Toon.paper.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  // The picture grows with the tile (a desktop's are big).
+                  child: FractionallySizedBox(heightFactor: 0.66, child: FittedBox(child: _Sticker(icon))),
+                ),
+              ),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: Toon.text(17, weight: FontWeight.w700, color: Toon.on(color)),
+                ),
+              ),
+              Text(
+                line,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Toon.text(13, weight: FontWeight.w500, color: Toon.on(color)),
+              ),
+            ],
           ),
-          Text(
-            line,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Toon.text(12, weight: FontWeight.w500, color: Toon.on(color).withValues(alpha: 0.85)),
-          ),
-        ],
+        ),
       ),
-    ),
-  ).clickable;
+    ).tileLift,
+  );
 }

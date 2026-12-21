@@ -228,6 +228,35 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `Toon.text` inherits its colour (ToonBox / ToonButton pick a readable
   one); on a bright fill use `Toon.on(color)`. Cards stay white
   (`cardFace`).
+- **The design system** (menus use these; no stock Material controls):
+  - `core/theme/motion.dart`: `Motion.fast/normal/slow` (120 / 200 /
+    280 ms), curves `Motion.ease/spring/exit`. **Every menu animation's
+    duration goes through `Motion.of(d)`**: it's zero under Settings >
+    Reduce motion or the system's setting. `Appear` eases something in
+    once (home's tiles, first show only); `Swap` cross-fades a tab's
+    contents (key each child; **the child's builders must use locals
+    captured outside, not live state**: the old child rebuilds while it
+    fades out). Nothing on a menu animates forever.
+  - `core/theme/haptics.dart`: `Haptics.tick()` (a pick), `.tap()`,
+    `.confirm()` (bought, done), `.thud()`. Phones only; follows
+    Settings > Vibration. Never call `HapticFeedback` directly.
+  - `core/theme/controls.dart` (exported by toon.dart): `PageHeader`
+    (back, title, one line, trailing), `ToonSwitch`, `ToonSlider`,
+    `ToonSegmented` (2-6 short choices, the pick glides), `ToonChoice`
+    (wrapping tabs), `SettingsGroup` + `SettingsRow` (icon, label, one
+    short note, control; `.toggle` / `.link`), `Fold`, `ToonField`
+    (clear button, keyboard action), `ToonMeter`, `ToonSpinner`,
+    `EmptyState`, `CountDot`, `Tappable` (focus ring, Enter / Space).
+  - Questions: `showToonDialog` (takes what `showDialog` takes) with a
+    `ToonDialog` or `askToon`; sheets: `showToonSheet`; notices:
+    `toonSnack`. `Toon.theme()` also dresses stock dialogs, text
+    buttons, menus, snack bars and spinners, so old code matches.
+  - Scale: `Toon.title/heading/label/body/note`, `Toon.gap4..gap24`,
+    `Toon.lit` (on), `Toon.picked` (the selected one), `Toon.white`.
+    A new colour gets a name in `Toon`, not a `Color(0x…)` on a screen.
+  - Device-only menu memory lives in `Account` under `'ui'`: `haptics`,
+    `reduceMotion`, `pinned` (home tiles held to the front),
+    `recentGames` ("Jump back in"), `lastTab(screen)`.
 - `lib/core/cards/` (+ `duel_engine/cards.dart`): `PlayingCard` / `Deck` and `CardView` (suits are drawn
   paths; Fredoka has no suit glyphs; under 44 px wide, one suit only). Shared by every card game.
   **Hands always show suits alternating colour** (spades first, then red /

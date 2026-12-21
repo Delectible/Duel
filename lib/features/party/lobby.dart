@@ -69,7 +69,7 @@ Future<bool> _ask(
   required String yes,
   required Color yesColor,
 }) async {
-  final ok = await showDialog<bool>(
+  final ok = await showToonDialog<bool>(
     context: context,
     builder: (context) => Dialog(
       key: Key(key),

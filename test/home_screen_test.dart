@@ -60,10 +60,14 @@ void main() {
     await tester.pumpWidget(DuelApp());
     await tester.tap(find.byKey(const Key('settings')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('about')), 200);
+    await tester.ensureVisible(find.byKey(const Key('about')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('about')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Duel ${AppInfo.version}'), findsWidgets); // the button and the sheet
+    // The row says the version; the sheet says it again over what's new.
+    expect(find.text(AppInfo.version), findsOneWidget);
+    expect(find.text('Version ${AppInfo.version}'), findsOneWidget);
+    expect(find.text(AppInfo.revisions.first.$1), findsOneWidget);
   });
 
   testWidgets('turning the phone fades the new layout in', (tester) async {

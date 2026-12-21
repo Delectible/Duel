@@ -99,7 +99,7 @@ Map<Object?, Object?>? _goneFrom(PartyService party, String key, Doc? table) {
 
 /// "Your phone has a cash game going: joining it here." Goes by itself
 /// after a few seconds.
-Future<void> showDeviceNote(BuildContext context, String text) => showDialog<void>(
+Future<void> showDeviceNote(BuildContext context, String text) => showToonDialog<void>(
   context: context,
   useRootNavigator: true,
   builder: (context) => _DeviceNote(text: text),

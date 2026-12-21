@@ -2,9 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../sound/sound.dart';
+import 'haptics.dart';
+import 'motion.dart';
+
+export 'controls.dart';
+export 'haptics.dart';
+export 'motion.dart';
 
 /// Duel's cartoon look: flat colours, thick dark outlines, chunky drop
 /// shadows, rounded everything, Fredoka type.
@@ -67,6 +72,33 @@ abstract final class Toon {
   static const radius = 16.0;
   static const font = 'Fredoka';
 
+  /// White, for text on the deep colours (a red badge's number).
+  static const white = Color(0xFFFFFFFF);
+
+  /// The colour of "on" (switches) and of "picked" (segments, tabs, the
+  /// option you have): one each, everywhere.
+  static const lit = green;
+  static const picked = yellow;
+
+  /// Motion, in three speeds ([Motion] has the curves and Reduce motion;
+  /// wrap a duration in `Motion.of` so the setting can switch it off).
+  static const fast = Motion.fast, normal = Motion.normal, slow = Motion.slow;
+
+  /// Spacing: the gaps the menus are built from (page edge 16, between
+  /// groups 20, inside a group 12, between a label and its control 8).
+  static const gap4 = 4.0, gap8 = 8.0, gap12 = 12.0, gap16 = 16.0, gap20 = 20.0, gap24 = 24.0;
+
+  /// The type scale: a page's title, a section's heading, a row's label,
+  /// running text, and the small muted line under a label.
+  static TextStyle get title => text(26, weight: FontWeight.w700);
+  static TextStyle get heading => text(20, weight: FontWeight.w700);
+  static TextStyle get label => text(16);
+  static TextStyle get body => text(15, weight: FontWeight.w500).copyWith(height: 1.25);
+  static TextStyle get note => text(13, weight: FontWeight.w500, color: muted).copyWith(height: 1.2);
+
+  /// A hairline between rows of one panel.
+  static Color get line => fg.withValues(alpha: 0.12);
+
   /// Text that reads on [background]: dark ink on the bright colours (red,
   /// blue, purple and up) and light panels, in both modes; light text on
   /// dark ones (dark panels, deep reds and greens).
@@ -105,6 +137,10 @@ abstract final class Toon {
         },
       ),
     );
+    final rounded = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(color: ink, width: outline),
+    );
     return base.copyWith(
       // Plain text on the page (Toon.text without a colour) is [fg].
       textTheme: base.textTheme.apply(bodyColor: fg, displayColor: fg, fontFamily: font),
@@ -116,13 +152,107 @@ abstract final class Toon {
         waitDuration: const Duration(milliseconds: 400),
       ),
       // Questions and notices stay a readable width in a wide window (a
-      // dialog that wants more says so itself).
-      dialogTheme: const DialogThemeData(constraints: BoxConstraints(minWidth: 280, maxWidth: 460)),
+      // dialog that wants more says so itself). Stock dialogs get Duel's
+      // panel: outlined, flat, Fredoka.
+      dialogTheme: DialogThemeData(
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 460),
+        backgroundColor: card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: ink, width: outline),
+        ),
+        titleTextStyle: text(20, weight: FontWeight.w700, color: fg),
+        contentTextStyle: text(16, weight: FontWeight.w500, color: fg).copyWith(height: 1.25),
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: dark ? card : inkLight,
         contentTextStyle: text(15, color: dark ? fg : paper),
+        actionTextColor: yellow,
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+      ),
+      // The stock controls still in use (a dialog's text buttons, a
+      // tool's switch, a spinner) in Duel's colours and type, so nothing
+      // turns up in Material's purple.
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: fg,
+          textStyle: text(16, weight: FontWeight.w700),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: fg)),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: blue,
+        circularTrackColor: Colors.transparent,
+        linearTrackColor: grey,
+        strokeCap: StrokeCap.round,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(cardFace),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? lit : grey),
+        trackOutlineColor: WidgetStatePropertyAll(ink),
+        trackOutlineWidth: const WidgetStatePropertyAll(2),
+        thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, size: 0)),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? lit : card),
+        checkColor: const WidgetStatePropertyAll(inkLight),
+        side: BorderSide(color: ink, width: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: picked,
+        inactiveTrackColor: grey,
+        thumbColor: cardFace,
+        overlayColor: picked.withValues(alpha: 0.2),
+        trackHeight: 8,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        shape: rounded,
+        textStyle: text(16, color: fg),
+      ),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(card),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(rounded),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: paper,
+        modalBackgroundColor: paper,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: muted.withValues(alpha: 0.6),
+        dragHandleSize: const Size(44, 5),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: fg,
+        textColor: fg,
+        titleTextStyle: text(16, color: fg),
+        subtitleTextStyle: text(13, weight: FontWeight.w500, color: muted),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: fg,
+        selectionColor: yellow.withValues(alpha: 0.45),
+        selectionHandleColor: orange,
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        hintStyle: text(16, weight: FontWeight.w500, color: muted),
+        labelStyle: text(16, weight: FontWeight.w500, color: muted),
+        floatingLabelStyle: text(14, color: fg),
+      ),
+      dividerTheme: DividerThemeData(color: line, thickness: 1.5, space: 1.5),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.28)),
+        radius: const Radius.circular(8),
       ),
     );
   }
@@ -210,10 +340,13 @@ class _ToonButtonState extends State<ToonButton> {
   /// Focused from the keyboard (shows a ring).
   var _focused = false;
 
+  /// A mouse is over it (it brightens a touch).
+  var _hover = false;
+
   /// Enter / Space on the focused button: a press.
   void _activate() {
     if (!_enabled) return;
-    HapticFeedback.lightImpact();
+    Haptics.tap();
     Sound.play(Sfx.tap, gain: 0.6);
     widget.onPressed?.call();
   }
@@ -233,7 +366,7 @@ class _ToonButtonState extends State<ToonButton> {
     if (down == _down || (down && !_enabled)) return;
     setState(() => _down = down);
     if (down && widget.repeat) {
-      HapticFeedback.selectionClick();
+      Haptics.tick();
       Sound.play(Sfx.tap, gain: 0.6);
       widget.onPressed!();
       var delay = 380;
@@ -278,7 +411,7 @@ class _ToonButtonState extends State<ToonButton> {
         final wasDown = _down;
         _press(false);
         if (wasDown && !widget.repeat) {
-          HapticFeedback.lightImpact();
+          Haptics.tap();
           Sound.play(Sfx.tap, gain: 0.6);
           widget.onPressed?.call();
         }
@@ -288,7 +421,7 @@ class _ToonButtonState extends State<ToonButton> {
           ? null
           : () {
               _press(false);
-              HapticFeedback.heavyImpact();
+              Haptics.thud();
               widget.onLongPress!();
             },
       // A mouse's right click does what holding it does.
@@ -301,12 +434,16 @@ class _ToonButtonState extends State<ToonButton> {
           padding: widget.padding,
           decoration: Toon.box(color, radius: widget.radius, shadow: _down ? 0 : _depth),
           // Reached with Tab (a keyboard): a blue ring.
+          // Under a mouse: a little lighter.
           foregroundDecoration: _focused
               ? BoxDecoration(
                   borderRadius: BorderRadius.circular(widget.radius),
                   border: Border.all(color: Toon.blue, width: 3),
                 )
-              : null,
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  color: Toon.white.withValues(alpha: _hover && _enabled && !_down ? 0.16 : 0),
+                ),
           child: DefaultTextStyle.merge(
             style: Toon.text(17, color: _enabled ? Toon.on(color) : Toon.muted),
             textAlign: TextAlign.center,
@@ -327,6 +464,7 @@ class _ToonButtonState extends State<ToonButton> {
         enabled: _enabled,
         mouseCursor: _enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onShowFocusHighlight: (on) => setState(() => _focused = on),
+        onShowHoverHighlight: (on) => setState(() => _hover = on),
         actions: _actions,
         child: button,
       ),
@@ -334,6 +472,31 @@ class _ToonButtonState extends State<ToonButton> {
     return widget.tooltip == null ? semantic : Tooltip(message: widget.tooltip, child: semantic);
   }
 }
+
+/// A dialog that eases in: it fades up and grows the last few percent, and
+/// leaves a little quicker. Takes what `showDialog` takes: use it instead.
+Future<T?> showToonDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  bool useRootNavigator = true,
+  Color? barrierColor,
+}) => showGeneralDialog<T>(
+  context: context,
+  barrierDismissible: barrierDismissible,
+  barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+  barrierColor: barrierColor ?? Colors.black54,
+  useRootNavigator: useRootNavigator,
+  transitionDuration: Motion.of(Motion.normal),
+  pageBuilder: (context, _, _) => SafeArea(child: Builder(builder: builder)),
+  transitionBuilder: (context, animation, _, child) {
+    final t = CurvedAnimation(parent: animation, curve: Motion.ease, reverseCurve: Motion.exit);
+    return FadeTransition(
+      opacity: t,
+      child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(t), child: child),
+    );
+  },
+);
 
 /// 1240 -> "1,240".
 String chips(int n) {
@@ -461,7 +624,8 @@ class _SquishState extends State<Squish> {
   Offset? _from;
 
   void _set(bool down) {
-    if (down != _down) setState(() => _down = down);
+    // (A tile can leave the screen under the finger: pinned, it moves.)
+    if (down != _down && mounted) setState(() => _down = down);
   }
 
   @override
@@ -496,8 +660,8 @@ class RollingNumber extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(end: value.toDouble()),
-    duration: const Duration(milliseconds: 700),
+    duration: Motion.of(const Duration(milliseconds: 700)),
     curve: Curves.easeOutCubic,
-    builder: (context, v, _) => Text(format(v.round()), style: style),
+    builder: (context, v, _) => Text(format(v.round()), style: style, maxLines: 1),
   );
 }
