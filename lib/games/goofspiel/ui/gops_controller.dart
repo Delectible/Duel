@@ -64,6 +64,13 @@ class GopsController extends ChangeNotifier implements Resumable {
   /// each prize out as its bids come in.
   final OnlineLink? link;
 
+  /// Watching the party's game (not seated): nothing to bid; every bid
+  /// stays face down until the referee turns them over.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
+
   final Difficulty difficulty;
   final double pace;
   final Persona you;
@@ -101,7 +108,7 @@ class GopsController extends ChangeNotifier implements Resumable {
 
   int get players => game.players;
 
-  bool get canBid => phase == GopsPhase.bidding && yourBid == null;
+  bool get canBid => !watching && phase == GopsPhase.bidding && yourBid == null;
 
   GameRecap? _recap;
   Goofspiel? _recapOf;
@@ -130,7 +137,7 @@ class GopsController extends ChangeNotifier implements Resumable {
             place: places[p],
             line: '${g.scores[p]} pts',
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
           ),
       ],
@@ -344,8 +351,8 @@ class GopsController extends ChangeNotifier implements Resumable {
       _react(null, pot, r);
     } else {
       // As in poker: a pot won or lost is small or medium; the game is big.
-      Sound.later(w == 0 ? Sfx.collect : Sfx.pot, 300);
-      if (w == 0) {
+      Sound.later(isYou(w) ? Sfx.collect : Sfx.pot, 300);
+      if (isYou(w)) {
         Sound.later(pot >= 15 ? Sfx.winMedium : Sfx.winSmall, 550);
       } else if (pot >= 15) {
         Sound.later(Sfx.loseMedium, 550);
@@ -403,11 +410,12 @@ class GopsController extends ChangeNotifier implements Resumable {
   void _finish() {
     phase = GopsPhase.over;
     final w = game.winners;
-    Sound.play(w.contains(0) && w.length == 1 ? Sfx.winBig : (w.contains(0) ? Sfx.winMedium : Sfx.loseBig));
+    final you = w.any(isYou) || watching;
+    Sound.play(you && w.length == 1 ? Sfx.winBig : (you ? Sfx.winMedium : Sfx.loseBig));
     _notify();
   }
 
-  String _name(int p) => p == 0 ? 'You' : personas[p].name;
+  String _name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   /// One line on what's happening and what to do.
   String commentary() {
@@ -417,9 +425,9 @@ class GopsController extends ChangeNotifier implements Resumable {
       final w = g.winners;
       final top = g.scores[w.first];
       if (w.length > 1) {
-        return '${w.contains(0) ? "It's a tie" : 'A tie'}: ${w.map(_name).join(' & ')} on $top.';
+        return '${w.any(isYou) ? "It's a tie" : 'A tie'}: ${w.map(_name).join(' & ')} on $top.';
       }
-      return w.single == 0 ? 'You win with $top points!' : '${_name(w.single)} wins with $top points.';
+      return isYou(w.single) ? 'You win with $top points!' : '${_name(w.single)} wins with $top points.';
     }
     final s = shown;
     if (s != null) {
@@ -427,7 +435,7 @@ class GopsController extends ChangeNotifier implements Resumable {
       if (s.winner == null) {
         return 'Tie at the top ($bids): the ${s.worth} carries over to the next prize.';
       }
-      return '${_name(s.winner!)} ${s.winner == 0 ? 'take' : 'takes'} ${s.worth} point${s.worth == 1 ? '' : 's'} ($bids).';
+      return '${_name(s.winner!)} ${isYou(s.winner!) ? 'take' : 'takes'} ${s.worth} point${s.worth == 1 ? '' : 's'} ($bids).';
     }
     final worth = g.potWorth;
     final carried = g.pot.length > 1 ? ' (carried over: ${g.pot.length} prizes)' : '';
@@ -438,6 +446,14 @@ class GopsController extends ChangeNotifier implements Resumable {
           if (!ready.contains(p)) _name(p),
       ];
       return 'You bid ${gopsLabel(yourBid!)}. Waiting for ${waiting.join(' and ')}…';
+    }
+    if (watching) {
+      final waiting = [
+        for (var p = 0; p < players; p++)
+          if (!ready.contains(p)) _name(p),
+      ];
+      final up = 'Up for grabs: $worth point${worth == 1 ? '' : 's'}$carried.';
+      return waiting.isEmpty ? up : '$up Waiting for ${waiting.join(' and ')}…';
     }
     if (selected != null) {
       return 'Bid ${gopsLabel(selected!)} for $worth$carried? Tap Bid, or pick another card.';

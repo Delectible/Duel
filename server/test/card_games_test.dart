@@ -53,6 +53,20 @@ void main() {
     });
   }
 
+  test('a rematch everyone voted for seats whoever joined during the game', () async {
+    final (ref, id) = await party(bots: [bot]);
+    const kim = Player(uid: 'kim', name: 'Kim');
+    var m = await ref.startMatch(luca, id, 'crazy8');
+    final code = (await ref.store.get('parties/$id'))!['code']! as String;
+    await ref.joinParty(kim, code);
+    m = await playOut(ref, m);
+    expect((m['result']! as Map)['reason'], anyOf('won', 'draw'));
+    await ref.rematch(sam, m['id']! as String);
+    m = await ref.rematch(luca, m['id']! as String);
+    final next = (await ref.store.get('matches/${m['next']}'))!;
+    expect(next['seats'], containsAll(['luca', 'sam', 'kim']));
+  });
+
   test('spades partners: two who want each other sit together', () {
     // 0 and 3 want each other; 1 wants 0 (can't have both).
     final (order, tossed) = SpadesGame.pairUp({0: 3, 3: 0, 1: 0}, Random(1));

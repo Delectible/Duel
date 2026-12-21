@@ -439,7 +439,7 @@ class _Player extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           NamePlate(
-            p == 0 ? 'You' : c.personas[p].name,
+            c.isYou(p) ? 'You' : c.personas[p].name,
             line: banked ? '+${g.bankedAt[p]}' : '${g.scores[p]}',
             color: banked ? Toon.green : null,
           ),
@@ -484,7 +484,9 @@ class _Controls extends StatelessWidget {
                 Flexible(
                   child: FittedBox(
                     child: Text(
-                      c.yourRoll ? 'Your roll' : (c.game.roller == 0 ? 'You roll' : '${_roller(c)} rolls'),
+                      c.yourRoll
+                          ? 'Your roll'
+                          : (c.isYou(c.game.roller) ? 'You roll' : '${_roller(c)} rolls'),
                       maxLines: 1,
                       style: Toon.text(18, weight: FontWeight.w700),
                     ),
@@ -502,7 +504,9 @@ class _Controls extends StatelessWidget {
               onPressed: c.canBank ? c.bank : null,
               child: FittedBox(
                 child: Text(
-                  g.banked[0] ? 'Banked ${g.bankedAt[0]}' : (g.bank > 0 ? 'BANK! ${g.bank}' : 'BANK!'),
+                  g.banked[0] && !c.watching
+                      ? 'Banked ${g.bankedAt[0]}'
+                      : (g.bank > 0 ? 'BANK! ${g.bank}' : 'BANK!'),
                   maxLines: 1,
                   style: Toon.text(18, weight: FontWeight.w700),
                 ),
@@ -514,5 +518,5 @@ class _Controls extends StatelessWidget {
     );
   }
 
-  static String _roller(BankController c) => c.game.roller == 0 ? 'You' : c.personas[c.game.roller].name;
+  static String _roller(BankController c) => c.isYou(c.game.roller) ? 'You' : c.personas[c.game.roller].name;
 }

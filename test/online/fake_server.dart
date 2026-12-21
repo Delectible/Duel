@@ -78,7 +78,7 @@ class FakeServer {
       }
       if (cut.contains(w.uid) || stalled.contains(w.uid)) continue;
       final doc = await store.get(w.path);
-      // Rules: parties to members, games to players, hands, wallets,
+      // Rules: parties to members, games to players and their party, hands, wallets,
       // profiles, players and inboxes to their owner.
       final bool visible;
       if (w.path.contains('/hands/') ||
@@ -98,7 +98,11 @@ class FakeServer {
                 w.path.startsWith('deck/')
             ? 'members'
             : 'seats';
-        visible = doc != null && (doc[key]! as List).contains(w.uid);
+        visible =
+            doc != null &&
+            ((doc[key]! as List).contains(w.uid) ||
+                // A game: its party too (someone not seated watches it).
+                (key == 'seats' && await _inParty(doc['party'], w.uid)));
       }
       final json = visible ? jsonEncode(doc) : null;
       if (json == w.last || w.out.isClosed) continue;
@@ -106,6 +110,10 @@ class FakeServer {
       w.out.add(visible ? (jsonDecode(json!) as Map).cast<String, Object?>() : null);
     }
   }
+
+  Future<bool> _inParty(Object? party, String uid) async =>
+      party is String &&
+      (((await store.get('parties/$party'))?['members'] as List?) ?? const []).contains(uid);
 }
 
 class _Watcher {

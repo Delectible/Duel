@@ -82,6 +82,13 @@ class SunkController extends ChangeNotifier implements Resumable {
   final double pace;
   final Persona you;
   final OnlineLink? link;
+
+  /// Watching the party's game (not seated): every seat dives from the
+  /// log, seat 0 (the host's) included; nothing to tap.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
   final Random _rng;
 
   /// Whether the first-game walkthrough should show (an account's first
@@ -184,7 +191,7 @@ class SunkController extends ChangeNotifier implements Resumable {
             place: places[p],
             line: '${g.scores[p]} pts',
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: isBot(p),
           ),
       ],
@@ -197,7 +204,7 @@ class SunkController extends ChangeNotifier implements Resumable {
 
   bool get yourTurn =>
       !game.isOver &&
-      game.turn == 0 &&
+      isYou(game.turn) &&
       game.diving(0) &&
       !_playing &&
       !_sent &&
@@ -340,10 +347,10 @@ class SunkController extends ChangeNotifier implements Resumable {
     speechId++;
   }
 
-  String name(int p) => p == 0 ? 'You' : personas[p].name;
+  String name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   /// [p]'s name, in the middle of a sentence ("your" / "Sam's").
-  String whose(int p) => p == 0 ? 'your' : '${personas[p].name}\'s';
+  String whose(int p) => isYou(p) ? 'your' : '${personas[p].name}\'s';
 
   // --- Online ----------------------------------------------------------------------
 
@@ -374,15 +381,15 @@ class SunkController extends ChangeNotifier implements Resumable {
       final m = l.next();
       if (m == null) {
         l.waiting = _step;
-        if (game.turn == 0 && game.diving(0)) _yourTurn();
+        if (isYou(game.turn) && game.diving(0)) _yourTurn();
         _notify();
         return;
       }
       final p = m['p']! as int;
       final think = isBot(p) ? 600 + ((m['tempo'] as int? ?? 40) * 14) : 250;
-      thinking = p == 0 ? null : p;
+      thinking = isYou(p) ? null : p;
       _notify();
-      _after(p == 0 ? 0 : think, () {
+      _after(isYou(p) ? 0 : think, () {
         thinking = null;
         l.cursor++;
         _sent = false;
@@ -486,8 +493,8 @@ class SunkController extends ChangeNotifier implements Resumable {
               ? _pick(['HA! It\'s mine again!', 'Glug glug glug…', 'Back to the deep with you!'])
               : _pick(['Hehehe.', 'Sunk!', 'Too greedy!']),
         );
-        Sound.play(player == 0 ? Sfx.loseSmall : Sfx.clash);
-        if (player != 0 && isBot(player) && _rng.nextDouble() < 0.6) {
+        Sound.play(isYou(player) ? Sfx.loseSmall : Sfx.clash);
+        if (!isYou(player) && isBot(player) && _rng.nextDouble() < 0.6) {
           _speak(player, _pick(['NO!', 'Ugh, a ${e.card.value}!', 'Glub.']));
         }
         return 1500;
@@ -504,7 +511,7 @@ class SunkController extends ChangeNotifier implements Resumable {
         shows++;
         mood = haul ? GhostMood.sulking : GhostMood.idle;
         if (haul) _say(_pick(['Six treasures?! My wreck!', 'A full haul?! Rude.']));
-        Sound.play(player == 0 ? (points >= 30 ? Sfx.winMedium : Sfx.winSmall) : Sfx.chips);
+        Sound.play(isYou(player) ? (points >= 30 ? Sfx.winMedium : Sfx.winSmall) : Sfx.chips);
         return haul ? 1500 : 900;
       case SunkBoo(:final victims):
         showing = e;
@@ -538,9 +545,16 @@ class SunkController extends ChangeNotifier implements Resumable {
   }
 
   void _finish() {
-    mood = game.winners.contains(0) ? GhostMood.sulking : GhostMood.cheering;
-    _say(game.winners.contains(0) ? 'You\'ve emptied my wreck…' : 'The deep wins again!');
-    Sound.play(game.winners.contains(0) ? Sfx.winBig : Sfx.loseBig);
+    final you = game.winners.any(isYou);
+    mood = you || watching ? GhostMood.sulking : GhostMood.cheering;
+    _say(
+      you
+          ? 'You\'ve emptied my wreck…'
+          : watching
+          ? '${name(game.winners.first)} has emptied my wreck…'
+          : 'The deep wins again!',
+    );
+    Sound.play(you || watching ? Sfx.winBig : Sfx.loseBig);
     _notify();
   }
 
@@ -591,7 +605,7 @@ class SunkController extends ChangeNotifier implements Resumable {
     if (g.isOver && !_playing) {
       final w = g.winners;
       if (w.length > 1) return 'A tie on ${g.scores[w.first]}: ${w.map(name).join(' & ')}.';
-      return w.single == 0
+      return isYou(w.single)
           ? 'You win with ${g.scores[0]}!'
           : '${name(w.single)} wins with ${g.scores[w.single]}.';
     }
@@ -602,9 +616,9 @@ class SunkController extends ChangeNotifier implements Resumable {
           '${name(player)} ${scared ? 'got a fright: a' : 'found only a'} second ${card.value}: sunk!'
               '${lost > 0 ? ' $lost lost.' : ''}',
         SunkSaved(:final player) =>
-          '${name(player)} ${player == 0 ? 'breathe' : 'breathes'} from a Spare Air tank: saved!',
+          '${name(player)} ${isYou(player) ? 'breathe' : 'breathes'} from a Spare Air tank: saved!',
         SunkSurfaced(:final player, :final points, :final haul) =>
-          '${name(player)} ${player == 0 ? 'surface' : 'surfaces'} with $points'
+          '${name(player)} ${isYou(player) ? 'surface' : 'surfaces'} with $points'
               '${haul ? ': six different, a full haul (+$sunkHaulBonus)!' : '.'}',
         SunkBoo(:final victims) =>
           victims.isEmpty
@@ -620,11 +634,11 @@ class SunkController extends ChangeNotifier implements Resumable {
     if (_playing && k != null) {
       final what = k.card.isTreasure ? 'the ${k.card.value}' : 'Spare Air';
       final left = k.left;
-      return '${name(k.player)} ${k.player == 0 ? 'keep' : 'keeps'} $what'
+      return '${name(k.player)} ${isYou(k.player) ? 'keep' : 'keeps'} $what'
           '${left == null || k.scared ? '.' : ', leaving ${_label(left)} in the drift.'}';
     }
     if (_sent) return 'Diving…';
-    if (!g.diving(0)) {
+    if (!watching && !g.diving(0)) {
       return g.state[0] == SunkState.busted
           ? 'You sank this round. Watching the others…'
           : 'You\'re up on the boat. Watching the others…';
@@ -642,7 +656,7 @@ class SunkController extends ChangeNotifier implements Resumable {
       return 'Bag: $w. ${(risk * 100).round()}% chance a dive sinks you. Dive or surface?';
     }
     final t = thinking ?? g.turn;
-    return '${name(t)} ${t == 0 ? 'are' : 'is'} diving…';
+    return '${name(t)} ${isYou(t) ? 'are' : 'is'} diving…';
   }
 
   static String _label(SunkCard c) => switch (c.kind) {

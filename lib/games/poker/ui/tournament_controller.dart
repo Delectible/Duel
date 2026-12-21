@@ -55,9 +55,14 @@ class TourneyFeed extends ChangeNotifier {
   /// You, as the tournament has you (null: watching, not playing).
   Entrant? get me => meId == null ? _t.entrants.where((e) => e.you).firstOrNull : _t.byId(meId!);
 
+  /// Online, in the party but not in the field (joined after it started):
+  /// you watch with every card down until it's shown (no hole cam: that's
+  /// for players who are out).
+  bool watcher = false;
+
   /// You're out (or never in): every hand's cards are up for you, as on
-  /// TV. Never while you're still playing.
-  bool get holeCam => !(me?.live ?? false);
+  /// TV. Never while you're still playing, nor for a [watcher].
+  bool get holeCam => !watcher && !(me?.live ?? false);
 
   /// The cards in [table]'s hand [no], if you may see them.
   Map<int, List<String>>? holesAt(int table, int no) {

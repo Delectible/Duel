@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/party/lobby.dart';
@@ -13,6 +14,7 @@ import 'party.dart';
 import 'reconnecting.dart';
 import '../session/away.dart';
 import '../session/screen_awake.dart';
+import 'watching.dart';
 
 /// A card game played with the party (Crazy Eights, Go Fish, Spades): the
 /// server keeps the seed, the seating and the log of moves; every phone
@@ -20,16 +22,38 @@ import '../session/screen_awake.dart';
 /// plays the others' moves through it as they arrive. The game's
 /// controller asks [next] where it would ask a bot, and [send]s your moves.
 class OnlineLink {
-  OnlineLink(this.party) : _matchId = party.match!['id']! as String {
+  OnlineLink(this.party)
+    : _matchId = party.match!['id']! as String,
+      watching = party.seat < 0,
+      _viewSeat = party.seat < 0 ? party.viewSeat : party.seat {
     party.addListener(_changed);
     Away.notifier.addListener(_awayChanged);
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
+    open.add(this);
   }
+
+  /// Every link not yet disposed (tests wait for a watcher's table to
+  /// catch up with the game).
+  @visibleForTesting
+  static final open = <OnlineLink>{};
 
   final PartyService party;
   final String _matchId;
   late final Timer _tick;
   var _disposed = false;
+
+  /// Watching, not playing (in the party, not seated: joined after it
+  /// started). The table is seen from [_viewSeat]'s chair (local 0, the
+  /// host's seat), every seat's moves come from the log ([next]), nothing
+  /// is sent or claimed, and nobody's cards are face up: a game asks
+  /// [mine] where it would treat local seat 0 as you.
+  final bool watching;
+
+  /// The match seat at local 0: yours, or the one a watcher sees from.
+  final int _viewSeat;
+
+  /// Local seat [p] is you, playing on this phone (never while watching).
+  bool mine(int p) => p == 0 && !watching;
 
   /// This link's match: the party's while it's still this one, else as it
   /// last was (the party moved on and this screen is on its way out).
@@ -51,7 +75,7 @@ class OnlineLink {
   List<int>? get order => (state['order'] as List?)?.cast<int>();
   bool get seated => order != null;
 
-  int get _myPos => order!.indexOf(party.seat);
+  int get _myPos => order!.indexOf(_viewSeat);
 
   /// Your seat on this phone (0) from an engine position, and back.
   int local(int pos) => (pos - _myPos) % n;
@@ -70,7 +94,7 @@ class OnlineLink {
       for (var l = 0; l < n; l++)
         () {
           final seat = order![pos(l)];
-          if (seat == party.seat) return you;
+          if (seat == party.seat && !watching) return you;
           final bot = bots[seat];
           if (bot is Map) return PartyBot.fromJson(bot).persona;
           final member = party.members.where((x) => x.uid == seats[seat]).firstOrNull;
@@ -109,9 +133,13 @@ class OnlineLink {
   /// Called once when a new move arrives (or the pause lifts).
   VoidCallback? waiting;
 
+  /// Every move in the log has been shown.
+  bool get caughtUp => cursor >= moves.length;
+
   /// Plays your move: counted as shown, sent to the referee. If it's
   /// refused the screen is rebuilt from the server's state ([onReset]).
   void send(Doc move) {
+    if (watching) return;
     cursor++;
     unawaited(
       party.move(move).then((e) {
@@ -200,6 +228,8 @@ class OnlineLink {
   void _second() {
     if (_disposed || _match?['id'] != party.match?['id']) return;
     party.watchdog();
+    // Only the players claim (the referee refuses anyone else).
+    if (watching) return;
     final m = _match;
     if (m == null || !live || m['paused'] != null) return;
     final d = m['deadline'] as int?, at = m['turnAt'] as int?;
@@ -222,9 +252,11 @@ class OnlineLink {
     if (context.mounted) await toParty(context);
   }
 
-  /// Rematch (null once you've asked, or while it's still going). A game
-  /// stopped early asks the host instead ([PartyService.rematchButton]).
-  VoidCallback? get rematch => party.rematchButton(_match, onError: onError, hostStarts: hostStarts).press;
+  /// Rematch (null once you've asked, while it's still going, or while
+  /// watching). A game stopped early asks the host instead
+  /// ([PartyService.rematchButton]).
+  VoidCallback? get rematch =>
+      watching ? null : party.rematchButton(_match, onError: onError, hostStarts: hostStarts).press;
   String get rematchLabel => party.rematchButton(_match, hostStarts: hostStarts).label;
 
   /// The host's Rematch starts the next game at once (the others go
@@ -236,6 +268,7 @@ class OnlineLink {
 
   void dispose() {
     _disposed = true;
+    open.remove(this);
     _tick.cancel();
     Away.notifier.removeListener(_awayChanged);
     party.removeListener(_changed);
@@ -246,11 +279,23 @@ class OnlineLink {
 /// per match, the pause while the host decides about someone who left,
 /// and the card when the game stops early.
 class OnlineGameFrame extends StatefulWidget {
-  const OnlineGameFrame({super.key, required this.party, required this.gameId, required this.builder});
+  const OnlineGameFrame({
+    super.key,
+    required this.party,
+    required this.gameId,
+    required this.builder,
+    this.watchable = false,
+  });
 
   final PartyService party;
   final String gameId;
   final Widget Function(OnlineLink link, StakeTicket ticket) builder;
+
+  /// Someone in the party who isn't seated (joined after it started)
+  /// watches the table itself: the game plays every seat from the log
+  /// (`link.watching`) and shows nobody's hidden cards. Else they get a
+  /// live card ([WatchCard]).
+  final bool watchable;
 
   @override
   State<OnlineGameFrame> createState() => _OnlineGameFrameState();
@@ -261,6 +306,10 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
   StakeTicket? _ticket;
   String? _matchId;
   var _resets = 0;
+
+  /// Watching: an account kept nowhere, so the game's stats, results and
+  /// feats never land on yours.
+  Account? _sandbox;
 
   PartyService get party => widget.party;
 
@@ -278,15 +327,32 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
     if (m['id'] != _matchId) {
       _matchId = m['id'] as String?;
       _link?.dispose();
-      _link = OnlineLink(party)
+      final link = _link = OnlineLink(party)
         ..onReset = _reset
         ..onError = _said;
-      _ticket = party.ticket(AccountScope.maybeRead(context) ?? Account(), m);
+      final account = AccountScope.maybeRead(context) ?? Account();
+      if (link.watching) {
+        final sandbox = _sandbox ??= account.sandbox();
+        _ticket = StakeTicket(
+          account: sandbox,
+          gameId: widget.gameId,
+          stake: 0,
+          opponents: max(1, ((m['seats'] as List?)?.length ?? 2) - 1),
+          difficulty: Difficulty.normal,
+        );
+      } else {
+        _ticket = party.ticket(account, m);
+      }
     }
     // Stopped early (someone left, the host ended it): settle the stake.
     final r = (m['result'] as Map?) ?? const {};
     final t = _ticket;
-    if (m['status'] == 'over' && t != null && !t.settled && r['reason'] != 'won' && r['reason'] != 'draw') {
+    if (m['status'] == 'over' &&
+        t != null &&
+        !t.settled &&
+        !(_link?.watching ?? false) &&
+        r['reason'] != 'won' &&
+        r['reason'] != 'draw') {
       t.settle(
         r['reason'] == 'ended' ? Outcome.tie : (r['winner'] == party.seat ? Outcome.win : Outcome.loss),
       );
@@ -322,6 +388,7 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
   Widget build(BuildContext context) {
     final link = _link, ticket = _ticket;
     if (link == null || ticket == null) return const Scaffold(body: SizedBox.shrink());
+    if (link.watching) return _watch(link, ticket);
     final m = party.match;
     final r = (m?['result'] as Map?) ?? const {};
     final early =
@@ -368,4 +435,86 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
       ),
     );
   }
+
+  /// Watching (not seated): the table from the host's chair, nothing to
+  /// play, then who won; or, for a game that can't be watched here, a
+  /// live card.
+  Widget _watch(OnlineLink link, StakeTicket ticket) {
+    final m = party.match?['id'] == _matchId ? party.match : null;
+    final over = m != null && m['status'] == 'over';
+    if (!widget.watchable) return WatchCard(party: party, matchId: _matchId);
+    return KeepAwake(
+      on: m != null && !over,
+      child: AccountScope(
+        account: _sandbox!,
+        child: WatchingScope(
+          child: Stack(
+            children: [
+              KeyedSubtree(key: ValueKey('$_matchId-$_resets'), child: widget.builder(link, ticket)),
+              ReconnectingBar(on: party.trouble),
+              if (party.paused != null && !over) Positioned.fill(child: PausedCard(party: party)),
+              // Over: who won (after the last moves have had a moment).
+              if (over)
+                Positioned.fill(
+                  child: _Delayed(link: link, child: _overCard(m)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _overCard(Doc m) => Material(
+    type: MaterialType.transparency,
+    child: WatchOverCard(party: party, match: m, onLeave: () => toParty(context)),
+  );
+}
+
+/// [child] once the table has shown every move and had a moment on the
+/// last (a watcher's table can run behind the game; the result mustn't
+/// give it away).
+class _Delayed extends StatefulWidget {
+  const _Delayed({required this.link, required this.child});
+
+  final OnlineLink link;
+  final Widget child;
+
+  /// How long the table rests on the last move first.
+  static const rest = Duration(milliseconds: 2500);
+
+  /// The longest it waits, caught up or not.
+  static const most = Duration(seconds: 45);
+
+  @override
+  State<_Delayed> createState() => _DelayedState();
+}
+
+class _DelayedState extends State<_Delayed> {
+  static const _tick = Duration(milliseconds: 500);
+  var _shown = false;
+  var _waited = Duration.zero;
+  var _still = Duration.zero;
+  late final Timer _timer = Timer.periodic(_tick, (_) {
+    _waited += _tick;
+    _still = widget.link.caughtUp ? _still + _tick : Duration.zero;
+    if (_still < _Delayed.rest && _waited < _Delayed.most) return;
+    _timer.cancel();
+    if (mounted) setState(() => _shown = true);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _shown ? widget.child : const SizedBox.shrink();
 }

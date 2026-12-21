@@ -298,6 +298,27 @@ class PartyService extends ChangeNotifier {
   /// You left the live game: you can come back ([rejoin]).
   bool get leftGame => playing && seat >= 0 && leftSeats.contains(seat);
 
+  /// In the party but not seated in its live game (you joined after it
+  /// started): you can watch it, and you're in the next one. (The party's
+  /// members may read its match; older apps just say it's on.)
+  bool get watching => playing && seat < 0;
+
+  /// The seat a watcher sees the table from: the host's, else the first
+  /// person's (never a bot's), else 0.
+  int get viewSeat {
+    final m = match;
+    if (m == null) return 0;
+    final seats = (m['seats'] as List?) ?? const [];
+    final bots = (m['bots'] as List?) ?? const [];
+    bool person(int i) => i >= bots.length || bots[i] == null;
+    final host = seats.indexOf(party?['host']);
+    if (host >= 0 && person(host)) return host;
+    for (var i = 0; i < seats.length; i++) {
+      if (person(i)) return i;
+    }
+    return 0;
+  }
+
   /// You left the live game, and not on this device (on another of yours,
   /// or your seat timed out).
   bool get leftElsewhere => leftGame && _quitHere != match?['id'];
@@ -717,7 +738,7 @@ class PartyService extends ChangeNotifier {
   /// table resyncs.
   Future<String?> move(Doc move) => _run(() async {
     final m = match;
-    if (m == null) return;
+    if (m == null || watching) return;
     final version = m['version'];
     for (var attempt = 0; ; attempt++) {
       try {
@@ -782,6 +803,8 @@ class PartyService extends ChangeNotifier {
     );
     final asked = ((m['rematch'] as List?) ?? const []).contains(uid);
     if (isHost && (hostStarts || asksHost(m))) return (label: 'Rematch', press: () => send(start: true));
+    // Watched it (joined during it): in the next one, not a vote here.
+    if (_seat(m) < 0) return (label: 'Rematch', press: null);
     if (asksHost(m)) {
       if (asked) return (label: 'Asked $hostName', press: null);
       // Left it (or never in it): not yours to ask.
@@ -847,6 +870,9 @@ class PartyService extends ChangeNotifier {
   Future<String?> _matchCall(String what, {Doc body = const {}, bool quiet = false}) => _run(() async {
     final m = match;
     if (m == null) return;
+    // Watching (not seated): nothing to do at the table; the host may still
+    // end it.
+    if (watching && what != 'end') return;
     await _matchSend(m, what, body);
   }, quiet: quiet);
 

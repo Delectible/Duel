@@ -117,7 +117,8 @@ class _SunkScreenState extends State<SunkScreen> with SlowTickerProviderStateMix
     you: _account.persona,
     link: widget.link,
     saved: _slot?.take(),
-    wantsIntro: () => !_account.sawTip('sunk.intro'),
+    // Watching: the walkthrough waits for their own first game.
+    wantsIntro: () => !_account.sawTip('sunk.intro') && !(widget.link?.watching ?? false),
   )..addListener(_settle);
 
   @override
@@ -592,7 +593,7 @@ class _Site extends StatelessWidget {
                 child: label(
                   c.flipScared
                       ? '${c.name(flipWho)}: fright!'
-                      : (flipWho == 0 ? 'yours' : c.personas[flipWho].name),
+                      : (c.isYou(flipWho) ? 'yours' : c.personas[flipWho].name),
                   color: c.flipScared ? Toon.purple : null,
                 ),
               ),
@@ -670,6 +671,8 @@ class _Strip extends StatelessWidget {
     final st = v.state[0];
     final held = {for (final x in v.bags[0]) x.value};
     final worth = v.bags[0].fold(0, (a, x) => a + x.value);
+    // Watching: the host's.
+    final bag = c.isYou(0) ? 'Your bag' : '${c.personas[0].name}’s bag';
     final head = Toon.text(compact ? 12 : 13, weight: FontWeight.w700, color: Colors.white);
     final soft = Toon.text(compact ? 11 : 12, color: Colors.white70);
     return Container(
@@ -690,7 +693,7 @@ class _Strip extends StatelessWidget {
               Row(
                 children: [
                   Text(switch (st) {
-                    SunkState.diving => worth == 0 ? 'Your bag' : 'Your bag: $worth',
+                    SunkState.diving => worth == 0 ? bag : '$bag: $worth',
                     SunkState.surfaced => 'Up on the boat',
                     SunkState.busted => 'Sunk this round',
                   }, style: head),
@@ -827,7 +830,7 @@ class _Banner extends StatelessWidget {
     final s = c.showing!;
     final (text, color) = switch (s) {
       SunkBusted(:final player) => (
-        '${player == 0 ? 'YOU SANK' : '${c.personas[player].name.toUpperCase()} SANK'}!',
+        '${c.isYou(player) ? 'YOU SANK' : '${c.personas[player].name.toUpperCase()} SANK'}!',
         Toon.red,
       ),
       SunkSaved() => ('SAVED BY AIR!', Toon.orange),
@@ -865,6 +868,18 @@ class _Controls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = c.game;
+    // Watching: whose dive it is, nothing to tap.
+    if (c.watching) {
+      return SizedBox(
+        height: 52,
+        child: Center(
+          child: Text(
+            g.isOver ? '' : '${c.personas[g.turn].name}’s dive',
+            style: Toon.text(16, color: Toon.muted),
+          ),
+        ),
+      );
+    }
     if (c.choosing) {
       final offer = g.offer!, drift = g.drift!;
       Widget keep(SunkCard card, {required bool fromDrift}) {

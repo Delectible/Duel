@@ -1225,6 +1225,8 @@ class _WatchNote extends StatelessWidget {
     final note = Text(
       feed.holeCam
           ? 'Hole cam: every hand face up, with its chances.'
+          : feed.watcher
+          ? 'Watching: cards stay down until they\'re shown. You\'re in the next game.'
           : 'Watching: cards stay down until they\'re shown (you\'re still in).',
       maxLines: 2,
       style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),

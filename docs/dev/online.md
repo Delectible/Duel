@@ -50,15 +50,46 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   per party; the host can end it (`endMatch`, seated or not). Home's
   `PartyGameCard` (`features/home/party_game_card.dart`) says which game
   the party is playing (`partyGameOn` in `catalog.dart`: the match if
-  you're seated, else the party doc's `playing` note: only those seated
-  may read a match) with Back to it / Rejoin / Watch (out of the
-  tournament) and the host's End it; that game's tile stays lit with
+  you're seated, else the party doc's `playing` note) with Back to it /
+  Rejoin / Watch (joined after it started, or out of the tournament)
+  and the host's End it; that game's tile stays lit with
   `GameInfo.playingBadge` (Playing now / You left / You're out / On now),
   the rest say "After the game" (`blocked`). The preview's button is Back
   to the game / Rejoin; `NowPlaying` on the party screen. The stake a
   leaver lost comes back on rejoin (`Account.leftGame` / `takeBack`). The
   watcher only opens a game for `party.inGame`. Every case, with a chart:
   "Leaving a party game" at the end.
+- Watching a live game (joined the party after it started): the party's
+  members may read the live match doc (`firestore.rules`: seated or in
+  `parties/{party}.members`; hands, secrets and wallets stay owner-only)
+  and the referee's `/get` answers them (`mine: null`); every write still
+  needs a seat. `PartyService.watching` (playing, no seat) follows the
+  match; `viewSeat` is the host's chair (else the first person's) and
+  `move()` does nothing. `OnlineLink.watching`: the table turns round to
+  `viewSeat`, nobody is "you", every seat's move comes from the log via
+  `next()`, `send` is never called, no clock claims, no rematch;
+  `caughtUp` when the log is played out. `OnlineGameFrame(watchable:)`
+  wraps the game in `WatchingScope` (`core/online/watching.dart`; the top
+  bar says Watching (`WatchingLine`), no stake; its back button is the way
+  out) over a sandbox `Account` (`Account.sandbox()`: nothing recorded,
+  no pips, no tickets) and, once
+  it's over and caught up, `WatchOverCard` (who won, Back to party)
+  instead of `GameOverCard`; the next game seats them like anyone.
+  Controllers: `watching`, `isYou(p)`, inputs off, every hand face down
+  (the host's too: a `NamePlate` with the count). Watchable: Four in a
+  Row, Farkle, Bank!, Crazy Eights, Go Fish, Goofspiel, Sunk, Liar's
+  Dice, Blitz, Spades (partner picking says Watching; the scores move on
+  by themselves); the tournament shows its board (`TourneyFeed.watcher`:
+  cards down, no hole cam). The rest (`watchable: false`: BS, whose
+  phone view needs your own hand doc, and Blackjack Showdown; Hold'em via
+  `WatchGate`) show `WatchCard`, a live
+  card: who's playing, seat by seat, and Back to party; the real screen
+  opens once they're seated. Home's `PartyGameCard` ("X and Y are
+  playing: watch it live. You're in the next one." + Watch), the party's
+  `NowPlaying` and the preview offer Watch. Tests:
+  `test/online/watch_test.dart` (each game watched to the end with no
+  hidden card face up and no call but `/get`), `party_game_card_test`,
+  `server/test/presence_test.dart`, `server/test/rules_emulator_test.dart`.
 - Staying connected (`server/lib/src/party_presence.dart`, `PartyService`):
   `POST /v1/parties/<id>/check` = hello (launch, resume, name / face /
   version changes; writes only what changed; 404 = party over, forgotten);
@@ -514,5 +545,5 @@ flowchart TD
 | Tournament: out of chips (left or not) | Watches with the hole cam | You're out: Watch | `tourney_online_test` |
 | Tournament: no person still in | `finishFast`, over at once | Card gone | `tourney_test` nobody still playing |
 | Tournament: host ends it (even sitting out) | Places as the chips stand | Card gone | `tourney_test` host ends |
-| Joined the party after it started | Not in it (can't read the match) | "X and Y are playing: you're in the next one" | `party_game_card_test` |
+| Joined the party after it started | Watches it live (hands face down), plays the next one | "X and Y are playing: watch it live": Watch | `watch_test`, `party_game_card_test` |
 | Nobody moves for an hour | The sweep ends it (a new start replaces one 30 min stale) | Card gone | `lobby_test` abandoned |

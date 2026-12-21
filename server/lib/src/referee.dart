@@ -871,6 +871,17 @@ class Referee {
       // Still waiting. Asking the host: the host hears who's asking (their
       // notice in the app; a push while they're away).
       if (fresh && asks) _rematchPush(tx, match, party);
+    } else if (_joinedSince(party, game, allSeats)) {
+      // Someone joined the party during the game (they watched it): the
+      // rematch is a new game for the whole party, them included.
+      final next = await _start(
+        tx,
+        party,
+        '${match['game']}',
+        stake: match['stake'] as int? ?? 0,
+        options: (match['options'] as Map?)?.cast<String, Object?>() ?? const {},
+      );
+      match['next'] = next['id'];
     } else {
       final first = ((match['first'] as int? ?? 0) + 1) % seats.length;
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
@@ -897,6 +908,16 @@ class Referee {
     await _save(tx, match);
     return match;
   });
+
+  /// Whether the party has someone here who wasn't seated at [seats]'s
+  /// game (they joined during it) and a game for everyone would fit.
+  bool _joinedSince(Doc party, OnlineGame game, List<String> seats) {
+    final bots = ((party['bots'] as List?) ?? const []).length;
+    final here = _seatedMembers(party, game, bots);
+    final n = here.length + bots;
+    final fits = n >= game.minPlayers && n <= game.maxPlayers && (game.counts?.contains(n) ?? true);
+    return fits && here.any((m) => !seats.contains(m));
+  }
 
   // --- Wallets -------------------------------------------------------------
 

@@ -17,6 +17,7 @@ import '../../../core/theme/toon.dart';
 import 'package:duel_engine/spades/spades.dart';
 import 'spades_controller.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/online/watching.dart';
 import '../../../core/online/party.dart';
 import '../../../features/party/party_call.dart';
 import '../../../core/web/desktop.dart';
@@ -169,7 +170,13 @@ class _SpadesScreenState extends State<SpadesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final vs = widget.bots == 3 ? 'You + partner vs 2 bots' : 'You vs 1 bot';
+    final vs = _c.watching
+        ? _c.teams
+              ? 'Teams of two'
+              : 'One on one'
+        : widget.bots == 3
+        ? 'You + partner vs 2 bots'
+        : 'You vs 1 bot';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -267,11 +274,16 @@ class PartnerPicker extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Spades: pick a partner',
+                      party.watching ? 'Spades: picking partners' : 'Spades: pick a partner',
                       textAlign: TextAlign.center,
                       style: Toon.text(24, weight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
+                    // Joined after it started: watching, in the next one.
+                    if (party.watching) ...[
+                      const Center(child: WatchingLine('you’re in the next game')),
+                      const SizedBox(height: 6),
+                    ],
                     Text(
                       mine
                           ? 'Who would you like on your team? Two who pick each other always play together; '
@@ -339,8 +351,8 @@ class _Scores extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          line(c.teams ? 'Us' : 'You', g.scores[0]),
-          line(c.teams ? 'Them' : c.personas[1].name, g.scores[1]),
+          line(c.watching ? c.personas[0].name : (c.teams ? 'Us' : 'You'), g.scores[0]),
+          line(c.teams ? (c.watching ? c.personas[1].name : 'Them') : c.personas[1].name, g.scores[1]),
         ],
       ),
     );
@@ -605,14 +617,24 @@ class _YourTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final won = c.lastTrick?.player == 0 && c.stage == SpadesStage.trickDone;
+    // Watching: the host's seat, lit on their turn.
+    final turn =
+        c.watching &&
+        c.game.turn == 0 &&
+        const [SpadesStage.drawing, SpadesStage.bidding, SpadesStage.playing].contains(c.stage);
+    final color = won
+        ? Toon.green
+        : turn
+        ? Toon.yellow
+        : Toon.card;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: Toon.box(won ? Toon.green : Toon.card, radius: 10, shadow: 2),
+      decoration: Toon.box(color, radius: 10, shadow: 2),
       child: Text(
-        'You · ${_bidLine(c, 0)}',
+        '${c.watching ? c.personas[0].name : 'You'} · ${_bidLine(c, 0)}',
         key: const Key('your tag'),
-        style: Toon.text(12, weight: FontWeight.w700, color: Toon.on(won ? Toon.green : Toon.card)),
+        style: Toon.text(12, weight: FontWeight.w700, color: Toon.on(color)),
       ),
     );
   }
@@ -720,21 +742,24 @@ class _Hand extends StatelessWidget {
                     key: ValueKey('hd${c.round}-${card.id}'),
                     delay: dealing ? i * 90 : 0,
                     from: const Offset(0, -160),
-                    child: GestureDetector(
-                      key: ValueKey('card ${card.id}'),
-                      onTap: playable.contains(card)
-                          ? () {
-                              HapticFeedback.selectionClick();
-                              c.play(card);
-                            }
-                          : null,
-                      child: CardView(
-                        card: card,
-                        width: w,
-                        glow: playable.contains(card),
-                        dim: c.yourPlay && !playable.contains(card),
-                      ),
-                    ).lifts,
+                    // Watching: the host's hand, face down.
+                    child: c.watching
+                        ? CardView(card: null, width: w, faceUp: false)
+                        : GestureDetector(
+                            key: ValueKey('card ${card.id}'),
+                            onTap: playable.contains(card)
+                                ? () {
+                                    HapticFeedback.selectionClick();
+                                    c.play(card);
+                                  }
+                                : null,
+                            child: CardView(
+                              card: card,
+                              width: w,
+                              glow: playable.contains(card),
+                              dim: c.yourPlay && !playable.contains(card),
+                            ),
+                          ).lifts,
                   ),
                 ),
             ],
@@ -944,12 +969,14 @@ class _HandResult extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     for (final r in scored.results) team(r),
-                    ToonButton(
-                      key: const Key('next hand'),
-                      color: Toon.green,
-                      onPressed: c.nextHand,
-                      child: const Text('Next hand'),
-                    ),
+                    // Watching, the next hand comes along by itself.
+                    if (!c.watching)
+                      ToonButton(
+                        key: const Key('next hand'),
+                        color: Toon.green,
+                        onPressed: c.nextHand,
+                        child: const Text('Next hand'),
+                      ),
                   ],
                 ),
               ),

@@ -267,7 +267,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                   closePreview(context);
                                 }
                               }
-                            : party.inGame
+                            : party.inGame || party.watching
                             ? () => openGame(context, party)
                             : null,
                         child: FittedBox(
@@ -276,6 +276,8 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                 ? 'Back to the game'
                                 : party.leftGame
                                 ? 'Rejoin'
+                                : party.watching
+                                ? 'Watch'
                                 : 'Game In Progress',
                             maxLines: 1,
                             style: Toon.text(18, weight: FontWeight.w700),

@@ -922,7 +922,7 @@ class _BidPlaque extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${p == 0 ? 'You' : c.personas[p].name.split(' ').first} ${h.count}×',
+                          '${c.isYou(p) ? 'You' : c.personas[p].name.split(' ').first} ${h.count}×',
                           style: Toon.text(11, weight: FontWeight.w600, color: Colors.white70),
                         ),
                         const SizedBox(width: 2),
@@ -954,7 +954,7 @@ class _Verdict extends StatelessWidget {
       );
     }
     final right = r.call == LiarsCall.liar ? !r.bidStood : r.found == r.bid.count;
-    final who = r.caller == 0 ? 'You' : c.personas[r.caller].name;
+    final who = c.isYou(r.caller) ? 'You' : c.personas[r.caller].name;
     final text = switch ((r.call, right)) {
       (LiarsCall.liar, true) => 'Liar caught!',
       (LiarsCall.liar, false) => 'The bid stood!',
@@ -990,7 +990,7 @@ class _YourCup extends StatelessWidget {
     final dice = reveal?.dice[0] ?? g.dice[0];
     if (!g.isIn(0) && reveal == null) {
       return Text(
-        'You\'re out of dice',
+        c.watching ? '${c.personas[0].name} is out of dice' : 'You\'re out of dice',
         style: Toon.text(16, weight: FontWeight.w700, color: Colors.white70),
       );
     }
@@ -1000,7 +1000,8 @@ class _YourCup extends StatelessWidget {
     };
     final die = min(width / 7.4, 44.0);
     final cupW = die * 2.3;
-    final up = c.peeking || reveal != null;
+    // Watching: the host's cup stays down until a call lifts them all.
+    final up = (c.peeking && !c.watching) || reveal != null;
     return GestureDetector(
       key: const Key('your cup'),
       onTap: c.togglePeek,
@@ -1041,7 +1042,15 @@ class _YourCup extends StatelessWidget {
                 ),
               ),
             ),
-            if (!up && c.phase == LiarsPhase.bidding)
+            if (c.watching)
+              Positioned(
+                top: 0,
+                child: Text(
+                  '${c.personas[0].name}’s cup',
+                  style: Toon.text(12, weight: FontWeight.w600, color: Colors.white70),
+                ),
+              )
+            else if (!up && c.phase == LiarsPhase.bidding)
               Positioned(
                 top: 0,
                 child: Text(

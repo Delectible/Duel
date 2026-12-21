@@ -62,6 +62,7 @@ import 'sunk/ui/sunk_screen.dart';
 import 'tile_art.dart';
 import 'spades/ui/spades_screen.dart';
 import '../core/online/online_link.dart';
+import '../core/online/watching.dart';
 
 /// A game on the picker. Adding a game: its folder under lib/games/, plus
 /// one entry in [games].
@@ -212,6 +213,8 @@ class GameInfo {
                 ? 'You left this game. Rejoin takes your seat back as it stands.'
                 : party.inGame
                 ? 'You’re playing this one.'
+                : party.watching
+                ? 'This game started before you joined: watch it live. You’ll be in the next one.'
                 : 'This game started before you joined. You’ll be in the next one.',
           );
         }
@@ -301,7 +304,12 @@ final games = <GameInfo>[
     minutes: (players) => const {2: 10, 3: 15, 4: 20, 5: 30}[players] ?? 35,
     atHome: holdemAtHome,
     open: (setup, stake, _) => PokerScreen(bots: setup.botCount, difficulty: setup.difficulty, stake: stake),
-    openOnline: (party) => PokerScreen.online(party: party),
+    // Joined after it started: the live card until the next one.
+    openOnline: (party) => WatchGate(
+      party: party,
+      gameId: 'holdem',
+      builder: (party) => PokerScreen.online(party: party),
+    ),
   ),
   GameInfo(
     id: 'blackjack',
@@ -377,6 +385,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'spades',
+      watchable: true,
       builder: (link, ticket) =>
           link.seated ? SpadesScreen.online(link: link, stake: ticket) : PartnerPicker(party: party),
     ),
@@ -402,6 +411,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'gofish',
+      watchable: true,
       builder: (link, ticket) => FishScreen.online(link: link, stake: ticket),
     ),
   ),
@@ -453,6 +463,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'crazy8',
+      watchable: true,
       builder: (link, ticket) => EightsScreen.online(link: link, stake: ticket),
     ),
   ),
@@ -481,6 +492,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'gops',
+      watchable: true,
       builder: (link, ticket) => GopsScreen.online(link: link, stake: ticket),
     ),
   ),
@@ -517,6 +529,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'blitz',
+      watchable: true,
       builder: (link, ticket) => BlitzScreen.online(link: link, stake: ticket),
     ),
   ),
@@ -553,6 +566,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'bank',
+      watchable: true,
       builder: (link, ticket) => BankScreen.online(link: link, stake: ticket),
     ),
   ),
@@ -590,6 +604,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'farkle',
+      watchable: true,
       builder: (link, ticket) => FarkleScreen.online(link: link, stake: ticket),
     ),
   ),
@@ -629,6 +644,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'liars',
+      watchable: true,
       builder: (link, ticket) => LiarsScreen.online(link: link, stake: ticket),
     ),
   ),
@@ -667,6 +683,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'sunk',
+      watchable: true,
       builder: (link, ticket) => SunkScreen.online(link: link, stake: ticket),
     ),
   ),

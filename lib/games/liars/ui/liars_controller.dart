@@ -67,6 +67,14 @@ class LiarsController extends ChangeNotifier implements Resumable {
   final double pace;
   final Persona you;
   final OnlineLink? link;
+
+  /// Watching the party's game (not seated): every seat plays from the
+  /// log, seat 0 (the host's) included; its cup stays down (this phone
+  /// never has its dice) until a call turns every cup up.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
   final Random _rng;
 
   late LiarsRules rulesNow;
@@ -109,7 +117,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
   int get players => game.players;
   bool get online => link != null;
 
-  bool get yourTurn => phase == LiarsPhase.bidding && game.turn == 0 && game.isIn(0) && !_sent && !_pending;
+  bool get yourTurn => phase == LiarsPhase.bidding && isYou(game.turn) && game.isIn(0) && !_sent && !_pending;
 
   /// Online: moves are waiting to be shown (it isn't really your turn yet).
   bool get _pending => link != null && link!.next() != null;
@@ -299,6 +307,8 @@ class LiarsController extends ChangeNotifier implements Resumable {
 
   /// Online: your cup for the round about to start, or null until it's in.
   List<int>? _cupFromServer() {
+    // Watching: the host's dice stay hidden (blanks until a call).
+    if (watching) return List.filled(game.counts[0], 0);
     final mine = link!.party.mine;
     if (mine == null || mine['round'] != game.round + 1) return null;
     return [for (final d in (mine['dice'] as List?) ?? const []) d as int];
@@ -313,13 +323,13 @@ class LiarsController extends ChangeNotifier implements Resumable {
       final m = l.next();
       if (m == null) {
         l.waiting = _step;
-        if (game.turn == 0) _yourTurn();
+        if (isYou(game.turn)) _yourTurn();
         _notify();
         return;
       }
       l.cursor++;
       final p = m['p']! as int;
-      if (p == 0) {
+      if (isYou(p)) {
         // Ours, already shown (a reset: replay it).
         if (game.turn == 0) _apply(0, m);
         return _after(150, _step);
@@ -460,9 +470,9 @@ class LiarsController extends ChangeNotifier implements Resumable {
       verdict = true;
       lostBy = r.loser;
       gainedBy = r.gainer;
-      if (r.loser == 0) {
+      if (isYou(r.loser ?? -1)) {
         Sound.play(Sfx.loseSmall);
-      } else if (r.gainer == 0 || (r.loser != null && (r.caller == 0 || r.bidder == 0))) {
+      } else if (isYou(r.gainer ?? -1) || (r.loser != null && (isYou(r.caller) || isYou(r.bidder)))) {
         Sound.play(Sfx.winSmall);
       } else {
         Sound.play(Sfx.clash);
@@ -498,7 +508,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
 
   void _finish() {
     phase = LiarsPhase.over;
-    Sound.play(game.winner == 0 ? Sfx.winBig : Sfx.loseBig);
+    Sound.play(isYou(game.winner!) || watching ? Sfx.winBig : Sfx.loseBig);
     _notify();
   }
 
@@ -588,7 +598,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
   }
 
   void togglePeek() {
-    if (phase != LiarsPhase.bidding) return;
+    if (phase != LiarsPhase.bidding || watching) return;
     peeking = !peeking;
     _notify();
   }
@@ -596,7 +606,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
   /// How likely the standing bid is, from your cup (a hint for you).
   double? get odds {
     final b = game.bid;
-    if (b == null || !game.isIn(0)) return null;
+    if (b == null || !game.isIn(0) || watching) return null;
     return game.oddsFor(0, b);
   }
 
@@ -605,13 +615,13 @@ class LiarsController extends ChangeNotifier implements Resumable {
 
   // --- Words ---------------------------------------------------------------------------
 
-  String _name(int p) => p == 0 ? 'You' : personas[p].name;
+  String _name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   String commentary() {
     final g = game;
     switch (phase) {
       case LiarsPhase.over:
-        return g.winner == 0
+        return isYou(g.winner!)
             ? 'Last cup standing: you win!'
             : '${_name(g.winner!)} wins: the last with dice.';
       case LiarsPhase.shaking:
@@ -619,7 +629,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
       case LiarsPhase.reveal:
         final r = g.reveal;
         if (r == null) return '';
-        final you = r.caller == 0;
+        final you = isYou(r.caller);
         final call = r.call == LiarsCall.liar
             ? '${you ? 'call' : 'calls'} ${_name(r.bidder)} a liar'
             : '${you ? 'say' : 'says'} spot on';
@@ -628,13 +638,13 @@ class LiarsController extends ChangeNotifier implements Resumable {
         }
         final there = 'There ${r.found == 1 ? 'was' : 'were'} ${r.found}';
         if (r.gainer != null) {
-          return '$there: spot on! ${_name(r.gainer!)} ${r.gainer == 0 ? 'win' : 'wins'} a die back.';
+          return '$there: spot on! ${_name(r.gainer!)} ${isYou(r.gainer!) ? 'win' : 'wins'} a die back.';
         }
         if (r.loser == null) return '$there: spot on!';
         final out = g.counts[r.loser!] == 0;
-        return '$there. ${_name(r.loser!)} ${r.loser == 0 ? 'lose' : 'loses'} a die${out ? ' and ${r.loser == 0 ? 'are' : 'is'} out' : ''}.';
+        return '$there. ${_name(r.loser!)} ${isYou(r.loser!) ? 'lose' : 'loses'} a die${out ? ' and ${isYou(r.loser!) ? 'are' : 'is'} out' : ''}.';
       case LiarsPhase.bidding:
-        if (!g.isIn(0)) return 'You\'re out: watching ${_name(g.turn)}…';
+        if (!watching && !g.isIn(0)) return 'You\'re out: watching ${_name(g.turn)}…';
         final b = g.bid;
         if (_sent) return 'Calling…';
         if (yourTurn) {

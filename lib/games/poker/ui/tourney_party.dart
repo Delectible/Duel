@@ -266,6 +266,10 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
   /// The seat draw is up (a tournament that hasn't started).
   var _draw = false;
 
+  /// In the party, not in the field (joined after it started): the live
+  /// board, every table to watch with the cards down.
+  var _watching = false;
+
   /// The last final-table call shown, and the one showing.
   var _finalSeen = 0;
   int? _finalShow;
@@ -320,6 +324,8 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
     _c = null;
     _link?.dispose();
     final link = _link = TourneyLink(party, you: _account.persona, onReset: _resetTable);
+    _watching = party.seat < 0;
+    link.feed.watcher = _watching;
     _ticket = party.ticket(_account, m);
     final t = link.feed.t;
     _draw = link.feed.now < t.startedAt && (link.feed.me?.live ?? false);
@@ -376,6 +382,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
   /// Over: the stats (the referee moved the pips).
   void _settle() {
     final t = _ticket, m = party.match;
+    if (_watching) return;
     if (t == null || t.settled || m == null || m['id'] != _matchId || m['status'] != 'over') return;
     final payouts = (m['result'] as Map?)?['payouts'];
     if (t.stake > 0 && payouts is! Map) return;
@@ -428,6 +435,19 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
   @override
   Widget build(BuildContext context) {
     final feed = _feed, c = _c, ticket = _ticket;
+    // Watching: the live board is the screen (back goes to the party).
+    if (_watching && feed != null) {
+      return KeepAwake(
+        on: party.match?['id'] == _matchId && party.playing,
+        child: PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(toParty(context));
+          },
+          child: TourneyBoardScreen(feed: feed, pace: widget.pace),
+        ),
+      );
+    }
     if (feed == null || c == null || ticket == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

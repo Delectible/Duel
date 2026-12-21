@@ -12,8 +12,8 @@ part of 'referee.dart';
 /// - the party shows what it's playing (`playing`: match, game, names,
 ///   at), so someone who isn't seated (joined mid-game) still sees it;
 /// - a game won't start for an app too old to play it ([_versionCheck]);
-/// - a phone can fetch the game it's in ([getMatch]) when its live
-///   documents have gone quiet;
+/// - a phone can fetch the game it's in, or watches ([getMatch]), when its
+///   live documents have gone quiet;
 /// - a person who misses two turns but was here moments ago (a locked
 ///   phone) gets a bot in their seat until they're back ([_graceStandIn]).
 extension PartyPresence on Referee {
@@ -69,12 +69,17 @@ extension PartyPresence on Referee {
     return party;
   });
 
-  /// The match [p] is seated in, as the phones see it: {match, mine}
-  /// (their own part, or null). Only for a phone whose live documents went
-  /// quiet; it writes nothing.
+  /// The match [p] is seated in, or watches (a member of its party who
+  /// isn't seated: joined after it started), as the phones see it: {match,
+  /// mine} (their own part, or null; never for a watcher). Only for a phone
+  /// whose live documents went quiet; it writes nothing.
   Future<Doc> getMatch(Player p, String id) => store.transaction((tx) async {
     final match = await _match(tx, id);
-    _seat(match, p);
+    if (!(match['seats']! as List).contains(p.uid)) {
+      final party = await tx.get('parties/${match['party']}');
+      if (!((party?['members'] as List?) ?? const []).contains(p.uid)) _seat(match, p);
+      return {'match': match, 'mine': null};
+    }
     return {'match': match, 'mine': await tx.get('matches/$id/hands/${p.uid}')};
   });
 

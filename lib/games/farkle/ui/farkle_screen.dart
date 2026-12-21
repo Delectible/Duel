@@ -432,7 +432,7 @@ class _Player extends StatelessWidget {
               const SizedBox(height: 2),
               FittedBox(
                 child: Text(
-                  p == 0 ? 'You' : c.personas[p].name,
+                  c.isYou(p) ? 'You' : c.personas[p].name,
                   maxLines: 1,
                   style: Toon.text(11, weight: FontWeight.w600, color: turn ? Toon.inkLight : null),
                 ),
@@ -591,7 +591,7 @@ class _Controls extends StatelessWidget {
                     ? 'Your roll'
                     : (c.phase == FarklePhase.over
                           ? ''
-                          : (g.turn == 0 ? 'Your turn' : '${c.personas[g.turn].name}\'s turn')),
+                          : (c.yours ? 'Your turn' : '${c.personas[g.turn].name}\'s turn')),
                 style: Toon.text(16, weight: FontWeight.w700, color: Toon.muted),
               ),
             ),

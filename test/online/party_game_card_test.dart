@@ -77,9 +77,9 @@ void main() {
     expect(await run(() => luca.start(game, options: game == 'tourney' ? {'field': 12} : {})), isNull);
     expect(await run(() => kit.join(luca.code!)), isNull);
     await wait();
-    // Kit can't read the match (only those seated do): the party's note
-    // says what's on.
-    expect(kit.playing, isFalse);
+    // Kit isn't seated, but reads the match (the party watches it).
+    expect(kit.watching, isTrue);
+    expect(kit.seat, -1);
     expect(kit.nowPlaying?['game'], game);
     return (luca, sam, kit, kitAccount);
   }
@@ -109,13 +109,28 @@ void main() {
       await toTop();
       expect(find.byKey(const Key('party game card')), findsOneWidget);
       expect(find.text("Hold'em Sit & Go"), findsOneWidget);
-      // Who's playing (in seat order), and that Kit's in the next one.
-      expect(find.text('Sam and Luca are playing: you’re in the next one.'), findsOneWidget);
+      // Who's playing (in seat order), that Kit can watch, and is in the
+      // next one.
+      expect(find.text('Sam and Luca are playing: watch it live. You’re in the next one.'), findsOneWidget);
       expect(find.text('Other games open once it’s over.'), findsOneWidget);
-      for (final k in ['home back to game', 'home rejoin', 'home watch', 'home end game']) {
+      for (final k in ['home back to game', 'home rejoin', 'home end game']) {
         expect(find.byKey(Key(k)), findsNothing, reason: k);
       }
       await shot(tester, 'home_party_playing_$phone');
+      // Hold'em doesn't show its table to someone watching: a live card
+      // (who's at it, whose turn), then back home.
+      await tester.tap(find.byKey(const Key('home watch')));
+      await wait(900);
+      expect(find.byKey(const Key('watch card')), findsOneWidget);
+      expect(find.byKey(const Key('watch line')), findsOneWidget);
+      expect(find.text('Sam'), findsWidgets);
+      expect(find.text('Pip'), findsOneWidget);
+      await shot(tester, 'home_party_watch_card_$phone');
+      await tester.tap(find.byKey(const Key('watch leave')));
+      await wait(900);
+      await toTop();
+      expect(find.byKey(const Key('watch card')), findsNothing);
+      expect(kit.onScreen, isFalse);
 
       // The lounge is the party's game: lit, "On now".
       await tester.scrollUntilVisible(lounge(), 150, scrollable: find.byType(Scrollable).last);
@@ -197,7 +212,9 @@ void main() {
     await toTop();
     expect(find.text('Poker Tournament'), findsOneWidget);
     expect(
-      find.textContaining(RegExp(r'^(Sam and Luca|Luca and Sam) are in it: you’re in the next one\.$')),
+      find.textContaining(
+        RegExp(r'^(Sam and Luca|Luca and Sam) are in it: watch it live\. You’re in the next one\.$'),
+      ),
       findsOneWidget,
     );
     await shot(tester, 'home_party_tourney_late');

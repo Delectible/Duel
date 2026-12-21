@@ -9,8 +9,8 @@ import '../../games/poker/ui/tourney_party.dart';
 import '../party/lobby.dart';
 
 /// Home, while your party is playing a game: which one, the way back to
-/// it (Back to it, Rejoin, or Watch for the tournament), the host's End
-/// it, and why the other tiles wait. Everyone sees it, whether they're
+/// it (Back to it, Rejoin, or Watch: out of the tournament, or joined
+/// after it started), the host's End it, and why the other tiles wait. Everyone sees it, whether they're
 /// playing, left, or joined after it started.
 class PartyGameCard extends StatelessWidget {
   const PartyGameCard({super.key, required this.party});
@@ -48,6 +48,10 @@ class PartyGameCard extends StatelessWidget {
           ? 'You left: a bot is playing your seat. Rejoin any time while it’s on.'
           : 'You left: your seat is waiting. Rejoin any time while it’s on.';
       go = _Go('Rejoin', const Key('home rejoin'), () => unawaited(rejoin(context, party)));
+    } else if (party.watching) {
+      // Joined after it started: watch it live, play the next one.
+      line = '${who ?? 'It started before you joined'}: watch it live. You’re in the next one.';
+      go = _Go('Watch', const Key('home watch'), () => openGame(context, party));
     } else {
       line = '${who ?? 'It started before you joined'}: you’re in the next one.';
     }
