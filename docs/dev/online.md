@@ -315,6 +315,31 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   rebuilds a tool when the party changes; `PartyButton` opens the party
   screen from any helper. Tests: `server/test/tools_test.dart`,
   `test/tabletop/shared_tools_test.dart` (two phones side by side).
+- Tabletop's card dealer on everyone's phones (`server/lib/src/decks.dart`,
+  `POST /v1/deck/<party> {op…, id}`; `{}` just reads): three docs, all
+  `_put` (party life), dropped with the party. `deck/{party}` (members
+  read): `DeckTable.public()` (game, spec, seats with card counts and
+  shown/won cards, deck count, pile, muck count, board with face-down
+  cards blank, stage, dealer, log, `last` {by, what}) + members, host,
+  version. `deck/{party}/hands/{uid}` (its owner reads): {cards, passing,
+  passTo, version}, written only when that hand changed. `deckSecrets/
+  {party}` (nobody reads): the whole table (deck order, hands, seed,
+  undo, seen ids; format `v: 2`, an older one starts afresh). Seats
+  follow the members on every call (`syncMembers`): leavers keep a
+  `gone` seat with their cards (hands doc deleted) and get it back on
+  return. Rights in `DeckTable.apply`: the host deals, steps (flop,
+  turn, river, the house), burns, turns, collects, shuffles; everyone
+  else moves only their own cards (draw, take, play, discard, show,
+  muck/fold, swap, give, pass, tricks); face-down board cards flip for
+  the host or their owner; Hearts' passes wait until everyone's chosen.
+  Undo (the mover or the host, `last` = moves, refused if someone moved
+  since) restores a snapshot. Op ids (`seen`) make a resend count once.
+  Version goes up only when something changed. App:
+  `DealerController.shared` (`features/tabletop/tools/cards/
+  dealer_controller.dart`): queues moves (3 tries, same id), follows
+  both docs (re-listens 3 s after an error), ignores older versions,
+  re-reads when the party's members change. Tests: `server/test/
+  decks_test.dart`, `test/tabletop/card_dealer_test.dart` (two phones).
 - Tabletop's chip bank on everyone's phones (`server/lib/src/chips.dart`,
   `POST /v1/chips/<party> {op…, id}`; `{}` just reads, and seats anyone
   new): one public doc `chips/{party}` {table (engine
