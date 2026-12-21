@@ -558,25 +558,6 @@ class ModChoice<T> extends StatelessWidget {
   );
 }
 
-/// Slides and fades in when it first shows (a new row in a list).
-class Appear extends StatelessWidget {
-  const Appear({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 220),
-    curve: Curves.easeOutCubic,
-    builder: (context, t, child) => Opacity(
-      opacity: t,
-      child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
-    ),
-    child: child,
-  );
-}
-
 /// An id to copy: the start of it, and a tap puts all of it on the
 /// clipboard.
 class CopyId extends StatelessWidget {
