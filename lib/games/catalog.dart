@@ -528,6 +528,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'blitz',
+      watchable: true,
       builder: (link, ticket) => BlitzScreen.online(link: link, stake: ticket),
     ),
   ),

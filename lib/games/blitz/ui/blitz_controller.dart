@@ -77,6 +77,13 @@ class BlitzController extends ChangeNotifier implements Resumable {
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
 
+  /// Watching the party's game (not seated): every seat plays from the
+  /// log, seat 0 (the host's) included, its hand face down.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
+
   final Difficulty difficulty;
   final bool _wars;
   bool get wars => link == null ? _wars : const [true, 1].contains(link!.options['wars']);
@@ -126,7 +133,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
 
   int get players => game.players;
 
-  bool get yourTurn => phase == BlitzPhase.playing && game.turn == 0 && !game.isOver && !fighting;
+  bool get yourTurn => phase == BlitzPhase.playing && isYou(game.turn) && !game.isOver && !fighting;
 
   List<BlitzMove> get _yours => yourTurn ? game.moves(0) : const [];
 
@@ -203,7 +210,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
             place: g.places[p] ?? players,
             line: g.castles[p].isEmpty ? 'Out' : 'Castle ${g.castles[p].length}',
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
           ),
       ],
@@ -287,7 +294,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
       }
     }
     if (game.isOver) {
-      if (phase != BlitzPhase.over) Sound.play(game.winner == 0 ? Sfx.winBig : Sfx.loseBig);
+      if (phase != BlitzPhase.over) Sound.play(isYou(game.winner!) || watching ? Sfx.winBig : Sfx.loseBig);
       phase = BlitzPhase.over;
       _notify();
       return;
@@ -300,10 +307,10 @@ class BlitzController extends ChangeNotifier implements Resumable {
       // The server's next move (yours too, if it played for you).
       final m = link.next();
       if (m == null) {
-        if (p != 0) link.waiting = _step;
+        if (!isYou(p)) link.waiting = _step;
         return;
       }
-      _after(p == 0 ? 0 : 800 + _rng.nextInt(400), () {
+      _after(isYou(p) ? 0 : 800 + _rng.nextInt(400), () {
         link.cursor++;
         _play(blitzMoveFromJson(m, link.local));
         _after((game.isOver ? 900 : 1100) + _warPause, _step);
@@ -360,7 +367,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
       Sound.later(Sfx.clash, at + (470 * pace).round());
       if (w.losers.isNotEmpty) Sound.later(Sfx.fall, at + (1300 * pace).round());
     }
-    if (!game.isOver && fresh.any((e) => e is Out && e.player != 0)) Sound.later(Sfx.winSmall, 400);
+    if (!game.isOver && fresh.any((e) => e is Out && !isYou(e.player))) Sound.later(Sfx.winSmall, 400);
   }
 
   // --- You -----------------------------------------------------------------
@@ -427,8 +434,8 @@ class BlitzController extends ChangeNotifier implements Resumable {
 
   // --- Words -----------------------------------------------------------------
 
-  String _name(int p) => p == 0 ? 'You' : personas[p].name;
-  String _whose(int p) => p == 0 ? 'your' : "${personas[p].name}'s";
+  String _name(int p) => isYou(p) ? 'You' : personas[p].name;
+  String _whose(int p) => isYou(p) ? 'your' : "${personas[p].name}'s";
 
   static String _value(PlayingCard c) => c.rank == 14 ? 'an Ace' : 'a ${rankWord(c.rank)}';
 
@@ -437,7 +444,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
     if (phase == BlitzPhase.dealing) return 'Building the castles: 7 cards each, the top one face up.';
     if (phase == BlitzPhase.over) {
       final w = game.winner!;
-      return w == 0
+      return isYou(w)
           ? 'Your castle is the last one standing. You win!'
           : "${personas[w].name}'s castle is the last one standing.";
     }

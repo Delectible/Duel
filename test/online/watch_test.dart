@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/avatars/faces.dart';
 import 'package:duel/core/cards/card_view.dart';
+import 'package:duel/core/online/online_link.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/main.dart';
@@ -122,7 +123,13 @@ void main() {
       final move = server.onlineGames[game]!.autoMove(secret, turn, rng);
       await run(() => srv.referee.move(server.Player(uid: uid, name: uid), id, m['version']! as int, move));
       final settle = step % 12 == 11;
-      await wait(settle ? 4000 : 500);
+      await wait(500);
+      // Now and then Kit's table catches up (it shows every move in turn,
+      // so it runs behind), then a moment for the last one.
+      for (var i = 0; settle && i < 60 && !OnlineLink.open.every((l) => l.caughtUp); i++) {
+        await wait(1000);
+      }
+      if (settle) await wait(2500);
       expect(t.takeException(), isNull);
       // Kit never has anyone's private hand (the host's included).
       expect(kit.mine, isNull);
@@ -193,6 +200,25 @@ void main() {
   testWidgets('Liar’s Dice: the host’s cup stays down until a call', (tester) async {
     t = tester;
     await watch('liars', phone: 'small_land', bots: 1);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('Blitz: hands and face-down castle cards stay down', (tester) async {
+    t = tester;
+    await watch(
+      'blitz',
+      phone: 'small_land',
+      bots: 1,
+      hidden: (secret) {
+        final g = (server.onlineGames['blitz']! as server.BlitzGame).replay(secret)!;
+        return {
+          for (final h in g.hands) ...h.map((c) => '$c'),
+          for (final castle in g.castles)
+            for (final c in castle)
+              if (!c.faceUp) '${c.card}',
+          ...g.drawPile.map((c) => '$c'),
+        };
+      },
+    );
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets('Go Fish: every hand face down; asks, catches and books show', (tester) async {

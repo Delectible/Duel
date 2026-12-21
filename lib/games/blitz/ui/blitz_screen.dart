@@ -302,6 +302,7 @@ class _Table extends StatelessWidget {
                 key: ValueKey('war ${c.actionId}'),
                 wars: c.lastWars,
                 personas: c.personas,
+                you: c.watching ? -1 : 0,
                 each: c.warTime,
               ),
             ),
@@ -364,10 +365,13 @@ class _Table extends StatelessWidget {
 /// screen and the rest hold their ground. Several wars play one after
 /// another, [each] long.
 class WarScene extends StatefulWidget {
-  const WarScene({super.key, required this.wars, required this.personas, required this.each});
+  const WarScene({super.key, required this.wars, required this.personas, required this.each, this.you = 0});
 
   final List<War> wars;
   final List<Persona> personas;
+
+  /// Your seat ("You"; none while watching).
+  final int you;
   final Duration each;
 
   @override
@@ -504,7 +508,7 @@ class _WarSceneState extends State<WarScene> with SingleTickerProviderStateMixin
     );
   }
 
-  String _who(int p) => p == 0 ? 'You' : widget.personas[p].name;
+  String _who(int p) => p == widget.you ? 'You' : widget.personas[p].name;
 
   String _verdict(War war) {
     final lost = war.losers.map(_who).toList();
@@ -659,7 +663,9 @@ class _Strip extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = c.game;
     final out = g.isOut(player) && g.winner != player; // the winner keeps their castle
+    // The bottom strip (yours; watching, the host's).
     final me = player == 0;
+    final you = c.isYou(player);
     final acting = !c.game.isOver && g.turn == player && c.phase != BlitzPhase.dealing;
     final target = c.blitzable(player);
     final face = min(height * 0.5, 40.0);
@@ -684,12 +690,12 @@ class _Strip extends StatelessWidget {
               child: Face(c.personas[player], size: face),
             ),
             Text(
-              me ? 'You' : c.personas[player].name,
+              you ? 'You' : c.personas[player].name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Toon.text(12, color: Colors.white),
             ),
-            if (!me && !out && height >= 56)
+            if (!you && !out && height >= 56)
               Text(
                 '${g.hands[player].length} in hand',
                 maxLines: 1,
@@ -1143,6 +1149,8 @@ class _Hand extends StatelessWidget {
   Widget build(BuildContext context) {
     final hand = c.hand;
     final reds = hand.where((x) => x.suit.isRed).length;
+    // Watching: the host's hand, face down (not even its colours).
+    final watching = c.watching;
     return LayoutBuilder(
       builder: (context, box) {
         final w = min(64.0, box.maxWidth / 5.2);
@@ -1168,11 +1176,13 @@ class _Hand extends StatelessWidget {
                           duration: const Duration(milliseconds: 160),
                           left: i * step,
                           top: c.selected == card ? 0 : 12,
-                          child: GestureDetector(
-                            key: Key('hand $i'),
-                            onTap: c.yourTurn ? () => c.select(card) : null,
-                            child: CardView(card: card, width: w, glow: c.selected == card),
-                          ).lifts,
+                          child: watching
+                              ? CardView(card: null, width: w, faceUp: false)
+                              : GestureDetector(
+                                  key: Key('hand $i'),
+                                  onTap: c.yourTurn ? () => c.select(card) : null,
+                                  child: CardView(card: card, width: w, glow: c.selected == card),
+                                ).lifts,
                         ),
                     ],
                   ),
@@ -1181,7 +1191,9 @@ class _Hand extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              '${hand.length} in hand · $reds red · ${hand.length - reds} black',
+              watching
+                  ? '${c.personas[0].name}: ${hand.length} in hand'
+                  : '${hand.length} in hand · $reds red · ${hand.length - reds} black',
               style: Toon.text(12, weight: FontWeight.w500, color: Toon.muted),
             ),
           ],

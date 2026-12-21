@@ -29,7 +29,13 @@ class OnlineLink {
     party.addListener(_changed);
     Away.notifier.addListener(_awayChanged);
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
+    open.add(this);
   }
+
+  /// Every link not yet disposed (tests wait for a watcher's table to
+  /// catch up with the game).
+  @visibleForTesting
+  static final open = <OnlineLink>{};
 
   final PartyService party;
   final String _matchId;
@@ -262,6 +268,7 @@ class OnlineLink {
 
   void dispose() {
     _disposed = true;
+    open.remove(this);
     _tick.cancel();
     Away.notifier.removeListener(_awayChanged);
     party.removeListener(_changed);
