@@ -299,12 +299,12 @@ class _Leaders extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    p == 0 ? 'You' : c.personas[p].name,
+                    c.isYou(p) ? 'You' : c.personas[p].name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Toon.text(
                       11,
-                      weight: p == 0 ? FontWeight.w700 : FontWeight.w500,
+                      weight: c.isYou(p) ? FontWeight.w700 : FontWeight.w500,
                       color: Toon.inkLight,
                     ),
                   ),
@@ -402,12 +402,12 @@ class _Table extends StatelessWidget {
                   key: ValueKey('pop${c.reveals}'),
                   text: shown.winner == null
                       ? 'Tie! ${shown.worth} carries over'
-                      : shown.winner == 0
+                      : c.isYou(shown.winner!)
                       ? (shown.worth >= 15 ? 'Big win! +${shown.worth}' : '+${shown.worth}')
                       : '${c.personas[shown.winner!].name} +${shown.worth}',
                   color: shown.winner == null
                       ? Toon.orange
-                      : shown.winner == 0
+                      : c.isYou(shown.winner!)
                       ? Toon.yellow
                       : Toon.card,
                   big: shown.worth >= 15,
@@ -503,7 +503,12 @@ class _Prize extends StatelessWidget {
           height: slotWidth * 1.4 + 18,
           child: Column(
             children: [
-              Text('You', style: Toon.text(11, color: Colors.white)),
+              Text(
+                c.isYou(0) ? 'You' : c.personas[0].name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Toon.text(11, color: Colors.white),
+              ),
               const SizedBox(height: 2),
               yourSlot ??
                   Container(

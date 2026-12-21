@@ -68,6 +68,7 @@ void main() {
     Map<String, Object?> options = const {},
     Set<String> Function(Map<String, Object?> secret)? hidden,
     bool watchable = true,
+    bool full = false,
   }) async {
     usePhone(t, phones[phone]!);
     srv = FakeServer(seed: 7);
@@ -148,8 +149,8 @@ void main() {
     expect(calls.where((c) => c.startsWith('/v1/matches/') && !c.endsWith('/get')), isEmpty);
     expect(kitAccount.stats(game).played, stats, reason: 'watching records nothing');
 
-    // The next game: Kit's in it (Four in a Row is for two: Sam goes).
-    if (game == 'connect4') expect(await run(sam.leave), isNull);
+    // The next game: Kit's in it (a full table: Sam goes).
+    if (full) expect(await run(sam.leave), isNull);
     expect(await run(() => luca.start(game, options: options)), isNull);
     await wait(2500);
     expect(kit.inGame, isTrue);
@@ -163,7 +164,7 @@ void main() {
   for (final phone in const ['small', 'small_land']) {
     testWidgets('$phone: Four in a Row: joined mid-game, watches it live, plays the next', (tester) async {
       t = tester;
-      await watch('connect4', phone: phone);
+      await watch('connect4', phone: phone, full: true);
     }, timeout: const Timeout(Duration(minutes: 3)));
   }
 
@@ -175,6 +176,11 @@ void main() {
   testWidgets('Bank!: every roll and bank shows, no BANK! to tap', (tester) async {
     t = tester;
     await watch('bank', options: {'rounds': 2});
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('Goofspiel: bids stay face down until they turn over', (tester) async {
+    t = tester;
+    await watch('gops', phone: 'small_land', bots: 1, full: true);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets('Go Fish: every hand face down; asks, catches and books show', (tester) async {
