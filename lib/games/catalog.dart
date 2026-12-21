@@ -561,6 +561,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'bank',
+      watchable: true,
       builder: (link, ticket) => BankScreen.online(link: link, stake: ticket),
     ),
   ),

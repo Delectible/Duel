@@ -70,6 +70,13 @@ class BankController extends ChangeNotifier implements Resumable {
   /// banked; this table plays its log back.
   final OnlineLink? link;
 
+  /// Watching the party's game (not seated): every seat plays from the
+  /// log, seat 0 (the host's) included, and none of it is yours.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
+
   /// Online: your roll or bank is on its way.
   bool _sent = false;
 
@@ -113,12 +120,12 @@ class BankController extends ChangeNotifier implements Resumable {
       phase == BankPhase.rolling &&
       !tumbling &&
       !_sent &&
-      game.roller == 0 &&
+      isYou(game.roller) &&
       !game.banked[0] &&
       !game.roundOver &&
       (link == null || link!.next() == null);
 
-  bool get canBank => phase == BankPhase.rolling && !tumbling && !_sent && game.canBank(0);
+  bool get canBank => !watching && phase == BankPhase.rolling && !tumbling && !_sent && game.canBank(0);
 
   GameRecap? _recap;
   BankGame? _recapOf;
@@ -145,7 +152,7 @@ class BankController extends ChangeNotifier implements Resumable {
             place: places[p],
             line: '${game.scores[p]}',
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
           ),
       ],
@@ -269,7 +276,7 @@ class BankController extends ChangeNotifier implements Resumable {
     final m = l.next();
     if (m == null) {
       l.waiting = _step;
-      if (game.roller == 0 && !game.banked[0] && !_sent) Sound.play(Sfx.yourTurn, gain: 0.7);
+      if (isYou(game.roller) && !game.banked[0] && !_sent) Sound.play(Sfx.yourTurn, gain: 0.7);
       _notify();
       return;
     }
@@ -415,7 +422,7 @@ class BankController extends ChangeNotifier implements Resumable {
     _record({'k': 'bank', 'p': p});
     _tally.banked(game, p);
     bankedAtRoll[p] = game.rolls;
-    if (p == 0) {
+    if (isYou(p)) {
       Sound.play(Sfx.pot);
       Sound.later(game.bankedAt[0]! >= 300 ? Sfx.winMedium : Sfx.winSmall, 250);
     } else {
@@ -439,7 +446,7 @@ class BankController extends ChangeNotifier implements Resumable {
     if (game.isOver) {
       phase = BankPhase.over;
       final w = game.winners;
-      Sound.play(w.contains(0) ? Sfx.winBig : Sfx.loseBig);
+      Sound.play(w.any(isYou) || watching ? Sfx.winBig : Sfx.loseBig);
       _notify();
       return;
     }
@@ -455,7 +462,7 @@ class BankController extends ChangeNotifier implements Resumable {
     });
   }
 
-  String _name(int p) => p == 0 ? 'You' : personas[p].name;
+  String _name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   String commentary() {
     final g = game;
@@ -465,7 +472,7 @@ class BankController extends ChangeNotifier implements Resumable {
       final w = g.winners;
       final top = g.scores[w.first];
       if (w.length > 1) return 'A tie on $top: ${w.map(_name).join(' & ')}.';
-      return w.single == 0 ? 'You win with $top!' : '${_name(w.single)} wins with $top.';
+      return isYou(w.single) ? 'You win with $top!' : '${_name(w.single)} wins with $top.';
     }
     if (phase == BankPhase.roundOver) {
       final r = g.last;
@@ -477,7 +484,7 @@ class BankController extends ChangeNotifier implements Resumable {
       }
       return 'Everyone banked. Round ${g.round} done.';
     }
-    if (tumbling) return '${_name(g.roller)} ${g.roller == 0 ? 'roll' : 'rolls'}…';
+    if (tumbling) return '${_name(g.roller)} ${isYou(g.roller) ? 'roll' : 'rolls'}…';
     final r = g.last;
     final what = r == null
         ? 'Round ${g.round} of ${g.rounds}.'
@@ -487,7 +494,7 @@ class BankController extends ChangeNotifier implements Resumable {
             BankRollKind.add => '${r.a} and ${r.b}: +${r.sum}.',
             BankRollKind.bust => '',
           };
-    if (g.banked[0]) return '$what You banked ${g.bankedAt[0]}. Watching the others…';
+    if (isYou(0) && g.banked[0]) return '$what You banked ${g.bankedAt[0]}. Watching the others…';
     if (yourRoll) return '$what Your roll${g.rolls > 0 ? ', or BANK! to keep ${g.bank}' : ''}.';
     if (canBank) return '$what Bank ${g.bank} now, or ride it?';
     return '$what ${_name(g.roller)} to roll.';

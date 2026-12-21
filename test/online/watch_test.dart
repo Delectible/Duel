@@ -169,6 +169,11 @@ void main() {
     t = tester;
     await watch('farkle', phone: 'small_land', bots: 1, options: {'target': 1000});
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('Bank!: every roll and bank shows, no BANK! to tap', (tester) async {
+    t = tester;
+    await watch('bank', options: {'rounds': 2});
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
 
 /// Kit's backend, noting every call to the referee.

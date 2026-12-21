@@ -89,6 +89,9 @@ Persona seatPersona(PartyService party, Doc m, int i) {
   return Persona(name: name, look: Look.headband, avatar: member?.persona.avatar ?? Avatar.forName(name));
 }
 
+/// [name] ending a sentence ("Farkle.", "Bank!").
+String _sentence(String name) => name.endsWith('!') ? name : '$name.';
+
 /// "Luca", "Luca and Sam", "Luca, Sam and Kit".
 String nameList(List<String> names) =>
     names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
@@ -147,7 +150,7 @@ class WatchOverCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'You watched ${gameName(match['game'] as String?)}. You’re in the next game.',
+                    'You watched ${_sentence(gameName(match['game'] as String?))} You’re in the next game.',
                     textAlign: TextAlign.center,
                     style: Toon.text(16, weight: FontWeight.w500),
                   ),
