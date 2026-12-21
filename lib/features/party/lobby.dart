@@ -281,6 +281,9 @@ class NowPlaying extends StatelessWidget {
         ? 'You’re playing.'
         : party.leftGame
         ? 'You left. Your seat is waiting.'
+        : party.watching
+        ? '${names.isNotEmpty ? '${_names(names)} ${names.length == 1 ? 'is' : 'are'} playing' : 'It started before you joined'}: '
+              'watch it live. You’re in the next game.'
         : names.isNotEmpty
         ? '${_names(names)} ${names.length == 1 ? 'is' : 'are'} playing: you’re in the next game.'
         : 'It started before you joined: you’re in the next game.';
@@ -310,6 +313,14 @@ class NowPlaying extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     onPressed: () => openGame(context, party),
                     child: Text('Back to the game', style: Toon.text(15)),
+                  ),
+                if (party.watching)
+                  ToonButton(
+                    key: const Key('watch game'),
+                    color: Toon.green,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    onPressed: () => openGame(context, party),
+                    child: Text('Watch', style: Toon.text(15)),
                   ),
                 if (party.leftGame)
                   ToonButton(

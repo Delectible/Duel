@@ -12,6 +12,7 @@ import 'package:duel_engine/cards.dart';
 import '../help/game_guide.dart';
 import '../../features/friends/other_devices.dart';
 import '../../features/settings/sound_controls.dart';
+import '../online/watching.dart';
 import '../theme/toon.dart';
 
 /// Pieces every game table uses: the top bar, the commentary strip, the
@@ -287,14 +288,22 @@ class GameTopBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: Toon.text(18, weight: FontWeight.w700)),
-              Text(
-                subtitle,
-                style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-              ),
+              if (WatchingScope.of(context))
+                WatchingLine(subtitle)
+              else
+                Text(
+                  subtitle,
+                  style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                ),
             ],
           ),
         ),
-        if (badge != null) badge! else if (ticket != null) StakeBadge(ticket!),
+        if (WatchingScope.of(context))
+          const SizedBox.shrink()
+        else if (badge != null)
+          badge!
+        else if (ticket != null)
+          StakeBadge(ticket!),
         const SizedBox(width: 8),
         // Your other devices in the app (a phone, a browser), small.
         const OtherDevicesChip(),

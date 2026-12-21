@@ -1158,6 +1158,17 @@ class Account extends ChangeNotifier {
 
   void _save() => _store.save(jsonEncode(_saved()));
 
+  /// A copy kept nowhere, for watching a party game: the game's stats,
+  /// results and feats land on it, never on you. Your name, face and looks
+  /// come along (making it sets the chosen card back and felt: the same).
+  Account sandbox() {
+    final j = _toJson()
+      ..remove('cashChips')
+      ..remove('cashIn')
+      ..remove('botGame');
+    return Account(store: MemoryStore()..data = jsonEncode(j));
+  }
+
   /// The account as saved, its choices' change times stamped.
   Map<String, Object?> _saved() {
     final j = _toJson();

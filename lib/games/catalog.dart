@@ -62,6 +62,7 @@ import 'sunk/ui/sunk_screen.dart';
 import 'tile_art.dart';
 import 'spades/ui/spades_screen.dart';
 import '../core/online/online_link.dart';
+import '../core/online/watching.dart';
 
 /// A game on the picker. Adding a game: its folder under lib/games/, plus
 /// one entry in [games].
@@ -212,6 +213,8 @@ class GameInfo {
                 ? 'You left this game. Rejoin takes your seat back as it stands.'
                 : party.inGame
                 ? 'You’re playing this one.'
+                : party.watching
+                ? 'This game started before you joined: watch it live. You’ll be in the next one.'
                 : 'This game started before you joined. You’ll be in the next one.',
           );
         }
@@ -301,7 +304,12 @@ final games = <GameInfo>[
     minutes: (players) => const {2: 10, 3: 15, 4: 20, 5: 30}[players] ?? 35,
     atHome: holdemAtHome,
     open: (setup, stake, _) => PokerScreen(bots: setup.botCount, difficulty: setup.difficulty, stake: stake),
-    openOnline: (party) => PokerScreen.online(party: party),
+    // Joined after it started: the live card until the next one.
+    openOnline: (party) => WatchGate(
+      party: party,
+      gameId: 'holdem',
+      builder: (party) => PokerScreen.online(party: party),
+    ),
   ),
   GameInfo(
     id: 'blackjack',
