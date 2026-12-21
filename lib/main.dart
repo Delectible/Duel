@@ -211,6 +211,8 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
 
   void _applySound() {
     Sound.on = widget.account.sound;
+    Haptics.on = widget.account.haptics;
+    Motion.userReduce = widget.account.reduceMotion;
     Sound.volume = widget.account.volume;
     Music.set(widget.account.music, widget.account.musicVolume);
   }

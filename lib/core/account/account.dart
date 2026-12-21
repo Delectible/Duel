@@ -159,6 +159,80 @@ class Account extends ChangeNotifier {
   bool get keepPlaying => _keepPlaying;
   set keepPlaying(bool v) => _change(() => _keepPlaying = v);
 
+  // --- How the app feels (this device only) -----------------------------------
+
+  /// The phone's little taps on buttons and choices (Settings' Vibration).
+  bool get haptics => _haptics;
+  bool _haptics = true;
+  set haptics(bool v) => _change(() => _haptics = v);
+
+  /// Settings' Reduce motion: menus change without gliding or easing in.
+  bool get reduceMotion => _reduceMotion;
+  bool _reduceMotion = false;
+  set reduceMotion(bool v) => _change(() => _reduceMotion = v);
+
+  /// Games pinned to the front of home (hold a tile), newest first.
+  List<String> get pinned => List.unmodifiable(_pinned);
+  final List<String> _pinned = [];
+
+  bool isPinned(String gameId) => _pinned.contains(gameId);
+
+  /// Pins [gameId] to the front of home, or lets it go.
+  void togglePin(String gameId) => _change(() {
+    if (!_pinned.remove(gameId)) _pinned.insert(0, gameId);
+  });
+
+  /// The games you last started, newest first (home's "Jump back in").
+  List<String> get recentGames => List.unmodifiable(_recent);
+  final List<String> _recent = [];
+  static const _recentKept = 4;
+
+  /// You started [gameId] (Play! in its preview, or its tile). Saved
+  /// quietly: home shows it the next time it builds, not under your finger.
+  void startedGame(String gameId) {
+    if (_recent.firstOrNull == gameId) return;
+    _recent
+      ..remove(gameId)
+      ..insert(0, gameId);
+    if (_recent.length > _recentKept) _recent.removeRange(_recentKept, _recent.length);
+    _save();
+  }
+
+  /// Where you last were in a screen with tabs (the Store's shelf, the
+  /// profile's face part), by screen: it opens there next time. Quiet.
+  String? lastTab(String screen) => _lastTabs[screen];
+  final Map<String, String> _lastTabs = {};
+
+  void rememberTab(String screen, String tab) {
+    if (_lastTabs[screen] == tab) return;
+    _lastTabs[screen] = tab;
+    _save();
+  }
+
+  Map<String, Object?> get _ui => {
+    if (!_haptics) 'haptics': false,
+    if (_reduceMotion) 'calm': true,
+    if (_pinned.isNotEmpty) 'pins': _pinned,
+    if (_recent.isNotEmpty) 'recent': _recent,
+    if (_lastTabs.isNotEmpty) 'tabs': _lastTabs,
+  };
+
+  void _readUi(Object? j) {
+    _haptics = true;
+    _reduceMotion = false;
+    _pinned.clear();
+    _recent.clear();
+    _lastTabs.clear();
+    if (j is! Map) return;
+    _haptics = j['haptics'] != false;
+    _reduceMotion = j['calm'] == true;
+    _pinned.addAll(((j['pins'] as List?) ?? const []).whereType<String>());
+    _recent.addAll(((j['recent'] as List?) ?? const []).whereType<String>());
+    ((j['tabs'] as Map?) ?? const {}).forEach((k, v) {
+      if (v is String) _lastTabs['$k'] = v;
+    });
+  }
+
   /// Sound effects on, and how loud (0..1).
   bool get sound => _sound;
   double get volume => _volume;
@@ -279,6 +353,7 @@ class Account extends ChangeNotifier {
     'left',
     'volume',
     'musicVolume',
+    'ui',
     'seatedAt',
     'partyScreen',
     'botGame',
@@ -300,6 +375,7 @@ class Account extends ChangeNotifier {
         if (data != null) 'wallet': true,
         'volume': volume,
         'musicVolume': musicVolume,
+        if (_ui.isNotEmpty) 'ui': _ui,
       }),
     );
     _read();
@@ -334,6 +410,7 @@ class Account extends ChangeNotifier {
       'musicVolume': _musicVolume,
       if (!_sound) 'sound': false,
       if (!_keepPlaying) 'keepPlaying': false,
+      if (_ui.isNotEmpty) 'ui': _ui,
       'music': _music?.name ?? 'off',
       'wallet': true,
       'tips': [..._tips.where(_phoneTips.contains)],
@@ -394,6 +471,7 @@ class Account extends ChangeNotifier {
     _theme = ThemeChoice.system;
     _pokerOdds = true;
     _keepPlaying = true;
+    _readUi(null);
     _sound = true;
     _music = newMusic;
     _track = newMusic ?? Track.lounge;
@@ -1111,6 +1189,7 @@ class Account extends ChangeNotifier {
       _partyScreen = j['partyScreen'] == true;
       _pokerOdds = j['odds'] as bool? ?? true;
       _keepPlaying = j['keepPlaying'] as bool? ?? true;
+      _readUi(j['ui']);
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
       _music = j['music'] == 'off' ? null : Track.values.asNameMap()[j['music']] ?? newMusic;
@@ -1227,6 +1306,7 @@ class Account extends ChangeNotifier {
     if (_partyScreen) 'partyScreen': true,
     if (!_pokerOdds) 'odds': false,
     if (!_keepPlaying) 'keepPlaying': false,
+    if (_ui.isNotEmpty) 'ui': _ui,
     if (!_sound) 'sound': false,
     'volume': _volume,
     'music': _music?.name ?? 'off',

@@ -47,6 +47,10 @@ class LaunchCurtain extends StatefulWidget {
   final Widget child;
   final Duration minimum, maximum;
 
+  /// The curtain is still over the app (what arrives with a flourish
+  /// waits for it to lift, so it's seen).
+  static final covering = ValueNotifier<bool>(false);
+
   static const lines = [
     'Shuffling the deck',
     'Teaching the bots to bluff',
@@ -85,6 +89,7 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
   @override
   void initState() {
     super.initState();
+    LaunchCurtain.covering.value = true;
     _poll = Timer.periodic(_tick, (_) => _check());
   }
 
@@ -93,6 +98,7 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
     if (waited < widget.minimum) return;
     if (waited < widget.maximum && !Startup.ready) return;
     _poll?.cancel();
+    LaunchCurtain.covering.value = false;
     _fade.forward().whenComplete(() {
       _loop.stop();
       if (mounted) setState(() => _up = false);
@@ -102,6 +108,7 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
   @override
   void dispose() {
     _poll?.cancel();
+    LaunchCurtain.covering.value = false;
     _intro.dispose();
     _loop.dispose();
     _fade.dispose();

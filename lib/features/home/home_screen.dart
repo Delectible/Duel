@@ -12,7 +12,11 @@ import '../../core/online/social.dart';
 import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
+import '../../core/startup/launch_curtain.dart';
+import '../../core/theme/controls.dart';
 import '../../core/theme/desktop.dart' show roomy;
+import '../../core/theme/ghost_mark.dart';
+import '../../core/theme/sheet.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
@@ -49,9 +53,28 @@ class HomeScreen extends StatelessWidget {
   /// The daily streak's bonus pops up (the real app; not tests).
   final bool dailyStreak;
 
+  /// The games have made their entrance (the first time home shows, they
+  /// arrive one after another; never again, not even scrolling new ones in).
+  static var _arrived = false;
+
+  @visibleForTesting
+  static void debugArriveAgain() => _arrived = false;
+
   @override
   Widget build(BuildContext context) {
     final setup = PlaySetupScope.of(context);
+    final account = AccountScope.of(context);
+    final arrive = !_arrived;
+    if (arrive) WidgetsBinding.instance.addPostFrameCallback((_) => _arrived = true);
+    // Pinned games first (newest pin first), the rest as ever.
+    final onHome = [
+      for (final g in games)
+        if (g.id != 'holdem' && !g.tabletop) g,
+    ];
+    final shown = [
+      for (final id in account.pinned) ...onHome.where((g) => g.id == id),
+      ...onHome.where((g) => !account.isPinned(g.id)),
+    ];
     final header = [
       const _TopBar(),
       // A new device (the real app): "Already play on another device?"
@@ -67,6 +90,8 @@ class HomeScreen extends StatelessWidget {
       const ConnectionBar(),
       // Your party is playing a game: which, and the way back to it.
       if (setup.mode == PlayMode.friends && setup.party != null) PartyGameCard(party: setup.party!),
+      // The games you last played, one tap away.
+      JumpBackIn(account: account, setup: setup),
       const SizedBox(height: 18),
       Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
       Text(
@@ -96,10 +121,39 @@ class HomeScreen extends StatelessWidget {
         crossAxisSpacing: 14,
         childAspectRatio: wide ? 1.0 : 0.82,
         children: [
-          _LoungeTile(setup: setup),
-          for (final g in games)
-            if (g.id != 'holdem' && !g.tabletop) GameTile(game: g, setup: setup),
+          for (final (i, tile) in <Widget>[
+            _LoungeTile(setup: setup),
+            for (final g in shown) GameTile(key: ValueKey('tile ${g.id}'), game: g, setup: setup),
+          ].indexed)
+            Appear(
+              key: tile.key == null ? null : ValueKey('arrive ${tile.key}'),
+              on: arrive,
+              // Each a beat after the last (the far ones all together).
+              delay: Duration(milliseconds: 40 * min(i, 8)),
+              wait: LaunchCurtain.covering,
+              child: tile,
+            ),
         ],
+      ),
+    );
+    // How to pin: said once, quietly, under the games.
+    final pinHint = SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.push_pin_rounded, size: 15, color: Toon.muted),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '${Desktop.hints ? 'Right-click' : 'Hold'} a game to pin it to the front.',
+                textAlign: TextAlign.center,
+                style: Toon.note,
+              ),
+            ),
+          ],
+        ),
       ),
     );
     return _MatchWatcher(
@@ -130,9 +184,10 @@ class HomeScreen extends StatelessWidget {
                             slivers: [
                               grid(
                                 box.maxWidth - side - m,
-                                padding: EdgeInsets.fromLTRB(8, 14 + m / 3, 16 + m, 24),
+                                padding: EdgeInsets.fromLTRB(8, 14 + m / 3, 16 + m, 16),
                                 wide: true,
                               ),
+                              pinHint,
                             ],
                           ),
                         ),
@@ -145,7 +200,8 @@ class HomeScreen extends StatelessWidget {
                         padding: EdgeInsets.fromLTRB(16 + m, 12, 16 + m, 0),
                         sliver: SliverList.list(children: header),
                       ),
-                      grid(box.maxWidth - 2 * m, padding: EdgeInsets.fromLTRB(16 + m, 0, 16 + m, 24)),
+                      grid(box.maxWidth - 2 * m, padding: EdgeInsets.fromLTRB(16 + m, 0, 16 + m, 16)),
+                      pinHint,
                     ],
                   );
                 },
@@ -286,21 +342,7 @@ class _StoreButton extends StatelessWidget {
         ),
       ),
       if (ready > 0)
-        Positioned(
-          right: -5,
-          top: -5,
-          child: Container(
-            key: const Key('store ready'),
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: Toon.box(Toon.red, radius: 11, shadow: 0),
-            child: Text(
-              '$ready',
-              style: Toon.text(12, weight: FontWeight.w700, color: Colors.white),
-            ),
-          ),
-        ),
+        Positioned(right: -5, top: -5, child: CountDot(ready, key: const Key('store ready'), size: 22)),
     ],
   );
 }
@@ -525,36 +567,33 @@ class GameTile extends StatelessWidget {
     final playable = blocked == null || current;
     final why = blocked?.$1;
 
-    // Games open their preview first (only Play! there starts one); a
-    // direct one (Blackjack) opens itself (with the party: its preview,
-    // for the stake and the rounds).
+    final account = AccountScope.of(context);
+    final pinned = account.isPinned(game.id);
     void tap() {
       Sound.play(Sfx.tap, gain: 0.6);
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => game.direct && game.open != null && setup.mode != PlayMode.friends
-              ? game.open!(
-                  setup,
-                  StakeTicket(
-                    account: AccountScope.read(context),
-                    gameId: game.id,
-                    stake: 0,
-                    opponents: 0,
-                    difficulty: setup.difficulty,
-                  ),
-                  null,
-                )
-              : GamePreviewScreen(game: game),
-        ),
+      openGameFromHome(context, game, setup);
+    }
+
+    // Held (or right-clicked): pinned to the front of home, or let go.
+    void pin() {
+      Haptics.thud();
+      account.togglePin(game.id);
+      toonSnack(
+        context,
+        pinned ? '${game.name} unpinned.' : '${game.name} pinned to the front.',
+        icon: pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
       );
     }
 
     return Semantics(
       button: true,
       enabled: playable,
-      label: '${game.name}, ${game.playersLabel}${why == null ? '' : ', $why'}',
+      label: '${game.name}, ${game.playersLabel}${why == null ? '' : ', $why'}${pinned ? ', pinned' : ''}',
+      onLongPressHint: pinned ? 'Unpin' : 'Pin to the front',
       child: GestureDetector(
         onTap: tap,
+        onLongPress: pin,
+        onSecondaryTap: pin,
         child: Squish(
           child: AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
@@ -591,12 +630,122 @@ class GameTile extends StatelessWidget {
                     ],
                   ),
                   if (why != null) Positioned(right: 0, top: 0, child: _Badge(why, now: current)),
+                  if (pinned)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      child: Container(
+                        key: Key('pinned ${game.id}'),
+                        padding: const EdgeInsets.all(3),
+                        decoration: Toon.box(Toon.yellow, radius: 9, shadow: 2),
+                        child: const Icon(Icons.push_pin_rounded, size: 14, color: Toon.inkLight),
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
         ),
       ).tileLift,
+    );
+  }
+}
+
+/// Opens [game] as its tile does: its preview first (only Play! there
+/// starts one); a direct one (Blackjack) opens itself (with the party:
+/// its preview, for the stake and the rounds). Hold'em is the Poker
+/// Lounge against bots.
+void openGameFromHome(BuildContext context, GameInfo game, PlaySetup setup) {
+  final bots = setup.mode != PlayMode.friends;
+  if (game.direct && game.open != null && bots) AccountScope.read(context).startedGame(game.id);
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => game.id == 'holdem' && bots
+          ? const LoungeScreen()
+          : game.direct && game.open != null && bots
+          ? game.open!(
+              setup,
+              StakeTicket(
+                account: AccountScope.read(context),
+                gameId: game.id,
+                stake: 0,
+                opponents: 0,
+                difficulty: setup.difficulty,
+              ),
+              null,
+            )
+          : GamePreviewScreen(game: game),
+    ),
+  );
+}
+
+/// "Jump back in": the games you last started, as a row of small tiles
+/// that open them as home's own tiles do. Nothing until you've played.
+class JumpBackIn extends StatelessWidget {
+  const JumpBackIn({super.key, required this.account, required this.setup});
+
+  final Account account;
+  final PlaySetup setup;
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = [
+      for (final id in account.recentGames)
+        if (gameById(id) case final g? when g.available) g,
+    ].take(3).toList();
+    if (recent.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        key: const Key('jump back in'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Jump back in',
+            style: Toon.text(15, weight: FontWeight.w700, color: Toon.muted),
+          ),
+          const SizedBox(height: 6),
+          MouseDragScroll(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: Row(
+                children: [
+                  for (final g in recent)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ToonButton(
+                        key: Key('recent ${g.id}'),
+                        color: Toon.card,
+                        radius: 14,
+                        padding: const EdgeInsets.fromLTRB(5, 5, 12, 5),
+                        onPressed: () => openGameFromHome(context, g, setup),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 32,
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                color: g.color,
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(color: Toon.ink, width: 2),
+                              ),
+                              child: FittedBox(child: g.art(context)),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(g.id == 'holdem' ? "Hold'em" : g.name, style: Toon.text(15)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -619,21 +768,39 @@ class _Badge extends StatelessWidget {
 
 /// Version and what's new in each version.
 void showAboutSheet(BuildContext context) {
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    backgroundColor: Toon.paper,
+  showToonSheet<void>(
+    context,
+    fit: true,
     builder: (context) => SafeArea(
       child: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         children: [
-          Text('${AppInfo.name} ${AppInfo.version}', style: Toon.text(22, weight: FontWeight.w700)),
-          const SizedBox(height: 12),
+          Row(
+            children: [
+              const GhostMark(size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(AppInfo.name, style: Toon.text(24, weight: FontWeight.w700)),
+                    Text('Version ${AppInfo.version}', style: Toon.note.copyWith(fontSize: 14)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           for (final (version, notes) in AppInfo.revisions) ...[
-            Text(version, style: Toon.text(16)),
-            for (final note in notes) Text('• $note', style: Toon.text(15, weight: FontWeight.w500)),
-            const SizedBox(height: 8),
+            Text(version, style: Toon.text(16, weight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            for (final note in notes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text('• $note', style: Toon.body),
+              ),
+            const SizedBox(height: 10),
           ],
         ],
       ),

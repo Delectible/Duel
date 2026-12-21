@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/store/shop.dart';
+import '../../core/theme/controls.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
@@ -35,19 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       body: SplitPage(
         left: [
-          Row(
-            children: [
-              ToonButton(
-                color: Toon.card,
-                padding: const EdgeInsets.all(8),
-                tooltip: 'Back',
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 12),
-              Text('Profile', style: Toon.text(26, weight: FontWeight.w700)),
-            ],
-          ),
+          const PageHeader('Profile'),
           const SizedBox(height: 16),
           Center(
             child: Container(
@@ -71,23 +60,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 14),
           Text('Name', style: Toon.text(16)),
           const SizedBox(height: 6),
-          ToonBox(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            shadow: 3,
-            child: TextField(
-              key: const Key('name'),
-              controller: _name,
-              maxLength: 14,
-              textCapitalization: TextCapitalization.words,
-              style: Toon.text(20),
-              cursorColor: Toon.fg,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                counterText: '',
-                hintText: 'Your name',
-              ),
-              onChanged: (v) => account.name = v,
-            ),
+          ToonField(
+            fieldKey: const Key('name'),
+            controller: _name,
+            maxLength: 14,
+            capitalization: TextCapitalization.words,
+            hint: 'Your name',
+            onChanged: (v) => account.name = v,
           ),
           // Online: your friend code and your friends.
           const FriendsCard(),
@@ -119,8 +98,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 20),
           Text('Your games', style: Toon.text(20, weight: FontWeight.w700)),
           const SizedBox(height: 8),
-          for (final g in games.where((g) => g.available))
-            _StatsRow(game: g, stats: account.stats(g.id), account: account),
+          ..._record(account),
           const SizedBox(height: 12),
           Text(
             "Achievements, rivals and your poker record: in the Poker Lounge.",
@@ -130,6 +108,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+}
+
+/// How each game has gone: the ones you've played, most played first, then
+/// the rest in one quiet line (a wall of "0 played" says nothing).
+List<Widget> _record(Account account) {
+  final all = games.where((g) => g.available).toList();
+  final played = all.where((g) => account.stats(g.id).played > 0).toList()
+    ..sort((a, b) => account.stats(b.id).played.compareTo(account.stats(a.id).played));
+  final rest = all.where((g) => account.stats(g.id).played == 0).toList();
+  return [
+    if (played.isEmpty)
+      const ToonBox(
+        shadow: 3,
+        child: EmptyState(
+          key: Key('no games yet'),
+          icon: Icons.emoji_events_rounded,
+          tint: Toon.yellow,
+          title: 'No games yet',
+          line: 'Play one and your record starts here.',
+        ),
+      ),
+    for (final g in played) _StatsRow(game: g, stats: account.stats(g.id), account: account),
+    if (played.isNotEmpty && rest.isNotEmpty)
+      Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          'Still to try: ${rest.map((g) => g.name).join(', ')}.',
+          style: Toon.note.copyWith(fontSize: 14),
+        ),
+      ),
+  ];
 }
 
 /// Build your face: a tab per part, every option drawn on your own face
@@ -144,7 +153,7 @@ class _AvatarPicker extends StatefulWidget {
 }
 
 class _AvatarPickerState extends State<_AvatarPicker> {
-  var _part = FacePart.color;
+  late var _part = FacePart.values.asNameMap()[widget.account.lastTab('face')] ?? FacePart.color;
 
   static const _tabs = <(FacePart, String, IconData, List<Enum>)>[
     (FacePart.color, 'Skin', Icons.palette_rounded, AvatarColor.values),
@@ -171,6 +180,8 @@ class _AvatarPickerState extends State<_AvatarPicker> {
   Widget build(BuildContext context) {
     final account = widget.account;
     final a = account.avatar;
+    // (Locals: the grid easing out still draws the part it was built for.)
+    final part = _part;
     final (_, _, _, values) = _tabs.firstWhere((t) => t.$1 == _part);
     // Close-ups for the small parts; the whole face for the rest.
     final closeUp = const {FacePart.eyes, FacePart.nose, FacePart.mouth}.contains(_part);
@@ -205,125 +216,124 @@ class _AvatarPickerState extends State<_AvatarPicker> {
           runSpacing: 8,
           children: [
             for (final (part, label, icon, _) in _tabs)
-              ToonButton(
+              ToonChoice(
                 key: Key('tab ${part.name}'),
-                color: part == _part ? Toon.yellow : Toon.card,
-                radius: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                onPressed: () => setState(() => _part = part),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 18, color: Toon.on(part == _part ? Toon.yellow : Toon.card)),
-                    const SizedBox(width: 5),
-                    Text(
-                      label,
-                      style: Toon.text(14, color: Toon.on(part == _part ? Toon.yellow : Toon.card)),
-                    ),
-                  ],
-                ),
+                label: label,
+                icon: icon,
+                on: part == _part,
+                onTap: () {
+                  account.rememberTab('face', part.name);
+                  setState(() => _part = part);
+                },
               ),
           ],
         ),
         const SizedBox(height: 8),
-        LayoutBuilder(
-          builder: (context, box) {
-            final cols = max(4, (box.maxWidth / 84).floor());
-            final size = (box.maxWidth - 8 * (cols - 1)) / cols;
-            return Wrap(
-              key: Key('grid ${_part.name}'),
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final v in values)
-                  () {
-                    final option = a.withPart(_part, v);
-                    final on = a.partValue(_part) == v;
-                    final item = ShopItem.face(_part, v);
-                    final locked = !account.owns(item);
-                    return GestureDetector(
-                      key: Key('pick ${_part.name} ${v.name}'),
-                      // Locked: the store, on that item.
-                      onTap: locked
-                          ? () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => StoreScreen(tab: StoreTab.face, item: item),
-                              ),
-                            )
-                          : () => account.avatar = option,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: size,
-                        height: size,
-                        padding: const EdgeInsets.all(4),
-                        decoration: Toon.box(on ? Toon.yellow : Toon.card, radius: 14, shadow: on ? 0 : 3),
-                        child: Semantics(
-                          label: v.name,
-                          selected: on,
-                          child: Stack(
-                            children: [
-                              if (closeUp)
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Face.part(option, _part, size: size - 8),
-                                )
-                              else
-                                Face.of(option, size: size - 8),
-                              if (locked)
-                                Positioned.fill(
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: Toon.paper.withValues(alpha: 0.45),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
+        Swap(
+          child: LayoutBuilder(
+            key: ValueKey(part),
+            builder: (context, box) {
+              final cols = max(4, (box.maxWidth / 84).floor());
+              final size = (box.maxWidth - 8 * (cols - 1)) / cols;
+              return Wrap(
+                key: Key('grid ${part.name}'),
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final v in values)
+                    () {
+                      final option = a.withPart(part, v);
+                      final on = a.partValue(part) == v;
+                      final item = ShopItem.face(part, v);
+                      final locked = !account.owns(item);
+                      return GestureDetector(
+                        key: Key('pick ${part.name} ${v.name}'),
+                        // Locked: the store, on that item.
+                        onTap: locked
+                            ? () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => StoreScreen(tab: StoreTab.face, item: item),
                                 ),
-                              if (locked)
-                                Positioned(
-                                  left: 0,
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Center(
+                              )
+                            : () {
+                                if (!on) Haptics.tick();
+                                account.avatar = option;
+                              },
+                        child: AnimatedContainer(
+                          duration: Motion.of(Motion.normal),
+                          curve: Motion.ease,
+                          width: size,
+                          height: size,
+                          padding: const EdgeInsets.all(4),
+                          decoration: Toon.box(on ? Toon.yellow : Toon.card, radius: 14, shadow: on ? 0 : 3),
+                          child: Semantics(
+                            label: v.name,
+                            selected: on,
+                            child: Stack(
+                              children: [
+                                if (closeUp)
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Face.part(option, part, size: size - 8),
+                                  )
+                                else
+                                  Face.of(option, size: size - 8),
+                                if (locked)
+                                  Positioned.fill(
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                      decoration: Toon.box(Toon.yellow, radius: 6, shadow: 0),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.lock_rounded, size: 11, color: Toon.inkLight),
-                                          const SizedBox(width: 2),
-                                          Text(
-                                            chips(item.price),
-                                            style: Toon.text(
-                                              10,
-                                              weight: FontWeight.w700,
-                                              color: Toon.inkLight,
-                                            ),
-                                          ),
-                                        ],
+                                      decoration: BoxDecoration(
+                                        color: Toon.paper.withValues(alpha: 0.45),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                     ),
                                   ),
-                                ),
-                              if (v.name == 'none')
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                                    decoration: Toon.box(Toon.paper, radius: 6, shadow: 0),
-                                    child: Text('None', style: Toon.text(10)),
+                                if (locked)
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Center(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                        decoration: Toon.box(Toon.yellow, radius: 6, shadow: 0),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.lock_rounded, size: 11, color: Toon.inkLight),
+                                            const SizedBox(width: 2),
+                                            Text(
+                                              chips(item.price),
+                                              style: Toon.text(
+                                                10,
+                                                weight: FontWeight.w700,
+                                                color: Toon.inkLight,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                            ],
+                                if (v.name == 'none')
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                                      decoration: Toon.box(Toon.paper, radius: 6, shadow: 0),
+                                      child: Text('None', style: Toon.text(10)),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ).clickable;
-                  }(),
-              ],
-            );
-          },
+                      ).clickable;
+                    }(),
+                ],
+              );
+            },
+          ),
         ),
       ],
     );
@@ -344,9 +354,10 @@ class _Wallet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(debt ? 'In debt' : 'Balance', style: Toon.text(14, color: Toon.inkLight)),
-          Text(
-            account.money(debt ? -account.balance : account.balance),
+          RollingNumber(
             key: const Key('balance'),
+            value: debt ? -account.balance : account.balance,
+            format: account.money,
             style: Toon.text(30, weight: FontWeight.w700, color: Toon.inkLight),
           ),
           const SizedBox(height: 4),

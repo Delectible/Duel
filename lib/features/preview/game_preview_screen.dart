@@ -320,6 +320,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                     ..hideCurrentSnackBar()
                                     ..showSnackBar(SnackBar(content: Text(error)));
                                 } else {
+                                  account.startedGame(game.id);
                                   closePreview(context);
                                 }
                               }
@@ -327,6 +328,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                 // Against bots in a party: it asks, then
                                 // leaves the party (and its game) first.
                                 if (!await playWithoutParty(context) || !context.mounted) return;
+                                account.startedGame(game.id);
                                 // The stake is taken now; the game settles it.
                                 final ticket = StakeTicket(
                                   account: account,

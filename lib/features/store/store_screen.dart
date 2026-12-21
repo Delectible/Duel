@@ -8,6 +8,7 @@ import '../../core/sound/sound.dart';
 import '../../core/theme/record.dart';
 import '../../core/store/cosmetics.dart';
 import '../../core/store/shop.dart';
+import '../../core/theme/controls.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -35,9 +36,11 @@ enum StoreTab {
 /// and three small daily challenges that pay pips. Your face is still put
 /// together in the profile; this is where the fancy parts come from.
 class StoreScreen extends StatefulWidget {
-  const StoreScreen({super.key, this.tab = StoreTab.daily, this.item});
+  const StoreScreen({super.key, this.tab, this.item});
 
-  final StoreTab tab;
+  /// The shelf to open on. None: a daily challenge waiting to be
+  /// collected, else the shelf you were last at.
+  final StoreTab? tab;
 
   /// Opened on this item (a locked part tapped in the profile).
   final ShopItem? item;
@@ -50,7 +53,18 @@ class StoreScreen extends StatefulWidget {
 const previewTime = Duration(seconds: 30);
 
 class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStateMixin {
-  late var _tab = widget.tab;
+  late StoreTab _tab = () {
+    final account = AccountScope.read(context);
+    return widget.tab ??
+        (account.dailyReady > 0 ? null : StoreTab.values.asNameMap()[account.lastTab('store')]) ??
+        StoreTab.daily;
+  }();
+
+  void _show(StoreTab t) {
+    AccountScope.read(context).rememberTab('store', t.name);
+    setState(() => _tab = t);
+  }
+
   late var _part = widget.item?.part ?? FacePart.hat;
   late ShopItem? _picked = widget.item;
 
@@ -116,6 +130,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
     final sets = account.buy(item);
     if (sets == null) return;
     Sound.play(Sfx.chips);
+    Haptics.confirm();
     for (final s in sets) {
       Sound.later(Sfx.winMedium, 300);
       _toast('${s.name} set complete! +${account.money(s.prize)}', s.color);
@@ -135,26 +150,27 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   /// you're wearing (and the music playing) stays as it is.
   Future<void> _buyAll(Account account, List<ShopItem> items, String what) async {
     final total = items.fold(0, (sum, i) => sum + i.price);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Toon.card,
-        title: Text('Buy all $what?', style: Toon.text(20, weight: FontWeight.w700)),
-        content: Text(
-          '${items.length} item${items.length == 1 ? '' : 's'} for ${account.money(total)}. '
-          'You keep what you have on now.',
-          style: Toon.text(16, weight: FontWeight.w500),
-        ),
+    final sure = await showToonDialog<bool>(
+      context,
+      builder: (context) => ToonDialog(
+        icon: Icons.shopping_bag_rounded,
+        tint: Toon.green,
+        title: 'Buy all $what?',
+        body:
+            '${items.length} item${items.length == 1 ? '' : 's'} for ${account.money(total)}. '
+            'You keep what you have on now.',
         actions: [
-          TextButton(
+          ToonButton(
             key: const Key('buy all no'),
+            color: Toon.card,
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Not now', style: Toon.text(16)),
+            child: const FittedBox(child: Text('Not now', maxLines: 1)),
           ),
-          TextButton(
+          ToonButton(
             key: const Key('buy all yes'),
+            color: Toon.green,
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text('Buy all', style: Toon.text(16, color: Toon.purple)),
+            child: const FittedBox(child: Text('Buy all', maxLines: 1)),
           ),
         ],
       ),
@@ -271,45 +287,51 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
         runSpacing: 8,
         children: [
           for (final t in StoreTab.values)
-            _Chip(
+            ToonChoice(
               key: Key('store ${t.name}'),
               label: t.label,
               icon: t.icon,
               on: t == _tab,
               badge: t == StoreTab.daily ? account.dailyReady : 0,
-              onTap: () => setState(() => _tab = t),
+              onTap: () => _show(t),
             ),
         ],
       ),
       const SizedBox(height: 12),
       _buyAllButton(account),
-      switch (_tab) {
-        StoreTab.daily => _Daily(account: account),
-        StoreTab.face => _FaceShelf(
-          account: account,
-          part: _part,
-          picked: _picked,
-          onPart: (p) => setState(() => _part = p),
-          onPick: _pick,
-          menu: (i) => _menuFor(account, i),
+      // One shelf eases out as the next comes in.
+      Swap(
+        child: KeyedSubtree(
+          key: ValueKey('shelf ${_tab.name}${_tab == StoreTab.face ? ' ${_part.name}' : ''}'),
+          child: switch (_tab) {
+            StoreTab.daily => _Daily(account: account),
+            StoreTab.face => _FaceShelf(
+              account: account,
+              part: _part,
+              picked: _picked,
+              onPart: (p) => setState(() => _part = p),
+              onPick: _pick,
+              menu: (i) => _menuFor(account, i),
+            ),
+            StoreTab.backs => _Grid(
+              account: account,
+              items: Shop.all.where((i) => i.kind == ItemKind.back).toList(),
+              picked: _picked,
+              onPick: _pick,
+              menu: (i) => _menuFor(account, i),
+            ),
+            StoreTab.felts => _Grid(
+              account: account,
+              items: Shop.all.where((i) => i.kind == ItemKind.felt).toList(),
+              picked: _picked,
+              onPick: _pick,
+              menu: (i) => _menuFor(account, i),
+            ),
+            StoreTab.music => _MusicShelf(account: account, picked: _picked, onPick: _pick),
+            StoreTab.sets => _Sets(account: account, onPick: _pick),
+          },
         ),
-        StoreTab.backs => _Grid(
-          account: account,
-          items: Shop.all.where((i) => i.kind == ItemKind.back).toList(),
-          picked: _picked,
-          onPick: _pick,
-          menu: (i) => _menuFor(account, i),
-        ),
-        StoreTab.felts => _Grid(
-          account: account,
-          items: Shop.all.where((i) => i.kind == ItemKind.felt).toList(),
-          picked: _picked,
-          onPick: _pick,
-          menu: (i) => _menuFor(account, i),
-        ),
-        StoreTab.music => _MusicShelf(account: account, picked: _picked, onPick: _pick),
-        StoreTab.sets => _Sets(account: account, onPick: _pick),
-      },
+      ),
       const SizedBox(height: 16),
     ];
     // The preview stays put while the shelves scroll, so you always see
@@ -398,62 +420,6 @@ class _Balance extends StatelessWidget {
       style: Toon.text(16, weight: FontWeight.w700, color: Toon.inkLight),
     ),
   );
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.on,
-    required this.onTap,
-    this.badge = 0,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool on;
-  final VoidCallback onTap;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = on ? Toon.yellow : Toon.card;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        ToonButton(
-          color: color,
-          radius: 12,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          onPressed: onTap,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: Toon.on(color)),
-              const SizedBox(width: 5),
-              Text(label, style: Toon.text(14, color: Toon.on(color))),
-            ],
-          ),
-        ),
-        if (badge > 0)
-          Positioned(
-            right: -6,
-            top: -6,
-            child: Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: Toon.box(Toon.red, radius: 11, shadow: 0),
-              child: Text(
-                '$badge',
-                style: Toon.text(12, weight: FontWeight.w700, color: Colors.white),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 /// The item you're looking at, tried on: your face wearing it, a card in
@@ -699,16 +665,13 @@ class _FaceShelf extends StatelessWidget {
         runSpacing: 6,
         children: [
           for (final p in Shop.faceParts)
-            ToonButton(
+            ToonChoice(
               key: Key('shelf ${p.name}'),
-              color: p == part ? Toon.blue : Toon.card,
-              radius: 10,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              onPressed: () => onPart(p),
-              child: Text(
-                _names[p]!,
-                style: Toon.text(13, color: Toon.on(p == part ? Toon.blue : Toon.card)),
-              ),
+              label: _names[p]!,
+              on: p == part,
+              color: Toon.blue,
+              small: true,
+              onTap: () => onPart(p),
             ),
         ],
       ),
@@ -1057,8 +1020,7 @@ class _Daily extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Three small goals a day. Finish one and collect its pips. New ones every morning; '
-          'nothing carries over and nothing is lost.',
+          'Three small goals a day, new every morning.',
           style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
         ),
         const SizedBox(height: 10),
@@ -1077,15 +1039,7 @@ class _Daily extends StatelessWidget {
                       children: [
                         Text(today[i].title, style: Toon.text(16, weight: FontWeight.w700)),
                         const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: account.dailyProgress(i) / today[i].goal,
-                            minHeight: 10,
-                            backgroundColor: Toon.grey,
-                            color: Toon.green,
-                          ),
-                        ),
+                        ToonMeter(value: account.dailyProgress(i) / today[i].goal),
                         const SizedBox(height: 4),
                         Text(
                           '${account.dailyProgress(i)} / ${today[i].goal} · ${account.money(today[i].reward)}',
@@ -1104,7 +1058,10 @@ class _Daily extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       onPressed: account.dailyDone(i)
                           ? () {
-                              if (account.claimDaily(i)) Sound.play(Sfx.collect);
+                              if (account.claimDaily(i)) {
+                                Sound.play(Sfx.collect);
+                                Haptics.confirm();
+                              }
                             }
                           : null,
                       child: Text('Collect', style: Toon.text(15, weight: FontWeight.w700)),
@@ -1305,7 +1262,7 @@ class _RecordSceneState extends State<_RecordScene> with SingleTickerProviderSta
         bottom: 10,
         child: Icon(
           widget.playing ? Icons.music_note_rounded : Icons.play_circle_fill_rounded,
-          color: Colors.white.withValues(alpha: 0.8),
+          color: Toon.white.withValues(alpha: 0.8),
           size: widget.art * 0.2,
         ),
       ),
