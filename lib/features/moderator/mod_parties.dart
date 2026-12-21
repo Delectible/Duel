@@ -7,6 +7,8 @@ import '../../core/online/party.dart';
 import '../../core/theme/toon.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
+import 'mod_people.dart';
+import '../../core/web/desktop.dart';
 
 /// Every party with who's in it: kick someone, end its game, end it.
 /// Live games whose party isn't listed come after.
@@ -15,30 +17,6 @@ class PartiesTab extends StatelessWidget {
 
   final Doc data;
   final ModController controller;
-
-  Future<void> _do(
-    BuildContext context, {
-    required String title,
-    required String text,
-    required Doc body,
-    required String done,
-    String go = 'Do it',
-  }) async {
-    final reason = await confirmAction(context, title: title, text: text, go: go);
-    if (reason == null || !context.mounted) return;
-    await runAction(context, () => controller.act({...body, if (reason.isNotEmpty) 'reason': reason}), done);
-  }
-
-  void _endGame(BuildContext context, Doc game) => unawaited(
-    _do(
-      context,
-      title: 'End this ${game['game']} game?',
-      text: 'Everyone still in gets their stake back, as when the host ends it.',
-      body: {'kind': 'endMatch', 'match': game['id']},
-      done: 'Game ended',
-      go: 'End it',
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +58,10 @@ class PartiesTab extends StatelessWidget {
               radius: 10,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               onPressed: () => unawaited(
-                _do(
+                _partyDo(
                   context,
+                  controller,
+                  icon: Icons.cleaning_services_rounded,
                   title: 'Clear everything idle for $hours h?',
                   text:
                       'Live games nobody has touched for $hours hours end (stakes back to those still in), '
@@ -96,34 +76,13 @@ class PartiesTab extends StatelessWidget {
           ],
         ),
         ModHeading('Parties', note: parties.length >= 50 ? 'the 50 changed last' : 'changed last first'),
-        if (parties.isEmpty) Text('None open.', style: Toon.text(15, color: Toon.muted)),
-        for (final p in parties)
-          PartyCard(
-            party: p,
-            onEndGame: (g) => _endGame(context, g),
-            onKick: (m) => unawaited(
-              _do(
-                context,
-                title: 'Kick ${m['name']}?',
-                text:
-                    'Out of party ${p['code']}, as if they left: a game they’re in carries on without them '
-                    '(a bot or the others).',
-                body: {'kind': 'kick', 'party': p['id'], 'uid': m['uid']},
-                done: '${m['name']} kicked',
-                go: 'Kick',
-              ),
-            ),
-            onEnd: () => unawaited(
-              _do(
-                context,
-                title: 'End party ${p['code']}?',
-                text: 'Its live game ends (stakes back) and the party closes: its code stops working.',
-                body: {'kind': 'endParty', 'party': p['id']},
-                done: 'Party ended',
-                go: 'End it',
-              ),
-            ),
+        if (parties.isEmpty)
+          const ModBlank(
+            'No parties open',
+            note: 'They show here as people make them.',
+            icon: Icons.groups_rounded,
           ),
+        for (final p in parties) Appear(key: ValueKey(p['id']), child: partyCard(context, controller, p)),
         if (others.isNotEmpty) ...[
           const ModHeading('Other live games', note: 'their party isn’t listed above'),
           for (final m in others)
@@ -133,13 +92,77 @@ class PartiesTab extends StatelessWidget {
               color: m['stuck'] == true ? stuckTint() : null,
               tags: _gameTags(m),
               lines: [((m['names'] as List?) ?? const []).join(', '), _gameLine(m)],
-              trailing: RowButton('End', onPressed: () => _endGame(context, m)),
+              trailing: RowButton('End', onPressed: () => _endGame(context, controller, m)),
             ),
         ],
       ],
     );
   }
 }
+
+Future<void> _partyDo(
+  BuildContext context,
+  ModController controller, {
+  required String title,
+  required String text,
+  required Doc body,
+  required String done,
+  String go = 'Do it',
+  IconData icon = Icons.help_rounded,
+}) async {
+  final reason = await confirmAction(context, title: title, text: text, go: go, icon: icon);
+  if (reason == null || !context.mounted) return;
+  await runAction(context, () => controller.act({...body, if (reason.isNotEmpty) 'reason': reason}), done);
+}
+
+void _endGame(BuildContext context, ModController controller, Doc game) => unawaited(
+  _partyDo(
+    context,
+    controller,
+    icon: Icons.sports_esports_rounded,
+    title: 'End this ${game['game']} game?',
+    text: 'Everyone still in gets their stake back, as when the host ends it. This can’t be undone.',
+    body: {'kind': 'endMatch', 'match': game['id']},
+    done: 'Game ended',
+    go: 'End it',
+  ),
+);
+
+/// A party's card with its buttons wired up: kick, end its game, end it;
+/// a tap on a member opens their sheet.
+Widget partyCard(BuildContext context, ModController controller, Doc p) => PartyCard(
+  party: p,
+  onEndGame: (g) => _endGame(context, controller, g),
+  onMember: (m) => showPlayerSheet(context, controller, '${m['uid']}'),
+  onKick: (m) => unawaited(
+    _partyDo(
+      context,
+      controller,
+      icon: Icons.logout_rounded,
+      title: 'Kick ${m['name']}?',
+      text:
+          'Out of party ${p['code']}, as if they left: a game they’re in carries on without them '
+          '(a bot or the others). They can join again with the code: to keep them out, suspend them.',
+      body: {'kind': 'kick', 'party': p['id'], 'uid': m['uid']},
+      done: '${m['name']} kicked',
+      go: 'Kick',
+    ),
+  ),
+  onEnd: () => unawaited(
+    _partyDo(
+      context,
+      controller,
+      icon: Icons.groups_rounded,
+      title: 'End party ${p['code']}?',
+      text:
+          'Its live game ends (stakes back) and the party closes: its code stops working. This can’t be '
+          'undone.',
+      body: {'kind': 'endParty', 'party': p['id']},
+      done: 'Party ended',
+      go: 'End it',
+    ),
+  ),
+);
 
 List<Widget> _gameTags(Doc m) => [
   if (m['stuck'] == true) const Tag('stuck', color: Toon.red),
@@ -163,12 +186,16 @@ class PartyCard extends StatelessWidget {
     required this.onKick,
     required this.onEndGame,
     required this.onEnd,
+    this.onMember,
   });
 
   final Doc party;
   final void Function(Doc member) onKick;
   final void Function(Doc game) onEndGame;
   final VoidCallback onEnd;
+
+  /// A tap on a member (their sheet).
+  final void Function(Doc member)? onMember;
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +221,7 @@ class PartyCard extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       Text('${p['code'] ?? '?'}', style: Toon.text(20, weight: FontWeight.w700)),
+                      Padding(padding: const EdgeInsets.only(left: 8), child: CopyId('${p['id']}')),
                       if (game != null) Tag('${game['game']}', color: Toon.green),
                       if (lingering) const Tag('idle', color: Toon.orange),
                     ],
@@ -218,7 +246,12 @@ class PartyCard extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             for (final m in members)
-              _MemberRow(member: m, onKick: () => onKick(m), kickKey: Key('mod kick ${p['id']} ${m['uid']}')),
+              _MemberRow(
+                member: m,
+                onKick: () => onKick(m),
+                onTap: onMember == null ? null : () => onMember!(m),
+                kickKey: Key('mod kick ${p['id']} ${m['uid']}'),
+              ),
             if (members.isEmpty) Text('Nobody left in it.', style: Toon.text(14, color: Toon.muted)),
           ],
         ),
@@ -275,10 +308,11 @@ class _GameStrip extends StatelessWidget {
 /// A member: face (crowned for the host), name, here or away and what
 /// they're doing, and Kick.
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.onKick, required this.kickKey});
+  const _MemberRow({required this.member, required this.onKick, required this.kickKey, this.onTap});
 
   final Doc member;
   final VoidCallback onKick;
+  final VoidCallback? onTap;
   final Key kickKey;
 
   @override
@@ -294,58 +328,62 @@ class _MemberRow extends StatelessWidget {
         : 'Not in the app';
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 40,
-            height: 40,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(left: 2, top: 4, child: faceOf(m['face'], size: 34)),
-                if (host)
-                  Positioned(
-                    right: -6,
-                    top: -8,
-                    child: Transform.rotate(
-                      angle: 0.35,
-                      child: const Face.part(Avatar(hat: Hat.crown), FacePart.hat, size: 22),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 40,
+              height: 40,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(left: 2, top: 4, child: faceOf(m['face'], size: 34)),
+                  if (host)
+                    Positioned(
+                      right: -6,
+                      top: -8,
+                      child: Transform.rotate(
+                        angle: 0.35,
+                        child: const Face.part(Avatar(hat: Hat.crown), FacePart.hat, size: 22),
+                      ),
                     ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 4,
+                    children: [
+                      Text('${m['name'] ?? 'Player'}', style: Toon.text(16, weight: FontWeight.w700)),
+                      if (host) const Tag('host', color: Toon.yellow),
+                      if (online) const Tag('online', color: Toon.green),
+                      if (away) Tag('away', color: Toon.grey),
+                    ],
                   ),
-              ],
+                  Text(
+                    [
+                      status,
+                      if (m['seen'] != null) 'checked in ${ago(asInt(m['seen']))}',
+                      if (m['version'] != null) '${m['version']}',
+                      if (m['platform'] != null) '${m['platform']}',
+                    ].join(' · '),
+                    style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 4,
-                  children: [
-                    Text('${m['name'] ?? 'Player'}', style: Toon.text(16, weight: FontWeight.w700)),
-                    if (host) const Tag('host', color: Toon.yellow),
-                    if (online) const Tag('online', color: Toon.green),
-                    if (away) Tag('away', color: Toon.grey),
-                  ],
-                ),
-                Text(
-                  [
-                    status,
-                    if (m['seen'] != null) 'checked in ${ago(asInt(m['seen']))}',
-                    if (m['version'] != null) '${m['version']}',
-                    if (m['platform'] != null) '${m['platform']}',
-                  ].join(' · '),
-                  style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          RowButton('Kick', key: kickKey, onPressed: onKick),
-        ],
-      ),
+            const SizedBox(width: 6),
+            RowButton('Kick', key: kickKey, onPressed: onKick),
+          ],
+        ),
+      ).clickable,
     );
   }
 }

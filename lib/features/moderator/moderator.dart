@@ -11,7 +11,9 @@ import '../../core/theme/toon.dart';
 import 'mod_admin.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
+import 'mod_log.dart';
 import 'mod_overview.dart';
+import 'mod_reports.dart';
 import 'mod_parties.dart';
 import 'mod_people.dart';
 import 'mod_tables.dart';
@@ -149,10 +151,8 @@ class _ModLoginScreenState extends State<ModLoginScreen> {
                       obscureText: true,
                       autocorrect: false,
                       enableSuggestions: false,
-                      decoration: const InputDecoration(
-                        hintText: 'Password',
-                        prefixIcon: Icon(Icons.key_rounded),
-                      ),
+                      style: Toon.text(16),
+                      decoration: modInput('Password', icon: Icons.key_rounded),
                       onSubmitted: (_) => unawaited(_unlock()),
                     ),
                     if (_error != null) ...[
@@ -198,6 +198,8 @@ class ModDashboard extends StatefulWidget {
 class _ModDashboardState extends State<ModDashboard> {
   late final _c = ModController(widget.api, every: widget.every)..addListener(_changed);
   var _leaving = false;
+  var _turns = 0.0;
+  var _wasBusy = false;
 
   @override
   void initState() {
@@ -223,6 +225,9 @@ class _ModDashboardState extends State<ModDashboard> {
       );
       return;
     }
+    final busy = _c.loading.contains(_c.tab);
+    if (busy && !_wasBusy) _turns += 1;
+    _wasBusy = busy;
     setState(() {});
   }
 
@@ -232,29 +237,51 @@ class _ModDashboardState extends State<ModDashboard> {
     super.dispose();
   }
 
-  Widget _tabButton(ModTab t, {bool wide = false}) => Padding(
-    padding: wide ? const EdgeInsets.only(bottom: 6) : const EdgeInsets.only(right: 8),
-    child: ToonButton(
-      key: Key('mod tab ${t.name}'),
-      color: t == _c.tab ? Toon.yellow : Toon.card,
-      radius: 12,
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: wide ? 8 : 6),
-      onPressed: () => _c.tab = t,
-      child: Text(t.label, style: Toon.text(15)),
-    ),
-  );
+  Widget _tabButton(ModTab t, {bool wide = false}) {
+    final badge = t == ModTab.reports ? _c.openReports : 0;
+    return Padding(
+      padding: wide ? const EdgeInsets.only(bottom: 6) : const EdgeInsets.only(right: 8),
+      child: ToonButton(
+        key: Key('mod tab ${t.name}'),
+        color: t == _c.tab ? Toon.yellow : Toon.card,
+        radius: 12,
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: wide ? 7 : 6),
+        onPressed: () => _c.tab = t,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(t.label, style: Toon.text(15)),
+            if (badge > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                key: const Key('mod reports badge'),
+                constraints: const BoxConstraints(minWidth: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: Toon.red,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Toon.ink, width: 1.5),
+                ),
+                child: Text(
+                  badge > 99 ? '99+' : '$badge',
+                  textAlign: TextAlign.center,
+                  style: Toon.text(12, weight: FontWeight.w700, color: Toon.on(Toon.red)),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
-  String _status() {
-    final d = _c.data[_c.tab];
-    if (_c.loading.contains(_c.tab)) return 'Updating…';
-    if (d == null) return '';
-    final at = asInt(d['at']);
-    final reads = asInt(d['reads']);
-    return [
-      if (at != null) 'Updated ${ago(at)}',
-      if (d['cached'] == true) 'from the server’s cache',
-      if (reads != null && d['cached'] != true) '$reads reads',
-    ].join(' · ');
+  void _search() {
+    _c
+      ..wantSearch = true
+      ..tab = ModTab.players;
+    // Already there: the tab doesn't change, so say so again.
+    setState(() {});
   }
 
   Widget _body() {
@@ -278,6 +305,8 @@ class _ModDashboardState extends State<ModDashboard> {
           ModTab.players => PlayersTab(controller: _c),
           ModTab.tables => TablesTab(data: d, controller: _c),
           ModTab.usage => UsageTab(data: d),
+          ModTab.reports => ReportsTab(data: d, controller: _c),
+          ModTab.log => LogTab(controller: _c),
           ModTab.admin => AdminTab(
             key: ValueKey('notice ${doc(d['notice'])['at']}'),
             data: d,
@@ -295,26 +324,53 @@ class _ModDashboardState extends State<ModDashboard> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
       children: [
-        Text(
-          _status(),
+        UpdatedLine(
           key: const Key('mod status'),
-          style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+          at: _c.fetched[_c.tab],
+          loading: _c.loading.contains(_c.tab),
+          data: _c.data[_c.tab],
         ),
         const SizedBox(height: 8),
-        _body(),
+        // The tabs cross-fade; rows slide in as they arrive.
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          switchInCurve: Curves.easeOut,
+          layoutBuilder: (current, previous) => current ?? const SizedBox.shrink(),
+          child: KeyedSubtree(key: ValueKey(_c.tab), child: _body()),
+        ),
       ],
     ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final refresh = ToonButton(
-      key: const Key('mod refresh'),
-      color: Toon.card,
-      padding: const EdgeInsets.all(8),
-      tooltip: 'Refresh',
-      onPressed: () => unawaited(_c.refresh()),
-      child: const Icon(Icons.refresh_rounded),
+    final refresh = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ToonButton(
+          key: const Key('mod find'),
+          color: Toon.card,
+          padding: const EdgeInsets.all(8),
+          tooltip: 'Find a player or a party',
+          onPressed: _search,
+          child: const Icon(Icons.search_rounded),
+        ),
+        const SizedBox(width: 8),
+        ToonButton(
+          key: const Key('mod refresh'),
+          color: Toon.card,
+          padding: const EdgeInsets.all(8),
+          tooltip: 'Refresh',
+          onPressed: () => unawaited(_c.refresh()),
+          // A turn while it's fetching.
+          child: AnimatedRotation(
+            turns: _turns,
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeInOut,
+            child: const Icon(Icons.refresh_rounded),
+          ),
+        ),
+      ],
     );
     return Scaffold(
       body: SafeArea(
@@ -325,12 +381,14 @@ class _ModDashboardState extends State<ModDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
-                    width: 200,
+                    width: 216,
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
                       children: [
-                        _Title('Mod', trailing: refresh),
-                        const SizedBox(height: 14),
+                        const _Title('Mod'),
+                        const SizedBox(height: 8),
+                        Align(alignment: Alignment.centerLeft, child: refresh),
+                        const SizedBox(height: 10),
                         for (final t in ModTab.values) _tabButton(t, wide: true),
                       ],
                     ),
@@ -364,6 +422,69 @@ class _ModDashboardState extends State<ModDashboard> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// "Updated 12 s ago", counting up by itself; "Updating…" while a fetch
+/// is on, and whether the answer came from the server's cache.
+class UpdatedLine extends StatefulWidget {
+  const UpdatedLine({super.key, required this.at, required this.loading, required this.data});
+
+  /// When the answer arrived on this device.
+  final DateTime? at;
+  final bool loading;
+  final Doc? data;
+
+  @override
+  State<UpdatedLine> createState() => _UpdatedLineState();
+}
+
+class _UpdatedLineState extends State<UpdatedLine> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  static String _since(Duration d) {
+    final s = d.inSeconds;
+    if (s < 5) return 'just now';
+    if (s < 60) return '$s s ago';
+    if (s < 3600) return '${s ~/ 60} min ago';
+    return '${s ~/ 3600} h ago';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.data;
+    final at = widget.at;
+    // How old the server's own answer was when it came (its cache).
+    final age = Duration(milliseconds: asInt(d?['age']) ?? 0);
+    final reads = asInt(d?['reads']);
+    final text = widget.loading
+        ? 'Updating…'
+        : at == null
+        ? ''
+        : [
+            'Updated ${_since(DateTime.now().difference(at) + age)}',
+            if (reads != null && d?['cached'] != true) '$reads reads',
+          ].join(' · ');
+    return RepaintBoundary(
+      child: Text(
+        text,
+        style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
       ),
     );
   }

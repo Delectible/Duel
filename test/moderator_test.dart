@@ -165,9 +165,13 @@ class FakeModApi implements ModApi {
       'at': now,
       'reads': 14,
       'attention': [
-        {'text': '1 stuck game', 'level': 'red'},
-        {'text': '2 server errors in the last hour', 'level': 'orange'},
+        {'text': '2 open reports', 'level': 'orange', 'tab': 'reports'},
+        {'text': '1 stuck game', 'level': 'red', 'tab': 'parties'},
+        {'text': '2 server errors in the last hour', 'level': 'orange', 'tab': 'usage'},
       ],
+      'reportsOpen': 2,
+      'suspended': 1,
+      'namesReset': 1,
       'notice': null,
       'online': 3,
       'playing': 2,
@@ -447,30 +451,143 @@ class FakeModApi implements ModApi {
         {'uid': 'u1', 'name': 'Luca', 'since': now - 20 * 86400000},
         {'uid': 'u9', 'name': 'Rae', 'since': now - 2 * 86400000},
       ],
-      'log': [
+      'words': ['grumpus', 'zork'],
+      'allow': ['cockburn'],
+      'held': [
         {
-          'id': 'l1',
-          'at': now - 3 * min,
-          'by': 'u1',
-          'byName': 'Luca',
-          'kind': 'wallet',
-          'target': 'u2',
-          'detail': {'before': 100, 'balance': 600},
-          'reason': 'lost a pot to a bug',
+          'uid': 'u7',
+          'sus': {
+            'until': now + 20 * 3600000,
+            'at': now - 4 * 3600000,
+            'byName': 'Rae',
+            'reason': 'stalling',
+            'who': 'Max',
+          },
         },
         {
-          'id': 'l2',
-          'at': now - 30 * min,
-          'by': 'u1',
-          'byName': 'Luca',
-          'kind': 'endMatch',
-          'target': 'm7',
-          'detail': {'ended': true},
+          'uid': 'u8',
+          'name': {'as': 'Player 4821', 'was': 'Grumpus', 'until': 0, 'at': now - 86400000, 'byName': 'Luca'},
         },
       ],
-      'next': null,
+    },
+    'log': {'at': now, 'log': logEntries, 'next': null},
+    'reports': {
+      'at': now,
+      'open': 4,
+      'full': false,
+      'groups': [
+        {
+          'uid': 'u6',
+          'name': 'Grumpus99',
+          'names': ['Grumpus99', 'Grump'],
+          'count': 3,
+          'reasons': {'name': 2, 'play': 1},
+          'latest': now - 6 * min,
+          'first': now - 5 * 3600000,
+          'where': ['Kitchen Table', 'a party'],
+          'reporters': [
+            {'uid': 'u2', 'name': 'Sam', 'at': now - 6 * min, 'reason': 'name'},
+            {'uid': 'u3', 'name': 'Kit', 'at': now - 3600000, 'reason': 'name'},
+            {'uid': 'u4', 'name': 'Jo', 'at': now - 5 * 3600000, 'reason': 'play'},
+          ],
+          'ids': ['r1', 'r2', 'r3'],
+          'held': <String, Object?>{},
+        },
+        {
+          'uid': 'u7',
+          'name': 'Max',
+          'names': ['Max'],
+          'count': 1,
+          'reasons': {'other': 1},
+          'latest': now - 2 * 3600000,
+          'first': now - 2 * 3600000,
+          'where': ['Main floor'],
+          'reporters': [
+            {'uid': 'u2', 'name': 'Sam', 'at': now - 2 * 3600000, 'reason': 'other'},
+          ],
+          'ids': ['r4'],
+          'held': {
+            'sus': {'until': now + 20 * 3600000},
+          },
+        },
+      ],
     },
   };
+
+  static final logEntries = <Doc>[
+    {
+      'id': 'l0',
+      'at': now - 2 * min,
+      'by': 'u9',
+      'byName': 'Rae',
+      'kind': 'suspend',
+      'target': 'u7',
+      'about': 'u7',
+      'aboutName': 'Max',
+      'detail': {
+        'hours': 24,
+        'left': ['party:p9'],
+      },
+      'reason': 'stalling every hand',
+    },
+    {
+      'id': 'l1',
+      'at': now - 3 * min,
+      'by': 'u1',
+      'byName': 'Luca',
+      'kind': 'wallet',
+      'target': 'u2',
+      'about': 'u2',
+      'aboutName': 'Sam',
+      'detail': {'before': 100, 'balance': 600},
+      'reason': 'lost a pot to a bug',
+    },
+    {
+      'id': 'l3',
+      'at': now - 9 * min,
+      'by': 'u1',
+      'byName': 'Luca',
+      'kind': 'resetName',
+      'target': 'u8',
+      'about': 'u8',
+      'aboutName': 'Player 4821',
+      'detail': {'was': 'Grumpus', 'name': 'Player 4821', 'days': 0, 'blocked': true},
+    },
+    {
+      'id': 'l4',
+      'at': now - 12 * min,
+      'by': 'u9',
+      'byName': 'Rae',
+      'kind': 'note',
+      'target': 'u2',
+      'about': 'u2',
+      'aboutName': 'Sam',
+      'detail': {'text': 'Asked nicely to stop stalling'},
+    },
+    {
+      'id': 'l2',
+      'at': now - 30 * min,
+      'by': 'u1',
+      'byName': 'Luca',
+      'kind': 'endMatch',
+      'target': 'm7',
+      'detail': {'ended': true, 'game': 'spades'},
+    },
+    {
+      'id': 'l5',
+      'at': now - 3 * 3600000,
+      'by': 'u1',
+      'byName': 'Luca',
+      'kind': 'notice',
+      'target': 'notice',
+      'detail': {
+        'notice': {'message': 'Back in 10 minutes', 'paused': true},
+      },
+    },
+  ];
+
+  /// What the next player sheet says is held against them.
+  Doc held = {};
 
   @override
   Future<Doc> call(String what, [Doc body = const {}]) async {
@@ -490,9 +607,75 @@ class FakeModApi implements ModApi {
         'mod': false,
         'table': 'cash:kitchen',
         'party': 'p1',
+        'held': held,
+        'history': [logEntries[1], logEntries[3]],
+        'reports': {
+          'total': 2,
+          'open': 1,
+          'made': 1,
+          'latest': [
+            {
+              'id': 'r9',
+              'reason': 'play',
+              'aboutName': 'Sam',
+              'by': 'u3',
+              'byName': 'Kit',
+              'where': {'kind': 'cash', 'id': 'kitchen', 'label': 'Kitchen Table'},
+              'at': now - 40 * min,
+              'open': true,
+            },
+            {
+              'id': 'r8',
+              'reason': 'name',
+              'aboutName': 'Sammy',
+              'by': 'u4',
+              'byName': 'Jo',
+              'where': {'kind': 'party', 'id': 'p1', 'label': 'a party'},
+              'at': now - 3 * 86400000,
+              'open': false,
+              'closed': {'how': 'dismissed'},
+            },
+          ],
+        },
       };
     }
-    if (what == 'action') return {'ok': true};
+    if (what == 'action') {
+      return switch (body['kind']) {
+        'suspend' => () {
+          held = {
+            ...held,
+            'sus': {'until': now + 86400000, 'at': now, 'byName': 'Luca', 'reason': body['reason']},
+          };
+          return <String, Object?>{'ok': true, 'hours': body['hours']};
+        }(),
+        'unsuspend' => () {
+          held = {...held}..remove('sus');
+          return <String, Object?>{'ok': true};
+        }(),
+        'resetName' => {'ok': true, 'was': 'Grumpus99', 'name': 'Player 4821'},
+        'dismissReports' => {
+          'ok': true,
+          'ids': ['r1', 'r2', 'r3'],
+        },
+        _ => {'ok': true},
+      };
+    }
+    if (what == 'names') {
+      final bad = '${body['test']}'.toLowerCase().contains('grumpus');
+      return {
+        'name': body['test'],
+        'shown': bad ? 'Player 4821' : body['test'],
+        'ok': !bad,
+        'caught': bad ? 'grumpus' : null,
+      };
+    }
+    if (what == 'search') {
+      return {
+        'q': body['q'],
+        'players': [player('u2', 'Sam')],
+        'parties': [(answers['parties']!['parties']! as List).first],
+      };
+    }
     if (what == 'usage') return {...answers['usage']!, 'server': answers['server']};
     return answers[what] ?? (throw OnlineError('No $what'));
   }
@@ -544,7 +727,7 @@ void main() {
         }
         expect(
           api.calls.map((c) => c.$1).toSet(),
-          containsAll(['overview', 'parties', 'players', 'tables', 'usage', 'admin']),
+          containsAll(['overview', 'reports', 'parties', 'players', 'tables', 'log', 'usage', 'admin']),
         );
         await tester.pumpWidget(const SizedBox());
       });
@@ -599,14 +782,14 @@ void main() {
     await open(tester, const Key('mod tab overview'));
     await open(tester, const Key('mod player u2'));
     expect(find.byKey(const Key('mod player sheet')), findsOneWidget);
-    await tester.tap(find.text('Change pips'));
-    await settle(tester);
-    await tester.enterText(find.byKey(const Key('mod wallet amount')), '500');
+    await open(tester, const Key('mod pips'));
+    await tester.enterText(find.byKey(const Key('mod field')), '500');
     await tester.pump();
     final go = find.byKey(const Key('mod go'));
-    expect(tester.widget<TextButton>(go).onPressed, isNull, reason: 'no reason yet');
+    expect(tester.widget<ToonButton>(go).onPressed, isNull, reason: 'no reason yet');
     await tester.enterText(find.byKey(const Key('mod reason')), 'refund');
     await tester.pump();
+    expect(find.descendant(of: go, matching: find.text('Give 500')), findsOneWidget);
     await tester.tap(go);
     await settle(tester);
     expect(api.calls.where((c) => c.$1 == 'action').last.$2, {
@@ -614,6 +797,15 @@ void main() {
       'uid': 'u2',
       'delta': 500,
       'reason': 'refund',
+    });
+    // Undo takes it back.
+    await tester.tap(find.byKey(const Key('mod undo')));
+    await settle(tester);
+    expect(api.calls.where((c) => c.$1 == 'action').last.$2, {
+      'kind': 'wallet',
+      'uid': 'u2',
+      'delta': -500,
+      'reason': 'Undo: refund',
     });
     expect(tester.takeException(), isNull);
   });
@@ -626,7 +818,14 @@ void main() {
     await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
     await settle(tester);
     expect(api.calls.first.$1, 'overview', reason: 'the first tab');
-    expect(find.text('1 stuck game · 2 server errors in the last hour'), findsOneWidget);
+    // Red first; a tap goes where it's dealt with.
+    final stuck = tester.getTopLeft(find.text('1 stuck game')).dy;
+    expect(stuck, lessThan(tester.getTopLeft(find.text('2 open reports')).dy));
+    expect(find.text('Open reports'), findsOneWidget);
+    expect(find.byKey(const Key('mod reports badge')), findsOneWidget);
+    await open(tester, const Key('mod attention reports'));
+    expect(find.byKey(const Key('mod body reports')), findsOneWidget);
+    await open(tester, const Key('mod tab overview'));
     expect(find.text('Played today'), findsOneWidget);
     expect(find.text('Document reads today: 4% of free · on course for 9%'), findsOneWidget);
     expect(find.text('Data stored: under 1% of free'), findsOneWidget);

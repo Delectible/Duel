@@ -5,6 +5,7 @@ import '../../core/theme/toon.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
 import 'mod_people.dart';
+import '../../core/web/desktop.dart';
 
 /// The first tab: one line that says whether anything needs a look, the
 /// main numbers, the free tier in a line each, the last sweep and who's
@@ -23,11 +24,18 @@ class OverviewTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StatusLine(attention: docs(data['attention'])),
+        StatusLine(
+          attention: docs(data['attention']),
+          onTap: (tab) {
+            final t = ModTab.values.asNameMap()[tab];
+            if (t != null) controller.tab = t;
+          },
+        ),
         if (notice is String && notice.trim().isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
-            'Notice on home: $notice',
+            'Notice on home: $notice'
+            '${asInt(data['noticeUntil']) != null ? ' (clears in ${ago(asInt(data['noticeUntil'])! - DateTime.now().millisecondsSinceEpoch, span: true)})' : ''}',
             style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
           ),
         ],
@@ -44,6 +52,14 @@ class OverviewTab extends StatelessWidget {
             ),
             ('Played today', compact(asNum(data['playedToday']) ?? 0), null),
             ('Players', compact(asNum(data['total']) ?? 0), null),
+            if (data.containsKey('reportsOpen')) ...[
+              (
+                'Open reports',
+                '${asInt(data['reportsOpen']) ?? 0}',
+                (asInt(data['reportsOpen']) ?? 0) > 0 ? Toon.orange : null,
+              ),
+              ('Suspended', '${asInt(data['suspended']) ?? 0}', null),
+            ],
           ],
         ),
         ModHeading('Free tier', note: data['freeExact'] == true ? null : 'estimates'),
@@ -73,8 +89,17 @@ class OverviewTab extends StatelessWidget {
           style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
         ),
         const ModHeading('Online now', note: 'in the app in the last 2 minutes'),
-        if (players.isEmpty) Text('Nobody right now.', style: Toon.text(15, color: Toon.muted)),
-        for (final p in players) PlayerRow(player: p, controller: controller),
+        if (players.isEmpty)
+          const ModBlank(
+            'Nobody right now',
+            note: 'People show here while Duel is open.',
+            icon: Icons.bedtime_rounded,
+          ),
+        for (final p in players)
+          Appear(
+            key: ValueKey(p['uid']),
+            child: PlayerRow(player: p, controller: controller),
+          ),
         ModMore(
           title: 'More',
           note: 'what people are doing, versions, platforms',
@@ -100,40 +125,79 @@ class OverviewTab extends StatelessWidget {
   }
 }
 
-/// "All good" in green, or what needs a look (red, or orange for a
-/// warning).
+/// "All good" in green, or what needs a look: a line each, red first
+/// (orange for a warning); a tap opens the tab that deals with it.
 class StatusLine extends StatelessWidget {
-  const StatusLine({super.key, required this.attention});
+  const StatusLine({super.key, required this.attention, this.onTap});
 
   final List<Doc> attention;
+  final void Function(String tab)? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final red = attention.any((a) => a['level'] == 'red');
-    final color = attention.isEmpty
-        ? Toon.green
-        : red
-        ? Toon.red
-        : Toon.orange;
-    return ToonBox(
+    if (attention.isEmpty) {
+      return ToonBox(
+        key: const Key('mod status line'),
+        color: Toon.green,
+        child: Row(
+          children: [
+            Icon(Icons.check_circle_rounded, size: 30, color: Toon.on(Toon.green)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'All good',
+                style: Toon.text(19, weight: FontWeight.w700, color: Toon.on(Toon.green)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final sorted = [...attention]
+      ..sort((a, b) => (a['level'] == 'red' ? 0 : 1).compareTo(b['level'] == 'red' ? 0 : 1));
+    return Column(
       key: const Key('mod status line'),
-      color: color,
-      child: Row(
-        children: [
-          Icon(
-            attention.isEmpty ? Icons.check_circle_rounded : Icons.warning_rounded,
-            size: 30,
-            color: Toon.on(color),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              attention.isEmpty ? 'All good' : attention.map((a) => a['text']).join(' · '),
-              style: Toon.text(19, weight: FontWeight.w700, color: Toon.on(color)),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final a in sorted)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Builder(
+              builder: (context) {
+                final color = a['level'] == 'red' ? Toon.red : Toon.orange;
+                final tab = a['tab'];
+                return GestureDetector(
+                  key: Key('mod attention ${tab ?? ''}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: tab is String && onTap != null ? () => onTap!(tab) : null,
+                  child: ToonBox(
+                    color: color,
+                    shadow: 3,
+                    padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+                    child: Row(
+                      children: [
+                        Icon(
+                          a['level'] == 'red' ? Icons.error_rounded : Icons.warning_rounded,
+                          size: 24,
+                          color: Toon.on(color),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${a['text']}',
+                            style: Toon.text(17, weight: FontWeight.w700, color: Toon.on(color)),
+                          ),
+                        ),
+                        if (tab is String && onTap != null)
+                          Icon(Icons.chevron_right_rounded, color: Toon.on(color)),
+                      ],
+                    ),
+                  ),
+                ).clickable;
+              },
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
