@@ -289,10 +289,12 @@ class _DiceTrayState extends State<DiceTray> {
                   child: LayoutBuilder(
                     builder: (context, box) {
                       final area = Size(box.maxWidth, box.maxHeight);
+                      // A big tray (a computer, a tablet) takes bigger dice.
+                      final most = box.maxWidth >= 1000 && box.maxHeight >= 400 ? 140.0 : 92.0;
                       final size = min(
                         box.maxWidth / 4.4,
                         box.maxHeight / (_rolling > 3 ? 3.6 : 2.4),
-                      ).clamp(36.0, 92.0);
+                      ).clamp(36.0, most);
                       return SwipeToRoll(
                         key: const Key('roll'),
                         enabled: !_landing && _rolling > 0 && !_t.watching,

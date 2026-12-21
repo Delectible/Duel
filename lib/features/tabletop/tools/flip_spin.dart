@@ -473,9 +473,14 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
     final heads = _results.where((r) => r).length, tails = _results.length - heads;
     return LayoutBuilder(
       builder: (context, box) {
-        final size = min(box.maxWidth * 0.5, box.maxHeight * 0.3).clamp(110.0, 220.0);
-        final floorY = box.maxHeight * 0.68;
-        final rise = box.maxHeight * 0.5;
+        // A big window (a computer, a tablet on its side) has room to
+        // spare: a bigger coin that rises a little less.
+        final room = box.maxWidth > box.maxHeight * 1.2 && box.maxHeight >= 500;
+        final size = room
+            ? min(box.maxWidth * 0.5, box.maxHeight * 0.38).clamp(110.0, 360.0)
+            : min(box.maxWidth * 0.5, box.maxHeight * 0.3).clamp(110.0, 220.0);
+        final floorY = box.maxHeight * (room ? 0.7 : 0.68);
+        final rise = box.maxHeight * (room ? 0.4 : 0.5);
         return GestureDetector(
           key: const Key('flip'),
           behavior: HitTestBehavior.opaque,
