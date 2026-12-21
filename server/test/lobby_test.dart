@@ -140,6 +140,30 @@ void main() {
     expect((await ref.decide(sam, id, 'bot'))['paused'], isNull);
   });
 
+  test('the host who left hands the crown on: the new host can end it, the old one can rejoin', () async {
+    final (partyId, start) = await table();
+    final id = start['id']! as String;
+    await ref.forfeit(luca, id);
+    expect((await store.get('parties/$partyId'))!['host'], 'sam');
+    await expectLater(ref.endMatch(luca, id), throwsA(isA<RefereeError>()));
+    // Luca changes their mind: back in while Sam decides, play goes on.
+    var m = await ref.rejoin(luca, id);
+    expect(m['left'], isEmpty);
+    expect(m['paused'], isNull);
+    m = await ref.endMatch(sam, id);
+    expect(m['result'], containsPair('reason', 'ended'));
+    expect((m['result']! as Map)['payouts'], {
+      '${seatOf(m, 'luca')}': 10,
+      '${seatOf(m, 'sam')}': 10,
+      '${seatOf(m, 'kit')}': 10,
+    });
+    // Over: no way back in.
+    await expectLater(
+      ref.rejoin(luca, id),
+      throwsA(isA<RefereeError>().having((e) => e.status, 'status', 409)),
+    );
+  });
+
   test('two leave, one is left among bots: the game ends', () async {
     final (_, start) = await table();
     final id = start['id']! as String;

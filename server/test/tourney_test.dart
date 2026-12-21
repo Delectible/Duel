@@ -332,6 +332,20 @@ void main() {
     }
   });
 
+  test('the host sits out (left) and can still end it for everyone', () async {
+    final (ref, id) = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'tourney', stake: 500, options: const {'field': 12});
+    m = await tick(ref, m);
+    m = await ref.forfeit(luca, m['id']! as String);
+    expect(m['status'], 'live', reason: 'Sam still plays');
+    expect(m['paused'], isNull, reason: 'a tournament never waits on the host');
+    expect((await ref.store.get('parties/$id'))!['host'], 'luca', reason: 'the crown stays');
+    await expectLater(ref.endMatch(sam, m['id']! as String), throwsA(isA<RefereeError>()));
+    m = await ref.endMatch(luca, m['id']! as String);
+    expect(m['status'], 'over');
+    expect(m['result'], containsPair('reason', 'ended'));
+  });
+
   test('out of it: the hole cam, live at tables with nobody still in', () async {
     final (ref, id) = await party([luca, sam]);
     var m = await ref.startMatch(luca, id, 'tourney', options: const {'field': 12});
