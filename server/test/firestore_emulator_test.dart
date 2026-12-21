@@ -134,14 +134,115 @@ void main() {
     expect(seats.any((s) => s['id'] == luca.uid), isFalse);
     expect((await store.get('wallets/${luca.uid}'))!['balance'], isA<int>());
   }, skip: skip);
+
+  group('round trips', () {
+    late _Owner client;
+    late FirestoreStore store;
+    final id = 'trips-${DateTime.now().microsecondsSinceEpoch}';
+
+    setUp(() {
+      client = _Owner();
+      store = FirestoreStore(client, projectId: 'demo-duel', emulatorHost: host);
+    });
+
+    test('reads asked for together travel as one request, which also starts the transaction', () async {
+      await store.transaction((tx) async {
+        tx.set('trips/$id-a', {'n': 1});
+        tx.set('trips/$id-b', {'n': 2});
+      });
+      expect(client.calls, ['commit'], reason: 'nothing read: one plain write');
+      client.calls.clear();
+      final sum = await store.transaction((tx) async {
+        final docs = await Future.wait([
+          tx.get('trips/$id-a'),
+          tx.get('trips/$id-b'),
+          tx.get('trips/$id-none'),
+        ]);
+        expect(docs.last, isNull);
+        final n = (docs[0]!['n']! as int) + (docs[1]!['n']! as int);
+        tx.set('trips/$id-a', {'n': n});
+        return n;
+      });
+      expect(sum, 3);
+      expect(client.calls, ['batchGet', 'commit']);
+      expect((await store.get('trips/$id-a'))!['n'], 3);
+    }, skip: skip);
+
+    test('a document read twice is fetched once, and each read is its own copy', () async {
+      await store.transaction(
+        (tx) async => tx.set('trips/$id-c', {
+          'list': [1, 2],
+        }),
+      );
+      client.calls.clear();
+      await store.transaction((tx) async {
+        final first = (await tx.get('trips/$id-c'))!;
+        (first['list']! as List).add(3);
+        final again = (await tx.get('trips/$id-c'))!;
+        expect(again['list'], [1, 2]);
+        // Later reads join the transaction the first one started.
+        expect(await tx.get('trips/$id-none'), isNull);
+        // What it wrote is what it reads back.
+        tx.set('trips/$id-c', {
+          'list': [9],
+        });
+        expect((await tx.get('trips/$id-c'))!['list'], [9]);
+      });
+      expect(client.calls, ['batchGet', 'batchGet', 'commit']);
+    }, skip: skip);
+
+    test('a call that only looks still lets go of what it read; one that fails rolls back', () async {
+      await store.transaction((tx) async => tx.set('trips/$id-d', {'n': 0}));
+      client.calls.clear();
+      expect(await store.transaction((tx) async => (await tx.get('trips/$id-d'))!['n']), 0);
+      expect(client.calls, ['batchGet', 'commit']);
+      client.calls.clear();
+      await expectLater(
+        store.transaction((tx) async {
+          await tx.get('trips/$id-d');
+          throw const RefereeError(409, 'no');
+        }),
+        throwsA(isA<RefereeError>()),
+      );
+      expect(client.calls, ['batchGet', 'rollback']);
+      // Nothing is left locked: the next write goes straight through.
+      final sw = Stopwatch()..start();
+      await store.transaction((tx) async {
+        final d = (await tx.get('trips/$id-d'))!;
+        tx.set('trips/$id-d', {'n': (d['n']! as int) + 1});
+      });
+      expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
+      // Nothing asked of Firestore at all: no request.
+      client.calls.clear();
+      await store.transaction((tx) async {});
+      expect(client.calls, isEmpty);
+    }, skip: skip);
+
+    test('twenty calls adding to one counter at once all count', () async {
+      await store.transaction((tx) async => tx.set('trips/$id-e', {'n': 0}));
+      await Future.wait([
+        for (var i = 0; i < 20; i++)
+          store.transaction((tx) async {
+            final d = (await tx.get('trips/$id-e'))!;
+            tx.set('trips/$id-e', {'n': (d['n']! as int) + 1});
+          }),
+      ]);
+      expect((await store.get('trips/$id-e'))!['n'], 20);
+    }, skip: skip);
+  });
 }
 
 /// The emulator's full-access token.
 class _Owner extends http.BaseClient {
   final _inner = http.Client();
 
+  /// What was asked of Firestore, in order (`batchGet`, `commit`…).
+  final calls = <String>[];
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
+    final last = request.url.pathSegments.last;
+    calls.add(last.contains(':') ? last.split(':').last : 'get');
     request.headers['authorization'] = 'Bearer owner';
     return _inner.send(request);
   }
