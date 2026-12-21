@@ -84,6 +84,10 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `Key('still here')`) after 60 s owed, online only. While `Absent`:
   `PartyService` stands aside (`/away {idle: true}`, rejoins on return),
   table ticks send `away` (sat out at once), hello says away.
+  `Absent.tabHidden`: a hidden tab right now (before the 10 s). Back on
+  screen, `AwayNote` (`core/table/away_note.dart`, over the table, clear
+  of the side panel with `overTable`) says which hands were played for
+  you and why (counts from the referee: `docs/dev/online.md`).
   Relaunch / refresh: home's `_backToParty` (party screen via
   `Account.partyScreen`, Friend mode), `_backToTable` (`seatedAt`), and
   the watcher reopens the party's game.
@@ -274,8 +278,20 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `ui/tourney_live.dart`: LIVE board (`openTourneyBoard`: every table, chip
   counts, prizes, news), `WatchTableScreen` (a `LiveTableController`,
   `ui/live_table.dart`, replaying a table from the feed; hole cam once
-  you're out), `TourneyTicker`, `SeatDraw`, `FinalTableBanner`. In a party:
-  `ui/tourney_party.dart` (see `docs/dev/online.md`). Saved after every hand
+  you're out, the camera drawn by `CamIcon`, not a font glyph),
+  `TourneyTicker`, `SeatDraw`, `FinalTableBanner`. On its side (party,
+  watching, offline) the side panel's spare room is `TourneyNews` (the
+  news desk: newest first, each line fading over 4 min; a one-line
+  ticker when short, nothing under 40 px; `GameLayout.panelExtra`) and the
+  clock is two lines (`clockLine(side: true)`). `LiveTableController`
+  (party and watching) jumps to the live hand when it opens or comes
+  back (`_instant`: no deal / collect animations), takes stacks from the
+  hand's `after`, shows you out at once (`outPlace`), sends Next hand
+  (`nudge` `{k: next}`) and has table talk for knockouts, blinds up, the
+  bubble and the final table (`Talk.knockOut` …, every style). Top seat
+  badges go beside the face when the top edge would clip them
+  (`_BotSeat.badgeBeside`). In a party: `ui/tourney_party.dart` (see
+  `docs/dev/online.md`; `outOf` = where you went out). Saved after every hand
   (`afterHand` → `Account.saveLoungeGame`, `PokerController.snapshot` /
   `saved`); prizes via `StakeTicket.settlePrize`; `Account.bossesBeaten`,
   `tourneyRecord`, `freerollPlayed`. **Memory**: `PokerBot.memory`
@@ -288,7 +304,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   range, tile art (`tile_art.dart`: a small painted scene per game, about
   84 x 64, scaled to the tile), sample `board` (`previews.dart`), `rules`, `minutes`
   per player count, `open`; null `open` = "Soon"; `blocked(setup)` says
-  why Play! is off). Adding a game: its folder in `lib/games/` plus one
+  why Play! is off; `partyGameOn` / `playingBadge`: the party's game
+  keeps its tile lit, home's `PartyGameCard` names it). Adding a game: its folder in `lib/games/` plus one
   entry here.
 - `lib/features/preview/`: every game tile opens `GamePreviewScreen`
   (rules, time, sample board, Play! / Nevermind). Only Play! counts; in a

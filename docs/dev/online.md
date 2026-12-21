@@ -41,11 +41,19 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   bots → the game ends (`reason: ended`, stakes back for those in); a
   one-on-one with no bots → the other wins; 2+ still in → `paused` until
   the host (or the next person playing, made host) picks bot / end
-  (`PausedCard`; any phone brings in the bot after 30 s). Leavers see Game
-  In Progress (preview) / Rejoin (`NowPlaying` on the party screen); the
-  stake they lost comes back (`Account.leftGame` / `takeBack`). One live
-  game per party; the host can end it (`endMatch`). The watcher only opens
-  a game for `party.inGame`.
+  (`PausedCard`; any phone brings in the bot after 30 s). One live game
+  per party; the host can end it (`endMatch`, seated or not). Home's
+  `PartyGameCard` (`features/home/party_game_card.dart`) says which game
+  the party is playing (`partyGameOn` in `catalog.dart`: the match if
+  you're seated, else the party doc's `playing` note: only those seated
+  may read a match) with Back to it / Rejoin / Watch (out of the
+  tournament) and the host's End it; that game's tile stays lit with
+  `GameInfo.playingBadge` (Playing now / You left / You're out / On now),
+  the rest say "After the game" (`blocked`). The preview's button is Back
+  to the game / Rejoin; `NowPlaying` on the party screen. The stake a
+  leaver lost comes back on rejoin (`Account.leftGame` / `takeBack`). The
+  watcher only opens a game for `party.inGame`. Every case, with a chart:
+  "Leaving a party game" at the end.
 - Staying connected (`server/lib/src/party_presence.dart`, `PartyService`):
   `POST /v1/parties/<id>/check` = hello (launch, resume, name / face /
   version changes; writes only what changed; 404 = party over, forgotten);
@@ -134,16 +142,23 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   any phone once `deadline` = `Tournament.nextDue` has passed) runs
   `atTime` to now (`_commitClocked`): bots' moves, 30 s clocks, blinds,
   breaking tables. Moves `{k: act, table, no, kind, amount}`, `{k: back}`
-  (stop sitting out), `{k: tick}`; the referee stamps `at`. Clock out or
-  `away` / left / stand-in = sitting out (auto check/fold, blinded); leaving
-  (`forfeit`) is sitting out for good, still paid by place; all people
-  gone = `finishFast`; host's End = places by chips. Rejoin clears it.
+  (stop sitting out), `{k: tick}`, `{k: next, table, no}` (Next hand:
+  you've seen it; once every person still in at that table has, its
+  `ends` is now: `LiveHand.ready` = `rd`); the referee stamps `at`. The
+  seat draw is `TourneyGame.drawMs` (4 s) and the first hands are dealt
+  with the match, timed at `startedAt`. Clock out or `away` / left /
+  stand-in = sitting out (auto check/fold, blinded; each hand folded for
+  someone not there counts in `Entrant.autoFolds` = `af`); leaving
+  (`forfeit`) is sitting out for good, still paid by place; no person
+  still in (all out of chips or left: `_deserted`) = `finishFast`, over
+  at once; host's End = places by chips. Rejoin clears it.
   Private `hands/{uid}`: `me` (table, hand no, your two cards) and `cam`
   (busted: every live hand's cards; tables with someone still in only once
   their hand's over), written only when they change. Payouts
   `TourneyGame.payouts` (`prizeFor(stake × field, place)`, people only).
   App: `TourneyLink` (feed from the match; server time = `turnAt` + the
-  phone's elapsed `party.clockNow`; claims the clock 1.2 s past due),
+  phone's elapsed `party.clockNow`; claims what's due 0.1 s past it, again
+  every 1.5 s while it stands),
   `LiveTableController.seated` (your table from the feed, your seat at
   the bottom, `send` = `party.move`; moves shown at once, a refused one
   resets the table). `partyGames` / `gameById` in `catalog.dart` hold
@@ -294,6 +309,19 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   Followers only read: opening or closing a screen this way never sits
   down or gets up. debugPrint lines start `devices:`. Tests:
   `server/test/devices_test.dart`, `test/online/devices_follow_test.dart`.
+- Hands played for you while you were away (1.12): the referee marks a
+  stand-in's or a clock's move `auto: true` (`Referee._botMove`; a phone's
+  own `auto` is stripped in `move`). Sit & Go: state `af` (per seat, folds
+  by `auto` for people); cash: `CashSeat.autoFolds` (`af`: folds by the
+  clock, or for an `away` / timed-out seat); Blackjack tables: seat `as`
+  (stands for a quiet, timed-out or away seat); tournament: `Entrant.af`.
+  App: `AwayNote` (`core/table/away_note.dart`) on the party poker,
+  tournament, cash and Blackjack screens: back on screen (`Away`,
+  `Absent`, a hidden tab) within 15 s of being away, a count that rose
+  shows "We folded N hands for you: Duel wasn't on screen | you didn't
+  answer “Are you still here?”" (Blackjack: "The dealer stood for you").
+  Tests: `test/away_note_test.dart`, server `poker_test`, `cash_test`,
+  `bj_test`.
 - Poker shows online: party Sit & Go `{'kind':'show','hand':k}` (aside
   move, state `shows`); cash tables `POST /v1/cash/<stake>/show {no}`
   (`cashShow`: a person's losing showdown hand is `mucked` till shown;
@@ -345,3 +373,47 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   deploys the rules and the referee (Cloud Run, us-east4) if
   secret `GCP_DEPLOY_KEY` and variable `FIREBASE_PROJECT` exist (made by
   `tool/online/setup_gcp.sh`). Server-only changes don't build the app.
+
+## Leaving a party game
+
+The referee's rules (`Referee._leave`, `decide`, `rejoin`, `endMatch`,
+`claimTimeout`, `TourneyGame._deserted`) and what home shows
+(`PartyGameCard`). Turn games are everything but the tournament.
+
+```mermaid
+flowchart TD
+  A[Someone leaves a live party game] --> T{Tournament?}
+  T -- yes --> S[They sit out for good: hands fold, blinds eat the chips, still paid by place]
+  S --> D{Any person still in with chips?}
+  D -- no --> F[Plays itself out at once: places, prizes, over]
+  D -- yes --> P[Plays on; Rejoin any time deals them in again]
+  T -- no --> O{One on one, no bots?}
+  O -- yes --> W[The other wins]
+  O -- no --> L{People still playing}
+  L -- "1 or 0" --> E[Game ends: stakes back for those still in]
+  L -- "2 or more" --> H[Paused: the host picks Bring in a bot or End]
+  H -- "host left" --> N[Next person playing becomes host and picks]
+  H -- "30 s, no answer" --> B[Any phone brings in the bot]
+  H -- bot --> B
+  H -- end --> E
+  B --> R[Leaver can Rejoin any time while live: the bot gets up]
+  X[Host taps End it, any time, seated or not] --> E
+```
+
+| Case | What happens | Home for the leaver | Test |
+|---|---|---|---|
+| One on one, no bots, one leaves | The other wins | Card gone | `referee_test` forfeit |
+| Leaves, one person (or none) still in | Ends, stakes back for those in | Card gone | `lobby_test` two leave |
+| Leaves, 2+ people still in | Paused 30 s for the host: bot or end | You left: Rejoin | `lobby_test` pause, bot, 30 s |
+| The host leaves | Next person playing is host and decides | You left: Rejoin | `lobby_test` crown |
+| Leaver comes back | Seat as it stands, bot gets up, stake back in | Back to it | `lobby_test` rejoin ×3 |
+| Host ends it (seated or not) | Over for everyone, stakes back for those in | Card gone | `lobby_test` end ×2 |
+| Phone quiet 2 turns, seen lately | Away stand-in bot until its next move | Back to it | `presence_test` |
+| Phone quiet 2 turns, not seen lately | Counts as leaving (the rows above) | You left: Rejoin | `referee_test` time runs out |
+| Not now / hidden tab / idle | Stand-in bot (`away`) until back | Back to it | `presence_test` |
+| Tournament: leaves | Sits out for good, paid by place; Rejoin deals in | You left: Rejoin | `tourney_test` leaving |
+| Tournament: out of chips (left or not) | Watches with the hole cam | You're out: Watch | `tourney_online_test` |
+| Tournament: no person still in | `finishFast`, over at once | Card gone | `tourney_test` nobody still playing |
+| Tournament: host ends it (even sitting out) | Places as the chips stand | Card gone | `tourney_test` host ends |
+| Joined the party after it started | Not in it (can't read the match) | "X and Y are playing: you're in the next one" | `party_game_card_test` |
+| Nobody moves for an hour | The sweep ends it (a new start replaces one 30 min stale) | Card gone | `lobby_test` abandoned |
