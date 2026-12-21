@@ -124,6 +124,8 @@ void main() {
       final settle = step % 12 == 11;
       await wait(settle ? 4000 : 500);
       expect(t.takeException(), isNull);
+      // Kit never has anyone's private hand (the host's included).
+      expect(kit.mine, isNull);
       if (settle && hidden != null) {
         // Caught up: no hidden card is face up anywhere on Kit's screen.
         final now = (await run(() => srv.store.get('secrets/$id')))!['state']! as Map<String, Object?>;
@@ -186,6 +188,11 @@ void main() {
   testWidgets('Sunk: every dive shows, nothing to tap', (tester) async {
     t = tester;
     await watch('sunk', bots: 1, options: {'rounds': 1});
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('Liar’s Dice: the host’s cup stays down until a call', (tester) async {
+    t = tester;
+    await watch('liars', phone: 'small_land', bots: 1);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets('Go Fish: every hand face down; asks, catches and books show', (tester) async {
