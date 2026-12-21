@@ -240,7 +240,7 @@ class _DiceTrayState extends State<DiceTray> {
               child: aside.isEmpty
                   ? Center(
                       child: Text(
-                        _t.watching ? 'Dice set aside show here' : 'Tap a die to set it aside',
+                        _t.watching ? 'Dice set aside show here' : Desktop.words('Tap a die to set it aside'),
                         style: Toon.text(13, color: Toon.muted),
                       ),
                     )
@@ -315,7 +315,9 @@ class _DiceTrayState extends State<DiceTray> {
                             if (_rolling == 0)
                               Center(
                                 child: Text(
-                                  _t.watching ? 'All set aside' : 'All set aside: tap one to roll it again',
+                                  _t.watching
+                                      ? 'All set aside'
+                                      : Desktop.words('All set aside: tap one to roll it again'),
                                   textAlign: TextAlign.center,
                                   style: Toon.text(16, weight: FontWeight.w600, color: Colors.white70),
                                 ),

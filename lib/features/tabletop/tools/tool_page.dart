@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toon.dart';
+import '../../../core/web/desktop.dart';
 import '../../settings/sound_controls.dart';
 import '../helper_session.dart';
 import 'shared_tool.dart';
@@ -64,7 +65,7 @@ class ToolPage extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        subtitle,
+                        Desktop.words(subtitle),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Toon.text(

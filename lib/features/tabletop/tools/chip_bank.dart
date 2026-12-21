@@ -1080,7 +1080,7 @@ class _ChipBankState extends State<ChipBank> {
             ),
             const SizedBox(height: 4),
             Text(
-              hint,
+              Desktop.words(hint),
               key: const Key('chip hint'),
               textAlign: TextAlign.center,
               maxLines: 2,
@@ -1658,7 +1658,9 @@ class _SetupState extends State<_Setup> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Tap a chip to change its colour, its number to change what it\'s worth.',
+                      Desktop.words(
+                        'Tap a chip to change its colour, its number to change what it\'s worth.',
+                      ),
                       style: Toon.text(13, color: Toon.muted),
                     ),
                   ],

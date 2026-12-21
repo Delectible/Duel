@@ -843,9 +843,8 @@ class _Controls extends StatelessWidget {
     } else {
       final text = switch (c.stage) {
         SpadesStage.dealing => 'Dealing…',
-        SpadesStage.drawing ||
-        SpadesStage.bidding ||
-        SpadesStage.playing => c.yourPlay ? 'Tap a lifted card to play it' : "${c.name(g.turn)}'s turn",
+        SpadesStage.drawing || SpadesStage.bidding || SpadesStage.playing =>
+          c.yourPlay ? Desktop.words('Tap a lifted card to play it') : "${c.name(g.turn)}'s turn",
         SpadesStage.trickDone => '',
         SpadesStage.handOver || SpadesStage.over => '',
       };

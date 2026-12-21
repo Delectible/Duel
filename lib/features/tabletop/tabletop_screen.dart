@@ -120,9 +120,10 @@ class _TabletopScreenState extends State<TabletopScreen> {
                       color: scorer.color,
                       icon: scorer.icon,
                       title: scorer.title,
-                      body:
-                          'Keep score for any game: tap counters or round-by-round tables, with presets for Hearts, '
-                          'Spades, Cribbage, Euchre, Farkle and more. Share one board with your party.',
+                      body: Desktop.words(
+                        'Keep score for any game: tap counters or round-by-round tables, with presets for Hearts, '
+                        'Spades, Cribbage, Euchre, Farkle and more. Share one board with your party.',
+                      ),
                       onTap: () => openHelper(context, scorer.id),
                     ),
                   ],

@@ -28,6 +28,41 @@ abstract final class Desktop {
   /// Tests: hints on (or off) whatever the platform.
   static bool? debugHints;
 
+  /// [text] for a mouse on a desktop ("Tap a card" → "Click a card",
+  /// "Swipe up to roll" → "Click to roll"); unchanged on a touch screen.
+  /// For hints and guides written for fingers.
+  static String words(String text) => hints ? mouseWords(text) : text;
+
+  /// [words] whatever the platform.
+  static String mouseWords(String text) {
+    var s = text;
+    for (final (from, to) in _mouse) {
+      s = s.replaceAllMapped(from, (m) {
+        final word = to.replaceAllMapped(RegExp(r'\$(\d)'), (g) => m[int.parse(g[1]!)] ?? '');
+        // Keeps a capital: "Tap" → "Click", "tap" → "click".
+        final first = m[0]!.codeUnitAt(0);
+        final upper = first >= 65 && first <= 90;
+        return word.isEmpty || !upper ? word : word[0].toUpperCase() + word.substring(1);
+      });
+    }
+    return s;
+  }
+
+  /// Most particular first: what a finger does → what a mouse does.
+  static final _mouse = [
+    // "swipe up on the tray (or tap it)" → "click the tray".
+    (RegExp(r'\b[Ss]wipe up on (the \w+) \(or tap it\)'), r'click $1'),
+    (RegExp(r' \(or swipe it up\)'), ''),
+    (RegExp(r'\b[Ss]wipe up or tap\b'), 'click'),
+    (RegExp(r'\b[Tt]ap or (swipe|flick)\b'), 'click'),
+    (RegExp(r'\b[Ss]wipe up\b'), 'click'),
+    (RegExp(r'\b[Tt]ap in\b'), 'enter'),
+    (RegExp(r'\b[Tt]apping\b'), 'clicking'),
+    (RegExp(r'\b[Tt]apped\b'), 'clicked'),
+    (RegExp(r'\b[Tt]aps\b'), 'clicks'),
+    (RegExp(r'\b[Tt]ap\b'), 'click'),
+  ];
+
   /// "Fold (F)" on a desktop (just "F" without a [label]); nothing
   /// elsewhere: a phone's tooltip would pop up under a held finger.
   static String? keyTip(String? label, String key) {

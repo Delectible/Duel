@@ -903,7 +903,7 @@ class _CardDealerState extends State<CardDealer> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    text,
+                    Desktop.words(text),
                     key: const Key('dealer hint'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -1048,9 +1048,11 @@ class _CardDealerState extends State<CardDealer> {
                       color: Toon.card,
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       radius: 10,
-                      tooltip: _byRank
-                          ? 'Sorted by rank: tap to sort by suit'
-                          : 'Sorted by suit: tap to sort by rank',
+                      tooltip: Desktop.words(
+                        _byRank
+                            ? 'Sorted by rank: tap to sort by suit'
+                            : 'Sorted by suit: tap to sort by rank',
+                      ),
                       onPressed: () => setState(() => _byRank = !_byRank),
                       child: Icon(
                         _byRank ? Icons.format_list_numbered_rounded : Icons.sort_rounded,

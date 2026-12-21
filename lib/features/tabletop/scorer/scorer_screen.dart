@@ -413,7 +413,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(_preset.tip ?? _preset.blurb, style: Toon.text(13, color: Toon.muted)),
+                  Text(Desktop.words(_preset.tip ?? _preset.blurb), style: Toon.text(13, color: Toon.muted)),
                   const SizedBox(height: 14),
                   Row(
                     children: [

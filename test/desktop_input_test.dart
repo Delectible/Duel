@@ -35,6 +35,30 @@ void main() {
     TableFelt.chosen = TableFelt.classic;
   });
 
+  test('touch words read for a mouse on a desktop, unchanged on a phone', () {
+    const hints = {
+      'Tap a card to bid it': 'Click a card to bid it',
+      'Swipe up to roll': 'Click to roll',
+      'Swipe up or tap to roll': 'Click to roll',
+      'Tap the coin (or swipe it up) to flip': 'Click the coin to flip',
+      'Tap or flick the wheel': 'Click the wheel',
+      'Tap or swipe the deck to shuffle': 'Click the deck to shuffle',
+      'On your turn, swipe up on the tray (or tap it) to roll six dice.':
+          'On your turn, click the tray to roll six dice.',
+      'roll your own dice and tap in the total': 'roll your own dice and enter the total',
+      'A tapped card; two taps': 'A clicked card; two clicks',
+      // Words that only contain "tap" stay.
+      'Tape and tapas': 'Tape and tapas',
+    };
+    for (final MapEntry(key: touch, value: mouse) in hints.entries) {
+      expect(Desktop.mouseWords(touch), mouse);
+      Desktop.debugHints = true;
+      expect(Desktop.words(touch), mouse);
+      Desktop.debugHints = false;
+      expect(Desktop.words(touch), touch);
+    }
+  });
+
   testWidgets('a right click on a button does what holding it does', (tester) async {
     var held = 0, pressed = 0;
     await tester.pumpWidget(

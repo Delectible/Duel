@@ -4,6 +4,7 @@ import '../../../core/account/account.dart';
 import '../../../core/avatars/characters.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/theme/toon.dart';
+import '../../../core/web/desktop.dart';
 
 /// The Poker Lounge's own look: the back room of Duel. Deep navy and felt
 /// green under a warm lamp, gold trim; the same chunky buttons and font.
@@ -290,7 +291,7 @@ class LoungeModeScreen extends StatelessWidget {
                               decoration: BoxDecoration(color: mode.color, shape: BoxShape.circle),
                             ),
                             Expanded(
-                              child: Text(m(line), style: text(15, weight: FontWeight.w500)),
+                              child: Text(m(Desktop.words(line)), style: text(15, weight: FontWeight.w500)),
                             ),
                           ],
                         ),

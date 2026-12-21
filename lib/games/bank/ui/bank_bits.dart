@@ -168,9 +168,12 @@ class SwipeToRoll extends StatelessWidget {
 
 /// "Swipe up to roll": bobs a few times, then rests.
 class SwipeHint extends StatefulWidget {
-  const SwipeHint(this.text, {super.key});
+  const SwipeHint(this.text, {super.key, this.space = false});
 
   final String text;
+
+  /// Space rolls too (on a desktop the hint says so).
+  final bool space;
 
   @override
   State<SwipeHint> createState() => SwipeHintState();
@@ -205,10 +208,10 @@ class SwipeHintState extends State<SwipeHint> with SingleTickerProviderStateMixi
             const Icon(Icons.keyboard_double_arrow_up_rounded, color: Colors.white, size: 18),
             const SizedBox(width: 4),
             Text(
-              // A desktop: no swiping there.
-              Desktop.hints
+              // A desktop: no swiping there (and Space where it rolls).
+              Desktop.hints && widget.space
                   ? widget.text.replaceFirst(RegExp(r'^Swipe up( or tap)?'), 'Click or press Space')
-                  : widget.text,
+                  : Desktop.words(widget.text),
               style: Toon.text(14, weight: FontWeight.w700, color: Colors.white),
             ),
           ],

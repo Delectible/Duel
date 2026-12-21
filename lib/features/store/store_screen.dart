@@ -545,7 +545,7 @@ class _Preview extends StatelessWidget {
           const SizedBox(height: 12),
           if (i == null)
             Text(
-              'Tap anything to try it on.',
+              Desktop.words('Tap anything to try it on.'),
               style: Toon.text(16, weight: FontWeight.w600, color: Toon.muted),
             )
           else
@@ -1183,7 +1183,7 @@ class _MusicShelf extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        'Written for Duel. Pick one and tap Listen to hear it.',
+        Desktop.words('Written for Duel. Pick one and tap Listen to hear it.'),
         style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
       ),
       const SizedBox(height: 8),

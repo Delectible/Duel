@@ -157,7 +157,11 @@ class _DeckSetupState extends State<DeckSetup> {
                         ],
                       ),
                     ),
-                    _title(widget.shared ? 'Who\'s playing (tap to sit someone out)' : 'Who\'s playing'),
+                    _title(
+                      widget.shared
+                          ? Desktop.words('Who\'s playing (tap to sit someone out)')
+                          : 'Who\'s playing',
+                    ),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,

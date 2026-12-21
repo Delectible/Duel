@@ -68,7 +68,7 @@ class _ShuffleDeckState extends State<ShuffleDeck> with SingleTickerProviderStat
           constraints: const BoxConstraints(maxWidth: 260),
           child: Text(
             switch (widget.shuffles) {
-              0 => 'Tap or swipe the deck to shuffle',
+              0 => Desktop.words('Tap or swipe the deck to shuffle'),
               < 10 => 'Shuffled ×${widget.shuffles}. Again, or deal',
               < 20 => 'Shuffled ×${widget.shuffles}. Not random enough for you?',
               < 30 => 'Shuffled ×${widget.shuffles}. The cards are getting dizzy…',

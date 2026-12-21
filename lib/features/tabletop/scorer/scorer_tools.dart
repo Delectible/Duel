@@ -275,7 +275,7 @@ class _DiceRollerState extends State<_DiceRoller> {
         height: 120,
         child: Center(
           child: _values.isEmpty
-              ? Text('Tap Roll', style: Toon.text(18, color: Toon.muted))
+              ? Text(Desktop.words('Tap Roll'), style: Toon.text(18, color: Toon.muted))
               : TweenAnimationBuilder<double>(
                   key: ValueKey(_rolls),
                   tween: Tween(begin: 0, end: 1),

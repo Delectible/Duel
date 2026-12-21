@@ -13,6 +13,7 @@ import '../help/game_guide.dart';
 import '../../features/friends/other_devices.dart';
 import '../../features/settings/sound_controls.dart';
 import '../theme/toon.dart';
+import '../web/desktop.dart';
 
 /// Pieces every game table uses: the top bar, the commentary strip, the
 /// game-over card and a few animations.
@@ -350,7 +351,8 @@ class CommentaryStrip extends StatelessWidget {
                     );
                   },
                   child: Text(
-                    text,
+                    // Written for fingers: "click" on a desktop.
+                    Desktop.words(text),
                     key: ValueKey(text),
                     maxLines: lines,
                     overflow: TextOverflow.ellipsis,

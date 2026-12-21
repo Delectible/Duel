@@ -223,7 +223,9 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
                 Center(child: WatchingNote('Waiting for ${p.hostName} to start')),
                 const SizedBox(height: 12),
                 Text(
-                  '${p.hostName} sets it up and rolls. Your screen follows the game: tap your name to bank.',
+                  Desktop.words(
+                    '${p.hostName} sets it up and rolls. Your screen follows the game: tap your name to bank.',
+                  ),
                   textAlign: TextAlign.center,
                   style: Toon.text(15, color: Toon.muted),
                 ),
@@ -232,8 +234,10 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
                   p != null
                       ? 'You roll and keep the bank. Everyone in your party follows on their own screen and banks '
                             'from it; you can bank for anyone.'
-                      : 'Put the ${ScreenKind.here.noun} in the middle. It keeps the bank and everyone\'s score; '
-                            'anyone can tap a name to bank.',
+                      : Desktop.words(
+                          'Put the ${ScreenKind.here.noun} in the middle. It keeps the bank and everyone\'s score; '
+                          'anyone can tap a name to bank.',
+                        ),
                   style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
                 ),
                 const SizedBox(height: 16),
@@ -259,8 +263,10 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
                 const SizedBox(height: 4),
                 Text(
                   _dice
-                      ? 'Big dice on screen, rolled with a tap, with all the drama.'
-                      : 'Scoring only: roll your own dice and tap in the total (and whether it was doubles).',
+                      ? Desktop.words('Big dice on screen, rolled with a tap, with all the drama.')
+                      : Desktop.words(
+                          'Scoring only: roll your own dice and tap in the total (and whether it was doubles).',
+                        ),
                   style: Toon.text(13, color: Toon.muted),
                 ),
                 const SizedBox(height: 16),
@@ -619,7 +625,7 @@ class _BankCompanionState extends State<BankCompanion> {
             child: Text(
               g.stillIn.any(g.canBank)
                   ? 'Green: their score if they bank the ${g.bank} now.'
-                  : (_boss ? 'Tap a name to fix a score.' : 'Everyone\'s score, live.'),
+                  : (_boss ? Desktop.words('Tap a name to fix a score.') : 'Everyone\'s score, live.'),
               style: Toon.text(13, color: Toon.muted),
             ),
           ),
@@ -842,7 +848,7 @@ class _BankCompanionState extends State<BankCompanion> {
               ? 'Your party follows on their screens'
               : me == null
               ? '${p.hostName} rolls · you watch'
-              : '${p.hostName} rolls · tap your name to bank');
+              : Desktop.words('${p.hostName} rolls · tap your name to bank'));
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Row(
@@ -1104,7 +1110,9 @@ class _BankCompanionState extends State<BankCompanion> {
                               ? 'Banked ${g.bankedAt[p]}'
                               : g.canBank(p)
                               ? (_mayBank(p)
-                                    ? (me == p && !_boss ? 'You: tap to BANK' : 'Tap to BANK')
+                                    ? (me == p && !_boss
+                                          ? Desktop.words('You: tap to BANK')
+                                          : Desktop.words('Tap to BANK'))
                                     : 'Can bank')
                               : (me == p ? 'You' : ' '),
                           style: Toon.text(12, color: Toon.inkLight),

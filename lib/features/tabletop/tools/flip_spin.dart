@@ -562,7 +562,7 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
                       right: 0,
                       top: box.maxHeight * 0.1,
                       child: Text(
-                        _watching ? 'Waiting for the host to flip' : 'Tap to flip',
+                        _watching ? 'Waiting for the host to flip' : Desktop.words('Tap to flip'),
                         textAlign: TextAlign.center,
                         style: Toon.text(22, weight: FontWeight.w700, color: Toon.muted),
                       ),
@@ -906,7 +906,9 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
                   ? Text(
                       _a.isAnimating
                           ? 'Round and round…'
-                          : (_watching ? 'Waiting for the host to spin' : 'Tap or flick the wheel'),
+                          : (_watching
+                                ? 'Waiting for the host to spin'
+                                : Desktop.words('Tap or flick the wheel')),
                       style: Toon.text(18, weight: FontWeight.w600, color: Toon.muted),
                     )
                   : Pop(

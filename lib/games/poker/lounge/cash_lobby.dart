@@ -593,7 +593,7 @@ Future<int?> chooseSeat(BuildContext context, CashTableState table) => showModal
           ),
           const SizedBox(height: 4),
           Text(
-            'Tap an open seat.',
+            Desktop.words('Tap an open seat.'),
             style: Toon.text(14, weight: FontWeight.w500, color: Lounge.dim),
           ),
           const SizedBox(height: 14),

@@ -347,7 +347,11 @@ class _Table extends StatelessWidget {
                       // Under the bank, in the same column, so it never covers it.
                       Opacity(
                         opacity: c.yourRoll ? 1 : 0,
-                        child: SwipeHint('Swipe up to roll', key: ValueKey('hint${c.rollId}${c.yourRoll}')),
+                        child: SwipeHint(
+                          'Swipe up to roll',
+                          space: true,
+                          key: ValueKey('hint${c.rollId}${c.yourRoll}'),
+                        ),
                       ),
                     ],
                   ),

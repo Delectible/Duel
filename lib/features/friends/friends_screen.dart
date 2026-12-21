@@ -18,6 +18,7 @@ import '../party/party_screen.dart';
 import '../tabletop/helpers.dart';
 import 'invites.dart';
 import '../../core/theme/context_menu.dart';
+import '../../core/web/desktop.dart';
 
 /// Your friends: who's online and what they're doing, Invite (they get a
 /// notification that brings them straight into your party), your friend
@@ -230,7 +231,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
         ToonBox(
           child: Text(
             social.friends.loaded
-                ? 'No friends yet. Share your code, type in theirs, or tap + on someone in your party.'
+                ? Desktop.words(
+                    'No friends yet. Share your code, type in theirs, or tap + on someone in your party.',
+                  )
                 : 'Looking…',
             style: Toon.text(15, weight: FontWeight.w500),
           ),
