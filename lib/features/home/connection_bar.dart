@@ -6,6 +6,7 @@ import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_screen.dart';
 import '../../core/web/desktop.dart';
+import '../../core/session/places.dart';
 
 /// Always at the top: who you're playing with. Bots (with their difficulty
 /// and how many), or a friend (with your party).
@@ -39,9 +40,8 @@ class ConnectionBar extends StatelessWidget {
                       key: const ValueKey('party'),
                       color: Toon.purple,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      onPressed: () => Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())),
+                      onPressed: () =>
+                          Navigator.of(context).push(placeRoute(Place.party, (_) => const PartyScreen())),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

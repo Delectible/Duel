@@ -7,6 +7,7 @@ import '../../core/online/party.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/session/play_setup.dart';
 import 'tools/shared_tool.dart';
+import '../../core/session/places.dart';
 
 /// What the app needs to know about a helper to run it as a party session:
 /// how to name it, and whether it's game-like (Bank!, the chip bank, the
@@ -51,6 +52,8 @@ abstract final class HelperSessions {
 
   /// [route] shows session [id] (until it's gone).
   static Future<void> push(PartyService p, NavigatorState nav, String id, Route<void> route) {
+    // A jump (a notification, say) opens over it, never closes it.
+    Jump.keep(route);
     final s = _seen(p)
       ..opened.add(id)
       ..coming.add(id)

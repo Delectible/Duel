@@ -12,6 +12,7 @@ import '../party/party_screen.dart';
 import '../tabletop/helper_session.dart';
 import '../tabletop/helpers.dart';
 import 'friends_screen.dart';
+import '../../core/session/places.dart';
 
 /// Wraps home (the bottom screen, so it's there all the time): opens what a
 /// tapped notification is about (an invite: straight into the party),
@@ -102,18 +103,20 @@ class _SocialWatcherState extends State<SocialWatcher> {
       case 'invite':
         await openInvite(context, party, data);
       case 'friend':
-        _push(const FriendsScreen());
+        _jump(Place.friends, const FriendsScreen());
       case 'start' || 'turn':
         // In that party: its game opens by itself (home's watcher).
         if (party.partyId != data['party'] && party.account.partyId != data['party']) {
-          _push(const PartyScreen());
+          _jump(Place.party, const PartyScreen());
         }
     }
   }
 
-  void _push(Widget screen) {
+  /// A notification's screen: a jump, so back from it goes home.
+  void _jump(Place place, Widget screen) {
     if (!mounted) return;
-    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)));
+    final nav = Navigator.of(context);
+    unawaited(jump(nav, place, open: () => nav.push(placeRoute(place, (_) => screen))));
   }
 
   /// A notification while the app is open: a banner at the top (invites
@@ -292,14 +295,15 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
   final nav = Navigator.of(context);
   if (party.helper != null && !party.inGame && !party.isHost) {
     if (HelperSessions.showing(party, party.helper!.id)) return;
-    nav.popUntil((r) => r.isFirst);
     return openPartyHelper(nav, party);
   }
   if (Doing.now.kind == 'party') return;
-  // Out of any menus, then the party (a game you're in opens by itself;
-  // one you're not in shows there: you're in the next one).
-  if (!party.inGame) nav.popUntil((r) => r.isFirst);
-  unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
+  // Out of any menus, then the party (a game you're in opens by itself,
+  // and one open stays: the party opens over it; one you're not in shows
+  // there: you're in the next one).
+  unawaited(
+    jump(nav, Place.party, open: () => nav.push(placeRoute(Place.party, (_) => const PartyScreen()))),
+  );
 }
 
 /// Waits (at most [most]) until [ok] says so, checking as [party] changes.

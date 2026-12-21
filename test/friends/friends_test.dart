@@ -174,11 +174,15 @@ void main() {
     await wait(600);
     expect(find.byType(PartyScreen), findsOneWidget);
     expect(luca.party.inParty, isTrue, reason: 'inviting made a party');
-    Navigator.of(tester.element(find.byType(PartyScreen))).pop();
+    // Over to the party (a jump): back goes up to home, not back to Friends.
+    expect(find.byType(FriendsScreen, skipOffstage: false), findsNothing);
+    await tester.binding.handlePopRoute();
     await wait(600);
 
     await wait(1500);
     expect(find.byType(PartyScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await go(const FriendsScreen());
     await tester.tap(find.byKey(const Key('remove Sam')));
     await wait();
     await tester.tap(find.byKey(const Key('confirm remove')));

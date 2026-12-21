@@ -38,6 +38,7 @@ import 'daily_streak.dart';
 import 'device_follow.dart';
 import 'get_the_app.dart';
 import '../../core/web/desktop.dart';
+import '../../core/session/places.dart';
 
 /// The connection bar, then the games. Games that don't fit the table
 /// (you + bots, or your party) are greyed out.
@@ -217,7 +218,7 @@ class _TopBar extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(10, 10, narrow ? 10 : 14, 10),
           tooltip: 'Tabletop',
           onPressed: () =>
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TabletopScreen())),
+              Navigator.of(context).push(placeRoute(Place.tabletop, (_) => const TabletopScreen())),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -806,7 +807,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
       PlaySetupScope.read(context)?.mode = PlayMode.friends;
       final nav = Navigator.of(context);
       if (!screen || nav.canPop()) return;
-      unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
+      unawaited(nav.push(placeRoute(Place.party, (_) => const PartyScreen())));
     });
   }
 

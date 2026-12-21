@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/online/screen_kind.dart';
+import 'package:duel/core/session/places.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/tabletop/tools/dice_tray.dart';
@@ -303,6 +304,55 @@ void main() {
     expect(on('guest', find.byKey(const Key('roll'))), findsNothing);
     expect(on('guest', find.text('Luca closed the dice tray.')), findsOneWidget);
     expect(on('guest', find.byKey(const Key('helper banner'))), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('back goes up from the party\'s helper: home from deep in the menus, Tabletop from Tabletop', (
+    tester,
+  ) async {
+    await party(tester);
+    await both(tester, const TabletopScreen(), guestHome, app: true);
+    final nav = tester.state<NavigatorState>(on('guest', find.byType(Navigator)).first);
+    Widget page(String name) => Scaffold(
+      body: SafeArea(child: Column(children: [const HelperBanner(), Text(name)])),
+    );
+    // Sam's pages, those under the top one too.
+    Finder any(String text) => find.descendant(
+      of: find.byKey(const Key('guest')),
+      matching: find.text(text, skipOffstage: false),
+      skipOffstage: false,
+    );
+    // Sam is two menus deep when Luca opens the dice tray.
+    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => page('Menu 1'))));
+    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => page('Menu 2'))));
+    await pump(tester);
+    await tester.ensureVisible(on('host', find.byKey(const Key('tool dice'))));
+    await tester.tap(on('host', find.byKey(const Key('tool dice'))));
+    await pump(tester, 20);
+    expect(on('guest', find.byKey(const Key('roll'))), findsOneWidget);
+    // The menus are gone: back goes home, not back through them.
+    expect(any('Menu 1'), findsNothing);
+    expect(any('Menu 2'), findsNothing);
+    await tester.tap(on('guest', find.byTooltip('Back')));
+    await pump(tester, 20);
+    expect(on('guest', find.text('Home')), findsOneWidget);
+    // From Tabletop (and a menu over it), the banner's Join: back is Tabletop.
+    unawaited(nav.push(placeRoute(Place.tabletop, (_) => const TabletopScreen())));
+    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => page('Menu 3'))));
+    await pump(tester, 20);
+    await tester.tap(on('guest', find.byKey(const Key('helper banner go'))));
+    await pump(tester, 20);
+    expect(on('guest', find.byKey(const Key('roll'))), findsOneWidget);
+    expect(any('Menu 3'), findsNothing);
+    await tester.tap(on('guest', find.byTooltip('Back')));
+    await pump(tester, 20);
+    expect(on('guest', find.byKey(const Key('tool dice'))), findsOneWidget);
+    unawaited(nav.maybePop());
+    await pump(tester, 20);
+    expect(on('guest', find.text('Home')), findsOneWidget);
+    // Luca's still in it: Sam's back out didn't close it.
+    expect(luca.helper?.kind, 'dice');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

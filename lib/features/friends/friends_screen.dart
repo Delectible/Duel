@@ -19,15 +19,13 @@ import '../tabletop/helpers.dart';
 import 'invites.dart';
 import '../../core/theme/context_menu.dart';
 import '../../core/web/desktop.dart';
+import '../../core/session/places.dart';
 
 /// Your friends: who's online and what they're doing, Invite (they get a
 /// notification that brings them straight into your party), your friend
 /// code to share, and adding someone by theirs.
 class FriendsScreen extends StatefulWidget {
-  const FriendsScreen({super.key, this.refreshEvery = const Duration(seconds: 30), this.fromParty = false});
-
-  /// Opened from the party screen: an invite goes back there.
-  final bool fromParty;
+  const FriendsScreen({super.key, this.refreshEvery = const Duration(seconds: 30)});
 
   /// How often the list is fetched again while it's showing.
   final Duration refreshEvery;
@@ -241,7 +239,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       for (final f in friends)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: _FriendTile(friend: f, social: social, say: _say, fromParty: widget.fromParty),
+          child: _FriendTile(friend: f, social: social, say: _say),
         ),
       const SizedBox(height: 16),
     ];
@@ -339,9 +337,7 @@ String friendStatus(Friend f, {DateTime? now}) {
 }
 
 class _FriendTile extends StatelessWidget {
-  const _FriendTile({required this.friend, required this.social, required this.say, this.fromParty = false});
-
-  final bool fromParty;
+  const _FriendTile({required this.friend, required this.social, required this.say});
 
   final Friend friend;
   final Social social;
@@ -437,9 +433,13 @@ class _FriendTile extends StatelessWidget {
           : 'Invited ${friend.name}. They get a notification to join you.',
     );
     if (!context.mounted) return;
-    // Over to your party, to wait for them.
-    if (fromParty) return Navigator.of(context).pop();
-    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
+    // Over to your party, to wait for them: a jump (back from the party
+    // goes home, not back here; from the party's own Invite friends, back
+    // to it).
+    final nav = Navigator.of(context);
+    unawaited(
+      jump(nav, Place.party, open: () => nav.push(placeRoute(Place.party, (_) => const PartyScreen()))),
+    );
   }
 
   Future<void> _remove(BuildContext context) async {
@@ -530,7 +530,7 @@ class FriendsCard extends StatelessWidget {
             color: Toon.purple,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen())),
+                Navigator.of(context).push(placeRoute(Place.friends, (_) => const FriendsScreen())),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

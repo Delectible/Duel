@@ -25,6 +25,7 @@ import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../core/theme/context_menu.dart';
 import '../../core/theme/slow_ticker.dart';
+import '../../core/session/places.dart';
 
 /// Your party: start one (and send the code), or join a friend's with
 /// theirs. Once you're together, the host picks games from home and both
@@ -167,9 +168,8 @@ class _PartyScreenState extends State<PartyScreen> {
           key: const Key('party friends'),
           color: Toon.card,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          onPressed: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen(fromParty: true))),
+          onPressed: () =>
+              Navigator.of(context).push(placeRoute(Place.friends, (_) => const FriendsScreen())),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

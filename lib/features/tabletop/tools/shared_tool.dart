@@ -7,6 +7,7 @@ import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
 import '../../party/party_screen.dart';
+import '../../../core/session/places.dart';
 
 /// Your party, if a helper is shared with it: the host has one open for
 /// the party (even before anyone else has joined), or there's someone
@@ -110,7 +111,7 @@ class PartyButton extends StatelessWidget {
         onPressed: () {
           Sound.play(Sfx.tap, gain: 0.6);
           setup.mode = PlayMode.friends;
-          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PartyScreen()));
+          Navigator.of(context).push(placeRoute(Place.party, (_) => const PartyScreen()));
         },
         child: Row(
           mainAxisSize: MainAxisSize.min,
