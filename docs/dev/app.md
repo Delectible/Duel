@@ -446,10 +446,20 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `safetyChip`), `ui/bank_controller.dart` + `ui/bank_screen.dart`
   (`bankGuide`; rounds = the preview's choice), `ui/bank_companion.dart`
   (`BankCompanionSetup` / `BankCompanion`: playing in person, dice on the
-  phone or scores only, undo by replaying steps). `GameInfo.companion`
-  makes Play at home ask: helper or rules.
-- **Tabletop** (`lib/features/tabletop/`, the button beside the Store):
-  `TabletopScreen` (Tools: Score counter, then the tools in
+  screen or scores only, undo by replaying steps; the game is a
+  `BankTable` (`duel_engine/bank/bank_table.dart`: names, uids, steps,
+  ops with rights) run by `ui/bank_table_controller.dart`
+  (`BankTableController`: local, or the party's in `tools/{party}`'s
+  `bank`, moves at once and queued like the chip bank); in a party each
+  player banks their own entry from their own screen, the host any; live
+  leaderboard; "That's me"). `GameInfo.companion` (a helper id) makes
+  Play at home ask: helper or rules.
+- **Tabletop** (`lib/features/tabletop/`, the button beside the Store;
+  helpers and party sessions in detail: `docs/dev/helpers.md`):
+  `TabletopScreen` (tiles from the registry in `helpers.dart`, every one
+  opened by `openHelper` inside a `HelperFrame` (`helper_session.dart`);
+  `HelperBanner` on home, the party screen and Friends; `HelperWatcher`
+  round home) (Tools: Score counter, then the tools in
   `tools/` (`TurnPicker`, `TeamPicker`, `DiceTray`, `FlipSpin` (`Coin3D`:
   layered faces + edge slices with perspective; `CoinToss`; `SpinWheel`),
   `CardDealer` (a real deck's stand-in: engine `duel_engine/deck_table/`
@@ -480,22 +490,30 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `tools/chip_table_view.dart`: seat panels round the felt, chip piles via
   poker's `paintChip`; `ChipsController` local or party: referee
   `chips/{party}`, `server/lib/src/chips.dart`, `POST /v1/chips/<party>`;
-  `settleUp`)), Bank!'s
-  helper; in a party (`PartyButton` on every helper) the host drives
-  dice, coin, spinner, teams and Bank!'s helper and the others watch
-  (`SharedTool`, referee `tools/{party}`, see online.md); tools keep
+  `settleUp`; `chipsPanel`: everyone's screen or one in the middle)),
+  Bank!'s helper; in a party (`PartyButton` on every helper) only the
+  host opens a helper (one per party) and every member's app follows;
+  dice, coin, spinner and teams: the host drives, the others watch
+  (`SharedTool`, referee `tools/{party}`, see online.md); `ToolPage` adds
+  the music button for game-like helpers; tools keep
   state in `Account.toolState`; any `GameInfo.tabletop`
   game is kept off home's grid (none now); Play at home: every guide). Score counter (`scorer/`): engine
   `duel_engine/scoreboard/scoreboard.dart` (`ScoreBoard`: players, a log
   of changes, settings; `apply(op, by:, host:)` checks rights: add
-  yourself once; the host scores, players their own with `selfScores`,
-  anyone's with `anyoneScores`), `presets.dart` (`ScorePreset`s, `QuickScore`s,
+  yourself once; players their own with `selfScores` (the party board's
+  default; off = host only), anyone's with `anyoneScores`; `seat` gives
+  everyone in the party an entry, `adopt` claims a typed one, `roll` and
+  `timer` are shared), `presets.dart` (`ScorePreset`s, `QuickScore`s,
   `spadesRound`), `ScorerController` (local: saved in
   `Account.scoreBoards`; shared: referee `boards/{party}` via
   `POST /v1/boards/<party>`, `server/lib/src/boards.dart`),
-  `scorer_screen.dart` (`ScorerHome`, `ScorerSetup`, `ScorerScreen`:
-  tiles or rounds table), `scorer_tools.dart` (keypad, dice, timer,
-  history, round entry, Spades calculator).
+  `scorer_screen.dart` (`ScorerEntry`: the party's board or `ScorerHome`;
+  `ScorerSetup`, `ScorerScreen`: tiles or rounds table, settings and Add
+  a player on the main screen, ⋮ for dice / timer / history / sort, "Add
+  me" picks a typed entry or adds you, others' rolls pop up over the
+  board), `scorer_tools.dart` (keypad, dice and timer (shared on the
+  party's board: `rollText`, `TimerChip`), history, round entry, Spades
+  calculator).
 - `lib/games/liars/` (Liar's Dice): engine `liars/liars.dart`
   (`LiarsGame`, `LiarsRules`: dice, wild ones, spot on; odds helpers) +
   `liars_bot.dart` (`LiarsBot`: believes bids by reads (`LiarsReads`),

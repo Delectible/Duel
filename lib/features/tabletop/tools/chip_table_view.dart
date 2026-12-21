@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import 'package:duel_engine/chip_table/chip_table.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/online/screen_kind.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
@@ -77,8 +79,11 @@ class ChipPilePainter extends CustomPainter {
     }
   }
 
+  // Compared as values, not as text: a release build drops Color's
+  // toString, so every pile would read the same and a recoloured chip
+  // wouldn't repaint.
   @override
-  bool shouldRepaint(ChipPilePainter old) => '${old.columns}' != '$columns' || old.chipWidth != chipWidth;
+  bool shouldRepaint(ChipPilePainter old) => !listEquals(old.columns, columns) || old.chipWidth != chipWidth;
 }
 
 /// [amount] as up to [maxColumns] columns of chips, at most [perColumn]
@@ -308,10 +313,15 @@ class SeatPanel extends StatelessWidget {
     this.onChoose,
     this.betBelow = false,
     this.me = false,
+    this.screen,
   });
 
   final ChipTable table;
   final ChipSeat seat;
+
+  /// What the seat's player is on (a phone, a tablet, a computer), if the
+  /// seat is a party member's.
+  final ScreenKind? screen;
   final Color color;
 
   /// This phone may move this seat's chips.
@@ -477,11 +487,21 @@ class SeatPanel extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   Expanded(
-                    child: Text(
-                      seat.gone ? '${seat.name} (left)' : seat.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Toon.text(14, weight: FontWeight.w700, color: Colors.white),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            seat.gone ? '${seat.name} (left)' : seat.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Toon.text(14, weight: FontWeight.w700, color: Colors.white),
+                          ),
+                        ),
+                        if (screen != null) ...[
+                          const SizedBox(width: 3),
+                          ScreenIcon(screen, size: 12, color: Colors.white70),
+                        ],
+                      ],
                     ),
                   ),
                   Pop(

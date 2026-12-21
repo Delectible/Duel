@@ -10,6 +10,7 @@ import '../account/stake.dart';
 import '../app_info.dart';
 import '../avatars/faces.dart';
 import '../session/away.dart';
+import 'screen_kind.dart';
 
 typedef Doc = Map<String, Object?>;
 
@@ -48,6 +49,7 @@ class PartyMember {
     required this.host,
     required this.you,
     this.away = false,
+    this.screen,
   });
 
   final String uid;
@@ -57,6 +59,32 @@ class PartyMember {
 
   /// Their phone has clearly gone (the referee leaves them out of new games).
   final bool away;
+
+  /// What their app runs on (null: an app from before it said).
+  final ScreenKind? screen;
+}
+
+/// The Tabletop helper the party has open (one at a time; the host opens,
+/// moves and closes it): [kind] ('bank', 'chips', 'scorer'…), the [panel]
+/// the host is on (Bank!'s setup or its game, say), the session's [id]
+/// (a new one each time it's opened) and who opened it ([by]).
+class PartyHelper {
+  const PartyHelper({required this.kind, required this.id, this.panel, this.by});
+
+  final String kind;
+  final String id;
+  final String? panel;
+  final String? by;
+
+  static PartyHelper? fromJson(Object? j) {
+    if (j is! Map || j['kind'] is! String || j['id'] is! String) return null;
+    return PartyHelper(
+      kind: j['kind']! as String,
+      id: j['id']! as String,
+      panel: j['panel'] as String?,
+      by: j['by'] as String?,
+    );
+  }
 }
 
 /// A bot sitting in with the party (the host adds them, each with its own
@@ -178,6 +206,7 @@ class PartyService extends ChangeNotifier {
     final names = (p['names'] as Map?) ?? const {};
     final faces = (p['avatars'] as Map?) ?? const {};
     final away = (p['away'] as List?) ?? const [];
+    final screens = (p['screens'] as Map?) ?? const {};
     final list = [
       for (final m in (p['members']! as List).cast<String>())
         PartyMember(
@@ -185,6 +214,7 @@ class PartyService extends ChangeNotifier {
           host: m == p['host'],
           you: m == uid,
           away: m != uid && away.contains(m),
+          screen: ScreenKind.parse(screens[m]),
           persona: Persona(
             name: m == uid ? 'You' : '${names[m] ?? 'Player'}',
             look: Look.headband,
@@ -333,7 +363,33 @@ class PartyService extends ChangeNotifier {
     'name': account.name == 'You' ? 'Player' : account.name,
     'avatar': account.avatar.toJson(),
     'version': AppInfo.version,
+    'screen': ScreenKind.here.name,
   };
+
+  // --- Tabletop helpers ------------------------------------------------------
+
+  /// The helper the party has open, if any.
+  PartyHelper? get helper => PartyHelper.fromJson(party?['helper']);
+
+  /// How the last one ended: {kind, id, by (the host's name), why: closed |
+  /// left | game, at}.
+  Map<Object?, Object?>? get helperEnded => party?['helperEnded'] as Map?;
+
+  /// A member asked the host to open one: {by, kind, at}.
+  Map<Object?, Object?>? get helperAsk => party?['helperAsk'] as Map?;
+
+  /// Host: opens [kind] for the party (on [panel]), moves it to another
+  /// panel, or (kind null) closes the session [id]. Member: `ask` asks the
+  /// host for one. Returns an error to show, or null.
+  Future<String?> helperCall({String? kind, String? panel, String? id, String? ask}) => _run(() async {
+    final pid = partyId;
+    if (pid == null) throw const OnlineError('Make or join a party first.');
+    await _signIn();
+    final p = await backend.call('/v1/parties/$pid/helper', {
+      if (ask != null) 'ask': ask else ...{'kind': kind, 'panel': panel, 'id': ?id},
+    });
+    if (p['id'] == partyId && (p['members'] as List?)?.contains(uid) == true) _takeParty(p);
+  }, quiet: true);
 
   // --- Party -----------------------------------------------------------------
 
@@ -943,6 +999,12 @@ class PartyService extends ChangeNotifier {
     if (!_same(((p['avatars'] as Map?) ?? const {})[uid], me['avatar'])) return true;
     final at = _helloAt;
     final since = at == null ? null : _clock().difference(at);
+    // A window made bigger (a computer, a tablet): the party shows it. At
+    // most once a minute, as with the crown.
+    if (((p['screens'] as Map?) ?? const {})[uid] != me['screen'] &&
+        (since == null || since > const Duration(minutes: 1))) {
+      return true;
+    }
     // The host has gone: a hello hands the crown on. At most once a minute:
     // if nobody here can take it, it stays due, and the account changes
     // all the time (every game settles) — each mustn't call the referee.

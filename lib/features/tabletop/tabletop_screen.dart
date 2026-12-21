@@ -4,16 +4,9 @@ import '../../core/help/home_guide.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
-import '../../games/bank/ui/bank_companion.dart';
 import '../../games/catalog.dart';
-import 'scorer/scorer_screen.dart';
-import 'tools/card_dealer.dart';
-import 'tools/chip_bank.dart';
-import 'tools/dice_tray.dart';
-import 'tools/flip_spin.dart';
+import 'helpers.dart';
 import 'tools/shared_tool.dart';
-import 'tools/team_picker.dart';
-import 'tools/turn_picker.dart';
 import '../../core/web/desktop.dart';
 
 enum TabletopTab {
@@ -44,6 +37,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
   Widget build(BuildContext context) {
     // Big windows: centred, not a mile wide.
     final side = gutter(MediaQuery.sizeOf(context).width, 960);
+    final scorer = helperById('scorer')!;
     return Scaffold(
       body: SafeArea(
         child: CustomScrollView(
@@ -117,19 +111,21 @@ class _TabletopScreenState extends State<TabletopScreen> {
             if (_tab == TabletopTab.hybrid) ...[
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(side, 0, side, 12),
-                sliver: SliverToBoxAdapter(
-                  child: _Feature(
-                    key: const Key('score counter'),
-                    color: Toon.blue,
-                    icon: Icons.scoreboard_rounded,
-                    title: 'Score counter',
-                    body:
-                        'Keep score for any game: tap counters or round-by-round tables, with presets for Hearts, '
-                        'Spades, Cribbage, Euchre, Farkle and more. Share one board with your party.',
-                    onTap: () => Navigator.of(
-                      context,
-                    ).push(MaterialPageRoute<void>(builder: (_) => const PartyKeyed(child: ScorerHome()))),
-                  ),
+                sliver: SliverList.list(
+                  children: [
+                    // The party's helper, when it's open and not on screen.
+                    const HelperBanner(),
+                    _Feature(
+                      key: Key(scorer.tileKey),
+                      color: scorer.color,
+                      icon: scorer.icon,
+                      title: scorer.title,
+                      body:
+                          'Keep score for any game: tap counters or round-by-round tables, with presets for Hearts, '
+                          'Spades, Cribbage, Euchre, Farkle and more. Share one board with your party.',
+                      onTap: () => openHelper(context, scorer.id),
+                    ),
+                  ],
                 ),
               ),
               SliverPadding(
@@ -140,83 +136,16 @@ class _TabletopScreenState extends State<TabletopScreen> {
                   crossAxisSpacing: 12,
                   childAspectRatio: 1.25,
                   children: [
-                    for (final (key, color, icon, title, line, page)
-                        in <(String, Color, IconData, String, String, Widget)>[
-                          (
-                            'first',
-                            Toon.red,
-                            Icons.touch_app_rounded,
-                            'Who goes first',
-                            'Fingers on the screen',
-                            const TurnPicker(),
-                          ),
-                          (
-                            'teams',
-                            Toon.green,
-                            Icons.groups_rounded,
-                            'Team picker',
-                            'Fair teams at random',
-                            const TeamPicker(),
-                          ),
-                          (
-                            'dice',
-                            const Color(0xFF8A2B3A),
-                            Icons.casino_rounded,
-                            'Dice tray',
-                            'Up to 8 dice, keep some',
-                            const DiceTray(),
-                          ),
-                          (
-                            'coin',
-                            const Color(0xFFD9A441),
-                            Icons.monetization_on_rounded,
-                            'Coin flip',
-                            'Heads or tails',
-                            const FlipSpin(),
-                          ),
-                          (
-                            'wheel',
-                            Toon.purple,
-                            Icons.donut_large_rounded,
-                            'Spinner',
-                            'Your own choices',
-                            const FlipSpin(wheel: true),
-                          ),
-                          (
-                            'dealer',
-                            const Color(0xFF2E7D5B),
-                            Icons.style_rounded,
-                            'Card dealer',
-                            'A deck, hands kept secret',
-                            const CardDealer(),
-                          ),
-                          (
-                            'chips',
-                            Toon.blue,
-                            Icons.toll_rounded,
-                            'Chip bank',
-                            'Stacks, bets and the pot',
-                            const ChipBank(),
-                          ),
-                          (
-                            'bank helper',
-                            const Color(0xFF7B5CD6),
-                            Icons.savings_rounded,
-                            'Bank! helper',
-                            'Real dice, phone scores',
-                            const BankCompanionSetup(),
-                          ),
-                        ])
-                      _Tool(
-                        key: Key('tool $key'),
-                        color: color,
-                        icon: icon,
-                        title: title,
-                        line: line,
-                        onTap: () => Navigator.of(
-                          context,
-                        ).push(MaterialPageRoute<void>(builder: (_) => PartyKeyed(child: page))),
-                      ),
+                    for (final h in helpers)
+                      if (h != scorer)
+                        _Tool(
+                          key: Key(h.tileKey),
+                          color: h.color,
+                          icon: h.icon,
+                          title: h.title,
+                          line: h.line,
+                          onTap: () => openHelper(context, h.id),
+                        ),
                   ],
                 ),
               ),

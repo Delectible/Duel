@@ -8,6 +8,7 @@ import 'package:duel_engine/difficulty.dart';
 import '../../core/online/party.dart';
 import '../party/lobby.dart';
 import '../party/party_call.dart';
+import '../tabletop/helpers.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/recap/recap_view.dart';
 import '../../core/theme/split_page.dart';
@@ -139,11 +140,10 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                     ),
                   );
             if (pick == null || !context.mounted) return;
+            if (pick == 'helper') return openHelper(context, helper!);
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (context) => pick == 'helper'
-                    ? helper!(context)
-                    : HomeGuideScreen(name: game.name, color: game.color, guide: game.atHome),
+                builder: (context) => HomeGuideScreen(name: game.name, color: game.color, guide: game.atHome),
               ),
             );
           },
@@ -289,6 +289,21 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                 // Starts on every phone; each takes the stake.
                                 // A party that votes: this is your vote.
                                 final options = {game.choice?.online ?? 'target': ?_choice};
+                                // A helper open for the party closes as the game starts.
+                                final open = helperById(party.helper?.kind);
+                                if (open != null &&
+                                    open.gameLike &&
+                                    party.mode != 'vote' &&
+                                    !await askToon(
+                                      context,
+                                      title: 'Close ${open.called} for everyone?',
+                                      body: 'Your party moves on to ${game.name}.',
+                                      no: 'Not yet',
+                                      yes: 'Play ${game.name}',
+                                    )) {
+                                  return;
+                                }
+                                if (!context.mounted) return;
                                 final error = party.mode == 'vote'
                                     ? await party.vote(game.id, stake: _stake, options: options)
                                     : await party.start(game.id, stake: _stake, options: options);

@@ -38,19 +38,9 @@ void main() {
         'roll': 1,
       },
     });
-    d = await ref.toolTable(luca, id, {
-      'tool': 'bank',
-      'state': {
-        'names': ['Luca', 'Sam'],
-        'steps': [
-          ['r', 3, 4],
-        ],
-      },
-    });
     d = await ref.toolTable(sam, id, {});
     expect((d['dice']! as Map)['tray'], [3, 4]);
     expect((d['dice']! as Map)['n'], 1);
-    expect((d['bank']! as Map)['n'], 1);
     d = await ref.toolTable(luca, id, {
       'tool': 'dice',
       'state': {
@@ -59,7 +49,6 @@ void main() {
       },
     });
     expect((d['dice']! as Map)['n'], 2);
-    expect((d['bank']! as Map)['names'], ['Luca', 'Sam']);
 
     // Not a tool, or not a member: no.
     await expectLater(

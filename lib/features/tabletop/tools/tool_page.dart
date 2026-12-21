@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toon.dart';
+import '../../settings/sound_controls.dart';
+import '../helper_session.dart';
 import 'shared_tool.dart';
 
 /// A Tabletop tool's page: back, a title and a line under it, then the tool.
+/// A game-like helper (the chip bank, the card dealer) has the music button
+/// too.
 class ToolPage extends StatelessWidget {
   const ToolPage({
     super.key,
@@ -13,10 +17,14 @@ class ToolPage extends StatelessWidget {
     this.actions = const [],
     this.background,
     this.party = true,
+    this.music,
   });
 
   /// The party button at the end of the actions.
   final bool party;
+
+  /// The music button before it (null: if the helper is game-like).
+  final bool? music;
 
   final String title, subtitle;
   final Widget child;
@@ -37,7 +45,7 @@ class ToolPage extends StatelessWidget {
                   color: Toon.card,
                   padding: const EdgeInsets.all(8),
                   tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => HelperFrame.leave(context),
                   child: const Icon(Icons.arrow_back_rounded),
                 ),
                 const SizedBox(width: 12),
@@ -69,6 +77,8 @@ class ToolPage extends StatelessWidget {
                   ),
                 ),
                 ...actions,
+                if (music ?? HelperFrame.kindOf(context)?.gameLike ?? false)
+                  const Padding(padding: EdgeInsets.only(left: 6), child: SoundButton()),
                 if (party) const PartyButton(),
               ],
             ),

@@ -62,6 +62,7 @@ extension PartyPresence on Referee {
       party['versions'] = versions;
       changed = true;
     }
+    if (_noteScreen(party, p)) changed = true;
     if (_seen(party, p.uid)) changed = true;
     if (await _tidyParty(tx, party, by: p.uid)) changed = true;
     if (changed) _put(tx, 'parties/$id', party);

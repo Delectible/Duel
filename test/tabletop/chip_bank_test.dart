@@ -47,6 +47,15 @@ void expectRoomy(WidgetTester tester) {
 }
 
 void main() {
+  test('a chip given a new colour repaints (colours compared as colours)', () {
+    // A release build has no Color.toString: compared as text, every pile
+    // looked the same and a recoloured chip in the setup stayed as it was.
+    final red = ChipPilePainter([(const Color(0xFFD32F2F), 3)], chipWidth: 44);
+    expect(ChipPilePainter([(const Color(0xFF1976D2), 3)], chipWidth: 44).shouldRepaint(red), isTrue);
+    expect(ChipPilePainter([(const Color(0xFFD32F2F), 3)], chipWidth: 44).shouldRepaint(red), isFalse);
+    expect(ChipPilePainter([(const Color(0xFFD32F2F), 4)], chipWidth: 44).shouldRepaint(red), isTrue);
+  });
+
   test('seats go round the table clockwise, all of them on screen', () {
     for (final size in [const Size(392, 700), const Size(900, 300), const Size(1400, 800)]) {
       for (var n = 1; n <= 10; n++) {
@@ -224,7 +233,7 @@ void main() {
     await pump();
     // Only the host (the banker) sets it up; Sam waits.
     expect(find.byKey(const Key('chip setup')), findsNothing);
-    expect(find.text('Waiting for the host to set up the chips'), findsOneWidget);
+    expect(find.text('Waiting for Luca to set up the chips'), findsOneWidget);
     expect(await run(() => guest.apply({'op': 'setup', 'start': 500})), isFalse);
     expect(await run(() => host.apply({'op': 'setup', 'start': 500})), isTrue);
     await pump(20);

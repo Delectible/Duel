@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
@@ -14,6 +15,7 @@ import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
 import '../scorer/scorer_tools.dart';
 import 'chip_table_view.dart';
+import 'shared_tool.dart';
 import 'tool_page.dart';
 
 /// Who owes whom after a home game: [nets] (name → won, negative lost) as
@@ -97,6 +99,21 @@ class ChipsController extends ChangeNotifier {
   ChipSeat? get me => shared ? _view?.seatOf(uid) : null;
 
   bool canMove(ChipSeat s) => _view?.mayMove(s, uid, host: host) ?? false;
+
+  /// A party member may say "that's me" for [s], a seat typed in for
+  /// someone without a phone (their own seat goes, if nothing has
+  /// happened at it).
+  bool canClaim(ChipSeat s) {
+    final t = _view;
+    if (!shared || host || s.uid != null || t == null) return false;
+    final own = me;
+    return own == null || (own.bet == 0 && own.stack == own.bought && own.bought == t.start);
+  }
+
+  /// What [s]'s player is on (a phone, a tablet, a computer), if it's a
+  /// party member's seat.
+  ScreenKind? screenOf(ChipSeat s) =>
+      s.uid == null ? null : party?.members.where((m) => m.uid == s.uid).firstOrNull?.screen;
   bool get canUndo => _view?.mayUndo(uid, host: host) ?? false;
 
   /// May this phone start a new game (the host's: the banker)?
@@ -281,6 +298,12 @@ class ChipsController extends ChangeNotifier {
   }
 }
 
+/// The chip bank's panel when the host opens it for the party: on
+/// everyone's own screen ('party'), or one in the middle of the table
+/// ('middle'): the host's choice last time.
+String chipsPanel(BuildContext context) =>
+    AccountScope.read(context).toolState('chips')?['party'] == false ? 'middle' : 'party';
+
 /// Chips for a real game (poker, mostly) played with a real deck: one
 /// phone laid in the middle of the table, everyone's stack around its edge
 /// turned to face them, the pot in the middle. Tap or drag chips in, tap
@@ -307,7 +330,24 @@ class _ChipBankState extends State<ChipBank> {
 
   ChipsController get c => _c!;
 
-  bool get _inParty => _party != null && _party!.party != null && _party!.members.length >= 2;
+  bool get _inParty => sharedParty(_party) != null;
+
+  /// The party's chip bank session, if this is it (the host opened it).
+  PartyHelper? get _session {
+    final h = _party?.helper;
+    return _inParty && h != null && h.kind == 'chips' ? h : null;
+  }
+
+  /// One screen in the middle of the table (the host's), not everyone's.
+  bool get _oneScreen => _session?.panel == 'middle';
+
+  /// A member's screen while the chips are on the host's in the middle.
+  bool get _elsewhere => _oneScreen && !(_party?.isHost ?? true);
+
+  /// On everyone's screens: the host chose so for the session (or, with
+  /// no session, the last choice here).
+  bool get _wantShared =>
+      _inParty && (_session != null ? !_oneScreen : _account.toolState('chips')?['party'] == true);
 
   /// Seats turned to face their players (a phone lying flat).
   bool get _face => !c.shared && (_account.toolState('chips')?['face'] as bool? ?? !Desktop.browser);
@@ -317,12 +357,23 @@ class _ChipBankState extends State<ChipBank> {
     super.didChangeDependencies();
     if (_c != null) return;
     _party = context.dependOnInheritedWidgetOfExactType<PlaySetupScope>()?.notifier?.party;
+    _party?.addListener(_partyChanged);
     _use(
       widget.controller ??
-          (_inParty && _account.toolState('chips')?['party'] == true
-              ? ChipsController.shared(_account, _party!)
-              : ChipsController.local(_account)),
+          (_wantShared ? ChipsController.shared(_account, _party!) : ChipsController.local(_account)),
     );
+  }
+
+  /// The host moved the party's chips (everyone's screens, or one in the
+  /// middle): this screen follows.
+  void _partyChanged() {
+    if (!mounted || widget.controller != null || _c == null) return;
+    final want = _wantShared;
+    if (want == c.shared) return;
+    setState(() {
+      _setup = false;
+      _use(want ? ChipsController.shared(_account, _party!) : ChipsController.local(_account));
+    });
   }
 
   void _use(ChipsController next) {
@@ -346,6 +397,7 @@ class _ChipBankState extends State<ChipBank> {
 
   @override
   void dispose() {
+    _party?.removeListener(_partyChanged);
     _c?.removeListener(_changed);
     if (_c != widget.controller) _c?.dispose();
     super.dispose();
@@ -362,6 +414,7 @@ class _ChipBankState extends State<ChipBank> {
   // --- Modes --------------------------------------------------------------------
 
   Future<void> _chooseMode() async {
+    final here = ScreenKind.here;
     final party = await showToonSheet<bool>(
       context,
       title: 'Where are the chips?',
@@ -372,16 +425,18 @@ class _ChipBankState extends State<ChipBank> {
             (
               'mode phone',
               false,
-              Icons.tablet_android_rounded,
-              'One phone in the middle',
-              'Lay this phone on the table. Everyone reaches in.',
+              here.icon,
+              here == ScreenKind.desktop ? 'All on this computer' : 'One ${here.noun} in the middle',
+              here == ScreenKind.desktop
+                  ? 'Everyone\'s chips on this screen: you move them for everyone.'
+                  : 'Lay this ${here.noun} on the table. Everyone reaches in.',
             ),
             (
               'mode party',
               true,
               Icons.groups_rounded,
-              'Everyone\'s phones',
-              'Your party sees the same chips live. Each moves their own.',
+              'Everyone\'s own screen',
+              'Your party sees the same chips live, each on their own phone or computer, and moves their own.',
             ),
           ])
             Padding(
@@ -393,7 +448,7 @@ class _ChipBankState extends State<ChipBank> {
                 onPressed: () => Navigator.of(context).pop(party),
                 child: Row(
                   children: [
-                    Icon(icon, size: 30, color: party == c.shared ? Toon.inkLight : null),
+                    Icon(icon, size: 30, color: party == c.shared ? Toon.inkLight : Toon.fg),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -401,6 +456,7 @@ class _ChipBankState extends State<ChipBank> {
                         children: [
                           Text(
                             title,
+                            textAlign: TextAlign.start,
                             style: Toon.text(
                               17,
                               weight: FontWeight.w700,
@@ -409,6 +465,7 @@ class _ChipBankState extends State<ChipBank> {
                           ),
                           Text(
                             line,
+                            textAlign: TextAlign.start,
                             style: Toon.text(13, color: party == c.shared ? Toon.inkLight : Toon.muted),
                           ),
                         ],
@@ -423,6 +480,16 @@ class _ChipBankState extends State<ChipBank> {
     );
     if (party == null || party == c.shared || !mounted) return;
     _remember('party', party);
+    // The party's session: everyone's screen follows the host's choice.
+    if (_session != null) {
+      final error = await _party!.helperCall(kind: 'chips', panel: party ? 'party' : 'middle');
+      if (error != null && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(error)));
+      }
+      return;
+    }
     setState(() {
       _setup = false;
       _use(party ? ChipsController.shared(_account, _party!) : ChipsController.local(_account));
@@ -487,8 +554,15 @@ class _ChipBankState extends State<ChipBank> {
     final t = c.table!;
     final op = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (context) =>
-          _SeatMenu(table: t, seat: s, turns: turns, canMove: c.canMove(s), host: c.host, atTable: c.host),
+      builder: (context) => _SeatMenu(
+        table: t,
+        seat: s,
+        turns: turns,
+        canMove: c.canMove(s),
+        host: c.host,
+        atTable: c.host,
+        claim: c.canClaim(s),
+      ),
     );
     if (op == null || !mounted) return;
     final kind = op['op'];
@@ -616,7 +690,7 @@ class _ChipBankState extends State<ChipBank> {
 
   Future<void> _start(List<String> names, List<ChipKind> chips, int start) async {
     setState(() => _setup = false);
-    final party = c.shared ? _party!.members : const [];
+    final party = c.shared ? _party!.members : const <PartyMember>[];
     await _move({
       'op': 'setup',
       'start': start,
@@ -642,20 +716,30 @@ class _ChipBankState extends State<ChipBank> {
   Widget build(BuildContext context) {
     final t = c.table;
     final setup = _setup || (c.loaded && (t == null || t.seats.isEmpty));
+    final here = ScreenKind.here;
+    if (_elsewhere) return _inTheMiddle();
     return ToolPage(
+      music: true,
       title: 'Chip bank',
-      subtitle: c.shared ? 'Your party\'s chips, on every phone' : 'Lay the phone in the middle of the table',
+      subtitle: c.shared
+          ? 'Your party\'s chips, on everyone\'s screen'
+          : here == ScreenKind.desktop
+          ? 'Everyone\'s chips on this screen'
+          : 'Lay the ${here.noun} in the middle of the table',
       actions: [
-        if (_inParty)
+        if (_inParty && c.host && widget.controller == null)
           Padding(
             padding: const EdgeInsets.only(left: 6),
             child: ToonButton(
               key: const Key('chip mode'),
               color: c.shared ? Toon.blue : Toon.card,
               padding: const EdgeInsets.all(8),
-              tooltip: c.shared ? 'On everyone\'s phones' : 'One phone in the middle',
+              tooltip: c.shared ? 'On everyone\'s screen' : 'All on this ${here.noun}',
               onPressed: _chooseMode,
-              child: Icon(c.shared ? Icons.groups_rounded : Icons.tablet_android_rounded),
+              child: Icon(
+                c.shared ? Icons.groups_rounded : here.icon,
+                color: Toon.on(c.shared ? Toon.blue : Toon.card),
+              ),
             ),
           ),
         if (!setup && t != null) ...[
@@ -672,7 +756,8 @@ class _ChipBankState extends State<ChipBank> {
           ),
           PopupMenuButton<String>(
             key: const Key('chip menu'),
-            icon: const Icon(Icons.more_vert_rounded),
+            tooltip: 'More',
+            icon: Icon(Icons.more_vert_rounded, color: Toon.fg),
             color: Toon.paper,
             onSelected: (v) {
               switch (v) {
@@ -711,7 +796,9 @@ class _ChipBankState extends State<ChipBank> {
                 ? _Setup(
                     key: const Key('chip setup'),
                     shared: c.shared,
-                    members: [for (final m in _party?.members ?? const <PartyMember>[]) m.persona.name],
+                    members: [
+                      for (final m in _party?.members ?? const <PartyMember>[]) (m.persona.name, m.screen),
+                    ],
                     names: t != null && t.seats.isNotEmpty
                         ? [
                             for (final s in t.seats)
@@ -727,12 +814,50 @@ class _ChipBankState extends State<ChipBank> {
                     onStart: _start,
                   )
                 : Center(
-                    child: Text(
-                      'Waiting for the host to set up the chips',
-                      style: Toon.text(16, color: Toon.muted),
-                    ),
+                    child: WatchingNote('Waiting for ${_party?.hostName ?? 'the host'} to set up the chips'),
                   ))
           : _table(t!),
+    );
+  }
+
+  /// A member's screen while the chips are all on the host's, in the
+  /// middle of the table.
+  Widget _inTheMiddle() {
+    final p = _party!;
+    final host = p.members.where((m) => m.host).firstOrNull;
+    final noun = (host?.screen ?? ScreenKind.phone).noun;
+    return ToolPage(
+      title: 'Chip bank',
+      subtitle: 'On ${p.hostName}\'s $noun',
+      music: true,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              key: const Key('chips in the middle'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon((host?.screen ?? ScreenKind.phone).icon, size: 56, color: Toon.blue),
+                const SizedBox(height: 12),
+                Text(
+                  'The chips are on ${p.hostName}\'s $noun',
+                  textAlign: TextAlign.center,
+                  style: Toon.text(22, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'It\'s in the middle of the table for everyone to reach. If ${p.hostName} puts the chips on '
+                  'everyone\'s screen, yours shows up here.',
+                  textAlign: TextAlign.center,
+                  style: Toon.text(15, color: Toon.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -798,6 +923,7 @@ class _ChipBankState extends State<ChipBank> {
                               color: seatColor(t.seats.indexOf(s)),
                               canMove: c.canMove(s),
                               me: mine == s,
+                              screen: c.screenOf(s),
                               betBelow: slots[i].betBelow,
                               paying: _paying,
                               chosen: _winners.contains(s.id),
@@ -1005,12 +1131,17 @@ class _SeatMenu extends StatefulWidget {
     required this.canMove,
     required this.host,
     required this.atTable,
+    this.claim = false,
   });
 
   final ChipTable table;
   final ChipSeat seat;
   final int turns;
   final bool canMove, host, atTable;
+
+  /// "That's me": a seat typed in for someone without a phone, claimed
+  /// from your own.
+  final bool claim;
 
   @override
   State<_SeatMenu> createState() => _SeatMenuState();
@@ -1094,6 +1225,17 @@ class _SeatMenuState extends State<_SeatMenu> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _title('${s.name} · ${chipAmount(s.stack)}'),
+        if (widget.claim)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _button(
+              'menu claim',
+              'That\'s me: play ${s.name}\'s chips here',
+              Toon.blue,
+              () => _done({'op': 'adopt', 'p': s.id}),
+              icon: Icons.how_to_reg_rounded,
+            ),
+          ),
         if (widget.canMove && s.stack > 0) ...[
           Text('Bet', style: Toon.text(14, color: Toon.muted)),
           Wrap(
@@ -1285,8 +1427,9 @@ class _Setup extends StatefulWidget {
 
   final bool shared;
 
-  /// The party (everyone's phones): they sit down by themselves.
-  final List<String> members;
+  /// The party (everyone's own screen): they sit down by themselves (a
+  /// name and what they're on).
+  final List<(String, ScreenKind?)> members;
 
   /// Players without a phone of their own (all of them on one phone).
   final List<String> names;
@@ -1381,13 +1524,13 @@ class _SetupState extends State<_Setup> {
                 widget.shared ? 'At the table' : 'Who\'s playing',
                 Wrap(
                   children: [
-                    for (final m in widget.members)
+                    for (final (m, screen) in widget.members)
                       if (widget.shared)
                         _pill(
                           'member $m',
                           m,
                           on: false,
-                          leading: const Icon(Icons.phone_android_rounded, size: 16),
+                          leading: Icon((screen ?? ScreenKind.phone).icon, size: 16, color: Toon.fg),
                         ),
                     for (final (i, n) in _names.indexed)
                       _pill(
@@ -1411,7 +1554,7 @@ class _SetupState extends State<_Setup> {
                     if (_seats < 10)
                       _pill(
                         'add player',
-                        widget.shared ? 'Someone without a phone' : 'Add',
+                        widget.shared ? 'Someone without the app' : 'Add',
                         on: false,
                         leading: const Icon(Icons.person_add_rounded, size: 18),
                         onTap: () async {

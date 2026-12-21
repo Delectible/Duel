@@ -152,11 +152,31 @@ class _KeypadState extends State<_Keypad> {
 // --- Dice -----------------------------------------------------------------------
 
 /// Roll any dice: how many and how many sides; the total and each die.
-Future<void> showDiceRoller(BuildContext context) =>
-    showToonSheet<void>(context, title: 'Dice', child: const _DiceRoller());
+/// Dice for any game. On a party's board ([c]) every roll shows on
+/// everyone's phone, with who rolled it.
+Future<void> showDiceRoller(BuildContext context, [ScorerController? c]) => showToonSheet<void>(
+  context,
+  title: 'Dice',
+  child: _DiceRoller(c: c != null && c.shared ? c : null),
+);
+
+/// "Sam rolled 3 + 5 = 8" (or Heads, or a d20's 17).
+String rollText(ScorerController c, Map<String, Object?> roll) {
+  final dice = [for (final d in (roll['dice'] as List?) ?? const []) d as int];
+  final sides = roll['sides'] as int? ?? 6;
+  final who = c.nameOf(roll['by'] as String?);
+  if (sides == 2) return '$who flipped ${[for (final d in dice) d == 1 ? 'heads' : 'tails'].join(', ')}';
+  final total = dice.fold(0, (a, b) => a + b);
+  return dice.length == 1
+      ? '$who rolled $total${sides == 6 ? '' : ' (d$sides)'}'
+      : '$who rolled ${dice.join(' + ')} = $total';
+}
 
 class _DiceRoller extends StatefulWidget {
-  const _DiceRoller();
+  const _DiceRoller({this.c});
+
+  /// The party's board: rolls go to everyone.
+  final ScorerController? c;
 
   @override
   State<_DiceRoller> createState() => _DiceRollerState();
@@ -166,14 +186,59 @@ class _DiceRollerState extends State<_DiceRoller> {
   final _rng = Random();
   var _count = 2, _sides = 6, _rolls = 0;
   List<int> _values = [];
+  Object? _seen;
+
+  /// Who rolled what's showing (the party's board).
+  String? _by;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.c;
+    if (c == null) return;
+    c.addListener(_heard);
+    final r = c.board.roll;
+    _seen = r?['n'];
+    if (r != null) _show(r);
+  }
+
+  @override
+  void dispose() {
+    widget.c?.removeListener(_heard);
+    super.dispose();
+  }
+
+  void _show(Map<String, Object?> r) {
+    _values = [for (final d in (r['dice'] as List?) ?? const []) d as int];
+    _sides = r['sides'] as int? ?? 6;
+    _by = rollText(widget.c!, r);
+  }
+
+  /// Someone's roll (yours too, back from the referee).
+  void _heard() {
+    final r = widget.c!.board.roll;
+    if (r == null || r['n'] == _seen || !mounted) return;
+    _seen = r['n'];
+    final mine = r['by'] == widget.c!.uid;
+    setState(() {
+      _show(r);
+      if (!mine) _rolls++;
+    });
+    if (!mine) {
+      Sound.play(Sfx.shuffle);
+      Sound.later(Sfx.drop, 500);
+    }
+  }
 
   void _roll() {
     Sound.play(Sfx.shuffle);
+    final values = [for (var i = 0; i < _count; i++) 1 + _rng.nextInt(_sides)];
     setState(() {
       _rolls++;
-      _values = [for (var i = 0; i < _count; i++) 1 + _rng.nextInt(_sides)];
+      _values = values;
     });
     Sound.later(Sfx.drop, 500);
+    unawaited(widget.c?.apply({'op': 'roll', 'dice': values, 'sides': _sides}));
   }
 
   @override
@@ -181,6 +246,11 @@ class _DiceRollerState extends State<_DiceRoller> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (widget.c != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text('Everyone in your party sees the rolls.', style: Toon.text(13, color: Toon.muted)),
+        ),
       Row(
         children: [
           Text('Dice', style: Toon.text(15, weight: FontWeight.w600)),
@@ -240,6 +310,13 @@ class _DiceRollerState extends State<_DiceRoller> {
           textAlign: TextAlign.center,
           style: Toon.text(18, weight: FontWeight.w700),
         ),
+      if (_by != null)
+        Text(
+          _by!,
+          key: const Key('dice by'),
+          textAlign: TextAlign.center,
+          style: Toon.text(14, weight: FontWeight.w600, color: Toon.muted),
+        ),
       const SizedBox(height: 10),
       ToonButton(
         key: const Key('roll dice'),
@@ -297,8 +374,230 @@ class _Pill extends StatelessWidget {
 // --- Timer ----------------------------------------------------------------------
 
 /// A stopwatch, or a countdown for turns (it buzzes at zero).
-Future<void> showTurnTimer(BuildContext context) =>
-    showToonSheet<void>(context, title: 'Timer', child: const _Timer());
+/// A countdown or a stopwatch. On a party's board ([c]) it's the board's
+/// own: everyone sees it run, and anyone can start, pause or reset it.
+Future<void> showTurnTimer(BuildContext context, [ScorerController? c]) => showToonSheet<void>(
+  context,
+  title: 'Timer',
+  child: c != null && c.shared ? _SharedTimer(c: c) : const _Timer(),
+);
+
+String _clock(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+
+/// The party board's timer: what it shows now ([seconds]), whether it's
+/// counting down, running, and done.
+({int seconds, bool down, bool running, bool done})? boardTimer(ScorerController c) {
+  final t = c.board.timer;
+  if (t == null) return null;
+  final from = t['from'] as int?;
+  final gone = c.board.timerSpent(c.serverNow) ~/ 1000;
+  final running = t['running'] == true;
+  final left = from == null ? 0 : max(0, from - gone);
+  return (
+    seconds: from == null ? gone : left,
+    down: from != null,
+    running: running && (from == null || left > 0),
+    done: from != null && left == 0 && (running || (t['spent'] as num? ?? 0) > 0),
+  );
+}
+
+class _SharedTimer extends StatefulWidget {
+  const _SharedTimer({required this.c});
+
+  final ScorerController c;
+
+  @override
+  State<_SharedTimer> createState() => _SharedTimerState();
+}
+
+class _SharedTimerState extends State<_SharedTimer> {
+  Timer? _tick;
+  Object? _buzzed;
+
+  ScorerController get c => widget.c;
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(_changed);
+    _changed();
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(_changed);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  /// Ticks only while it runs.
+  void _changed() {
+    final now = boardTimer(c);
+    if (now != null && now.running) {
+      _tick ??= Timer.periodic(const Duration(milliseconds: 250), (_) => _changed());
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
+    final t = c.board.timer;
+    if (now != null && now.done && t != null && _buzzed != t['n']) {
+      _buzzed = t['n'];
+      if (t['running'] == true) {
+        Sound.play(Sfx.tension);
+        Sound.later(Sfx.yourTurn, 400);
+        // The phone that started it stops it.
+        if (t['by'] == c.uid) unawaited(c.apply({'op': 'timer', 'run': false}));
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = c.board.timer;
+    final from = t == null ? 60 : t['from'] as int?;
+    final now = boardTimer(c) ?? (seconds: from ?? 0, down: from != null, running: false, done: false);
+    final running = t?['running'] == true && !now.done;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Everyone in your party sees this timer, and anyone can start or stop it.',
+          style: Toon.text(13, color: Toon.muted),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final s in const [30, 60, 120, 300, null])
+              _Pill(
+                label: s == null ? 'Stopwatch' : _clock(s),
+                on: s == from,
+                onTap: () => unawaited(c.apply({'op': 'timer', 'from': s})),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          decoration: Toon.box(now.done ? Toon.red : Toon.card, radius: 18, shadow: 3),
+          child: Text(
+            _clock(now.seconds),
+            key: const Key('timer shown'),
+            textAlign: TextAlign.center,
+            style: Toon.text(56, weight: FontWeight.w700, color: now.done ? Colors.white : null),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: ToonButton(
+                color: Toon.card,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                onPressed: () => unawaited(c.apply({'op': 'timer', 'reset': true})),
+                child: const Text('Reset'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ToonButton(
+                key: const Key('timer go'),
+                color: running ? Toon.yellow : Toon.green,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                onPressed: () async {
+                  if (now.done) await c.apply({'op': 'timer', 'reset': true});
+                  await c.apply({'op': 'timer', 'run': !running});
+                },
+                child: Text(running ? 'Pause' : (now.done ? 'Again' : 'Start')),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// On the party's board: the timer, small, while it's in use (tap for
+/// the whole thing). Ticks only while it runs.
+class TimerChip extends StatefulWidget {
+  const TimerChip({super.key, required this.c, required this.onTap});
+
+  final ScorerController c;
+  final VoidCallback onTap;
+
+  @override
+  State<TimerChip> createState() => _TimerChipState();
+}
+
+class _TimerChipState extends State<TimerChip> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.c.addListener(_changed);
+    _changed();
+  }
+
+  @override
+  void dispose() {
+    widget.c.removeListener(_changed);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  void _changed() {
+    final now = boardTimer(widget.c);
+    if (now != null && now.running) {
+      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) => _changed());
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = boardTimer(widget.c);
+    final t = widget.c.board.timer;
+    // Only while it's in use: running, or stopped part way.
+    if (now == null || t == null || (!now.running && (t['spent'] as num? ?? 0) == 0)) {
+      return const SizedBox.shrink();
+    }
+    final color = now.done ? Toon.red : (now.running ? Toon.blue : Toon.card);
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: ToonButton(
+          key: const Key('timer chip'),
+          color: color,
+          radius: 12,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          tooltip: 'Timer',
+          onPressed: widget.onTap,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(now.running ? Icons.timer_rounded : Icons.timer_off_rounded, size: 16),
+              const SizedBox(width: 3),
+              Text(
+                _clock(now.seconds),
+                style: Toon.text(14, weight: FontWeight.w700, color: Toon.on(color)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _Timer extends StatefulWidget {
   const _Timer();

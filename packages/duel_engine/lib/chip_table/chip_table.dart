@@ -81,8 +81,9 @@ class ChipSeat {
   String name;
 
   /// A party member's seat (online): theirs to bet from. Null: someone at
-  /// the table without the app, anyone may move their chips.
-  final String? uid;
+  /// the table without the app (the host moves their chips; a member may
+  /// claim it: "that's me").
+  String? uid;
   int stack, bet, bought;
 
   /// Left the party (online): chips stay on the table until they come back
@@ -166,7 +167,9 @@ List<int> splitShares(int total, int ways, {int unit = 1}) {
 /// - `{op: topup, p, n}` more chips from the bank (counted as bought) ·
 ///   `{op: set, p, n}` fix a stack · `{op: add, name}` · `{op: remove, p}` ·
 ///   `{op: rename, p, name}` · `{op: chips, chips}` · `{op: button, p}` ·
-///   `{op: reset}` everyone back to the starting stack.
+///   `{op: reset}` everyone back to the starting stack · `{op: adopt, p}`
+///   a member claims a seat with no phone (theirs, if they've done nothing
+///   at their own yet, goes).
 /// - `{op: undo, last}`: puts back the last move, if [moves] is still
 ///   [last] (nobody moved meanwhile).
 ///
@@ -255,7 +258,14 @@ class ChipTable {
     }
     if (seats.isNotEmpty || moves > 0) {
       for (final m in members) {
-        if (seatOf(m) == null) {
+        if (seatOf(m) != null) continue;
+        // The host typed them in before they joined: that seat is theirs.
+        final name = (names[m] ?? '').trim().toLowerCase();
+        final typed = seats.where((s) => s.uid == null && s.name.trim().toLowerCase() == name).firstOrNull;
+        if (name.isNotEmpty && typed != null) {
+          typed.uid = m;
+          _say('${names[m]} took their seat');
+        } else {
           _addSeat(names[m] ?? 'Player', uid: m);
           _say('${names[m] ?? 'Someone'} sat down with ${_fmt(start)}');
         }
@@ -431,6 +441,24 @@ class ChipTable {
         seats.remove(s);
         if (button == s.id) button = null;
         what = '${s.name} left with ${_fmt(s.stack)}';
+      case 'adopt':
+        // A seat with no phone is yours ("that's me"): the one you were
+        // given as you joined goes, if nothing has happened at it.
+        need(by != null, 'Only a party member can take a seat');
+        final s = who();
+        need(s.uid == null, 'That seat is someone else\'s');
+        final own = seatOf(by);
+        need(
+          own == null || (own.bet == 0 && own.stack == own.bought && own.bought == start),
+          'You have chips of your own at the table',
+        );
+        if (own != null) {
+          seats.remove(own);
+          if (button == own.id) button = s.id;
+        }
+        s.uid = by;
+        // Not undone: whose seat it is isn't a move of chips.
+        _say('${s.name} is on their own screen now');
       case 'rename':
         final s = mine();
         final name = '${op['name'] ?? ''}'.trim();

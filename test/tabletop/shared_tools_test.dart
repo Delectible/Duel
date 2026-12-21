@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
+import 'package:duel/core/online/screen_kind.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/tabletop/tools/dice_tray.dart';
 import 'package:duel/features/tabletop/tools/flip_spin.dart';
 import 'package:duel/features/tabletop/tools/team_picker.dart';
-import 'package:duel/games/bank/ui/bank_companion.dart';
+import 'package:duel/features/tabletop/helpers.dart';
+import 'package:duel/features/tabletop/tabletop_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,18 +30,45 @@ Future<void> shot(WidgetTester tester, String name) async {
   File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
 }
 
-/// Two phones side by side: Luca's (the host) and Sam's.
-Widget phone(String key, Widget home, PartyService p) => Expanded(
+/// Two phones side by side: Luca's (the host) and Sam's. [app]: as in
+/// the app, the party around it and home watching for its helpers.
+Widget phone(String key, Widget home, PartyService p, {bool app = false}) => Expanded(
   child: KeyedSubtree(
     key: Key(key),
     child: AccountScope(
       account: p.account,
-      child: PlaySetupScope(
-        setup: PlaySetup()
-          ..party = p
-          ..mode = PlayMode.friends,
-        child: MaterialApp(debugShowCheckedModeBanner: false, theme: Toon.theme(), home: home),
+      child: PartyScope(
+        party: p,
+        child: PlaySetupScope(
+          setup: PlaySetup()
+            ..party = p
+            ..mode = PlayMode.friends,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: Toon.theme(),
+            // Each phone its own size (pages size themselves by it).
+            builder: (context, child) => LayoutBuilder(
+              builder: (context, box) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: box.biggest),
+                child: child!,
+              ),
+            ),
+            home: app ? HelperWatcher(child: home) : home,
+          ),
+        ),
       ),
+    ),
+  ),
+);
+
+/// Sam's home: the party's helper banner.
+final guestHome = Scaffold(
+  body: SafeArea(
+    child: Column(
+      children: [
+        const HelperBanner(),
+        Text('Home', style: Toon.text(20)),
+      ],
     ),
   ),
 );
@@ -79,13 +108,18 @@ void main() {
 
   Finder on(String side, Finder f) => find.descendant(of: find.byKey(Key(side)), matching: f);
 
-  Future<void> both(WidgetTester tester, Widget host, Widget guest) async {
+  Future<void> both(WidgetTester tester, Widget host, Widget guest, {bool app = false}) async {
     await tester.pumpWidget(
       RepaintBoundary(
         key: const Key('both'),
         child: Directionality(
           textDirection: TextDirection.ltr,
-          child: Row(children: [phone('host', host, luca), phone('guest', guest, sam)]),
+          child: Row(
+            children: [
+              phone('host', host, luca, app: app),
+              phone('guest', guest, sam, app: app),
+            ],
+          ),
         ),
       ),
     );
@@ -164,41 +198,160 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Bank! helper: the host keeps the score, the guest watches the game', (tester) async {
-    await party(tester);
-    await both(tester, const BankCompanionSetup(), const BankCompanionSetup());
-    expect(on('guest', find.text('Waiting for the host to start')), findsOneWidget);
-    expect(on('guest', find.byKey(const Key('start companion'))), findsNothing);
-    await tester.ensureVisible(on('host', find.byKey(const Key('start companion'))));
-    await tester.tap(on('host', find.byKey(const Key('start companion'))));
-    await pump(tester, 20);
-    // The guest is in the game now, with no way to change it.
-    expect(on('guest', find.text('Round 1 of 15')), findsOneWidget);
-    expect(on('guest', find.byKey(const Key('undo'))), findsNothing);
-    expect(on('host', find.byKey(const Key('undo'))), findsOneWidget);
-    // Three rolls on the host (the safe ones): the guest's bank matches.
-    for (var i = 0; i < 3; i++) {
-      await tester.tap(on('host', find.byKey(const Key('roll'))));
+  testWidgets(
+    'Bank! as the party\'s helper: everyone follows, banks their own, live board; host leaves, it ends',
+    (tester) async {
+      await party(tester);
+      await both(tester, const TabletopScreen(), guestHome, app: true);
+      // The host opens it from Tabletop; Sam's phone opens it by itself.
+      await tester.ensureVisible(on('host', find.byKey(const Key('tool bank helper'))));
+      await tester.tap(on('host', find.byKey(const Key('tool bank helper'))));
+      await pump(tester, 20);
+      expect(luca.helper?.kind, 'bank');
+      expect(on('guest', find.text('Waiting for Luca to start')), findsOneWidget);
+      // Everyone in the party is on the list, each theirs.
+      expect(tester.widget<TextField>(on('host', find.byKey(const Key('name 1')))).controller!.text, 'Sam');
+      await tester.ensureVisible(on('host', find.byKey(const Key('start companion'))));
+      await tester.tap(on('host', find.byKey(const Key('start companion'))));
+      await pump(tester, 20);
+      // Sam's phone is in the game, with no way to change it.
+      expect(on('guest', find.text('Round 1 of 15')), findsOneWidget);
+      expect(on('guest', find.byKey(const Key('undo'))), findsNothing);
+      expect(on('host', find.byKey(const Key('undo'))), findsOneWidget);
+      expect(on('guest', find.byKey(const Key('sound sheet'))), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(on('host', find.byKey(const Key('roll'))));
+        await pump(tester, 40);
+      }
+      String score(String side, int p) => tester
+          .widgetList<Text>(
+            on(side, find.descendant(of: find.byKey(Key('player $p')), matching: find.byType(Text))),
+          )
+          .last
+          .data!;
+      // Sam can't bank Luca; he banks himself, from his phone.
+      await tester.tap(on('guest', find.byKey(const Key('player 0'))));
+      await pump(tester, 20);
+      expect(score('host', 0), '0');
+      await tester.tap(on('guest', find.byKey(const Key('player 1'))));
       await pump(tester, 40);
-    }
-    // Sam banks (the host taps his name); Sam's own tap does nothing.
-    await tester.tap(on('guest', find.byKey(const Key('player 0'))));
-    await pump(tester, 20);
-    await tester.tap(on('host', find.byKey(const Key('player 1'))));
-    await pump(tester, 40);
-    String score(String side, int p) => tester
-        .widgetList<Text>(
-          on(side, find.descendant(of: find.byKey(Key('player $p')), matching: find.byType(Text))),
-        )
-        .last
-        .data!;
-    expect(score('guest', 1), score('host', 1));
-    expect(score('guest', 1), isNot('0'));
-    expect(score('guest', 0), '0');
-    // The leaderboard opens on the guest's phone too.
-    await tester.tap(on('guest', find.byKey(const Key('leaderboard'))));
+      expect(score('host', 1), isNot('0'));
+      expect(score('guest', 1), score('host', 1));
+      // Sam's leaderboard stays open and live while Luca plays on.
+      await tester.tap(on('guest', find.byKey(const Key('leaderboard'))));
+      await pump(tester);
+      final before = tester.widget<Text>(on('guest', find.byKey(const Key('board score 0')))).data;
+      expect(on('guest', find.byKey(const Key('if banked 0'))), findsOneWidget);
+      await tester.tap(on('host', find.byKey(const Key('player 0'))));
+      await pump(tester, 40);
+      expect(on('guest', find.byKey(const Key('if banked 0'))), findsNothing);
+      expect(tester.widget<Text>(on('guest', find.byKey(const Key('board score 0')))).data, isNot(before));
+      await shot(tester, 'shared_bank');
+      await tester.tap(on('guest', find.byKey(const Key('board close'))));
+      await pump(tester);
+      // Luca leaves the party: it's over on Sam's phone too, with a word.
+      unawaited(luca.leave());
+      await pump(tester, 30);
+      expect(on('guest', find.text('Round 1 of 15')), findsNothing);
+      expect(on('guest', find.text('Luca left the party: Bank! is over.')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('helpers: only the host opens one, a member asks, the banner takes you back, closing ends it', (
+    tester,
+  ) async {
+    await party(tester);
+    await both(tester, const TabletopScreen(), const TabletopScreen(), app: true);
+    // Sam can't open one for the party: he asks Luca.
+    await tester.ensureVisible(on('guest', find.byKey(const Key('tool dice'))));
+    await tester.tap(on('guest', find.byKey(const Key('tool dice'))));
     await pump(tester);
-    await shot(tester, 'shared_bank');
+    expect(on('guest', find.text('Only the host opens helpers')), findsOneWidget);
+    await tester.tap(on('guest', find.byKey(const Key('helper ask'))));
+    await pump(tester, 20);
+    expect(luca.helperAsk?['kind'], 'dice');
+    expect(on('host', find.byKey(const Key('helper asked'))), findsOneWidget);
+    await shot(tester, 'helper_asked');
+    await tester.tap(
+      on(
+        'host',
+        find.descendant(
+          of: find.byKey(const Key('helper asked')),
+          matching: find.byKey(const Key('helper banner go')),
+        ),
+      ),
+    );
+    await pump(tester, 20);
+    expect(luca.helper?.kind, 'dice');
+    expect(luca.helperAsk, isNull);
+    // Sam's phone follows into it.
+    expect(on('guest', find.byKey(const Key('roll'))), findsOneWidget);
+    // Sam steps out: the banner takes him back.
+    await tester.tap(on('guest', find.byTooltip('Back')));
+    await pump(tester, 20);
+    expect(on('guest', find.byKey(const Key('helper banner'))), findsOneWidget);
+    expect(on('guest', find.text('Luca has the dice tray open')), findsOneWidget);
+    await tester.tap(on('guest', find.byKey(const Key('helper banner go'))));
+    await pump(tester, 20);
+    expect(on('guest', find.byKey(const Key('roll'))), findsOneWidget);
+    // Luca closes it: it closes for Sam too.
+    await tester.tap(on('host', find.byTooltip('Back')));
+    await pump(tester, 30);
+    expect(luca.helper, isNull);
+    expect(on('guest', find.byKey(const Key('roll'))), findsNothing);
+    expect(on('guest', find.text('Luca closed the dice tray.')), findsOneWidget);
+    expect(on('guest', find.byKey(const Key('helper banner'))), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('chip bank as the party\'s helper: one screen in the middle, or everyone\'s own', (
+    tester,
+  ) async {
+    await party(tester);
+    luca.account.saveToolState('chips', {'party': false});
+    await both(tester, const TabletopScreen(), guestHome, app: true);
+    await tester.ensureVisible(on('host', find.byKey(const Key('tool chips'))));
+    await tester.tap(on('host', find.byKey(const Key('tool chips'))));
+    await pump(tester, 20);
+    expect(luca.helper?.kind, 'chips');
+    expect(luca.helper?.panel, 'middle');
+    // One screen in the middle: Sam's says so.
+    expect(on('guest', find.byKey(const Key('chips in the middle'))), findsOneWidget);
+    await shot(tester, 'chips_middle');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('chip bank on a computer: it says computer, its icons show, the party follows the choice', (
+    tester,
+  ) async {
+    ScreenKind.debugHere = ScreenKind.desktop;
+    addTearDown(() => ScreenKind.debugHere = null);
+    await party(tester);
+    tester.view.physicalSize = const Size(2560, 1080);
+    await both(tester, const TabletopScreen(), guestHome, app: true);
+    await tester.ensureVisible(on('host', find.byKey(const Key('tool chips'))));
+    await tester.tap(on('host', find.byKey(const Key('tool chips'))));
+    await pump(tester, 20);
+    expect(luca.helper?.panel, 'party');
+    await tester.tap(on('host', find.byKey(const Key('chip mode'))));
+    await pump(tester);
+    expect(on('host', find.text('All on this computer')), findsOneWidget);
+    expect(on('host', find.text('One phone in the middle')), findsNothing);
+    // Both choices have their icon, drawn in a colour that shows.
+    for (final icon in [Icons.computer_rounded, Icons.groups_rounded]) {
+      final drawn = tester.widget<Icon>(on('host', find.byIcon(icon)).last);
+      expect(drawn.color, isNotNull);
+    }
+    await shot(tester, 'chips_mode_desktop');
+    await tester.tap(on('host', find.byKey(const Key('mode phone'))));
+    await pump(tester, 20);
+    expect(luca.helper?.panel, 'middle');
+    expect(on('guest', find.text('The chips are on Luca\'s computer')), findsOneWidget);
+    await shot(tester, 'chips_middle_desktop');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

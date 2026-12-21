@@ -5,27 +5,31 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/screen_kind.dart';
 
 /// A scoreboard in use: on this phone (saved in the account), or the
 /// party's (on the referee, the same for everyone; changes go there and
 /// come back live). Rights follow [ScoreBoard.apply]: here you can do
-/// anything; shared, you add yourself once and change your own score
-/// (anyone's when the host allows it), and the host can do anything.
+/// anything; shared, you add yourself once (or claim the entry typed in
+/// for you) and change your own score (the host can keep the score alone,
+/// or let anyone change any), and the host can do anything. The board's
+/// dice rolls and timer show on every phone.
 class ScorerController extends ChangeNotifier {
   /// A board on this phone ([id] in the account's saved boards).
   ScorerController.local({required this.account, required ScoreBoard board, required this.id})
     : party = null,
       _board = board; // ignore: prefer_initializing_formals
 
-  /// The party's board.
-  ScorerController.shared({required this.account, required PartyService this.party})
+  /// The party's board. [seat]: the host opening it gives everyone in the
+  /// party an entry (theirs, on their phone).
+  ScorerController.shared({required this.account, required PartyService this.party, bool seat = false})
     : id = 'party',
-      _board = ScoreBoard() {
+      _board = ScoreBoard(selfScores: true) {
     final pid = party!.party?['id'] as String?;
     if (pid != null) {
       _sub = party!.backend.watch('boards/$pid').listen(_heard);
       // Make sure it exists (and pick up the members).
-      unawaited(_send(const {}));
+      unawaited(_send(seat ? const {'op': 'seat'} : const {}));
     }
     party!.addListener(_notify);
   }
@@ -39,6 +43,14 @@ class ScorerController extends ChangeNotifier {
 
   StreamSubscription<Doc?>? _sub;
   var _disposed = false;
+  int _version = -1;
+
+  /// The referee's clock less this phone's (its answers say), for the
+  /// board's timer.
+  int _skew = 0;
+
+  /// Now, on the referee's clock (ms).
+  int get serverNow => DateTime.now().millisecondsSinceEpoch + _skew;
 
   /// The last refusal or connection problem, shown for a moment.
   String? error;
@@ -59,12 +71,28 @@ class ScorerController extends ChangeNotifier {
       host || _board.anyoneScores || (_board.selfScores && p.uid != null && p.uid == uid);
   bool canEdit(ScorePlayer p) => host || (p.uid != null && p.uid == uid);
   bool get canAddSelf => shared && me == null;
+
+  /// Entries typed in for someone without a phone (one may be you).
+  List<ScorePlayer> get unowned => [
+    for (final p in _board.players)
+      if (p.uid == null) p,
+  ];
+
+  /// What [p]'s player is on (a phone, a tablet, a computer), if the entry
+  /// is a party member's.
+  ScreenKind? screenOf(ScorePlayer p) =>
+      p.uid == null ? null : party?.members.where((m) => m.uid == p.uid).firstOrNull?.screen;
   bool get canAddAny => host;
   bool get canSettings => host;
   bool get canNextRound => host || _board.anyoneScores;
 
   void _heard(Doc? d) {
     if (_disposed || d == null) return;
+    final now = d['now'];
+    if (now is int) _skew = now - DateTime.now().millisecondsSinceEpoch;
+    final v = (d['version'] as num?)?.toInt() ?? 0;
+    if (v < _version) return;
+    _version = v;
     final b = d['board'];
     if (b is Map) {
       _board = ScoreBoard.fromJson(b);
@@ -83,7 +111,7 @@ class ScorerController extends ChangeNotifier {
     error = null;
     final before = _board.copy();
     try {
-      _board.apply(op, by: uid, host: host, now: DateTime.now().millisecondsSinceEpoch);
+      _board.apply(op, by: uid, host: host, now: serverNow);
     } on ScoreError catch (e) {
       error = e.message;
       _notify();
@@ -144,6 +172,18 @@ class ScorerController extends ChangeNotifier {
 
   Future<bool> addPlayer(String name, int color, {bool self = false}) =>
       apply({'op': 'add', 'name': name, 'color': color, 'self': self});
+
+  /// A party member by uid, as everyone sees them ("You" for yours).
+  String nameOf(String? uid) {
+    if (uid == null) return 'Someone';
+    if (uid == this.uid) return 'You';
+    return party?.members.where((m) => m.uid == uid).firstOrNull?.persona.name ??
+        _board.players.where((p) => p.uid == uid).firstOrNull?.name ??
+        'Someone';
+  }
+
+  /// "That's me": [p] (typed in for someone without a phone) is yours.
+  Future<bool> claim(ScorePlayer p) => apply({'op': 'adopt', 'id': p.id});
 
   Future<bool> undo() => apply({'op': 'undo'});
 

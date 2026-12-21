@@ -15,6 +15,7 @@ import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 import '../party/party_screen.dart';
+import '../tabletop/helpers.dart';
 import 'invites.dart';
 import '../../core/theme/context_menu.dart';
 
@@ -108,7 +109,14 @@ class _FriendsScreenState extends State<FriendsScreen> {
         body: ListenableBuilder(
           listenable: social.friends,
           builder: (context, _) => SplitPage(
-            left: [header, const SizedBox(height: 16), ..._yourCode(social), ..._add(social)],
+            left: [
+              header,
+              const SizedBox(height: 16),
+              // Your party's Tabletop helper, open and not on screen.
+              const HelperBanner(),
+              ..._yourCode(social),
+              ..._add(social),
+            ],
             right: _list(social),
           ),
         ),

@@ -20,6 +20,7 @@ import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
 import 'package:duel/features/tabletop/scorer/scorer_screen.dart';
 import 'package:duel/features/tabletop/tabletop_screen.dart';
+import 'package:duel/games/bank/ui/bank_companion.dart';
 import 'package:duel/games/bank/ui/bank_screen.dart';
 import 'package:duel/games/blackjack/ui/bj_lobby.dart';
 import 'package:duel/games/blackjack/ui/bj_screen.dart';
@@ -102,6 +103,7 @@ void main() {
         ('tabletop', const TabletopScreen()),
         ('scorer', const ScorerHome()),
         ('scorer_setup', const ScorerSetup()),
+        ('bank_setup', const BankCompanionSetup()),
       ]) {
         testWidgets('$name, $look, $desk', (tester) async {
           useDesktop(tester, size);
