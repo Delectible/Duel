@@ -574,8 +574,11 @@ class GameOverCard extends StatelessWidget {
   final String againLabel;
   final String leaveLabel;
 
+  /// Watching (not seated): nothing; the frame's card says who won.
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) => WatchingScope.of(context) ? const SizedBox.shrink() : _card(context);
+
+  Widget _card(BuildContext context) => ColoredBox(
     color: Toon.ink.withValues(alpha: 0.55),
     child: Stack(
       children: [

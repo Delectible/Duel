@@ -127,6 +127,9 @@ class OnlineLink {
   /// Called once when a new move arrives (or the pause lifts).
   VoidCallback? waiting;
 
+  /// Every move in the log has been shown.
+  bool get caughtUp => cursor >= moves.length;
+
   /// Plays your move: counted as shown, sent to the referee. If it's
   /// refused the screen is rebuilt from the server's state ([onReset]).
   void send(Doc move) {
@@ -436,7 +439,10 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
               ReconnectingBar(on: party.trouble),
               if (party.paused != null && !over) Positioned.fill(child: PausedCard(party: party)),
               // Over: who won (after the last moves have had a moment).
-              if (over) Positioned.fill(child: _Delayed(child: _overCard(m))),
+              if (over)
+                Positioned.fill(
+                  child: _Delayed(link: link, child: _overCard(m)),
+                ),
             ],
           ),
         ),
@@ -450,22 +456,35 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
   );
 }
 
-/// [child] after a few seconds (the table finishes showing the last moves).
+/// [child] once the table has shown every move and had a moment on the
+/// last (a watcher's table can run behind the game; the result mustn't
+/// give it away).
 class _Delayed extends StatefulWidget {
-  const _Delayed({required this.child});
+  const _Delayed({required this.link, required this.child});
 
+  final OnlineLink link;
   final Widget child;
 
-  /// How long the table gets first.
-  static const wait = Duration(milliseconds: 3500);
+  /// How long the table rests on the last move first.
+  static const rest = Duration(milliseconds: 2500);
+
+  /// The longest it waits, caught up or not.
+  static const most = Duration(seconds: 45);
 
   @override
   State<_Delayed> createState() => _DelayedState();
 }
 
 class _DelayedState extends State<_Delayed> {
+  static const _tick = Duration(milliseconds: 500);
   var _shown = false;
-  late final Timer _timer = Timer(_Delayed.wait, () {
+  var _waited = Duration.zero;
+  var _still = Duration.zero;
+  late final Timer _timer = Timer.periodic(_tick, (_) {
+    _waited += _tick;
+    _still = widget.link.caughtUp ? _still + _tick : Duration.zero;
+    if (_still < _Delayed.rest && _waited < _Delayed.most) return;
+    _timer.cancel();
     if (mounted) setState(() => _shown = true);
   });
 

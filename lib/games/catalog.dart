@@ -598,6 +598,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'farkle',
+      watchable: true,
       builder: (link, ticket) => FarkleScreen.online(link: link, stake: ticket),
     ),
   ),

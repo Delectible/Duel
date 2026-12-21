@@ -107,6 +107,13 @@ class FarkleController extends ChangeNotifier implements Resumable {
   final OnlineLink? link;
   bool get online => link != null;
 
+  /// Watching the party's game (not seated): every seat plays from the
+  /// log, seat 0 (the host's) included, and none of it is yours.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
+
   /// Seats bots sit in (online: the host's party bots).
   Set<int> _botSeats = {};
   bool isBot(int p) => online ? _botSeats.contains(p) : p != 0;
@@ -156,7 +163,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
   var _disposed = false;
 
   int get players => game.players;
-  bool get yours => game.turn == 0;
+  bool get yours => isYou(game.turn);
 
   bool get canRoll => yours && phase == FarklePhase.ready && !game.isOver && !_sent && _caughtUp;
   bool get canPick => yours && phase == FarklePhase.choosing && !_sent && _caughtUp;
@@ -214,7 +221,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
             place: places[p],
             line: chips(game.scores[p]),
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: isBot(p),
           ),
       ],
@@ -479,7 +486,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
     _notify();
   }
 
-  String _name(int p) => p == 0 ? 'You' : personas[p].name;
+  String _name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   String commentary() {
     final g = game;
@@ -487,7 +494,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
     if (phase == FarklePhase.over) {
       final w = g.winners;
       if (w.length > 1) return 'A tie on ${g.scores[w.first]}: ${w.map(_name).join(' & ')}.';
-      return w.single == 0
+      return isYou(w.single)
           ? 'You win with ${g.scores[0]}!'
           : '${_name(w.single)} wins with ${g.scores[w.single]}.';
     }
@@ -495,7 +502,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
     final last = beat != null && g.closer != g.turn ? ' Last turn: beat $beat!' : '';
     switch (phase) {
       case FarklePhase.farkle:
-        return 'FARKLE! ${g.turn == 0 ? 'You lose' : '${_name(g.turn)} loses'} ${g.turnPoints} this turn.';
+        return 'FARKLE! ${yours ? 'You lose' : '${_name(g.turn)} loses'} ${g.turnPoints} this turn.';
       case FarklePhase.tumbling:
         return '${_name(g.turn)} ${yours ? 'roll' : 'rolls'} ${g.rolled.length} ${g.rolled.length == 1 ? 'die' : 'dice'}…';
       case FarklePhase.choosing:
@@ -576,13 +583,13 @@ class FarkleController extends ChangeNotifier implements Resumable {
     final p = m['p']! as int;
     void took() {
       l.cursor++;
-      if (p == 0) _sent = false;
+      if (isYou(p)) _sent = false;
     }
 
     switch (m['k']) {
       case 'roll':
-        final wait = p == 0 ? 0 : (isBot(p) ? 600 + _rng.nextInt(500) : 200);
-        if (p != 0) {
+        final wait = isYou(p) ? 0 : (isBot(p) ? 600 + _rng.nextInt(500) : 200);
+        if (!isYou(p)) {
           phase = FarklePhase.ready;
           _notify();
         }
@@ -608,7 +615,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
           if (game.hotDice && isBot(p)) _say(p, _pick(['Hot dice!', 'All six again!']));
           _after(500, _step);
         }
-        if (p == 0) return apply();
+        if (isYou(p)) return apply();
         // They pick their dice one by one.
         picked.clear();
         var t = 300 + (m['tempo'] as int? ?? 20) * 10;

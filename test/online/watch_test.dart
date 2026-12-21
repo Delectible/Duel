@@ -134,9 +134,13 @@ void main() {
       }
     }
     expect(luca.match!['status'], 'over');
-    await wait(6000);
+    // Who won shows once Kit's table has caught up with the last moves.
+    final over = find.byKey(Key(watchable ? 'watch over' : 'watch card'));
+    for (var i = 0; i < 30 && over.evaluate().isEmpty; i++) {
+      await wait(1500);
+    }
     expect(t.takeException(), isNull);
-    expect(find.byKey(Key(watchable ? 'watch over' : 'watch card')), findsOneWidget);
+    expect(over, findsOneWidget);
     await shot(t, 'w_${game}_over_$phone');
     // Nothing about the game went to the referee from Kit (a fetch at most).
     expect(calls.where((c) => c.startsWith('/v1/matches/') && !c.endsWith('/get')), isEmpty);
@@ -160,6 +164,11 @@ void main() {
       await watch('connect4', phone: phone);
     }, timeout: const Timeout(Duration(minutes: 3)));
   }
+
+  testWidgets('Farkle: the dice roll for every seat, nothing to tap', (tester) async {
+    t = tester;
+    await watch('farkle', phone: 'small_land', bots: 1, options: {'target': 1000});
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
 
 /// Kit's backend, noting every call to the referee.
