@@ -63,6 +63,11 @@ void main() {
     expect(ended['by'], 'Luca');
     expect(ended['why'], 'closed');
 
+    // "Not now" to an ask.
+    await ref.partyHelper(sam, id, {'ask': 'dice'});
+    await ref.partyHelper(luca, id, {'kind': null});
+    expect((await ref.store.get('parties/$id'))!['helperAsk'], isNull);
+
     // Not a helper.
     await expectLater(ref.partyHelper(luca, id, {'kind': 'Big Cannon'}), throwsA(isA<RefereeError>()));
   });

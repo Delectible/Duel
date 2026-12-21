@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toon.dart';
+import '../helper_session.dart';
 import 'shared_tool.dart';
 
 /// A Tabletop tool's page: back, a title and a line under it, then the tool.
@@ -37,7 +38,7 @@ class ToolPage extends StatelessWidget {
                   color: Toon.card,
                   padding: const EdgeInsets.all(8),
                   tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => HelperFrame.leave(context),
                   child: const Icon(Icons.arrow_back_rounded),
                 ),
                 const SizedBox(width: 12),

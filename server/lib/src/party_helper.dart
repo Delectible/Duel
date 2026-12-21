@@ -43,8 +43,9 @@ extension PartyHelpers on Referee {
   }
 
   /// The host opens [body]'s `kind` (on `panel`), moves it to another
-  /// panel, or (`kind` null) closes it; a member sends `{ask: kind}` to ask
-  /// the host for one. Returns the party.
+  /// panel, or (`kind` null) closes it (session `id`; without one, whatever
+  /// is open, and a member's ask is cleared); a member sends `{ask: kind}`
+  /// to ask the host for one. Returns the party.
   Future<Doc> partyHelper(Player p, String id, Doc body) => store.transaction((tx) async {
     final party = await tx.get('parties/$id');
     if (party == null) throw const RefereeError(404, 'That party has ended');
@@ -64,11 +65,19 @@ extension PartyHelpers on Referee {
     final kind = body['kind'];
     final now = party['helper'] is Map ? party['helper']! as Map : null;
     if (kind == null) {
-      // Closing one that's already gone (or another session's): nothing to do.
+      // Closing one that's already gone (or another session's): nothing to
+      // do. Without a session it's "not now" to a member's ask too.
       final session = body['id'];
-      if (now == null || (session is String && session != now['id'])) return party;
-      _endHelper(party, 'closed');
-      _put(tx, 'parties/$id', party);
+      var changed = false;
+      if (session == null && party['helperAsk'] != null) {
+        party['helperAsk'] = null;
+        changed = true;
+      }
+      if (now != null && (session is! String || session == now['id'])) {
+        _endHelper(party, 'closed');
+        changed = true;
+      }
+      if (changed) _put(tx, 'parties/$id', party);
       return party;
     }
     if (kind is! String || !_kind.hasMatch(kind)) throw const RefereeError(400, 'Which helper?');

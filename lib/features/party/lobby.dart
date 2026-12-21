@@ -280,8 +280,8 @@ class NowPlaying extends StatelessWidget {
         : party.leftGame
         ? 'You left. Your seat is waiting.'
         : names.isNotEmpty
-        ? '${_names(names)} ${names.length == 1 ? 'is' : 'are'} playing: you’re in the next one.'
-        : 'It started before you joined: you’re in the next one.';
+        ? '${_names(names)} ${names.length == 1 ? 'is' : 'are'} playing: you’re in the next game.'
+        : 'It started before you joined: you’re in the next game.';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: ToonBox(

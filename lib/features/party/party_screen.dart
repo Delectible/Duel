@@ -18,6 +18,7 @@ import '../../core/online/online.dart';
 import '../friends/add_friend.dart';
 import '../friends/friends_screen.dart';
 import '../friends/link_device.dart' show QrPicture;
+import '../tabletop/helpers.dart';
 import 'lobby.dart';
 import '../../core/table/table_bits.dart';
 import '../../core/theme/split_page.dart';
@@ -315,6 +316,8 @@ class _PartyScreenState extends State<PartyScreen> {
     final alone = party.size < 2;
     return [
       NowPlaying(party: party),
+      // The Tabletop helper the party has open, when it isn't on screen.
+      const HelperBanner(),
       ToonBox(
         color: Toon.yellow,
         child: Column(

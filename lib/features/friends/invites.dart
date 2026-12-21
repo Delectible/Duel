@@ -9,6 +9,8 @@ import '../../core/online/push.dart';
 import '../../core/online/social.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_screen.dart';
+import '../tabletop/helper_session.dart';
+import '../tabletop/helpers.dart';
 import 'friends_screen.dart';
 
 /// Wraps home (the bottom screen, so it's there all the time): opens what a
@@ -284,9 +286,18 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
     }
     if (await party.join(code) case final error?) return say(error);
   }
-  if (!context.mounted || Doing.now.kind == 'party') return;
-  // Out of any menus, then the party.
+  if (!context.mounted) return;
+  // The party has a Tabletop helper open (Bank! at the table, the chip
+  // bank): straight into it.
   final nav = Navigator.of(context);
+  if (party.helper != null && !party.inGame && !party.isHost) {
+    if (HelperSessions.showing(party.helper!.id)) return;
+    nav.popUntil((r) => r.isFirst);
+    return openPartyHelper(nav, party);
+  }
+  if (Doing.now.kind == 'party') return;
+  // Out of any menus, then the party (a game you're in opens by itself;
+  // one you're not in shows there: you're in the next one).
   if (!party.inGame) nav.popUntil((r) => r.isFirst);
   unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const PartyScreen())));
 }

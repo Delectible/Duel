@@ -458,7 +458,7 @@ class ChipTable {
         }
         s.uid = by;
         // Not undone: whose seat it is isn't a move of chips.
-        _say('${s.name} has their own phone now');
+        _say('${s.name} is on their own screen now');
       case 'rename':
         final s = mine();
         final name = '${op['name'] ?? ''}'.trim();

@@ -51,7 +51,6 @@ import 'blackjack/ui/bj_lobby.dart';
 import 'blackjack/ui/bj_screen.dart';
 import 'bank/at_home.dart';
 import 'bank/ui/bank_screen.dart';
-import 'bank/ui/bank_companion.dart';
 import 'farkle/at_home.dart';
 import 'farkle/ui/farkle_screen.dart';
 import 'liars/at_home.dart';
@@ -107,9 +106,10 @@ class GameInfo {
   /// (Blackjack).
   final bool staked;
 
-  /// "Play at home" can also start this: a helper for playing in person
-  /// (Bank!: the dice and the scores).
-  final WidgetBuilder? companion;
+  /// "Play at home" can also start this Tabletop helper for playing in
+  /// person (its id in `helpers.dart`; Bank!: the dice and the scores). In
+  /// a party it opens for everyone, like any helper.
+  final String? companion;
 
   /// Something about this table size worth knowing up front (Blitz: how
   /// many decks), shown as a chip in the preview.
@@ -529,7 +529,7 @@ final games = <GameInfo>[
     atHome: bankAtHome,
     open: (setup, stake, rounds) =>
         BankScreen(bots: setup.botCount, difficulty: setup.difficulty, stake: stake, rounds: rounds ?? 15),
-    companion: (_) => const BankCompanionSetup(),
+    companion: 'bank',
     choice: const GameChoice(
       label: 'Rounds',
       values: [10, 15, 20],

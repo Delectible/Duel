@@ -6,15 +6,54 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
+import '../../../core/online/party.dart';
+import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/table/table_bits.dart';
+import '../../../core/theme/desktop.dart' show Zoom;
 import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
 import 'presets.dart';
 import 'scorer_controller.dart';
+import '../helper_session.dart';
 import '../tools/shared_tool.dart';
 import 'scorer_tools.dart';
 import '../../../core/web/desktop.dart';
+
+/// The Score counter, as Tabletop opens it: with your party, the party's
+/// board itself (the host opening it gives everyone an entry); alone, the
+/// front page ([ScorerHome]).
+class ScorerEntry extends StatelessWidget {
+  const ScorerEntry({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = sharedParty(PlaySetupScope.maybeOf(context)?.party);
+    if (p == null) return const ScorerHome();
+    return _PartyBoard(key: ValueKey(p.partyId), party: p);
+  }
+}
+
+class _PartyBoard extends StatefulWidget {
+  const _PartyBoard({super.key, required this.party});
+
+  final PartyService party;
+
+  @override
+  State<_PartyBoard> createState() => _PartyBoardState();
+}
+
+class _PartyBoardState extends State<_PartyBoard> {
+  late final ScorerController c = ScorerController.shared(
+    account: AccountScope.read(context),
+    party: widget.party,
+    seat: widget.party.isHost,
+  );
+
+  @override
+  Widget build(BuildContext context) => ScorerScreen(controller: c);
+}
 
 /// The Score counter's front page: the party's board (when you're in one),
 /// a new board, and the boards kept on this phone.
@@ -141,7 +180,7 @@ class _Header extends StatelessWidget {
         color: Toon.card,
         padding: const EdgeInsets.all(8),
         tooltip: 'Back',
-        onPressed: () => Navigator.of(context).pop(),
+        onPressed: () => HelperFrame.leave(context),
         child: const Icon(Icons.arrow_back_rounded),
       ),
       const SizedBox(width: 12),
@@ -232,6 +271,9 @@ class ScorerSetup extends StatefulWidget {
 class _ScorerSetupState extends State<ScorerSetup> {
   var _preset = scorePresets.first;
   final List<(String, int)> _players = [];
+
+  /// The party member each player is (the party's board), by index.
+  final Map<int, String> _uids = {};
   late int? _target = _preset.target;
   late bool _lowWins = _preset.lowWins;
   late int _start = _preset.start;
@@ -258,9 +300,18 @@ class _ScorerSetupState extends State<ScorerSetup> {
           ..addAll([for (final (i, t) in teams.indexed) (t, i)]);
       } else if (_players.isEmpty || names.every((n) => n == 'Us' || n == 'Them')) {
         final me = AccountScope.maybeRead(context)?.name;
-        _players
-          ..clear()
-          ..addAll([(me == null || me == 'You' ? 'Player 1' : me, 0), ('Player 2', 1)]);
+        _players.clear();
+        _uids.clear();
+        final party = widget.controller?.party;
+        if (party != null) {
+          // The party's board: everyone in it, each their own.
+          for (final (i, m) in party.members.indexed) {
+            _players.add((m.you ? party.account.name : m.persona.name, i));
+            _uids[i] = m.uid;
+          }
+        } else {
+          _players.addAll([(me == null || me == 'You' ? 'Player 1' : me, 0), ('Player 2', 1)]);
+        }
       }
     });
   }
@@ -279,7 +330,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
       'mode': _mode.name,
     };
     final players = [
-      for (final (n, c) in _players) {'name': n, 'color': c},
+      for (final (i, (n, c)) in _players.indexed) {'name': n, 'color': c, 'uid': ?_uids[i]},
     ];
     final shared = widget.controller;
     if (shared != null) {
@@ -405,9 +456,29 @@ class _ScorerSetupState extends State<ScorerSetup> {
                               child: Text(name, style: Toon.text(16, weight: FontWeight.w600)),
                             ).clickable,
                           ),
+                          if (_uids[i] != null)
+                            ScreenIcon(
+                              widget.controller?.party?.members
+                                  .where((m) => m.uid == _uids[i])
+                                  .firstOrNull
+                                  ?.screen,
+                              size: 18,
+                              color: Toon.muted,
+                            ),
                           IconButton(
                             tooltip: 'Remove',
-                            onPressed: () => setState(() => _players.removeAt(i)),
+                            color: Toon.fg,
+                            onPressed: () => setState(() {
+                              _players.removeAt(i);
+                              // Later players move up one.
+                              final moved = {
+                                for (final e in _uids.entries)
+                                  if (e.key != i) (e.key > i ? e.key - 1 : e.key): e.value,
+                              };
+                              _uids
+                                ..clear()
+                                ..addAll(moved);
+                            }),
                             icon: const Icon(Icons.close_rounded),
                           ),
                         ],
@@ -415,7 +486,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                     ),
                   if (widget.controller != null)
                     Text(
-                      'Everyone in the party can add themselves too.',
+                      'Everyone in your party has their own entry; anyone who joins can add themselves.',
                       style: Toon.text(13, color: Toon.muted),
                     ),
                   const SizedBox(height: 10),
@@ -573,7 +644,12 @@ class _ScorerScreenState extends State<ScorerScreen> {
 
   Future<void> _tap(ScorePlayer p, int sign) async {
     if (!c.canScore(p)) {
-      c.error = 'You can only change your own score';
+      final b = c.board;
+      c.error = !b.selfScores && !b.anyoneScores
+          ? 'Only ${c.party?.hostName ?? 'the host'} keeps score on this board'
+          : c.me == null
+          ? 'Add yourself to keep your own score'
+          : 'You can only change your own score';
       _changed();
       return;
     }
@@ -798,6 +874,44 @@ class _ScorerScreenState extends State<ScorerScreen> {
     );
   }
 
+  /// "Add me" on the party's board: one of the entries typed in already
+  /// ("That's me"), or a new one.
+  Future<void> _addMe() async {
+    final open = c.unowned;
+    if (open.isEmpty) return _addPlayer(self: true);
+    final pick = await showToonSheet<Object>(
+      context,
+      title: 'Which one is you?',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final p in open)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: ToonButton(
+                key: Key('claim ${p.name}'),
+                color: scoreColor(p.color),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                onPressed: () => Navigator.of(context).pop(p),
+                child: Text("That's me: ${p.name}"),
+              ),
+            ),
+          ToonButton(
+            key: const Key('add me new'),
+            color: Toon.card,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            onPressed: () => Navigator.of(context).pop('new'),
+            child: const Text("I'm not there: add me"),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (pick is ScorePlayer) await c.claim(pick);
+    if (pick == 'new') await _addPlayer(self: true);
+  }
+
   Future<void> _addPlayer({bool self = false}) async {
     final account = AccountScope.read(context);
     final name = self
@@ -814,167 +928,269 @@ class _ScorerScreenState extends State<ScorerScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: c,
-        builder: (context, _) {
-          final b = c.board;
-          final preset = ScorePreset.byId(b.preset);
-          final wide = MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
-          final players = _sorted ? b.ranked : b.players;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                child: _Header(
-                  title: b.name,
-                  subtitle: [
-                    if (c.shared) 'Party board',
-                    if (b.mode == ScoreMode.rounds)
-                      'Round ${b.round}${b.rounds == null ? '' : ' of ${b.rounds}'}',
-                    if (b.target != null) '${b.lowWins ? 'Out at' : 'To'} ${b.target}',
-                    if (b.lowWins) 'lowest wins',
-                  ].join(' · '),
-                  actions: [
-                    IconButton(
-                      key: const Key('undo'),
-                      tooltip: 'Undo',
-                      onPressed: b.log.isEmpty ? null : c.undo,
-                      icon: const Icon(Icons.undo_rounded),
-                    ),
-                    PopupMenuButton<String>(
-                      key: const Key('board menu'),
-                      icon: const Icon(Icons.more_vert_rounded),
-                      color: Toon.paper,
-                      onSelected: (v) => switch (v) {
-                        'dice' => showDiceRoller(context),
-                        'timer' => showTurnTimer(context),
-                        'history' => showHistory(context, c),
-                        'sort' => setState(() => _sorted = !_sorted),
-                        'settings' => _settings(),
-                        'add' => _addPlayer(),
-                        _ => null,
-                      },
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(value: 'dice', child: Text('Dice')),
-                        const PopupMenuItem(value: 'timer', child: Text('Timer')),
-                        const PopupMenuItem(value: 'history', child: Text('History')),
-                        PopupMenuItem(
-                          value: 'sort',
-                          child: Text(_sorted ? 'Seating order' : 'Sort by score'),
+    body: Zoom.game(
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: c,
+          builder: (context, _) {
+            final b = c.board;
+            final preset = ScorePreset.byId(b.preset);
+            final wide = MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
+            final players = _sorted ? b.ranked : b.players;
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                  child: _Header(
+                    title: b.name,
+                    subtitle: [
+                      if (c.shared) 'Party board',
+                      if (b.mode == ScoreMode.rounds)
+                        'Round ${b.round}${b.rounds == null ? '' : ' of ${b.rounds}'}',
+                      if (b.target != null) '${b.lowWins ? 'Out at' : 'To'} ${b.target}',
+                      if (b.lowWins) 'lowest wins',
+                    ].join(' · '),
+                    actions: [
+                      if (c.shared) TimerChip(c: c, onTap: () => showTurnTimer(context, c)),
+                      IconButton(
+                        key: const Key('undo'),
+                        tooltip: 'Undo',
+                        color: Toon.fg,
+                        onPressed: b.log.isEmpty ? null : c.undo,
+                        icon: const Icon(Icons.undo_rounded),
+                      ),
+                      if (c.canSettings)
+                        IconButton(
+                          key: const Key('board settings'),
+                          tooltip: 'Settings',
+                          color: Toon.fg,
+                          onPressed: _settings,
+                          icon: const Icon(Icons.tune_rounded),
                         ),
-                        if (c.canAddAny) const PopupMenuItem(value: 'add', child: Text('Add a player')),
-                        if (c.canSettings) const PopupMenuItem(value: 'settings', child: Text('Settings')),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (b.isOver) _Winner(board: b),
-              Expanded(
-                child: !c.loaded
-                    ? const Center(child: CircularProgressIndicator())
-                    : b.players.isEmpty
-                    ? _Empty(
-                        c: c,
-                        onAdd: () => _addPlayer(self: c.canAddSelf),
-                        onSetup: c.shared && c.host
-                            ? () => Navigator.of(
-                                context,
-                              ).push(MaterialPageRoute<void>(builder: (_) => ScorerSetup(controller: c)))
-                            : null,
-                      )
-                    : b.mode == ScoreMode.rounds
-                    ? _RoundsTable(c: c, players: players, onTapPlayer: _playerMenu)
-                    : _Tiles(
-                        c: c,
-                        players: players,
-                        wide: wide,
-                        step: step,
-                        onTap: _tap,
-                        onHold: _hold,
-                        onMenu: _playerMenu,
-                      ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-                child: Row(
-                  children: [
-                    if (c.canAddSelf)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ToonButton(
-                          key: const Key('add me'),
-                          color: Toon.green,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          onPressed: () => _addPlayer(self: true),
-                          child: const Text('Add me'),
-                        ),
-                      ),
-                    if (b.mode == ScoreMode.counter) ...[
-                      Text(
-                        'Step',
-                        style: Toon.text(14, weight: FontWeight.w600, color: Toon.muted),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: MouseDragScroll(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                for (final (i, s) in b.steps.indexed)
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: GestureDetector(
-                                      key: Key('step $s'),
-                                      onTap: () => setState(() => _step = i),
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 150),
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                                        decoration: Toon.box(
-                                          i == _step ? Toon.yellow : Toon.card,
-                                          radius: 12,
-                                          shadow: i == _step ? 2 : 0,
-                                        ),
-                                        child: Text(
-                                          '$s',
-                                          style: Toon.text(
-                                            16,
-                                            weight: FontWeight.w700,
-                                            color: i == _step ? Toon.inkLight : null,
-                                          ),
-                                        ),
-                                      ),
-                                    ).clickable,
-                                  ),
-                              ],
-                            ),
+                      PopupMenuButton<String>(
+                        key: const Key('board menu'),
+                        tooltip: 'More',
+                        icon: Icon(Icons.more_vert_rounded, color: Toon.fg),
+                        color: Toon.paper,
+                        onSelected: (v) => switch (v) {
+                          'dice' => showDiceRoller(context, c),
+                          'timer' => showTurnTimer(context, c),
+                          'history' => showHistory(context, c),
+                          'sort' => setState(() => _sorted = !_sorted),
+                          _ => null,
+                        },
+                        itemBuilder: (_) => [
+                          _menuItem('dice', Icons.casino_rounded, 'Dice'),
+                          _menuItem('timer', Icons.timer_rounded, 'Timer'),
+                          _menuItem('history', Icons.history_rounded, 'History'),
+                          _menuItem(
+                            'sort',
+                            _sorted ? Icons.format_list_numbered_rounded : Icons.sort_rounded,
+                            _sorted ? 'Seating order' : 'Sort by score',
                           ),
-                        ),
-                      ),
-                    ] else ...[
-                      Expanded(
-                        child: ToonButton(
-                          key: const Key('add round'),
-                          color: Toon.green,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          onPressed: b.players.isEmpty ? null : _round,
-                          child: Text(
-                            preset.calculator == 'spades' ? 'Score the hand' : 'Add round ${b.round}',
-                          ),
-                        ),
+                        ],
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
+                if (b.isOver) _Winner(board: b),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(child: _board(b, players, wide)),
+                      if (c.shared) _RollNote(c: c),
+                    ],
+                  ),
+                ),
+                _bottomBar(b, preset),
+              ],
+            );
+          },
+        ),
       ),
     ),
   );
+
+  PopupMenuItem<String> _menuItem(String value, IconData icon, String label) => PopupMenuItem(
+    value: value,
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: Toon.fg),
+        const SizedBox(width: 12),
+        Text(label, style: Toon.text(15, weight: FontWeight.w600)),
+      ],
+    ),
+  );
+
+  Widget _board(ScoreBoard b, List<ScorePlayer> players, bool wide) => !c.loaded
+      ? const Center(child: CircularProgressIndicator())
+      : b.players.isEmpty
+      ? _Empty(
+          c: c,
+          onAdd: () => _addPlayer(self: c.canAddSelf),
+          onSetup: c.shared && c.host
+              ? () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => ScorerSetup(controller: c)))
+              : null,
+        )
+      : b.mode == ScoreMode.rounds
+      ? _RoundsTable(c: c, players: players, onTapPlayer: _playerMenu)
+      : _Tiles(
+          c: c,
+          players: players,
+          wide: wide,
+          step: step,
+          onTap: _tap,
+          onHold: _hold,
+          onMenu: _playerMenu,
+        );
+
+  Widget _bottomBar(ScoreBoard b, ScorePreset preset) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+    child: Row(
+      children: [
+        if (c.canAddSelf)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ToonButton(
+              key: const Key('add me'),
+              color: Toon.green,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onPressed: _addMe,
+              child: const Text('Add me'),
+            ),
+          ),
+        if (c.canAddAny)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ToonButton(
+              key: const Key('add player'),
+              color: Toon.card,
+              tooltip: 'Add a player',
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              onPressed: _addPlayer,
+              child: const Icon(Icons.person_add_alt_1_rounded, size: 22),
+            ),
+          ),
+        if (b.mode == ScoreMode.counter) ...[
+          Text(
+            'Step',
+            style: Toon.text(14, weight: FontWeight.w600, color: Toon.muted),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: MouseDragScroll(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (i, s) in b.steps.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: GestureDetector(
+                          key: Key('step $s'),
+                          onTap: () => setState(() => _step = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                            decoration: Toon.box(
+                              i == _step ? Toon.yellow : Toon.card,
+                              radius: 12,
+                              shadow: i == _step ? 2 : 0,
+                            ),
+                            child: Text(
+                              '$s',
+                              style: Toon.text(
+                                16,
+                                weight: FontWeight.w700,
+                                color: i == _step ? Toon.inkLight : null,
+                              ),
+                            ),
+                          ),
+                        ).clickable,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ] else ...[
+          Expanded(
+            child: ToonButton(
+              key: const Key('add round'),
+              color: Toon.green,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              onPressed: b.players.isEmpty ? null : _round,
+              child: Text(preset.calculator == 'spades' ? 'Score the hand' : 'Add round ${b.round}'),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Someone else's roll on the party's board, popping up over it for a
+/// moment ("Sam rolled 3 + 5 = 8"); yours shows in the dice sheet.
+class _RollNote extends StatefulWidget {
+  const _RollNote({required this.c});
+
+  final ScorerController c;
+
+  @override
+  State<_RollNote> createState() => _RollNoteState();
+}
+
+class _RollNoteState extends State<_RollNote> {
+  Object? _seen;
+  String? _text;
+  Timer? _hide;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = widget.c.board.roll?['n'];
+    widget.c.addListener(_heard);
+  }
+
+  @override
+  void dispose() {
+    widget.c.removeListener(_heard);
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  void _heard() {
+    final r = widget.c.board.roll;
+    if (r == null || r['n'] == _seen) return;
+    _seen = r['n'];
+    if (r['by'] == widget.c.uid) return;
+    final text = rollText(widget.c, r);
+    // The dice sheet, if it's open, shows and sounds it already.
+    if (ModalRoute.of(context)?.isCurrent ?? true) Sound.play(Sfx.shuffle, gain: 0.5);
+    setState(() => _text = text);
+    _hide?.cancel();
+    _hide = Timer(Duration(milliseconds: readMs(text)), () {
+      if (mounted) setState(() => _text = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _text;
+    if (t == null) return const SizedBox.shrink();
+    return Positioned(
+      top: 6,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Center(
+          child: RepaintBoundary(child: SpeechBubble(t, key: ValueKey(_seen))),
+        ),
+      ),
+    );
+  }
 }
 
 class _Winner extends StatelessWidget {
@@ -1204,6 +1420,10 @@ class _Tile extends StatelessWidget {
                             style: Toon.text(17, weight: FontWeight.w700, color: ink),
                           ),
                         ),
+                        if (c.screenOf(p) case final screen?) ...[
+                          const SizedBox(width: 4),
+                          ScreenIcon(screen, size: 15, color: ink.withValues(alpha: 0.7)),
+                        ],
                       ],
                     ),
                     Flexible(
@@ -1317,15 +1537,30 @@ class _RoundsTable extends StatelessWidget {
                             decoration: Toon.box(scoreColor(p.color), radius: 14, shadow: 2),
                             child: Column(
                               children: [
-                                Text(
-                                  p.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Toon.text(
-                                    14,
-                                    weight: FontWeight.w700,
-                                    color: Toon.on(scoreColor(p.color)),
-                                  ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        p.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Toon.text(
+                                          14,
+                                          weight: FontWeight.w700,
+                                          color: Toon.on(scoreColor(p.color)),
+                                        ),
+                                      ),
+                                    ),
+                                    if (c.screenOf(p) case final screen?) ...[
+                                      const SizedBox(width: 3),
+                                      ScreenIcon(
+                                        screen,
+                                        size: 13,
+                                        color: Toon.on(scoreColor(p.color)).withValues(alpha: 0.7),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 FittedBox(
                                   child: Row(

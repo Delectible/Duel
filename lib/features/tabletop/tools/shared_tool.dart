@@ -8,9 +8,12 @@ import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
 import '../../party/party_screen.dart';
 
-/// Your party, if there's someone else in it to share a helper with.
+/// Your party, if a helper is shared with it: the host has one open for
+/// the party (even before anyone else has joined), or there's someone
+/// else in it. A helper opened alone has no party in sight (see
+/// `helperRoute`).
 PartyService? sharedParty(PartyService? p) =>
-    p != null && p.party != null && p.members.length >= 2 ? p : null;
+    p != null && p.party != null && (p.helper != null || p.members.length >= 2) ? p : null;
 
 /// Everyone in [p] by name (yours too: not "You", which the others would
 /// read as themselves).
@@ -83,20 +86,6 @@ class SharedTool extends ChangeNotifier {
     _disposed = true;
     unawaited(_sub?.cancel());
     super.dispose();
-  }
-}
-
-/// A Tabletop page that starts over when you join or leave a party (its
-/// helper goes from this phone to everyone's, or back).
-class PartyKeyed extends StatelessWidget {
-  const PartyKeyed({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = sharedParty(PlaySetupScope.maybeOf(context)?.party);
-    return KeyedSubtree(key: ValueKey(p?.party?['id'] ?? 'solo'), child: child);
   }
 }
 

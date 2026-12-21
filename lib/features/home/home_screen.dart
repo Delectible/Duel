@@ -21,6 +21,7 @@ import '../../games/poker/lounge/lounge_screen.dart';
 import '../../games/poker/ui/tourney_party.dart';
 import '../friends/link_device.dart';
 import '../friends/other_devices.dart';
+import '../tabletop/helpers.dart';
 import '../tabletop/tabletop_screen.dart';
 import '../../games/tile_art.dart';
 import '../moderator/notice_banner.dart';
@@ -59,6 +60,8 @@ class HomeScreen extends StatelessWidget {
       const NoticeBanner(),
       // Your other devices in the app (a phone, a browser): what each is up to.
       const OtherDevicesBanner(),
+      // The party's Tabletop helper, open and not on screen: back into it.
+      const HelperBanner(),
       const ConnectionBar(),
       const SizedBox(height: 18),
       Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
@@ -96,7 +99,8 @@ class HomeScreen extends StatelessWidget {
       ),
     );
     return _MatchWatcher(
-      child: DeviceFollower(
+      child: HelperWatcher(
+        child: DeviceFollower(
         child: DailyStreak(
           on: dailyStreak,
           child: Scaffold(
@@ -146,6 +150,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
