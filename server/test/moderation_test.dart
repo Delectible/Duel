@@ -137,6 +137,26 @@ void main() {
       now = now.add(const Duration(seconds: 2));
       expect(everyone.begin('fresh'), isNull);
     });
+
+    test('the list of who guessed wrong stays small, whatever is thrown at it', () {
+      var now = DateTime(2026);
+      final limit = AttemptLimiter(clock: () => now);
+      // A few a day for a year: day-old ones go.
+      for (var day = 0; day < 365; day++) {
+        for (var i = 0; i < 3; i++) {
+          limit.done('d$day-$i', ok: false);
+        }
+        now = now.add(const Duration(days: 1));
+      }
+      expect(limit.remembered, lessThanOrEqualTo(AttemptLimiter.trimAt + 1));
+      // A flood within one day: capped.
+      for (var i = 0; i < AttemptLimiter.maxPlayers * 3; i++) {
+        limit.done('f$i', ok: false);
+      }
+      expect(limit.remembered, lessThanOrEqualTo(AttemptLimiter.maxPlayers));
+      // And the newest is still remembered (it waits its turn).
+      expect(limit.begin('f${AttemptLimiter.maxPlayers * 3 - 1}'), isNotNull);
+    });
   });
 
   group('access', () {

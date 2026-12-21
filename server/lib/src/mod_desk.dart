@@ -1374,13 +1374,18 @@ class ModDesk {
     final party = await store.get('parties/$id');
     if (party == null) return false;
     final matchId = party['matchId'];
-    if (matchId is String) {
-      final match = await store.get('matches/$matchId');
-      final last = match == null ? null : _last(match, Referee.gameLife);
-      if (match?['status'] == 'live' && last != null && _now - last <= linger) return true;
+    // Its game and its members, asked for together: one wait for a party
+    // of eight, where it was nine in a row.
+    final uids = ((party['members'] as List?) ?? const []).whereType<String>().toList();
+    final (match, players) = await (
+      matchId is String ? store.get('matches/$matchId') : Future<Doc?>.value(),
+      Future.wait([for (final uid in uids) store.get('players/$uid')]),
+    ).wait;
+    if (match != null) {
+      final last = _last(match, Referee.gameLife);
+      if (match['status'] == 'live' && last != null && _now - last <= linger) return true;
     }
-    for (final uid in ((party['members'] as List?) ?? const []).whereType<String>()) {
-      final p = await store.get('players/$uid');
+    for (final p in players) {
       final seen = p?['seen'];
       final doing = (p?['doing'] as Map?) ?? const {};
       final here = doing['id'] == id || (matchId is String && doing['id'] == matchId);
