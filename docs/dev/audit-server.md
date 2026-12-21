@@ -117,7 +117,8 @@ the commit, so a move waits for two steps where it waited for five.
   paths)` asks for a call's documents together at the top. A body that
   read nothing commits as a plain batched write; one that wrote nothing
   still commits, to let its locks go. 409 retries up to 5 times with a
-  jittered pause, at read time too.
+  jittered pause, at read time too; second tries go one at a time per
+  instance, so calls that collided don't collide again side by side.
 - Check-ins are saved when the one kept is 9 s old (`Presence.saveEvery`);
   sitting down and stepping away always save. So the stamp can be 14 s
   behind a phone that's there, and `goneAfter` went from 15 s to 20 s to

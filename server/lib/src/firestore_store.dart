@@ -71,39 +71,62 @@ class FirestoreStore implements Store {
 
   @override
   Future<T> transaction<T>(Future<T> Function(Tx tx) body) async {
-    for (var attempt = 1; ; attempt++) {
-      final tx = _FirestoreTx(this);
-      final T result;
-      try {
-        result = await body(tx);
-        await tx.settled;
-      } catch (e) {
-        // Let go of what we read, or the next write waits for the lock.
-        await tx.settled.then((_) {}, onError: (Object _) {});
-        if (tx.id case final id?) {
-          await _api.projects.databases.documents
-              .rollback(fs.RollbackRequest(transaction: id), _db)
-              .then((_) {}, onError: (Object _) {});
+    Completer<void>? turn;
+    try {
+      for (var attempt = 1; ; attempt++) {
+        // Second tries go one at a time: calls that collided (everyone at a
+        // table acting in the same moment) would only collide again side
+        // by side, each holding what the others want to write.
+        if (attempt == 2) {
+          final before = _retries;
+          _retries = (turn = Completer<void>()).future;
+          // (Not for ever: one stuck call mustn't hold up the rest.)
+          await before.timeout(const Duration(seconds: 10), onTimeout: () {});
         }
-        // A read turned away by another transaction's lock: the same as a
-        // commit turned away (the body's own errors are never retried).
-        if (!_aborted(e) || attempt >= _tries) rethrow;
-        await _pause(attempt);
-        continue;
-      }
-      // Nothing read and nothing to write: nothing to tell Firestore.
-      if (tx.id == null && tx.writes.isEmpty) return result;
-      try {
-        await _api.projects.databases.documents.commit(
-          fs.CommitRequest(transaction: tx.id, writes: tx.writes),
-          _db,
-        );
-        return result;
-      } on fs.DetailedApiRequestError catch (e) {
-        // Someone else changed what we read (409 ABORTED): try again.
-        if (!_aborted(e) || attempt >= _tries) rethrow;
+        if (await _attempt(body, last: attempt >= _tries) case (final T result,)) return result;
         await _pause(attempt);
       }
+    } finally {
+      turn?.complete();
+    }
+  }
+
+  /// The line second tries wait in (see [transaction]).
+  Future<void> _retries = Future.value();
+
+  /// One go at [body]: its result, or null when Firestore turned it away
+  /// and it's worth another go ([last]: that's an error now).
+  Future<(T,)?> _attempt<T>(Future<T> Function(Tx tx) body, {required bool last}) async {
+    final tx = _FirestoreTx(this);
+    final T result;
+    try {
+      result = await body(tx);
+      await tx.settled;
+    } catch (e) {
+      // Let go of what we read, or the next write waits for the lock.
+      await tx.settled.then((_) {}, onError: (Object _) {});
+      if (tx.id case final id?) {
+        await _api.projects.databases.documents
+            .rollback(fs.RollbackRequest(transaction: id), _db)
+            .then((_) {}, onError: (Object _) {});
+      }
+      // A read turned away by another transaction's lock: the same as a
+      // commit turned away (the body's own errors are never retried).
+      if (!_aborted(e) || last) rethrow;
+      return null;
+    }
+    // Nothing read and nothing to write: nothing to tell Firestore.
+    if (tx.id == null && tx.writes.isEmpty) return (result,);
+    try {
+      await _api.projects.databases.documents.commit(
+        fs.CommitRequest(transaction: tx.id, writes: tx.writes),
+        _db,
+      );
+      return (result,);
+    } on fs.DetailedApiRequestError catch (e) {
+      // Someone else changed what we read (409 ABORTED): try again.
+      if (!_aborted(e) || last) rethrow;
+      return null;
     }
   }
 
