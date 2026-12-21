@@ -15,6 +15,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/online/join_link.dart';
 import '../../core/online/online.dart';
+import '../moderator/report.dart';
 import '../friends/add_friend.dart';
 import '../friends/link_device.dart' show QrPicture;
 import '../tabletop/helpers.dart';
@@ -466,31 +467,51 @@ class _PartyScreenState extends State<PartyScreen> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Pop(
           key: ValueKey(m.uid),
-          // A right click (a mouse): add them as a friend.
+          // A right click (a mouse): add them as a friend, or report them.
+          // A tap: their card, with the same.
           child: ContextMenuRegion(
-            items: () => [if (!m.you) ?AddFriendButton.menuItem(context, m.uid)],
-            child: ToonBox(
-              key: Key('member ${m.you ? 'you' : m.persona.name}'),
-              padding: const EdgeInsets.all(10),
-              child: Opacity(
-                // Not seen for a while (phone off, app closed): dimmed, and
-                // left out of games until they're back.
-                opacity: m.away ? 0.5 : 1,
-                child: Row(
-                  children: [
-                    _HostFace(member: m),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(m.persona.name, style: Toon.text(18))),
-                    if (m.away)
-                      Text(
-                        'Away',
-                        key: Key('away ${m.persona.name}'),
-                        style: Toon.text(14, color: Toon.muted),
-                      )
-                    else if (m.host)
-                      Text('Host', style: Toon.text(14, color: Toon.muted)),
-                    if (!m.you) AddFriendButton(uid: m.uid),
-                  ],
+            items: () => [
+              if (!m.you) ?AddFriendButton.menuItem(context, m.uid),
+              if (!m.you && party.partyId != null)
+                reportMenuItem(
+                  context,
+                  uid: m.uid,
+                  persona: m.persona,
+                  met: (kind: 'party', id: party.partyId!),
+                ),
+            ],
+            child: GestureDetector(
+              onTap: m.you || party.partyId == null
+                  ? null
+                  : () => showPlayerCard(
+                      context,
+                      uid: m.uid,
+                      persona: m.persona,
+                      met: (kind: 'party', id: party.partyId!),
+                    ),
+              child: ToonBox(
+                key: Key('member ${m.you ? 'you' : m.persona.name}'),
+                padding: const EdgeInsets.all(10),
+                child: Opacity(
+                  // Not seen for a while (phone off, app closed): dimmed, and
+                  // left out of games until they're back.
+                  opacity: m.away ? 0.5 : 1,
+                  child: Row(
+                    children: [
+                      _HostFace(member: m),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(m.persona.name, style: Toon.text(18))),
+                      if (m.away)
+                        Text(
+                          'Away',
+                          key: Key('away ${m.persona.name}'),
+                          style: Toon.text(14, color: Toon.muted),
+                        )
+                      else if (m.host)
+                        Text('Host', style: Toon.text(14, color: Toon.muted)),
+                      if (!m.you) AddFriendButton(uid: m.uid),
+                    ],
+                  ),
                 ),
               ),
             ),

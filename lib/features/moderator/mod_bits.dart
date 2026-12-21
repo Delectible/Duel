@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/avatars/faces.dart';
 import '../../core/online/party.dart';
@@ -48,6 +51,14 @@ String ago(int? ms, {DateTime? now, bool span = false}) {
       ? '${s ~/ 3600}h ${(s % 3600) ~/ 60}m'
       : '${s ~/ 86400}d ${(s % 86400) ~/ 3600}h';
   return span || s < 0 ? text : '$text ago';
+}
+
+/// How long until [ms] ("23h 10m"), or "until lifted" for 0.
+String left(Object? ms, {DateTime? now}) {
+  final until = asInt(ms) ?? 0;
+  if (until == 0) return 'until lifted';
+  final d = until - (now ?? DateTime.now()).millisecondsSinceEpoch;
+  return d <= 0 ? 'over' : '${ago(d, span: true)} left';
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -118,7 +129,8 @@ Color stuckTint() => Color.alphaBlend(Toon.red.withValues(alpha: 0.3), Toon.card
 
 // --- Widgets ------------------------------------------------------------------------
 
-/// A heading inside a tab, with an optional note beside it.
+/// A heading inside a tab, with an optional note beside it (under it
+/// when there's no room beside).
 class ModHeading extends StatelessWidget {
   const ModHeading(this.title, {super.key, this.note});
 
@@ -127,23 +139,22 @@ class ModHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: 12,
+      runSpacing: 2,
       children: [
-        Flexible(
-          child: Text(title, style: Toon.text(19, weight: FontWeight.w700)),
-        ),
-        if (note != null) ...[
-          const SizedBox(width: 8),
-          Expanded(
+        Text(title, style: Toon.text(19, weight: FontWeight.w700)),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
             child: Text(
               note!,
-              textAlign: TextAlign.right,
               style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
             ),
           ),
-        ],
       ],
     ),
   );
@@ -447,6 +458,370 @@ Widget faceOf(Object? face, {double size = 38}) {
   return Face.of(avatar, size: size);
 }
 
+/// A field in the desk's look: a card with an outline.
+InputDecoration modInput(String hint, {IconData? icon, Widget? suffix}) {
+  OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: BorderSide(color: c, width: w),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
+    prefixIcon: icon == null ? null : Icon(icon, color: Toon.muted),
+    suffixIcon: suffix,
+    isDense: true,
+    filled: true,
+    fillColor: Toon.card,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    border: border(Toon.ink, 2),
+    enabledBorder: border(Toon.ink, 2),
+    focusedBorder: border(Toon.blue, 2.5),
+    counterStyle: Toon.text(11, weight: FontWeight.w500, color: Toon.muted),
+  );
+}
+
+/// On or off: a knob that slides across.
+class ModSwitch extends StatelessWidget {
+  const ModSwitch({super.key, required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    toggled: value,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        width: 54,
+        height: 32,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: value ? Toon.green : Toon.grey,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Toon.ink, width: 2),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: Toon.cardFace,
+              shape: BoxShape.circle,
+              border: Border.all(color: Toon.ink, width: 2),
+            ),
+          ),
+        ),
+      ),
+    ).clickable,
+  );
+}
+
+/// One of a few: small buttons side by side, the picked one yellow.
+class ModChoice<T> extends StatelessWidget {
+  const ModChoice({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+    this.name,
+  });
+
+  final List<(String label, T value)> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  /// For keys: `mod <name> <value>`.
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final (label, v) in options)
+        ToonButton(
+          key: name == null ? null : Key('mod $name $v'),
+          color: v == value ? Toon.yellow : Toon.card,
+          radius: 10,
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          onPressed: () => onChanged(v),
+          child: Text(label, style: Toon.text(14)),
+        ),
+    ],
+  );
+}
+
+/// Slides and fades in when it first shows (a new row in a list).
+class Appear extends StatelessWidget {
+  const Appear({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 220),
+    curve: Curves.easeOutCubic,
+    builder: (context, t, child) => Opacity(
+      opacity: t,
+      child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
+    ),
+    child: child,
+  );
+}
+
+/// An id to copy: the start of it, and a tap puts all of it on the
+/// clipboard.
+class CopyId extends StatelessWidget {
+  const CopyId(this.id, {super.key, this.label});
+
+  final String id;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: Key('mod copy $id'),
+    behavior: HitTestBehavior.opaque,
+    onTap: () {
+      unawaited(Clipboard.setData(ClipboardData(text: id)));
+      modToast(Overlay.of(context, rootOverlay: true), 'Copied ${label ?? 'the id'}', seconds: 2);
+    },
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Toon.grey.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              short(id),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Toon.text(13, weight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Icon(Icons.copy_rounded, size: 14, color: Toon.muted),
+        ],
+      ),
+    ),
+  ).clickable;
+}
+
+/// What the moderator said in [askAction].
+class Asked<T> {
+  const Asked(this.reason, this.choice, this.tick, this.text);
+
+  /// Why ('' if none).
+  final String reason;
+
+  /// Which of the choices.
+  final T? choice;
+
+  /// The tick box, if there was one.
+  final bool tick;
+
+  /// The second field, if there was one.
+  final String text;
+}
+
+/// Asks before an action: [title], what it does in [text], then (each
+/// optional) a pick from [choices], a second field ([field]: its hint), a
+/// tick box ([tick]) and why ([reason]; required with [needReason]).
+/// Null: cancelled.
+Future<Asked<T>?> askAction<T>(
+  BuildContext context, {
+  required String title,
+  required String text,
+  String go = 'Do it',
+  Color color = Toon.red,
+  IconData icon = Icons.help_rounded,
+  bool reason = true,
+  bool needReason = false,
+  String? reasonHint,
+  List<(String, T)> choices = const [],
+  T? choice,
+  String? field,
+  bool Function(String text)? fieldOk,
+  TextInputType? fieldKeys,
+  List<TextInputFormatter>? fieldFormat,
+  String Function(String text)? goFor,
+  String? tick,
+}) {
+  final why = TextEditingController();
+  final other = TextEditingController();
+  var picked = choice ?? (choices.isEmpty ? null : choices.first.$2);
+  var ticked = false;
+  return showDialog<Asked<T>>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        final ready =
+            (!needReason || why.text.trim().isNotEmpty) &&
+            (field == null || (fieldOk?.call(other.text.trim()) ?? other.text.trim().isNotEmpty));
+        return Dialog(
+          key: const Key('mod confirm'),
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: ToonBox(
+              color: Toon.paper,
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Toon.ink, width: 2),
+                          ),
+                          child: Icon(icon, size: 20, color: Toon.on(color)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              title,
+                              style: Toon.text(20, weight: FontWeight.w700, color: Toon.fg),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      text,
+                      style: Toon.text(15, weight: FontWeight.w500, color: Toon.fg),
+                    ),
+                    if (choices.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ModChoice<T>(
+                        name: 'pick',
+                        options: choices,
+                        value: picked as T,
+                        onChanged: (v) => setState(() => picked = v),
+                      ),
+                    ],
+                    if (field != null) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        key: const Key('mod field'),
+                        controller: other,
+                        autofocus: true,
+                        keyboardType: fieldKeys,
+                        inputFormatters: fieldFormat,
+                        style: Toon.text(16, color: Toon.fg),
+                        decoration: modInput(field),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ],
+                    if (tick != null) ...[
+                      const SizedBox(height: 10),
+                      GestureDetector(
+                        key: const Key('mod tick'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => ticked = !ticked),
+                        child: Row(
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 120),
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: ticked ? Toon.green : Toon.card,
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(color: Toon.ink, width: 2),
+                              ),
+                              child: ticked
+                                  ? const Icon(Icons.check_rounded, size: 18, color: Toon.inkLight)
+                                  : null,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                tick,
+                                style: Toon.text(15, weight: FontWeight.w500, color: Toon.fg),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ).clickable,
+                    ],
+                    if (reason) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        key: const Key('mod reason'),
+                        controller: why,
+                        maxLength: 140,
+                        style: Toon.text(16, color: Toon.fg),
+                        onChanged: (_) => setState(() {}),
+                        decoration: modInput(
+                          reasonHint ?? (needReason ? 'Why? (goes in the log)' : 'Why? (optional)'),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ToonButton(
+                            key: const Key('mod cancel'),
+                            color: Toon.card,
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: Center(child: Text('Cancel', style: Toon.text(16))),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ToonButton(
+                            key: const Key('mod go'),
+                            color: color,
+                            onPressed: ready
+                                ? () => Navigator.of(
+                                    context,
+                                  ).pop(Asked<T>(why.text.trim(), picked, ticked, other.text.trim()))
+                                : null,
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(goFor?.call(other.text.trim()) ?? go, style: Toon.text(16)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 /// Asks before an action ([title], what it does in [text]). With [reason]
 /// the moderator says why (required if [needReason]). Null: cancelled;
 /// else the reason ('' if none).
@@ -457,55 +832,194 @@ Future<String?> confirmAction(
   String go = 'Do it',
   bool reason = true,
   bool needReason = false,
-}) {
-  final field = TextEditingController();
-  return showDialog<String>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        key: const Key('mod confirm'),
-        backgroundColor: Toon.paper,
-        title: Text(title, style: Toon.text(20, weight: FontWeight.w700)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(text, style: Toon.text(15, weight: FontWeight.w500)),
-            if (reason)
-              TextField(
-                key: const Key('mod reason'),
-                controller: field,
-                maxLength: 140,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: needReason ? 'Why? (goes in the log)' : 'Why? (optional)',
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          TextButton(
-            key: const Key('mod go'),
-            onPressed: needReason && field.text.trim().isEmpty
-                ? null
-                : () => Navigator.of(context).pop(field.text.trim()),
-            child: Text(go),
-          ),
-        ],
-      ),
-    ),
-  );
-}
+  Color color = Toon.red,
+  IconData icon = Icons.help_rounded,
+}) async => (await askAction<void>(
+  context,
+  title: title,
+  text: text,
+  go: go,
+  reason: reason,
+  needReason: needReason,
+  color: color,
+  icon: icon,
+))?.reason;
 
-/// Runs [act] and says how it went in a snack bar.
-Future<void> runAction(BuildContext context, Future<Doc> Function() act, String done) async {
-  final messenger = ScaffoldMessenger.of(context);
+/// Runs [act] and says how it went in a toast over everything (a sheet
+/// too); with [undo], the toast offers to take it back for a few seconds.
+/// Whether it went through.
+Future<bool> runAction(
+  BuildContext context,
+  Future<Doc> Function() act,
+  String done, {
+  Future<void> Function()? undo,
+}) async {
+  final overlay = Overlay.of(context, rootOverlay: true);
   try {
     await act();
-    messenger.showSnackBar(SnackBar(content: Text(done)));
   } on Object catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('$e')));
+    modToast(overlay, '$e', bad: true);
+    return false;
+  }
+  modToast(
+    overlay,
+    done,
+    undo: undo == null
+        ? null
+        : () async {
+            try {
+              await undo();
+              modToast(overlay, 'Undone', seconds: 2);
+            } on Object catch (e) {
+              modToast(overlay, 'Couldn’t undo: $e', bad: true);
+            }
+          },
+  );
+  return true;
+}
+
+OverlayEntry? _toast;
+
+/// A line at the foot of the screen, over sheets and dialogs, that goes by
+/// itself; the one before it goes at once.
+void modToast(OverlayState overlay, String text, {VoidCallback? undo, bool bad = false, int? seconds}) {
+  if (!overlay.mounted) return;
+  _toast?.remove();
+  late final OverlayEntry entry;
+  void close() {
+    if (_toast == entry) {
+      entry.remove();
+      _toast = null;
+    }
+  }
+
+  entry = OverlayEntry(
+    builder: (context) => _Toast(
+      text: text,
+      bad: bad,
+      seconds: seconds ?? (undo != null ? 7 : 4),
+      onDone: close,
+      undo: undo == null
+          ? null
+          : () {
+              close();
+              undo();
+            },
+    ),
+  );
+  _toast = entry;
+  overlay.insert(entry);
+}
+
+class _Toast extends StatefulWidget {
+  const _Toast({
+    required this.text,
+    required this.bad,
+    required this.seconds,
+    required this.onDone,
+    this.undo,
+  });
+
+  final String text;
+  final bool bad;
+  final int seconds;
+  final VoidCallback onDone;
+  final VoidCallback? undo;
+
+  @override
+  State<_Toast> createState() => _ToastState();
+}
+
+class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
+  /// Its whole life: slides in, waits, slides out.
+  late final _life =
+      AnimationController(
+          vsync: this,
+          duration: Duration(seconds: widget.seconds),
+        )
+        ..forward().whenCompleteOrCancel(() {
+          if (mounted) widget.onDone();
+        });
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final edge = 0.25 / widget.seconds;
+    final pad = MediaQuery.paddingOf(context);
+    return Positioned(
+      left: pad.left + 12,
+      right: pad.right + 12,
+      bottom: pad.bottom + MediaQuery.viewInsetsOf(context).bottom + 12,
+      child: AnimatedBuilder(
+        animation: _life,
+        builder: (context, child) {
+          final t = _life.value;
+          final shown = Curves.easeOut.transform(
+            (t < edge ? t / edge : (t > 1 - edge ? (1 - t) / edge : 1.0)).clamp(0, 1),
+          );
+          return Opacity(
+            opacity: shown,
+            child: Transform.translate(offset: Offset(0, 14 * (1 - shown)), child: child),
+          );
+        },
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Material(
+              type: MaterialType.transparency,
+              child: GestureDetector(
+                onTap: widget.onDone,
+                child: Container(
+                  key: const Key('mod toast'),
+                  padding: const EdgeInsets.fromLTRB(14, 9, 10, 9),
+                  decoration: BoxDecoration(
+                    color: Toon.inkLight,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Toon.light.withValues(alpha: 0.35), width: 2),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x55000000), blurRadius: 10, offset: Offset(0, 4)),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.bad ? Icons.error_rounded : Icons.check_circle_rounded,
+                        size: 22,
+                        color: widget.bad ? Toon.orange : Toon.green,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          widget.text,
+                          style: Toon.text(15, weight: FontWeight.w600, color: Toon.light),
+                        ),
+                      ),
+                      if (widget.undo != null) ...[
+                        const SizedBox(width: 8),
+                        ToonButton(
+                          key: const Key('mod undo'),
+                          color: Toon.yellow,
+                          radius: 10,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          onPressed: widget.undo,
+                          child: Text('Undo', style: Toon.text(14)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -521,13 +1035,46 @@ class ModEmpty extends StatelessWidget {
     padding: const EdgeInsets.all(24),
     child: Center(
       child: loading && error == null
-          ? const CircularProgressIndicator()
+          ? CircularProgressIndicator(color: Toon.fg, strokeWidth: 3)
           : Text(
               error ?? 'Nothing here yet.',
               key: const Key('mod error'),
               textAlign: TextAlign.center,
               style: Toon.text(16, weight: FontWeight.w500, color: Toon.muted),
             ),
+    ),
+  );
+}
+
+/// Nothing to show, said kindly: an icon, a line, and what that means.
+class ModBlank extends StatelessWidget {
+  const ModBlank(this.title, {super.key, this.note, this.icon = Icons.inbox_rounded});
+
+  final String title;
+  final String? note;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+    child: Column(
+      children: [
+        Icon(icon, size: 34, color: Toon.muted),
+        const SizedBox(height: 6),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Toon.text(16, weight: FontWeight.w600, color: Toon.muted),
+        ),
+        if (note != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            note!,
+            textAlign: TextAlign.center,
+            style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+          ),
+        ],
+      ],
     ),
   );
 }

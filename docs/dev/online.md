@@ -262,7 +262,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   5 min stood up); cash-table cards
   of people who've gone (`forgetCashHands`; leaving deletes them too). TTL
   groups (online.yml): matches, secrets, hands, parties, codes, transfers,
-  links, limits, boards, chips, deck, deckSecrets, inbox, modlog (90 days).
+  links, limits, boards, chips, deck, deckSecrets, inbox, modlog (90 days),
+  reports (30 days).
 - Moderators (`lib/features/moderator/`, debug menu > Moderator): the
   password once (`ModLoginScreen` → `POST /v1/mod/register`; server
   `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then
@@ -277,7 +278,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   details folded at the bottom) / admin, and `action` (logged in
   `modlog`); `live` / `server` and full `tables` still answer older apps;
   answers cached per instance (`_games`, `_sharedTables`, `liveTab`
-  shared by overview and parties); `ModMore` folds the less-used bits;
+  shared by overview and parties); also reports / log {after | about} /
+  search {q} / names {test}; `ModMore` folds the less-used bits;
   lists through `Browser` (`browse.dart`, 50 a page, counts by
   aggregation); usage (`usage.dart`) from Cloud Monitoring, else the
   referee's own counts (`ServerStats` + `CountingStore`, "Estimates") vs
@@ -286,8 +288,41 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   players (`ModDesk._forgetUnnamed`), remove one player (`forgetPlayer`;
   the player sheet also lists their devices), notice
   (`config/notice`, public read: `NoticeBanner` on home; `paused` makes
-  `_modGate` refuse new matches and seats). App: `ModController` over a
-  `ModApi` (tests: a fake), refresh every 30 s while open.
+  `_modGate` refuse new matches and seats; `minutes` stamps `until` and
+  it clears itself, lazily in `notice()`, and the banner stops at `until`).
+  App: `ModController` over a `ModApi` (tests: a fake), refresh every 30 s
+  while open; tabs overview, reports, parties, players, tables, log,
+  usage, admin. `mod_bits.dart`: `askAction` / `confirmAction` (the Toon
+  dialog: choices, tick, reason), `runAction` (a toast over everything,
+  with Undo: undo is the reverse action sent from the app).
+- People (moderation of players). One private doc `config/moderation`
+  {words, allow, players: {uid: {sus, name}}}, read by `Sanctions.modConfig`
+  (`mod_sanctions.dart`) and cached per instance 2 min, so the checks cost
+  no read per call (another instance learns of a change within 2 min).
+  `api.dart` `call` runs every player call through `Referee.screened`:
+  a **suspended** player gets 403 "A moderator has paused your games with
+  other people for N more hours. You can still play the bots." (extra
+  `suspended: {until}`) on the routes with other people (`_withOthers`:
+  make / join a party, invite, add a friend, report, sit at a shared
+  table); bots, wallet, hello and devices carry on. Suspending also kicks
+  them from their party and seat (`_takeAway`, from `players/{uid}.party`
+  / `.at`). A **name reset** forces `NameScreen.neutral(uid)` ("Player
+  4821") over whatever the phone sends, for 1 / 7 / 30 days or until
+  lifted. Both are lazy (`until` checked on use, 0 = until lifted),
+  logged, and mirrored to `players/{uid}.held` {play, name, nameUntil}
+  for the app's own banner (`NoticeBanner`). **Names**: `Referee.cleanName`
+  goes through `NameScreen` (`name_screen.dart`: built-in list + the
+  moderators' `words` / `allow`; leetspeak, spacing and repeats folded;
+  strong words caught inside names, ambiguous ones only as whole words;
+  a caught name shows as "Player ####"). **Reports**
+  (`mod_reports.dart`, `POST /v1/report {uid, reason: name|play|other,
+  where: {kind, id}}`): the referee checks the two are together (party,
+  match or table: one read), one per reporter per player per day (the doc
+  id), 6 an hour per reporter per instance; `reports/` is closed to
+  players. App: `features/moderator/report.dart` (`showPlayerCard`: a tap
+  on a party member, a blackjack seat's name, the poker read card's
+  `ReportLink`). Notes are `modlog` entries (kind `note`); a player's
+  history is `modlog` where `about == uid`.
 - Players, friends, push (no accounts, ever: anonymous uids). Referee
   `players.dart` / `friends.dart` (parts of referee.dart), routes in
   `social_api.dart`: `POST /v1/hello` (never before the welcome screen is done:

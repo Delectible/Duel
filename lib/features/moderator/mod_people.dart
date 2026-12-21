@@ -6,8 +6,11 @@ import 'package:flutter/services.dart';
 import '../../core/online/party.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/toon.dart';
+import '../../core/web/desktop.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
+import 'mod_log.dart';
+import 'mod_parties.dart';
 
 /// A player in a list; tap for details and actions.
 class PlayerRow extends StatelessWidget {
@@ -57,12 +60,28 @@ class _PlayersTabState extends State<PlayersTab> {
   @override
   void dispose() {
     _field.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  final _focus = FocusNode();
+
+  void _find() {
+    widget.controller.search(_field.text);
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    if (c.wantSearch) {
+      // The search button, from another tab: straight to typing.
+      c.wantSearch = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+    final busy = c.loading.contains(ModTab.players);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -72,27 +91,43 @@ class _PlayersTabState extends State<PlayersTab> {
               child: TextField(
                 key: const Key('mod search'),
                 controller: _field,
+                focusNode: _focus,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  hintText: 'Name, friend code or uid',
-                  prefixIcon: Icon(Icons.search_rounded),
-                  isDense: true,
+                style: Toon.text(16),
+                decoration: modInput(
+                  'Name, friend code, uid or party code',
+                  icon: Icons.search_rounded,
+                  suffix: _field.text.isEmpty
+                      ? null
+                      : GestureDetector(
+                          key: const Key('mod search clear'),
+                          onTap: () {
+                            _field.clear();
+                            _find();
+                          },
+                          child: Icon(Icons.close_rounded, color: Toon.muted),
+                        ).clickable,
                 ),
-                onSubmitted: c.search,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _find(),
               ),
             ),
             const SizedBox(width: 8),
             ToonButton(
               key: const Key('mod search go'),
               color: Toon.yellow,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              onPressed: () => c.search(_field.text),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              onPressed: _find,
               child: const Text('Find'),
             ),
           ],
         ),
+        if (c.query.isNotEmpty && c.foundParties.isNotEmpty) ...[
+          const ModHeading('Parties', note: 'by code or id'),
+          for (final p in c.foundParties) Appear(key: ValueKey(p['id']), child: partyCard(context, c, p)),
+        ],
         ModHeading(
-          c.query.isEmpty ? 'Players' : 'Found',
+          c.query.isEmpty ? 'Players' : 'Players found',
           note: c.query.isEmpty ? 'last seen first' : 'names start with what you typed (capitals count)',
         ),
         if (c.query.isEmpty)
@@ -100,17 +135,34 @@ class _PlayersTabState extends State<PlayersTab> {
             alignment: Alignment.centerLeft,
             child: ToonButton(
               key: const Key('mod forget unnamed'),
-              color: Toon.red,
+              color: Toon.card,
               radius: 10,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               onPressed: () => unawaited(_forgetUnnamed(context, c)),
-              child: Text('Remove unnamed players', style: Toon.text(14)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.person_off_rounded, size: 18),
+                  const SizedBox(width: 6),
+                  Text('Remove unnamed players', style: Toon.text(14)),
+                ],
+              ),
             ),
           ),
         const SizedBox(height: 8),
-        if (c.players.isEmpty && !c.loading.contains(ModTab.players))
-          Text('Nobody.', style: Toon.text(15, color: Toon.muted)),
-        for (final p in c.players) PlayerRow(player: p, controller: c),
+        if (c.players.isEmpty && !busy)
+          ModBlank(
+            c.query.isEmpty ? 'No players yet' : 'Nobody by “${c.query}”',
+            note: c.query.isEmpty
+                ? null
+                : 'Try the start of their name as they wrote it, or their friend code.',
+            icon: Icons.person_search_rounded,
+          ),
+        for (final p in c.players)
+          Appear(
+            key: ValueKey(p['uid']),
+            child: PlayerRow(player: p, controller: c),
+          ),
         if (c.nextPlayers != null)
           Center(
             child: ToonButton(
@@ -136,17 +188,102 @@ Future<void> _forgetUnnamed(BuildContext context, ModController c) async {
         'left on the welcome screen. Their player, friend code, pips and progress go. Anyone seen in '
         'the last 30 minutes, in a game or with friends is kept.',
     go: 'Remove',
+    icon: Icons.person_off_rounded,
   );
   if (reason == null || !context.mounted) return;
   await runAction(
     context,
     () => c.act({'kind': 'forgetUnnamed', if (reason.isNotEmpty) 'reason': reason}),
-    'Removed',
+    'Unnamed players removed (the log says how many)',
   );
 }
 
-/// One player: who, which device, their pips, where they are; and what a
-/// moderator can do about them.
+// --- What a moderator does about a player (the sheet and the reports share these) ---
+
+/// Suspends [uid]: how long, and why (required). The snack bar can undo.
+Future<bool> suspendPlayer(BuildContext context, ModController c, String uid, String name) async {
+  final a = await askAction<int>(
+    context,
+    title: 'Suspend $name?',
+    text:
+        'No playing with other people: parties, the shared tables, invites, adding friends. They leave '
+        'their party and seat now (chips back). Bot games and their pips carry on, and their app says '
+        'how long.',
+    icon: Icons.pause_circle_rounded,
+    choices: const [('1 hour', 1), ('1 day', 24), ('7 days', 168), ('Until lifted', 0)],
+    choice: 24,
+    needReason: true,
+    go: 'Suspend',
+  );
+  if (a == null || !context.mounted) return false;
+  return runAction(
+    context,
+    () => c.act({'kind': 'suspend', 'uid': uid, 'hours': a.choice, 'reason': a.reason}),
+    '$name suspended ${a.choice == 0 ? 'until lifted' : 'for ${spanWords(hours: a.choice)}'}',
+    undo: () => c.act({'kind': 'unsuspend', 'uid': uid, 'reason': 'Undo'}),
+  );
+}
+
+/// Resets [uid]'s name to a neutral one: how long, and whether the old
+/// name is blocked for everyone. The snack bar can undo.
+Future<bool> resetPlayerName(BuildContext context, ModController c, String uid, String name) async {
+  final a = await askAction<int>(
+    context,
+    title: 'Reset $name’s name?',
+    text:
+        'Everyone sees a neutral name (Player and a number) instead, whatever their app sends. At a '
+        'shared table they’re stood up to sit again under it. Their app tells them.',
+    icon: Icons.badge_rounded,
+    color: Toon.orange,
+    choices: const [('1 day', 1), ('7 days', 7), ('30 days', 30), ('Until lifted', 0)],
+    choice: 7,
+    tick: 'Also block “$name” for everyone',
+    go: 'Reset name',
+  );
+  if (a == null || !context.mounted) return false;
+  Doc? done;
+  return runAction(
+    context,
+    () async => done = await c.act({
+      'kind': 'resetName',
+      'uid': uid,
+      'days': a.choice,
+      'block': a.tick,
+      if (a.reason.isNotEmpty) 'reason': a.reason,
+    }),
+    '$name’s name reset',
+    undo: () async {
+      await c.act({'kind': 'unlockName', 'uid': uid, 'reason': 'Undo'});
+      final was = done?['was'];
+      if (a.tick && was is String) {
+        await c.act({
+          'kind': 'words',
+          'unblock': [was],
+          'reason': 'Undo',
+        });
+      }
+    },
+  );
+}
+
+/// A private note on [uid] for the other moderators.
+Future<bool> notePlayer(BuildContext context, ModController c, String uid, String name) async {
+  final a = await askAction<void>(
+    context,
+    title: 'Note on $name',
+    text: 'Only moderators see it, in this player’s history and the log, for 90 days.',
+    icon: Icons.sticky_note_2_rounded,
+    color: Toon.yellow,
+    needReason: true,
+    reasonHint: 'e.g. Second warning about stalling',
+    go: 'Save note',
+  );
+  if (a == null || !context.mounted) return false;
+  return runAction(context, () => c.act({'kind': 'note', 'uid': uid, 'text': a.reason}), 'Noted');
+}
+
+/// One player: who they are, what's held against them, what a moderator
+/// can do, then the facts, reports and history.
 Future<void> showPlayerSheet(BuildContext context, ModController c, String uid) => showToonSheet<void>(
   context,
   builder: (context) => _PlayerSheet(controller: c, uid: uid),
@@ -165,17 +302,31 @@ class _PlayerSheet extends StatefulWidget {
 class _PlayerSheetState extends State<_PlayerSheet> {
   late Future<Doc> _info = widget.controller.player(widget.uid);
 
+  /// The last answer: stays up while the next one loads.
+  Doc? _last;
+
+  ModController get _c => widget.controller;
+
   void _reload() => setState(() {
     _info = widget.controller.player(widget.uid);
   });
 
-  Future<void> _act(String title, String text, Doc body, String done, {bool needReason = false}) async {
-    final reason = await confirmAction(context, title: title, text: text, needReason: needReason);
+  Future<void> _act(
+    String title,
+    String text,
+    Doc body,
+    String done, {
+    String go = 'Do it',
+    IconData icon = Icons.help_rounded,
+    Doc? undo,
+  }) async {
+    final reason = await confirmAction(context, title: title, text: text, go: go, icon: icon);
     if (reason == null || !mounted) return;
     await runAction(
       context,
-      () => widget.controller.act({...body, if (reason.isNotEmpty) 'reason': reason}),
+      () => _c.act({...body, if (reason.isNotEmpty) 'reason': reason}),
       done,
+      undo: undo == null ? null : () => _c.act({...undo, 'reason': 'Undo'}),
     );
     if (mounted) _reload();
   }
@@ -188,93 +339,162 @@ class _PlayerSheetState extends State<_PlayerSheet> {
       title: 'Remove $name for good?',
       text:
           'Their player, pips, friend code, synced account and friends go. If a real person is behind it, '
-          'their app starts again online as a new player.',
+          'their app starts again online as a new player. This can’t be undone.',
       go: 'Remove',
+      icon: Icons.person_remove_rounded,
+      needReason: true,
     );
     if (reason == null || !mounted) return;
     final nav = Navigator.of(context);
-    await runAction(
+    final ok = await runAction(
       context,
-      () => widget.controller.act({
-        'kind': 'forgetPlayer',
-        'uid': widget.uid,
-        if (reason.isNotEmpty) 'reason': reason,
-      }),
-      'Removed',
+      () => _c.act({'kind': 'forgetPlayer', 'uid': widget.uid, 'reason': reason}),
+      '$name removed',
     );
-    if (mounted) nav.pop();
+    if (ok && mounted) nav.pop();
   }
 
+  static int? _amount(String text) => int.tryParse(text.replaceAll(',', '').trim());
+
   Future<void> _wallet(String name) async {
-    final amount = TextEditingController();
-    final why = TextEditingController();
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          final n = int.tryParse(amount.text.replaceAll(',', '').trim());
-          return AlertDialog(
-            backgroundColor: Toon.paper,
-            title: Text('Change $name’s pips', style: Toon.text(20, weight: FontWeight.w700)),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  key: const Key('mod wallet amount'),
-                  controller: amount,
-                  keyboardType: const TextInputType.numberWithOptions(signed: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[-0-9,]'))],
-                  decoration: const InputDecoration(hintText: 'Amount (minus to take)'),
-                  onChanged: (_) => setState(() {}),
-                ),
-                TextField(
-                  key: const Key('mod reason'),
-                  controller: why,
-                  maxLength: 140,
-                  decoration: const InputDecoration(hintText: 'Why? (goes in the log)'),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-              TextButton(
-                key: const Key('mod go'),
-                onPressed: n == null || n == 0 || why.text.trim().isEmpty
-                    ? null
-                    : () => Navigator.of(context).pop(true),
-                child: Text(n != null && n < 0 ? 'Take ${chips(-n)}' : 'Give ${chips(n ?? 0)}'),
-              ),
-            ],
-          );
-        },
-      ),
+    final a = await askAction<void>(
+      context,
+      title: 'Change $name’s pips',
+      text: 'Their app shows it at once.',
+      icon: Icons.savings_rounded,
+      color: Toon.yellow,
+      field: 'Amount (minus to take)',
+      fieldKeys: const TextInputType.numberWithOptions(signed: true),
+      fieldFormat: [FilteringTextInputFormatter.allow(RegExp('[-0-9,]'))],
+      fieldOk: (t) => (_amount(t) ?? 0) != 0,
+      goFor: (t) {
+        final n = _amount(t) ?? 0;
+        return n < 0 ? 'Take ${chips(-n)}' : 'Give ${chips(n)}';
+      },
+      needReason: true,
     );
-    final n = int.tryParse(amount.text.replaceAll(',', '').trim());
-    if (go != true || n == null || !mounted) return;
+    final n = a == null ? null : _amount(a.text);
+    if (a == null || n == null || !mounted) return;
     await runAction(
       context,
-      () =>
-          widget.controller.act({'kind': 'wallet', 'uid': widget.uid, 'delta': n, 'reason': why.text.trim()}),
-      'Pips changed',
+      () => _c.act({'kind': 'wallet', 'uid': widget.uid, 'delta': n, 'reason': a.reason}),
+      n < 0 ? 'Took ${chips(-n)} pips' : 'Gave ${chips(n)} pips',
+      undo: () async {
+        await _c.act({'kind': 'wallet', 'uid': widget.uid, 'delta': -n, 'reason': 'Undo: ${a.reason}'});
+        if (mounted) _reload();
+      },
     );
     if (mounted) _reload();
+  }
+
+  Widget _held(Doc held, String name) {
+    final sus = doc(held['sus']), lock = doc(held['name']);
+    Widget strip(
+      Color color,
+      IconData icon,
+      String title,
+      String line,
+      String lift,
+      VoidCallback onLift,
+      Key key,
+    ) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ToonBox(
+        color: Color.alphaBlend(color.withValues(alpha: 0.28), Toon.card),
+        shadow: 3,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 26, color: Toon.fg),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Toon.text(15, weight: FontWeight.w700, color: Toon.fg),
+                  ),
+                  Text(
+                    line,
+                    style: Toon.text(13, weight: FontWeight.w500, color: Toon.fg),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            RowButton(lift, key: key, color: Toon.card, onPressed: onLift),
+          ],
+        ),
+      ),
+    );
+    String by(Doc h) => [
+      'by ${h['byName'] ?? 'a moderator'} ${ago(asInt(h['at']))}',
+      if (h['reason'] != null) '“${h['reason']}”',
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (sus.isNotEmpty)
+          strip(
+            Toon.red,
+            Icons.pause_circle_rounded,
+            'Suspended · ${left(sus['until'])}',
+            by(sus),
+            'Lift',
+            () => unawaited(
+              _act(
+                'Lift $name’s suspension?',
+                'They can play with other people again straight away.',
+                {'kind': 'unsuspend', 'uid': widget.uid},
+                'Suspension lifted',
+                go: 'Lift it',
+                icon: Icons.play_circle_rounded,
+              ),
+            ),
+            const Key('mod lift'),
+          ),
+        if (lock.isNotEmpty)
+          strip(
+            Toon.orange,
+            Icons.badge_rounded,
+            'Name reset · ${left(lock['until'])}',
+            '${lock['was'] != null ? 'was “${lock['was']}” · ' : ''}${by(lock)}',
+            'Give back',
+            () => unawaited(
+              _act(
+                'Give $name their name back?',
+                'Everyone sees the name their app sends again${lock['was'] != null ? ' (“${lock['was']}”)' : ''}.',
+                {'kind': 'unlockName', 'uid': widget.uid},
+                'Name given back',
+                go: 'Give it back',
+                icon: Icons.badge_rounded,
+              ),
+            ),
+            const Key('mod unlock name'),
+          ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Doc>(
     future: _info,
     builder: (context, snap) {
-      if (snap.hasError) return ModEmpty(error: '${snap.error}');
-      final d = snap.data;
+      if (snap.hasError && _last == null) return ModEmpty(error: '${snap.error}');
+      final d = snap.connectionState == ConnectionState.done && snap.hasData ? (_last = snap.data) : _last;
       if (d == null) return const ModEmpty(loading: true);
       final p = doc(d['player']);
       final name = '${p['name'] ?? 'Player'}';
       final table = d['table'] as String?;
       final party = d['party'] as String?;
+      final held = doc(d['held']);
+      final reports = doc(d['reports']);
+      final history = docs(d['history']);
+      final isMod = d['mod'] == true;
+      final known = p['known'] != false;
       String when(Object? ms) => ms is int ? '${day(ms)} (${ago(ms)})' : '—';
       final facts = <(String, String)>[
-        ('uid', widget.uid),
         (
           'Device',
           '${p['platform'] ?? '?'} · Duel ${p['version'] ?? '?'}${p['push'] == true ? ' · push on' : ''}',
@@ -282,10 +502,30 @@ class _PlayerSheetState extends State<_PlayerSheet> {
         if (isLive(p)) ('Doing', doing(p['doing'])) else ('Last', didLast(p['doing'])),
         ('Last seen', when(p['seen'])),
         ('Joined', when(p['created'])),
-        ('Friend code', '${p['friendCode'] ?? '—'}'),
         ('Friends', '${p['friends'] ?? '—'}'),
         ('Pips', d['balance'] == null ? 'no wallet yet' : chips(asInt(d['balance'])!)),
       ];
+      Widget action(String label, IconData icon, Color color, VoidCallback? onPressed, {Key? key}) =>
+          ToonButton(
+            key: key,
+            color: color,
+            radius: 12,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            onPressed: onPressed,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18),
+                const SizedBox(width: 6),
+                Text(label, style: Toon.text(14)),
+              ],
+            ),
+          );
+      Future<void> then(Future<bool> did) async {
+        if (await did && mounted) _reload();
+      }
+
+      final total = asInt(reports['total']) ?? 0, open = asInt(reports['open']) ?? 0;
       return ListView(
         key: const Key('mod player sheet'),
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -295,12 +535,33 @@ class _PlayerSheetState extends State<_PlayerSheet> {
               faceOf(p['face'], size: 64),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(name, style: Toon.text(26, weight: FontWeight.w700)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
+                      children: [
+                        Text(name, style: Toon.text(26, weight: FontWeight.w700)),
+                        if (isLive(p)) const Tag('live', color: Toon.green),
+                        if (isMod) const Tag('moderator', color: Toon.purple),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        CopyId(widget.uid),
+                        if (p['friendCode'] != null) CopyId('${p['friendCode']}', label: 'the friend code'),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              if (d['mod'] == true) const Tag('moderator', color: Toon.purple),
             ],
           ),
-          if (p['known'] == false)
+          if (!known)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
@@ -309,6 +570,97 @@ class _PlayerSheetState extends State<_PlayerSheet> {
               ),
             ),
           const SizedBox(height: 12),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: _held(held, name),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (held['sus'] == null && !isMod)
+                action(
+                  'Suspend',
+                  Icons.pause_circle_rounded,
+                  Toon.red,
+                  () => unawaited(then(suspendPlayer(context, _c, widget.uid, name))),
+                  key: const Key('mod suspend'),
+                ),
+              if (held['name'] == null && !isMod && known)
+                action(
+                  'Reset name',
+                  Icons.badge_rounded,
+                  Toon.orange,
+                  () => unawaited(then(resetPlayerName(context, _c, widget.uid, name))),
+                  key: const Key('mod reset name'),
+                ),
+              action(
+                'Note',
+                Icons.sticky_note_2_rounded,
+                Toon.yellow,
+                () => unawaited(then(notePlayer(context, _c, widget.uid, name))),
+                key: const Key('mod note'),
+              ),
+              action(
+                'Pips',
+                Icons.savings_rounded,
+                Toon.card,
+                d['balance'] == null ? null : () => unawaited(_wallet(name)),
+                key: const Key('mod pips'),
+              ),
+              if (table != null)
+                action(
+                  'Stand up from ${table.split(':').last}',
+                  Icons.event_seat_rounded,
+                  Toon.card,
+                  () => unawaited(
+                    _act(
+                      'Stand $name up?',
+                      'They leave the table; their chips go back to their pips (mid-hand: once it’s over).',
+                      {'kind': 'standUp', 'table': table, 'uid': widget.uid},
+                      'Stood up',
+                      go: 'Stand up',
+                      icon: Icons.event_seat_rounded,
+                    ),
+                  ),
+                ),
+              if (party != null)
+                action(
+                  'Kick from party',
+                  Icons.logout_rounded,
+                  Toon.card,
+                  () => unawaited(
+                    _act(
+                      'Kick $name from the party?',
+                      'As if they left: a game they’re in carries on without them (their stake is lost).',
+                      {'kind': 'kick', 'party': party, 'uid': widget.uid},
+                      'Kicked',
+                      go: 'Kick',
+                      icon: Icons.logout_rounded,
+                    ),
+                  ),
+                ),
+              if (isMod)
+                action(
+                  'Revoke moderator',
+                  Icons.shield_rounded,
+                  Toon.card,
+                  () => unawaited(
+                    _act(
+                      'Revoke $name?',
+                      'They lose the dashboard (within a few minutes on every server).',
+                      {'kind': 'revokeMod', 'uid': widget.uid},
+                      'Revoked',
+                      go: 'Revoke',
+                      icon: Icons.shield_rounded,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
           for (final (k, v) in facts)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -320,80 +672,109 @@ class _PlayerSheetState extends State<_PlayerSheet> {
                     child: Text(k, style: Toon.text(14, color: Toon.muted)),
                   ),
                   Expanded(
-                    child: SelectableText(v, style: Toon.text(15, weight: FontWeight.w600)),
+                    child: Text(v, style: Toon.text(15, weight: FontWeight.w600)),
                   ),
                 ],
               ),
             ),
-          if (docs(d['devices']).isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Devices', style: Toon.text(16, weight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            for (final dv in docs(d['devices']))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  '${dv['label'] ?? dv['platform'] ?? '?'} · added ${when(dv['added'])} · seen ${when(dv['seen'])}'
-                  '${dv['push'] == true ? ' · push on' : ''}',
-                  style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                ),
-              ),
-          ],
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              RowButton(
-                'Change pips',
-                color: Toon.yellow,
-                onPressed: d['balance'] == null ? null : () => unawaited(_wallet(name)),
-              ),
-              if (p['known'] != false && d['mod'] != true)
-                RowButton(
-                  'Remove player',
-                  key: const Key('mod forget player'),
-                  color: Toon.red,
-                  onPressed: () => unawaited(_remove(name)),
-                ),
-              if (table != null)
-                RowButton(
-                  'Stand up from ${table.split(':').last}',
-                  onPressed: () => unawaited(
-                    _act(
-                      'Stand $name up?',
-                      'They leave the table; their chips go back to their pips (mid-hand: once it’s over).',
-                      {'kind': 'standUp', 'table': table, 'uid': widget.uid},
-                      'Stood up',
-                    ),
-                  ),
-                ),
-              if (party != null)
-                RowButton(
-                  'Kick from party',
-                  onPressed: () => unawaited(
-                    _act(
-                      'Kick $name from the party?',
-                      'As if they left: a game they’re in carries on without them (their stake is lost).',
-                      {'kind': 'kick', 'party': party, 'uid': widget.uid},
-                      'Kicked',
-                    ),
-                  ),
-                ),
-              if (d['mod'] == true)
-                RowButton(
-                  'Revoke moderator',
-                  onPressed: () => unawaited(
-                    _act('Revoke $name?', 'They lose the dashboard (within a few minutes on every server).', {
-                      'kind': 'revokeMod',
-                      'uid': widget.uid,
-                    }, 'Revoked'),
-                  ),
-                ),
-            ],
+          ModHeading(
+            'Reports',
+            note: total == 0
+                ? 'none against them'
+                : '$total against${open > 0 ? ' · $open open' : ''} · in the last 30 days',
           ),
+          for (final r in docs(reports['latest']))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.flag_rounded,
+                      size: 16,
+                      color: r['open'] == true ? Toon.orange : Toon.muted,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      [
+                        reasonWords(r['reason']),
+                        if (r['aboutName'] != null && r['aboutName'] != name) 'as “${r['aboutName']}”',
+                        '${doc(r['where'])['label'] ?? ''}',
+                        'by ${r['byName'] ?? short(r['by'])}',
+                        ago(asInt(r['at'])),
+                        if (r['open'] != true) closedWords(doc(r['closed'])['how']),
+                      ].where((x) => x.isNotEmpty).join(' · '),
+                      style: Toon.text(13, weight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if ((asInt(reports['made']) ?? 0) > 0)
+            Text(
+              'Has sent ${reports['made']} ${reports['made'] == 1 ? 'report' : 'reports'} about others.',
+              style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+            ),
+          ModHeading(
+            'History',
+            note: history.isEmpty ? 'nothing done or noted' : 'what moderators did and noted',
+          ),
+          for (final e in history)
+            Appear(
+              key: ValueKey(e['id']),
+              child: LogRow(entry: e, byLine: false),
+            ),
+          if (docs(d['devices']).isNotEmpty)
+            ModMore(
+              title: 'Devices',
+              note: '${docs(d['devices']).length}',
+              children: [
+                const SizedBox(height: 6),
+                for (final dv in docs(d['devices']))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '${dv['label'] ?? dv['platform'] ?? '?'} · added ${when(dv['added'])} · seen ${when(dv['seen'])}'
+                      '${dv['push'] == true ? ' · push on' : ''}',
+                      style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                    ),
+                  ),
+              ],
+            ),
+          if (known && !isMod) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: action(
+                'Remove player for good',
+                Icons.person_remove_rounded,
+                Toon.card,
+                () => unawaited(_remove(name)),
+                key: const Key('mod forget player'),
+              ),
+            ),
+          ],
         ],
       );
     },
   );
 }
+
+/// Why someone was reported, in words.
+String reasonWords(Object? reason) => switch (reason) {
+  'name' => 'Offensive name',
+  'play' => 'Cheating or stalling',
+  _ => 'Something else',
+};
+
+/// How a report was dealt with.
+String closedWords(Object? how) => switch (how) {
+  'dismissed' => 'dismissed',
+  'suspend' => 'suspended for it',
+  'resetName' => 'name reset',
+  _ => 'closed',
+};

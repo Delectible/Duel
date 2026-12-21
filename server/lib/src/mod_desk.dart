@@ -35,11 +35,22 @@ import 'usage.dart';
 /// - player {uid}                -> one player, their wallet, where they are
 /// - tables {hours, lean}        -> the shared tables (and, unless lean, the
 ///                                  parties and live games, for older apps)
-/// - admin {after}               -> the log, the moderators, the notice
+/// - player {uid}                -> … and what's held against them, what
+///                                  moderators did and noted, reports
+/// - reports                     -> the open reports, a group per player
+/// - log {after} | {about}       -> the log, 50 a page, or one player's
+/// - search {q}                  -> players (name, friend code, uid) and
+///                                  parties (code, id)
+/// - names {test}                -> what a name would show as, and why
+/// - admin {after, lean}         -> the log (unless lean), the moderators,
+///                                  the notice, blocked words, who's held
 /// - action {kind, …, reason}    -> does it, logs it
 ///
 /// Documents: `mods/{uid}` {since, name}; `modlog/{id}` {at, by, byName,
-/// kind, target, detail, reason}. Neither is readable from the app.
+/// kind, target, about, aboutName, detail, reason} (`about`: the player
+/// it was done to; a `note` is a moderator's note on them). Neither is
+/// readable from the app, nor are `reports/` and `config/moderation`
+/// (see [Reports], [Sanctions]).
 class ModDesk {
   ModDesk({
     required this.referee,
@@ -154,7 +165,11 @@ class ModDesk {
         'players' => playersTab(q: _str(body['q']), after: body['after']),
         'player' => playerDetail(_need(body, 'uid')),
         'tables' => tablesTab(hours: _int(body['hours']) ?? 6, lean: body['lean'] == true),
-        'admin' => adminTab(after: body['after']),
+        'reports' => reportsTab(),
+        'log' => logTab(after: body['after'], about: _str(body['about'])),
+        'search' => search(_need(body, 'q')),
+        'names' => referee.modNameCheck(_need(body, 'test')),
+        'admin' => adminTab(after: body['after'], lean: body['lean'] == true),
         'action' => action(uid, me, body),
         _ => throw const RefereeError(404, 'No such moderator call'),
       };
@@ -291,6 +306,10 @@ class ModDesk {
     final usage = await usageTab();
     final notice = await referee.notice();
     final sweep = await store.get('sweeps/last');
+    await referee.modConfig();
+    final held = referee.heldNow;
+    final suspended = held.values.where((h) => h['sus'] != null).length;
+    final reports = await browser.count(const DocQuery('reports', where: [('open', '==', true)]));
     final matches = (games['matches']! as List).cast<Doc>();
     final online = (live['online']! as List).cast<Doc>();
     final stuckGames = matches.where((m) => m['stuck'] == true).length;
@@ -322,25 +341,41 @@ class ModDesk {
       }
     }
 
+    // Each with the tab that deals with it (newer apps open it on a tap).
     final attention = <Doc>[
       if (notice?['paused'] == true)
-        {'text': 'New games paused: ${'${notice?['message'] ?? ''}'.trim()}', 'level': 'red'},
-      if (stuckGames > 0) {'text': '$stuckGames stuck ${stuckGames == 1 ? 'game' : 'games'}', 'level': 'red'},
+        {'text': 'New games paused: ${'${notice?['message'] ?? ''}'.trim()}', 'level': 'red', 'tab': 'admin'},
+      if (stuckGames > 0)
+        {'text': '$stuckGames stuck ${stuckGames == 1 ? 'game' : 'games'}', 'level': 'red', 'tab': 'parties'},
       if (stuckTables > 0)
-        {'text': '$stuckTables stuck ${stuckTables == 1 ? 'table' : 'tables'}', 'level': 'red'},
+        {
+          'text': '$stuckTables stuck ${stuckTables == 1 ? 'table' : 'tables'}',
+          'level': 'red',
+          'tab': 'tables',
+        },
+      if (reports > 0)
+        {'text': '$reports open ${reports == 1 ? 'report' : 'reports'}', 'level': 'orange', 'tab': 'reports'},
       for (final f in free)
         if ((f['heading']! as num) >= 1)
-          {'text': 'Over the free tier on ${'${f['label']}'.toLowerCase()}', 'level': 'red'}
+          {'text': 'Over the free tier on ${'${f['label']}'.toLowerCase()}', 'level': 'red', 'tab': 'usage'}
         else if ((f['heading']! as num) >= 0.8)
-          {'text': '${f['label']} near the free limit', 'level': 'orange'},
+          {'text': '${f['label']} near the free limit', 'level': 'orange', 'tab': 'usage'},
       if (errors > 0)
-        {'text': '$errors server ${errors == 1 ? 'error' : 'errors'} in the last hour', 'level': 'orange'},
+        {
+          'text': '$errors server ${errors == 1 ? 'error' : 'errors'} in the last hour',
+          'level': 'orange',
+          'tab': 'usage',
+        },
     ];
 
     final lastSweep = sweep?['at'];
     return {
       'attention': attention,
       'notice': notice == null || notice['paused'] == true ? null : notice['message'],
+      'noticeUntil': notice?['until'],
+      'reportsOpen': reports,
+      'suspended': suspended,
+      'namesReset': held.values.where((h) => h['name'] != null).length,
       'online': online.length,
       'playing': online.where((p) => const {'match', 'cash', 'bj', 'bot'}.contains(_kind(p))).length,
       'parties': await browser.count(const DocQuery('parties')),
@@ -484,8 +519,19 @@ class ModDesk {
       case 'cash' || 'bj':
         if (doing['id'] is String) table = '${doing['kind']}:${doing['id']}';
     }
+    await referee.modConfig();
+    final against = await browser.list(DocQuery('reports', where: [('about', '==', uid)], limit: 100))
+      ..sort((a, b) => _at(b.doc).compareTo(_at(a.doc)));
     return {
       'player': {...player, 'known': doc != null},
+      'held': referee.heldAgainst(uid),
+      'history': await _history(uid),
+      'reports': {
+        'total': against.length,
+        'open': against.where((f) => f.doc['open'] == true).length,
+        'made': await browser.count(DocQuery('reports', where: [('by', '==', uid)])),
+        'latest': [for (final f in against.take(10)) _report(f)],
+      },
       'balance': wallet?['balance'],
       'walletUpdated': wallet?['updatedAt'],
       'mod': mod != null,
@@ -507,6 +553,105 @@ class ModDesk {
       'at': _now,
     };
   }
+
+  static int _at(Doc d) => d['at'] is int ? d['at']! as int : 0;
+
+  /// What moderators did to [uid] and noted about them, newest first (the
+  /// 30 latest). Entries from before the log kept `about` are found by
+  /// their target.
+  Future<List<Doc>> _history(String uid) async {
+    final found = <String, Found>{
+      for (final field in const ['about', 'target'])
+        for (final f in await browser.list(DocQuery('modlog', where: [(field, '==', uid)], limit: 100)))
+          f.id: f,
+    };
+    final all = found.values.toList()..sort((a, b) => _at(b.doc).compareTo(_at(a.doc)));
+    return [
+      for (final f in all.take(30)) {'id': f.id, ...f.doc}..remove('expireAt'),
+    ];
+  }
+
+  // --- Reports -----------------------------------------------------------------------
+
+  static Doc _report(Found f) => {'id': f.id, ...f.doc}..remove('expireAt');
+
+  /// The open reports (up to 200), a group per reported player, the
+  /// player reported last first: {uid, name (as last reported), names,
+  /// count, reasons: {name, play, other}, latest, first, where, reporters,
+  /// ids, held}.
+  Future<Doc> reportsTab() => _cached('reports', const Duration(seconds: 30), () async {
+    await referee.modConfig();
+    final open = await browser.list(const DocQuery('reports', where: [('open', '==', true)], limit: 200))
+      ..sort((a, b) => _at(b.doc).compareTo(_at(a.doc)));
+    final groups = <String, Doc>{};
+    for (final f in open) {
+      final r = f.doc;
+      final uid = '${r['about']}';
+      final g = groups[uid] ??= {
+        'uid': uid,
+        'name': r['aboutName'],
+        'names': <Object?>[],
+        'count': 0,
+        'reasons': <String, Object?>{},
+        'latest': r['at'],
+        'where': <Object?>[],
+        'reporters': <Object?>[],
+        'ids': <Object?>[],
+        'held': referee.heldAgainst(uid),
+      };
+      g['count'] = (g['count']! as int) + 1;
+      g['first'] = r['at'];
+      final names = g['names']! as List;
+      if (!names.contains(r['aboutName'])) names.add(r['aboutName']);
+      final reasons = g['reasons']! as Map<String, Object?>;
+      reasons['${r['reason']}'] = ((reasons['${r['reason']}'] as int?) ?? 0) + 1;
+      final where = g['where']! as List;
+      final label = (r['where'] as Map?)?['label'];
+      if (label != null && !where.contains(label) && where.length < 4) where.add(label);
+      (g['reporters']! as List).add({
+        'uid': r['by'],
+        'name': r['byName'],
+        'reason': r['reason'],
+        'at': r['at'],
+      });
+      (g['ids']! as List).add(f.id);
+    }
+    return {'groups': groups.values.toList(), 'open': open.length, 'full': open.length >= 200};
+  });
+
+  /// [uid]'s open reports are dealt with ([how]): their ids.
+  Future<List<String>> _closeReports(String uid, String by, String how) async {
+    final ids = [
+      for (final f in await browser.list(DocQuery('reports', where: [('about', '==', uid)], limit: 200)))
+        if (f.doc['open'] == true) f.id,
+    ];
+    if (ids.isNotEmpty) await referee.closeReports(ids, by: by, how: how);
+    return ids;
+  }
+
+  // --- Search -------------------------------------------------------------------------
+
+  /// Players by name, friend code or uid (see [playersTab]), and a party
+  /// by its code or id.
+  Future<Doc> search(String q) => _cached('search:$q', const Duration(seconds: 30), () async {
+    final players = [...((await playersTab(q: q))['players']! as List).cast<Doc>()];
+    if (q.length >= 20 && !q.contains(' ') && !q.contains('/') && players.every((p) => p['uid'] != q)) {
+      if (await store.get('players/$q') case final doc?) players.add(_player(Found(q, doc)));
+    }
+    final parties = <Doc>[];
+    Future<void> party(String? id) async {
+      if (id == null || parties.any((p) => p['id'] == id)) return;
+      if (await store.get('parties/$id') case final doc?) {
+        parties.add(_party(Found(id, doc), _now, _lingerMs(6), const {}, const {}));
+      }
+    }
+
+    if (RegExp(r'^[A-Za-z0-9]{6}$').hasMatch(q)) {
+      await party((await store.get('codes/${q.toUpperCase()}'))?['party'] as String?);
+    }
+    if (RegExp(r'^[a-z0-9]{20}$').hasMatch(q)) await party(q);
+    return {'q': q, 'players': players, 'parties': parties};
+  });
 
   // --- Parties, games and tables ------------------------------------------------------
 
@@ -785,29 +930,55 @@ class ModDesk {
 
   // --- The log, moderators, the notice ----------------------------------------------------
 
-  Future<Doc> adminTab({Object? after}) =>
-      _cached('admin:${jsonEncode(after)}', const Duration(seconds: 30), () async {
-        final cursor = after is Map && after['id'] is String ? (after['at'], after['id']! as String) : null;
-        final log = await browser.list(
-          DocQuery('modlog', orderBy: 'at', descending: true, limit: 50, after: cursor),
-        );
+  /// [lean]: without the log (newer apps have it on its own tab).
+  Future<Doc> adminTab({Object? after, bool lean = false}) =>
+      _cached('admin:$lean:${jsonEncode(after)}', const Duration(seconds: 30), () async {
         final mods = await browser.list(const DocQuery('mods', orderBy: 'since', limit: 100));
+        final config = await referee.modConfig(fresh: true);
         return {
-          'log': [
-            for (final f in log) {'id': f.id, ...f.doc},
-          ],
-          'next': log.length < 50 ? null : {'at': log.last.doc['at'], 'id': log.last.id},
+          if (!lean) ...await logTab(after: after),
           'mods': [
             for (final f in mods) {'uid': f.id, ...f.doc},
           ],
           'notice': await referee.notice(fresh: true),
+          'words': config['words'] ?? const <Object?>[],
+          'allow': config['allow'] ?? const <Object?>[],
+          'held': [
+            for (final MapEntry(key: uid, value: h) in referee.heldNow.entries) {'uid': uid, ...h},
+          ],
+        };
+      });
+
+  /// The log, newest first, 50 a page; with [about], everything done to
+  /// (and noted about) that player.
+  Future<Doc> logTab({Object? after, String? about}) =>
+      _cached('log:$about:${jsonEncode(after)}', const Duration(seconds: 30), () async {
+        if (about != null) return {'log': await _history(about), 'next': null, 'about': about};
+        final cursor = after is Map && after['id'] is String ? (after['at'], after['id']! as String) : null;
+        final log = await browser.list(
+          DocQuery('modlog', orderBy: 'at', descending: true, limit: 50, after: cursor),
+        );
+        return {
+          'log': [
+            for (final f in log) {'id': f.id, ...f.doc}..remove('expireAt'),
+          ],
+          'next': log.length < 50 ? null : {'at': log.last.doc['at'], 'id': log.last.id},
         };
       });
 
   /// How long the moderators' log keeps an entry.
   static const logLife = Duration(days: 90);
 
-  Future<void> _log(String uid, Doc me, String kind, {String? target, Object? detail, String? reason}) async {
+  Future<void> _log(
+    String uid,
+    Doc me,
+    String kind, {
+    String? target,
+    Object? detail,
+    String? reason,
+    String? about,
+    String? aboutName,
+  }) async {
     final at = _now;
     final id = '${at.toString().padLeft(14, '0')}-${Random().nextInt(1 << 30).toRadixString(36)}';
     await store.transaction(
@@ -817,6 +988,8 @@ class ModDesk {
         'byName': me['name'] ?? 'Moderator',
         'kind': kind,
         'target': ?target,
+        'about': ?about,
+        'aboutName': ?aboutName,
         'detail': ?detail,
         'reason': ?reason,
         // Firestore's TTL deletes it then (online.yml).
@@ -833,44 +1006,137 @@ class ModDesk {
   /// Clearing lingering games and parties stops after this many of each.
   static const maxClear = 200;
 
+  /// Suspensions on offer, in hours (0: until lifted).
+  static const suspendHours = {1, 24, 24 * 7, 0};
+
+  /// Name resets on offer, in days (0: until lifted).
+  static const resetDays = {1, 7, 30, 0};
+
   Future<Doc> action(String uid, Doc me, Doc body) async {
     final kind = _need(body, 'kind');
     final reason = _str(body['reason']);
+    final by = '${me['name'] ?? 'Moderator'}';
+    String who() => _need(body, 'uid');
+    // The player it's done to, for the log and their history.
+    String? about;
     final (String target, Doc result) = switch (kind) {
       'endParty' => (_need(body, 'party'), await referee.modEndParty(_need(body, 'party'))),
       'endMatch' => (_need(body, 'match'), await referee.modEndMatch(_need(body, 'match'))),
       'standUp' => (
-        '${_need(body, 'table')} ${_need(body, 'uid')}',
-        await referee.modStandUp(_need(body, 'table'), _need(body, 'uid')),
+        '${_need(body, 'table')} ${about = who()}',
+        await referee.modStandUp(_need(body, 'table'), who()),
       ),
       'resetTable' => (_need(body, 'table'), await referee.modResetTable(_need(body, 'table'))),
       'kick' => (
-        '${_need(body, 'party')} ${_need(body, 'uid')}',
-        await referee.modKick(_need(body, 'party'), _need(body, 'uid')),
+        '${_need(body, 'party')} ${about = who()}',
+        await referee.modKick(_need(body, 'party'), who()),
       ),
       'clearLingering' => (
         'older than ${_int(body['hours']) ?? 6} h',
         await _clear(_int(body['hours']) ?? 6),
       ),
       'forgetUnnamed' => ('unnamed players', await _forgetUnnamed()),
-      'forgetPlayer' => (_need(body, 'uid'), await _forgetPlayer(_need(body, 'uid'))),
-      'revokeMod' => (_need(body, 'uid'), await _revoke(_need(body, 'uid'))),
+      'forgetPlayer' => (about = who(), await _forgetPlayer(who())),
+      'revokeMod' => (about = who(), await _revoke(who())),
       'notice' => (
         'notice',
         {
           'notice': await referee.setNotice(
             message: _str(body['message']) ?? '',
             paused: body['paused'] == true,
-            by: '${me['name'] ?? uid}',
+            by: by,
+            minutes: _int(body['minutes']),
           ),
         },
       ),
-      'wallet' => (_need(body, 'uid'), await _wallet(body, reason)),
+      'wallet' => (about = who(), await _wallet(body, reason)),
+      'suspend' => (about = who(), await _suspend(uid, by, body, reason)),
+      'unsuspend' => (about = who(), await referee.modUnsuspend(who())),
+      'resetName' => (about = who(), await _resetName(uid, by, body, reason)),
+      'unlockName' => (about = who(), await referee.modUnlockName(who())),
+      'note' => (about = who(), await _note(body)),
+      'dismissReports' => (
+        about = who(),
+        {'uid': who(), 'ids': await _closeReports(who(), uid, 'dismissed')},
+      ),
+      'reopenReports' => (
+        about = who(),
+        {
+          'uid': who(),
+          'reopened': await referee.closeReports(
+            ((body['ids'] as List?) ?? const []).whereType<String>().take(200),
+            by: uid,
+            how: 'reopened',
+            open: true,
+          ),
+        },
+      ),
+      'words' => (
+        'blocked words',
+        await referee.modWords(
+          block: _words(body['block']),
+          unblock: _words(body['unblock']),
+          allow: _words(body['allow']),
+          unallow: _words(body['unallow']),
+        ),
+      ),
       _ => throw RefereeError(400, 'No such action: $kind'),
     };
     _cache.clear();
-    await _log(uid, me, kind, target: target, detail: result, reason: reason);
+    final name = about == null ? null : result['name'] ?? (await store.get('players/$about'))?['name'];
+    await _log(
+      uid,
+      me,
+      kind,
+      target: target,
+      detail: kind == 'words' ? body : result,
+      reason: reason,
+      about: about,
+      aboutName: name is String ? name : null,
+    );
     return {'ok': true, 'kind': kind, ...result};
+  }
+
+  static List<String> _words(Object? v) => [...((v as List?) ?? const []).whereType<String>().take(50)];
+
+  Future<void> _notMod(String uid) async {
+    if (await _mod(uid) != null) throw const RefereeError(409, 'Revoke them as a moderator first');
+  }
+
+  Future<Doc> _suspend(String by, String byName, Doc body, String? reason) async {
+    final uid = _need(body, 'uid');
+    final hours = _int(body['hours']) ?? 24;
+    if (!suspendHours.contains(hours)) {
+      throw const RefereeError(400, 'For 1 h, 1 day, 7 days, or until lifted');
+    }
+    if (reason == null) throw const RefereeError(400, 'Say why (it goes in the log)');
+    await _notMod(uid);
+    final r = await referee.modSuspend(uid, hours: hours, by: by, byName: byName, reason: reason);
+    return {...r, 'reports': await _closeReports(uid, by, 'suspend')};
+  }
+
+  Future<Doc> _resetName(String by, String byName, Doc body, String? reason) async {
+    final uid = _need(body, 'uid');
+    final days = _int(body['days']) ?? 7;
+    if (!resetDays.contains(days)) throw const RefereeError(400, 'For 1, 7 or 30 days, or until lifted');
+    await _notMod(uid);
+    final r = await referee.modResetName(
+      uid,
+      days: days,
+      by: by,
+      byName: byName,
+      block: body['block'] == true,
+      reason: reason,
+    );
+    return {...r, 'reports': await _closeReports(uid, by, 'resetName')};
+  }
+
+  /// A moderator's note on a player: kept in the log (so for 90 days),
+  /// shown in their history.
+  Future<Doc> _note(Doc body) async {
+    final text = _need(body, 'text');
+    if (text.length > 280) throw const RefereeError(400, 'Notes are up to 280 characters');
+    return {'uid': _need(body, 'uid'), 'text': text};
   }
 
   Future<Doc> _wallet(Doc body, String? reason) {

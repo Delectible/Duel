@@ -27,9 +27,11 @@ class RefereeModApi implements ModApi {
 /// The dashboard's tabs, most used first. Each is a `/v1/mod/<name>` call.
 enum ModTab {
   overview('Overview'),
+  reports('Reports'),
   parties('Parties'),
   players('Players'),
   tables('Tables'),
+  log('Log'),
   usage('Usage'),
   admin('Admin');
 
@@ -62,10 +64,23 @@ class ModController extends ChangeNotifier {
   /// The referee said this player isn't a moderator (any more).
   var refused = false;
 
-  /// Players: the search and the pages so far.
+  /// Players: the search and the pages so far; with a search, the
+  /// parties it found too (by code or id).
   String query = '';
   final players = <Doc>[];
+  final foundParties = <Doc>[];
   Object? nextPlayers;
+
+  /// Asked for from anywhere on the desk (the search button): the Players
+  /// tab takes the keyboard when it next shows.
+  var wantSearch = false;
+
+  /// Reports waiting, as the overview or the reports tab last said.
+  int get openReports =>
+      (data[ModTab.reports]?['open'] ?? data[ModTab.overview]?['reportsOpen']) as int? ?? 0;
+
+  /// When each tab's answer arrived here (this device's clock).
+  final fetched = <ModTab, DateTime>{};
 
   /// Parties: what counts as lingering (idle).
   int hours = 6;
@@ -86,6 +101,8 @@ class ModController extends ChangeNotifier {
 
   Doc _bodyFor(ModTab t) => switch (t) {
     ModTab.players => {if (query.isNotEmpty) 'q': query},
+    // The log has its own tab.
+    ModTab.admin => {'lean': true},
     ModTab.parties => {'hours': hours},
     // Lean: the parties and games have their own tab now.
     ModTab.tables => {'hours': hours, 'lean': true},
@@ -98,16 +115,21 @@ class ModController extends ChangeNotifier {
     loading.add(t);
     _notify();
     try {
-      final d = await api.call(t.name, _bodyFor(t));
+      // A search also finds parties (by code or id).
+      final d = await api.call(t == ModTab.players && query.isNotEmpty ? 'search' : t.name, _bodyFor(t));
       data[t] = d;
+      fetched[t] = DateTime.now();
       errors.remove(t);
       if (t == ModTab.players) {
         players
           ..clear()
           ..addAll(_docs(d['players']));
+        foundParties
+          ..clear()
+          ..addAll(_docs(d['parties']));
         nextPlayers = d['next'];
       }
-      if (t == ModTab.admin) {
+      if (t == ModTab.log) {
         log
           ..clear()
           ..addAll(_docs(d['log']));
@@ -128,6 +150,7 @@ class ModController extends ChangeNotifier {
 
   /// The next 50 players (or log entries).
   Future<void> more(ModTab t) async {
+    assert(t == ModTab.players || t == ModTab.log);
     final after = t == ModTab.players ? nextPlayers : nextLog;
     if (after == null || loading.contains(t)) return;
     loading.add(t);
@@ -162,11 +185,16 @@ class ModController extends ChangeNotifier {
   /// One player's details.
   Future<Doc> player(String uid) => api.call('player', {'uid': uid});
 
-  /// Does [body] (an action); then the tab showing is fetched again.
+  /// What [name] would show as, and why.
+  Future<Doc> tryName(String name) => api.call('names', {'test': name});
+
+  /// Does [body] (an action); then the tab showing is fetched again (and
+  /// the overview, whose attention line and counts it may have changed).
   /// Returns the referee's answer; throws its refusal.
   Future<Doc> act(Doc body) async {
     final r = await api.call('action', body);
     unawaited(refresh());
+    if (_tab != ModTab.overview && data.containsKey(ModTab.overview)) unawaited(refresh(ModTab.overview));
     return r;
   }
 

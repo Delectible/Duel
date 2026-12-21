@@ -141,6 +141,14 @@ class OnlineCashController extends PokerController {
   /// A call to the server failed: the HUD says it's reconnecting.
   bool trouble = false;
 
+  /// The person (not you, not a bot) in the seat shown at [local], for a
+  /// report: their uid, or null.
+  String? personAt(int local) {
+    final seats = state.seats;
+    final s = local > 0 && local < cashSeats ? seats[_server(local)] : null;
+    return s == null || s.id == service.uid || s.id.startsWith('bot:') ? null : s.id;
+  }
+
   int _local(int server) => (server - mySeat) % cashSeats;
   int _server(int local) => (local + mySeat) % cashSeats;
 

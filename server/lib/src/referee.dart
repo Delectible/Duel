@@ -18,6 +18,7 @@ import 'package:duel_engine/deck_table/deck_table.dart';
 import 'package:duel_engine/scoreboard/scoreboard.dart';
 
 import 'games.dart';
+import 'name_screen.dart';
 import 'poker_game.dart';
 import 'push.dart';
 import 'store.dart';
@@ -31,6 +32,8 @@ part 'tools.dart';
 part 'party_helper.dart';
 part 'cash_tables.dart';
 part 'moderation.dart';
+part 'mod_reports.dart';
+part 'mod_sanctions.dart';
 part 'friends.dart';
 part 'players.dart';
 part 'profiles.dart';
@@ -112,9 +115,10 @@ class Referee {
   String _id() => List.generate(20, (_) => _codeChars[_rng.nextInt(_codeChars.length)]).join().toLowerCase();
 
   static String cleanName(String name) {
-    final n = name.trim();
+    final n = NameScreen.tidy(name);
     if (n.isEmpty) return 'Player';
-    return n.length > 14 ? n.substring(0, 14) : n;
+    // Names the screen turns down show as a neutral one ("Player 4821").
+    return NameScreen.shared.clean(n.length > 14 ? n.substring(0, 14).trim() : n);
   }
 
   // --- Parties -------------------------------------------------------------

@@ -7,9 +7,13 @@ part of 'referee.dart';
 /// player stood up from a table gets their chips back.
 ///
 /// Documents:
-/// - `config/notice`: {message, paused, at, by}: a maintenance message the
-///   phones show; with `paused`, no new games start and nobody new sits
-///   at the shared tables (games already going carry on).
+/// - `config/notice`: {message, paused, at, by, until?}: a maintenance
+///   message the phones show; with `paused`, no new games start and nobody
+///   new sits at the shared tables (games already going carry on). With
+///   `until` (ms) it clears itself: gone on the first call after that
+///   ([Sanctions.screened] looks on every call), and newer apps stop
+///   showing it on the dot.
+/// - `config/moderation`: see [Sanctions]. `reports/{id}`: see [Reports].
 extension Moderation on Referee {
   static const noticePath = 'config/notice';
 
@@ -20,7 +24,13 @@ extension Moderation on Referee {
   Future<Doc?> notice({bool fresh = false}) async {
     final cached = _notices[this];
     if (!fresh && cached != null && _now - cached.at < noticeFresh.inMilliseconds) return cached.doc;
-    final doc = await store.get(noticePath);
+    var doc = await store.get(noticePath);
+    final until = doc?['until'];
+    if (until is int && until <= _now) {
+      // Its time is up: gone for the phones too.
+      await store.transaction((tx) async => tx.delete(noticePath));
+      doc = null;
+    }
     _notices[this] = (doc: doc, at: _now);
     return doc;
   }
@@ -34,7 +44,13 @@ extension Moderation on Referee {
   }
 
   /// Sets (or with an empty [message] and no [paused], clears) the notice.
-  Future<Doc?> setNotice({required String message, required bool paused, required String by}) async {
+  /// With [minutes] it clears itself after that long.
+  Future<Doc?> setNotice({
+    required String message,
+    required bool paused,
+    required String by,
+    int? minutes,
+  }) async {
     final text = message.trim();
     final doc = text.isEmpty && !paused
         ? null
@@ -43,6 +59,7 @@ extension Moderation on Referee {
             'paused': paused,
             'at': _now,
             'by': by,
+            if (minutes != null && minutes > 0) 'until': _now + minutes * 60000,
           };
     await store.transaction((tx) async {
       if (doc == null) {
