@@ -757,7 +757,14 @@ class _Hud extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(c.title, maxLines: 1, style: Toon.text(18, weight: FontWeight.w700)),
                     ),
-                    StakeBadge(ticket),
+                    // One line, smaller if need be (on a small phone on its
+                    // side it wrapped inside itself and pushed the panel
+                    // past the screen).
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: StakeBadge(ticket),
+                    ),
                   ],
                 ),
                 if (c case final TourneyView v)
