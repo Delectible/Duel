@@ -678,7 +678,8 @@ class _Finished extends StatelessWidget {
     final place = me == null ? null : (me.place ?? standings.indexOf(me) + 1);
     final champ = standings.firstOrNull;
     final m = party.match;
-    final asked = ((m?['rematch'] as List?) ?? const []).contains(party.uid);
+    // Stopped early, the host's say: "Ask for a rematch" (it's the host's).
+    final again = party.rematchButton(m);
     final ended = (m?['result'] as Map?)?['reason'] == 'ended';
     return GameOverCard(
       face: face,
@@ -709,8 +710,8 @@ class _Finished extends StatelessWidget {
             ),
         ],
       ),
-      onAgain: asked || m?['status'] != 'over' ? null : () => unawaited(party.rematch()),
-      againLabel: asked ? 'Waiting…' : 'Play again',
+      onAgain: again.press,
+      againLabel: again.label == 'Rematch' ? 'Play again' : again.label,
       leaveLabel: 'Back to party',
       onLeave: onLeave,
     );

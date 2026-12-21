@@ -116,8 +116,10 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   /// Seconds left for the player to move (0 when it's up).
   int get secondsLeft => (_msLeft / 1000).ceil().clamp(0, 999);
 
-  /// You asked for a rematch (waiting for your friend).
-  bool get askedRematch => ((_m?['rematch'] as List?) ?? const []).contains(party.uid);
+  /// The Rematch button: a vote, or asking the host when the game stopped
+  /// early ([PartyService.rematchButton]).
+  ({String label, VoidCallback? press}) again({void Function(String error)? onError}) =>
+      party.rematchButton(_m, onError: onError);
 
   void _changed() {
     final m = party.match;
@@ -182,8 +184,6 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
       unawaited(party.claimTimeout());
     }
   }
-
-  Future<String?> rematch() => party.rematch();
 
   /// Gives the game up (leaving early).
   Future<String?> forfeit() => party.forfeit();

@@ -9,6 +9,7 @@ import '../../core/online/push.dart';
 import '../../core/online/social.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_screen.dart';
+import '../party/rematch_notice.dart';
 import 'friends_screen.dart';
 
 /// Wraps home (the bottom screen, so it's there all the time): opens what a
@@ -101,8 +102,9 @@ class _SocialWatcherState extends State<SocialWatcher> {
         await openInvite(context, party, data);
       case 'friend':
         _push(const FriendsScreen());
-      case 'start' || 'turn':
-        // In that party: its game opens by itself (home's watcher).
+      case 'start' || 'turn' || 'rematch':
+        // In that party: its game opens by itself (home's watcher); the
+        // host's rematch notice shows there by itself.
         if (party.partyId != data['party'] && party.account.partyId != data['party']) {
           _push(const PartyScreen());
         }
@@ -115,10 +117,11 @@ class _SocialWatcherState extends State<SocialWatcher> {
   }
 
   /// A notification while the app is open: a banner at the top (invites
-  /// get Join; games about to start open by themselves).
+  /// get Join; games about to start open by themselves; rematch asks have
+  /// their own notice).
   void _show(PushNote note) {
     final kind = note.data['kind'];
-    if (kind == 'start' || kind == 'turn' || !mounted) return;
+    if (kind == 'start' || kind == 'turn' || kind == 'rematch' || !mounted) return;
     _hideBanner();
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -147,7 +150,7 @@ class _SocialWatcherState extends State<SocialWatcher> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => RematchWatcher(child: widget.child);
 }
 
 /// A notification shown inside the app.
@@ -161,6 +164,8 @@ class InviteBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final invite = note.data['kind'] == 'invite';
+    // The party was ended: nothing to open.
+    final ended = note.data['kind'] == 'ended';
     return Positioned(
       top: 0,
       left: 0,
@@ -180,7 +185,11 @@ class InviteBanner extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        invite ? Icons.celebration_rounded : Icons.person_add_alt_1_rounded,
+                        invite
+                            ? Icons.celebration_rounded
+                            : ended
+                            ? Icons.waving_hand_rounded
+                            : Icons.person_add_alt_1_rounded,
                         color: Toon.inkLight,
                       ),
                       const SizedBox(width: 10),
@@ -206,13 +215,14 @@ class InviteBanner extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      ToonButton(
-                        key: const Key('banner open'),
-                        color: invite ? Toon.green : Toon.card,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        onPressed: onOpen,
-                        child: Text(invite ? 'Join' : 'See', style: Toon.text(16, weight: FontWeight.w700)),
-                      ),
+                      if (!ended)
+                        ToonButton(
+                          key: const Key('banner open'),
+                          color: invite ? Toon.green : Toon.card,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          onPressed: onOpen,
+                          child: Text(invite ? 'Join' : 'See', style: Toon.text(16, weight: FontWeight.w700)),
+                        ),
                       IconButton(
                         key: const Key('banner close'),
                         tooltip: 'Close',

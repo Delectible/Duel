@@ -16,9 +16,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/online/join_link.dart';
 import '../../core/online/online.dart';
 import '../friends/add_friend.dart';
-import '../friends/friends_screen.dart';
 import '../friends/link_device.dart' show QrPicture;
 import 'lobby.dart';
+import 'quick_invite.dart';
 import '../../core/table/table_bits.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -156,30 +156,74 @@ class _PartyScreenState extends State<PartyScreen> {
     );
   }
 
-  /// Invite a friend (a notification brings them straight in).
+  /// Invite a friend with one tap (a notification brings them straight
+  /// in): the usual ones first, then Others / Friends for the rest.
   List<Widget> _friends(PartyService party) {
-    if (Social.of(party) == null) return const [];
+    final social = Social.of(party);
+    if (social == null) return const [];
     return [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: ToonButton(
-          key: const Key('party friends'),
-          color: Toon.card,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          onPressed: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const FriendsScreen(fromParty: true))),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.group_add_rounded, size: 20),
-              const SizedBox(width: 6),
-              Text('Invite friends', style: Toon.text(16)),
-            ],
-          ),
-        ),
-      ),
+      Text('Quick Invite', style: Toon.text(18, weight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      QuickInvite(key: const Key('quick invite'), social: social, mode: _mode),
       const SizedBox(height: 16),
+    ];
+  }
+
+  /// How games get picked: the choices.
+  static const _modes = [
+    ('host', 'The host', 'You pick; it starts on every phone.', Icons.star_rounded),
+    ('vote', 'A vote', 'Everyone picks; most votes wins (a coin toss on a tie).', Icons.how_to_vote_rounded),
+    ('first', 'First come', 'Whoever hits Play first picks.', Icons.bolt_rounded),
+  ];
+
+  /// In the party: how games are picked. The host changes it between
+  /// games; everyone sees it.
+  List<Widget> _pickMode(PartyService party) {
+    final now = _modes.firstWhere((m) => m.$1 == party.mode, orElse: () => _modes.first);
+    return [
+      const SizedBox(height: 6),
+      Text('Who picks the games?', style: Toon.text(18, weight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      if (!party.isHost)
+        Text(
+          key: const Key('party mode'),
+          '${now.$2}. ${party.hostName} can change it.',
+          style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
+        )
+      else ...[
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (mode, title, _, icon) in _modes)
+              ToonButton(
+                key: Key('party mode $mode'),
+                color: party.mode == mode ? Toon.yellow : Toon.card,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                onPressed: party.busy || party.playing || party.mode == mode
+                    ? null
+                    : () async => _say(await party.setMode(mode)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 20, color: Toon.on(party.mode == mode ? Toon.yellow : Toon.card)),
+                    const SizedBox(width: 6),
+                    Text(
+                      title,
+                      style: Toon.text(15, color: Toon.on(party.mode == mode ? Toon.yellow : Toon.card)),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          party.playing ? 'You can change it once this game is over.' : now.$3,
+          style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+        ),
+      ],
+      const SizedBox(height: 10),
     ];
   }
 
@@ -194,16 +238,7 @@ class _PartyScreenState extends State<PartyScreen> {
     const SizedBox(height: 16),
     Text('Who picks the games?', style: Toon.text(18, weight: FontWeight.w700)),
     const SizedBox(height: 8),
-    for (final (mode, title, about, icon) in const [
-      ('host', 'The host', 'You pick; it starts on every phone.', Icons.star_rounded),
-      (
-        'vote',
-        'A vote',
-        'Everyone picks; most votes wins (a coin toss on a tie).',
-        Icons.how_to_vote_rounded,
-      ),
-      ('first', 'First come', 'Whoever hits Play first picks.', Icons.bolt_rounded),
-    ])
+    for (final (mode, title, about, icon) in _modes)
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: ToonButton(
@@ -257,6 +292,8 @@ class _PartyScreenState extends State<PartyScreen> {
   ];
 
   List<Widget> _join(PartyService party) => [
+    Text('Join a Party', style: Toon.text(18, weight: FontWeight.w700)),
+    const SizedBox(height: 8),
     ToonBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -458,6 +495,7 @@ class _PartyScreenState extends State<PartyScreen> {
       ),
     if (party.members.length < 2) const _Waiting(),
     ..._bots(party),
+    ..._pickMode(party),
     const SizedBox(height: 8),
     Align(
       alignment: Alignment.centerLeft,

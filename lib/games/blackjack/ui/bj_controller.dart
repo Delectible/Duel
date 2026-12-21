@@ -119,7 +119,11 @@ class BjController extends ChangeNotifier {
   static final dealer = Persona.bot('Dot', Look.shades);
 
   /// Who deals here: Dot at the casino; Pops at a home table.
-  Persona get dealerPersona => table.playChips ? homeDealer : dealer;
+  Persona get dealerPersona => homeLook ? homeDealer : dealer;
+
+  /// The kitchen-table look (cloth, Pops dealing): home tables, and
+  /// Blackjack Showdown with your party.
+  bool get homeLook => table.playChips;
 
   static final homeDealer = Persona.bot('Pops', Look.cap);
 

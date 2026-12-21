@@ -177,19 +177,17 @@ class OnlineLink {
     if (context.mounted) await toParty(context);
   }
 
-  /// Rematch (null once you've asked, or while it's still going).
-  VoidCallback? get rematch {
-    final m = _match;
-    if (m == null || m['status'] != 'over') return null;
-    if (((m['rematch'] as List?) ?? const []).contains(party.uid)) return null;
-    return () => unawaited(party.rematch());
-  }
+  /// Rematch (null once you've asked, or while it's still going). A game
+  /// stopped early asks the host instead ([PartyService.rematchButton]).
+  VoidCallback? get rematch => party.rematchButton(_match, onError: onError, hostStarts: hostStarts).press;
+  String get rematchLabel => party.rematchButton(_match, hostStarts: hostStarts).label;
 
-  String get rematchLabel {
-    final m = _match;
-    if (m == null || m['status'] != 'over') return 'Still playing…';
-    return ((m['rematch'] as List?) ?? const []).contains(party.uid) ? 'Waiting…' : 'Rematch';
-  }
+  /// The host's Rematch starts the next game at once (the others go
+  /// along): Blackjack Showdown.
+  bool hostStarts = false;
+
+  /// A rematch press was turned down (the frame shows why).
+  void Function(String error)? onError;
 
   void dispose() {
     _disposed = true;
@@ -234,7 +232,9 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
     if (m['id'] != _matchId) {
       _matchId = m['id'] as String?;
       _link?.dispose();
-      _link = OnlineLink(party)..onReset = _reset;
+      _link = OnlineLink(party)
+        ..onReset = _reset
+        ..onError = _said;
       _ticket = party.ticket(AccountScope.maybeRead(context) ?? Account(), m);
     }
     // Stopped early (someone left, the host ended it): settle the stake.
@@ -253,9 +253,15 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
     if (!mounted) return;
     setState(() {
       _link?.dispose();
-      _link = OnlineLink(party)..onReset = _reset;
+      _link = OnlineLink(party)
+        ..onReset = _reset
+        ..onError = _said;
       _resets++;
     });
+  }
+
+  void _said(String error) {
+    if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(error)));
   }
 
   @override

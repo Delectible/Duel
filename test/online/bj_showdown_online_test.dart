@@ -211,11 +211,14 @@ void main() {
       expect(find.byKey(const Key('host rematch')), findsOneWidget);
       expect(find.textContaining('Waiting for Luca to start a rematch'), findsOneWidget);
       await shot(tester, 'bj_showdown_over_guest');
-      // Sam's phone went along by itself: Luca's Rematch starts the next game.
-      expect(((p.luca.match!['rematch'] as List?) ?? const []).contains('sam'), isTrue);
+      // Luca's Rematch starts the next game at once (no vote from Sam).
+      expect(((p.luca.match!['rematch'] as List?) ?? const []).contains('sam'), isFalse);
+      expect(lucaLink.rematchLabel, 'Rematch');
       final old = p.luca.match!['id'];
-      expect(await p.run(p.luca.rematch), isNull);
-      await p.wait(1500);
+      lucaLink.rematch!();
+      for (var i = 0; i < 40 && p.sam.match!['id'] == old; i++) {
+        await p.wait(100);
+      }
       expect(p.sam.match!['id'], isNot(old));
       expect(p.sam.match!['status'], 'live');
       luca.dispose();

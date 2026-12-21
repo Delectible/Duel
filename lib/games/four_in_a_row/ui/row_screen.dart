@@ -169,18 +169,14 @@ class _RowScreenState extends State<RowScreen> {
     }
   }
 
+  void _said(String error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error)));
+  }
+
   void _playAgain() {
-    final online = _online;
-    if (online != null) {
-      online.rematch().then((e) {
-        if (e != null && mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(e)));
-        }
-      });
-      return;
-    }
     setState(() {
       _ticket = _ticket.again();
       _showOver = false;
@@ -335,6 +331,7 @@ class _RowScreenState extends State<RowScreen> {
     final won = _c.youWon;
     final online = _online;
     final name = _c.bot.name;
+    final again = online?.again(onError: _said);
     final subtitle = switch (online?.reason) {
       'timeout' => won ? '$name ran out of time.' : 'You ran out of time.',
       'forfeit' => won ? '$name gave up.' : 'You gave up.',
@@ -352,14 +349,14 @@ class _RowScreenState extends State<RowScreen> {
       ticket: _ticket,
       won: won,
       recap: _c.recap,
-      onAgain: online == null ? _playAgain : (online.askedRematch || !online.friendHere ? null : _playAgain),
+      onAgain: online == null ? _playAgain : (online.friendHere ? again!.press : null),
       againLabel: online == null
           ? 'Play again'
           : !online.friendHere
           ? '$name left'
-          : online.askedRematch
+          : again!.label == 'Waiting…'
           ? 'Waiting for $name…'
-          : 'Rematch',
+          : again.label,
       leaveLabel: online == null ? 'Games' : 'Back to party',
       onLeave: online == null ? () => Navigator.of(context).pop() : _leave,
     );

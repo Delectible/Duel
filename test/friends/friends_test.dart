@@ -227,6 +227,102 @@ void main() {
     }
   }
 
+  for (final MapEntry(key: phone, value: size) in phones.entries) {
+    testWidgets('$phone: Your party with no party: Quick Invite, Join a Party', (tester) async {
+      await open(tester, size);
+      // More friends than fit on a row; Luca invites Fay most (else last,
+      // by name).
+      final more = [
+        for (final name in ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay'])
+          Phone(srv, account: Account()..name = name),
+      ];
+      for (final p in more) {
+        p.social.start();
+        await run(() => p.social.hello(force: true));
+        expect(await run(() => p.social.friends.addByCode(luca.social.friendCode!)), isNull);
+      }
+      final fay = more.last.auth.currentUid!;
+      luca.account
+        ..invitedFriend(fay)
+        ..invitedFriend(fay);
+      // "New friend" banners: out of the way.
+      await wait(11000);
+      await go(const PartyScreen());
+      await wait(600);
+      Future<void> see(Finder f) =>
+          tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+      await see(find.text('Quick Invite'));
+      await tester.pump();
+      await shot(tester, 'party_none_$phone');
+      final tiles = find.descendant(of: find.byKey(const Key('quick invite')), matching: find.byType(Text));
+      final names = [for (final t in tester.widgetList<Text>(tiles)) t.data];
+      expect(names.first, 'Fay', reason: 'the one Luca invites most');
+      expect(names.last, 'Others', reason: '7 friends: not all fit');
+      expect(names.length, lessThan(8));
+      await see(find.text('Got a code?'));
+      expect(find.text('Join a Party'), findsOneWidget);
+      await shot(tester, 'party_none_join_$phone');
+
+      // Inviting from here starts a party that picks games the chosen way.
+      await tester.ensureVisible(find.byKey(const Key('mode vote')));
+      await tester.tap(find.byKey(const Key('mode vote')));
+      await wait();
+      await tester.ensureVisible(find.byKey(const Key('quick Fay')));
+      await tester.tap(find.byKey(const Key('quick Fay')));
+      await wait(1200);
+      expect(luca.party.inParty, isTrue);
+      expect(luca.party.mode, 'vote');
+      expect(luca.account.invitedCount(fay), 3);
+      expect(find.textContaining('Invited Fay'), findsOneWidget);
+      await wait(6000); // the note goes
+      // In the party: the friends still to come, Others opens the rest.
+      expect(find.text('Quick Invite'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('party friends')));
+      await tester.tap(find.byKey(const Key('party friends')));
+      await wait(600);
+      expect(find.byType(FriendsScreen), findsOneWidget);
+      expect(find.byKey(const Key('friend code box')), findsOneWidget);
+      await shot(tester, 'friends_in_party_$phone');
+      for (final p in more) {
+        p.dispose();
+      }
+      await close();
+    });
+  }
+
+  testWidgets('a few friends: all of them, then Friends', (tester) async {
+    await open(tester, phones['pixel9pro']!);
+    await go(const PartyScreen());
+    await wait(600);
+    expect(find.byKey(const Key('quick Sam')), findsOneWidget);
+    final label = tester.widget<Text>(
+      find.descendant(of: find.byKey(const Key('party friends')), matching: find.byType(Text)),
+    );
+    expect(label.data, 'Friends');
+    await close();
+  });
+
+  testWidgets('the host changes how games are picked, between games', (tester) async {
+    await open(tester, phones['pixel9pro']!);
+    expect(await run(() => luca.party.create()), isNull);
+    expect(await run(() => sam.party.join(luca.party.code!)), isNull);
+    await go(const PartyScreen());
+    await wait(600);
+    expect(find.text('Who picks the games?'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('party mode first')));
+    await tester.tap(find.byKey(const Key('party mode first')));
+    await wait(600);
+    expect(luca.party.mode, 'first');
+    expect(sam.party.mode, 'first', reason: 'everyone sees it');
+    // A game on: it waits for the next one.
+    expect(await run(() => sam.party.start('connect4')), isNull);
+    await wait(600);
+    expect(luca.party.playing, isTrue);
+    final host = tester.widget<ToonButton>(find.byKey(const Key('party mode host'), skipOffstage: false));
+    expect(host.onPressed, isNull);
+    await close();
+  });
+
   testWidgets('a join link (/j/CODE) joins that party', (tester) async {
     await open(tester, phones['small']!);
     expect(await run(() => sam.party.create()), isNull);

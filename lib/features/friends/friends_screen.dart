@@ -22,10 +22,19 @@ import '../../core/theme/context_menu.dart';
 /// notification that brings them straight into your party), your friend
 /// code to share, and adding someone by theirs.
 class FriendsScreen extends StatefulWidget {
-  const FriendsScreen({super.key, this.refreshEvery = const Duration(seconds: 30), this.fromParty = false});
+  const FriendsScreen({
+    super.key,
+    this.refreshEvery = const Duration(seconds: 30),
+    this.fromParty = false,
+    this.mode,
+  });
 
   /// Opened from the party screen: an invite goes back there.
   final bool fromParty;
+
+  /// No party yet: the one an invite makes picks games this way (the
+  /// party screen's choice).
+  final String? mode;
 
   /// How often the list is fetched again while it's showing.
   final Duration refreshEvery;
@@ -119,11 +128,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
   List<Widget> _yourCode(Social social) {
     final code = social.friends.code;
     return [
+      // Purple, Friends' colour (the party's code is the yellow one).
       ToonBox(
-        color: Toon.yellow,
+        key: const Key('friend code box'),
+        color: Toon.purple,
         child: Column(
           children: [
-            Text('Your friend code', style: Toon.text(15, color: Toon.inkLight)),
+            Text('Your friend code', style: Toon.text(15, color: Toon.on(Toon.purple))),
             FittedBox(
               child: Text(
                 code ?? '…',
@@ -131,7 +142,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                 style: Toon.text(
                   40,
                   weight: FontWeight.w700,
-                  color: Toon.inkLight,
+                  color: Toon.on(Toon.purple),
                 ).copyWith(letterSpacing: 6),
               ),
             ),
@@ -230,7 +241,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
       for (final f in friends)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: _FriendTile(friend: f, social: social, say: _say, fromParty: widget.fromParty),
+          child: _FriendTile(
+            friend: f,
+            social: social,
+            say: _say,
+            fromParty: widget.fromParty,
+            mode: widget.mode,
+          ),
         ),
       const SizedBox(height: 16),
     ];
@@ -328,9 +345,16 @@ String friendStatus(Friend f, {DateTime? now}) {
 }
 
 class _FriendTile extends StatelessWidget {
-  const _FriendTile({required this.friend, required this.social, required this.say, this.fromParty = false});
+  const _FriendTile({
+    required this.friend,
+    required this.social,
+    required this.say,
+    this.fromParty = false,
+    this.mode,
+  });
 
   final bool fromParty;
+  final String? mode;
 
   final Friend friend;
   final Social social;
@@ -418,7 +442,7 @@ class _FriendTile extends StatelessWidget {
   );
 
   Future<void> _invite(BuildContext context) async {
-    final error = await social.friends.invite(friend.uid);
+    final error = await social.friends.invite(friend.uid, mode: social.party.inParty ? null : mode);
     if (error != null) return say(error);
     say(
       social.friends.reminded

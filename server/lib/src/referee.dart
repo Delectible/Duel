@@ -794,10 +794,12 @@ class Referee {
   /// [start]: the host starts it now, whatever the vote (their notice).
   Future<Doc> rematch(Player p, String id, {bool start = false}) => store.transaction((tx) async {
     final match = await _match(tx, id);
-    _seat(match, p);
+    final party = await tx.get('parties/${match['party']}');
+    // The host may start it from outside it (their phone had gone when it
+    // began, so they sat it out).
+    if (party?['host'] != p.uid) _seat(match, p);
     if (match['status'] != 'over') throw const RefereeError(409, 'The game is still on');
     if (match['next'] != null) return match;
-    final party = await tx.get('parties/${match['party']}');
     if (party == null) throw const RefereeError(409, 'That party has ended');
     final game = onlineGames[match['game']]!;
     final asks = _asksHost(match, party, game);
@@ -842,9 +844,9 @@ class Referee {
     ];
     if (!people.contains(p.uid)) throw const RefereeError(409, 'You left that game');
     if (asks || !people.every(votes.contains)) {
-      // Still waiting (on the host, or the others): the host hears who's
-      // asking (their notice in the app; a push while they're away).
-      if (fresh) _rematchPush(tx, match, party);
+      // Still waiting. Asking the host: the host hears who's asking (their
+      // notice in the app; a push while they're away).
+      if (fresh && asks) _rematchPush(tx, match, party);
     } else {
       final first = ((match['first'] as int? ?? 0) + 1) % seats.length;
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
