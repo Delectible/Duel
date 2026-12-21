@@ -47,10 +47,16 @@ extension CashTables on Referee {
   Future<Doc> cashLobby(Player p) => store.transaction((tx) async {
     final tables = <Doc>[];
     String? mine;
+    await Referee._warm(tx, [for (final stake in CashStake.values) 'cash/${stake.name}']);
     for (final stake in CashStake.values) {
       final doc = await _cashLook(tx, stake);
       final t = CashTableState.fromJson(doc);
-      if (t.people.isEmpty && doc['hand'] == null) {
+      // The bots' table moves on a few hands at a time ([lobbyStep]), not
+      // on every look: a lobby left open asks every few seconds, and each
+      // look used to save every table again, changed or not.
+      if (t.people.isEmpty &&
+          doc['hand'] == null &&
+          (_now - t.at >= lobbyStep.inMilliseconds || await tx.get('cash/${stake.name}') == null)) {
         t.simulate(_now, _rng);
         doc.addAll(t.toJson());
         await _putCash(tx, stake, doc);
@@ -62,6 +68,10 @@ extension CashTables on Referee {
     final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
     return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere};
   });
+
+  /// How far behind an empty table's bots may be before a look in the
+  /// lobby plays them on (and saves the table).
+  static const lobbyStep = Duration(minutes: 2);
 
   /// [stake]'s table caught up to now: people gone too long are stood up
   /// (chips back), clocks that ran out are played, and the bots carry on
@@ -176,9 +186,9 @@ extension CashTables on Referee {
     // by an earlier visit's check-ins.
     final here = await _hereAt(tx, _cashHere(stake));
     if (checksIn) {
-      _checkIn(tx, _cashHere(stake), here, p.uid);
+      _checkIn(tx, _cashHere(stake), here, p.uid, always: true);
     } else if (here.remove(p.uid) != null) {
-      tx.set('here/${_cashHere(stake)}', here);
+      _putHere(tx, _cashHere(stake), here);
     }
     doc.addAll(t.toJson());
     if (!_handLive(doc)) await _cashNextHand(tx, stake, doc, t, here: here);
@@ -192,6 +202,11 @@ extension CashTables on Referee {
       store.transaction((tx) async {
         final stake = _stake(stakeName);
         _rulesCheck(stake, rules);
+        await Referee._warm(tx, [
+          'here/${_cashHere(stake)}',
+          'cash/${stake.name}',
+          'cashSecrets/${stake.name}',
+        ]);
         if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
         final doc = await _cashTable(tx, stake);
         if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
@@ -229,6 +244,7 @@ extension CashTables on Referee {
     int rules = cashRules,
   }) => store.transaction((tx) async {
     final stake = _stake(stakeName);
+    await Referee._warm(tx, ['cash/${stake.name}', 'here/${_cashHere(stake)}']);
     final doc = await _cashTable(tx, stake);
     final t = CashTableState.fromJson(doc);
     final me = t.people.where((s) => s.id == p.uid).firstOrNull;

@@ -153,7 +153,7 @@ void main() {
       await ref.bjTick(luca, table, here: true);
       await ref.bjTick(sam, table, here: true);
       // Sam's phone is locked; Luca's checks in every 5 s.
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 5; i++) {
         now = now.add(const Duration(seconds: 5));
         t = await ref.bjTick(luca, table, here: true);
       }

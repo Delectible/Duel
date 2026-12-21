@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show gzip;
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -338,9 +339,39 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
   socialRoutes(r, referee, call);
   // CORS outermost, so even a 500 reaches the browser readable.
   final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors);
+  // Gzip innermost, so the dashboard's count of bytes sent is what went
+  // out.
   return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware).addMiddleware(_sweeps(mod)))
+      .addMiddleware(gzipAnswers())
       .addHandler(r.call);
 }
+
+/// Gzips answers of [atLeast] bytes for callers that accept it (the app's
+/// HTTP client and browsers both do, and unzip by themselves). A game
+/// late on is a few kilobytes of JSON that shrinks five to ten times, and
+/// every move's answer carries the whole game. Cloud Run sends on what the
+/// container sends; it doesn't compress by itself.
+Middleware gzipAnswers({int atLeast = 256}) =>
+    (inner) => (req) async {
+      final res = await inner(req);
+      final accepts = (req.headers['accept-encoding'] ?? '').toLowerCase().split(',').any((e) {
+        final parts = e.trim().split(';');
+        return parts.first.trim() == 'gzip' && !parts.skip(1).any((q) => q.replaceAll(' ', '') == 'q=0');
+      });
+      final length = res.contentLength;
+      if (!accepts || length == null || length < atLeast || res.headers.containsKey('content-encoding')) {
+        return res;
+      }
+      final zipped = gzip.encode(await res.read().expand((chunk) => chunk).toList());
+      return res.change(
+        body: zipped,
+        headers: {
+          'content-encoding': 'gzip',
+          'content-length': '${zipped.length}',
+          'vary': 'Accept-Encoding',
+        },
+      );
+    };
 
 Response _json(int status, Object? body) => Response(
   status,

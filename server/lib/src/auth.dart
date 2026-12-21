@@ -13,10 +13,13 @@ abstract interface class TokenVerifier {
 /// cached), for this project, not expired, with a user id.
 /// https://firebase.google.com/docs/auth/admin/verify-id-tokens
 class FirebaseTokenVerifier implements TokenVerifier {
-  FirebaseTokenVerifier(this.projectId, {http.Client? client}) : _client = client ?? http.Client();
+  FirebaseTokenVerifier(this.projectId, {http.Client? client, DateTime Function()? clock})
+    : _client = client ?? http.Client(),
+      _clock = clock ?? DateTime.now;
 
   final String projectId;
   final http.Client _client;
+  final DateTime Function() _clock;
 
   static final _keysUrl = Uri.parse(
     'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
@@ -24,16 +27,34 @@ class FirebaseTokenVerifier implements TokenVerifier {
 
   Map<String, String> _certs = {};
   DateTime _certsExpire = DateTime.fromMillisecondsSinceEpoch(0);
+  Future<Map<String, String>>? _fetching;
 
-  Future<Map<String, String>> _keys() async {
-    if (DateTime.now().isBefore(_certsExpire) && _certs.isNotEmpty) return _certs;
-    final res = await _client.get(_keysUrl);
+  /// Google's signing keys (by key id). Fetched once for everyone asking
+  /// at the same moment; when they're due again and Google can't be
+  /// reached, the ones in hand keep working (Google keeps old keys valid
+  /// well past a change) and the fetch is tried again in a minute, rather
+  /// than every call answering "Sign in first" meanwhile.
+  Future<Map<String, String>> keys() async {
+    if (_clock().isBefore(_certsExpire) && _certs.isNotEmpty) return _certs;
+    try {
+      return await (_fetching ??= _fetch().whenComplete(() => _fetching = null));
+    } on Object {
+      if (_certs.isEmpty) rethrow;
+      _certsExpire = _clock().add(const Duration(minutes: 1));
+      return _certs;
+    }
+  }
+
+  Future<Map<String, String>> _fetch() async {
+    final res = await _client.get(_keysUrl).timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) throw StateError('Could not fetch Firebase signing keys (${res.statusCode})');
-    _certs = (jsonDecode(res.body) as Map).cast<String, String>();
+    final certs = (jsonDecode(res.body) as Map).cast<String, String>();
+    if (certs.isEmpty) throw StateError('No Firebase signing keys');
+    _certs = certs;
     // Cache as long as Google says (max-age), else an hour.
     final maxAge = RegExp(r'max-age=(\d+)').firstMatch(res.headers['cache-control'] ?? '')?.group(1);
-    _certsExpire = DateTime.now().add(Duration(seconds: int.tryParse(maxAge ?? '') ?? 3600));
-    return _certs;
+    _certsExpire = _clock().add(Duration(seconds: int.tryParse(maxAge ?? '') ?? 3600));
+    return certs;
   }
 
   @override
@@ -41,7 +62,7 @@ class FirebaseTokenVerifier implements TokenVerifier {
     try {
       final unverified = JWT.decode(token);
       final kid = unverified.header?['kid'];
-      final cert = kid is String ? (await _keys())[kid] : null;
+      final cert = kid is String ? (await keys())[kid] : null;
       if (cert == null) return null;
       final jwt = JWT.verify(
         token,

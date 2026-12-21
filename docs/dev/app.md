@@ -262,7 +262,7 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   real hands while a person sits, `_cashStep` / `_cashCatchUp` stand up
   people who've gone; **check-ins** (`server/lib/src/presence.dart`:
   phones at a cash or blackjack table tick with `here` every 5 s, sit with
-  `checksIn`; moves count too; `here/{table}` docs): a phone quiet 15 s
+  `checksIn`; moves count too; `here/{table}` docs, saved every 9 s at most): a phone quiet 20 s
   has its turn played at once and is sat out (`CashSeat.away`, back on
   its next check-in; blackjack: `away`, stands for them, back on a
   check-in), stood up after 5 min (`goneForGood`) whenever the table is

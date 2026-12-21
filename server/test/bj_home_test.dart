@@ -92,7 +92,8 @@ void main() {
     t = await ref.bjSit(sam, table, home: const HomeSetup(stack: 5000).toJson());
     expect(stack(t, 'sam'), 500);
     expect(BjTable.ofDoc(t)!.stack, 500);
-    t = await play([luca, sam], 12, bet: 100);
+    // (Small bets, few rounds: whatever the cards, nobody can run out.)
+    t = await play([luca, sam], 6, bet: 25);
     expect(await balance('luca'), 300, reason: 'play chips: the wallet never moves');
     expect(await balance('sam'), 300);
     expect(stack(t, 'luca'), isNot(500));
