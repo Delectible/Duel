@@ -74,6 +74,7 @@ extension PartyPresence on Referee {
   /// mine} (their own part, or null; never for a watcher). Only for a phone
   /// whose live documents went quiet; it writes nothing.
   Future<Doc> getMatch(Player p, String id) => store.transaction((tx) async {
+    await Referee._warm(tx, ['matches/$id', 'matches/$id/hands/${p.uid}']);
     final match = await _match(tx, id);
     if (!(match['seats']! as List).contains(p.uid)) {
       final party = await tx.get('parties/${match['party']}');
@@ -163,10 +164,14 @@ extension PartyPresence on Referee {
   }
 
   /// Members whose phones have clearly gone.
-  Future<List<String>> _awayMembers(Tx tx, Doc party) async => [
-    for (final m in (party['members']! as List).cast<String>())
-      if (await _goneFromParty(tx, party, m)) m,
-  ];
+  Future<List<String>> _awayMembers(Tx tx, Doc party) async {
+    final members = (party['members']! as List).cast<String>();
+    await Referee._warm(tx, [for (final m in members) 'players/$m']);
+    return [
+      for (final m in members)
+        if (await _goneFromParty(tx, party, m)) m,
+    ];
+  }
 
   /// Updates the party's `away` list, and hands the crown on when the host
   /// is clearly gone ([by], whoever's asking, if they're here; else the

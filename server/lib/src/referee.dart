@@ -147,7 +147,6 @@ class Referee {
       'createdAt': _now,
     };
     _put(tx, 'parties/$id', party);
-    _put(tx, 'codes/$code', {'party': id});
     _inParty(tx, host.uid, player, id);
     return party;
   });
@@ -401,6 +400,13 @@ class Referee {
     // One game at a time: a live one has to finish or be ended first
     // (one nobody has touched for a long while is ended here).
     final currentId = party['matchId'] as String?;
+    final everyone = (party['members']! as List).cast<String>();
+    await _warm(tx, [
+      if (currentId != null) 'matches/$currentId',
+      for (final m in everyone) 'players/$m',
+      if (stake > 0)
+        for (final m in everyone) 'wallets/$m',
+    ]);
     final current = currentId == null ? null : await tx.get('matches/$currentId');
     if (current != null && current['status'] == 'live') {
       if (!_abandoned(current)) {
@@ -533,6 +539,7 @@ class Referee {
   /// Plays [move] in match [id]. [version] must be the version the player
   /// saw, so a stale tap (or a double tap) can't land twice.
   Future<Doc> move(Player p, String id, int version, Doc move) => store.transaction((tx) async {
+    await _warm(tx, ['matches/$id', 'secrets/$id']);
     final match = await _match(tx, id);
     if (match['status'] != 'live') throw const RefereeError(409, 'The game is over');
     if (match['paused'] != null) throw const RefereeError(409, 'Paused: waiting for the host');
@@ -566,6 +573,7 @@ class Referee {
   /// of time: a legal move is made for them; after [maxTimeouts] in a row
   /// they're out (two players: the other wins).
   Future<Doc> claimTimeout(Player p, String id) => store.transaction((tx) async {
+    await _warm(tx, ['matches/$id', 'secrets/$id']);
     final match = await _match(tx, id);
     final claimer = _seat(match, p);
     if (match['status'] != 'live') throw const RefereeError(409, 'The game is over');
@@ -708,7 +716,9 @@ class Referee {
     match['deadline'] = null;
     match['state'] = game.public(after);
     match['version'] = (match['version']! as int) + 1;
-    _put(tx, 'secrets/${match['id']}', {'state': after});
+    final secret = <String, Object?>{'state': after};
+    await _keepMarks(tx, '${match['id']}', secret);
+    _put(tx, 'secrets/${match['id']}', secret);
     await _save(tx, match);
   }
 
@@ -786,7 +796,9 @@ class Referee {
         match['paused'] = {...paused, 'seats': waiting};
         match['state'] = game.public(state);
         match['version'] = (match['version']! as int) + 1;
-        _put(tx, 'secrets/$id', {'state': state});
+        final secret = <String, Object?>{'state': state};
+        await _keepMarks(tx, id, secret);
+        _put(tx, 'secrets/$id', secret);
         await _save(tx, match);
         return match;
       }
@@ -1001,6 +1013,7 @@ class Referee {
           if (person(i)) payouts['$i'] = share;
         }
       }
+      await _warm(tx, [for (final k in payouts.keys) 'wallets/${seats[int.parse(k)]}']);
       for (final e in payouts.entries) {
         final uid = seats[int.parse(e.key)];
         final w = await tx.get('wallets/$uid');
@@ -1032,12 +1045,27 @@ class Referee {
         path.startsWith('tools/') ||
         path.startsWith('deck');
     final expireAt = _clock().toUtc().add(party ? partyLife : gameLife);
-    tx.set(path, {...doc, 'expireAt': expireAt});
-    // Keep the code alive as long as its party.
+    // Keep the code alive as long as its party: written with the party
+    // the first time, then at most every [codeEvery] (`codeAt` on the
+    // party says when), with that much to spare, so a party's other
+    // changes cost one write, not two.
     if (path.startsWith('parties/') && doc['code'] != null) {
-      tx.set('codes/${doc['code']}', {'party': doc['id'], 'expireAt': expireAt});
+      final at = doc['codeAt'];
+      if (at is! int || _now - at >= codeEvery.inMilliseconds || at > _now) {
+        doc['codeAt'] = _now;
+        tx.set('codes/${doc['code']}', {'party': doc['id'], 'expireAt': expireAt.add(codeEvery * 2)});
+      }
     }
+    tx.set(path, {...doc, 'expireAt': expireAt});
   }
+
+  /// How often a party's code is given a new lease ([_put]).
+  static const codeEvery = Duration(days: 1);
+
+  /// Reads [paths] in one go: what the call is about to read anyway, one
+  /// document after another, comes back in a single round trip (the store
+  /// answers the later reads from what it has).
+  static Future<void> _warm(Tx tx, Iterable<String> paths) => Future.wait([for (final p in paths) tx.get(p)]);
 
   Future<Doc> _match(Tx tx, String id) async {
     final m = await tx.get('matches/$id');
@@ -1149,14 +1177,38 @@ class Referee {
       match['turnAt'] = _now;
     }
     _turnPush(tx, match, wasTurn);
-    _put(tx, 'secrets/$id', {'state': state});
+    // Each person's own part, written only when it changed (most moves
+    // change nobody's cards, or one person's): the secret keeps a mark of
+    // what each was last sent. A new match writes everyone's.
+    final sent = match['version'] == 1 ? const <Object?, Object?>{} : await _handMarks(tx, id);
+    final marks = <String, String>{};
     final seats = (match['seats']! as List).cast<String>();
     for (final (i, uid) in seats.indexed) {
       if (bots[i] != null) continue;
       final mine = game.private(state, i);
-      if (mine != null) _put(tx, 'matches/$id/hands/$uid', mine);
+      if (mine == null) continue;
+      final mark = marks[uid] = _mark(mine);
+      if (sent[uid] != mark) _put(tx, 'matches/$id/hands/$uid', mine);
     }
+    _put(tx, 'secrets/$id', {'state': state, 'hands': marks});
     await _save(tx, match);
+  }
+
+  /// What each person's `hands/{uid}` was last written as ([_mark]s by
+  /// uid), from the game's secret.
+  static Future<Map<Object?, Object?>> _handMarks(Tx tx, String id) async =>
+      ((await tx.get('secrets/$id'))?['hands'] as Map?) ?? const {};
+
+  /// A short fingerprint of [doc], the same whatever order its keys come
+  /// in (Firestore's own).
+  static String _mark(Doc doc) =>
+      sha256.convert(utf8.encode(Players._canon(doc))).toString().substring(0, 16);
+
+  /// Saves a game's secret [state] where nobody's own part is written
+  /// (a pause): the marks of what they were sent stay.
+  static Future<void> _keepMarks(Tx tx, String id, Doc secret) async {
+    final marks = await _handMarks(tx, id);
+    secret['hands'] = marks;
   }
 
   /// [_commit] for a clocked game: who's sitting out (left, or a phone

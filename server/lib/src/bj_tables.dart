@@ -51,11 +51,17 @@ extension BjTables on Referee {
   Future<Doc> bjLobby(Player p, {String? party}) => store.transaction((tx) async {
     final tables = <Doc>[];
     String? mine;
+    await Referee._warm(tx, [
+      for (final table in bjTables) 'bj/${table.id}',
+      'players/${p.uid}',
+      if (party != null) 'parties/$party',
+    ]);
     for (final table in bjTables) {
-      final (doc, secret) = await _bjLook(tx, table);
+      // A table with nobody at it needs its shoe only to be saved.
+      final (doc, _) = await _bjLook(tx, table, shoe: false);
       if (_bjPeople(doc).isEmpty && _bjShuffleBots(table, doc)) {
         _bump(doc);
-        await _bjPut(tx, table, doc, secret);
+        await _bjPut(tx, table, doc, await _bjSecret(tx, table));
       }
       if (_bjPeople(doc).any((s) => s['id'] == p.uid)) mine = table.id;
       tables.add(doc);
@@ -92,8 +98,12 @@ extension BjTables on Referee {
   /// [table] caught up to now: people gone too long are stood up, clocks
   /// that ran out are played, and the table goes quiet once nobody's left.
   /// Saved if anything changed.
-  Future<(Doc, Doc)> _bjLook(Tx tx, BjTable table) async {
+  /// [shoe] false: a table with nobody at it comes without its secret
+  /// (the lobby, which looks at every table every few seconds: one read
+  /// less each); the caller reads it if it saves the table.
+  Future<(Doc, Doc)> _bjLook(Tx tx, BjTable table, {bool shoe = true}) async {
     final doc = await _bjTable(tx, table);
+    if (!shoe && _bjPeople(doc).isEmpty) return (doc, const <String, Object?>{});
     final secret = await _bjSecret(tx, table);
     if (_bjPeople(doc).isEmpty) return (doc, secret);
     final stale = await _bjClearStale(tx, table, doc, secret);
@@ -226,7 +236,7 @@ extension BjTables on Referee {
     // by an earlier visit's check-ins.
     final here = await _hereAt(tx, 'bj.${table.id}');
     if (checksIn) {
-      _checkIn(tx, 'bj.${table.id}', here, p.uid);
+      _checkIn(tx, 'bj.${table.id}', here, p.uid, always: true);
     } else if (here.remove(p.uid) != null) {
       tx.set('here/bj.${table.id}', here);
     }
@@ -357,9 +367,9 @@ extension BjTables on Referee {
   /// [device]: which of their devices is checking in.
   Future<Doc> bjTick(Player p, String tableId, {bool here = false, bool away = false, String? device}) =>
       store.transaction((tx) async {
+        await Referee._warm(tx, ['bj/$tableId', 'here/bj.$tableId']);
         final table = await _bjTableIn(tx, tableId);
         final doc = await _bjTable(tx, table);
-        final secret = await _bjSecret(tx, table);
         if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
         final checkIns = await _hereAt(tx, 'bj.${table.id}');
         var changed = false;
@@ -373,6 +383,10 @@ extension BjTables on Referee {
           // Back from a quiet spell: dealt in again from the next round.
           changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
         }
+        // Most check-ins find nothing to do: the shoe (the table's secret)
+        // is read only when something is.
+        if (!changed && !_bjAnyQuiet(doc, checkIns) && !_bjDue(doc)) return doc;
+        final secret = await _bjSecret(tx, table);
         if (await _bjDropQuiet(tx, table, doc, secret, checkIns)) changed = true;
         if (await _bjStep(tx, table, doc, secret)) changed = true;
         if (!changed) return doc;
@@ -386,6 +400,13 @@ extension BjTables on Referee {
   /// them; back on their next check-in; stood up once they've been quiet
   /// for [Presence.goneForGood]. Then, if everyone still here has bet, the
   /// cards go out.
+  /// Whether [_bjDropQuiet] has anyone to sit out or stand up.
+  bool _bjAnyQuiet(Doc doc, Doc here) => _bjSeats(doc).any((seat) {
+    final id = seat?['id'] as String?;
+    if (id == null || !_quiet(here, id)) return false;
+    return _quiet(here, id, after: Presence.goneForGood) || seat!['away'] != true;
+  });
+
   Future<bool> _bjDropQuiet(Tx tx, BjTable table, Doc doc, Doc secret, Doc here) async {
     var changed = false;
     for (var s = 0; s < bjSeatCount; s++) {
@@ -510,7 +531,19 @@ extension BjTables on Referee {
 
   // --- Steps ------------------------------------------------------------------
 
+  /// Whether [_bjStep] has a step to take now.
+  bool _bjDue(Doc doc, {Duration grace = Duration.zero}) {
+    final deadline = doc['deadline'] as int?;
+    final due = deadline != null && _now >= deadline + grace.inMilliseconds;
+    return switch (doc['phase']) {
+      'betting' || 'insurance' || 'playing' => due,
+      'done' => _now >= (doc['endedAt'] as int? ?? 0) + (bjPause + grace).inMilliseconds,
+      _ => _bjPeople(doc).isNotEmpty,
+    };
+  }
+
   Future<bool> _bjStep(Tx tx, BjTable table, Doc doc, Doc secret, {Duration grace = Duration.zero}) async {
+    if (!_bjDue(doc, grace: grace)) return false;
     final deadline = doc['deadline'] as int?;
     final due = deadline != null && _now >= deadline + grace.inMilliseconds;
     switch (doc['phase']) {

@@ -163,14 +163,24 @@ class Outbox implements Store {
   final Pusher pusher;
   final DateTime Function() _clock;
 
-  static final _queues = Expando<List<Push>>();
+  static final _queues = Expando<_Queue>();
   static var _seq = 0;
 
   /// How long an inbox note is kept (Firestore TTL on `expireAt`).
   static const inboxLife = Duration(days: 1);
 
   /// Sends [push] once the transaction [tx] has committed.
-  static void queue(Tx tx, Push push) => _queues[tx]?.add(push);
+  ///
+  /// One that only goes to someone away (your turn, on every move of a
+  /// game) needs to know whether they are: that's looked up now, while
+  /// the move is being saved, so the mover's answer doesn't wait for it
+  /// afterwards.
+  static void queue(Tx tx, Push push) {
+    final q = _queues[tx];
+    if (q == null) return;
+    q.pushes.add(push);
+    if (push.onlyIfAway) q.lookUp(push.uid);
+  }
 
   /// In the app this long after its last hello (the app says hello every
   /// two minutes while it's open), unless it said it went away.
@@ -208,14 +218,16 @@ class Outbox implements Store {
 
   @override
   Future<T> transaction<T>(Future<T> Function(Tx tx) body) async {
-    var queued = <Push>[];
+    // (A transaction that's tried again starts a new queue: the last
+    // try's is the one that counts.)
+    var queue = _Queue(inner);
     final result = await inner.transaction((tx) {
-      queued = _queues[tx] = [];
+      queue = _queues[tx] = _Queue(inner);
       return body(tx);
     });
-    if (queued.isNotEmpty) {
+    if (queue.pushes.isNotEmpty) {
       try {
-        await deliver(queued).timeout(const Duration(seconds: 5));
+        await deliver(queue.pushes, players: queue.players).timeout(const Duration(seconds: 5));
       } on Object catch (e) {
         // ignore: avoid_print
         print('Push failed: $e');
@@ -232,25 +244,35 @@ class Outbox implements Store {
   /// that's open shows it as a banner even with no push (the browser, an
   /// iPhone build without it). `note` ties the two together, so a phone
   /// that gets both shows it once.
-  Future<void> deliver(List<Push> pushes) => Future.wait([
+  ///
+  /// [players]: `players/{uid}` already being read for some of them
+  /// ([queue]); the rest are read here.
+  Future<void> deliver(List<Push> pushes, {Map<String, Future<Doc?>> players = const {}}) => Future.wait([
     for (final raw in pushes)
       () async {
         final now = _clock();
         final p = raw.onlyIfAway ? raw : raw.withNote('${now.microsecondsSinceEpoch}${_seq++}');
-        if (!p.onlyIfAway) {
-          await inner.transaction((tx) async {
-            tx.set('inbox/${p.uid}', {
-              'note': p.data['note'],
-              'title': p.title,
-              'body': p.body,
-              'data': p.data,
-              'at': now.millisecondsSinceEpoch,
-              'expireAt': now.toUtc().add(inboxLife),
-            });
-          });
+        // The note and the look-up go out together.
+        final noted = p.onlyIfAway
+            ? null
+            : inner.transaction((tx) async {
+                tx.set('inbox/${p.uid}', {
+                  'note': p.data['note'],
+                  'title': p.title,
+                  'body': p.body,
+                  'data': p.data,
+                  'at': now.millisecondsSinceEpoch,
+                  'expireAt': now.toUtc().add(inboxLife),
+                });
+              });
+        if (p.inboxOnly) {
+          await noted;
+          return;
         }
-        if (p.inboxOnly) return;
-        final player = await inner.get('players/${p.uid}');
+        final (_, player) = await (
+          noted ?? Future<void>.value(),
+          players[p.uid] ?? inner.get('players/${p.uid}'),
+        ).wait;
         if (p.onlyIfAway && present(player, now)) return;
         await Future.wait([
           for (final token in tokens(player))
@@ -283,4 +305,19 @@ class Outbox implements Store {
     }
     if (changed) tx.set('players/$uid', next);
   });
+}
+
+/// What one transaction wants sent once it's saved.
+class _Queue {
+  _Queue(this._store);
+
+  final Store _store;
+  final pushes = <Push>[];
+
+  /// `players/{uid}` being read meanwhile (a read that fails counts as
+  /// nobody known: no notification, as for a player who never said hello).
+  final players = <String, Future<Doc?>>{};
+
+  void lookUp(String uid) =>
+      players[uid] ??= _store.get('players/$uid').then<Doc?>((d) => d, onError: (Object _) => null);
 }

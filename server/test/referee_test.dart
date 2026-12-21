@@ -252,11 +252,23 @@ void main() {
     expect(at('matches/$id'), now.add(Referee.gameLife));
     expect(at('secrets/$id'), now.add(Referee.gameLife));
     expect(at('parties/${m['party']}'), now.add(Referee.partyLife));
+    // The code outlives its party: it's given a new lease once a day at
+    // most (not with every change to the party), with two days to spare.
     final code = store.docs['parties/${m['party']}']!['code'];
-    expect(at('codes/$code'), now.add(Referee.partyLife));
+    final made = now;
+    expect(at('codes/$code'), made.add(Referee.partyLife + Referee.codeEvery * 2));
     // A move later pushes the game's date on.
     now = now.add(const Duration(hours: 5));
     await ref.move(whoseTurn(m), id, m['version']! as int, {'column': 3});
     expect(at('matches/$id'), now.add(Referee.gameLife));
+    // The party changes: its own date moves, the code's stays...
+    await ref.setMode(luca, '${m['party']}', 'first');
+    expect(at('parties/${m['party']}'), now.add(Referee.partyLife));
+    expect(at('codes/$code'), made.add(Referee.partyLife + Referee.codeEvery * 2));
+    // ...until a day has gone by.
+    now = now.add(const Duration(days: 1));
+    await ref.setMode(luca, '${m['party']}', 'host');
+    expect(at('codes/$code'), now.add(Referee.partyLife + Referee.codeEvery * 2));
+    expect(at('codes/$code').isAfter(at('parties/${m['party']}')), isTrue);
   });
 }
