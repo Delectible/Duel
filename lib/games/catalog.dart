@@ -410,6 +410,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'gofish',
+      watchable: true,
       builder: (link, ticket) => FishScreen.online(link: link, stake: ticket),
     ),
   ),

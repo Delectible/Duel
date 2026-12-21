@@ -99,12 +99,19 @@ class FishController extends ChangeNotifier implements Resumable {
 
   int get players => game.players;
 
-  bool get yourTurn => phase == FishPhase.playing && game.turn == 0 && asking == null && !game.isOver;
+  bool get yourTurn => phase == FishPhase.playing && isYou(game.turn) && asking == null && !game.isOver;
 
   bool get youMustFish => yourTurn && game.mustFish;
 
   /// Online: the party's game (the others' moves come from the server).
   final OnlineLink? link;
+
+  /// Watching the party's game (not seated): every seat plays from the
+  /// log, seat 0 (the host's) included, its hand face down.
+  bool get watching => link?.watching ?? false;
+
+  /// Seat [p] is you (never, watching).
+  bool isYou(int p) => p == 0 && !watching;
 
   GameRecap? _recap;
   GoFish? _recapOf;
@@ -132,7 +139,7 @@ class FishController extends ChangeNotifier implements Resumable {
             place: places[p],
             line: '${books[p]} ${books[p] == 1 ? 'book' : 'books'}',
             traits: traits[p],
-            you: p == 0,
+            you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
           ),
       ],
@@ -228,7 +235,9 @@ class FishController extends ChangeNotifier implements Resumable {
 
   void _step() {
     if (game.isOver) {
-      if (phase != FishPhase.over) Sound.play(game.winners!.contains(0) ? Sfx.winBig : Sfx.loseBig);
+      if (phase != FishPhase.over) {
+        Sound.play(game.winners!.any(isYou) || watching ? Sfx.winBig : Sfx.loseBig);
+      }
       phase = FishPhase.over;
       _notify();
       return;
@@ -241,10 +250,10 @@ class FishController extends ChangeNotifier implements Resumable {
       // The server's next move (yours too, if it played for you).
       final m = link.next();
       if (m == null) {
-        if (p != 0) link.waiting = _step;
+        if (!isYou(p)) link.waiting = _step;
         return;
       }
-      _after(p == 0 ? 0 : 800, () {
+      _after(isYou(p) ? 0 : 800, () {
         link.cursor++;
         if (m['kind'] == 'ask') {
           _ask(p, link.local(m['target']! as int), m['rank']! as int);
@@ -334,7 +343,9 @@ class FishController extends ChangeNotifier implements Resumable {
           Sound.play(Sfx.place);
           flights.add(Flight(_flightId++, from: target, to: player, cards: cards, faceUp: true));
         case Fished(:final player, :final card, :final lucky):
-          flights.add(Flight(_flightId++, from: -1, to: player, cards: [card], faceUp: lucky || player == 0));
+          flights.add(
+            Flight(_flightId++, from: -1, to: player, cards: [card], faceUp: lucky || isYou(player)),
+          );
           Sound.play(Sfx.deal);
           if (lucky) _say(player, 'Got one: a ${rankName(card.rank)}! Go again.');
         case Booked():
@@ -348,26 +359,26 @@ class FishController extends ChangeNotifier implements Resumable {
     if (flights.length > 8) flights.removeRange(0, flights.length - 8);
   }
 
-  String _name(int p) => p == 0 ? 'You' : personas[p].name;
+  String _name(int p) => isYou(p) ? 'You' : personas[p].name;
 
   /// One line on what's happening and what you can do.
   String commentary() {
     final g = game;
     if (phase == FishPhase.dealing) {
-      return 'Dealing ${g.players <= 3 ? 7 : 5} cards each. ${_name(g.turn)} ${g.turn == 0 ? 'go' : 'goes'} first.';
+      return 'Dealing ${g.players <= 3 ? 7 : 5} cards each. ${_name(g.turn)} ${isYou(g.turn) ? 'go' : 'goes'} first.';
     }
     if (g.isOver) {
       final w = g.winners!;
       final books = g.books[w.first].length;
       if (w.length > 1) {
-        return '${w.contains(0) ? "It's a tie" : 'A tie'}: ${w.map(_name).join(' & ')} with $books books each.';
+        return '${w.any(isYou) ? "It's a tie" : 'A tie'}: ${w.map(_name).join(' & ')} with $books books each.';
       }
-      return w.single == 0 ? 'You win with $books books!' : '${_name(w.single)} wins with $books books.';
+      return isYou(w.single) ? 'You win with $books books!' : '${_name(w.single)} wins with $books books.';
     }
     final a = asking;
     if (a != null) {
       final (asker, target, rank) = a;
-      return '${_name(asker)} ${asker == 0 ? 'ask' : 'asks'} ${target == 0 ? 'you' : _name(target)} for '
+      return '${_name(asker)} ${isYou(asker) ? 'ask' : 'asks'} ${isYou(target) ? 'you' : _name(target)} for '
           '${rankPlural(rank)}…';
     }
     if (yourTurn) {
@@ -397,7 +408,7 @@ class FishController extends ChangeNotifier implements Resumable {
         case Booked(:final player, :final rank):
           return '${_name(player)} made a book of ${rankPlural(rank)}';
         case Asked(:final player, :final target, :final rank, :final given):
-          final who = target == 0 ? 'you' : _name(target);
+          final who = isYou(target) ? 'you' : _name(target);
           return given > 0
               ? '${_name(player)} got $given ${given == 1 ? rankName(rank) : rankPlural(rank)} from $who'
               : '${_name(player)} asked $who for ${rankPlural(rank)}: go fish';

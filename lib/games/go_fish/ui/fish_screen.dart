@@ -420,7 +420,7 @@ class _Table extends StatelessWidget {
                 child: _BookPop(
                   key: ValueKey('book${book.player}-${book.rank}-${c.round}'),
                   text:
-                      '${book.player == 0 ? 'Your' : "${c.personas[book.player].name}'s"} book: ${rankPlural(book.rank)}!',
+                      '${c.isYou(book.player) ? 'Your' : "${c.personas[book.player].name}'s"} book: ${rankPlural(book.rank)}!',
                   rank: book.rank,
                 ),
               ),
@@ -685,6 +685,8 @@ class _Hand extends StatelessWidget {
   Widget build(BuildContext context) {
     final hand = sortByRank(c.game.hands[0]);
     final canPick = c.yourTurn && !c.game.mustFish;
+    // Watching: the host's hand, face down, with their name.
+    final watching = c.watching;
     return LayoutBuilder(
       builder: (context, box) {
         final w = cardWidth;
@@ -709,11 +711,26 @@ class _Hand extends StatelessWidget {
                     key: ValueKey('hd${c.round}-${card.id}'),
                     delay: c.phase == FishPhase.dealing ? i * 100 : 0,
                     from: const Offset(0, -160),
-                    child: GestureDetector(
-                      key: ValueKey('card ${card.id}'),
-                      onTap: canPick ? () => c.pick(card.rank) : null,
-                      child: CardView(card: card, width: w, glow: c.selected == card.rank),
-                    ).lifts,
+                    child: watching
+                        ? CardView(card: null, width: w, faceUp: false)
+                        : GestureDetector(
+                            key: ValueKey('card ${card.id}'),
+                            onTap: canPick ? () => c.pick(card.rank) : null,
+                            child: CardView(card: card, width: w, glow: c.selected == card.rank),
+                          ).lifts,
+                  ),
+                ),
+              if (watching)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: -6,
+                  child: Center(
+                    child: NamePlate(
+                      c.personas[0].name,
+                      line: '$n card${n == 1 ? '' : 's'}',
+                      color: c.game.turn == 0 && !c.game.isOver ? Toon.yellow : null,
+                    ),
                   ),
                 ),
             ],
@@ -760,7 +777,7 @@ class _Actions extends StatelessWidget {
                 ? 'Tap a card to ask for its rank'
                 : (c.game.isOver
                       ? ''
-                      : c.game.turn == 0
+                      : c.isYou(c.game.turn)
                       ? 'Your turn'
                       : "${c.personas[c.game.turn].name}'s turn"),
             style: Toon.text(16, color: Toon.muted),

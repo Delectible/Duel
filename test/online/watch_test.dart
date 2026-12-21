@@ -8,6 +8,7 @@ import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/main.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/go_fish/go_fish.dart' as fish;
 import 'package:duel_server/duel_server.dart' as server;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -174,6 +175,27 @@ void main() {
   testWidgets('Bank!: every roll and bank shows, no BANK! to tap', (tester) async {
     t = tester;
     await watch('bank', options: {'rounds': 2});
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('Go Fish: every hand face down; asks, catches and books show', (tester) async {
+    t = tester;
+    await watch(
+      'gofish',
+      bots: 1,
+      hidden: (secret) {
+        final g = (server.onlineGames['gofish']! as server.FishGame).replay(secret)!;
+        // Cards handed over, or fished for luck, were shown to the table.
+        final shown = {
+          for (final e in g.events)
+            ...switch (e) {
+              fish.Asked(:final cards) => cards.map((c) => '$c'),
+              fish.Fished(:final card, lucky: true) => ['$card'],
+              _ => const <String>[],
+            },
+        };
+        return {for (final h in g.hands) ...h.map((c) => '$c'), ...g.pond.map((c) => '$c')}.difference(shown);
+      },
+    );
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   for (final phone in const ['small', 'small_land']) {
