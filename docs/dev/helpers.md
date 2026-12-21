@@ -28,13 +28,20 @@ everyone's app.
   home, the party screen and Friends show a banner (`HelperBanner`):
   "Luca has Bank! open · Join" (the host: "… is open for your party ·
   Back to it", with a close for everyone). A join link lands straight in
-  the running helper after the name.
+  the running helper after the name. Following one (`openPartyHelper`) is
+  a jump: the menus you were in close, so back goes to Tabletop if that's
+  where you were, else home (app.md, Back goes up).
 - **Game-like helpers** (Bank!, the chip bank, the card dealer) have the
   music button and end for everyone when the host leaves them; the host is
   asked "Close X for everyone?" first.
 - **Watchers are fine.** Anyone in the party can follow without an entry.
 - **Words follow the device:** "phone" / "tablet" / "computer" from
-  `ScreenKind.here`, never a hard-coded "phone".
+  `ScreenKind.here`, never a hard-coded "phone" (`oneForAll`: "One phone
+  in the middle" / "One computer for everyone"); hints through
+  `Desktop.words` (click, not tap, with a mouse).
+- **A big window's room:** helpers grow into it (the dice tray's dice, the
+  coin, the score counter's tiles) instead of floating small mid-screen;
+  forms keep a form's width (`ToolPage(form: true)`).
 
 ## The pieces
 - `lib/features/tabletop/helpers.dart`: the registry (`helpers`, a

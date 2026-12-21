@@ -61,6 +61,17 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
 - Browser checks: Playwright against a local `flutter build web --wasm`
   served with COOP / COEP headers; change the DPR through CDP
   (`Emulation.setDeviceMetricsOverride`) to reproduce zoom glitches.
+- Blank icons on the live site only (the chip bank's one-device choice,
+  poker's Hole cam, 71.11): Flutter web cuts the icon font to each build's
+  icons but keeps its file name, and Cloudflare served a week-old font
+  without the new ones. CI now names the font by its content. A blank icon
+  in the browser: check the served font's age before the code.
+- A `setUp` inside a `for` loop but outside a `group` runs before every
+  test, so the last value wins: the sweep and desktop tests ran dark only
+  until each look got its own `group` (71.3).
+- `find.descendant(..., skipOffstage: false)` still skips offstage pages
+  unless the inner finder says so too (`find.text(t, skipOffstage: false)`);
+  a "menus are gone" check passed with the menus there until it did.
 
 - Widget tests run games at pace 0 with a frozen `DateTime.now`: a rule
   keyed on wall-clock time ("away 5 s") never fires there, and a check

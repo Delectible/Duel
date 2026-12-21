@@ -11,6 +11,10 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   `_headers` sets COOP / COEP credentialless so it gets its own thread;
   the JS build is the fallback) and deploys it with
   wrangler when `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` exist.
+  The build cuts `MaterialIcons-Regular.otf` to the icons it uses and
+  `_headers` caches `/assets/*` for a week, so CI renames the font by its
+  content (`MaterialIcons-<hash>.otf`, FontManifest.json to match): a new
+  icon never meets last week's font.
 - `kIsWeb` guards the phone-only bits: method channels, push (`NoPush`);
   the debug menu works there too (`WebInfo`: user agent, isolation,
   reload); `FirebaseConfig.web` null =
@@ -37,7 +41,9 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   keys only, not while typing), `Desktop.keyTip` (key hints in tooltips,
   desktop browsers only), `MouseDragScroll` for sideways lists,
   `WheelStep`. `ToonButton`: Tab / Enter / Space, right click = its
-  `onLongPress`. Debug menu: hold About in Settings 5 s, or right-click
+  `onLongPress`. Touch words: `Desktop.words` (click, not tap; app.md);
+  Who's first (`TurnPicker`) takes clicks: each player clicks a spot,
+  a click on one takes it back, then wait. Debug menu: hold About in Settings 5 s, or right-click
   it twice on desktop (`DebugDoor`). index.html: Ctrl + wheel zooms the
   page, no overscroll / selection, `beforeinstallprompt` kept for
   `WebPage.install`; the tab title follows `Doing` (`tabTitle`).
