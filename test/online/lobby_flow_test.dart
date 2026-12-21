@@ -114,7 +114,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }, timeout: const Timeout(Duration(minutes: 3)));
 
-    testWidgets('$phone: whoever left sees Game In Progress and can rejoin', (tester) async {
+    testWidgets('$phone: whoever left sees it on home and can rejoin', (tester) async {
       t = tester;
       usePhone(tester, size);
       srv = FakeServer(seed: 4);
@@ -134,11 +134,37 @@ void main() {
       await wait(800);
       expect(find.byType(TableView), findsNothing, reason: "the game doesn't pull Sam back in");
 
-      // Another game can't be started; this one says Game In Progress.
-      await openFromHome(tester, 'holdem', '', () => wait(600));
-      expect(find.text('Game In Progress'), findsOneWidget);
+      // Home says what the party is playing and the way back in; the
+      // other games wait for it.
+      final card = find.byKey(const Key('party game card'));
+      await tester.ensureVisible(card);
+      await wait();
+      expect(find.text("Hold'em Sit & Go"), findsOneWidget);
+      expect(
+        find.text('You left: a bot is playing your seat. Rejoin any time while it’s on.'),
+        findsOneWidget,
+      );
       await shot(tester, 'lobby_in_progress_$phone');
-      await tester.tap(find.byKey(const Key('rejoin')));
+      // The lounge tile is the game's: it asks to rejoin too.
+      final lounge = find.byKey(const Key('poker lounge'));
+      await tester.scrollUntilVisible(lounge, 150, scrollable: find.byType(Scrollable).last);
+      await wait();
+      expect(find.descendant(of: lounge, matching: find.text('You left')), findsOneWidget);
+      expect(find.text('After the game'), findsWidgets);
+      await tester.tap(lounge);
+      await wait();
+      expect(find.byKey(const Key('rejoin dialog')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('not now')));
+      await wait();
+      expect(samP.leftGame, isTrue);
+      // Back up to home's card (scrolled away on a phone held upright).
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home rejoin')),
+        -150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await wait();
+      await tester.tap(find.byKey(const Key('home rejoin')));
       await wait();
       expect(find.byKey(const Key('rejoin dialog')), findsOneWidget);
       await tester.tap(find.byKey(const Key('yes')));

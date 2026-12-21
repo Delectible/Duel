@@ -201,22 +201,25 @@ class GameInfo {
         return ('Online soon', '$name with friends is coming soon. Switch to Bots to play it now.');
       }
       if (party == null) return ('Offline', 'Playing with friends needs the internet.');
-      // One game at a time (the preview shows this game's own way back in).
-      if (party.playing) {
-        final playing = gameById(party.match!['game'])?.name ?? 'A game';
-        if (party.match!['game'] == id) {
+      // One game at a time (the preview shows this game's own way back in;
+      // home's card says which game it is).
+      final on = partyGameOn(party);
+      if (on != null) {
+        if (on == id) {
           return (
-            'In progress',
+            playingBadge(party),
             party.leftGame
-                ? 'You left this game. Your seat is waiting: tap Game In Progress to take it back.'
+                ? 'You left this game. Rejoin takes your seat back as it stands.'
                 : party.inGame
                 ? 'You’re playing this one.'
                 : 'This game started before you joined. You’ll be in the next one.',
           );
         }
+        final playing = gameById(on)?.name ?? 'a game';
         return (
-          'In progress',
-          '$playing is being played. Finish it first${party.isHost ? ', or end it from the party screen' : ''}.',
+          'After the game',
+          'Your party is playing $playing. Other games open once it’s over'
+              '${party.isHost ? ', or when you end it (on home or the party screen)' : ''}.',
         );
       }
       if (!tile && party.mode == 'host' && !party.isHost) {
@@ -225,6 +228,16 @@ class GameInfo {
     }
     return null;
   }
+
+  /// The badge on the tile of the game your party is playing (the tile
+  /// stays lit: it's the way back in).
+  static String playingBadge(PartyService party) => outOf(party.match, party.uid) != null
+      ? 'You’re out'
+      : party.inGame
+      ? 'Playing now'
+      : party.leftGame
+      ? 'You left'
+      : 'On now';
 
   String get playersLabel {
     final counts = playerCounts;
@@ -736,6 +749,17 @@ final partyGames = <GameInfo>[
     openOnline: (party) => TourneyPartyScreen(party: party),
   ),
 ];
+
+/// The game your party is playing (its id), if any: from the match when
+/// you can see it (you're seated), else from the party's own note (you
+/// joined after it started: only those seated read the match).
+String? partyGameOn(PartyService party) {
+  if (party.playing) return party.match!['game'] as String?;
+  final note = party.nowPlaying;
+  final m = party.match;
+  if (note == null || (m != null && m['id'] == note['match'])) return null;
+  return note['game'] as String?;
+}
 
 /// A game by its id: home's or a party game.
 GameInfo? gameById(Object? id) => [...games, ...partyGames].where((g) => g.id == id).firstOrNull;

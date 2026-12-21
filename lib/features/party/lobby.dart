@@ -9,7 +9,7 @@ import '../../games/catalog.dart';
 
 /// Leaving and coming back to a party's game, the same on every screen:
 /// what leaving means, the pause while the host decides about someone who
-/// left, Game In Progress, and the host ending a game. Everything here
+/// left, Rejoin, and the host ending a game. Everything here
 /// reads the match the server keeps, so every phone shows the same.
 
 String gameName(String? id) => gameById(id)?.name ?? 'The game';
@@ -35,13 +35,15 @@ String leaveNote(PartyService party) {
 Future<bool> askRejoin(BuildContext context, PartyService party) async {
   final name = gameName(party.match?['game'] as String?);
   final stake = party.match?['stake'] as int? ?? 0;
+  // The tournament kept your buy-in while you sat out.
   final ok = await _ask(
     context,
     key: 'rejoin dialog',
     title: 'Back to $name?',
-    body:
-        'You take your seat back as it stands now (a bot may have been playing it).'
-        '${stake > 0 ? ' Your stake goes back in, as if you never left.' : ''}',
+    body: party.match?['game'] == 'tourney'
+        ? 'You’re dealt in again from the next hand, with the chips you have left.'
+        : 'You take your seat back as it stands now (a bot may have been playing it).'
+              '${stake > 0 ? ' Your stake goes back in, as if you never left.' : ''}',
     yes: 'Rejoin',
     yesColor: Toon.green,
   );

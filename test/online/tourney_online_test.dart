@@ -55,18 +55,21 @@ void main() {
   /// The tournament as the referee last published it.
   Tournament? tourney(PartyService p) => tourneyOf(p.match);
 
-  /// Sam calls (or checks) when it's Sam's turn.
-  Future<void> samPlays(PartyService sam) async {
+  /// Sam calls (or checks) when it's Sam's turn. [careful]: checks, else
+  /// folds (Sam stays in, so the tournament isn't over the moment Luca's
+  /// out: with nobody still in, it ends at once).
+  Future<void> samPlays(PartyService sam, {bool careful = false}) async {
     final tt = tourney(sam);
     final me = tt?.byId(sam.uid!);
     if (tt == null || me == null || !me.live) return;
     final table = tt.tables[me.table];
     final h = table.hand;
     if (h == null || h.over || table.turn != me.seat) return;
-    final e = await run(
-      () => sam.move({'k': 'act', 'table': me.table, 'no': h.no, 'kind': 'call', 'amount': 0}),
-    );
-    expect(e, isNull, reason: 'Sam\'s call goes in');
+    Future<String?> act(String kind) =>
+        run(() => sam.move({'k': 'act', 'table': me.table, 'no': h.no, 'kind': kind, 'amount': 0}));
+    if (careful && await act('check') == null) return;
+    final e = await act(careful ? 'fold' : 'call');
+    expect(e, isNull, reason: 'Sam\'s move goes in');
   }
 
   Future<(PartyService, PartyService)> start(
@@ -286,9 +289,10 @@ void main() {
           );
           continue;
         }
-        await samPlays(sam);
+        await samPlays(sam, careful: true);
       }
-      if (luca.match?['status'] == 'over') return; // Luca won it outright: nothing to watch.
+      // Not over (Sam's still in): there's the rest to watch.
+      expect(luca.match?['status'], 'live', reason: 'Sam is still in');
       expect(find.byKey(const Key('tourney out')), findsOneWidget, reason: 'Luca went out');
       expect(
         settledWhenOut,
@@ -310,6 +314,31 @@ void main() {
       await wait(3000);
       await shot(tester, 'party_tourney_holecam_$phone');
       expect(find.byKey(const Key('cam icon')), findsOneWidget, reason: 'the hole cam has its camera');
+
+      // Back to the party (home): its card says you're out, and Watch is
+      // the way back to the board (nothing to rejoin).
+      await tester.tap(find.byKey(const Key('watch back')));
+      await wait(600);
+      await tester.tap(find.byKey(const Key('board back')));
+      await wait(600);
+      await tester.tap(find.byKey(const Key('over leave')));
+      await wait(1500);
+      expect(luca.leftGame, isTrue);
+      expect(find.byType(TourneyPartyScreen), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('party game card')));
+      await wait();
+      expect(find.textContaining('You went out in '), findsOneWidget);
+      expect(find.byKey(const Key('home rejoin')), findsNothing);
+      expect(find.text('You’re out'), findsOneWidget, reason: 'the lounge tile says so too');
+      await shot(tester, 'party_tourney_home_out_$phone');
+      await tester.tap(find.byKey(const Key('home watch')));
+      await wait(1500);
+      expect(find.byKey(const Key('tourney board')), findsOneWidget, reason: 'straight to the board');
+      // Under it, the out card (out already: nothing to rejoin).
+      await tester.tap(find.byKey(const Key('board back')));
+      await wait(600);
+      expect(find.byKey(const Key('tourney out')), findsOneWidget);
+      expect(find.byKey(const Key('left game')), findsNothing, reason: 'out already: nothing to rejoin');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await wait();

@@ -19,6 +19,7 @@ import '../../../core/theme/toon.dart';
 import '../../../features/party/lobby.dart';
 import '../../../features/party/party_call.dart';
 import '../../../features/settings/sound_controls.dart';
+import '../../catalog.dart';
 import '../lounge/lounge_modes.dart';
 import 'action_bar.dart';
 import 'poker_controller.dart';
@@ -35,7 +36,8 @@ import 'tourney_live.dart';
 /// out: your chips are blinded away until you're back, as in a real
 /// tournament, and you can still finish in the money.
 
-String _ordinal(int n) => switch (n % 100) {
+/// "1st", "2nd", "11th", "23rd".
+String ordinal(int n) => switch (n % 100) {
   11 || 12 || 13 => '${n}th',
   _ => switch (n % 10) {
     1 => '${n}st',
@@ -49,6 +51,13 @@ String _ordinal(int n) => switch (n % 100) {
 Tournament? tourneyOf(Doc? m) {
   final j = ((m?['state'] as Map?)?['t'] as Map?)?.cast<String, Object?>();
   return j == null ? null : Tournament.fromJson(j);
+}
+
+/// Where you went out of the party's tournament [m] (null: still in it,
+/// or not in it).
+int? outOf(Doc? m, String? uid) {
+  final e = uid == null ? null : tourneyOf(m)?.byId(uid);
+  return e == null || e.live ? null : (e.place ?? 0);
 }
 
 /// Follows the party's tournament: the feed every screen reads (the board,
@@ -314,6 +323,12 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
     _ticket = party.ticket(_account, m);
     final t = link.feed.t;
     _draw = link.feed.now < t.startedAt && (link.feed.me?.live ?? false);
+    // Opened when you're out already (home's Watch): the board, at once.
+    if (!(link.feed.me?.live ?? true) && !t.over) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _matchId == m['id']) _openBoard();
+      });
+    }
     _finalSeen = t.events.where((e) => e.kind == 'final').lastOrNull?.n ?? 0;
     _finalShow = null;
     _place();
@@ -444,7 +459,9 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
                   ReconnectingBar(on: party.trouble),
                   // Back from away: the hands folded for you meanwhile.
                   AwayNote(listenable: feed, count: () => feed.me?.autoFolds ?? 0, overTable: true),
-                  if (party.leftGame && m != null)
+                  // Left with chips still in front of you (out already, the
+                  // out card says so: nothing to rejoin).
+                  if (party.leftGame && m != null && (me?.live ?? true))
                     Positioned.fill(
                       child: LeftCard(party: party, onLeave: () => toParty(context)),
                     )
@@ -658,7 +675,7 @@ class _OutCard extends StatelessWidget {
                     Face(feed.you, size: 64),
                     const SizedBox(height: 8),
                     Text(
-                      'Out in ${_ordinal(place)}',
+                      'Out in ${ordinal(place)}',
                       textAlign: TextAlign.center,
                       style: Toon.text(28, weight: FontWeight.w700),
                     ),
@@ -667,7 +684,7 @@ class _OutCard extends StatelessWidget {
                       cashed
                           ? (prize > 0
                                 ? 'In the money! ${account.money(prize)} is yours when it ends.'
-                                : 'In the money: ${_ordinal(place)} of ${t.field}.')
+                                : 'In the money: ${ordinal(place)} of ${t.field}.')
                           : '${place - 1} still in. Watch the rest: every table, every card.',
                       textAlign: TextAlign.center,
                       style: Toon.text(16, weight: FontWeight.w500),
@@ -741,7 +758,7 @@ class _Finished extends StatelessWidget {
           ? 'Champion!'
           : place == null
           ? 'It\'s over'
-          : 'You finished ${_ordinal(place)}',
+          : 'You finished ${ordinal(place)}',
       subtitle: ended
           ? 'The tournament was stopped: places as the chips stood.'
           : place == 1
@@ -753,7 +770,7 @@ class _Finished extends StatelessWidget {
         children: [
           for (final (k, e) in standings.take(t.shares.length).indexed)
             Text(
-              '${_ordinal(e.place ?? k + 1)}  ${e.name}'
+              '${ordinal(e.place ?? k + 1)}  ${e.name}'
               '${feed.pool > 0 ? '  ${account.money(t.prizeFor(feed.pool, e.place ?? k + 1))}' : ''}',
               style: Toon.text(
                 15,
@@ -894,16 +911,18 @@ class _PartyTourneySetupState extends State<PartyTourneySetup> {
       builder: (context, _) {
         final pool = _buyIn * _field;
         final shares = Tournament.paidFor(_field);
-        final playing = party.playing;
+        // Joined after it started: the party's own note says what's on.
+        final on = partyGameOn(party);
+        final playing = on != null;
         final vote = party.mode == 'vote';
         final canPick = party.canStart || vote;
         final people = party.size;
         final why = !party.inParty
             ? 'Playing with friends needs the internet.'
             : playing
-            ? (party.match?['game'] == 'tourney'
-                  ? 'The tournament is on.'
-                  : 'A game is being played. Finish it first.')
+            ? (on == 'tourney'
+                  ? 'The tournament is on.${party.seat < 0 ? ' You’re in the next one.' : ''}'
+                  : 'Your party is playing ${gameById(on)?.name ?? 'a game'}. Finish it first.')
             : people < 2
             ? 'Needs 2+ players: invite a friend.'
             : !canPick
