@@ -11,6 +11,7 @@ import '../../../core/account/account.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/screen_kind.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/table/felts.dart';
@@ -597,7 +598,7 @@ class CashWhere extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: online
         ? 'Shared tables: anyone can join you.'
-        : 'Local tables: playing on this phone (no connection). Friends can\'t join you here.',
+        : 'Local tables: playing on this ${ScreenKind.here.noun} (no connection). Friends can\'t join you here.',
     child: Container(
       key: Key(online ? 'online tables' : 'local tables'),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -608,7 +609,7 @@ class CashWhere extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(online ? Icons.public_rounded : Icons.phone_android_rounded, size: 11, color: Colors.white),
+          Icon(online ? Icons.public_rounded : ScreenKind.here.icon, size: 11, color: Colors.white),
           // Just the icon in the narrow side panel (phone on its side).
           if (!SidePanel.of(context)) ...[
             const SizedBox(width: 3),

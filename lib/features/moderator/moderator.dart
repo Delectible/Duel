@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
 import '../../core/online/party.dart';
+import '../../core/online/screen_kind.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import 'mod_admin.dart';
@@ -23,9 +24,9 @@ Future<void> openModerator(BuildContext context, {ModApi? api}) async {
   final account = AccountScope.maybeRead(context);
   final use = api ?? (party == null ? null : RefereeModApi(party));
   if (use == null) {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(const SnackBar(content: Text('Online is off on this phone: no moderator tools.')));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text('Online is off on this ${ScreenKind.here.noun}: no moderator tools.')),
+    );
     return;
   }
   await Navigator.of(context).push(
@@ -135,7 +136,7 @@ class _ModLoginScreenState extends State<ModLoginScreen> {
                     const SizedBox(height: 6),
                     Text(
                       widget.message ??
-                          'Enter the moderator password once. This player stays a moderator on any phone '
+                          'Enter the moderator password once. This player stays a moderator on any device '
                               'they move to, until another moderator revokes it.',
                       textAlign: TextAlign.center,
                       style: Toon.text(14, weight: FontWeight.w500),

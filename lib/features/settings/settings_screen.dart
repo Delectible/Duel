@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
+import '../../core/online/screen_kind.dart';
 import '../../core/app_info.dart';
 import '../../core/debug/perf.dart';
 import '../../core/theme/split_page.dart';
@@ -56,7 +57,8 @@ class SettingsScreen extends StatelessWidget {
                         const SizedBox(height: 2),
                         FittedBox(
                           child: Text(
-                            t.label,
+                            // "Match computer" in a desktop browser.
+                            t == ThemeChoice.system ? 'Match ${ScreenKind.here.noun}' : t.label,
                             style: Toon.text(
                               15,
                               color: Toon.on(account.theme == t ? Toon.yellow : Toon.card),

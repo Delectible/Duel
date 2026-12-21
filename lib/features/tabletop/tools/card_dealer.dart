@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/help/game_guide.dart';
+import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
@@ -361,10 +362,10 @@ class _CardDealerState extends State<CardDealer> {
     return ToolPage(
       title: 'Card dealer',
       subtitle: v.dealt && g != null
-          ? '${g.name} · ${v.playing.length} players${c.shared ? '' : ' · one phone'}'
+          ? '${g.name} · ${v.playing.length} players${c.shared ? '' : ' · one ${ScreenKind.here.noun}'}'
           : (c.shared
-                ? 'Your party\'s deck: hands stay on each phone'
-                : 'One phone in the middle, passed round'),
+                ? 'Your party\'s deck: each hand on its own screen'
+                : '${ScreenKind.here.oneForAll}, taking turns'),
       actions: [
         if (!setup && v.dealt)
           Padding(
@@ -1118,7 +1119,7 @@ class _CardDealerState extends State<CardDealer> {
       key: const Key('next seat'),
       color: Toon.blue,
       padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
-      tooltip: 'Hide these cards and pass the phone to ${next?.name ?? 'the next player'}',
+      tooltip: 'Hide these cards and hand over to ${next?.name ?? 'the next player'}',
       onPressed: next == null ? null : _next,
       child: Row(
         mainAxisSize: MainAxisSize.min,

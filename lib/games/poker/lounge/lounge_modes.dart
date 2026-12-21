@@ -83,7 +83,7 @@ class LoungeMode {
       'No house cut: everything you win comes from another player or a bot, and everything you lose goes to '
           'one.',
       'A table unlocks once your balance covers its full buy-in. The bots get tougher as the stakes rise.',
-      'No connection? The tables play on this phone instead (marked Local): everything works, but friends '
+      'No connection? The tables play right here instead (marked Local): everything works, but friends '
           'can\'t join you there.',
     ],
     tableTitle: 'The tables',

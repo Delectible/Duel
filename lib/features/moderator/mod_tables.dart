@@ -148,14 +148,14 @@ class TablesTab extends StatelessWidget {
           title: 'More',
           note: 'check-ins, card dealers, scoreboards',
           children: [
-            const ModHeading('Check-ins', note: 'phones at the shared tables'),
+            const ModHeading('Check-ins', note: 'devices at the shared tables'),
             if (docs(data['here']).isEmpty) Text('None.', style: Toon.text(15, color: Toon.muted)),
             for (final h in docs(data['here']))
               ModRow(
                 title: '${h['id']}',
                 lines: [
                   doc(h['phones']).isEmpty
-                      ? 'No phones'
+                      ? 'No devices'
                       : doc(
                           h['phones'],
                         ).entries.map((e) => '${short(e.key)} ${ago(asInt(e.value), span: true)}').join(', '),
