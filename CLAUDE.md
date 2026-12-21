@@ -16,6 +16,7 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
 |---|---|
 | Where things are in `lib/` and the engine, game by game | `docs/dev/app.md` |
 | Online code: parties, matches, wallet, tables, friends, devices, moderators, the referee | `docs/dev/online.md` (plan: `docs/ONLINE.md`) |
+| Tabletop helpers (score counter, dice, chip bank, Bank! at the table…): party sessions, adding one | `docs/dev/helpers.md` |
 | The browser version and desktop input | `docs/dev/browser.md` (decisions: `docs/WEB.md`) |
 | CI, signing, Play / TestFlight, store listing | `docs/dev/pipeline.md` |
 | First-guess numbers and loose ends | `docs/dev/open-threads.md` |

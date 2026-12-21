@@ -1,3 +1,5 @@
+import 'dart:ui' show FlutterView, PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 
 import '../web/desktop.dart';
@@ -21,10 +23,20 @@ enum ScreenKind {
   static ScreenKind get here {
     if (debugHere != null) return debugHere!;
     if (Desktop.browser) return desktop;
-    final views = WidgetsBinding.instance.platformDispatcher.views;
+    final views = _views;
     final view = views.isEmpty ? null : views.first;
     if (view == null) return phone;
     return (view.physicalSize / view.devicePixelRatio).shortestSide >= 600 ? tablet : phone;
+  }
+
+  /// The app's windows (the binding's, so tests' sizes count; before
+  /// there is one, the engine's).
+  static Iterable<FlutterView> get _views {
+    try {
+      return WidgetsBinding.instance.platformDispatcher.views;
+    } catch (_) {
+      return PlatformDispatcher.instance.views;
+    }
   }
 
   /// Tests: this app's kind, whatever it runs on.

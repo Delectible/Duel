@@ -304,17 +304,46 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   (`shownLine`). Back from the background (`Away`), a hand or more
   behind: party poker rebuilds (`onReset`), cash `_resync`s; the current
   hand's moves so far play at once (`_rushTo`).
+- The party's helper session (`server/lib/src/party_helper.dart`, `POST
+  /v1/parties/<id>/helper`; app side in `docs/dev/helpers.md`): the
+  party doc's `helper` {kind, panel, id, by, at} is the one Tabletop
+  helper open. Only the host opens one (`{kind, panel}`; same kind keeps
+  the id and moves the panel), or closes it (`{kind: null, id}`; no id
+  also clears a member's ask); a member sends `{ask: kind}` →
+  `helperAsk` {by, kind, at}. It ends by itself when the host leaves the
+  party or a game starts (`_start`); `helperEnded` {kind, id, by (name),
+  why: closed | left | game, at}. Refused while the party's game is live.
+  Every hello carries the app's `screen` (phone / tablet / desktop) →
+  `screens {uid: kind}` (dropped on leaving). Tests:
+  `server/test/party_helper_test.dart`.
 - Tabletop's watch-the-host helpers (`server/lib/src/tools.dart`,
   `POST /v1/tools/<party> {tool, state}`; `{}` just reads): one doc
   `tools/{party}` {members, host, version, and per tool (dice, coin,
-  wheel, teams, bank) `{state, n}`, `n` bumped on each change}. Only the
+  wheel, teams) `{state, n}`, `n` bumped on each change}. Only the
   host writes (403 otherwise), state ≤ 20000 JSON chars; members read;
-  `_put` (party life), dropped with the party. App: `SharedTool`
+  `_put` (party life), dropped with the party. Bank! at the table is the
+  exception: `{tool: bank, op}` runs a `BankTable` op
+  (`duel_engine/bank/bank_table.dart`; `bank: {table, n}`): the host sets
+  up (`new` with names, uids, session), rolls, adjusts, undoes; anyone
+  banks their own entry (`bank {p, round, at}`, checked against the
+  round and roll so a late tap can't bank the next one), claims an
+  unowned one (`adopt`) or leaves; op ids dedupe resends; 409 with the
+  reason when refused. App: `SharedTool`
   (`features/tabletop/tools/shared_tool.dart`): watches the doc,
-  `send()` for the host, `watching` for everyone else; `PartyKeyed`
-  rebuilds a tool when the party changes; `PartyButton` opens the party
-  screen from any helper. Tests: `server/test/tools_test.dart`,
-  `test/tabletop/shared_tools_test.dart` (two phones side by side).
+  `send()` for the host, `watching` for everyone else; `sharedParty`
+  says when a tool is the party's; `PartyButton` opens the party screen
+  from any helper; Bank!: `BankTableController`. Tests:
+  `server/test/tools_test.dart`, `test/tabletop/shared_tools_test.dart`
+  (two apps side by side).
+- The party's score counter (`server/lib/src/boards.dart`, `POST
+  /v1/boards/<party> {op…}`; `{}` reads): `boards/{party}` {board
+  (`ScoreBoard` JSON), version}; a new board has `selfScores` on (each
+  their own; the host anyone's). `{op: seat}` (the host opening it) gives
+  every member an entry with their uid (a typed name that matches is
+  theirs); `adopt` claims a typed entry; `roll` {dice, sides} and `timer`
+  {from, run, reset} are anyone's and shown on every phone; answers carry
+  the referee's `now` (the timer runs on it). Tests:
+  `server/test/boards_test.dart`, `server/test/party_helper_test.dart`.
 - Tabletop's chip bank on everyone's phones (`server/lib/src/chips.dart`,
   `POST /v1/chips/<party> {op…, id}`; `{}` just reads, and seats anyone
   new): one public doc `chips/{party}` {table (engine
@@ -323,7 +352,9 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   read, only the referee writes (`_put`, party life). Seats follow the
   members on every call (`syncMembers`: newcomers sit down with the
   starting stack; leavers' seats stay, `gone`, chips and all, until they
-  rejoin or the host removes them). Rights in `ChipTable.apply`: your own
+  rejoin or the host removes them; a seat typed in by name becomes the
+  member's who joins with that name, and `adopt` claims one). Rights in
+  `ChipTable.apply`: your own
   chips (a seat with no phone is the host's); the host is the banker:
   setup, antes, paying / splitting the pot, top-ups, fixing stacks,
   resets, the button (`host:` from `party['host']`); undo

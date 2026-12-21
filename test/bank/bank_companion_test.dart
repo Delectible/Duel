@@ -22,6 +22,8 @@ void main() {
         100,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.byKey(const Key('add player')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('add player')));
       await tester.pump();
       await tester.scrollUntilVisible(
@@ -29,12 +31,16 @@ void main() {
         100,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.byKey(const Key('name 2')));
+      await tester.pump();
       await tester.enterText(find.byKey(const Key('name 2')), 'Sam');
       await tester.scrollUntilVisible(
         find.byKey(const Key('rounds 10')),
         -100,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.byKey(const Key('rounds 10')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('rounds 10')));
       await tester.pump();
       await shot(tester, 'bank_home_setup_$phone');
@@ -43,6 +49,8 @@ void main() {
         100,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.byKey(const Key('start companion')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('start companion')));
       await tester.pumpAndSettle();
       expect(find.text('Sam'), findsOneWidget);

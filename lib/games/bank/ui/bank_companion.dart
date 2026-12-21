@@ -760,7 +760,7 @@ class _BankCompanionState extends State<BankCompanion> {
         ),
       ),
     );
-    ctl.dispose();
+    // (Not disposed here: the dialog still shows it on its way out.)
     if (v != null) unawaited(c.apply({'op': 'adjust', 'p': p, 'score': v}));
   }
 
