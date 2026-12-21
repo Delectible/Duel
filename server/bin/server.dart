@@ -29,6 +29,7 @@ Future<void> main() async {
       ? _EmulatorClient()
       : await clientViaApplicationDefaultCredentials(
           scopes: [fs.FirestoreApi.datastoreScope, 'https://www.googleapis.com/auth/cloud-platform'],
+          baseClient: googleClient(),
         );
   // Counts its own requests and Firestore use for the moderator dashboard.
   final stats = ServerStats(env: env);
@@ -54,7 +55,7 @@ Future<void> main() async {
 
 /// The Firestore emulator wants "Bearer owner" for full access.
 class _EmulatorClient extends http.BaseClient {
-  final _inner = http.Client();
+  final _inner = googleClient();
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
