@@ -4,8 +4,12 @@ part of 'referee.dart';
 /// `boards/{partyId}` (the [ScoreBoard] JSON in `board`, the party's
 /// `members` and `host` for reading rights, a `version`). Every change goes
 /// through [ScoreBoard.apply], which checks who may do what: everyone adds
-/// themselves once and changes their own score (anyone's when the host
-/// allows it); the host does anything.
+/// themselves once (or claims an entry with no phone) and changes their own
+/// score (a party's board starts that way; the host can keep the score
+/// alone, or let anyone change any); anyone rolls the board's dice or runs
+/// its timer; the host does anything. `seat` gives everyone in the party an
+/// entry (the referee says who that is); a new board's entries can only be
+/// given to members. Answers carry the referee's `now` (the timer).
 extension Boards on Referee {
   Future<Doc> board(Player p, String partyId, Doc op) => store.transaction((tx) async {
     final party = await tx.get('parties/$partyId');
@@ -13,10 +17,28 @@ extension Boards on Referee {
     final members = (party['members']! as List).cast<String>();
     if (!members.contains(p.uid)) throw const RefereeError(403, "You're not in this party");
     final doc = await tx.get('boards/$partyId');
-    final board = doc?['board'] is Map ? ScoreBoard.fromJson(doc!['board']! as Map) : ScoreBoard();
+    // A party's board: everyone keeps their own score to begin with.
+    final board = doc?['board'] is Map
+        ? ScoreBoard.fromJson(doc!['board']! as Map)
+        : ScoreBoard(selfScores: true);
     if (op['op'] != null) {
+      final names = (party['names'] as Map?) ?? const {};
+      final move = {...op};
+      if (op['op'] == 'seat') {
+        move['people'] = [
+          for (final m in members) {'uid': m, 'name': '${names[m] ?? 'Player'}'},
+        ];
+      }
+      if (op['op'] == 'new' && op['players'] is List) {
+        final given = <String>{};
+        move['players'] = [
+          for (final x in op['players']! as List)
+            if (x is Map)
+              {...x, 'uid': members.contains(x['uid']) && given.add('${x['uid']}') ? x['uid'] : null},
+        ];
+      }
       try {
-        board.apply(op, by: p.uid, host: party['host'] == p.uid, now: _now);
+        board.apply(move, by: p.uid, host: party['host'] == p.uid, now: _now);
       } on ScoreError catch (e) {
         throw RefereeError(403, e.message);
       }
@@ -34,6 +56,6 @@ extension Boards on Referee {
         '${doc['members']}' != '$members') {
       _put(tx, 'boards/$partyId', out);
     }
-    return out;
+    return {...out, 'now': _now};
   });
 }

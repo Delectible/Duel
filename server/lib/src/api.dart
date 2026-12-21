@@ -17,7 +17,8 @@ import 'store.dart';
 /// - POST /v1/parties/join           {code, name, avatar, version} -> party
 /// - POST /v1/parties/<id>/bots      {bots: [{name, look, difficulty}]} -> party
 /// - POST /v1/parties/<id>/leave                             -> {}
-/// - POST /v1/parties/<id>/check     {name, avatar, version} -> party (404: it ended)
+/// - POST /v1/parties/<id>/check     {name, avatar, version, screen} -> party (404: it ended)
+/// - POST /v1/parties/<id>/helper    {kind, panel} (host; kind null: close) | {ask: kind} -> party
 /// - POST /v1/parties/<id>/start     {game, stake}           -> match
 /// - POST /v1/matches/<id>/move      {version, move}         -> match
 /// - POST /v1/matches/<id>/timeout                           -> match
@@ -87,6 +88,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       name: json['name'] is String ? json['name']! as String : 'Player',
       avatar: avatar is Map ? avatar.cast<String, Object?>() : const {},
       version: json['version'] is String ? (json['version']! as String) : '',
+      screen: json['screen'] is String ? (json['screen']! as String) : '',
     );
     try {
       return _json(200, await body(player, json) ?? {});
@@ -111,6 +113,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     )
     ..post('/v1/parties/<id>/leave', (Request q, String id) => call(q, (p, _) => referee.leaveParty(p, id)))
     ..post('/v1/parties/<id>/check', (Request q, String id) => call(q, (p, _) => referee.checkParty(p, id)))
+    ..post(
+      '/v1/parties/<id>/helper',
+      (Request q, String id) => call(q, (p, b) => referee.partyHelper(p, id, b)),
+    )
     ..post(
       '/v1/parties/<id>/start',
       (Request q, String id) => call(

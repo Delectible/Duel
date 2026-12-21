@@ -10,9 +10,10 @@ class ScorePlayer {
   /// An index into the app's palette.
   int color;
 
-  /// Who added themselves (a party member), or null (added by the host or
-  /// on this phone).
-  final String? uid;
+  /// The party member whose entry it is (added for them, by themselves, or
+  /// claimed: "that's me"), or null: someone without a phone, or a board
+  /// on this phone.
+  String? uid;
 
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'color': color, 'uid': ?uid};
   static ScorePlayer fromJson(Map<Object?, Object?> j) => ScorePlayer(
@@ -103,6 +104,8 @@ class ScoreBoard {
     List<ScoreEntry>? log,
     this.round = 1,
     this.nextId = 1,
+    this.roll,
+    this.timer,
   }) : steps = steps ?? [1, 5, 10],
        players = players ?? [],
        log = log ?? [];
@@ -136,6 +139,23 @@ class ScoreBoard {
   /// The round being played.
   int round;
   int nextId;
+
+  /// The last dice anyone rolled from the board, for everyone to see:
+  /// {dice, sides, by, n (counts rolls), at}.
+  Map<String, Object?>? roll;
+
+  /// The board's timer, the same on every phone: {from (seconds counted
+  /// down, null: a stopwatch), spent (ms before [at]), running, at}.
+  Map<String, Object?>? timer;
+
+  /// The timer's time gone (ms) at [now] (ms since epoch, the referee's).
+  int timerSpent(int now) {
+    final t = timer;
+    if (t == null) return 0;
+    final spent = (t['spent'] as num?)?.toInt() ?? 0;
+    final at = (t['at'] as num?)?.toInt() ?? now;
+    return spent + (t['running'] == true ? max(0, now - at) : 0);
+  }
 
   int score(String id) => start + log.where((e) => e.player == id).fold(0, (a, e) => a + e.delta);
 
@@ -186,6 +206,11 @@ class ScoreBoard {
   /// [host] says whether [by] is the party's host. [now] stamps entries.
   ///
   /// Ops: `{op: add, name, color, self}` · `{op: remove, id}` ·
+  /// `{op: adopt, id}` (a member claims an entry with no phone: "that's
+  /// me") · `{op: seat, people: [{uid, name}]}` (the host: everyone in the
+  /// party gets an entry; one typed with their name becomes theirs) ·
+  /// `{op: roll, dice, sides}` and `{op: timer, from, run, reset}` (anyone:
+  /// shown on every phone) ·
   /// `{op: edit, id, name, color}` · `{op: score, id, delta, note}` ·
   /// `{op: round, scores: {id: delta}, note}` (a whole round, then on to the
   /// next) · `{op: undo}` · `{op: next}` (next round) ·
@@ -215,6 +240,71 @@ class ScoreBoard {
             uid: self ? by : null,
           ),
         );
+      case 'adopt':
+        need(!local, 'Only a party member can claim an entry');
+        need(!players.any(mine), 'You\'re on the board already');
+        final p = player('${op['id']}');
+        need(p != null, 'No such player');
+        need(p!.uid == null, 'That\'s someone else\'s');
+        p.uid = by;
+      case 'seat':
+        need(boss, 'Only the host seats the party');
+        for (final m in (op['people'] as List?) ?? const []) {
+          if (m is! Map || m['uid'] is! String) continue;
+          final uid = m['uid']! as String;
+          if (players.any((p) => p.uid == uid) || players.length >= 16) continue;
+          final name = '${m['name'] ?? 'Player'}'.trim();
+          // Typed in already (by the host, before they joined): theirs now.
+          final typed = players
+              .where((p) => p.uid == null && p.name.toLowerCase() == name.toLowerCase())
+              .firstOrNull;
+          if (typed != null) {
+            typed.uid = uid;
+            continue;
+          }
+          final used = {for (final p in players) p.color};
+          players.add(
+            ScorePlayer(
+              id: 'p${nextId++}',
+              name: name.isEmpty ? 'Player ${players.length + 1}' : name.substring(0, min(24, name.length)),
+              color: List.generate(12, (i) => i).firstWhere((i) => !used.contains(i), orElse: () => 0),
+              uid: uid,
+            ),
+          );
+        }
+      case 'roll':
+        final dice = op['dice'];
+        need(
+          dice is List && dice.isNotEmpty && dice.length <= 12 && dice.every((d) => d is int),
+          'Not a roll',
+        );
+        final sides = op['sides'];
+        roll = {
+          'dice': [...dice! as List],
+          'sides': sides is int ? sides : 6,
+          'by': ?by,
+          'n': ((roll?['n'] as num?)?.toInt() ?? 0) + 1,
+          'at': now,
+        };
+      case 'timer':
+        final t = {...?timer};
+        final spent = timerSpent(now);
+        if (op.containsKey('from') || op['reset'] == true) {
+          final from = op.containsKey('from') ? op['from'] : t['from'];
+          need(from == null || (from is int && from > 0 && from <= 24 * 3600), 'How long?');
+          t
+            ..['from'] = from
+            ..['spent'] = 0
+            ..['running'] = false;
+        } else {
+          t['spent'] = spent;
+        }
+        if (op['run'] is bool) t['running'] = op['run'];
+        t['at'] = now;
+        if (!t.containsKey('from')) t['from'] = 60;
+        t['by'] = by;
+        t['n'] = ((timer?['n'] as num?)?.toInt() ?? 0) + 1;
+        timer = t;
       case 'remove':
         final p = player('${op['id']}');
         need(p != null, 'No such player');
@@ -334,6 +424,8 @@ class ScoreBoard {
     'log': [for (final e in log) e.toJson()],
     'round': round,
     'nextId': nextId,
+    'roll': ?roll,
+    'timer': ?timer,
   };
 
   static ScoreBoard fromJson(Map<Object?, Object?> j) => ScoreBoard(
@@ -353,6 +445,8 @@ class ScoreBoard {
     log: [for (final e in (j['log'] as List?) ?? const []) ScoreEntry.fromJson(e as Map)],
     round: j['round'] as int? ?? 1,
     nextId: j['nextId'] as int? ?? 1,
+    roll: (j['roll'] as Map?)?.cast<String, Object?>(),
+    timer: (j['timer'] as Map?)?.cast<String, Object?>(),
   );
 
   ScoreBoard copy() => fromJson(toJson());

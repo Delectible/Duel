@@ -5,7 +5,7 @@ import 'package:duel_server/duel_server.dart';
 import 'package:test/test.dart';
 
 /// The party's scoreboard: everyone adds themselves once and scores their
-/// own; the host adds anyone and does anything, and can let anyone score.
+/// own (unless the host keeps the score); the host adds anyone and does anything, and can let anyone score.
 void main() {
   const luca = Player(uid: 'luca', name: 'Luca'), sam = Player(uid: 'sam', name: 'Sam');
   const kim = Player(uid: 'kim', name: 'Kim');
@@ -29,7 +29,10 @@ void main() {
     d = await ref.board(luca, id, {'op': 'add', 'name': 'Gran'});
     d = await ref.board(luca, id, {'op': 'add', 'name': 'Grandpa'});
     final samId = idOf(d, 'Sam'), gran = idOf(d, 'Gran');
-    // The host keeps the score until players may enter their own.
+    // Everyone keeps their own score to begin with; the host can keep it
+    // alone instead, until players may enter their own again.
+    expect(ScoreBoard.fromJson(board(d)).selfScores, isTrue);
+    d = await ref.board(luca, id, {'op': 'settings', 'selfScores': false});
     await expectLater(
       ref.board(sam, id, {'op': 'score', 'id': samId, 'delta': 5}),
       throwsA(isA<RefereeError>()),

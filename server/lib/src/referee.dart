@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:duel_engine/bank/bank_table.dart';
 import 'package:duel_engine/blackjack/bj_bot.dart';
 import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -27,6 +28,7 @@ part 'boards.dart';
 part 'chips.dart';
 part 'decks.dart';
 part 'tools.dart';
+part 'party_helper.dart';
 part 'cash_tables.dart';
 part 'moderation.dart';
 part 'friends.dart';
@@ -51,10 +53,20 @@ class RefereeError implements Exception {
 /// Who's asking: a signed-in player (Firebase uid) with their display name
 /// and face (as the app sends them).
 class Player {
-  const Player({required this.uid, required this.name, this.avatar = const {}, this.version = ''});
+  const Player({
+    required this.uid,
+    required this.name,
+    this.avatar = const {},
+    this.version = '',
+    this.screen = '',
+  });
   final String uid;
   final String name;
   final Doc avatar;
+
+  /// What they're on: `phone`, `tablet` or `desktop` (empty from older
+  /// apps): shown by their name in the party's helpers.
+  final String screen;
 
   /// The app's version ("0.9.3"; empty from apps older than this): kept
   /// per member so an older app can tell its player to update.
@@ -127,6 +139,7 @@ class Referee {
       'names': {host.uid: cleanName(host.name)},
       'avatars': {host.uid: host.avatar},
       'versions': {if (host.version.isNotEmpty) host.uid: host.version},
+      'screens': {if (PartyHelpers.screens.contains(host.screen)) host.uid: host.screen},
       'bots': <Doc>[],
       'mode': modes.contains(mode) ? mode : 'host',
       'votes': <String, Object?>{},
@@ -164,6 +177,7 @@ class Referee {
     if (p.version.isNotEmpty) {
       party['versions'] = {...((party['versions'] as Map?) ?? const {}), p.uid: p.version};
     }
+    _noteScreen(party, p);
     party['members'] = members;
     _seen(party, p.uid);
     await _tidyParty(tx, party, by: p.uid);
@@ -209,8 +223,13 @@ class Referee {
     }
     (party['names']! as Map).remove(p.uid);
     (party['avatars']! as Map).remove(p.uid);
+    (party['screens'] as Map?)?.remove(p.uid);
     party['members'] = members;
-    if (party['host'] == p.uid) party['host'] = members.first;
+    // The host going ends the helper they had open, for everyone.
+    if (party['host'] == p.uid) {
+      _endHelper(party, 'left');
+      party['host'] = members.first;
+    }
     _put(tx, 'parties/$id', party);
   });
 
@@ -365,6 +384,8 @@ class Referee {
     );
     party['matchId'] = match['id'];
     _nowPlaying(party, match);
+    // A game for the party: the helper that was open closes.
+    _endHelper(party, 'game');
     _put(tx, 'parties/$partyId', party);
     _startPushes(tx, match);
     return match;
