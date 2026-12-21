@@ -22,6 +22,7 @@ import '../session/screen_awake.dart';
 class OnlineLink {
   OnlineLink(this.party) : _matchId = party.match!['id']! as String {
     party.addListener(_changed);
+    Away.notifier.addListener(_awayChanged);
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
   }
 
@@ -134,7 +135,51 @@ class OnlineLink {
   int? _claimed;
   DateTime _claimedAt = DateTime.now();
 
+  // --- Coming back to the app -------------------------------------------------
+
+  /// Whether this table is well behind the server: rebuilt at once when
+  /// the app comes back ([onReset]) rather than playing the missed moves
+  /// through. Games that read the move log needn't set it ([jumpAt] moves
+  /// behind); games that follow rounds say how they stand.
+  bool Function()? farBehind;
+
+  /// Moves behind (in the log) that count as well behind.
+  static const jumpAt = 3;
+
+  bool get _farBehind => farBehind?.call() ?? moves.length - cursor >= jumpAt;
+
+  var _wasAway = false;
+  DateTime? _backAt;
+
+  void _awayChanged() {
+    if (_disposed) return;
+    if (Away.now) {
+      _wasAway = true;
+      return;
+    }
+    if (!_wasAway) return;
+    _wasAway = false;
+    // What happened meanwhile may still be on its way: watch a few seconds.
+    _backAt = DateTime.now();
+    _jumpIfBehind();
+  }
+
+  void _jumpIfBehind() {
+    final back = _backAt;
+    if (back == null) return;
+    if (DateTime.now().difference(back) > const Duration(seconds: 6) || !live) {
+      _backAt = null;
+      return;
+    }
+    if (_farBehind) {
+      _backAt = null;
+      onReset?.call();
+    }
+  }
+
   void _changed() {
+    if (_disposed) return;
+    _jumpIfBehind();
     if (_disposed) return;
     final m = _match;
     if (m?['turnAt'] != _turnAt) {
@@ -194,6 +239,7 @@ class OnlineLink {
   void dispose() {
     _disposed = true;
     _tick.cancel();
+    Away.notifier.removeListener(_awayChanged);
     party.removeListener(_changed);
   }
 }

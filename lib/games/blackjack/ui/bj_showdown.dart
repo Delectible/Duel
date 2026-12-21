@@ -16,6 +16,8 @@ class ShowdownController extends BjController {
     _yourStack = _chips[_seat];
     // Rounds already over before this phone came in aren't played back.
     _shown = _log.length;
+    // Back to the app a round or more behind: straight to the current one.
+    link.farBehind = () => _log.length > _shown + 1;
     _seatUp(_shownStacks);
     party.addListener(_sync);
     // The clock on your bet or move, counting down.

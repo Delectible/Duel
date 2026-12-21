@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.11.0';
+  static const version = '1.11.1';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,10 +24,9 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'New: the table helper works with your party. Tap Party to start or change one. The host runs '
-      'each helper and everyone watches live: Bank! scores and rolls, dice, coin, spinner and teams. '
-      'In the chip bank the host is the banker. Online poker: cards you show reach everyone, long '
-      'chat bubbles stay up to read, and coming back to the app jumps to the current hand.';
+      'Coming back to Duel mid-game now jumps straight to where every online game is, instead of '
+      'replaying the moves you missed. Also in 1.11: the table helper works with your party, the host '
+      'runs each helper, and online poker shows reach everyone.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[

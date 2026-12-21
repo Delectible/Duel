@@ -36,6 +36,8 @@ class GopsController extends ChangeNotifier implements Resumable {
         ? [you, ...Persona.bots(bots, _rng)]
         : personasFromJson(saved['personas'], you);
     l?.party.addListener(_onServer);
+    // Back to the app a prize or more behind: straight to the current one.
+    l?.farBehind = () => _serverRounds > game.history.length + 1;
     _start();
   }
 

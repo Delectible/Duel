@@ -915,6 +915,11 @@ Bots first; online with a party comes later (each needs the referee).
   behind and the table jumps to the one being played, whose moves so far
   play at once (party poker and the cash tables).
 
+- [~] **70.4 Catch-up in every online game**: back to the app well
+  behind (three moves or more; a round in Goofspiel and Blackjack
+  Showdown), the table is rebuilt at the current position instead of
+  playing the missed moves through.
+
 ### 69. Parties in the table helper (requested 2026-12-20)
 
 - [x] **69.1 Party button in the table helper** → 1.11.0 · 2026-12-21 · a06e30c ·: on the helper's home,

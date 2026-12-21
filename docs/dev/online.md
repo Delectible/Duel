@@ -303,7 +303,10 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   shown cards up `seeShown`; too late, a bubble by their seat
   (`shownLine`). Back from the background (`Away`), a hand or more
   behind: party poker rebuilds (`onReset`), cash `_resync`s; the current
-  hand's moves so far play at once (`_rushTo`).
+  hand's moves so far play at once (`_rushTo`). Every other online game:
+  `OnlineLink` watches `Away`; back and `farBehind` (3+ log moves, or the
+  game's own rule: Goofspiel, Blackjack Showdown) it calls `onReset`, and
+  `OnlineGameFrame` rebuilds the table from the server's state.
 - Tabletop's watch-the-host helpers (`server/lib/src/tools.dart`,
   `POST /v1/tools/<party> {tool, state}`; `{}` just reads): one doc
   `tools/{party}` {members, host, version, and per tool (dice, coin,
