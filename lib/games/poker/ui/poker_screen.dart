@@ -684,19 +684,21 @@ extension on _PokerScreenState {
     );
   }
 
-  /// Online: Rematch once the whole table is done (everyone asks).
+  /// Online: Rematch once the whole table is done (everyone asks); a game
+  /// stopped early asks the host ([PartyService.rematchButton]).
   VoidCallback? _rematch() {
     final party = widget.party!;
-    final m = party.match;
-    if (m == null || m['status'] != 'over') return null;
-    if (((m['rematch'] as List?) ?? const []).contains(party.uid)) return null;
-    return () => party.rematch().then((e) {
-      if (e != null && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(e)));
-      }
-    });
+    return party
+        .rematchButton(
+          party.match,
+          onError: (e) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(e)));
+          },
+        )
+        .press;
   }
 
   String _againLabel() {
@@ -704,10 +706,7 @@ extension on _PokerScreenState {
     if (widget.lounge?.tier == TournamentTier.freeroll) return 'Tomorrow';
     if (widget.lounge?.boss != null || (widget.lounge?.finale ?? false)) return 'Rematch';
     if (party == null) return 'Play again';
-    final m = party.match;
-    if (m == null || m['status'] != 'over') return 'Still playing…';
-    if (((m['rematch'] as List?) ?? const []).contains(party.uid)) return 'Waiting…';
-    return 'Rematch';
+    return party.rematchButton(party.match).label;
   }
 }
 

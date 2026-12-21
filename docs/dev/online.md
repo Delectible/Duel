@@ -12,8 +12,13 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `OnlineBackend` (`firebase_backend.dart`; tests: `test/online/
   fake_server.dart` = the real referee + routes in memory, run on the
   test clock, never in `runAsync`).
-- Friend mode: `features/party/party_screen.dart` (start / join by code,
-  members, crown on the host). The host's Play! in the preview calls
+- Friend mode: `features/party/party_screen.dart` (start; "Join a Party"
+  by code; members, crown on the host; "Who picks the games?"). Quick
+  Invite (`quick_invite.dart`, on the party screen with or without a
+  party): friends as faces, most invited first (`Account.invitedCount` /
+  `invitedAt`, this phone only, never synced; then online, then seen), as
+  many as fit, then Others (or Friends when all fit) opens
+  `FriendsScreen`. The host's Play! in the preview calls
   `party.start`; home's `_MatchWatcher` opens `GameInfo.openOnline` on
   every phone (`pushGame`: a screen closed before it built doesn't stay
   `onScreen`; the preview closes only itself, `closePreview`, as the game
@@ -78,10 +83,45 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `takeSeat` / `leaveOtherTable` ask "Leave X to play Y?" (online shared
   tables); a game without the party (bot games, lounge tournament / boss,
   local cash / Blackjack tables) asks "Start a game without your party?"
-  and leaves it (`playWithoutParty`; Bots / Friend is only the bar's
-  view); the referee
+  and leaves it (`playWithoutParty`); the referee
   refuses a second table seat (`_oneSeat`); lobbies return `elsewhere`.
   `Account.seatedAt` reopens your cash / Blackjack table on launch.
+- In a party it's always Friend: `PlaySetup.mode` reads `friends` while
+  `inParty` (a party doc or a saved `Account.partyId`), so the Blackjack
+  lobby, the Lounge and bot previews can't open. The bar's Bots
+  (`Key('bar bots')`) asks first (`leavePartyForBots`, `party_call.dart`):
+  a member Leave the party, the host End the party (`endParty`) or Leave
+  (the crown passes on); Cancel stays Friend. Cash tables and casino
+  Blackjack tables always `playWithoutParty` (the party's own home table
+  still `takeSeat`s). Home doesn't reopen a saved bot game while in a
+  party. An invite or join link while seated (`Seats.current`) asks
+  "Join X?" ("You leave Y…") and gets up (`Seats.leaveAll`) before
+  joining.
+- Rematch (`Referee.rematch`; `PartyService.rematchButton` gives every
+  end card its label and press): a game that finished normally with the
+  host still seated is the usual vote (all who stayed press Rematch;
+  `mode` picks the game). A game the host ended or that stopped early
+  (`reason` not won / draw), too few left, or the host not playing
+  (`_asksHost` / `asksHost`) asks the host instead: the others' button is
+  "Ask for a rematch" (then "Asked Sam"; leavers can't ask); the host's
+  Rematch (`{start: true}`) starts the same game, stake and options for
+  the whole party at once (`next`). `hostStarts` (Blackjack Showdown)
+  lets the host start without the vote any time. The host hears it twice:
+  `RematchWatcher` (`features/party/rematch_notice.dart`, inside
+  `SocialWatcher`) shows a notice over every screen (`party.rematchAsks`:
+  "Sam is asking for a rematch", "Everyone is asking for a rematch" once
+  2+ asked and all did; Rematch / ✕, which hides it until someone else
+  asks), and a push when away (`_rematchPush`: kind `rematch`, `tag`
+  `rematch-<id>` so later asks replace it; `Push.tag` = FCM android tag,
+  `apns-collapse-id`, webpush tag). Tests: `server/test/referee_test.dart`,
+  `lobby_test.dart`, `social_test.dart`, `test/online/rematch_ask_test.dart`.
+- The host also has `POST /v1/parties/<id>/end` (`endParty`: ends a live
+  game with stakes back, deletes the party, its code and helpers, clears
+  `players/{uid}.party`, inbox note kind `ended` to the rest) and
+  `/v1/parties/<id>/mode {mode}` (`setMode`: `host` / `vote` / `first`,
+  clears votes; the party screen's "Who picks the games?", greyed while a
+  game is on). `/v1/invite {mode}` sets the mode of the party an invite
+  makes.
 - Card games online (Crazy Eights, Go Fish, Spades, Blitz): server
   `card_games.dart` (`SeededCardGame`: seed + dealer + `order` + move log
   `{p, kind, …}`, replayed through the engine; Spades: `wants` → `pairUp`

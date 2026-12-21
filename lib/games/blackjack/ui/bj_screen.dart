@@ -401,7 +401,7 @@ class _BjScreenState extends State<BjScreen> {
                   top: GameTopBar(
                     title: _showdown != null ? 'Blackjack Showdown' : 'Blackjack',
                     subtitle: _showdown != null
-                        ? 'Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
+                        ? 'Home table · Round ${_showdown!.roundNo} of ${_showdown!.roundCount} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
                         : widget.table.playChips
                         ? 'Home table${widget.doc != null ? ' · Party' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}'
                         : '${widget.table.name}${widget.doc != null ? ' · Online' : ''} · bets ${chips(widget.table.min)}–${chips(widget.table.max)}',
@@ -451,8 +451,9 @@ class _BjScreenState extends State<BjScreen> {
   );
 
   /// Showdown's end: everyone's final chips, most first (the most takes
-  /// the pot). Only the host starts a rematch; the others' phones go
-  /// along by themselves and wait for it, or head back to the party.
+  /// the pot). Only the host starts a rematch (at once, for everyone); the
+  /// others wait for it or head back to the party. The host gone: they ask
+  /// the host for one.
   Widget _over(ShowdownController c) {
     final link = widget.link!;
     final stacks = [for (var i = 0; i < c.players; i++) c.seats[i].chips];
@@ -664,7 +665,7 @@ class _Table extends StatelessWidget {
       final size = Size(box.maxWidth, box.maxHeight);
       final wide = GameLayout.wide(context);
       Offset px(Offset f) => Offset(f.dx * size.width, f.dy * size.height);
-      final felt = c.table.playChips
+      final felt = c.homeLook
           ? _kitchen
           : _clothOf(Felt.forLevel(bjTables.indexOf(c.table).clamp(0, 3), bjTables.length));
       final big = min(size.width * 0.15, size.height * (wide ? 0.16 : 0.1)).clamp(40.0, 62.0);
@@ -885,7 +886,7 @@ class _DealerFace extends StatelessWidget {
     children: [
       FaceRing(c.dealerPersona, size: 44),
       const SizedBox(width: 6),
-      NamePlate(c.dealerPersona.name, line: c.table.playChips ? 'Deals tonight' : 'Dealer'),
+      NamePlate(c.dealerPersona.name, line: c.homeLook ? 'Deals tonight' : 'Dealer'),
     ],
   );
 }

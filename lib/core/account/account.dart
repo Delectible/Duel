@@ -412,6 +412,7 @@ class Account extends ChangeNotifier {
     _memory.clear();
     _boards.clear();
     _tools.clear();
+    _invited.clear();
     _loungeGame = null;
     _botGame = null;
     _tips.clear();
@@ -559,6 +560,23 @@ class Account extends ChangeNotifier {
     } else {
       _tools[tool] = state;
     }
+    _save();
+  }
+
+  // --- Whom you invite -----------------------------------------------------------
+
+  /// How often you've invited each friend, and when last (uid -> [count,
+  /// ms]): quick invites put the usual ones first. This phone's only (not
+  /// synced).
+  final Map<String, List<int>> _invited = {};
+
+  int invitedCount(String uid) => _invited[uid]?.first ?? 0;
+  int invitedAt(String uid) => _invited[uid]?.last ?? 0;
+
+  /// You invited [uid] (saved; no rebuild, so the invites don't jump
+  /// round under your finger).
+  void invitedFriend(String uid, {DateTime? now}) {
+    _invited[uid] = [invitedCount(uid) + 1, (now ?? DateTime.now()).millisecondsSinceEpoch];
     _save();
   }
 
@@ -1127,6 +1145,9 @@ class Account extends ChangeNotifier {
       ((j['tools'] as Map?) ?? const {}).forEach((k, v) {
         if (v is Map<String, dynamic>) _tools['$k'] = v;
       });
+      ((j['invited'] as Map?) ?? const {}).forEach((k, v) {
+        if (v is List && v.length == 2 && v.every((n) => n is int)) _invited['$k'] = [...v.cast<int>()];
+      });
       for (final b in (j['boards'] as List?) ?? const []) {
         if (b is Map<String, dynamic>) _boards.add(b);
       }
@@ -1210,6 +1231,7 @@ class Account extends ChangeNotifier {
     'botGame': ?_botGame,
     if (_boards.isNotEmpty) 'boards': _boards,
     if (_tools.isNotEmpty) 'tools': _tools,
+    if (_invited.isNotEmpty) 'invited': _invited,
     if (_bosses > 0) 'bosses': _bosses,
     if (_tips.isNotEmpty) 'tips': [..._tips],
     if (_tourneys.isNotEmpty)

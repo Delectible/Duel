@@ -19,6 +19,8 @@ class ShowdownController extends BjController {
     // Back to the app a round or more behind: straight to the current one.
     link.farBehind = () => _log.length > _shown + 1;
     _seatUp(_shownStacks);
+    // The host's Rematch starts the next game for everyone.
+    link.hostStarts = true;
     party.addListener(_sync);
     // The clock on your bet or move, counting down.
     _clock = awakeTimer(const Duration(seconds: 1), (_) {
@@ -69,6 +71,10 @@ class ShowdownController extends BjController {
 
   @override
   int get youSeat => _seat;
+
+  /// A party's game: the home table, not the casino.
+  @override
+  bool get homeLook => true;
 
   @override
   bool get _local => false;
@@ -202,7 +208,6 @@ class ShowdownController extends BjController {
         _yourStack = _chips[youSeat];
         _seatUp(_chips);
       }
-      _goAlong();
       _notify();
       return;
     }
@@ -422,9 +427,9 @@ class ShowdownController extends BjController {
     );
   }
 
-  /// The host is still in this game: only they start a rematch, and
-  /// everyone else goes along (their phones ask for it by themselves once
-  /// the end is on screen). Not so (the host left): anyone may ask.
+  /// The host is still in this game: only they start a rematch (at once,
+  /// for everyone still in the party). Not so (the host left): the others
+  /// ask the host for one ([PartyService.rematchButton]).
   bool get hostDecides {
     final host = party.party?['host'], p = _people;
     if (host == null || p == null) return false;
@@ -439,19 +444,6 @@ class ShowdownController extends BjController {
   String get hostName {
     final host = party.party?['host'];
     return party.members.where((m) => m.uid == host).firstOrNull?.persona.name ?? 'the host';
-  }
-
-  var _wentAlong = false;
-
-  /// A guest's phone at the end: says yes to a rematch, so the host's
-  /// Rematch starts it for everyone still here.
-  void _goAlong() {
-    if (_wentAlong || startsRematch) return;
-    final m = party.match;
-    if (m == null || m['status'] != 'over' || m['next'] != null) return;
-    _wentAlong = true;
-    if (((m['rematch'] as List?) ?? const []).contains(party.uid)) return;
-    unawaited(party.rematch());
   }
 
   // --- Who's waiting on whom ------------------------------------------------

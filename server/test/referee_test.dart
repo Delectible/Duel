@@ -126,14 +126,95 @@ void main() {
     return m;
   }
 
-  test('forfeit: one on one, the other wins; no rematch with someone who left', () async {
+  test('forfeit: one on one, the other wins; the host starts any rematch afresh', () async {
     var m = await startGame();
     final id = m['id']! as String;
     m = await ref.forfeit(sam, id);
     expect(m['status'], 'over');
     expect((m['seats']! as List)[(m['result']! as Map)['winner']! as int], 'luca');
     expect((m['result']! as Map)['reason'], 'forfeit');
-    await expectLater(ref.rematch(luca, id), throwsA(isA<RefereeError>()));
+    // Sam left the game: no vote for them. Luca hosts: Rematch starts a new
+    // game for the party (Sam's still in it).
+    await expectLater(ref.rematch(sam, id), throwsA(isA<RefereeError>()));
+    m = await ref.rematch(luca, id);
+    final next = (await store.get('matches/${m['next']}'))!;
+    expect(next['status'], 'live');
+    expect(next['seats'], unorderedEquals(['luca', 'sam']));
+  });
+
+  test('the host quits: the other asks, the host starts it for everyone', () async {
+    var m = await startGame();
+    final id = m['id']! as String;
+    m = await ref.forfeit(luca, id);
+    expect((m['result']! as Map)['reason'], 'forfeit');
+    // Sam's Rematch asks the host (no vote can settle it without Luca).
+    m = await ref.rematch(sam, id);
+    expect(m['next'], isNull);
+    expect(m['rematch'], ['sam']);
+    // Only the host starts it.
+    await expectLater(ref.rematch(sam, id, start: true), throwsA(isA<RefereeError>()));
+    m = await ref.rematch(luca, id);
+    final next = (await store.get('matches/${m['next']}'))!;
+    expect(next['seats'], unorderedEquals(['luca', 'sam']));
+    expect((await store.get('parties/${m['party']}'))!['matchId'], next['id']);
+    // Done: asking again changes nothing.
+    expect((await ref.rematch(sam, id))['next'], next['id']);
+  });
+
+  test('the host ended it: asks go to the host; the host starts it', () async {
+    var m = await startGame();
+    final id = m['id']! as String;
+    m = await ref.endMatch(luca, id);
+    expect((m['result']! as Map)['reason'], 'ended');
+    m = await ref.rematch(sam, id);
+    expect(m['next'], isNull, reason: 'an ask, not a vote');
+    m = await ref.rematch(luca, id);
+    expect(m['next'], isNotNull);
+  });
+
+  test('the host ended it: the host\'s Rematch starts at once, no vote', () async {
+    final m = await startGame();
+    final id = m['id']! as String;
+    await ref.endMatch(luca, id);
+    expect((await ref.rematch(luca, id))['next'], isNotNull);
+  });
+
+  test('a finished game: the host can start the rematch now, whatever the vote', () async {
+    var m = await startGame();
+    final id = m['id']! as String;
+    m = await playOut(m);
+    m = await ref.rematch(sam, id);
+    expect(m['next'], isNull);
+    m = await ref.rematch(luca, id, start: true);
+    expect((await store.get('matches/${m['next']}'))!['status'], 'live');
+  });
+
+  test('how games are picked: the host changes it; votes so far go', () async {
+    final party = await ref.createParty(luca, mode: 'vote');
+    final id = party['id']! as String;
+    await ref.joinParty(sam, party['code']! as String);
+    await ref.vote(sam, id, 'connect4');
+    expect((await store.get('parties/$id'))!['votes'], hasLength(1));
+    await expectLater(ref.setMode(sam, id, 'host'), throwsA(isA<RefereeError>()), reason: 'not host');
+    await expectLater(ref.setMode(luca, id, 'chess'), throwsA(isA<RefereeError>()));
+    final p = await ref.setMode(luca, id, 'first');
+    expect(p['mode'], 'first');
+    expect(p['votes'], isEmpty);
+    // First come: Sam starts a game now.
+    expect((await ref.startMatch(sam, id, 'connect4'))['status'], 'live');
+  });
+
+  test('the host ends the party: its game ends, the code stops working', () async {
+    final m = await startGame();
+    final partyId = m['party']! as String;
+    final code = store.docs['parties/$partyId']!['code']! as String;
+    await expectLater(ref.endParty(sam, partyId), throwsA(isA<RefereeError>()), reason: 'not host');
+    await ref.endParty(luca, partyId);
+    expect(await store.get('parties/$partyId'), isNull);
+    expect(await store.get('codes/$code'), isNull);
+    expect((await store.get('matches/${m['id']}'))!['status'], 'over');
+    await expectLater(ref.joinParty(eve, code), throwsA(isA<RefereeError>()));
+    await expectLater(ref.checkParty(sam, partyId), throwsA(isA<RefereeError>()));
   });
 
   test('a rematch when both ask (the other side starts)', () async {

@@ -112,7 +112,7 @@ void main() {
     // Kim leaves: their seat stays (gone) with the cards; their copy goes.
     await ref.leaveParty(kim, id);
     final t = await ref.deckTable(luca, id, const {});
-    final seat = (t['seats']! as List).cast<Map>().firstWhere((s) => s['id'] == 'kim');
+    final seat = (t['seats']! as List).cast<Map<Object?, Object?>>().firstWhere((s) => s['id'] == 'kim');
     expect(seat['gone'], isTrue);
     expect(seat['n'], 17);
     expect(await ref.store.get('deck/$id/hands/kim'), isNull);

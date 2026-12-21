@@ -670,6 +670,53 @@ void main() {
       expect(device('sam', 'phone-sam')['fcm'], isNull);
     });
 
+    test('asking for a rematch reaches the host if away; asks add up', () async {
+      await sayHello(luca, fcm: 'luca-token', away: true);
+      await sayHello(sam, fcm: 'sam-token');
+      await sayHello(eve, fcm: 'eve-token');
+      final party = await ref.createParty(luca);
+      await ref.joinParty(sam, party['code']! as String);
+      await ref.joinParty(eve, party['code']! as String);
+      final m = await ref.startMatch(luca, party['id']! as String, 'crazy8');
+      final id = m['id']! as String;
+      await ref.endMatch(luca, id);
+      pusher.sent.clear();
+      await ref.rematch(sam, id);
+      expect(pusher.sent.single.token, 'luca-token');
+      expect(pusher.sent.single.push.body, 'Sam is asking for a rematch of Crazy Eights.');
+      expect(pusher.sent.single.push.data['kind'], 'rematch');
+      expect(pusher.sent.single.push.tag, 'rematch-$id', reason: 'the next ask replaces it');
+      // Asking twice sends nothing new.
+      pusher.sent.clear();
+      await ref.rematch(sam, id);
+      expect(pusher.sent, isEmpty);
+      await ref.rematch(eve, id);
+      expect(pusher.sent.single.push.body, 'Everyone is asking for a rematch of Crazy Eights.');
+      // Luca in the app: the notice there does it, no notification.
+      await sayHello(luca, fcm: 'luca-token');
+      pusher.sent.clear();
+      await ref.rematch(luca, id);
+      expect(pusher.sent.where((s) => s.push.data['kind'] == 'rematch'), isEmpty);
+    });
+
+    test('ending the party tells the others in the app', () async {
+      final party = await partyOfTwo();
+      pusher.sent.clear();
+      await ref.endParty(luca, party['id']! as String);
+      expect(pusher.sent, isEmpty, reason: 'no notification for this');
+      expect((memory.docs['inbox/sam']!['data']! as Map)['kind'], 'ended');
+      expect(memory.docs['inbox/luca'], isNull);
+      expect(memory.docs['players/sam']!['party'], isNull);
+    });
+
+    test('inviting a friend can start a party that votes', () async {
+      await sayHello(luca);
+      await sayHello(sam);
+      await ref.addFriend(luca, code: memory.docs['players/sam']!['friendCode']! as String);
+      final r = await ref.invite(luca, 'sam', mode: 'vote');
+      expect((r['party']! as Map)['mode'], 'vote');
+    });
+
     test('bots get no notifications', () async {
       await sayHello(luca, fcm: 'luca-token', away: true);
       final party = await ref.createParty(luca);

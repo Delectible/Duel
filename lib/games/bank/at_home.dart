@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Bank! with two dice.
 const bankAtHome = HomeGuide(
+  helpers: [HomeHelper.bank, HomeHelper.dice],
   needs: [
     (Icons.casino_rounded, 'Two ordinary six-sided dice.'),
     (Icons.groups_rounded, '2 or more players. The more, the louder.'),

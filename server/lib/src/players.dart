@@ -487,6 +487,47 @@ extension Players on Referee {
     }
   }
 
+  /// Someone asked for a rematch of [match] that the host hasn't started:
+  /// the host hears who's asking, if their app is away (in the app, a
+  /// notice follows the match). One notification per match on the phone
+  /// (`tag`): each new ask replaces it, naming everyone so far, "Everyone"
+  /// once all the others have.
+  void _rematchPush(Tx tx, Doc match, Doc party) {
+    final host = party['host'] as String?;
+    final asked = ((match['rematch'] as List?) ?? const []).cast<String>();
+    if (host == null || asked.contains(host)) return;
+    final seats = (match['seats']! as List).cast<String>();
+    final names = (match['names']! as List).cast<Object?>();
+    final bots = (match['bots'] as List?) ?? const [];
+    final members = ((party['members'] as List?) ?? const []).cast<String>();
+    final others = [
+      for (final (i, s) in seats.indexed)
+        if (s != host && (i >= bots.length || bots[i] == null) && members.contains(s)) s,
+    ];
+    final askers = [
+      for (final s in others)
+        if (asked.contains(s)) '${names[seats.indexOf(s)] ?? 'Someone'}',
+    ];
+    if (askers.isEmpty) return;
+    final game = gameNames[match['game']] ?? 'your game';
+    final who = askers.length > 1 && askers.length == others.length
+        ? 'Everyone is'
+        : askers.length == 1
+        ? '${askers.single} is'
+        : '${askers.sublist(0, askers.length - 1).join(', ')} and ${askers.last} are';
+    Outbox.queue(
+      tx,
+      Push(
+        uid: host,
+        title: 'Rematch?',
+        body: '$who asking for a rematch of $game.',
+        data: {'kind': 'rematch', 'party': '${party['id']}', 'match': '${match['id']}'},
+        onlyIfAway: true,
+        tag: 'rematch-${match['id']}',
+      ),
+    );
+  }
+
   /// The turn has just passed to a person: if their app is away, tell them
   /// (once per turn: only when the turn changes hands).
   void _turnPush(Tx tx, Doc match, Object? was) {

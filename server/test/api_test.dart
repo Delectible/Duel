@@ -66,6 +66,25 @@ void main() {
     expect(err['error'], contains('version'));
   });
 
+  test('the host changes how games are picked, rematches now, ends the party', () async {
+    final (_, party) = await post('/v1/parties', as: 'luca', body: {'name': 'Luca'});
+    await post('/v1/parties/join', as: 'sam', body: {'code': party['code'], 'name': 'Sam'});
+    final id = party['id'];
+    expect((await post('/v1/parties/$id/mode', as: 'sam', body: {'mode': 'first'})).$1, 403);
+    final (s1, first) = await post('/v1/parties/$id/mode', as: 'luca', body: {'mode': 'first'});
+    expect(s1, 200);
+    expect(first['mode'], 'first');
+    final (_, match) = await post('/v1/parties/$id/start', as: 'luca', body: {'game': 'connect4'});
+    await post('/v1/matches/${match['id']}/end', as: 'luca');
+    expect((await post('/v1/matches/${match['id']}/rematch', as: 'sam', body: {'start': true})).$1, 403);
+    final (s2, again) = await post('/v1/matches/${match['id']}/rematch', as: 'luca', body: {'start': true});
+    expect(s2, 200);
+    expect(again['next'], isNotNull);
+    expect((await post('/v1/parties/$id/end', as: 'sam')).$1, 403);
+    expect((await post('/v1/parties/$id/end', as: 'luca')).$1, 200);
+    expect((await post('/v1/parties/join', as: 'eve', body: {'code': party['code']})).$1, 404);
+  });
+
   test('health check needs no sign-in', () async {
     final res = await handler(Request('GET', Uri.parse('http://referee/health')));
     expect(res.statusCode, 200);

@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Sunk with homemade cards.
 const sunkAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.scores],
   needs: [
     (
       Icons.style_rounded,

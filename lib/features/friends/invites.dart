@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/account/stake.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/friends_service.dart';
 import '../../core/online/party.dart';
 import '../../core/online/push.dart';
 import '../../core/online/social.dart';
+import '../../core/session/seats.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_screen.dart';
+import '../party/rematch_notice.dart';
 import '../tabletop/helper_session.dart';
 import '../tabletop/helpers.dart';
 import 'friends_screen.dart';
@@ -103,8 +106,9 @@ class _SocialWatcherState extends State<SocialWatcher> {
         await openInvite(context, party, data);
       case 'friend':
         _push(const FriendsScreen());
-      case 'start' || 'turn':
-        // In that party: its game opens by itself (home's watcher).
+      case 'start' || 'turn' || 'rematch':
+        // In that party: its game opens by itself (home's watcher); the
+        // host's rematch notice shows there by itself.
         if (party.partyId != data['party'] && party.account.partyId != data['party']) {
           _push(const PartyScreen());
         }
@@ -117,10 +121,11 @@ class _SocialWatcherState extends State<SocialWatcher> {
   }
 
   /// A notification while the app is open: a banner at the top (invites
-  /// get Join; games about to start open by themselves).
+  /// get Join; games about to start open by themselves; rematch asks have
+  /// their own notice).
   void _show(PushNote note) {
     final kind = note.data['kind'];
-    if (kind == 'start' || kind == 'turn' || !mounted) return;
+    if (kind == 'start' || kind == 'turn' || kind == 'rematch' || !mounted) return;
     _hideBanner();
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -149,7 +154,7 @@ class _SocialWatcherState extends State<SocialWatcher> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => RematchWatcher(child: widget.child);
 }
 
 /// A notification shown inside the app.
@@ -163,6 +168,8 @@ class InviteBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final invite = note.data['kind'] == 'invite';
+    // The party was ended: nothing to open.
+    final ended = note.data['kind'] == 'ended';
     return Positioned(
       top: 0,
       left: 0,
@@ -182,7 +189,11 @@ class InviteBanner extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        invite ? Icons.celebration_rounded : Icons.person_add_alt_1_rounded,
+                        invite
+                            ? Icons.celebration_rounded
+                            : ended
+                            ? Icons.waving_hand_rounded
+                            : Icons.person_add_alt_1_rounded,
                         color: Toon.inkLight,
                       ),
                       const SizedBox(width: 10),
@@ -208,13 +219,14 @@ class InviteBanner extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      ToonButton(
-                        key: const Key('banner open'),
-                        color: invite ? Toon.green : Toon.card,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        onPressed: onOpen,
-                        child: Text(invite ? 'Join' : 'See', style: Toon.text(16, weight: FontWeight.w700)),
-                      ),
+                      if (!ended)
+                        ToonButton(
+                          key: const Key('banner open'),
+                          color: invite ? Toon.green : Toon.card,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          onPressed: onOpen,
+                          child: Text(invite ? 'Join' : 'See', style: Toon.text(16, weight: FontWeight.w700)),
+                        ),
                       IconButton(
                         key: const Key('banner close'),
                         tooltip: 'Close',
@@ -256,6 +268,9 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
         DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)) > PendingInvite.life) {
       return say('That invite has run out. Ask $from to invite you again.');
     }
+    // One seat at a time: up from a table or a game against bots first
+    // (never in a party and at a table of your own at once).
+    final seat = Seats.current;
     if (party.inParty) {
       final yours = party.isHost ? 'your party' : "${party.hostName}'s party";
       final leave = await showDialog<bool>(
@@ -264,7 +279,8 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
           backgroundColor: Toon.card,
           title: Text('Join $from?', style: Toon.text(20, weight: FontWeight.w700)),
           content: Text(
-            'Leave $yours to join $from’s?${party.inGame ? ' You’ll leave the game you’re in.' : ''}',
+            'Leave $yours to join $from’s?${party.inGame ? ' You’ll leave the game you’re in.' : ''}'
+            '${seat != null ? ' You leave ${seat.name} too.' : ''}',
             style: Toon.text(16, weight: FontWeight.w500),
           ),
           actions: [
@@ -283,7 +299,19 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
       );
       if (leave != true || !context.mounted) return;
       if (await party.leave() case final error?) return say(error);
+    } else if (seat != null) {
+      final cost = seat.cost?.call();
+      final ok = await askToon(
+        context,
+        title: 'Join $from?',
+        body: 'You leave ${seat.name} to join $from’s party.${cost == null ? '' : ' $cost'}',
+        no: 'Stay',
+        yes: 'Join',
+      );
+      if (!ok || !context.mounted) return;
     }
+    if (seat != null) await Seats.leaveAll();
+    if (!context.mounted) return;
     if (await party.join(code) case final error?) return say(error);
   }
   if (!context.mounted) return;

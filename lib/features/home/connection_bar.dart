@@ -4,6 +4,7 @@ import 'package:duel_engine/difficulty.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
+import '../party/party_call.dart';
 import '../party/party_screen.dart';
 import '../../core/web/desktop.dart';
 
@@ -73,9 +74,12 @@ class _ModeSwitch extends StatelessWidget {
         selected: on,
         button: true,
         child: GestureDetector(
+          key: Key('bar ${mode.name}'),
           behavior: HitTestBehavior.opaque,
-          onTap: () {
+          onTap: () async {
             Sound.play(Sfx.tap, gain: 0.6);
+            // Bots while in a party: out of the party first (it asks).
+            if (mode == PlayMode.bots && setup.inParty && !await leavePartyForBots(context)) return;
             setup.mode = mode;
           },
           child: AnimatedContainer(

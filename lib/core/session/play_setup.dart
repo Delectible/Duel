@@ -42,7 +42,11 @@ class PlaySetup extends ChangeNotifier {
   int _botCount = 1;
   PickRule _pickRule = PickRule.host;
 
-  PlayMode get mode => _mode;
+  /// In a party (or on the way back into one): Friend, whatever the bar
+  /// last said. Bots means leaving the party first (the bar asks).
+  bool get inParty => _party != null && (_party!.inParty || _party!.account.partyId != null);
+
+  PlayMode get mode => inParty ? PlayMode.friends : _mode;
   Difficulty get difficulty => _difficulty;
   int get botCount => _botCount;
   PickRule get pickRule => _pickRule;
@@ -51,7 +55,7 @@ class PlaySetup extends ChangeNotifier {
   int get partySize => party != null && party!.inParty ? party!.size : 1;
 
   /// Players at the table, you included.
-  int get players => _mode == PlayMode.bots ? 1 + _botCount : partySize;
+  int get players => mode == PlayMode.bots ? 1 + _botCount : partySize;
 
   set mode(PlayMode v) => _set(() => _mode = v);
   set difficulty(Difficulty v) => _set(() => _difficulty = v);

@@ -21,7 +21,7 @@ import 'store.dart';
 /// - GET or POST /v1/friends                             -> {code, friends}
 /// - POST /v1/friends/add    {code} | {uid, party?, match?} -> {friend}
 /// - POST /v1/friends/remove {uid}                       -> {}
-/// - POST /v1/invite         {to, party?, name, avatar}  -> {party}
+/// - POST /v1/invite         {to, party?, mode?, name, avatar} -> {party}
 void socialRoutes(
   Router r,
   Referee referee,
@@ -101,6 +101,10 @@ void socialRoutes(
     )
     ..post(
       '/v1/invite',
-      (Request q) => call(q, (p, b) => referee.invite(p, '${b['to'] ?? ''}', party: text(b['party']))),
+      (Request q) => call(
+        q,
+        (p, b) =>
+            referee.invite(p, '${b['to'] ?? ''}', party: text(b['party']), mode: text(b['mode']) ?? 'host'),
+      ),
     );
 }

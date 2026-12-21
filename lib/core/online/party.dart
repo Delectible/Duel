@@ -416,6 +416,25 @@ class PartyService extends ChangeNotifier {
     _clear();
   });
 
+  /// Host: ends the party for everyone (a game still going ends too).
+  Future<String?> endParty() => _run(() async {
+    final id = partyId;
+    if (id == null) return;
+    await backend.call('/v1/parties/$id/end');
+    _clear();
+  });
+
+  /// Host: how the next games are picked (`host`, `vote` or `first`).
+  Future<String?> setMode(String mode) => _run(() async {
+    final id = partyId;
+    if (id == null) return;
+    final p = await backend.call('/v1/parties/$id/mode', {'mode': mode});
+    if (p['id'] == id) {
+      party = p;
+      _notify();
+    }
+  });
+
   /// Host: the bots that sit in (replaces the list).
   Future<String?> setBots(List<PartyBot> bots) => _run(() async {
     final id = partyId;
@@ -723,7 +742,79 @@ class PartyService extends ChangeNotifier {
   /// A turn ran out: anyone may claim it (in the background: no busy
   /// buttons, no errors shown; a refused claim fetches the match).
   Future<String?> claimTimeout() => _matchCall('timeout', quiet: true);
-  Future<String?> rematch() => _matchCall('rematch');
+
+  /// Rematch of the game that's over. Normally a vote: it starts once
+  /// everyone still in has asked. Stopped early, or the host isn't playing
+  /// in it ([asksHost]): it asks the host, whose own press starts it
+  /// afresh for the party. [start]: the host starts it now, whoever asked.
+  Future<String?> rematch({bool start = false}) => _matchCall('rematch', body: {if (start) 'start': true});
+
+  /// Whether a rematch of [m] (over) waits on the host's say rather than a
+  /// vote: stopped early (ended, left, timed out), too few still in, or
+  /// the host isn't playing in it. The referee's rule.
+  bool asksHost(Doc m) {
+    final reason = (m['result'] as Map?)?['reason'];
+    if (reason != 'won' && reason != 'draw') return true;
+    final seats = (m['seats'] as List? ?? const []).cast<String>();
+    final left = ((m['left'] as List?) ?? const []).cast<int>();
+    if (seats.length - left.length < 2) return true;
+    final bots = (m['bots'] as List?) ?? const [];
+    final host = seats.indexOf('${party?['host']}');
+    return host < 0 || left.contains(host) || (host < bots.length && bots[host] != null);
+  }
+
+  /// The Rematch button under [m] (a game on screen: the party's, or one
+  /// it has moved on from): its label and what a press does (null:
+  /// nothing to press). [onError] hears a refusal. [hostStarts]: a game
+  /// whose rematch is always the host's to start (Blackjack Showdown).
+  ({String label, VoidCallback? press}) rematchButton(
+    Doc? m, {
+    void Function(String error)? onError,
+    bool hostStarts = false,
+  }) {
+    if (m == null || m['status'] != 'over') return (label: 'Still playing…', press: null);
+    if (m['next'] != null) return (label: 'Starting…', press: null);
+    if (m['id'] != match?['id']) return (label: 'Rematch', press: null);
+    void send({bool start = false}) => unawaited(
+      rematch(start: start).then((e) {
+        if (e != null) onError?.call(e);
+      }),
+    );
+    final asked = ((m['rematch'] as List?) ?? const []).contains(uid);
+    if (isHost && (hostStarts || asksHost(m))) return (label: 'Rematch', press: () => send(start: true));
+    if (asksHost(m)) {
+      if (asked) return (label: 'Asked $hostName', press: null);
+      // Left it (or never in it): not yours to ask.
+      final mine = _seat(m);
+      final out = mine < 0 || ((m['left'] as List?) ?? const []).contains(mine);
+      return out ? (label: 'Rematch', press: null) : (label: 'Ask for a rematch', press: send);
+    }
+    return asked ? (label: 'Waiting…', press: null) : (label: 'Rematch', press: send);
+  }
+
+  /// Host: who's asking for a rematch of the party's game that stopped
+  /// early ([asksHost]; their names; empty if nobody, or once it's
+  /// started). [everyone]: all the others still in the party asked.
+  ({List<String> names, bool everyone}) get rematchAsks {
+    const none = (names: <String>[], everyone: false);
+    final m = match;
+    if (!isHost || m == null || m['status'] != 'over' || m['next'] != null || !asksHost(m)) return none;
+    if (party?['matchId'] != m['id']) return none;
+    final asked = ((m['rematch'] as List?) ?? const []).cast<String>();
+    if (asked.contains(uid)) return none;
+    final seats = (m['seats'] as List? ?? const []).cast<String>();
+    final bots = (m['bots'] as List?) ?? const [];
+    final members = ((party?['members'] as List?) ?? const []).cast<String>();
+    final names = [
+      for (final (i, s) in seats.indexed)
+        if (asked.contains(s)) nameAt(i),
+    ];
+    final others = [
+      for (final (i, s) in seats.indexed)
+        if (s != uid && (i >= bots.length || bots[i] == null) && members.contains(s)) s,
+    ];
+    return (names: names, everyone: names.length > 1 && others.every(asked.contains));
+  }
 
   /// Leaves the game. [stake] went with it (it counts again if you [rejoin]).
   Future<String?> forfeit({int stake = 0}) {

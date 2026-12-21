@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Liar's Dice with real cups.
 const liarsAtHome = HomeGuide(
+  helpers: [HomeHelper.dice, HomeHelper.first],
   needs: [
     (Icons.casino_rounded, 'Five ordinary dice for each player.'),
     (Icons.local_drink_rounded, 'A cup for each player that you can\'t see through (a mug works).'),

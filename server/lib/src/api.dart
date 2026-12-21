@@ -20,10 +20,12 @@ import 'store.dart';
 /// - POST /v1/parties/<id>/check     {name, avatar, version, screen} -> party (404: it ended)
 /// - POST /v1/parties/<id>/helper    {kind, panel} (host; kind null: close) | {ask: kind} -> party
 /// - POST /v1/parties/<id>/start     {game, stake}           -> match
+/// - POST /v1/parties/<id>/mode      {mode} (host)           -> party
+/// - POST /v1/parties/<id>/end       (host: for everyone)    -> {}
 /// - POST /v1/matches/<id>/move      {version, move}         -> match
 /// - POST /v1/matches/<id>/timeout                           -> match
 /// - POST /v1/matches/<id>/forfeit                           -> match
-/// - POST /v1/matches/<id>/rematch                           -> match
+/// - POST /v1/matches/<id>/rematch   {start} (host: now)     -> match
 /// - POST /v1/matches/<id>/get                               -> {match, mine}
 /// - POST /v1/matches/<id>/away      {idle, device}          -> match (a bot keeps your seat)
 /// - POST /v1/wallet                 {carry, id, delta}      -> wallet
@@ -118,6 +120,11 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       (Request q, String id) => call(q, (p, b) => referee.partyHelper(p, id, b)),
     )
     ..post(
+      '/v1/parties/<id>/mode',
+      (Request q, String id) => call(q, (p, b) => referee.setMode(p, id, '${b['mode'] ?? ''}')),
+    )
+    ..post('/v1/parties/<id>/end', (Request q, String id) => call(q, (p, _) => referee.endParty(p, id)))
+    ..post(
       '/v1/parties/<id>/start',
       (Request q, String id) => call(
         q,
@@ -157,7 +164,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       (Request q, String id) => call(q, (p, _) => referee.claimTimeout(p, id)),
     )
     ..post('/v1/matches/<id>/forfeit', (Request q, String id) => call(q, (p, _) => referee.forfeit(p, id)))
-    ..post('/v1/matches/<id>/rematch', (Request q, String id) => call(q, (p, _) => referee.rematch(p, id)))
+    ..post(
+      '/v1/matches/<id>/rematch',
+      (Request q, String id) => call(q, (p, b) => referee.rematch(p, id, start: b['start'] == true)),
+    )
     ..post('/v1/matches/<id>/rejoin', (Request q, String id) => call(q, (p, _) => referee.rejoin(p, id)))
     ..post('/v1/matches/<id>/end', (Request q, String id) => call(q, (p, _) => referee.endMatch(p, id)))
     ..post('/v1/matches/<id>/get', (Request q, String id) => call(q, (p, _) => referee.getMatch(p, id)))

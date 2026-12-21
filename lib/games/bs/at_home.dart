@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// BS with a real deck.
 const bsAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.first],
   needs: [
     (Icons.style_rounded, standardDeck),
     (Icons.groups_rounded, '3 to 6 players is best. With 2, read the tip under Setup.'),

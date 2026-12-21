@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Blackjack (21) with a real deck.
 const blackjackAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.chips],
   needs: [
     (Icons.style_rounded, standardDeck),
     (Icons.groups_rounded, '2 or more players: one is the dealer, everyone else plays against the dealer.'),

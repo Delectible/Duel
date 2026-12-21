@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Four in a Row with a real board, or paper.
 const rowAtHome = HomeGuide(
+  helpers: [HomeHelper.first, HomeHelper.coin],
   needs: [
     (
       Icons.grid_on_rounded,

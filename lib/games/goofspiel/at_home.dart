@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Goofspiel (GOPS) with a real deck.
 const goofspielAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.scores],
   needs: [
     (Icons.style_rounded, standardDeck),
     (Icons.groups_rounded, '2 or 3 players.'),

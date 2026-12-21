@@ -81,6 +81,25 @@ void main() {
     await expectLater(ref.partyHelper(luca, id, {'kind': 'scorer'}), throwsA(isA<RefereeError>()));
   });
 
+  test('a rematch everyone voted for closes the helper opened after the game', () async {
+    await party();
+    var m = await ref.startMatch(luca, id, 'connect4');
+    final mid = m['id']! as String;
+    Player turn(Map<String, Object?> m) => (m['seats']! as List)[m['turn']! as int] == luca.uid ? luca : sam;
+    for (final col in [0, 1, 0, 1, 0, 1, 0]) {
+      m = await ref.move(turn(m), mid, m['version']! as int, {'column': col});
+    }
+    expect((m['result']! as Map)['reason'], 'won');
+    // Between games the host opens the scoreboard; then both vote.
+    await ref.partyHelper(luca, id, {'kind': 'scorer'});
+    await ref.rematch(sam, mid);
+    expect(await helper(), isNotNull);
+    m = await ref.rematch(luca, mid);
+    expect(m['next'], isNotNull);
+    expect(await helper(), isNull);
+    expect(((await ref.store.get('parties/$id'))!['helperEnded']! as Map)['why'], 'game');
+  });
+
   test('the host leaving the party closes the helper', () async {
     await party();
     await ref.partyHelper(luca, id, {'kind': 'dice'});

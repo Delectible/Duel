@@ -234,6 +234,62 @@ class Referee {
     _put(tx, 'parties/$id', party);
   });
 
+  /// Host: ends the party for everyone (choosing Bots while hosting, say):
+  /// its live game ends (stakes back for those still in), every member's
+  /// phones forget it, its code stops working, its helpers go. The others
+  /// get a note in the app saying so.
+  Future<void> endParty(Player p, String id) => store.transaction((tx) async {
+    final party = await tx.get('parties/$id');
+    if (party == null) return;
+    if (party['host'] != p.uid) await _tidyParty(tx, party, by: p.uid);
+    if (party['host'] != p.uid) throw const RefereeError(403, 'Only the host can end the party');
+    final members = (party['members']! as List).cast<String>();
+    final players = {for (final m in members) m: await tx.get('players/$m')};
+    final deck = await tx.get('deck/$id');
+    final matchId = party['matchId'] as String?;
+    final match = matchId == null ? null : await tx.get('matches/$matchId');
+    if (match != null && match['status'] == 'live') {
+      _end(match);
+      await _save(tx, match, party: party);
+    }
+    for (final MapEntry(key: uid, value: player) in players.entries) {
+      if (player != null && player['party'] == id) tx.set('players/$uid', {...player}..remove('party'));
+    }
+    tx.delete('parties/$id');
+    tx.delete('codes/${party['code']}');
+    _dropTools(tx, id, members, deck);
+    final host = '${(party['names'] as Map?)?[p.uid] ?? 'The host'}';
+    for (final m in members) {
+      if (m == p.uid) continue;
+      Outbox.queue(
+        tx,
+        Push(
+          uid: m,
+          title: 'Party over',
+          body: '$host ended the party.',
+          data: {'kind': 'ended', 'party': id},
+          inboxOnly: true,
+        ),
+      );
+    }
+  });
+
+  /// Host: how the party picks its games from now on ([modes]); votes so
+  /// far are dropped.
+  Future<Doc> setMode(Player p, String partyId, String mode) => store.transaction((tx) async {
+    if (!modes.contains(mode)) throw const RefereeError(400, 'Pick host, vote or first');
+    final party = await tx.get('parties/$partyId');
+    if (party == null) throw const RefereeError(404, 'No such party');
+    // A host whose phone has gone hands the crown on.
+    if (party['host'] != p.uid) await _tidyParty(tx, party, by: p.uid);
+    if (party['host'] != p.uid) throw const RefereeError(403, 'Only the host changes how games are picked');
+    if (party['mode'] == mode) return party;
+    party['mode'] = mode;
+    party['votes'] = <String, Object?>{};
+    _put(tx, 'parties/$partyId', party);
+    return party;
+  });
+
   /// Bot looks the app knows how to draw (each plays its own way).
   static const botLooks = {'cap', 'shades', 'fin', 'spiky'};
 
@@ -752,15 +808,48 @@ class Referee {
     return match;
   });
 
-  /// Asks for a rematch; when everyone still here has, a new match starts
-  /// (the next seat goes first, same bots) and `next` points at it.
-  Future<Doc> rematch(Player p, String id) => store.transaction((tx) async {
+  /// Asks for a rematch. Normally a vote: when everyone still here has
+  /// asked, a new match starts (the next seat goes first, same bots) and
+  /// `next` points at it. When a vote can't settle it ([_asksHost]: the
+  /// game stopped early, the host isn't still in it, or too few are) the
+  /// party's host is asked instead (told by a notice in the app and, when
+  /// away, a push naming everyone who asked: [_rematchPush]), and the
+  /// host's own Rematch starts the same game afresh for the whole party.
+  /// [start]: the host starts it now, whatever the vote (their notice).
+  Future<Doc> rematch(Player p, String id, {bool start = false}) => store.transaction((tx) async {
     final match = await _match(tx, id);
-    _seat(match, p);
+    final party = await tx.get('parties/${match['party']}');
+    // The host may start it from outside it (their phone had gone when it
+    // began, so they sat it out).
+    if (party?['host'] != p.uid) _seat(match, p);
     if (match['status'] != 'over') throw const RefereeError(409, 'The game is still on');
     if (match['next'] != null) return match;
+    if (party == null) throw const RefereeError(409, 'That party has ended');
+    final game = onlineGames[match['game']]!;
+    final asks = _asksHost(match, party, game);
+    if (asks || start) {
+      // A host whose phone has gone hands the crown on (maybe to you).
+      final tidied = party['host'] != p.uid && await _tidyParty(tx, party, by: p.uid);
+      if (party['host'] == p.uid) {
+        if (party['matchId'] != id) throw const RefereeError(409, 'The party has moved on to another game');
+        final next = await _start(
+          tx,
+          party,
+          '${match['game']}',
+          stake: match['stake'] as int? ?? 0,
+          options: (match['options'] as Map?)?.cast<String, Object?>() ?? const {},
+        );
+        match['next'] = next['id'];
+        match['version'] = (match['version']! as int) + 1;
+        await _save(tx, match);
+        return match;
+      }
+      if (start) throw const RefereeError(403, 'Only the host can start it');
+      if (tidied) _put(tx, 'parties/${party['id']}', party);
+    }
     final votes = (match['rematch']! as List).cast<String>();
-    if (!votes.contains(p.uid)) votes.add(p.uid);
+    final fresh = !votes.contains(p.uid);
+    if (fresh) votes.add(p.uid);
     match['rematch'] = votes;
     // Whoever left isn't in the rematch (nor the bots that sat in for them).
     final left = _left(match);
@@ -778,12 +867,13 @@ class Referee {
         if (bots[i] == null) s,
     ];
     if (!people.contains(p.uid)) throw const RefereeError(409, 'You left that game');
-    final game = onlineGames[match['game']]!;
-    if (seats.length < game.minPlayers) throw RefereeError(409, 'Not enough players left for a rematch');
-    if (people.every(votes.contains)) {
+    if (asks || !people.every(votes.contains)) {
+      // Still waiting. Asking the host: the host hears who's asking (their
+      // notice in the app; a push while they're away).
+      if (fresh && asks) _rematchPush(tx, match, party);
+    } else {
       final first = ((match['first'] as int? ?? 0) + 1) % seats.length;
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
-      final party = await tx.get('parties/${match['party']}');
       final next = await _newMatch(
         tx,
         game,
@@ -794,14 +884,14 @@ class Referee {
         first: first,
         stake: match['stake'] as int? ?? 0,
         options: (match['options'] as Map?)?.cast<String, Object?>() ?? const {},
-        avatars: (party?['avatars'] as Map?) ?? const {},
+        avatars: (party['avatars'] as Map?) ?? const {},
       );
       match['next'] = next['id'];
-      if (party != null) {
-        party['matchId'] = next['id'];
-        _nowPlaying(party, next);
-        _put(tx, 'parties/${match['party']}', party);
-      }
+      party['matchId'] = next['id'];
+      _nowPlaying(party, next);
+      // A game for the party: the helper that was open closes.
+      _endHelper(party, 'game');
+      _put(tx, 'parties/${match['party']}', party);
     }
     match['version'] = (match['version']! as int) + 1;
     await _save(tx, match);
@@ -952,6 +1042,22 @@ class Referee {
   static Map<String, Object?> _standIns(Doc match) => {
     ...((match['standIns'] as Map?) ?? const {}).cast<String, Object?>(),
   };
+
+  /// A rematch of [match] (over) is the host's to start rather than a vote:
+  /// it stopped early (the host ended it, someone left or ran out of
+  /// time), the host isn't still playing in it, or too few are left for
+  /// the same table. The app works it out the same way
+  /// (`PartyService.asksHost`) to label the button.
+  static bool _asksHost(Doc match, Doc party, OnlineGame game) {
+    final reason = (match['result'] as Map?)?['reason'];
+    if (reason != 'won' && reason != 'draw') return true;
+    final seats = (match['seats']! as List).cast<String>();
+    final left = _left(match);
+    if (seats.length - left.length < game.minPlayers) return true;
+    final bots = (match['bots'] as List?) ?? const [];
+    final host = seats.indexOf('${party['host']}');
+    return host < 0 || left.contains(host) || (host < bots.length && bots[host] != null);
+  }
 
   /// Live, but nobody has touched it for a long while (everyone closed the
   /// app): a new game may replace it.

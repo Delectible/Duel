@@ -186,10 +186,17 @@ class FriendsService extends ChangeNotifier {
   });
 
   /// Invites friend [uid] into your party (one is made if you're not in
-  /// one): their phone gets a notification that brings them straight in.
-  Future<String?> invite(String uid) => _run(() async {
+  /// one, picking games by [mode]): their phone gets a notification that
+  /// brings them straight in. Counted on this phone, for quick invites.
+  Future<String?> invite(String uid, {String? mode}) => _run(() async {
     await party.signedIn();
-    final r = await party.backend.call('/v1/invite', {..._me, 'to': uid, 'party': ?party.partyId});
+    final r = await party.backend.call('/v1/invite', {
+      ..._me,
+      'to': uid,
+      'party': ?party.partyId,
+      'mode': ?mode,
+    });
+    party.account.invitedFriend(uid);
     reminded = r['reminded'] == true;
     final p = r['party'];
     if (p is Map && p['id'] != party.partyId) party.followParty(p.cast<String, Object?>());
