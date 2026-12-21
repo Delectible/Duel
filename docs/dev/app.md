@@ -452,9 +452,30 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `TabletopScreen` (Tools: Score counter, then the tools in
   `tools/` (`TurnPicker`, `TeamPicker`, `DiceTray`, `FlipSpin` (`Coin3D`:
   layered faces + edge slices with perspective; `CoinToss`; `SpinWheel`),
-  `CardDealer` (engine `duel_engine/deck_table/deck_table.dart`; party:
-  referee `deck/{party}` + `deck/{party}/hands/{uid}`, `server/lib/src/
-  decks.dart`, `POST /v1/deck/<party>`), `ChipBank` (engine
+  `CardDealer` (a real deck's stand-in: engine `duel_engine/deck_table/`
+  `deck_table.dart` (`DeckTable`: deck, pile, muck ("Away"), board,
+  hands, shown groups, tricks; `apply(op, by:, host:)` with rights, a
+  snapshot undo (12 deep) and op ids; `public()` / `handDoc()`;
+  `DeckView` for phones) + `deck_games.dart` (`DeckSpec`: 1–2 decks,
+  jokers, short decks from 6/7/9; `DeckGame` presets: Hold'em (steps:
+  flop/turn/river with burns), five-card draw, Rummy, Go Fish, Crazy
+  Eights, Hearts (pass 3, held until everyone's passed), Spades, Euchre
+  (24 cards), Blackjack (the house, one card down), War, your own deal;
+  each with counts by players, its moves, front-row picks and a tip).
+  App in `tools/card_dealer.dart` (`ToolPage`; felt + seats + guide
+  strip + hand + moves; portrait stacked, sideways/desktop the hand
+  panel beside the felt) and `tools/cards/`: `dealer_controller.dart`
+  (`DealerController.local` saved in `Account.toolState('cards')`, or
+  `.shared` on the referee), `deck_setup.dart` (who's playing, game
+  tiles, deck options, "Shuffle and deal"), `deck_moves.dart` (move
+  list, `frontMoves`, `deckHint` "what now", `dealerGuide`),
+  `card_bits.dart` (`TableCardView` incl. jokers, `FannedHand`,
+  `RiffleDeck` via poker's `riffleCard`, `CardRow`). One phone: hands
+  covered, hold to peek or Open, Next (bottom right) hides and passes on;
+  party: referee `deck/{party}` + `deck/{party}/hands/{uid}`,
+  `server/lib/src/decks.dart`, `POST /v1/deck/<party>`, see online.md.
+  Tests: `test/tabletop/deck_table_test.dart`, `card_dealer_test.dart`),
+  `ChipBank` (engine
   `duel_engine/chip_table/chip_table.dart`: seats, bets, pot, split, undo;
   `tools/chip_table_view.dart`: seat panels round the felt, chip piles via
   poker's `paintChip`; `ChipsController` local or party: referee

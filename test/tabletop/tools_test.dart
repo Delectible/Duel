@@ -6,6 +6,7 @@ import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/tabletop/tabletop_screen.dart';
 import 'package:duel/features/tabletop/tools/card_dealer.dart';
+import 'package:duel/features/tabletop/tools/cards/card_bits.dart';
 import 'package:duel/features/tabletop/tools/chip_bank.dart';
 import 'package:duel/features/tabletop/tools/chip_table_view.dart';
 import 'package:flutter/material.dart';
@@ -118,24 +119,20 @@ void main() {
       await tester.pageBack();
       await settle(tester);
 
-      // Card dealer, one phone: deal, peek, play.
+      // Card dealer, one phone: pick nothing (Hold'em), deal, peek.
       await open(tester, 'dealer');
       await tester.tap(find.byKey(const Key('deal')));
-      await settle(tester);
-      await tester.tap(find.byKey(const Key('deal 5')));
-      await settle(tester);
+      await settle(tester, 40);
+      final up = find.byWidgetPredicate((w) => w is TableCardView && w.faceUp && w.card != null);
+      final hand = find.descendant(of: find.byKey(const Key('peek')), matching: up);
+      expect(hand, findsNothing);
       final peek = await tester.startGesture(tester.getCenter(find.byKey(const Key('peek'))));
       await tester.pump();
-      final cards = find.byWidgetPredicate(
-        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('card '),
-      );
-      expect(cards, findsNWidgets(5));
+      expect(hand, findsNWidgets(2));
       await shot(tester, 'tool_dealer_$phone');
       await peek.up();
       await tester.pump();
-      expect(cards, findsNothing);
-      await tester.tap(find.byKey(const Key('deck')));
-      await settle(tester, 4);
+      expect(hand, findsNothing);
       await tester.pageBack();
       await settle(tester);
 
@@ -178,23 +175,38 @@ void main() {
     await run(() => sam.join(luca.code!));
     final host = DealerController.shared(luca);
     final guest = DealerController.shared(sam);
+    Future<void> sync() async {
+      for (var i = 0; i < 10; i++) {
+        unawaited(srv.publish());
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
     await settle(tester);
-    expect(await run(() => guest.apply({'op': 'deal', 'n': 5})), isFalse);
-    expect(await run(() => host.apply({'op': 'deal', 'n': 5})), isTrue);
-    for (var i = 0; i < 10; i++) {
-      unawaited(srv.publish());
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(host.hand, hasLength(5));
-    expect(guest.hand, hasLength(5));
-    expect(host.hand.toSet().intersection(guest.hand.toSet()), isEmpty);
-    final card = guest.hand.first;
-    expect(await run(() => guest.apply({'op': 'play', 'card': '$card'})), isTrue);
-    for (var i = 0; i < 10; i++) {
-      unawaited(srv.publish());
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(host.pile.last, card);
+    expect(
+      await run(() => guest.apply({'op': 'deal', 'game': 'draw5'})),
+      isFalse,
+      reason: 'only the host deals',
+    );
+    expect(await run(() => host.apply({'op': 'deal', 'game': 'draw5'})), isTrue);
+    await sync();
+    final mine = host.hand(host.me), theirs = guest.hand(guest.me);
+    expect(mine, hasLength(5));
+    expect(theirs, hasLength(5));
+    expect({...mine.map((c) => c.token)}.intersection({...theirs.map((c) => c.token)}), isEmpty);
+    expect(host.hand(guest.me), isEmpty, reason: 'nobody sees another hand');
+    final card = theirs.first.token;
+    expect(
+      await run(
+        () => guest.apply({
+          'op': 'discard',
+          'cards': [card],
+        }),
+      ),
+      isTrue,
+    );
+    await sync();
+    expect(host.view.discard.last.token, card);
     await tester.pumpWidget(wrap(CardDealer(controller: guest), sam.account));
     await settle(tester);
     await shot(tester, 'tool_dealer_party');
