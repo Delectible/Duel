@@ -154,6 +154,37 @@ void main() {
     await expectLater(ref.getMatch(kit, mid), throwsA(isA<RefereeError>()));
   });
 
+  test('joined the party after its game started: may watch it (fetch it), never play it', () async {
+    final id = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'connect4');
+    final mid = m['id']! as String;
+    final p = await ref.createParty(const Player(uid: 'zed', name: 'Zed', version: '1.6.0'));
+    await ref.joinParty(kit, (await store.get('parties/$id'))!['code']! as String);
+    // Kit, in the party but not seated: the match as the players see it,
+    // none of anyone's own part.
+    final got = await ref.getMatch(kit, mid);
+    expect((got['match']! as Map)['id'], mid);
+    expect(got['mine'], isNull);
+    expect((got['match']! as Map)['seats'], isNot(contains('kit')));
+    // Nothing a seated player does.
+    final refused = throwsA(isA<RefereeError>().having((e) => e.status, 'status', 403));
+    await expectLater(ref.move(kit, mid, m['version']! as int, {'column': 3}), refused);
+    await expectLater(ref.claimTimeout(kit, mid), refused);
+    await expectLater(ref.forfeit(kit, mid), refused);
+    await expectLater(ref.standAside(kit, mid), refused);
+    // Not in the party (another party's member): no.
+    await expectLater(
+      ref.getMatch(const Player(uid: 'zed', name: 'Zed'), mid),
+      refused,
+      reason: 'zed is in ${p['id']}',
+    );
+    // Gone from the party: no longer.
+    await ref.leaveParty(kit, id);
+    await expectLater(ref.getMatch(kit, mid), refused);
+    m = (await store.get('matches/$mid'))!;
+    expect(m['status'], 'live', reason: 'watching changes nothing');
+  });
+
   test('Not now (busy at a table): a bot keeps the seat and plays at once, until rejoin', () async {
     final id = await party([luca, sam]);
     var m = await ref.startMatch(luca, id, 'connect4');

@@ -110,12 +110,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // A game: only the players in it can see it.
+    // A game: the players in it, and the rest of its party (someone who
+    // joined after it started watches it live and plays the next one).
+    // The party is read only for someone not seated. What a game puts here
+    // is public to the table (a card game's seed too: every phone rebuilds
+    // the deal from it); a watcher's app shows hidden cards face down, as
+    // a player's does.
     match /matches/{matchId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.seats;
+      allow read: if signedIn() && (request.auth.uid in resource.data.seats
+        || request.auth.uid in get(/databases/$(database)/documents/parties/$(resource.data.party)).data.members);
       allow write: if false;
 
-      // Card games: each hand is visible to its owner only.
+      // Card games: each hand is visible to its owner only (never a watcher).
       match /hands/{uid} {
         allow read: if signedIn() && request.auth.uid == uid;
         allow write: if false;
