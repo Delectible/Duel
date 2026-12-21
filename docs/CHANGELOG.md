@@ -899,6 +899,21 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 72. Studio polish: server, moderation, design (requested 2026-12-21)
+
+Luca gave wide creative liberty: audit the server and its link to the
+app, re-evaluate moderation, and raise the look and feel throughout.
+
+- [~] **72.1 Server audit**: storage, data handling and the link to the
+  app; fixes for speed, cost and reconnecting (docs/dev/audit-server.md).
+- [~] **72.2 Moderation**: review the moderator desk; suspend, name
+  screening, player reports, a clearer log and other mod tools.
+- [~] **72.3 Design system and motion**: one set of controls, gliding
+  selections, subtle animations, reduce motion, haptics.
+- [~] **72.4 Settings**: redesigned so nothing needs explaining.
+- [~] **72.5 Quality of life**: small helpful touches in the menus and
+  at the tables.
+
 ### 71. Helpers as party sessions, tournaments, party polish (requested 2026-12-21)
 
 Luca's answers: only the host starts a shared helper (members leave the
