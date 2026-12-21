@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
+import 'package:duel/core/session/away.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/games/poker/ui/poker_controller.dart';
 import 'package:duel/games/poker/ui/table_view.dart';
@@ -22,6 +23,7 @@ import 'fake_server.dart';
 void main() {
   late FakeServer srv;
   late WidgetTester t;
+  tearDown(() => Away.set(false));
 
   /// [ms] of everyone's time: the referee's clock and the phone's frames.
   Future<void> wait([int ms = 300]) async {
@@ -204,15 +206,26 @@ void main() {
       await wait(900);
       expect(find.byKey(const Key('tourney board')), findsNothing);
 
-      // Luca stops playing: the clock runs out, Luca sits out, "I'm back".
+      // Luca's app goes to the background: the clock runs out, Luca sits
+      // out; back, he's told what happened and why; "I'm back".
+      // (Both phones are in this one test, and a phone in the background
+      // holds its clocks: Sam's claims what's due by hand, as his phone
+      // would.)
+      Away.set(true);
       for (var i = 0; i < 400 && find.byKey(const Key('im back')).evaluate().isEmpty; i++) {
         await wait(500);
         await samPlays(sam);
+        await run(sam.claimTimeout);
         if (!luca.playing) break;
       }
       expect(find.byKey(const Key('sitting out')), findsOneWidget, reason: 'the clock ran out');
       expect(tourney(luca)!.byId(luca.uid!)!.away, isTrue);
+      expect(tourney(luca)!.byId(luca.uid!)!.autoFolds, greaterThan(0));
+      expect(find.byKey(const Key('away note')), findsNothing, reason: 'not while away');
+      Away.set(false);
       await wait(900);
+      expect(find.byKey(const Key('away note')), findsOneWidget);
+      expect(find.textContaining('wasn\u2019t on screen'), findsOneWidget);
       await shot(tester, 'party_tourney_away_$phone');
       await tester.tap(find.byKey(const Key('im back')));
       await wait(900);

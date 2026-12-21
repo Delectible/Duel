@@ -197,6 +197,37 @@ void main() {
     expect(seatOf(t, 'sam')?['away'], isNull, reason: 'back');
   });
 
+  test(
+    'away: the hands folded for you are counted (`af`), for your phone to tell you; your own are not',
+    () async {
+      Map<Object?, Object?>? seatOf(Map<String, Object?> t, String uid) =>
+          (t['seats']! as List).whereType<Map<Object?, Object?>>().where((s) => s['id'] == uid).firstOrNull;
+      await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
+      var t = await ref.cashSit(sam, 'kitchen', 1000, checksIn: true);
+      // Each time Sam's turn comes his tab is hidden: folded (or checked)
+      // for him; back on his next check-in.
+      for (var i = 0; i < 2000 && (seatOf(t, 'sam')?['af'] as int? ?? 0) == 0; i++) {
+        final turn = t['turn'] as int?;
+        final who = turn == null ? null : ((t['seats']! as List)[turn] as Map?)?['id'];
+        if (who == 'sam') {
+          t = await ref.cashTick(sam, 'kitchen', away: true);
+          continue;
+        }
+        if (who == 'luca') {
+          t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'fold'});
+          continue;
+        }
+        now = now.add(const Duration(seconds: 3));
+        await ref.cashTick(sam, 'kitchen', here: true);
+        t = await ref.cashTick(luca, 'kitchen', here: true);
+      }
+      expect(seatOf(t, 'sam')?['af'], 1);
+      expect(seatOf(t, 'luca')?['af'], isNull, reason: 'Luca folded his himself');
+      // Survives the round trip.
+      expect(CashSeat.fromJson(seatOf(t, 'sam')!).autoFolds, 1);
+    },
+  );
+
   test('a phone that sits down and is gone at once (a test robot) holds nobody up for long', () async {
     await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
     var t = await ref.cashSit(sam, 'kitchen', 1000, checksIn: true);

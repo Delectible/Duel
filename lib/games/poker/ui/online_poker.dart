@@ -115,6 +115,13 @@ class OnlinePokerController extends PokerController {
   Map<Object?, Object?>? get _thisHand => _handIdx < _hands.length ? _hands[_handIdx] : null;
   List<List<Object?>> get _moves => ((_thisHand?['moves'] as List?) ?? const []).cast<List<Object?>>();
 
+  /// Hands the referee has folded for you (out of time, or a bot holding
+  /// your seat while you're away): told when you're back.
+  int get autoFolds {
+    final af = _state['af'];
+    return af is List && mySeat < af.length ? af[mySeat] as int? ?? 0 : 0;
+  }
+
   @override
   bool isBotSeat(int seat) => seat != 0 && _isBot(seat);
 

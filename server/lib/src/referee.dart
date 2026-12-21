@@ -473,7 +473,9 @@ class Referee {
     final Doc state;
     try {
       // A clocked game's moves happen at the referee's time.
-      state = game.play(before, seat, game is ClockedGame ? {...move, 'at': _now} : move);
+      // (Never `auto`: that's the referee's mark on a move made for them.)
+      final own = {...move}..remove('auto');
+      state = game.play(before, seat, game is ClockedGame ? {...own, 'at': _now} : own);
     } on MoveError catch (e) {
       throw RefereeError(400, e.message);
     }
@@ -518,7 +520,7 @@ class Referee {
           match,
           game,
           before,
-          game.play(before, seat, game.botMove(before, seat, (bot as Map).cast<String, Object?>(), _rng)),
+          game.play(before, seat, _botMove(game, match, before, seat, bot)),
         );
         return match;
       }
@@ -948,6 +950,13 @@ class Referee {
   /// Plays bots (and players who left) until a person is to move, then
   /// writes it all: the secret state, the public match, each person's own
   /// cards. [before] is the state the players last saw.
+  /// [bot]'s move in [seat]; a bot standing in for a person is marked
+  /// `auto` (a move made for them, as when their clock runs out).
+  Doc _botMove(OnlineGame game, Doc match, Doc state, int seat, Object? bot) {
+    final move = game.botMove(state, seat, (bot as Map).cast<String, Object?>(), _rng);
+    return (match['bots']! as List)[seat] == null ? {...move, 'auto': true} : move;
+  }
+
   Future<void> _commit(
     Tx tx,
     Doc match,
@@ -967,7 +976,7 @@ class Referee {
       if (turn == null) break;
       final bot = bots[turn] ?? standIns['$turn'];
       if (bot != null) {
-        state = game.play(state, turn, game.botMove(state, turn, (bot as Map).cast<String, Object?>(), _rng));
+        state = game.play(state, turn, _botMove(game, match, state, turn, bot));
       } else if (gone.contains(turn)) {
         state = game.play(state, turn, game.autoMove(state, turn, _rng));
       } else {

@@ -10,7 +10,7 @@ part of 'referee.dart';
 /// Documents (never expire):
 /// - `bj/{table}`: `seats` (five: null, or {name, bot, look, style, chips}
 ///   for a bot, {id, name, avatar} for a person, with `skips`, `timeouts`,
-///   `leaving`), `phase` (idle / betting / insurance / playing / done),
+///   `leaving`, `as` (hands the dealer stood for them)), `phase` (idle / betting / insurance / playing / done),
 ///   `no` (the round), `bets` (by seat), `wants` (people's bets while
 ///   betting), `answers` (people's insurance), `insured` (once settled:
 ///   seats that took it), `moves` ([seat, move]), `cards` (dealt so far,
@@ -401,6 +401,7 @@ extension BjTables on Referee {
         doc['seats'] = [for (final (i, x) in _bjSeats(doc).indexed) i == s ? seat : x];
         changed = true;
         if (doc['phase'] == 'playing' && doc['turn'] == s) {
+          _bjStoodFor(doc, s);
           _bjMoves(doc).add([s, BjMove.stand.name]);
           await _bjPlayOn(tx, table, doc, secret);
         }
@@ -529,6 +530,7 @@ extension BjTables on Referee {
           s['timeouts'] = (s['timeouts'] as int? ?? 0) + 1;
           if ((s['timeouts']! as int) >= 2) s['leaving'] = true;
         }
+        _bjStoodFor(doc, turn);
         _bjMoves(doc).add([turn, BjMove.stand.name]);
         await _bjPlayOn(tx, table, doc, secret);
         return true;
@@ -689,6 +691,7 @@ extension BjTables on Referee {
       // Someone who got up mid-round (or whose phone is quiet): the dealer
       // stands for them.
       if (seat == null || seat['away'] == true) {
+        _bjStoodFor(doc, s);
         _bjMoves(doc).add([s, BjMove.stand.name]);
         continue;
       }
@@ -958,6 +961,15 @@ extension BjTables on Referee {
   static List<Doc?> _bjSeats(Doc doc) => [
     for (final s in (doc['seats']! as List)) (s as Map?)?.cast<String, Object?>(),
   ];
+
+  /// The dealer stood for the person in [s] (away, or out of time):
+  /// counted (`as`), for their phone to tell them when they're back.
+  static void _bjStoodFor(Doc doc, int s) {
+    final seat = _bjSeats(doc)[s];
+    if (seat == null || seat['id'] == null) return;
+    final stood = {...seat, 'as': (seat['as'] as int? ?? 0) + 1};
+    doc['seats'] = [for (final (i, x) in _bjSeats(doc).indexed) i == s ? stood : x];
+  }
 
   static Iterable<Doc> _bjPeople(Doc doc) => _bjSeats(doc).nonNulls.where((s) => s['id'] != null);
 

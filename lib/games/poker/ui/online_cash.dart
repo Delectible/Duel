@@ -125,6 +125,15 @@ class OnlineCashController extends PokerController {
   /// Still seated on the server.
   bool get seated => state.seats.any((s) => s?.id == service.uid);
 
+  /// Hands the referee has folded for you here (sat out for being away, or
+  /// out of time): told when you're back.
+  int get autoFolds {
+    for (final s in (_doc['seats'] as List?) ?? const []) {
+      if (s is Map && s['id'] == service.uid) return s['af'] as int? ?? 0;
+    }
+    return 0;
+  }
+
   /// The referee stood you up for being away five minutes ([LeftTable]):
   /// its note, or null. The screen closes and says so.
   Map<Object?, Object?>? get leftIdle => LeftTable.noteOf(_doc, service.uid);

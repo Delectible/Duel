@@ -210,7 +210,20 @@ class PokerGame extends OnlineGame {
       kind == MoveKind.raise ? amount : 0,
       if (bot && tempo is int) tempo.clamp(0, 100),
     ]);
-    final next = {...state, 'hands': hands};
+    // A person's hand folded for them (their clock ran out, or a bot holds
+    // their seat while they're away): counted, for their phone to tell
+    // them once they're back.
+    final forThem = !bot && move['auto'] == true;
+    final next = {
+      ...state,
+      'hands': hands,
+      if (forThem && kind == MoveKind.fold)
+        'af': [
+          for (final (i, n)
+              in ((state['af'] as List?)?.cast<int>() ?? List.filled(state['n']! as int, 0)).indexed)
+            i == seat ? n + 1 : n,
+        ],
+    };
     // Hand over and the tournament isn't: deal the next one. A hand can
     // also finish with no moves at all (a short stack all in on the
     // blinds), so keep dealing until someone has to act.
@@ -232,7 +245,7 @@ class PokerGame extends OnlineGame {
   @override
   Doc autoMove(Doc state, int seat, Random rng) {
     final h = replay(state).hand;
-    return {'kind': h.legalMoves().canCheck ? 'check' : 'fold'};
+    return {'kind': h.legalMoves().canCheck ? 'check' : 'fold', 'auto': true};
   }
 
   @override
@@ -276,6 +289,8 @@ class PokerGame extends OnlineGame {
       'n': state['n'],
       'button': state['button'],
       'gone': state['gone'],
+      // Hands folded for each person while they were away (or out of time).
+      if (state['af'] != null) 'af': state['af'],
       'places': {for (final e in t.places.entries) '${e.key}': e.value},
       'simulated': t.simulated,
       // Once it's over, how each bot really played.

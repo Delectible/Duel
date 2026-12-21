@@ -18,6 +18,7 @@ import '../../../core/online/party.dart';
 import '../../../core/online/reconnecting.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/seats.dart';
+import '../../../core/table/away_note.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart';
@@ -429,6 +430,11 @@ class _BjScreenState extends State<BjScreen> {
                         if (!o.seated)
                           Positioned.fill(
                             child: _StoodUp(c: o, onLeave: _leave),
+                          )
+                        else
+                          // Back from away: the hands the dealer stood for you.
+                          Positioned.fill(
+                            child: AwayNote(listenable: o, count: () => o.stoodFor, stood: true),
                           ),
                       ],
                     ],

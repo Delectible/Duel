@@ -12,6 +12,7 @@ import '../../../core/online/party.dart';
 import '../../../core/online/reconnecting.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/screen_awake.dart';
+import '../../../core/table/away_note.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
@@ -441,6 +442,8 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
                     ),
                   ),
                   ReconnectingBar(on: party.trouble),
+                  // Back from away: the hands folded for you meanwhile.
+                  AwayNote(listenable: feed, count: () => feed.me?.autoFolds ?? 0, overTable: true),
                   if (party.leftGame && m != null)
                     Positioned.fill(
                       child: LeftCard(party: party, onLeave: () => toParty(context)),
@@ -448,7 +451,11 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
                   else if (me != null && me.live && me.away && !over)
                     Positioned(
                       left: 0,
-                      right: 0,
+                      // On its side: over the table, clear of the panel's
+                      // buttons.
+                      right: GameLayout.isWide(MediaQuery.sizeOf(context))
+                          ? GameLayout.panelWidth(MediaQuery.sizeOf(context).width)
+                          : 0,
                       bottom: 12,
                       child: _SittingOut(onBack: () => unawaited(_link?.back())),
                     ),

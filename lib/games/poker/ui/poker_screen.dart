@@ -14,6 +14,7 @@ import '../../../core/account/account.dart';
 import '../../../core/account/achievements.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
+import '../../../core/table/away_note.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/online/party.dart';
 import '../../../features/party/party_call.dart';
@@ -572,6 +573,9 @@ class _PokerScreenState extends State<PokerScreen> {
                     panelExtra: _c is TourneyView ? TourneyNews(feed: (_c as TourneyView).feed) : null,
                   ),
                   if (widget.party case final party?) ReconnectingBar(on: party.trouble),
+                  // Back from away: the hands folded for you meanwhile.
+                  if (_c case final OnlinePokerController online)
+                    AwayNote(listenable: online, count: () => online.autoFolds, overTable: true),
                   // Your seat was left (on another of your devices, say).
                   if (_youLeft)
                     Positioned.fill(
