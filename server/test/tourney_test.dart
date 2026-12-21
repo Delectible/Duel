@@ -285,6 +285,27 @@ void main() {
     }
   });
 
+  test('nobody still playing (out of chips, or left): over at once, the party isn\'t kept waiting', () async {
+    final (ref, id) = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'tourney', stake: 500, options: const {'field': 12});
+    // Neither acts: both blinded away. The moment the second is out, it's
+    // over (the bots don't play on for the podium).
+    for (var i = 0; i < 20000 && m['status'] == 'live'; i++) {
+      m = await tick(ref, m);
+      final t = tour(m);
+      if (!t.byId('luca')!.live && !t.byId('sam')!.live) break;
+    }
+    final t = tour(m);
+    expect([t.byId('luca')!.live, t.byId('sam')!.live], [false, false]);
+    expect(m['status'], 'over');
+    expect(t.over, isTrue);
+    final seats = (m['seats']! as List).cast<String>();
+    final payouts = ((m['result']! as Map)['payouts']! as Map).cast<String, int>();
+    for (final uid in ['luca', 'sam']) {
+      expect(payouts['${seats.indexOf(uid)}'] ?? 0, Tournament.prizeIn(500 * 12, t.byId(uid)!.place!, 12));
+    }
+  });
+
   test('the host ends it early: places as the chips stand', () async {
     final (ref, id) = await party([luca, sam]);
     var m = await ref.startMatch(luca, id, 'tourney', stake: 5000, options: const {'field': 12});

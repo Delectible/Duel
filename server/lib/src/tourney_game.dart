@@ -134,11 +134,14 @@ class TourneyGame extends ClockedGame {
     return (e) => PokerBot(style: e.botStyle, difficulty: d, rng: rng);
   }
 
-  /// Every person has left: nobody's watching, so it plays straight
-  /// through.
-  static bool _deserted(Doc state) {
+  /// No person is still playing (each has left, or is out of chips): it
+  /// plays straight through to the podium, rather than keep the party
+  /// waiting on the bots.
+  static bool _deserted(Doc state, Tournament t) {
     final left = ((state['left'] as List?) ?? const []).cast<int>();
-    return _humans(state).every(left.contains);
+    final seats = _seats(state);
+    bool out(int i) => left.contains(i) || i >= seats.length || !(t.byId(seats[i])?.live ?? false);
+    return _humans(state).every(out);
   }
 
   @override
@@ -148,7 +151,7 @@ class TourneyGame extends ClockedGame {
     if (t.over) return null;
     final bot = _bots(state, rng);
     var changed = t.advance(now, bot: bot, rng: rng, budget: 120);
-    if (_deserted(state) && !t.over) {
+    if (_deserted(state, t) && !t.over) {
       t.finishFast(bot: bot, rng: rng);
       changed = true;
     }
