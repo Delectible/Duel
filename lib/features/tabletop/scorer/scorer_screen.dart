@@ -11,7 +11,7 @@ import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
-import '../../../core/theme/desktop.dart' show Zoom;
+import '../../../core/theme/desktop.dart' show Zoom, formMax;
 import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
 import 'presets.dart';
@@ -65,8 +65,9 @@ class ScorerHome extends StatelessWidget {
     final account = AccountScope.of(context);
     final party = context.dependOnInheritedWidgetOfExactType<PlaySetupScope>()?.notifier?.party;
     final inParty = party != null && party.party != null;
-    // Big windows: centred, not a mile wide.
-    final side = gutter(MediaQuery.sizeOf(context).width, 960);
+    // Big windows: centred, a form's width.
+    final width = MediaQuery.sizeOf(context).width;
+    final side = gutter(width, formMax(width));
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -353,8 +354,9 @@ class _ScorerSetupState extends State<ScorerSetup> {
 
   @override
   Widget build(BuildContext context) {
-    // Big windows: centred, not a mile wide.
-    final side = gutter(MediaQuery.sizeOf(context).width, 960);
+    // Big windows: centred, a form's width.
+    final width = MediaQuery.sizeOf(context).width;
+    final side = gutter(width, formMax(width));
     return Scaffold(
       body: SafeArea(
         child: Column(

@@ -44,72 +44,76 @@ Widget _wrap(Widget home, Account a) => AccountScope(
 void main() {
   for (final dark in [false, true]) {
     final look = dark ? 'dark' : 'light';
-    setUp(() => Toon.dark = dark);
-    tearDown(() => Toon.dark = false);
+    // A group per look: a setUp outside one runs before every test, both
+    // looks', so all of them were dark.
+    group(look, () {
+      setUp(() => Toon.dark = dark);
+      tearDown(() => Toon.dark = false);
 
-    for (final MapEntry(key: phone, value: size) in phones.entries) {
-      for (final (name, screen) in [
-        ('home', const HomeScreen()),
-        ('profile', const ProfileScreen()),
-        ('settings', const SettingsScreen()),
-        ('store', const StoreScreen(tab: StoreTab.face)),
-        ('lounge', const LoungeScreen()),
-        ('cash_lobby', CashLobbyScreen(now: () => 0)),
-        ('bj_lobby', BjLobby(seed: 2, now: () => 0)),
-        ('tabletop', const TabletopScreen()),
-        ('scorer', const ScorerHome()),
-        ('scorer_setup', const ScorerSetup()),
-      ]) {
-        testWidgets('$name, $look, $phone', (tester) async {
-          usePhone(tester, size);
-          await tester.pumpWidget(_wrap(screen, Account()));
-          for (var i = 0; i < 40; i++) {
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-          await shot(tester, 'sweep_${name}_${look}_$phone');
-          expect(tester.takeException(), isNull);
-        });
-      }
-
-      for (final (name, screen) in [
-        ('poker', const PokerScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('eights', const EightsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('fish', const FishScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('row', const RowScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('spades', const SpadesScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('blackjack', BjScreen(table: bjTables.first, bots: 4, pace: 0.2, seed: 2)),
-        ('bank', const BankScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('gops', const GopsScreen(bots: 2, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('blitz', const BlitzScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('farkle', const FarkleScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('liars', const LiarsScreen(bots: 3, pace: 0.2, seed: 2)),
-        ('sunk', const SunkScreen(bots: 3, pace: 0.2, seed: 2)),
-        ('bs', const BsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-        ('mahjong', const MahjongScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
-      ]) {
-        testWidgets('$name, $look, $phone', (tester) async {
-          usePhone(tester, size);
-          await tester.pumpWidget(_wrap(screen, Account()));
-          for (var i = 0; i < 80; i++) {
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-          await shot(tester, 'sweep_${name}_${look}_$phone');
-          // A first-time card (BS's Ghost) waits for its OK in bot games.
-          if (find.byKey(const Key('intro ok')).evaluate().isNotEmpty) {
-            await tester.tap(find.byKey(const Key('intro ok')));
-            for (var i = 0; i < 10; i++) {
+      for (final MapEntry(key: phone, value: size) in phones.entries) {
+        for (final (name, screen) in [
+          ('home', const HomeScreen()),
+          ('profile', const ProfileScreen()),
+          ('settings', const SettingsScreen()),
+          ('store', const StoreScreen(tab: StoreTab.face)),
+          ('lounge', const LoungeScreen()),
+          ('cash_lobby', CashLobbyScreen(now: () => 0)),
+          ('bj_lobby', BjLobby(seed: 2, now: () => 0)),
+          ('tabletop', const TabletopScreen()),
+          ('scorer', const ScorerHome()),
+          ('scorer_setup', const ScorerSetup()),
+        ]) {
+          testWidgets('$name, $look, $phone', (tester) async {
+            usePhone(tester, size);
+            await tester.pumpWidget(_wrap(screen, Account()));
+            for (var i = 0; i < 40; i++) {
               await tester.pump(const Duration(milliseconds: 50));
             }
-          }
-          await tester.tap(find.byKey(const Key('guide')));
-          for (var i = 0; i < 20; i++) {
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-          expect(find.text('You are here'), findsWidgets);
-          await shot(tester, 'sweep_${name}_guide_${look}_$phone');
-          expect(tester.takeException(), isNull);
-        });
+            await shot(tester, 'sweep_${name}_${look}_$phone');
+            expect(tester.takeException(), isNull);
+          });
+        }
+
+        for (final (name, screen) in [
+          ('poker', const PokerScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('eights', const EightsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('fish', const FishScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('row', const RowScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('spades', const SpadesScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('blackjack', BjScreen(table: bjTables.first, bots: 4, pace: 0.2, seed: 2)),
+          ('bank', const BankScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('gops', const GopsScreen(bots: 2, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('blitz', const BlitzScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('farkle', const FarkleScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('liars', const LiarsScreen(bots: 3, pace: 0.2, seed: 2)),
+          ('sunk', const SunkScreen(bots: 3, pace: 0.2, seed: 2)),
+          ('bs', const BsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+          ('mahjong', const MahjongScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+        ]) {
+          testWidgets('$name, $look, $phone', (tester) async {
+            usePhone(tester, size);
+            await tester.pumpWidget(_wrap(screen, Account()));
+            for (var i = 0; i < 80; i++) {
+              await tester.pump(const Duration(milliseconds: 50));
+            }
+            await shot(tester, 'sweep_${name}_${look}_$phone');
+            // A first-time card (BS's Ghost) waits for its OK in bot games.
+            if (find.byKey(const Key('intro ok')).evaluate().isNotEmpty) {
+              await tester.tap(find.byKey(const Key('intro ok')));
+              for (var i = 0; i < 10; i++) {
+                await tester.pump(const Duration(milliseconds: 50));
+              }
+            }
+            await tester.tap(find.byKey(const Key('guide')));
+            for (var i = 0; i < 20; i++) {
+              await tester.pump(const Duration(milliseconds: 50));
+            }
+            expect(find.text('You are here'), findsWidgets);
+            await shot(tester, 'sweep_${name}_guide_${look}_$phone');
+            expect(tester.takeException(), isNull);
+          });
+        }
       }
-    }
+    });
   }
 }

@@ -82,19 +82,49 @@ double roomy(double width) {
   return extra <= 0 ? 0 : (extra > 96 ? 96 : extra);
 }
 
+/// The most a form is wide (fields, switches, its buttons: setups, pickers)
+/// in a window [width] wide: 720 once the window is past any phone on its
+/// side (1000), so its buttons don't stretch; a phone keeps all of it (up
+/// to 960, as pages are).
+double formMax(double width) => width >= 1000 ? 720 : 960;
+
 /// A page's content at most [max] wide, centred (for pages that aren't one
 /// scroll view, e.g. a column with its own lists).
 class MaxWidth extends StatelessWidget {
-  const MaxWidth({super.key, this.max = 720, required this.child});
+  const MaxWidth({super.key, double this.max = 720, required this.child});
 
-  final double max;
+  /// A form's width ([formMax] for the window).
+  const MaxWidth.form({super.key, required this.child}) : max = null;
+
+  final double? max;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Center(
     child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: max),
+      constraints: BoxConstraints(maxWidth: max ?? formMax(MediaQuery.sizeOf(context).width)),
       child: child,
     ),
   );
+}
+
+/// SnackBars at most 560 wide in a big window (floating, centred at the
+/// bottom) rather than a strip across it; a phone's span it as before.
+/// Inside [Zoom.app], over the navigator.
+class SnackWidth extends StatelessWidget {
+  const SnackWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    // Always a Theme (only its data changes), so a resize never rebuilds
+    // the navigator below.
+    return Theme(
+      data: theme.copyWith(snackBarTheme: theme.snackBarTheme.copyWith(width: wide ? 560 : null)),
+      child: child,
+    );
+  }
 }

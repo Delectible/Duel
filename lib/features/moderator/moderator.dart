@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -334,7 +335,13 @@ class _ModDashboardState extends State<ModDashboard> {
                       ],
                     ),
                   ),
-                  Expanded(child: _content(const EdgeInsets.fromLTRB(8, 14, 16, 24))),
+                  // Big windows: the lists at most 960 wide, by the rail.
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, pane) =>
+                          _content(EdgeInsets.fromLTRB(8, 14, max(16.0, pane.maxWidth - 8 - 960), 24)),
+                    ),
+                  ),
                 ],
               );
             }

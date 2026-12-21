@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:duel_engine/deck_table/deck_table.dart';
 import 'package:flutter/material.dart';
 
@@ -125,7 +127,8 @@ class _DeckSetupState extends State<DeckSetup> {
     final g = _chosen;
     return LayoutBuilder(
       builder: (context, box) {
-        final side = gutter(box.maxWidth, 820);
+        // A form: a form's width in a big window, 820 at most on a phone.
+        final side = gutter(box.maxWidth, min(820, formMax(box.maxWidth)));
         final inner = box.maxWidth - side * 2;
         final cols = inner > 700 ? 4 : (inner > 470 ? 3 : 2);
         final tileW = (inner - 8 * (cols - 1)) / cols;

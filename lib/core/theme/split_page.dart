@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'desktop.dart';
 
-export 'desktop.dart' show MaxWidth, gutter, roomy;
+export 'desktop.dart' show MaxWidth, formMax, gutter, roomy;
 
 /// Whether [size] is a phone on its side (wide enough for two columns).
 bool isLandscape(Size size) => size.width > size.height * 1.15 && size.width >= 600;
