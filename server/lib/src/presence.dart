@@ -38,7 +38,13 @@ extension Presence on Referee {
   static const idleKept = 20;
 
   /// Check-ins for [table] (uid -> ms).
-  Future<Doc> _hereAt(Tx tx, String table) async => {...?await tx.get('here/$table')};
+  Future<Doc> _hereAt(Tx tx, String table) async => {...?await tx.get('here/$table')}..remove('expireAt');
+
+  /// Saves [table]'s check-ins. They go by themselves ([idleFor] after the
+  /// last one: Firestore's auto-delete on `expireAt`), so a party's home
+  /// table that's long gone doesn't leave its list behind for good.
+  void _putHere(Tx tx, String table, Doc here) =>
+      tx.set('here/$table', {...here, 'expireAt': _clock().toUtc().add(idleFor)});
 
   /// [uid]'s phone checked in at [table]. [device]: which of their
   /// devices (one player can sit at the table from a phone and a browser
@@ -56,7 +62,7 @@ extension Presence on Referee {
     );
     here[uid] = _now;
     if (device != null) here['$uid:$device'] = _now;
-    tx.set('here/$table', here);
+    _putHere(tx, table, here);
   }
 
   /// [uid]'s phone says they've stepped away (a hidden desktop tab, "Are
@@ -77,12 +83,12 @@ extension Presence on Referee {
             _now - (e.value! as int) <= goneAfter.inMilliseconds,
       );
       if (others) {
-        tx.set('here/$table', here);
+        _putHere(tx, table, here);
         return;
       }
     }
     here[uid] = _now - goneAfter.inMilliseconds - 1;
-    tx.set('here/$table', here);
+    _putHere(tx, table, here);
   }
 
   /// [uid] did something at [table] (a move, a bet): as good as a check-in,

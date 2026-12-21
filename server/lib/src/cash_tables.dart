@@ -188,7 +188,7 @@ extension CashTables on Referee {
     if (checksIn) {
       _checkIn(tx, _cashHere(stake), here, p.uid, always: true);
     } else if (here.remove(p.uid) != null) {
-      tx.set('here/${_cashHere(stake)}', here);
+      _putHere(tx, _cashHere(stake), here);
     }
     doc.addAll(t.toJson());
     if (!_handLive(doc)) await _cashNextHand(tx, stake, doc, t, here: here);

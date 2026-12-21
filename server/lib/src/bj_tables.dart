@@ -238,7 +238,7 @@ extension BjTables on Referee {
     if (checksIn) {
       _checkIn(tx, 'bj.${table.id}', here, p.uid, always: true);
     } else if (here.remove(p.uid) != null) {
-      tx.set('here/bj.${table.id}', here);
+      _putHere(tx, 'bj.${table.id}', here);
     }
     _forgetIdle(doc, p.uid);
     seats[at] = {

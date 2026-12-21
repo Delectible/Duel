@@ -80,7 +80,8 @@ jobs:
       # day after the last move, parties, scoreboards, chip banks and decks after 30
       # days, move codes after 10 minutes, wrong-code counts after a day,
       # the moderators' log after 90 days, home Blackjack tables a day after
-      # their last change (the casino tables have no expireAt: they stay);
+      # their last change (the casino tables have no expireAt: they stay),
+      # a table's check-ins 30 days after the last one;
       # see the referee). The hourly
       # sweep (ModDesk.sweep) closes idle parties long before that.
       - name: Auto-delete old games and parties
@@ -88,7 +89,7 @@ jobs:
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT }}
         run: |
-          for group in matches secrets hands parties codes transfers links limits boards chips tools deck deckSecrets modlog inbox invites bj bjSecrets; do
+          for group in matches secrets hands parties codes transfers links limits boards chips tools deck deckSecrets modlog inbox invites bj bjSecrets here; do
             gcloud firestore fields ttls update expireAt --collection-group="$group" \
               --enable-ttl --async --quiet --project "$PROJECT" ||
               echo "::warning::Couldn't turn on auto-delete for $group"

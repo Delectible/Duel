@@ -200,6 +200,20 @@ void main() {
       expect(away('sam'), isFalse);
     });
 
+    test("a table's check-ins go by themselves a month after the last one", () async {
+      await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
+      final here = (await store.inner.get('here/cash.kitchen'))!;
+      expect(DateTime.parse('${here['expireAt']}'), now.add(Presence.idleFor));
+      expect(here['luca'], now.millisecondsSinceEpoch);
+      // The date is nobody's check-in.
+      now = now.add(Presence.beatEvery);
+      final t = await ref.cashTick(luca, 'kitchen', here: true);
+      expect(
+        (t['seats']! as List).whereType<Map<Object?, Object?>>().where((s) => s['away'] == true),
+        isEmpty,
+      );
+    });
+
     test('stepping away is heard at once, whatever was saved when', () async {
       await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
       now = now.add(const Duration(seconds: 3));
