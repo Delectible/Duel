@@ -7,6 +7,7 @@ import 'package:duel/core/cards/card_view.dart';
 import 'package:duel/core/online/online_link.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/features/party/lobby.dart';
 import 'package:duel/main.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/go_fish/go_fish.dart' as fish;
@@ -169,6 +170,44 @@ void main() {
     await shot(t, 'w_${game}_next_$phone');
     await t.pumpWidget(const SizedBox());
   }
+
+  testWidgets('the party’s Now playing: Watch opens the table', (tester) async {
+    t = tester;
+    usePhone(tester, phones['small']!);
+    srv = FakeServer(seed: 7);
+    final luca = PartyService(srv.player('luca'), account: Account()..name = 'Luca', clock: () => srv.now);
+    final sam = PartyService(srv.player('sam'), account: Account()..name = 'Sam', clock: () => srv.now);
+    final kitAccount = Account()..name = 'Kit';
+    final kit = PartyService(srv.player('kit'), account: kitAccount, clock: () => srv.now);
+    expect(await run(luca.create), isNull);
+    expect(await run(() => sam.join(luca.code!)), isNull);
+    expect(await run(() => luca.start('farkle')), isNull);
+    expect(await run(() => kit.join(luca.code!)), isNull);
+    await tester.pumpWidget(
+      AccountScope(
+        account: kitAccount,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: kit,
+              builder: (_, _) => ListView(children: [NowPlaying(party: kit)]),
+            ),
+          ),
+        ),
+      ),
+    );
+    await wait(900);
+    expect(find.textContaining('are playing: watch it live. You’re in the next game.'), findsOneWidget);
+    expect(find.byKey(const Key('back to game')), findsNothing);
+    await shot(tester, 'w_now_playing');
+    await tester.tap(find.byKey(const Key('watch game')));
+    await wait(1500);
+    expect(find.byKey(const Key('watching')), findsOneWidget);
+    expect(kit.onScreen, isTrue);
+    expect(find.byKey(const Key('roll')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final phone in const ['small', 'small_land']) {
     testWidgets('$phone: Four in a Row: joined mid-game, watches it live, plays the next', (tester) async {
