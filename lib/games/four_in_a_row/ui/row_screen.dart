@@ -3,7 +3,6 @@ import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -173,7 +172,7 @@ class _RowScreenState extends State<RowScreen> {
             ? Outcome.win
             : Outcome.loss,
       );
-      HapticFeedback.heavyImpact();
+      Haptics.thud();
       if (!_c.draw) Sound.later(_c.youWon ? Sfx.winBig : Sfx.loseBig, 500);
       Future<void>.delayed(Duration(milliseconds: (1600 * widget.pace).round()), () {
         if (mounted) setState(() => _showOver = true);
@@ -257,7 +256,7 @@ class _RowScreenState extends State<RowScreen> {
                   for (var col = 0; col < 7; col++)
                     _c.yourTurn && _c.game.canDrop(col)
                         ? () {
-                            HapticFeedback.lightImpact();
+                            Haptics.tap();
                             _c.drop(col);
                           }
                         : null,
@@ -540,7 +539,7 @@ class _Board extends StatelessWidget {
                                 behavior: HitTestBehavior.opaque,
                                 onTap: c.yourTurn && g.canDrop(col)
                                     ? () {
-                                        HapticFeedback.lightImpact();
+                                        Haptics.tap();
                                         c.drop(col);
                                       }
                                     : null,

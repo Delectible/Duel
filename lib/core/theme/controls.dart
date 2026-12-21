@@ -15,7 +15,8 @@ import 'toon.dart';
 ///   label and a control.
 /// - [ToonField]: a text field with a clear button.
 /// - [ToonMeter]: how far along. [ToonSpinner]: waiting. [EmptyState]: nothing here yet (or it failed).
-/// - [showToonDialog] / [ToonDialog] / [toonSnack]: questions and notices.
+/// - [ToonDialog] (shown with `showToonDialog`, toon.dart) / [toonSnack]:
+///   questions and notices.
 
 /// What a mouse and a keyboard need from anything tappable: a pointing
 /// hand, Tab reaching it, Enter / Space pressing it, a blue ring when it's
@@ -995,30 +996,6 @@ class EmptyState extends StatelessWidget {
     ),
   );
 }
-
-/// A dialog that eases in: it fades up and grows the last few percent, and
-/// leaves a little quicker. Use like `showDialog`.
-Future<T?> showToonDialog<T>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  bool barrierDismissible = true,
-  bool useRootNavigator = true,
-}) => showGeneralDialog<T>(
-  context: context,
-  barrierDismissible: barrierDismissible,
-  barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-  barrierColor: Colors.black54,
-  useRootNavigator: useRootNavigator,
-  transitionDuration: Motion.of(Motion.normal),
-  pageBuilder: (context, _, _) => SafeArea(child: Builder(builder: builder)),
-  transitionBuilder: (context, animation, _, child) {
-    final t = CurvedAnimation(parent: animation, curve: Motion.ease, reverseCurve: Motion.exit);
-    return FadeTransition(
-      opacity: t,
-      child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(t), child: child),
-    );
-  },
-);
 
 /// A dialog's panel in Duel's look: a title, what it says, then its
 /// buttons in a row (the one that goes ahead last, in colour).

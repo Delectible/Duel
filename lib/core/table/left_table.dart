@@ -30,7 +30,7 @@ Future<void> showLeftTable(BuildContext context, {required bool cash, Map<Object
       : chips is int && chips > 0
       ? 'so your ${account.money(chips)} in chips went back to your balance.'
       : 'so your chips went back to your ${account.currency.noun}.';
-  return showDialog<void>(
+  return showToonDialog<void>(
     context: context,
     useRootNavigator: true,
     builder: (context) => Dialog(

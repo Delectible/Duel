@@ -8,7 +8,6 @@ import '../../core/sound/sound.dart';
 import '../../core/theme/record.dart';
 import '../../core/store/cosmetics.dart';
 import '../../core/store/shop.dart';
-import '../../core/theme/controls.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -151,7 +150,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   Future<void> _buyAll(Account account, List<ShopItem> items, String what) async {
     final total = items.fold(0, (sum, i) => sum + i.price);
     final sure = await showToonDialog<bool>(
-      context,
+      context: context,
       builder: (context) => ToonDialog(
         icon: Icons.shopping_bag_rounded,
         tint: Toon.green,

@@ -13,7 +13,6 @@ import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/startup/launch_curtain.dart';
-import '../../core/theme/controls.dart';
 import '../../core/theme/desktop.dart' show roomy;
 import '../../core/theme/ghost_mark.dart';
 import '../../core/theme/sheet.dart';
@@ -504,7 +503,7 @@ Future<void> _partyPoker(BuildContext context, PartyService party, GameInfo hold
           ),
         ),
       );
-  await showDialog<void>(
+  await showToonDialog<void>(
     context: context,
     builder: (ctx) => Dialog(
       backgroundColor: Lounge.navy,

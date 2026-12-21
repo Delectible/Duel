@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:duel_engine/difficulty.dart';
+import '../theme/sheet.dart';
 import '../theme/toon.dart';
 import 'account.dart';
 
@@ -55,11 +56,9 @@ class StakeRules extends StatelessWidget {
 }
 
 /// "How staking works" as a sheet over the screen.
-Future<void> showStakeRules(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  showDragHandle: true,
-  isScrollControlled: true,
-  backgroundColor: Toon.paper,
+Future<void> showStakeRules(BuildContext context) => showToonSheet<void>(
+  context,
+  fit: true,
   builder: (context) => SafeArea(
     child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -208,7 +207,7 @@ Future<bool> askToon(
   String no = 'Stay',
   String yes = 'Leave',
 }) async {
-  final answer = await showDialog<bool>(
+  final answer = await showToonDialog<bool>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,

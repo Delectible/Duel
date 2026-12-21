@@ -21,50 +21,61 @@ class ConnectionBar extends StatelessWidget {
     return ToonBox(
       color: Toon.card,
       padding: const EdgeInsets.all(6),
-      child: Row(
-        children: [
-          _ModeSwitch(setup: setup),
-          const SizedBox(width: 6),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: bots
-                  ? Row(
-                      key: const ValueKey('bots'),
-                      children: [
-                        Expanded(child: _DifficultyButton(setup: setup)),
-                        const SizedBox(width: 6),
-                        _BotCount(setup: setup),
-                      ],
-                    )
-                  : ToonButton(
-                      key: const ValueKey('party'),
-                      color: Toon.purple,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      onPressed: () =>
-                          Navigator.of(context).push(placeRoute(Place.party, (_) => const PartyScreen())),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.groups_rounded, size: 22),
-                          const SizedBox(width: 6),
-                          Text('Party · ${setup.partySize}', style: Toon.text(16)),
-                        ],
-                      ),
-                    ),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        // A small phone: Bots | Friend lose their icons, so the difficulty
+        // keeps room for its word (it was a sliver).
+        builder: (context, box) => _row(context, setup, bots, tight: box.maxWidth < 340),
       ),
+    );
+  }
+
+  Widget _row(BuildContext context, PlaySetup setup, bool bots, {required bool tight}) {
+    return Row(
+      children: [
+        _ModeSwitch(setup: setup, tight: tight),
+        const SizedBox(width: 6),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: Motion.of(Motion.normal),
+            child: bots
+                ? Row(
+                    key: const ValueKey('bots'),
+                    children: [
+                      Expanded(child: _DifficultyButton(setup: setup)),
+                      const SizedBox(width: 6),
+                      _BotCount(setup: setup),
+                    ],
+                  )
+                : ToonButton(
+                    key: const ValueKey('party'),
+                    color: Toon.purple,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    onPressed: () =>
+                        Navigator.of(context).push(placeRoute(Place.party, (_) => const PartyScreen())),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.groups_rounded, size: 22),
+                        const SizedBox(width: 6),
+                        Text('Party · ${setup.partySize}', style: Toon.text(16)),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 /// Bots | Friend.
 class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({required this.setup});
+  const _ModeSwitch({required this.setup, this.tight = false});
 
   final PlaySetup setup;
+
+  /// Words only, no icons.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -78,12 +89,14 @@ class _ModeSwitch extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () async {
             Sound.play(Sfx.tap, gain: 0.6);
+            if (!on) Haptics.tick();
             // Bots while in a party: out of the party first (it asks).
             if (mode == PlayMode.bots && setup.inParty && !await leavePartyForBots(context)) return;
             setup.mode = mode;
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: Motion.of(Motion.normal),
+            curve: Motion.ease,
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             decoration: BoxDecoration(
               color: on ? (mode == PlayMode.bots ? Toon.teal : Toon.purple) : Colors.transparent,
@@ -93,8 +106,10 @@ class _ModeSwitch extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 20, color: on ? Toon.ink : Toon.muted),
-                const SizedBox(width: 4),
+                if (!tight) ...[
+                  Icon(icon, size: 20, color: on ? Toon.ink : Toon.muted),
+                  const SizedBox(width: 4),
+                ],
                 Text(label, style: Toon.text(15, color: on ? Toon.ink : Toon.muted)),
               ],
             ),

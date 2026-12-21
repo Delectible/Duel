@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:duel_engine/cards.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/cards/card_view.dart';
@@ -422,7 +421,7 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
     _wobbleDir = wobble;
     _landed = false;
     _thudPlayed = false;
-    HapticFeedback.lightImpact();
+    Haptics.tap();
     Sound.play(Sfx.tap);
     _a.forward(from: 0);
   }
@@ -461,7 +460,7 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
     if (!_thudPlayed) {
       _thudPlayed = true;
       Sound.play(Sfx.drop);
-      HapticFeedback.mediumImpact();
+      Haptics.confirm();
     }
     final rock = 0.55 * exp(-4.2 * v) * cos(v * pi * 5.5);
     final bounce = v < 0.3 ? sin(v / 0.3 * pi) * 0.08 : 0.0;
@@ -804,7 +803,7 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
     _from = _to = _angle;
     _a.value = 0;
     setState(() => _winner = _sliceAt(_angle));
-    HapticFeedback.heavyImpact();
+    Haptics.thud();
     Sound.play(Sfx.winSmall);
   }
 
@@ -817,7 +816,7 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
 
   Future<void> _edit() async {
     final text = TextEditingController(text: _choices.join('\n'));
-    final r = await showDialog<String>(
+    final r = await showToonDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Toon.paper,

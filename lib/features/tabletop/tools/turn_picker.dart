@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
@@ -108,7 +107,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
         _order = {for (final (i, id) in ids.indexed) id: i + 1};
       }
     });
-    HapticFeedback.heavyImpact();
+    Haptics.thud();
     Sound.play(Sfx.winSmall);
     _reveal.forward(from: 0);
     // Clicked spots: nobody's holding on, nothing to breathe for.
@@ -154,7 +153,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
     });
     if (!_pulse.isAnimating) unawaited(_pulse.repeat());
     Sound.play(Sfx.tap, gain: 0.5);
-    HapticFeedback.selectionClick();
+    Haptics.tick();
     _restart();
   }
 

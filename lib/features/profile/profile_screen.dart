@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/store/shop.dart';
-import '../../core/theme/controls.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';

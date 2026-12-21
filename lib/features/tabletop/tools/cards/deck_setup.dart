@@ -414,7 +414,7 @@ class _GameTile extends StatelessWidget {
 
 Future<String?> _askName(BuildContext context, {required String title, String initial = ''}) {
   final c = TextEditingController(text: initial);
-  return showDialog<String>(
+  return showToonDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: Toon.paper,

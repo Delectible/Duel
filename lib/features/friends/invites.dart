@@ -80,7 +80,7 @@ class _SocialWatcherState extends State<SocialWatcher> {
     if (social == null || notice == null || !mounted) return;
     social.noticeSeen();
     unawaited(
-      showDialog<void>(
+      showToonDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           backgroundColor: Toon.card,
@@ -276,7 +276,7 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
     final seat = Seats.current;
     if (party.inParty) {
       final yours = party.isHost ? 'your party' : "${party.hostName}'s party";
-      final leave = await showDialog<bool>(
+      final leave = await showToonDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           backgroundColor: Toon.card,

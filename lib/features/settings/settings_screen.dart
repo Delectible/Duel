@@ -6,7 +6,6 @@ import '../../core/account/stake.dart';
 import '../../core/app_info.dart';
 import '../../core/debug/perf.dart';
 import '../../core/online/screen_kind.dart';
-import '../../core/theme/controls.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';

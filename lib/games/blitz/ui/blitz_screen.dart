@@ -7,7 +7,6 @@ import 'package:duel_engine/blitz/blitz.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/online/online_link.dart';
 import '../../../core/account/account.dart';
@@ -169,7 +168,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
   void _settle() {
     if (_c.phase == BlitzPhase.over && !_ticket.settled) {
       _ticket.settle(_c.game.winner == 0 ? Outcome.win : Outcome.loss);
-      HapticFeedback.heavyImpact();
+      Haptics.thud();
     }
   }
 
@@ -984,7 +983,7 @@ class _CastleState extends State<_Castle> {
       onTap: move == null
           ? null
           : () {
-              HapticFeedback.lightImpact();
+              Haptics.tap();
               c.tapCastle(player, i);
             },
       child: card,

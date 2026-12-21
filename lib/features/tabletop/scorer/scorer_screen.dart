@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:duel_engine/scoreboard/scoreboard.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/online/party.dart';
@@ -575,7 +574,7 @@ class _Setting extends StatelessWidget {
 
 Future<String?> _askName(BuildContext context, String initial) async {
   final text = TextEditingController(text: initial);
-  return showDialog<String>(
+  return showToonDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: Toon.paper,
@@ -655,7 +654,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
       _changed();
       return;
     }
-    unawaited(HapticFeedback.selectionClick());
+    Haptics.tick();
     Sound.play(Sfx.tap, gain: 0.4);
     await c.score(p, sign * step);
   }
@@ -833,7 +832,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 color: Toon.red,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 onPressed: () async {
-                  final ok = await showDialog<bool>(
+                  final ok = await showToonDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
                       backgroundColor: Toon.paper,
@@ -1026,7 +1025,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
   );
 
   Widget _board(ScoreBoard b, List<ScorePlayer> players, bool wide) => !c.loaded
-      ? const Center(child: CircularProgressIndicator())
+      ? const Center(child: ToonSpinner())
       : b.players.isEmpty
       ? _Empty(
           c: c,

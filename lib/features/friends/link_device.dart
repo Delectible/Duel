@@ -215,7 +215,7 @@ class _LinkCodeCardState extends State<LinkCodeCard> {
     }
     if (link == null) {
       return const Center(
-        child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+        child: Padding(padding: EdgeInsets.all(24), child: ToonSpinner()),
       );
     }
     return ToonBox(
@@ -443,7 +443,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   Future<void> _remove(LinkedDevice d) async {
-    final yes = await showDialog<bool>(
+    final yes = await showToonDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Toon.card,
@@ -538,7 +538,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
       ),
     ] else if (devices == null)
       const Center(
-        child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+        child: Padding(padding: EdgeInsets.all(24), child: ToonSpinner()),
       )
     else
       for (final d in devices)

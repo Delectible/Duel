@@ -3,7 +3,6 @@ import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -136,7 +135,7 @@ class _SpadesScreenState extends State<SpadesScreen> {
     final g = _c.game;
     if (g.isOver && !_ticket.settled) {
       _ticket.settle(g.winner == 0 ? Outcome.win : Outcome.loss);
-      HapticFeedback.heavyImpact();
+      Haptics.thud();
     }
   }
 
@@ -749,7 +748,7 @@ class _Hand extends StatelessWidget {
                             key: ValueKey('card ${card.id}'),
                             onTap: playable.contains(card)
                                 ? () {
-                                    HapticFeedback.selectionClick();
+                                    Haptics.tick();
                                     c.play(card);
                                   }
                                 : null,

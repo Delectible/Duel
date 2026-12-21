@@ -51,7 +51,7 @@ class _DailyStreakState extends State<DailyStreak> {
     if (reward == null) return;
     Sound.play(Sfx.winSmall);
     unawaited(
-      showDialog<void>(
+      showToonDialog<void>(
         context: context,
         builder: (context) =>
             _StreakCard(days: account.notebook.streakDays, reward: reward, account: account),

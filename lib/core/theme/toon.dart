@@ -7,6 +7,7 @@ import '../sound/sound.dart';
 import 'haptics.dart';
 import 'motion.dart';
 
+export 'controls.dart';
 export 'haptics.dart';
 export 'motion.dart';
 
@@ -471,6 +472,31 @@ class _ToonButtonState extends State<ToonButton> {
     return widget.tooltip == null ? semantic : Tooltip(message: widget.tooltip, child: semantic);
   }
 }
+
+/// A dialog that eases in: it fades up and grows the last few percent, and
+/// leaves a little quicker. Takes what `showDialog` takes: use it instead.
+Future<T?> showToonDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  bool useRootNavigator = true,
+  Color? barrierColor,
+}) => showGeneralDialog<T>(
+  context: context,
+  barrierDismissible: barrierDismissible,
+  barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+  barrierColor: barrierColor ?? Colors.black54,
+  useRootNavigator: useRootNavigator,
+  transitionDuration: Motion.of(Motion.normal),
+  pageBuilder: (context, _, _) => SafeArea(child: Builder(builder: builder)),
+  transitionBuilder: (context, animation, _, child) {
+    final t = CurvedAnimation(parent: animation, curve: Motion.ease, reverseCurve: Motion.exit);
+    return FadeTransition(
+      opacity: t,
+      child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(t), child: child),
+    );
+  },
+);
 
 /// 1240 -> "1,240".
 String chips(int n) {

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/cards/card_view.dart';
 import '../../../core/theme/toon.dart';
@@ -33,7 +32,7 @@ class _ShuffleDeckState extends State<ShuffleDeck> with SingleTickerProviderStat
       // A second buzz as the halves riffle back in.
       if (!_midBuzz && _a.value > 0.45) {
         _midBuzz = true;
-        HapticFeedback.selectionClick();
+        Haptics.tick();
       }
     });
   }
@@ -46,7 +45,7 @@ class _ShuffleDeckState extends State<ShuffleDeck> with SingleTickerProviderStat
 
   void _shuffle() {
     if (_a.isAnimating) return;
-    HapticFeedback.lightImpact();
+    Haptics.tap();
     _midBuzz = false;
     widget.onShuffle();
     _a.forward(from: 0);

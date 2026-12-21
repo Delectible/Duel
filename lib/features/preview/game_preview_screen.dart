@@ -11,6 +11,7 @@ import '../party/party_call.dart';
 import '../tabletop/helpers.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/recap/recap_view.dart';
+import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
@@ -58,21 +59,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
     if (counts != null && !counts.contains(players)) {
       players = counts.reduce((a, b) => (a - players).abs() <= (b - players).abs() ? a : b);
     }
-    final header = Row(
-      children: [
-        ToonButton(
-          color: Toon.card,
-          padding: const EdgeInsets.all(8),
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Icon(Icons.arrow_back_rounded),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(game.name, style: Toon.text(28, weight: FontWeight.w700)),
-        ),
-      ],
-    );
+    final header = PageHeader(game.name, size: 28);
     final chips = Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -110,12 +97,12 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
             final helper = game.companion;
             final pick = helper == null
                 ? 'rules'
-                : await showModalBottomSheet<String>(
-                    context: context,
-                    backgroundColor: Toon.paper,
+                : await showToonSheet<String>(
+                    context,
+                    fit: true,
                     builder: (context) => SafeArea(
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -492,10 +479,9 @@ class _ChoicePicker extends StatelessWidget {
           tooltip: 'What is ${choice.label}?',
           visualDensity: VisualDensity.compact,
           icon: Icon(Icons.info_outline_rounded, size: 20, color: Toon.fg),
-          onPressed: () => showModalBottomSheet<void>(
-            context: context,
-            showDragHandle: true,
-            backgroundColor: Toon.paper,
+          onPressed: () => showToonSheet<void>(
+            context,
+            fit: true,
             builder: (context) => SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -513,25 +499,20 @@ class _ChoicePicker extends StatelessWidget {
           ),
         ),
       const SizedBox(width: 10),
-      for (final (i, v) in choice.values.indexed) ...[
-        if (i > 0) const SizedBox(width: 6),
-        Expanded(
-          child: ToonButton(
-            key: Key('choice $v'),
-            color: v == value ? Toon.yellow : Toon.card,
-            radius: 10,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            onPressed: () => onChanged(v),
-            child: FittedBox(
-              child: Text(
-                choice.showValues ? '${choice.names[i]} $v' : choice.names[i],
-                maxLines: 1,
-                style: Toon.text(14, color: Toon.on(v == value ? Toon.yellow : Toon.card)),
-              ),
-            ),
-          ),
+      // The pick glides between them.
+      Expanded(
+        child: ToonSegmented<int>(
+          values: choice.values,
+          value: value,
+          size: 14,
+          keyOf: (v) => Key('choice $v'),
+          label: (v) {
+            final name = choice.names[choice.values.indexOf(v)];
+            return choice.showValues ? '$name $v' : name;
+          },
+          onChanged: onChanged,
         ),
-      ],
+      ),
     ],
   );
 }
@@ -647,13 +628,27 @@ class _StakePickerState extends State<_StakePicker> {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(9),
                   ],
+                  textInputAction: TextInputAction.done,
+                  cursorColor: Toon.fg,
                   decoration: InputDecoration(
                     isDense: true,
+                    filled: true,
+                    fillColor: Toon.card,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: Toon.ink, width: 2),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Toon.blue, width: Toon.outline),
+                    ),
                   ),
                   onChanged: (v) => onChanged((int.tryParse(v) ?? 0).clamp(0, max)),
-                  onSubmitted: (_) => _typed.text = '${widget.stake}',
+                  onSubmitted: (_) {
+                    _typed.text = '${widget.stake}';
+                    _focus.unfocus();
+                  },
                 ),
               ),
             ],
