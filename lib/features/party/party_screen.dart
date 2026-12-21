@@ -261,6 +261,7 @@ class _PartyScreenState extends State<PartyScreen> {
                     ),
                     Text(
                       about,
+                      textAlign: TextAlign.start,
                       style: Toon.text(
                         13,
                         weight: FontWeight.w500,
