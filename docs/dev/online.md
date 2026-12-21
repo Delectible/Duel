@@ -251,6 +251,21 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   read Firestore; only the referee writes.
   Every write goes through `_put`, which stamps `expireAt` (games a day
   after the last move, parties 30 days); Firestore TTL deletes them.
+  **Cost** (measured: `docs/dev/audit-server.md`; ceilings per call in
+  `server/test/cost_test.dart`, so a change that costs more fails there):
+  `FirestoreStore` starts the transaction with its first read
+  (`newTransaction`), sends reads asked for in the same turn as one
+  `batchGet` (`Referee._warm(tx, paths)` asks for a call's documents up
+  front) and keeps what it read, so a call is 2-3 round trips whatever
+  it reads. `_commit` writes a person's `hands/{uid}` only when it
+  changed (marks in `secrets/{id}.hands`: `_mark`; kept across a pause
+  with `_keepMarks`; a secret with none writes everyone's). `_put` writes
+  `codes/{CODE}` only when the party's `codeAt` is a day old (the code
+  outlives the party by 2 days: `codeEvery`). Answers are gzipped
+  (`gzipAnswers` in `api.dart`). `Outbox` looks up "is the screen on?"
+  for a turn push while the commit is on its way. Tests:
+  `server/test/lean_test.dart`, `serve_test.dart`,
+  `firestore_emulator_test.dart` ("round trips").
   Matches are written with `_save` (pays out the pot); wallets never
   expire.
   **The sweep** (`ModDesk.sweep`, at most hourly via `sweeps/last`; no
@@ -262,7 +277,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   5 min stood up); cash-table cards
   of people who've gone (`forgetCashHands`; leaving deletes them too). TTL
   groups (online.yml): matches, secrets, hands, parties, codes, transfers,
-  links, limits, boards, chips, deck, deckSecrets, inbox, modlog (90 days).
+  links, limits, boards, chips, deck, deckSecrets, inbox, modlog (90 days),
+  here (a table's check-ins, 30 days after the last).
 - Moderators (`lib/features/moderator/`, debug menu > Moderator): the
   password once (`ModLoginScreen` → `POST /v1/mod/register`; server
   `mod_password.dart`: PBKDF2, constant-time, `AttemptLimiter`), then
@@ -355,7 +371,10 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `test/friends/friends_test.dart`.
 - Devices follow each other (one player on a phone and a browser, say):
   check-ins at cash / Blackjack tables carry `device` (`PartyService.device`
-  = the installId; `here/{table}` keeps `uid:device` too), so one device
+  = the installId; `here/{table}` keeps `uid:device` too; a check-in is
+  saved only when the one kept is `Presence.saveEvery` = 9 s old, sitting
+  down and stepping away always, and a phone counts as gone after
+  `goneAfter` = 20 s: 9 + 5 + 5 leaves room for two lost check-ins), so one device
   stepping away (`tick {away}`, `/away {idle, device}`) never sits you out
   or brings in a bot while another is still there. The referee notes
   where you sit on `players/{uid}.at` {kind: cash|bj, id, name}, only when
