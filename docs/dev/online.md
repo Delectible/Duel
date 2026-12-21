@@ -73,9 +73,11 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   Controllers: `watching`, `isYou(p)`, inputs off, every hand face down
   (the host's too: a `NamePlate` with the count). Watchable: Four in a
   Row, Farkle, Bank!, Crazy Eights, Go Fish, Goofspiel, Sunk, Liar's
-  Dice, Blitz; the tournament shows its board (`TourneyFeed.watcher`:
-  cards down, no hole cam). The rest (`watchable: false`: Spades, BS,
-  Blackjack Showdown; Hold'em via `WatchGate`) show `WatchCard`, a live
+  Dice, Blitz, Spades (partner picking says Watching; the scores move on
+  by themselves); the tournament shows its board (`TourneyFeed.watcher`:
+  cards down, no hole cam). The rest (`watchable: false`: BS, whose
+  phone view needs your own hand doc, and Blackjack Showdown; Hold'em via
+  `WatchGate`) show `WatchCard`, a live
   card: who's playing, seat by seat, and Back to party; the real screen
   opens once they're seated. Home's `PartyGameCard` ("X and Y are
   playing: watch it live. You're in the next one." + Watch), the party's
