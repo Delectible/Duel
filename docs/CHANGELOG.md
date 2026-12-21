@@ -905,63 +905,66 @@ Luca's answers: only the host starts a shared helper (members leave the
 party to use one alone); in a party the score counter lets everyone enter
 their own score by default (the host anything; host-only is a setting).
 
-- [~] **71.1 Chip colour**: tapping a chip to change its colour shows at
+- [x] **71.1 Chip colour** → 1.12.0 · 2026-12-21 · 006e75b ·: tapping a chip to change its colour shows at
   once (it waited for the next change).
-- [~] **71.2 A helper in use, for the whole party**: one at a time, only
+- [x] **71.2 A helper in use, for the whole party** → 1.12.0 · 2026-12-21 · 006e75b ·: one at a time, only
   the host starts it; a banner on home and the friends / party screens
   ("Bank! is open · Join"), a quick way back in while doing other things.
-- [~] **71.3 Sensible widths on desktop**: buttons and fields no longer
+- [x] **71.3 Sensible widths on desktop** → 1.12.0 · 2026-12-21 · 006e75b ·: buttons and fields no longer
   stretch across a wide window (Bank! at the table and everywhere alike).
-- [~] **71.4 Bank! helper, live**: the leaderboard updates while it's
+- [x] **71.4 Bank! helper, live** → 1.12.0 · 2026-12-21 · 006e75b ·: the leaderboard updates while it's
   open; a player banks themselves (not others); the host leaving ends it
   for everyone (nobody stuck); everyone follows the host into a panel.
-- [~] **71.5 Score counter in a party**: each entry belongs to a device
+- [x] **71.5 Score counter in a party** → 1.12.0 · 2026-12-21 · 006e75b ·: each entry belongs to a device
   (no duplicate from "Add me"); own score by default; a simpler menu with
   icons, settings and Add a player on the screen itself; dice rolls show
   everyone the result (a small pop-up), a running timer shows subtly.
-- [~] **71.6 Game-like helpers** (Bank!, chip bank): a music button, and
+- [x] **71.6 Game-like helpers** (Bank!, chip bank) → 1.12.0 · 2026-12-21 · 006e75b ·: a music button, and
   the host leaving ends them for everyone, as a game does.
-- [~] **71.7 Friends screen**: a purple friend code box; in a party,
+- [x] **71.7 Friends screen** → 1.12.0 · 2026-12-21 · 006e75b ·: a purple friend code box; in a party,
   quick invites to the friends you invite most, then Others / Friends.
-- [~] **71.8 Back goes up, not just back**: after digging through menus,
+- [x] **71.8 Back goes up, not just back** → 1.12.0 · 2026-12-21 · 006e75b ·: after digging through menus,
   the back button takes you to the natural parent screen.
-- [~] **71.9 Card dealer rethought**: a real deck's jobs done well, on
+- [x] **71.9 Card dealer rethought** → 1.12.0 · 2026-12-21 · 006e75b ·: a real deck's jobs done well, on
   one device and with the party.
-- [~] **71.10 One link into the helper**: a shared party link takes a
+- [x] **71.10 One link into the helper** → 1.12.0 · 2026-12-21 · 006e75b ·: a shared party link takes a
   phone browser through the name screen straight into the running helper
   or game; members are nudged back if they wander off; an entry with your
   name can be adopted (then it's yours to act for); watchers are fine;
   everyone in the party gets an entry in a new session (removable), shown
   with a phone / tablet / desktop icon.
-- [~] **71.11 Desktop wording and icons**: no "phone" on a desktop, no
+- [x] **71.11 Desktop wording and icons** → 1.12.0 · 2026-12-21 · 006e75b ·: no "phone" on a desktop, no
   missing icons (chip bank's one-device choice, Hole cam tab); helpers
   use a desktop's room where it helps.
-- [~] **71.12 Music button placement**: on desktop and on its side, up by
+- [x] **71.12 Music button placement** → 1.12.0 · 2026-12-21 · 006e75b ·: on desktop and on its side, up by
   Help as on an upright phone, not among the stats.
-- [~] **71.13 Folded while away**: back at the table, a note says your
+- [x] **71.13 Folded while away** → 1.12.0 · 2026-12-21 · 006e75b ·: back at the table, a note says your
   hand was folded because Duel was in the background.
-- [~] **71.14 Tournament news desk**: on its side and on desktop, the
+- [x] **71.14 Tournament news desk** → 1.12.0 · 2026-12-21 · 006e75b ·: on its side and on desktop, the
   other tables' news on the right under the stats, newest on top, fading
   as it ages; more live-tournament touches; busting out shows at once (no
   wait, no balance going up first); Next hand only where it helps.
-- [~] **71.15 Tournament on its side**: the table name and bubbles stay
+- [x] **71.15 Tournament on its side** → 1.12.0 · 2026-12-21 · 006e75b ·: the table name and bubbles stay
   on screen; table talk; back to a table from the overview jumps to now.
-- [~] **71.16 Leaving a live tournament**: the others play on, you can
+- [x] **71.16 Leaving a live tournament** → 1.12.0 · 2026-12-21 · 006e75b ·: the others play on, you can
   get back in, it ends once no people are left; home says which game is
   on instead of greying everything "In Progress" (scenarios worked out).
-- [~] **71.17 Faster tournament start**: hands dealt soon after it's made.
-- [~] **71.18 Ask for a rematch**: after the host ends a game, Rematch
+- [x] **71.17 Faster tournament start** → 1.12.0 · 2026-12-21 · 006e75b ·: hands dealt soon after it's made.
+- [x] **71.18 Ask for a rematch** → 1.12.0 · 2026-12-21 · 006e75b ·: after the host ends a game, Rematch
   asks the host (a notice naming everyone who asked; "Everyone is asking
   for a rematch").
-- [~] **71.19 Blackjack home table and party mode**: the party's table
+- [x] **71.19 Blackjack home table and party mode** → 1.12.0 · 2026-12-21 · 006e75b ·: the party's table
   looks like the home table, not the casino's; choosing Bots in an active
   party offers to leave or end it, with no way round into a mixed state.
-- [~] **71.20 Play at Home suggests helpers**: poker the cards and chip
+- [x] **71.20 Play at Home suggests helpers** → 1.12.0 · 2026-12-21 · 006e75b ·: poker the cards and chip
   bank, Bank! its helper, others the score counter.
-- [~] **71.21 Your Party, tidier**: "Join a Party" for the code; "Quick
+- [x] **71.21 Your Party, tidier** → 1.12.0 · 2026-12-21 · 006e75b ·: "Join a Party" for the code; "Quick
   Invite" with your most-invited friends and Others.
-- [~] **71.22 Change how games are picked** after the party has started.
-- [~] **71.23 Helper principles written down** so new helpers follow them.
+- [x] **71.22 Change how games are picked** → 1.12.0 · 2026-12-21 · 006e75b ·: after the party has started (the host, between games).
+- [x] **71.23 Helper principles written down** → 1.12.0 · 2026-12-21 · 006e75b ·: so new helpers follow them (docs/dev/helpers.md).
+- Also in 1.12.0: someone who joins the party while a game is on can
+  watch it live (cards down; BS, Blackjack Showdown and Hold'em show a
+  live card instead) and is seated in the next game, a rematch included.
 
 ### 70. Online poker: shows, bubbles, coming back (requested 2026-12-20)
 
@@ -979,7 +982,7 @@ their own score by default (the host anything; host-only is a setting).
   behind and the table jumps to the one being played, whose moves so far
   play at once (party poker and the cash tables).
 
-- [~] **70.4 Catch-up in every online game**: back to the app well
+- [x] **70.4 Catch-up in every online game** → 1.12.0 · 2026-12-21 · 006e75b ·: back to the app well
   behind (three moves or more; a round in Goofspiel and Blackjack
   Showdown), the table is rebuilt at the current position instead of
   playing the missed moves through.
