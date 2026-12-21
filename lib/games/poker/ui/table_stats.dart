@@ -14,6 +14,7 @@ import '../../../core/recap/recap_view.dart';
 import '../../../core/theme/toon.dart';
 import '../poker_notes.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../features/moderator/report.dart';
 import 'lounge_games.dart';
 import 'poker_controller.dart';
 import 'tourney_live.dart';
@@ -419,6 +420,13 @@ class _ReadCard extends StatelessWidget {
             ),
           ],
         ),
+        // A real person at a shared table: they can be reported.
+        if (c case final OnlineCashController online)
+          if (online.personAt(seat) case final uid?)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ReportLink(uid: uid, persona: persona, met: (kind: 'cash', id: online.stake.name)),
+            ),
         // What the marks by their name mean.
         for (final b in _badges(c, seat))
           Container(

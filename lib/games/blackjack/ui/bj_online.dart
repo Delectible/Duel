@@ -259,6 +259,13 @@ class OnlineBjController extends BjController {
       ]);
   }
 
+  /// The person (not you) in [seat], for a report: their uid, or null.
+  String? personAt(int seat) {
+    final s = seat >= 0 && seat < _seatDocs.length ? _seatDocs[seat] : null;
+    final id = s?['id'];
+    return s == null || s['bot'] == true || id is! String || id == service.uid ? null : id;
+  }
+
   static Map<Object?, Object?> _stacksIn(Doc d) => (d['stacks'] as Map?) ?? const {};
 
   void _betting(Doc d) {

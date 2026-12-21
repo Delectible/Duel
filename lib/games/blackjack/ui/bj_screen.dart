@@ -24,6 +24,7 @@ import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../../poker/ui/chips.dart';
+import '../../../features/moderator/report.dart';
 import 'bj_controller.dart';
 import 'bj_tables.dart';
 import '../../../core/session/screen_awake.dart';
@@ -1220,6 +1221,10 @@ class _BotSeat extends StatelessWidget {
     final s = c.seats[seat];
     // Showdown: still to bet (everyone waits on them).
     final betting = c is ShowdownController && (c as ShowdownController).betting(seat);
+    final (String, String)? person = switch (c) {
+      final OnlineBjController o when o.personAt(seat) != null => (o.personAt(seat)!, o.table.id),
+      _ => null,
+    };
     // Wide enough for the longest names ("Jellybean", "Lady Luck").
     return SizedBox(
       width: 128,
@@ -1241,19 +1246,31 @@ class _BotSeat extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FaceRing(
-                s.persona,
-                size: 24,
-                color: betting || c.phase == BjPhase.playing && c.round?.turn?.$1 == seat
-                    ? Toon.orange
-                    : null,
-              ),
-              const SizedBox(width: 4),
-              Flexible(child: NamePlate(s.persona.name, line: chips(s.chips), maxWidth: 100)),
-            ],
+          GestureDetector(
+            // A real person at a shared table: their card (add, report).
+            onTap: person == null
+                ? null
+                : () => showPlayerCard(
+                    context,
+                    uid: person.$1,
+                    persona: s.persona,
+                    met: (kind: 'bj', id: person.$2),
+                  ),
+            child: Row(
+              key: person == null ? null : Key('person $seat'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FaceRing(
+                  s.persona,
+                  size: 24,
+                  color: betting || c.phase == BjPhase.playing && c.round?.turn?.$1 == seat
+                      ? Toon.orange
+                      : null,
+                ),
+                const SizedBox(width: 4),
+                Flexible(child: NamePlate(s.persona.name, line: chips(s.chips), maxWidth: 100)),
+              ],
+            ),
           ),
         ],
       ),

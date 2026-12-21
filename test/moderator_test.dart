@@ -810,6 +810,229 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'reports: a card per player; suspend needs a reason, dismiss can be undone, reset blocks the name',
+    (tester) async {
+      usePhone(tester, phones['pixel9pro']!);
+      final api = FakeModApi();
+      await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+      await settle(tester);
+      await open(tester, const Key('mod tab reports'));
+      final card = find.byKey(const Key('mod report u6'));
+      expect(find.descendant(of: card, matching: find.text('Grumpus99')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.textContaining('Offensive name ×2')), findsOneWidget);
+      expect(find.byKey(const Key('mod report suspend u7')), findsNothing, reason: 'suspended already');
+      Doc last() => api.calls.where((c) => c.$1 == 'action').last.$2;
+
+      // Suspend: how long, and why.
+      await open(tester, const Key('mod report suspend u6'));
+      expect(find.byKey(const Key('mod confirm')), findsOneWidget);
+      await shot(tester, 'mod_suspend_dialog');
+      expect(
+        tester.widget<ToonButton>(find.byKey(const Key('mod go'))).onPressed,
+        isNull,
+        reason: 'no reason yet',
+      );
+      await tester.tap(find.byKey(const Key('mod pick 168')));
+      await tester.enterText(find.byKey(const Key('mod reason')), 'that name, three times');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('mod go')));
+      await settle(tester);
+      expect(last(), {'kind': 'suspend', 'uid': 'u6', 'hours': 168, 'reason': 'that name, three times'});
+      expect(find.text('Grumpus99 suspended for 7 days'), findsOneWidget);
+      await shot(tester, 'mod_suspended_toast');
+      await tester.tap(find.byKey(const Key('mod undo')));
+      await settle(tester);
+      expect(last(), {'kind': 'unsuspend', 'uid': 'u6', 'reason': 'Undo'});
+
+      // Reset the name, and block it for everyone; undo gives both back.
+      await open(tester, const Key('mod report rename u6'));
+      await tester.tap(find.byKey(const Key('mod tick')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('mod go')));
+      await settle(tester);
+      expect(last(), {'kind': 'resetName', 'uid': 'u6', 'days': 7, 'block': true});
+      await tester.tap(find.byKey(const Key('mod undo')));
+      await settle(tester);
+      expect(api.calls.where((c) => c.$1 == 'action').map((c) => c.$2).toList().reversed.take(2), [
+        {
+          'kind': 'words',
+          'unblock': ['Grumpus99'],
+          'reason': 'Undo',
+        },
+        {'kind': 'unlockName', 'uid': 'u6', 'reason': 'Undo'},
+      ]);
+
+      // Dismiss; undo reopens those very reports.
+      await open(tester, const Key('mod report dismiss u6'));
+      await tester.tap(find.byKey(const Key('mod go')));
+      await settle(tester);
+      expect(last(), {'kind': 'dismissReports', 'uid': 'u6'});
+      await tester.tap(find.byKey(const Key('mod undo')));
+      await settle(tester);
+      expect(last(), {
+        'kind': 'reopenReports',
+        'uid': 'u6',
+        'ids': ['r1', 'r2', 'r3'],
+        'reason': 'Undo',
+      });
+
+      // None left: says so.
+      api.answers['reports'] = {'at': FakeModApi.now, 'open': 0, 'groups': <Doc>[]};
+      await tester.tap(find.byKey(const Key('mod refresh')));
+      await settle(tester);
+      expect(find.text('No open reports'), findsOneWidget);
+      await shot(tester, 'mod_reports_empty');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final MapEntry(key: phone, value: size) in {...phones, 'laptop': desktops['laptop']!}.entries) {
+    testWidgets(
+      '$phone: a player’s sheet: suspend, then it says so and can be lifted; a note; their history',
+      (tester) async {
+        if (phone == 'laptop') {
+          useDesktop(tester, size);
+        } else {
+          usePhone(tester, size);
+        }
+        final api = FakeModApi();
+        await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+        await settle(tester);
+        await open(tester, const Key('mod player u2'));
+        expect(find.byKey(const Key('mod player sheet')), findsOneWidget);
+        expect(find.byKey(const Key('mod lift')), findsNothing);
+        expect(find.byKey(const Key('mod copy u2')), findsOneWidget);
+        Doc last() => api.calls.where((c) => c.$1 == 'action').last.$2;
+
+        await open(tester, const Key('mod suspend'));
+        await tester.enterText(find.byKey(const Key('mod reason')), 'stalling');
+        await tester.pump();
+        await shot(tester, 'mod_suspend_$phone');
+        await tester.ensureVisible(find.byKey(const Key('mod go')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('mod go')));
+        await settle(tester);
+        expect(last(), {'kind': 'suspend', 'uid': 'u2', 'hours': 24, 'reason': 'stalling'});
+        // The sheet reads again: suspended, with Lift; no second Suspend.
+        expect(find.byKey(const Key('mod lift')), findsOneWidget);
+        expect(find.byKey(const Key('mod suspend')), findsNothing);
+        expect(find.textContaining('Suspended ·'), findsOneWidget);
+        await shot(tester, 'mod_player_$phone');
+
+        // Reports and history are further down.
+        final list = find
+            .descendant(of: find.byKey(const Key('mod player sheet')), matching: find.byType(Scrollable))
+            .first;
+        await tester.scrollUntilVisible(find.textContaining('Cheating or stalling'), 120, scrollable: list);
+        await tester.scrollUntilVisible(find.textContaining('Asked nicely to stop'), 120, scrollable: list);
+        await settle(tester);
+        await shot(tester, 'mod_player_history_$phone');
+        await tester.scrollUntilVisible(find.byKey(const Key('mod lift')), -120, scrollable: list);
+        await settle(tester);
+        await open(tester, const Key('mod lift'));
+        await tester.tap(find.byKey(const Key('mod go')));
+        await settle(tester);
+        expect(last(), {'kind': 'unsuspend', 'uid': 'u2'});
+        expect(find.byKey(const Key('mod lift')), findsNothing);
+
+        await open(tester, const Key('mod note'));
+        expect(tester.widget<ToonButton>(find.byKey(const Key('mod go'))).onPressed, isNull);
+        await tester.enterText(find.byKey(const Key('mod reason')), 'second warning');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('mod go')));
+        await settle(tester);
+        expect(last(), {'kind': 'note', 'uid': 'u2', 'text': 'second warning'});
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('the log filters by kind, moderator and word; search finds players and parties from any tab', (
+    tester,
+  ) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final api = FakeModApi();
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    await open(tester, const Key('mod tab log'));
+    expect(find.text('Rae suspended Max'), findsOneWidget);
+    expect(find.text('Luca ended a spades game'), findsOneWidget);
+    await open(tester, const Key('mod log kind LogGroup.people'));
+    expect(find.text('Luca ended a spades game'), findsNothing);
+    expect(find.text('Luca changed Sam’s pips'), findsOneWidget);
+    await open(tester, const Key('mod log by Rae'));
+    expect(find.text('Luca changed Sam’s pips'), findsNothing);
+    expect(find.text('Rae noted on Sam'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('mod log filter')), 'max');
+    await settle(tester);
+    expect(find.text('Rae noted on Sam'), findsNothing);
+    expect(find.text('Rae suspended Max'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('mod log filter')), 'zzz');
+    await settle(tester);
+    expect(find.text('Nothing matches'), findsOneWidget);
+
+    // The search button: the Players tab, ready to type.
+    await tester.tap(find.byKey(const Key('mod find')));
+    await settle(tester);
+    expect(find.byKey(const Key('mod body players')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('mod search')), 'KX7Q2M');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(api.calls.last.$1, 'search');
+    expect(api.calls.last.$2, {'q': 'KX7Q2M'});
+    expect(find.byKey(const Key('mod party p1')), findsOneWidget, reason: 'the party by its code');
+    expect(find.byKey(const Key('mod player u2')), findsOneWidget);
+    await shot(tester, 'mod_search');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('admin: a notice that clears itself; blocked words; try a name; who’s held', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final api = FakeModApi();
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    await open(tester, const Key('mod tab admin'));
+    expect(api.calls.last.$1, 'admin');
+    expect(api.calls.last.$2, {'lean': true});
+    Doc last() => api.calls.where((c) => c.$1 == 'action').last.$2;
+
+    await open(tester, const Key('mod notice for 60'));
+    await open(tester, const Key('mod notice save'));
+    expect(find.textContaining('clears itself'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mod go')));
+    await settle(tester);
+    expect(last(), {
+      'kind': 'notice',
+      'message': 'Updating the server: back in 10 minutes',
+      'paused': true,
+      'minutes': 60,
+    });
+
+    expect(find.byKey(const Key('mod held u7')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('mod word')));
+    await tester.enterText(find.byKey(const Key('mod word')), 'blorp');
+    await tester.pump();
+    await open(tester, const Key('mod word block'));
+    expect(last(), {
+      'kind': 'words',
+      'block': ['blorp'],
+    });
+    await tester.tap(find.byKey(const Key('mod undo')));
+    await settle(tester);
+    expect(last(), {
+      'kind': 'words',
+      'unblock': ['blorp'],
+    });
+
+    await tester.ensureVisible(find.byKey(const Key('mod try name')));
+    await tester.enterText(find.byKey(const Key('mod try name')), 'xGrumpusx');
+    await open(tester, const Key('mod try go'));
+    expect(find.textContaining('would show as Player 4821'), findsOneWidget);
+    await shot(tester, 'mod_names');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('overview: what needs a look first, the numbers, the free tier, the sweep; More unfolds', (
     tester,
   ) async {

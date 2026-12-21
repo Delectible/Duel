@@ -1,6 +1,6 @@
 # Duel privacy policy
 
-_Last updated: 15 December 2026_
+_Last updated: 21 December 2026_
 
 Duel is an app for playing card games against other people online or
 against a bot. To run online games it keeps a small amount of data about
@@ -55,6 +55,20 @@ and who's in it) and the matches you play: who played, the moves, the
 result, and when. This is needed to run the game between
 two phones, settle results and show your match history and stats. Your
 opponent sees your username and your moves in games you play together.
+
+**Names, reports and moderators.** The name you choose is checked by the
+server against a list of offensive words; a name that doesn't pass shows
+to other players as "Player" and a number (you still see your own). You
+can **report** another player you're in a party, a game or at a table
+with. A report holds: who reported whom (the two account IDs and the
+names showing at the time), the reason you picked from three (offensive
+name, cheating or stalling, something else), where you were together,
+and when. There is nothing to type, and the other player isn't told who
+reported them. Reports are deleted after 30 days. Duel's moderators see
+them, and can reset a name, or pause a player's games with other people
+for a while (the app says so, and for how long). What a moderator does,
+with their reason and any note they keep about a player, is logged for
+90 days.
 
 **Notifications.** If you allow notifications (invites, "X added you as
 a friend", "your game is starting", "it's your turn" while you're away),

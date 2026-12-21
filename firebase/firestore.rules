@@ -129,8 +129,10 @@ service cloud.firestore {
     }
 
     // The maintenance notice (a moderator sets it; the app shows it).
-    // Moderators (mods/), their log (modlog/) and the rest of config/
-    // stay closed: the dashboard reads them through the referee.
+    // Moderators (mods/), their log (modlog/), players' reports
+    // (reports/) and the rest of config/ (config/moderation: blocked
+    // words, suspensions) stay closed: the dashboard reads them through
+    // the referee.
     match /config/notice {
       allow read: if signedIn();
       allow write: if false;
