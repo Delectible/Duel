@@ -258,6 +258,27 @@ void main() {
     await close();
   });
 
+  testWidgets('a join link while the party has a helper open: the name, then straight into it', (
+    tester,
+  ) async {
+    await open(tester, phones['small']!, friends: false, welcome: true);
+    expect(await run(() => sam.party.create()), isNull);
+    expect(await run(() => sam.party.helperCall(kind: 'bank', panel: 'setup')), isNull);
+    JoinLink.arrived('/j/${sam.party.code!}');
+    await wait(600);
+    await tester.enterText(find.byKey(const Key('welcome name')), 'Ana');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('welcome go')));
+    await tester.tap(find.byKey(const Key('welcome go')));
+    await wait(1500);
+    expect(luca.party.partyId, sam.party.partyId);
+    // In Bank! at the table, following Sam, not on the party screen.
+    expect(find.text('Waiting for Sam to start'), findsOneWidget);
+    expect(find.byType(PartyScreen), findsNothing);
+    await shot(tester, 'join_link_helper');
+    await close();
+  });
+
   testWidgets('a friend link (/f/CODE) adds them and says so', (tester) async {
     await open(tester, phones['small']!);
     expect(FriendLink.arrived(FriendLink.url(sam.social.friendCode!)), isTrue);

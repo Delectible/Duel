@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../web/desktop.dart';
@@ -23,7 +21,7 @@ enum ScreenKind {
   static ScreenKind get here {
     if (debugHere != null) return debugHere!;
     if (Desktop.browser) return desktop;
-    final views = PlatformDispatcher.instance.views;
+    final views = WidgetsBinding.instance.platformDispatcher.views;
     final view = views.isEmpty ? null : views.first;
     if (view == null) return phone;
     return (view.physicalSize / view.devicePixelRatio).shortestSide >= 600 ? tablet : phone;

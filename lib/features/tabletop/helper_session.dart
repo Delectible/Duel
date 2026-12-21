@@ -27,33 +27,50 @@ class HelperKind {
   final bool gameLike;
 }
 
-/// Which party sessions are on screen (and which were opened already, so
-/// a member's app opens each new one by itself only once).
+/// Which of a party's sessions are on screen in this app (and which were
+/// opened already, so a member's app opens each new one by itself only
+/// once). Kept with the app's [PartyService] (tests run two apps at once).
 abstract final class HelperSessions {
-  static final _showing = <String, int>{};
+  static final _of = Expando<_Seen>();
 
-  /// Sessions this app has opened (or the member backed out of).
-  static final opened = <String>{};
+  static _Seen _seen(PartyService p) => _of[p] ??= _Seen();
 
-  /// Pushed, about to show.
-  static final _coming = <String>{};
+  /// Session [id] is on screen (or on its way).
+  static bool showing(PartyService p, String? id) {
+    final s = _seen(p);
+    return id != null && ((s.showing[id] ?? 0) > 0 || s.coming.contains(id));
+  }
 
-  /// On screen (or on its way).
-  static bool showing(String? id) => id != null && ((_showing[id] ?? 0) > 0 || _coming.contains(id));
+  /// This app has opened session [id] (or the member backed out of it).
+  static bool opened(PartyService p, String id) => _seen(p).opened.contains(id);
+
+  static void markOpened(PartyService p, String id) => _seen(p).opened.add(id);
+
+  /// Tells when what [showing] says changes (the banners listen).
+  static Listenable listenable(PartyService p) => _seen(p);
 
   /// [route] shows session [id] (until it's gone).
-  static Future<void> push(NavigatorState nav, String id, Route<void> route) {
-    opened.add(id);
-    _coming.add(id);
-    return nav.push(route).whenComplete(() => _coming.remove(id));
+  static Future<void> push(PartyService p, NavigatorState nav, String id, Route<void> route) {
+    final s = _seen(p)
+      ..opened.add(id)
+      ..coming.add(id)
+      ..changed();
+    return nav.push(route).whenComplete(() {
+      s
+        ..coming.remove(id)
+        ..changed();
+    });
   }
+}
 
-  /// Tests: start over.
-  static void reset() {
-    _showing.clear();
-    _coming.clear();
-    opened.clear();
-  }
+class _Seen extends ChangeNotifier {
+  final showing = <String, int>{};
+  final coming = <String>{};
+  final opened = <String>{};
+
+  /// Soon, not now: pages come and go mid-frame (as the tree is torn
+  /// down, when nothing may be rebuilt).
+  void changed() => scheduleMicrotask(notifyListeners);
 }
 
 /// Wraps a helper's page. Alone, it does nothing. As the party's session:
@@ -80,6 +97,10 @@ class HelperFrame extends StatefulWidget {
     }
     await frame._leave();
   }
+
+  /// The helper [context] is in (null: not opened as a helper).
+  static HelperKind? kindOf(BuildContext context) =>
+      context.findAncestorStateOfType<_HelperFrameState>()?.widget.kind;
 
   /// The party session [context]'s helper is part of (null: alone).
   static String? sessionOf(BuildContext context) =>
@@ -125,22 +146,30 @@ class _HelperFrameState extends State<HelperFrame> {
     if (_session == null && h != null && h.kind == widget.kind.id) _begin(h.id);
   }
 
+  /// The party's sessions as this app sees them (the party it began in).
+  _Seen? _seen;
+
   void _begin(String id) {
     _session = id;
-    HelperSessions._coming.remove(id);
-    HelperSessions._showing[id] = (HelperSessions._showing[id] ?? 0) + 1;
-    HelperSessions.opened.add(id);
+    final s = _seen = HelperSessions._seen(_party!)
+      ..coming.remove(id)
+      ..opened.add(id);
+    s
+      ..showing[id] = (s.showing[id] ?? 0) + 1
+      ..changed();
   }
 
   void _end() {
     final id = _session;
-    if (id == null) return;
-    final n = (HelperSessions._showing[id] ?? 1) - 1;
+    final s = _seen;
+    if (id == null || s == null) return;
+    final n = (s.showing[id] ?? 1) - 1;
     if (n <= 0) {
-      HelperSessions._showing.remove(id);
+      s.showing.remove(id);
     } else {
-      HelperSessions._showing[id] = n;
+      s.showing[id] = n;
     }
+    s.changed();
   }
 
   bool get _host => _party?.isHost ?? false;
@@ -178,13 +207,17 @@ class _HelperFrameState extends State<HelperFrame> {
         // A game opened over it: it just goes from underneath.
         nav.removeRoute(route);
       }
-      if (_host || why == 'game') return;
+      // (Not for a game: the game says it all. Nor for whoever closed it:
+      // their page was already closing.)
+      if (why == 'game') return;
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(
-              why == 'left' ? '$by left the party: $called is over.' : '$by closed $called.',
+              why == 'left'
+                  ? '$by left the party: $called is over.'
+                  : '$by closed $called${called.endsWith('!') ? '' : '.'}',
             ),
           ),
         );
@@ -215,7 +248,7 @@ class _HelperFrameState extends State<HelperFrame> {
     }
     _closeForAll();
     if (!mounted) return;
-    if (p != null && !_host && _live) HelperSessions.opened.add(_session!);
+    if (p != null && !_host && _live) HelperSessions.markOpened(p, _session!);
     Navigator.of(context).pop();
   }
 
@@ -243,7 +276,10 @@ class _HelperFrameState extends State<HelperFrame> {
         }
       },
       // Out of the party (or into one): the page starts over.
-      child: KeyedSubtree(key: ValueKey(p == null ? 'solo' : (_session ?? 'party ${p.partyId}')), child: widget.child),
+      child: KeyedSubtree(
+        key: ValueKey(p == null ? 'solo' : (_session ?? 'party ${p.partyId}')),
+        child: widget.child,
+      ),
     );
   }
 }

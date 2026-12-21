@@ -194,7 +194,7 @@ Future<void> openHelper(BuildContext context, String id) async {
   if (!p.isHost) {
     if (open != null) {
       if (open.id != id) _say(context, '${p.hostName} has ${open.called} open: here it is.');
-      await HelperSessions.push(nav, running!.id, helperRoute(open));
+      await HelperSessions.push(p, nav, running!.id, helperRoute(open));
       return;
     }
     final pick = await showDialog<String>(
@@ -236,7 +236,7 @@ Future<void> openHelper(BuildContext context, String id) async {
   if (session == null) {
     await nav.push(helperRoute(h));
   } else {
-    await HelperSessions.push(nav, session.id, helperRoute(h));
+    await HelperSessions.push(p, nav, session.id, helperRoute(h));
   }
 }
 
@@ -330,8 +330,8 @@ class _OnlyTheHost extends StatelessWidget {
 void openPartyHelper(NavigatorState nav, PartyService p) {
   final h = p.helper;
   final info = helperById(h?.kind);
-  if (h == null || info == null || HelperSessions.showing(h.id)) return;
-  unawaited(HelperSessions.push(nav, h.id, helperRoute(info)));
+  if (h == null || info == null || HelperSessions.showing(p, h.id)) return;
+  unawaited(HelperSessions.push(p, nav, h.id, helperRoute(info)));
 }
 
 /// Around home: a member's app opens each helper the host opens, by
@@ -396,13 +396,13 @@ class _HelperWatcherState extends State<HelperWatcher> {
       }
     }
     final h = p.helper;
-    if (h == null || p.isHost || HelperSessions.opened.contains(h.id) || HelperSessions.showing(h.id)) return;
+    if (h == null || p.isHost || HelperSessions.opened(p, h.id) || HelperSessions.showing(p, h.id)) return;
     // Not over a game, a table or a game against bots.
     if (p.inGame || Seats.current != null || !const {'home', 'menu', 'party'}.contains(Doing.now.kind)) {
       return;
     }
     if (helperById(h.kind) == null) return;
-    HelperSessions.opened.add(h.id);
+    HelperSessions.markOpened(p, h.id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || p.helper?.id != h.id) return;
       Sound.play(Sfx.tap, gain: 0.6);
@@ -425,11 +425,20 @@ class HelperBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = PartyScope.of(context);
-    if (p == null || p.party == null) return const SizedBox.shrink();
+    if (p == null) return const SizedBox.shrink();
+    // Rebuilt as its pages open and close too.
+    return ListenableBuilder(
+      listenable: HelperSessions.listenable(p),
+      builder: (context, _) => _build(context, p),
+    );
+  }
+
+  Widget _build(BuildContext context, PartyService p) {
+    if (p.party == null) return const SizedBox.shrink();
     final h = p.helper;
     final info = helperById(h?.kind);
     if (h != null && info != null) {
-      if (HelperSessions.showing(h.id)) return const SizedBox.shrink();
+      if (HelperSessions.showing(p, h.id)) return const SizedBox.shrink();
       return _banner(
         context,
         key: const Key('helper banner'),

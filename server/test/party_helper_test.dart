@@ -88,6 +88,8 @@ void main() {
     final p = (await ref.store.get('parties/$id'))!;
     expect(p['helper'], isNull);
     expect((p['helperEnded']! as Map)['why'], 'left');
+    // Said with their name.
+    expect((p['helperEnded']! as Map)['by'], 'Luca');
     expect(p['host'], 'sam');
     expect((p['screens']! as Map).containsKey('luca'), isFalse);
   });

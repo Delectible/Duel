@@ -221,15 +221,16 @@ class Referee {
       _dropTools(tx, id, [p.uid], deck);
       return;
     }
-    (party['names']! as Map).remove(p.uid);
-    (party['avatars']! as Map).remove(p.uid);
-    (party['screens'] as Map?)?.remove(p.uid);
-    party['members'] = members;
-    // The host going ends the helper they had open, for everyone.
+    // The host going ends the helper they had open, for everyone (said
+    // with their name, so before it goes).
     if (party['host'] == p.uid) {
       _endHelper(party, 'left');
       party['host'] = members.first;
     }
+    (party['names']! as Map).remove(p.uid);
+    (party['avatars']! as Map).remove(p.uid);
+    (party['screens'] as Map?)?.remove(p.uid);
+    party['members'] = members;
     _put(tx, 'parties/$id', party);
   });
 

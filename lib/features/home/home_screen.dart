@@ -99,8 +99,7 @@ class HomeScreen extends StatelessWidget {
       ),
     );
     return _MatchWatcher(
-      child: HelperWatcher(
-        child: DeviceFollower(
+      child: DeviceFollower(
         child: DailyStreak(
           on: dailyStreak,
           child: Scaffold(
@@ -150,7 +149,6 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -825,5 +823,6 @@ class _MatchWatcherState extends State<_MatchWatcher> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  // The party's helpers too: a member's app follows the host into them.
+  Widget build(BuildContext context) => HelperWatcher(child: widget.child);
 }

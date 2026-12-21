@@ -996,8 +996,9 @@ class _ScorerScreenState extends State<ScorerScreen> {
                 if (b.isOver) _Winner(board: b),
                 Expanded(
                   child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Positioned.fill(child: _board(b, players, wide)),
+                      _board(b, players, wide),
                       if (c.shared) _RollNote(c: c),
                     ],
                   ),

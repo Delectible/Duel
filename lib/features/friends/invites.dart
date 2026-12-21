@@ -291,7 +291,7 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
   // bank): straight into it.
   final nav = Navigator.of(context);
   if (party.helper != null && !party.inGame && !party.isHost) {
-    if (HelperSessions.showing(party.helper!.id)) return;
+    if (HelperSessions.showing(party, party.helper!.id)) return;
     nav.popUntil((r) => r.isFirst);
     return openPartyHelper(nav, party);
   }

@@ -111,6 +111,19 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
 
   Future<void> _start() async {
     final names = _players;
+    final p = _party;
+    if (p != null && p.helper?.kind != 'bank') {
+      // Not the party's session yet (opened before the party had one): it
+      // is now, so everyone's phone can follow.
+      final error = await p.helperCall(kind: 'bank', panel: 'setup');
+      if (!mounted) return;
+      if (error != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(error)));
+        return;
+      }
+    }
     // At once here (the referee hears it on the way).
     final game = c.table.game;
     final sent = c.apply({
@@ -181,159 +194,160 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
     }
     final p = _party;
     final watching = p != null && !p.isHost;
-    final side = gutter(MediaQuery.sizeOf(context).width, 560);
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(side, 16, side, 16),
-          children: [
-            Row(
-              children: [
-                ToonButton(
-                  color: Toon.card,
-                  padding: const EdgeInsets.all(8),
-                  tooltip: 'Back',
-                  onPressed: () => HelperFrame.leave(context),
-                  child: const Icon(Icons.arrow_back_rounded),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('Bank! at the table', style: Toon.text(24, weight: FontWeight.w700)),
-                ),
-                const SoundButton(),
-                const PartyButton(),
-              ],
-            ),
-            const SizedBox(height: 6),
-            if (watching) ...[
-              const SizedBox(height: 40),
-              Center(child: WatchingNote('Waiting for ${p.hostName} to start')),
-              const SizedBox(height: 12),
-              Text(
-                '${p.hostName} sets it up and rolls. Your screen follows the game: tap your name to bank.',
-                textAlign: TextAlign.center,
-                style: Toon.text(15, color: Toon.muted),
-              ),
-            ] else ...[
-              Text(
-                p != null
-                    ? 'You roll and keep the bank. Everyone in your party follows on their own screen and banks '
-                          'from it; you can bank for anyone.'
-                    : 'Put the ${ScreenKind.here.noun} in the middle. It keeps the bank and everyone\'s score; '
-                          'anyone can tap a name to bank.',
-                style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
-              ),
-              const SizedBox(height: 16),
-              Text('Dice', style: Toon.text(18, weight: FontWeight.w700)),
-              const SizedBox(height: 6),
+        child: LayoutBuilder(
+          builder: (context, box) => ListView(
+            padding: EdgeInsets.fromLTRB(gutter(box.maxWidth, 560), 16, gutter(box.maxWidth, 560), 16),
+            children: [
               Row(
                 children: [
-                  _option(
-                    'Roll on the ${ScreenKind.here.noun}',
-                    _dice,
-                    () => setState(() => _dice = true),
-                    key: const Key('mode dice'),
+                  ToonButton(
+                    color: Toon.card,
+                    padding: const EdgeInsets.all(8),
+                    tooltip: 'Back',
+                    onPressed: () => HelperFrame.leave(context),
+                    child: const Icon(Icons.arrow_back_rounded),
                   ),
-                  const SizedBox(width: 8),
-                  _option(
-                    'Our own dice',
-                    !_dice,
-                    () => setState(() => _dice = false),
-                    key: const Key('mode scores'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('Bank! at the table', style: Toon.text(24, weight: FontWeight.w700)),
                   ),
+                  const SoundButton(),
+                  const PartyButton(),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                _dice
-                    ? 'Big dice on screen, rolled with a tap, with all the drama.'
-                    : 'Scoring only: roll your own dice and tap in the total (and whether it was doubles).',
-                style: Toon.text(13, color: Toon.muted),
-              ),
-              const SizedBox(height: 16),
-              Text('Rounds', style: Toon.text(18, weight: FontWeight.w700)),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  for (final (i, r) in [10, 15, 20].indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    _option('$r', _rounds == r, () => setState(() => _rounds = r), key: Key('rounds $r')),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('Players', style: Toon.text(18, weight: FontWeight.w700)),
-              if (p != null)
+              if (watching) ...[
+                const SizedBox(height: 40),
+                Center(child: WatchingNote('Waiting for ${p.hostName} to start')),
+                const SizedBox(height: 12),
                 Text(
-                  'Everyone in your party has their own entry. Add anyone without a phone.',
+                  '${p.hostName} sets it up and rolls. Your screen follows the game: tap your name to bank.',
+                  textAlign: TextAlign.center,
+                  style: Toon.text(15, color: Toon.muted),
+                ),
+              ] else ...[
+                Text(
+                  p != null
+                      ? 'You roll and keep the bank. Everyone in your party follows on their own screen and banks '
+                            'from it; you can bank for anyone.'
+                      : 'Put the ${ScreenKind.here.noun} in the middle. It keeps the bank and everyone\'s score; '
+                            'anyone can tap a name to bank.',
+                  style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
+                ),
+                const SizedBox(height: 16),
+                Text('Dice', style: Toon.text(18, weight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    _option(
+                      'Roll on the ${ScreenKind.here.noun}',
+                      _dice,
+                      () => setState(() => _dice = true),
+                      key: const Key('mode dice'),
+                    ),
+                    const SizedBox(width: 8),
+                    _option(
+                      'Our own dice',
+                      !_dice,
+                      () => setState(() => _dice = false),
+                      key: const Key('mode scores'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _dice
+                      ? 'Big dice on screen, rolled with a tap, with all the drama.'
+                      : 'Scoring only: roll your own dice and tap in the total (and whether it was doubles).',
                   style: Toon.text(13, color: Toon.muted),
                 ),
-              const SizedBox(height: 6),
-              for (final (i, n) in _names.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: Key('name $i'),
-                          controller: n,
-                          textCapitalization: TextCapitalization.words,
-                          style: Toon.text(16),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            filled: true,
-                            fillColor: Toon.card,
-                            hintText: 'Player ${i + 1}',
-                            // Whose screen it's on.
-                            suffixIcon: _uids[i] == null
-                                ? null
-                                : ScreenIcon(
-                                    p?.members.where((m) => m.uid == _uids[i]).firstOrNull?.screen ??
-                                        ScreenKind.phone,
-                                    size: 18,
-                                    color: Toon.muted,
-                                  ),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                const SizedBox(height: 16),
+                Text('Rounds', style: Toon.text(18, weight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    for (final (i, r) in [10, 15, 20].indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      _option('$r', _rounds == r, () => setState(() => _rounds = r), key: Key('rounds $r')),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('Players', style: Toon.text(18, weight: FontWeight.w700)),
+                if (p != null)
+                  Text(
+                    'Everyone in your party has their own entry. Add anyone without a phone.',
+                    style: Toon.text(13, color: Toon.muted),
+                  ),
+                const SizedBox(height: 6),
+                for (final (i, n) in _names.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: Key('name $i'),
+                            controller: n,
+                            textCapitalization: TextCapitalization.words,
+                            style: Toon.text(16),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: Toon.card,
+                              hintText: 'Player ${i + 1}',
+                              // Whose screen it's on.
+                              suffixIcon: _uids[i] == null
+                                  ? null
+                                  : ScreenIcon(
+                                      p?.members.where((m) => m.uid == _uids[i]).firstOrNull?.screen ??
+                                          ScreenKind.phone,
+                                      size: 18,
+                                      color: Toon.muted,
+                                    ),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
                           ),
                         ),
-                      ),
-                      if (_names.length > 1)
-                        IconButton(
-                          key: Key('remove $i'),
-                          tooltip: 'Take off',
-                          color: Toon.fg,
-                          onPressed: () => setState(() {
-                            _names.removeAt(i).dispose();
-                            _uids.removeAt(i);
-                          }),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                    ],
+                        if (_names.length > 1)
+                          IconButton(
+                            key: Key('remove $i'),
+                            tooltip: 'Take off',
+                            color: Toon.fg,
+                            onPressed: () => setState(() {
+                              _names.removeAt(i).dispose();
+                              _uids.removeAt(i);
+                            }),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              if (_names.length < BankTable.maxPlayers)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const Key('add player'),
-                    onPressed: () => setState(() {
-                      _names.add(TextEditingController());
-                      _uids.add(null);
-                    }),
-                    icon: Icon(Icons.person_add_rounded, color: Toon.fg),
-                    label: Text('Add a player', style: Toon.text(15)),
+                if (_names.length < BankTable.maxPlayers)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('add player'),
+                      onPressed: () => setState(() {
+                        _names.add(TextEditingController());
+                        _uids.add(null);
+                      }),
+                      icon: Icon(Icons.person_add_rounded, color: Toon.fg),
+                      label: Text('Add a player', style: Toon.text(15)),
+                    ),
                   ),
+                const SizedBox(height: 16),
+                ToonButton(
+                  key: const Key('start companion'),
+                  color: Toon.green,
+                  onPressed: _start,
+                  child: Text('Start', style: Toon.text(20, weight: FontWeight.w700)),
                 ),
-              const SizedBox(height: 16),
-              ToonButton(
-                key: const Key('start companion'),
-                color: Toon.green,
-                onPressed: _start,
-                child: Text('Start', style: Toon.text(20, weight: FontWeight.w700)),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -384,8 +398,9 @@ class _BankCompanionState extends State<BankCompanion> {
   /// The stage before this roll (shown until the dice land).
   var _stageBefore = 0;
 
-  BankTableController _local() => BankTableController.local()
-    ..apply({'op': 'new', 'names': widget.names, 'rounds': widget.rounds, 'dice': widget.dice});
+  BankTableController _local() =>
+      BankTableController.local()
+        ..apply({'op': 'new', 'names': widget.names, 'rounds': widget.rounds, 'dice': widget.dice});
 
   /// May do anything: alone, or the host.
   bool get _boss => c.host;
@@ -419,8 +434,7 @@ class _BankCompanionState extends State<BankCompanion> {
     final before = _shown;
     final same = t.game == _game && steps.length == before.length + 1;
     final grown =
-        same &&
-        [for (var i = 0; i < before.length; i++) _key(steps[i]) == _key(before[i])].every((x) => x);
+        same && [for (var i = 0; i < before.length; i++) _key(steps[i]) == _key(before[i])].every((x) => x);
     final changed =
         t.game != _game ||
         steps.length != before.length ||
@@ -567,10 +581,7 @@ class _BankCompanionState extends State<BankCompanion> {
         backgroundColor: Colors.transparent,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
-          child: ListenableBuilder(
-            listenable: c,
-            builder: (context, _) => _boardBox(context),
-          ),
+          child: ListenableBuilder(listenable: c, builder: (context, _) => _boardBox(context)),
         ),
       ),
     );
@@ -626,10 +637,7 @@ class _BankCompanionState extends State<BankCompanion> {
                         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                         child: Row(
                           children: [
-                            SizedBox(
-                              width: 30,
-                              child: Text('${g.placeOf(p) + 1}.', style: Toon.text(17)),
-                            ),
+                            SizedBox(width: 30, child: Text('${g.placeOf(p) + 1}.', style: Toon.text(17))),
                             Expanded(
                               child: Row(
                                 children: [
@@ -949,7 +957,9 @@ class _BankCompanionState extends State<BankCompanion> {
               ),
               bankStageTag(_rolling ? _stageBefore : bankStage(g)),
               Text(
-                g.roundOver || g.roller >= _names.length ? '' : '${_names[g.roller]}\'s roll · roll ${g.rolls + 1}',
+                g.roundOver || g.roller >= _names.length
+                    ? ''
+                    : '${_names[g.roller]}\'s roll · roll ${g.rolls + 1}',
                 style: Toon.text(16, weight: FontWeight.w600, color: Colors.white),
               ),
               // Before the first roll, a player can sit this game out.
@@ -1093,7 +1103,9 @@ class _BankCompanionState extends State<BankCompanion> {
                           g.banked[p]
                               ? 'Banked ${g.bankedAt[p]}'
                               : g.canBank(p)
-                              ? (_mayBank(p) ? (me == p && !_boss ? 'You: tap to BANK' : 'Tap to BANK') : 'Can bank')
+                              ? (_mayBank(p)
+                                    ? (me == p && !_boss ? 'You: tap to BANK' : 'Tap to BANK')
+                                    : 'Can bank')
                               : (me == p ? 'You' : ' '),
                           style: Toon.text(12, color: Toon.inkLight),
                         ),

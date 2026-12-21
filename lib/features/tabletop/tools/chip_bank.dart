@@ -13,7 +13,6 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
-import '../../settings/sound_controls.dart';
 import '../scorer/scorer_tools.dart';
 import 'chip_table_view.dart';
 import 'shared_tool.dart';
@@ -718,6 +717,7 @@ class _ChipBankState extends State<ChipBank> {
     final here = ScreenKind.here;
     if (_elsewhere) return _inTheMiddle();
     return ToolPage(
+      music: true,
       title: 'Chip bank',
       subtitle: c.shared
           ? 'Your party\'s chips, on everyone\'s screen'
@@ -734,10 +734,12 @@ class _ChipBankState extends State<ChipBank> {
               padding: const EdgeInsets.all(8),
               tooltip: c.shared ? 'On everyone\'s screen' : 'All on this ${here.noun}',
               onPressed: _chooseMode,
-              child: Icon(c.shared ? Icons.groups_rounded : here.icon, color: Toon.on(c.shared ? Toon.blue : Toon.card)),
+              child: Icon(
+                c.shared ? Icons.groups_rounded : here.icon,
+                color: Toon.on(c.shared ? Toon.blue : Toon.card),
+              ),
             ),
           ),
-        const Padding(padding: EdgeInsets.only(left: 6), child: SoundButton()),
         if (!setup && t != null) ...[
           Padding(
             padding: const EdgeInsets.only(left: 6),
@@ -792,7 +794,9 @@ class _ChipBankState extends State<ChipBank> {
                 ? _Setup(
                     key: const Key('chip setup'),
                     shared: c.shared,
-                    members: [for (final m in _party?.members ?? const <PartyMember>[]) (m.persona.name, m.screen)],
+                    members: [
+                      for (final m in _party?.members ?? const <PartyMember>[]) (m.persona.name, m.screen),
+                    ],
                     names: t != null && t.seats.isNotEmpty
                         ? [
                             for (final s in t.seats)
@@ -823,7 +827,7 @@ class _ChipBankState extends State<ChipBank> {
     return ToolPage(
       title: 'Chip bank',
       subtitle: 'On ${p.hostName}\'s $noun',
-      actions: const [Padding(padding: EdgeInsets.only(left: 6), child: SoundButton())],
+      music: true,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
+import 'package:duel/core/online/screen_kind.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/tabletop/scorer/scorer_controller.dart';
@@ -132,13 +133,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the party board: add yourself once; the host keeps score unless they share it', (
+  testWidgets('the party board: everyone in it has their own entry and keeps their own score', (
     tester,
   ) async {
     usePhone(tester, phones['pixel9pro']!);
     final srv = FakeServer();
     final luca = PartyService(srv.player('luca'), account: Account()..name = 'Luca');
     final sam = PartyService(srv.player('sam'), account: Account()..name = 'Sam');
+    final ana = PartyService(srv.player('ana'), account: Account()..name = 'Ana');
     Future<T> run<T>(Future<T> Function() f) async {
       late T result;
       var done = false;
@@ -156,40 +158,114 @@ void main() {
       return result;
     }
 
+    Future<void> pump([int n = 20]) async {
+      for (var i = 0; i < n; i++) {
+        unawaited(srv.publish());
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+
     await run(luca.create);
     await run(() => sam.join(luca.code!));
-    final host = ScorerController.shared(account: luca.account, party: luca);
+    // The host opening it seats the party: each entry theirs from the start.
+    final host = ScorerController.shared(account: luca.account, party: luca, seat: true);
     final guest = ScorerController.shared(account: sam.account, party: sam);
-    await settle(tester);
+    await pump();
+    expect([for (final p in guest.board.players) (p.name, p.uid)], [('Luca', 'luca'), ('Sam', 'sam')]);
+    expect(guest.screenOf(guest.board.players.last), ScreenKind.phone);
+    expect(guest.canAddSelf, isFalse);
     expect(await run(() => host.addPlayer('Gran', 3)), isTrue);
-    expect(await run(() => guest.addPlayer('Sam', 1, self: true)), isTrue);
-    expect(await run(() => guest.addPlayer('Sam 2', 2, self: true)), isFalse);
     expect(await run(() => guest.addPlayer('Bob', 2)), isFalse);
-    await settle(tester);
+    await pump();
     final samP = guest.board.players.firstWhere((p) => p.name == 'Sam');
     final gran = guest.board.players.firstWhere((p) => p.name == 'Gran');
-    // Only the host scores, to start with: everyone else watches.
-    expect(guest.canScore(samP), isFalse);
-    expect(await run(() => guest.score(samP, 5)), isFalse);
-    expect(await run(() => host.apply({'op': 'settings', 'selfScores': true})), isTrue);
-    await settle(tester);
-    // Then each their own.
+    // Each their own, to start with; the host anyone's.
     expect(guest.canScore(samP), isTrue);
     expect(guest.canScore(gran), isFalse);
     expect(await run(() => guest.score(samP, 5)), isTrue);
     expect(await run(() => guest.score(gran, 5)), isFalse);
-    expect(await run(() => host.apply({'op': 'settings', 'anyoneScores': true})), isTrue);
-    await settle(tester);
-    expect(await run(() => guest.score(gran, 2)), isTrue);
-    await settle(tester);
+    expect(await run(() => host.score(gran, 1)), isTrue);
+    // Host only, as a setting.
+    expect(await run(() => host.apply({'op': 'settings', 'selfScores': false})), isTrue);
+    await pump();
+    expect(guest.canScore(samP), isFalse);
+    expect(await run(() => guest.score(samP, 5)), isFalse);
+    expect(await run(() => host.apply({'op': 'settings', 'selfScores': true, 'anyoneScores': true})), isTrue);
+    await pump();
+    expect(await run(() => guest.score(gran, 1)), isTrue);
+    await pump();
     expect(host.board.score(gran.id), 2);
     expect(host.board.score(samP.id), 5);
-    // On screen: the guest's view.
-    await tester.pumpWidget(wrap(ScorerScreen(controller: guest), sam.account));
-    await settle(tester);
-    await shot(tester, 'scorer_party');
+    expect(await run(() => host.apply({'op': 'settings', 'anyoneScores': false})), isTrue);
+
+    // Ana joins later: Gran's entry was typed in for her. "That's me".
+    await run(() => ana.join(luca.code!));
+    final third = ScorerController.shared(account: ana.account, party: ana);
+    await pump();
+    await tester.pumpWidget(
+      wrap(ScorerScreen(controller: third), ana.account, setup: PlaySetup()..party = ana),
+    );
+    await pump();
+    expect(find.byKey(const Key('add me')), findsOneWidget);
+    // Ana can't score anyone yet; tapping says why.
+    await tester.tap(find.byKey(const Key('plus Sam')));
+    await pump();
+    expect(find.text('Add yourself to keep your own score'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await pump();
+    await tester.tap(find.byKey(const Key('add me')));
+    await pump();
+    expect(find.text('Which one is you?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('claim Gran')));
+    await pump();
+    expect(host.board.players.firstWhere((p) => p.id == gran.id).uid, 'ana');
     expect(find.byKey(const Key('add me')), findsNothing);
+    expect(third.canScore(third.board.players.firstWhere((p) => p.id == gran.id)), isTrue);
+
+    // Shared dice: Sam rolls, Ana's board says so.
+    expect(
+      await run(
+        () => guest.apply({
+          'op': 'roll',
+          'dice': [3, 5],
+          'sides': 6,
+        }),
+      ),
+      isTrue,
+    );
+    await pump();
+    expect(find.text('Sam rolled 3 + 5 = 8'), findsOneWidget);
+    // And the timer, small in the corner once it runs.
+    expect(find.byKey(const Key('timer chip')), findsNothing);
+    expect(await run(() => host.apply({'op': 'timer', 'from': 60, 'run': true})), isTrue);
+    await pump();
+    expect(find.byKey(const Key('timer chip')), findsOneWidget);
+    await shot(tester, 'scorer_party');
+    // Members see no settings and add nobody else.
+    expect(find.byKey(const Key('board settings')), findsNothing);
+    expect(find.byKey(const Key('add player')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Sam rolled 3 + 5 = 8'), findsNothing);
+    expect(await run(() => host.apply({'op': 'timer', 'run': false})), isTrue);
+    await pump();
     expect(tester.takeException(), isNull);
-    host.dispose();
+
+    // The host's own phone: settings and "Add a player" on the main screen.
+    await tester.pumpWidget(
+      wrap(ScorerScreen(controller: host), luca.account, setup: PlaySetup()..party = luca),
+    );
+    await pump();
+    expect(find.byKey(const Key('board settings')), findsOneWidget);
+    expect(find.byKey(const Key('add player')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('board menu')));
+    await pump();
+    await shot(tester, 'scorer_party_menu');
+    expect(find.text('Dice'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await pump();
+    expect(tester.takeException(), isNull);
+    sam.dispose();
+    ana.dispose();
   });
 }
