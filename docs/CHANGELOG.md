@@ -901,25 +901,25 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 70. Online poker: shows, bubbles, coming back (requested 2026-12-20)
 
-- [~] **70.1 Shown cards reach the table**: online, when everyone folds
+- [x] **70.1 Shown cards reach the table** → 1.11.0 · 2026-12-21 · a06e30c ·: online, when everyone folds
   to a person, the other phones wait for them to show (a few seconds)
   and keep the cards up a while to look; a show that comes late is said
   by their seat. Cash tables: Show now goes to the referee at all, and a
   losing hand you keep down stays down on everyone's phone (it used to be
   turned up for the others).
-- [~] **70.2 Time to read bubbles**: long lines stay up longer, a bot
+- [x] **70.2 Time to read bubbles** → 1.11.0 · 2026-12-21 · a06e30c ·: long lines stay up longer, a bot
   doesn't talk over its own line, and scripted chats wait for the last
   line to be read.
-- [~] **70.3 Back to the app: the current hand**: hands that finished
+- [x] **70.3 Back to the app: the current hand** → 1.11.0 · 2026-12-21 · a06e30c ·: hands that finished
   while Duel was in the background aren't played through; a hand or more
   behind and the table jumps to the one being played, whose moves so far
   play at once (party poker and the cash tables).
 
 ### 69. Parties in the table helper (requested 2026-12-20)
 
-- [~] **69.1 Party button in the table helper**: on the helper's home,
+- [x] **69.1 Party button in the table helper** → 1.11.0 · 2026-12-21 · a06e30c ·: on the helper's home,
   every tool and the scorer; make or change a party without leaving.
-- [~] **69.2 The host runs each helper**: Bank! helper, dice, coin,
+- [x] **69.2 The host runs each helper** → 1.11.0 · 2026-12-21 · a06e30c ·: Bank! helper, dice, coin,
   spinner and team picker are the host's, everyone else's phone shows
   the same thing live. The scorer is the host's unless they switch on
   "Players enter their own score" (or "Anyone"). Chip bank and cards:
