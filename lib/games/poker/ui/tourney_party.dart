@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -156,26 +157,51 @@ class TourneyLink {
         ..holeNo = {for (final e in cam.entries) int.parse('${e.key}'): (e.value as Map)['no'] as int};
       if (!changed) feed.changed();
     }
+    _schedule();
   }
 
   Object? _version;
   int? _claimed;
   DateTime _claimedAt = DateTime.now();
 
+  /// Claimed once the referee's clock says it's due, give or take this.
+  static const claimMargin = 100;
+
+  /// The next thing due, claimed on the dot (not on the next tick).
+  Timer? _due;
+  Object? _dueFor;
+
+  void _schedule() {
+    final m = match;
+    final due = m?['deadline'];
+    final key = '${m?['version']}|$due';
+    if (key == _dueFor) return;
+    _dueFor = key;
+    _due?.cancel();
+    if (due is! int || !live) return;
+    _due = Timer(Duration(milliseconds: max(0, due + claimMargin - serverNow())), _claimIfDue);
+  }
+
   /// Every second: the board's clock ticks, and anything due is claimed
-  /// (once per version, again every few seconds if nothing came of it).
+  /// (if the timer for it didn't).
   void _second() {
     if (_disposed || party.match?['id'] != matchId) return;
     party.watchdog();
     feed.changed();
+    _claimIfDue();
+  }
+
+  /// Claims what's due (once per version; again a moment later if nothing
+  /// came of it).
+  void _claimIfDue() {
+    if (_disposed || party.match?['id'] != matchId) return;
     final m = match;
     if (m == null || !live) return;
     final due = m['deadline'] as int?;
-    if (due == null) return;
+    if (due == null || serverNow() < due + claimMargin) return;
     final now = party.clockNow;
-    if (serverNow() < due + 1200) return;
     final v = m['version'] as int?;
-    if (_claimed == v && now.difference(_claimedAt).inSeconds < 4) return;
+    if (_claimed == v && now.difference(_claimedAt).inMilliseconds < 1500) return;
     _claimed = v;
     _claimedAt = now;
     unawaited(party.claimTimeout());
@@ -190,12 +216,16 @@ class TourneyLink {
     );
   }
 
+  /// Something the referee needs no answer to (you've seen the hand).
+  void nudge(Map<String, Object?> move) => unawaited(party.move(move));
+
   /// Back from sitting out.
   Future<String?> back() => party.move(const {'k': 'back'});
 
   void dispose() {
     _disposed = true;
     _tick.cancel();
+    _due?.cancel();
     party.removeListener(_changed);
     feed.dispose();
   }
@@ -306,6 +336,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
       me.table,
       me.seat,
       send: link.send,
+      nudge: link.nudge,
       pace: widget.pace,
     )..addListener(_place);
     next.start();
@@ -387,7 +418,6 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
     final m = party.match?['id'] == _matchId ? party.match : null;
     final me = feed.me;
     final over = m?['status'] == 'over' || feed.t.over;
-    final out = me != null && !me.live && !over;
     return KeepAwake(
       on: party.inGame && m != null && !over && (me?.live ?? false),
       child: PopScope(
@@ -430,14 +460,30 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
                       child: SeatDraw(
                         feed: feed,
                         pace: widget.pace,
+                        // Gone as the cards go round.
+                        showMs: max(1500, feed.t.startedAt - feed.now),
                         onDone: () {
                           if (mounted) setState(() => _draw = false);
                         },
                       ),
                     ),
-                  if (out)
-                    Positioned.fill(
-                      child: _OutCard(feed: feed, me: me, onWatch: _openBoard, onLeave: _leave),
+                  // Out: as soon as the hand you went out in has been shown
+                  // here (the referee settles it a moment later).
+                  if (me != null && !over)
+                    ListenableBuilder(
+                      listenable: c,
+                      builder: (context, _) {
+                        final busted = c.outPlace != null || c.phase == TablePhase.finished;
+                        if (me.live && !busted) return const SizedBox.shrink();
+                        return Positioned.fill(
+                          child: _OutCard(
+                            feed: feed,
+                            place: me.place ?? c.outPlace ?? feed.t.left + 1,
+                            onWatch: _openBoard,
+                            onLeave: _leave,
+                          ),
+                        );
+                      },
                     ),
                   if (over && m != null)
                     Positioned.fill(
@@ -572,10 +618,12 @@ class _SittingOut extends StatelessWidget {
 /// Out before the end: your place, your prize (paid at the end), and the
 /// rest to watch.
 class _OutCard extends StatelessWidget {
-  const _OutCard({required this.feed, required this.me, required this.onWatch, required this.onLeave});
+  const _OutCard({required this.feed, required this.place, required this.onWatch, required this.onLeave});
 
   final TourneyFeed feed;
-  final Entrant me;
+
+  /// Where you finished.
+  final int place;
   final VoidCallback onWatch;
   final VoidCallback onLeave;
 
@@ -583,7 +631,6 @@ class _OutCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = AccountScope.maybeRead(context) ?? Account();
     final t = feed.t;
-    final place = me.place ?? t.left + 1;
     final prize = t.prizeFor(feed.pool, place);
     final cashed = place <= t.shares.length;
     return ColoredBox(
@@ -614,7 +661,7 @@ class _OutCard extends StatelessWidget {
                           ? (prize > 0
                                 ? 'In the money! ${account.money(prize)} is yours when it ends.'
                                 : 'In the money: ${_ordinal(place)} of ${t.field}.')
-                          : '${t.left} still in. Watch the rest: every table, every card.',
+                          : '${place - 1} still in. Watch the rest: every table, every card.',
                       textAlign: TextAlign.center,
                       style: Toon.text(16, weight: FontWeight.w500),
                     ),

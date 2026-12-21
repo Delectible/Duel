@@ -166,6 +166,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('between hands: chips as the hand left them, before the referee settles it', (tester) async {
+    // A tournament with a hand just played out at some table (on the
+    // clock, not yet settled: its chips are still where they started).
+    final rng = Random(9);
+    final t = Tournament.fresh(you: 'You', yourLook: 'headband', bots: _bots(17), rng: rng);
+    t.you
+      ..stack = 0
+      ..place = 18;
+    PokerBot bot(Entrant e) => PokerBot(style: e.botStyle, difficulty: Difficulty.normal, rng: rng);
+    LiveHand? played() {
+      for (final tt in t.tables) {
+        final h = tt.hand;
+        if (h != null && h.over && !h.settled && h.after!.indexed.any((x) => x.$2 != h.stacks[x.$1]))
+          return h;
+      }
+      return null;
+    }
+
+    for (var k = 0; k < 2000 && played() == null; k++) {
+      t.advance(t.now + 50, bot: bot, rng: rng);
+    }
+    final lh = played()!;
+    final table = t.tables.indexWhere((x) => identical(x.hand, lh));
+    // This phone's clock is past the hand's end; the referee hasn't
+    // settled it yet.
+    final feed = TourneyFeed(t, you: const Persona.you(), title: 'Regular', pool: 0)
+      ..clock = () => lh.ends! + 500;
+    final c = LiveTableController.watch(feed, table);
+    for (final (k, seat) in lh.seats.indexed) {
+      final p = c.game.players[seat];
+      if (lh.after![k] == 0) {
+        expect(p.empty, isTrue, reason: 'out: gone from the table');
+      } else {
+        expect(
+          p.stack,
+          lh.after![k],
+          reason: 'seat $seat: the chips it won or lost, not what it started with',
+        );
+      }
+    }
+    c.dispose();
+    feed.dispose();
+  });
+
   test('the ticker in words', () {
     const bust = TourneyEvent(1, 'bust', t: 0, table: 1, who: 'Finn', place: 12, text: 'Ada');
     expect(tickerLine(bust), 'Finn is out in 12th, by Ada · Table 2');

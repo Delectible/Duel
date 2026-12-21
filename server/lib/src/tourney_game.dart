@@ -26,6 +26,10 @@ import 'store.dart';
 /// Moves (all unversioned; `at` is the referee's time):
 /// - `{k: act, table, no, kind, amount}`: your move in hand `no` at
 ///   `table` (a [MoveKind] name; `amount` to raise to);
+/// - `{k: next, table, no}`: you've seen hand `no` at `table` played out
+///   (Next hand, or its countdown ran out): once everyone still in there
+///   who's at their phone has, the next hand is dealt at once rather than
+///   when the last one's time on screen is up;
 /// - `{k: back}`: back from sitting out (your clock ran out, or your phone
 ///   went quiet): dealt in again.
 ///
@@ -52,8 +56,11 @@ class TourneyGame extends ClockedGame {
   @override
   int stakeFor(int stake) => buyIns.contains(stake) ? stake : 0;
 
-  /// How long the phones show the seat draw before the cards go out.
-  static const drawMs = 8000;
+  /// How long the phones show the seat draw before the cards go out. The
+  /// first hands are dealt with the draw (each table's bots play up to
+  /// the first person's turn), timed to show from then: no phone has to
+  /// ask for them.
+  static const drawMs = 4000;
 
   static const _looks = ['cap', 'shades', 'fin', 'spiky'];
 
@@ -111,7 +118,10 @@ class TourneyGame extends ClockedGame {
       rng: rng,
       now: now + drawMs,
       together: state['together'] == true,
-    )..now = now;
+    );
+    t
+      ..advance(now + drawMs, bot: _bots(state, rng), rng: rng)
+      ..now = now;
     return {...state, 'seats': seats, 't': t.toJson()};
   }
 
@@ -193,6 +203,10 @@ class TourneyGame extends ClockedGame {
         } on TourneyError catch (x) {
           throw MoveError(x.message);
         }
+      case 'next':
+        final table = move['table'], no = move['no'];
+        if (table is! int || no is! int) throw const MoveError('Send table and no');
+        if (!t.next(e, table, no, time: at)) return state;
       case 'back':
         if (!e.live) return state;
         e

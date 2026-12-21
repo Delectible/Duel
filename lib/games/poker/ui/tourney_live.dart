@@ -1340,11 +1340,15 @@ class _TourneyTickerState extends State<TourneyTicker> {
 /// The seat draw, as a tournament starts: where you drew, and who's at
 /// your table. Shuffle up and deal (or it goes by itself).
 class SeatDraw extends StatefulWidget {
-  const SeatDraw({super.key, required this.feed, required this.onDone, this.pace = 1});
+  const SeatDraw({super.key, required this.feed, required this.onDone, this.pace = 1, this.showMs});
 
   final TourneyFeed feed;
   final VoidCallback onDone;
   final double pace;
+
+  /// How long it shows (online: until the cards go out); default 5
+  /// seconds at the table's pace.
+  final int? showMs;
 
   @override
   State<SeatDraw> createState() => _SeatDrawState();
@@ -1356,7 +1360,10 @@ class _SeatDrawState extends State<SeatDraw> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(Duration(milliseconds: (5000 * max(widget.pace, 0.3)).round()), widget.onDone);
+    _timer = Timer(
+      Duration(milliseconds: widget.showMs ?? (5000 * max(widget.pace, 0.3)).round()),
+      widget.onDone,
+    );
   }
 
   @override

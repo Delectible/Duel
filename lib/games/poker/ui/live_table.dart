@@ -19,6 +19,7 @@ class LiveTableController extends PokerController implements TourneyView {
     super.pace,
     this.mySeat = 0,
     this.send,
+    this.nudge,
   }) : super._cash(
          difficulty: Difficulty.normal,
          styles: List.filled(tournamentSeats, null),
@@ -47,6 +48,7 @@ class LiveTableController extends PokerController implements TourneyView {
     int table,
     int seat, {
     required void Function(Map<String, Object?> move) send,
+    void Function(Map<String, Object?> move)? nudge,
     double pace = 1,
   }) {
     final c = LiveTableController._(
@@ -58,6 +60,7 @@ class LiveTableController extends PokerController implements TourneyView {
       pace: pace,
       mySeat: seat,
       send: send,
+      nudge: nudge,
     );
     c._seatFrom(null);
     return c;
@@ -71,6 +74,10 @@ class LiveTableController extends PokerController implements TourneyView {
 
   /// Sends your move (playing); null: watching.
   final void Function(Map<String, Object?> move)? send;
+
+  /// Tells the referee something that needs no answer (you've seen the
+  /// hand: the next can come).
+  final void Function(Map<String, Object?> move)? nudge;
 
   /// Local seat (you at 0 when playing) from the table's seat, and back.
   int _l(int seat) => (seat - mySeat) % tournamentSeats;
@@ -132,11 +139,19 @@ class LiveTableController extends PokerController implements TourneyView {
     return out.firstOrNull;
   }
 
-  /// Sits everyone in [lh] (null: whoever's at the table now).
+  /// Sits everyone in [lh] (null: whoever's at the table now). Between
+  /// hands the last one's chips count as soon as it's played out (the
+  /// referee settles it a moment later): nobody's stack jumps back to what
+  /// it was, and whoever went out is gone from their seat.
   void _seatFrom(LiveHand? lh) {
+    final last = _live;
+    final played = lh == null && last != null && !last.settled ? last.after : null;
     for (var s = 0; s < tournamentSeats; s++) {
       final k = lh?.seats.indexOf(s) ?? -1;
-      final e = lh == null ? feed.t.at(tableNo, s) : (k >= 0 ? _who(s) : null);
+      var e = lh == null ? feed.t.at(tableNo, s) : (k >= 0 ? _who(s) : null);
+      final j = played == null ? -1 : last!.seats.indexOf(s);
+      final stack = j >= 0 ? played![j] : e?.stack;
+      if (lh == null && stack == 0) e = null;
       final l = _l(s);
       if (e == null) {
         _table.clear(l);
@@ -146,7 +161,7 @@ class LiveTableController extends PokerController implements TourneyView {
       final persona = feed.persona(e);
       if (personas[l].name != persona.name) reads.players[l] = PlayerReads();
       personas[l] = persona;
-      _table.sit(l, e.name, lh == null ? e.stack : lh.stacks[k]);
+      _table.sit(l, e.name, lh == null ? stack! : lh.stacks[k]);
     }
   }
 
@@ -155,8 +170,30 @@ class LiveTableController extends PokerController implements TourneyView {
   @override
   bool get _youDeal => false;
 
+  /// Playing: you went out in the hand just shown. No waiting for the
+  /// referee to settle it: you're out on this phone at once.
   @override
-  bool get _youBusted => false;
+  bool get _youBusted => send != null && justBusted.contains(0);
+
+  /// The place you went out in (worked out here, as the referee will:
+  /// whoever had fewer chips going into the hand finishes lower).
+  int? outPlace;
+
+  /// Works out [outPlace] from the hand you went out in.
+  void _placeOut(LiveHand lh) {
+    final after = lh.after;
+    // (Settled on the referee's side already: its places stand.)
+    if (after == null || lh.settled) return;
+    final out = [
+      for (final (k, s) in lh.seats.indexed)
+        if (after[k] == 0) (seat: s, start: lh.stacks[k]),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    var place = feed.t.entrants.where((e) => e.place == null).length;
+    for (final o in out) {
+      if (o.seat == mySeat) outPlace = place;
+      place--;
+    }
+  }
 
   @override
   bool _canDeal() {
@@ -169,6 +206,15 @@ class LiveTableController extends PokerController implements TourneyView {
         lh.settled ||
         (ends != null && feed.now >= ends)) {
       // Between hands: who's sitting there now.
+      if (hand == null) _seatFrom(null);
+      return false;
+    }
+    // Dealt ahead (the first hands come with the seat draw): the cards go
+    // round when the tournament starts.
+    final early = lh.at - feed.now;
+    if (early > 300) {
+      _dealTimer?.cancel();
+      _dealTimer = Timer(Duration(milliseconds: early), _onFeed);
       if (hand == null) _seatFrom(null);
       return false;
     }
@@ -366,7 +412,16 @@ class LiveTableController extends PokerController implements TourneyView {
     _cursor = 0;
     _finishedNo = _dealtNo;
     _oddsFor = null;
+    final lh = _played;
+    if (send == null || lh == null || lh.no != _live?.no) return;
+    if (justBusted.contains(0)) _placeOut(lh);
+    // You've seen it (Next hand, or its countdown ran out): once everyone
+    // at the table has, the referee deals the next at once.
+    if (lh.over && !lh.settled) nudge?.call({'k': 'next', 'table': tableNo, 'no': lh.no});
   }
+
+  /// Wakes the table when a hand dealt ahead is due.
+  Timer? _dealTimer;
 
   /// Gives up on a hand this phone can't finish and deals the table's
   /// current one.
@@ -420,6 +475,7 @@ class LiveTableController extends PokerController implements TourneyView {
 
   @override
   void dispose() {
+    _dealTimer?.cancel();
     feed.removeListener(_onFeed);
     super.dispose();
   }
