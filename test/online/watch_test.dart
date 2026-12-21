@@ -183,6 +183,11 @@ void main() {
     await watch('gops', phone: 'small_land', bots: 1, full: true);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  testWidgets('Sunk: every dive shows, nothing to tap', (tester) async {
+    t = tester;
+    await watch('sunk', bots: 1, options: {'rounds': 1});
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   testWidgets('Go Fish: every hand face down; asks, catches and books show', (tester) async {
     t = tester;
     await watch(

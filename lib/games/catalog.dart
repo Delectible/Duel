@@ -680,6 +680,7 @@ final games = <GameInfo>[
     openOnline: (party) => OnlineGameFrame(
       party: party,
       gameId: 'sunk',
+      watchable: true,
       builder: (link, ticket) => SunkScreen.online(link: link, stake: ticket),
     ),
   ),
