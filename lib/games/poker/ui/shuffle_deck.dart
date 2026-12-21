@@ -95,7 +95,7 @@ class _ShuffleDeckState extends State<ShuffleDeck> with SingleTickerProviderStat
                 builder: (context, _) => Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.center,
-                  children: [for (var i = 0; i < _cards; i++) _card(i, w)],
+                  children: [for (var i = 0; i < _cards; i++) riffleCard(_a.value, i, w)],
                 ),
               ),
             ),
@@ -104,27 +104,27 @@ class _ShuffleDeckState extends State<ShuffleDeck> with SingleTickerProviderStat
       ],
     );
   }
+}
 
-  /// Card [i] (0 = bottom). Even cards go to the left half, odd to the
-  /// right; on the way back each lands a moment after the one below it.
-  Widget _card(int i, double w) {
-    final t = _a.value;
-    final left = i.isEven;
-    final side = left ? -1.0 : 1.0;
-    // Split: 0..0.4, riffle back: 0.4..1, staggered from the bottom up.
-    final split = Curves.easeOut.transform((t / 0.4).clamp(0, 1));
-    final land = Curves.easeIn.transform(((t - 0.4 - i * 0.025) / 0.3).clamp(0, 1));
-    final apart = split * (1 - land);
-    final dx = side * apart * w * 0.85;
-    final lift = sin(apart * pi / 2) * 10;
-    final angle = side * apart * 0.28;
-    final stackY = -i * 1.2;
-    return Transform.translate(
-      offset: Offset(dx, stackY - lift),
-      child: Transform.rotate(
-        angle: angle,
-        child: CardView(card: null, width: w, faceUp: false),
-      ),
-    );
-  }
+/// Card [i] (0 = bottom) of a riffle [t] of the way through (0..1): even
+/// cards go to the left half, odd to the right; on the way back each lands
+/// a moment after the one below it. (Also the card dealer's shuffle.)
+Widget riffleCard(double t, int i, double w) {
+  final left = i.isEven;
+  final side = left ? -1.0 : 1.0;
+  // Split: 0..0.4, riffle back: 0.4..1, staggered from the bottom up.
+  final split = Curves.easeOut.transform((t / 0.4).clamp(0, 1));
+  final land = Curves.easeIn.transform(((t - 0.4 - i * 0.025) / 0.3).clamp(0, 1));
+  final apart = split * (1 - land);
+  final dx = side * apart * w * 0.85;
+  final lift = sin(apart * pi / 2) * 10;
+  final angle = side * apart * 0.28;
+  final stackY = -i * 1.2;
+  return Transform.translate(
+    offset: Offset(dx, stackY - lift),
+    child: Transform.rotate(
+      angle: angle,
+      child: CardView(card: null, width: w, faceUp: false),
+    ),
+  );
 }
