@@ -71,8 +71,11 @@ void main() {
         await _frames(tester, n: 30);
         expect(find.byKey(const Key('seat draw')), findsNothing);
         expect(find.byKey(const Key('tourney clock')), findsOneWidget);
-        expect(find.textContaining('18 left'), findsOneWidget);
+        expect(find.textContaining('18 left'), findsWidgets);
+        // On its side: the news desk in the panel's spare room.
         await shot(tester, 'tourney_table_$phone');
+        // Upright: the ticker; no news desk.
+        if (!phone.endsWith('_land')) expect(find.byKey(const Key('news desk')), findsNothing);
 
         // The board: three tables, the leaderboard, the prizes.
         await tester.tap(find.byKey(const Key('live board')));
@@ -132,6 +135,18 @@ void main() {
             find.textContaining('%').evaluate().isNotEmpty;
       }
       expect(seen, isTrue, reason: 'cards up with chances');
+      // On its side: the news from every table, newest first, in the panel.
+      if (phone.endsWith('_land')) {
+        expect(find.byKey(const Key('news desk')), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('news '),
+          ),
+          findsWidgets,
+        );
+      } else {
+        expect(find.byKey(const Key('news desk')), findsNothing);
+      }
       for (var k = 0; k < 30; k++) {
         t.advance(
           t.now + 100,
@@ -178,8 +193,9 @@ void main() {
     LiveHand? played() {
       for (final tt in t.tables) {
         final h = tt.hand;
-        if (h != null && h.over && !h.settled && h.after!.indexed.any((x) => x.$2 != h.stacks[x.$1]))
+        if (h != null && h.over && !h.settled && h.after!.indexed.any((x) => x.$2 != h.stacks[x.$1])) {
           return h;
+        }
       }
       return null;
     }
@@ -208,6 +224,41 @@ void main() {
     }
     c.dispose();
     feed.dispose();
+  });
+
+  testWidgets('opening a table mid-hand: straight to where it is, not played through', (tester) async {
+    final rng = Random(4);
+    final t = Tournament.fresh(you: 'You', yourLook: 'headband', bots: _bots(17), rng: rng);
+    t.you
+      ..stack = 0
+      ..place = 18;
+    PokerBot bot(Entrant e) => PokerBot(style: e.botStyle, difficulty: Difficulty.normal, rng: rng);
+    // A table whose hand is all played (its moves timed up to [t]), still
+    // on the screen until it ends.
+    LiveHand? long() {
+      for (final tt in t.tables) {
+        final h = tt.hand;
+        if (h != null && h.over && !h.settled && h.moves.length >= 8 && h.board.length >= 3) return h;
+      }
+      return null;
+    }
+
+    for (var k = 0; k < 4000 && long() == null; k++) {
+      t.advance(t.now + 50, bot: bot, rng: rng);
+    }
+    final lh = long()!;
+    final table = t.tables.indexWhere((x) => identical(x.hand, lh));
+    final feed = TourneyFeed(t, you: const Persona.you(), title: 'Regular', pool: 0)
+      ..clock = () => lh.t + 300;
+    final c = LiveTableController.watch(feed, table)..start();
+    for (var k = 0; k < 4; k++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(c.hand?.result, isNotNull, reason: 'the hand as it stands: played out');
+    expect(c.phase, TablePhase.payout);
+    c.dispose();
+    feed.dispose();
+    await tester.pump(const Duration(seconds: 10));
   });
 
   test('the ticker in words', () {

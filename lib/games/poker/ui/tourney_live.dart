@@ -37,6 +37,17 @@ String? levelClock(Tournament t, int now) {
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
+/// Under the tournament's name: who's left, the blinds, when they go up.
+/// On its side ([side]) the panel's narrow: two whole lines, never one
+/// broken in the middle of the blinds.
+String clockLine(Tournament t, int now, {required bool side}) {
+  final (sb, bb) = t.blindsAtNow(now);
+  final clock = levelClock(t, now);
+  final blinds = 'Blinds ${chips(sb)} / ${chips(bb)}';
+  if (side) return '${t.left} left${clock == null ? '' : ' · up in $clock'}\n$blinds';
+  return '${t.left} left · $blinds${clock == null ? '' : ' · up in $clock'}';
+}
+
 TextStyle _text(double size, {FontWeight weight = FontWeight.w600, Color color = Lounge.cream}) =>
     TextStyle(fontFamily: 'Fredoka', fontSize: size, fontWeight: weight, color: color, height: 1.2);
 
@@ -1004,6 +1015,7 @@ class _WatchTableScreenState extends State<WatchTableScreen> {
                       onTable: _switch,
                       yours: feed.me?.live ?? false ? feed.me!.table : null,
                     ),
+                    panelExtra: TourneyNews(feed: feed),
                   ),
                   if (_c.gone)
                     Positioned.fill(
@@ -1071,10 +1083,32 @@ class _WatchTop extends StatelessWidget {
     final t = feed.t;
     final (sb, bb) = c.game.blinds;
     final finalTable = t.liveTables.length == 1;
+    final side = SidePanel.of(context);
+    // On its side the panel is narrow: the hole cam goes under the title,
+    // which keeps the room it needs ("Final table").
+    final cam = feed.holeCam
+        ? Tooltip(
+            message: "You're out: every hand's cards are up",
+            child: Container(
+              key: const Key('hole cam'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: Toon.box(Toon.purple, radius: 10, shadow: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CamIcon(size: 16, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Hole cam',
+                    style: Toon.text(12, weight: FontWeight.w700, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : null;
     return Padding(
-      padding: SidePanel.of(context)
-          ? const EdgeInsets.fromLTRB(12, 4, 12, 2)
-          : const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: side ? const EdgeInsets.fromLTRB(12, 4, 12, 2) : const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Row(
         children: [
           ToonButton(
@@ -1124,33 +1158,60 @@ class _WatchTop extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
                 ),
+                if (side && cam != null) Padding(padding: const EdgeInsets.only(top: 4), child: cam),
               ],
             ),
           ),
-          if (feed.holeCam)
-            Tooltip(
-              message: "You're out: every hand's cards are up",
-              child: Container(
-                key: const Key('hole cam'),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: Toon.box(Toon.purple, radius: 10, shadow: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.videocam_rounded, size: 16, color: Colors.white),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Hole cam',
-                      style: Toon.text(12, weight: FontWeight.w700, color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          if (!side && cam != null) ...[const SizedBox(width: 8), cam],
         ],
       ),
     );
   }
+}
+
+/// A film camera, drawn (not a font's glyph: the hole cam's badge never
+/// shows up blank, whatever the browser does with icon fonts).
+class CamIcon extends StatelessWidget {
+  const CamIcon({super.key, this.size = 16, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const Key('cam icon'),
+    width: size,
+    height: size,
+    child: CustomPaint(painter: _CamPainter(color)),
+  );
+}
+
+class _CamPainter extends CustomPainter {
+  const _CamPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final paint = Paint()..color = color;
+    // The body, and the lens's cone off its right side.
+    canvas.drawRRect(
+      RRect.fromLTRBR(w * 0.06, h * 0.25, w * 0.68, h * 0.75, Radius.circular(w * 0.1)),
+      paint,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.66, h * 0.5)
+        ..lineTo(w * 0.96, h * 0.28)
+        ..lineTo(w * 0.96, h * 0.72)
+        ..close(),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CamPainter old) => old.color != color;
 }
 
 /// Under the watched table's top: what you can see, then the ticker.
@@ -1160,19 +1221,20 @@ class _WatchNote extends StatelessWidget {
   final TourneyFeed feed;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
-    child: TourneyTicker(
-      feed: feed,
-      child: Text(
-        feed.holeCam
-            ? 'Hole cam: every hand face up, with its chances.'
-            : 'Watching: cards stay down until they\'re shown (you\'re still in).',
-        maxLines: 2,
-        style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final note = Text(
+      feed.holeCam
+          ? 'Hole cam: every hand face up, with its chances.'
+          : 'Watching: cards stay down until they\'re shown (you\'re still in).',
+      maxLines: 2,
+      style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+      // On its side the panel's news desk has the news.
+      child: SidePanel.of(context) ? note : TourneyTicker(feed: feed, child: note),
+    );
+  }
 }
 
 /// Under the watched table: the other tables, and back to yours.
@@ -1331,6 +1393,263 @@ class _TourneyTickerState extends State<TourneyTicker> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+// --- The news desk ------------------------------------------------------------------
+
+/// On its side (a phone turned, a desktop): the news from every table in
+/// the side panel's spare room, as a broadcast's running order: newest on
+/// top, each line sliding in as it comes, older ones fading away. The same
+/// lines and look as the ticker upright.
+class TourneyNews extends StatelessWidget {
+  const TourneyNews({super.key, required this.feed});
+
+  final TourneyFeed feed;
+
+  /// Lines fade out over this long (tournament time), and go.
+  static const fadeMs = 4 * 60 * 1000;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      // Not enough room for a line: nothing (the controls come first).
+      if (box.maxHeight < 40 || box.maxWidth < 180) return const SizedBox.shrink();
+      // Room for one: the latest, as the ticker has it upright.
+      if (box.maxHeight < 110) {
+        return RepaintBoundary(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+            child: ListenableBuilder(listenable: feed, builder: (context, _) => _latest()),
+          ),
+        );
+      }
+      return SizedBox(
+        width: box.maxWidth,
+        height: box.maxHeight,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: RepaintBoundary(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+              child: ListenableBuilder(listenable: feed, builder: (context, _) => _desk(box.maxHeight - 10)),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _latest() {
+    final now = feed.now;
+    final me = feed.me?.name;
+    final x = [
+      for (final e in feed.t.events.reversed)
+        if (now - e.t < fadeMs)
+          if (tickerLine(e, me: me) case final l?) (e: e, line: l),
+    ].firstOrNull;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, -0.3), end: Offset.zero).animate(a),
+          child: child,
+        ),
+      ),
+      child: x == null
+          ? const SizedBox.shrink()
+          : AnimatedOpacity(
+              key: ValueKey('news ${x.e.n}'),
+              opacity: (1 - (now - x.e.t) / fadeMs).clamp(0.3, 1.0),
+              duration: const Duration(milliseconds: 900),
+              child: Container(
+                key: const Key('news desk'),
+                height: 30,
+                decoration: Toon.box(Lounge.navy, radius: 10, shadow: 2),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: Lounge.ruby,
+                        borderRadius: BorderRadius.horizontal(left: Radius.circular(8)),
+                      ),
+                      child: Icon(_icon(x.e.kind), size: 16, color: Colors.white),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        x.line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _text(13, weight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _desk(double height) {
+    final now = feed.now;
+    final me = feed.me?.name;
+    final lines = [
+      for (final e in feed.t.events.reversed)
+        if (now - e.t < fadeMs)
+          if (tickerLine(e, me: me) case final l?) (e: e, line: l),
+    ].take(12).toList();
+    return Container(
+      key: const Key('news desk'),
+      width: double.infinity,
+      constraints: BoxConstraints(maxHeight: height),
+      decoration: Toon.box(Lounge.navy, radius: 14, shadow: 3),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 7, 10, 5),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: Lounge.ruby, borderRadius: BorderRadius.circular(6)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _LiveDot(size: 7, color: Colors.white),
+                      const SizedBox(width: 4),
+                      Text(
+                        'LIVE',
+                        style: _text(11, weight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'FROM THE FLOOR',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(11, weight: FontWeight.w700, color: Lounge.gold).copyWith(letterSpacing: 2),
+                  ),
+                ),
+                Text(
+                  '${feed.t.left} left',
+                  style: _text(11, weight: FontWeight.w600, color: Lounge.dim),
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: lines.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 9),
+                    child: Text(
+                      'News from every table comes in here.',
+                      style: _text(12, weight: FontWeight.w500, color: Lounge.dim),
+                    ),
+                  )
+                : ClipRect(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                      child: Column(
+                        children: [
+                          for (final (k, x) in lines.indexed)
+                            _NewsLine(
+                              key: ValueKey('news ${x.e.n}'),
+                              e: x.e,
+                              line: x.line,
+                              ago: now - x.e.t,
+                              // Older and further down: dimmer.
+                              fade: min(1 - (now - x.e.t) / fadeMs, 1 - k * 0.09).clamp(0.15, 1.0),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line on the news desk: slides in when it's new, fades with age.
+class _NewsLine extends StatelessWidget {
+  const _NewsLine({super.key, required this.e, required this.line, required this.ago, required this.fade});
+
+  final TourneyEvent e;
+  final String line;
+  final int ago;
+  final double fade;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = e.kind == 'final' || e.kind == 'win' || e.kind == 'bubble';
+    final when = ago < 60000 ? 'just now' : '${ago ~/ 60000} min ago';
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child),
+      ),
+      child: AnimatedOpacity(
+        opacity: fade,
+        duration: const Duration(milliseconds: 900),
+        child: Container(
+          margin: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.fromLTRB(0, 0, 8, 0),
+          decoration: BoxDecoration(
+            color: big ? Lounge.panel : Lounge.night,
+            borderRadius: BorderRadius.circular(9),
+            border: big ? Border.all(color: Lounge.gold, width: 1.5) : null,
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: e.kind == 'bust' ? Lounge.ruby : Lounge.panel,
+                    borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
+                  ),
+                  child: Icon(_icon(e.kind), size: 15, color: e.kind == 'bust' ? Colors.white : Lounge.gold),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: _text(12.5)),
+                        Text(
+                          when,
+                          style: _text(10.5, weight: FontWeight.w500, color: Lounge.dim),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

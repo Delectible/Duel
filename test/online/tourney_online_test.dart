@@ -296,7 +296,7 @@ void main() {
       await tester.tap(find.byKey(const Key('watch table 0')));
       await wait(3000);
       await shot(tester, 'party_tourney_holecam_$phone');
-      expect(find.byIcon(Icons.videocam_rounded), findsOneWidget, reason: 'the hole cam has its camera');
+      expect(find.byKey(const Key('cam icon')), findsOneWidget, reason: 'the hole cam has its camera');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await wait();

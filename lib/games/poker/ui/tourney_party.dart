@@ -437,6 +437,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
                       commentary: TableInfo(c: c),
                       table: TableView(c: c),
                       controls: ActionBar(c: c),
+                      panelExtra: TourneyNews(feed: feed),
                     ),
                   ),
                   ReconnectingBar(on: party.trouble),
@@ -541,7 +542,10 @@ class _Top extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      'Table ${c.tableNo + 1}',
+                      // (A table of its own once the rest have broken up.)
+                      feed.t.liveTables.length == 1 && feed.t.left > 1
+                          ? 'Final table'
+                          : 'Table ${c.tableNo + 1}',
                       maxLines: 1,
                       style: Toon.text(18, weight: FontWeight.w700),
                     ),
@@ -551,12 +555,8 @@ class _Top extends StatelessWidget {
                 ListenableBuilder(
                   listenable: feed,
                   builder: (context, _) {
-                    final t = feed.t;
-                    final (sb, bb) = t.blindsAtNow(feed.now);
-                    final clock = levelClock(t, feed.now);
                     return Text(
-                      '${t.left} left · '
-                      'Blinds ${chips(sb)} / ${chips(bb)}${clock == null ? '' : ' · up in $clock'}',
+                      clockLine(feed.t, feed.now, side: side),
                       key: const Key('tourney clock'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

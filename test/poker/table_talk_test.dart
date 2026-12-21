@@ -17,4 +17,13 @@ void main() {
       }
     }
   });
+
+  test('every bot has a word for every moment, the tournament\'s too', () {
+    final rng = Random(2);
+    for (final style in BotStyle.values) {
+      for (final talk in Talk.values) {
+        expect(talkLine(style, talk, rng), isNotEmpty, reason: '$style $talk');
+      }
+    }
+  });
 }
