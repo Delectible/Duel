@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/account/stake.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/friends_service.dart';
 import '../../core/online/party.dart';
 import '../../core/online/push.dart';
 import '../../core/online/social.dart';
+import '../../core/session/seats.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_screen.dart';
 import '../party/rematch_notice.dart';
@@ -264,6 +266,9 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
         DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)) > PendingInvite.life) {
       return say('That invite has run out. Ask $from to invite you again.');
     }
+    // One seat at a time: up from a table or a game against bots first
+    // (never in a party and at a table of your own at once).
+    final seat = Seats.current;
     if (party.inParty) {
       final yours = party.isHost ? 'your party' : "${party.hostName}'s party";
       final leave = await showDialog<bool>(
@@ -272,7 +277,8 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
           backgroundColor: Toon.card,
           title: Text('Join $from?', style: Toon.text(20, weight: FontWeight.w700)),
           content: Text(
-            'Leave $yours to join $from’s?${party.inGame ? ' You’ll leave the game you’re in.' : ''}',
+            'Leave $yours to join $from’s?${party.inGame ? ' You’ll leave the game you’re in.' : ''}'
+            '${seat != null ? ' You leave ${seat.name} too.' : ''}',
             style: Toon.text(16, weight: FontWeight.w500),
           ),
           actions: [
@@ -291,7 +297,19 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
       );
       if (leave != true || !context.mounted) return;
       if (await party.leave() case final error?) return say(error);
+    } else if (seat != null) {
+      final cost = seat.cost?.call();
+      final ok = await askToon(
+        context,
+        title: 'Join $from?',
+        body: 'You leave ${seat.name} to join $from’s party.${cost == null ? '' : ' $cost'}',
+        no: 'Stay',
+        yes: 'Join',
+      );
+      if (!ok || !context.mounted) return;
     }
+    if (seat != null) await Seats.leaveAll();
+    if (!context.mounted) return;
     if (await party.join(code) case final error?) return say(error);
   }
   if (!context.mounted || Doing.now.kind == 'party') return;

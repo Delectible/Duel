@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Farkle with six dice.
 const farkleAtHome = HomeGuide(
+  helpers: [HomeHelper.dice, HomeHelper.scores],
   needs: [
     (Icons.casino_rounded, 'Six ordinary six-sided dice (a cup to roll them from helps).'),
     (Icons.groups_rounded, '2 or more players.'),

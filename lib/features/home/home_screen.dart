@@ -631,9 +631,13 @@ class _MatchWatcherState extends State<_MatchWatcher> {
   void initState() {
     super.initState();
     // Reopening the app: back into the bot game left mid-way (an online
-    // game or table you're in comes first).
+    // game or table you're in comes first; in a party, the bot game waits
+    // for later: it isn't the party's).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || AccountScope.read(context).seatedAt != null || (_party?.inGame ?? false)) return;
+      final account = AccountScope.read(context);
+      if (!mounted || account.seatedAt != null || account.partyId != null || (_party?.inGame ?? false)) {
+        return;
+      }
       reopenBotGame(context);
     });
   }

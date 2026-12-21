@@ -87,6 +87,7 @@ void main() {
 
       // Four in a Row doesn't fit four; Hold'em does. Host starts it.
       await tester.ensureVisible(find.byKey(const Key('pick game')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('pick game')));
       await wait(600);
       await openFromHome(tester, 'holdem', '', () => wait(600));

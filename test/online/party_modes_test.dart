@@ -9,7 +9,6 @@ import 'package:duel/features/party/lobby.dart';
 import 'package:duel/features/preview/game_preview_screen.dart';
 import 'package:duel/games/crazy_eights/ui/eights_screen.dart';
 import 'package:duel/games/four_in_a_row/ui/row_screen.dart';
-import 'package:duel/games/poker/ui/table_view.dart';
 import 'package:duel/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,10 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../screens.dart';
 import 'fake_server.dart';
 
-/// Bots or Friend while in a party: the host's Play! always lands in the
-/// game, a guest browses freely (only Play! waits for the host), the
-/// Poker Lounge is the Sit & Go with a party, and a game against bots
-/// leaves the party first (after asking).
+/// In a party it's Friend: the host's Play! always lands in the game, a
+/// guest browses freely (only Play! waits for the host), the Poker Lounge
+/// is the Sit & Go with a party, and Bots asks first: a member leaves the
+/// party, the host ends it (or leaves it to the next to host).
 void main() {
   late FakeServer srv;
   late WidgetTester t;
@@ -124,10 +123,11 @@ void main() {
     await wait();
   });
 
-  testWidgets('guest on Bots in a party: the host\'s game opens, in Friend mode', (tester) async {
+  testWidgets('guest: on Bots, joining a party turns it Friend; the host\'s game opens', (tester) async {
     final (sam, luca, setup) = await twoPhones(tester, host: false, mode: PlayMode.bots);
-    expect(find.textContaining('You + 1 bot'), findsOneWidget);
-    // Browsing a preview on Bots when the host starts.
+    expect(setup.mode, PlayMode.friends);
+    expect(find.textContaining('You + 1 bot'), findsNothing);
+    // Browsing a preview when the host starts.
     await openFromHome(tester, 'crazy8', 'Crazy Eights', wait);
     expect(await run(() => luca.start('crazy8')), isNull);
     await wait(2500);
@@ -180,11 +180,14 @@ void main() {
     expect(find.byType(GamePreviewScreen), findsOneWidget);
     expect(find.text("Hold'em Sit & Go"), findsOneWidget);
     expect(find.byKey(const Key('play')), findsOneWidget);
-    // On Bots it's the lounge again.
+    // On Bots (out of the party) it's the lounge again.
     await tester.tap(find.byKey(const Key('nevermind')));
     await wait(600);
-    setup.mode = PlayMode.bots;
-    await wait();
+    await tester.tap(find.byKey(const Key('bar bots')));
+    await wait(600);
+    await tester.tap(find.byKey(const Key('leave party now')));
+    await wait(1200);
+    expect(setup.mode, PlayMode.bots);
     expect(find.text("Hold'em, every way"), findsOneWidget);
     await tester.tap(find.byKey(const Key('poker lounge')));
     await wait(600);
@@ -193,60 +196,57 @@ void main() {
     await wait();
   });
 
-  for (final host in [true, false]) {
-    testWidgets('${host ? 'host' : 'guest'} on Bots in a party: Play! asks, then leaves the party', (
-      tester,
-    ) async {
-      final (me, other, _) = await twoPhones(tester, host: host, mode: PlayMode.bots);
-      await openFromHome(tester, 'crazy8', 'Crazy Eights', wait);
-      await tester.tap(find.byKey(const Key('play')));
-      await wait(600);
-      expect(find.text('Start a game without your party?'), findsOneWidget);
-      expect(find.textContaining('Someone else becomes the host'), host ? findsOneWidget : findsNothing);
-      // Cancel: nothing changes.
-      await tester.tap(find.byKey(const Key('stay')));
-      await wait(600);
-      expect(me.inParty, isTrue);
-      expect(find.byType(GamePreviewScreen), findsOneWidget);
-      expect(find.byType(EightsScreen), findsNothing);
-      // Start: out of the party, into the bot game.
-      await tester.tap(find.byKey(const Key('play')));
-      await wait(600);
-      await tester.tap(find.byKey(const Key('leave')));
-      await wait(1500);
-      expect(me.inParty, isFalse);
-      expect(find.byType(EightsScreen), findsOneWidget);
-      await wait(1500);
-      expect(other.inParty, isTrue);
-      expect(other.isHost, isTrue, reason: 'the crown is with whoever stayed');
-      expect(other.members.length, 1);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-      await wait();
-    });
-  }
-
-  testWidgets('a lounge tournament in a party asks too', (tester) async {
-    final (me, _, _) = await twoPhones(tester, host: false, mode: PlayMode.bots);
-    await tester.tap(find.byKey(const Key('poker lounge')));
+  testWidgets('guest taps Bots in a party: Cancel stays; Leave the party, then Bots', (tester) async {
+    final (me, other, setup) = await twoPhones(tester, host: false);
+    await tester.tap(find.byKey(const Key('bar bots')));
     await wait(600);
-    await tester.ensureVisible(find.byKey(const Key('lounge tournament')));
-    await tester.tap(find.byKey(const Key('lounge tournament')));
-    await wait(600);
-    await tester.ensureVisible(find.text('Play free'));
-    await tester.tap(find.text('Play free'));
-    await wait(600);
-    expect(find.text('Start a game without your party?'), findsOneWidget);
+    expect(find.text('Leave the party?'), findsOneWidget);
+    expect(find.byKey(const Key('end party')), findsNothing, reason: 'only the host ends it');
     await tester.tap(find.byKey(const Key('stay')));
     await wait(600);
     expect(me.inParty, isTrue);
-    expect(find.byType(TableView), findsNothing);
-    await tester.tap(find.text('Play free'));
+    expect(setup.mode, PlayMode.friends);
+    await tester.tap(find.byKey(const Key('bar bots')));
     await wait(600);
-    await tester.tap(find.byKey(const Key('leave')));
+    await tester.tap(find.byKey(const Key('leave party now')));
     await wait(1500);
     expect(me.inParty, isFalse);
-    expect(find.byType(TableView), findsOneWidget);
+    expect(setup.mode, PlayMode.bots);
+    expect(find.textContaining('You + 1 bot'), findsOneWidget);
+    expect(other.inParty, isTrue);
+    expect(other.members.length, 1);
+    await tester.pumpWidget(const SizedBox());
+    await wait();
+  });
+
+  testWidgets('host taps Bots in a party: End the party (everyone out), or leave it', (tester) async {
+    final (me, other, setup) = await twoPhones(tester, host: true);
+    await tester.tap(find.byKey(const Key('bar bots')));
+    await wait(600);
+    expect(find.text('End the party?'), findsOneWidget);
+    expect(find.text('Leave, Sam hosts'), findsOneWidget);
+    await shot(tester, 'party_bots_dialog_host');
+    await tester.tap(find.byKey(const Key('end party')));
+    await wait(1500);
+    expect(me.inParty, isFalse);
+    expect(setup.mode, PlayMode.bots);
+    await wait(1500);
+    expect(other.inParty, isFalse, reason: 'ended for everyone');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await wait();
+  });
+
+  testWidgets('host leaves for Bots: the crown goes on', (tester) async {
+    final (me, other, _) = await twoPhones(tester, host: true);
+    await tester.tap(find.byKey(const Key('bar bots')));
+    await wait(600);
+    await tester.tap(find.byKey(const Key('leave party now')));
+    await wait(1500);
+    expect(me.inParty, isFalse);
+    await wait(1500);
+    expect(other.inParty, isTrue);
+    expect(other.isHost, isTrue);
     await tester.pumpWidget(const SizedBox());
     await wait();
   });
@@ -286,12 +286,16 @@ void main() {
         await shot(tester, 'party_guest_preview_$look');
         await tester.tap(find.byKey(const Key('nevermind')));
         await wait(600);
-        setup.mode = PlayMode.bots;
-        await wait();
-        await openFromHome(tester, 'crazy8', 'Crazy Eights', wait);
-        await tester.tap(find.byKey(const Key('play')));
+        // Back up to the bar (the grid scrolled down to the tile).
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('bar bots')),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byKey(const Key('bar bots')));
         await wait(600);
-        await shot(tester, 'party_leave_$look');
+        expect(setup.mode, PlayMode.friends);
+        await shot(tester, 'party_bots_dialog_$look');
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await wait();

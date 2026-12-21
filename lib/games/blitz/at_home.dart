@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Blitz with real cards (a house game: invented by a friend of Luca's).
 const blitzAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.first],
   needs: [
     (Icons.style_rounded, standardDeck),
     (

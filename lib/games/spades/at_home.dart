@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Spades with a real deck (the four-player partnership game).
 const spadesAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.teams, HomeHelper.scores],
   needs: [
     (Icons.style_rounded, standardDeck),
     (

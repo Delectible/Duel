@@ -66,6 +66,92 @@ Future<bool> playWithoutParty(BuildContext context) async {
   return true;
 }
 
+/// Bots in the connection bar while in a party: bots are just you, so
+/// it's out of the party first. A member is offered Leave the party; the
+/// host End the party (for everyone) or, with others there, leaving it to
+/// the next one to host. True once you're out; Cancel keeps the party
+/// (and Friend).
+Future<bool> leavePartyForBots(BuildContext context) async {
+  final party = PartyScope.read(context);
+  if (party == null || !party.inParty) return true;
+  final others = [
+    for (final m in party.members)
+      if (!m.you) m.persona.name,
+  ];
+  final hosting = party.isHost && others.isNotEmpty;
+  final game = party.inGame ? gameName(party.match?['game'] as String?) : null;
+  final stake = party.inGame ? (party.match?['stake'] as int? ?? 0) : 0;
+  Widget choice(String key, String label, Color color, String answer) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: SizedBox(
+      width: double.infinity,
+      child: ToonButton(
+        key: Key(key),
+        color: color,
+        onPressed: () => Navigator.pop(context, answer),
+        child: FittedBox(
+          child: Text(label, maxLines: 1, style: Toon.text(17, color: Toon.on(color))),
+        ),
+      ),
+    ),
+  );
+  final answer = await showDialog<String>(
+    context: context,
+    builder: (context) => Dialog(
+      backgroundColor: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: ToonBox(
+          key: const Key('bots leave party'),
+          color: Toon.paper,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                hosting ? 'End the party?' : 'Leave the party?',
+                textAlign: TextAlign.center,
+                style: Toon.text(22, weight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                [
+                  'Bots games are just you.',
+                  hosting
+                      ? 'End the party for everyone, or leave it and ${others.first} hosts.'
+                      : 'Leave your party to play with bots.',
+                  if (game != null) 'You leave its $game game too.',
+                  if (stake > 0) hosting ? 'Ending it gives stakes back.' : 'Your stake goes with it.',
+                ].join(' '),
+                textAlign: TextAlign.center,
+                style: Toon.text(16, weight: FontWeight.w500),
+              ),
+              const SizedBox(height: 6),
+              if (hosting) ...[
+                choice('end party', 'End the party', Toon.red, 'end'),
+                choice('leave party now', 'Leave, ${others.first} hosts', Toon.card, 'leave'),
+              ] else
+                choice('leave party now', 'Leave the party', Toon.red, 'leave'),
+              choice('stay', 'Cancel', Toon.card, 'stay'),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  if (answer != 'leave' && answer != 'end' || !context.mounted) return false;
+  final error = answer == 'end' ? await party.endParty() : await party.leave();
+  if (error != null) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    }
+    return false;
+  }
+  return true;
+}
+
 /// One seat at a time at the shared tables: sitting at [at] ({kind, id,
 /// name}: another cash or Blackjack table), it asks "Leave X to play Y?"
 /// and gets you up from it. True to go ahead.

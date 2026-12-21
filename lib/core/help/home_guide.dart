@@ -2,14 +2,27 @@ import 'package:flutter/material.dart';
 
 import '../theme/split_page.dart';
 import '../theme/toon.dart';
+import 'home_helpers.dart';
+
+/// Table Helper tools a game at home can use (the phone on the table).
+enum HomeHelper { cards, chips, dice, scores, first, teams, coin, bank }
 
 /// "Play at home": how to play a game with your own cards (or board),
 /// written for someone who has never played it, or any card game.
 class HomeGuide {
-  const HomeGuide({required this.needs, required this.setup, required this.play, required this.win});
+  const HomeGuide({
+    required this.needs,
+    required this.setup,
+    required this.play,
+    required this.win,
+    this.helpers = const [],
+  });
 
   /// What you need: the deck, how many players, anything else.
   final List<(IconData, String)> needs;
+
+  /// The Table Helper tools that come in handy for it ("Handy helpers").
+  final List<HomeHelper> helpers;
   final List<String> setup;
   final List<String> play;
   final List<String> win;
@@ -102,6 +115,11 @@ class _HomeGuideScreenState extends State<HomeGuideScreen> {
                 ],
               ),
             ),
+          if (g.helpers.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            HandyHelpers(helpers: g.helpers),
+            const SizedBox(height: 10),
+          ],
         ],
       ),
     );

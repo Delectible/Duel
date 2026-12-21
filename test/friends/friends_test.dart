@@ -4,6 +4,7 @@ import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/join_link.dart';
 import 'package:duel/core/online/push.dart';
 import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/core/session/seats.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/friends/friends_screen.dart';
 import 'package:duel/features/friends/link_device.dart';
@@ -209,6 +210,38 @@ void main() {
     await wait(1200);
     expect(luca.party.partyId, sam.party.partyId);
     expect(find.byType(PartyScreen), findsOneWidget);
+    await close();
+  });
+
+  testWidgets('an invite while at a table or a bot game: asks, gets up, then joins', (tester) async {
+    await open(tester, phones['small']!);
+    expect(await run(() => sam.social.friends.invite(luca.auth.currentUid!)), isNull);
+    var left = 0;
+    final owner = Object();
+    Seats.hold(
+      owner,
+      HeldSeat(name: 'your Crazy Eights game', cost: () => 'It counts as a loss.', leave: () async => left++),
+    );
+    addTearDown(() => Seats.release(owner));
+    final data = {'kind': 'invite', 'code': sam.party.code!, 'party': sam.party.partyId!, 'from': 'Sam'};
+    luca.push.tap(data);
+    await wait(600);
+    expect(find.text('Join Sam?'), findsOneWidget);
+    expect(find.textContaining('You leave your Crazy Eights game'), findsOneWidget);
+    // Stay: nothing changes.
+    await tester.tap(find.byKey(const Key('stay')));
+    await wait(600);
+    expect(luca.party.inParty, isFalse);
+    expect(left, 0);
+    expect(Seats.current, isNotNull);
+    // Join: up from the game first, then into the party.
+    luca.push.tap(data);
+    await wait(600);
+    await tester.tap(find.byKey(const Key('leave')));
+    await wait(1200);
+    expect(left, 1);
+    expect(Seats.current, isNull);
+    expect(luca.party.partyId, sam.party.partyId);
     await close();
   });
 

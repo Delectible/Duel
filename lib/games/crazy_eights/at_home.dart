@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Crazy Eights with a real deck.
 const eightsAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.first],
   needs: [
     (Icons.style_rounded, standardDeck),
     (Icons.groups_rounded, '2 to 5 players. With more, shuffle two decks together.'),

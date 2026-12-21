@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Texas Hold'em with a real deck.
 const holdemAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.chips],
   needs: [
     (Icons.style_rounded, standardDeck),
     (Icons.groups_rounded, '2 to 10 players. It plays best with 4 to 6.'),

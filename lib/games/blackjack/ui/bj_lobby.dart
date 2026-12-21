@@ -203,10 +203,14 @@ class _BjLobbyState extends State<BjLobby> {
     final service = _service!;
     Sound.play(Sfx.tap, gain: 0.6);
     // One seat at a time: a party game, another table (Blackjack or cash)
-    // is left first, after asking.
+    // is left first, after asking. A casino table is without your party:
+    // it leaves the party first (after asking); your party's home table
+    // only leaves its game.
     if (_mine != id) {
       final here = 'at ${_tableName(id)}';
-      if (!await takeSeat(context, here) || !mounted) return;
+      final party = _service?.party.partyId;
+      final ours = party != null && id == homeTableId(party);
+      if (!await (ours ? takeSeat(context, here) : playWithoutParty(context)) || !mounted) return;
       final other = _mine != null
           ? <String, Object?>{'kind': 'bj', 'id': _mine, 'name': _tableName(_mine!)}
           : _elsewhere;

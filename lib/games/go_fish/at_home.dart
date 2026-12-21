@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Go Fish with a real deck.
 const fishAtHome = HomeGuide(
+  helpers: [HomeHelper.cards, HomeHelper.first],
   needs: [(Icons.style_rounded, standardDeck), (Icons.groups_rounded, '2 to 6 players. Great for kids.')],
   setup: [
     'Pick someone to deal and have them shuffle the cards.',

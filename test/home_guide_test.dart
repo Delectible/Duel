@@ -1,4 +1,8 @@
+import 'package:duel/core/help/home_guide.dart';
 import 'package:duel/core/session/play_setup.dart';
+import 'package:duel/features/home/home_screen.dart';
+import 'package:duel/features/tabletop/tools/card_dealer.dart';
+import 'package:duel/features/tabletop/tools/chip_bank.dart';
 import 'package:duel/games/catalog.dart';
 import 'package:duel/main.dart';
 import 'package:flutter/material.dart';
@@ -26,8 +30,44 @@ void main() {
       for (final part in h.parts) {
         expect(part, isNotEmpty, reason: g.name);
       }
+      // Handy helpers: the Table Helper tools it uses, each once.
+      expect(h.helpers, isNotEmpty, reason: g.name);
+      expect(h.helpers.toSet(), hasLength(h.helpers.length), reason: g.name);
     }
+    expect(games.firstWhere((g) => g.id == 'holdem').atHome.helpers, [HomeHelper.cards, HomeHelper.chips]);
   });
+
+  for (final MapEntry(key: phone, value: size) in phones.entries) {
+    testWidgets('Handy helpers open the tools ($phone)', (tester) async {
+      usePhone(tester, size);
+      await tester.pumpWidget(DuelApp(setup: PlaySetup()..botCount = 1));
+      await tester.pumpAndSettle();
+      final holdem = games.firstWhere((g) => g.id == 'holdem');
+      Navigator.of(tester.element(find.byType(HomeScreen))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => HomeGuideScreen(name: holdem.name, color: holdem.color, guide: holdem.atHome),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Handy helpers'), findsOneWidget);
+      expect(find.byKey(const Key('helper cards')), findsOneWidget);
+      expect(find.byKey(const Key('helper chips')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('handy helpers')));
+      await tester.pumpAndSettle();
+      await shot(tester, 'at_home_helpers_$phone');
+      await tester.tap(find.byKey(const Key('helper chips')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChipBank), findsOneWidget);
+      Navigator.of(tester.element(find.byType(ChipBank))).pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('helper cards')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('helper cards')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CardDealer), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final MapEntry(key: phone, value: size) in phones.entries) {
     for (final game in games) {

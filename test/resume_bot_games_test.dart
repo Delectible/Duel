@@ -383,6 +383,28 @@ void launchTests() {
     expect(find.text('Pick a game'), findsOneWidget);
   });
 
+  testWidgets("in a party, the bot game waits: it isn't the party's", (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final account = Account()..partyId = 'p1';
+    final c = RowController(difficulty: Difficulty.easy, rng: Random(1), pace: pace);
+    account.saveBotGame({
+      'game': 'connect4',
+      'bots': 1,
+      'difficulty': 'easy',
+      'stake': 0,
+      'opponents': 1,
+      'data': c.snapshot(),
+    });
+    c.dispose();
+    await tester.pumpWidget(launch(account));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(RowScreen), findsNothing);
+    expect(account.botGame, isNotNull, reason: 'kept for later');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a finished game is not reopened', (tester) async {
     final account = Account();
     final c = RowController(difficulty: Difficulty.easy, rng: Random(1), pace: pace);

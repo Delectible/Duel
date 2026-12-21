@@ -4,6 +4,7 @@ import '../../core/help/home_guide.dart';
 
 /// Hong Kong style Mahjong with a real set, simplified as Duel plays it.
 const mahjongAtHome = HomeGuide(
+  helpers: [HomeHelper.dice, HomeHelper.scores],
   needs: [
     (
       Icons.grid_view_rounded,

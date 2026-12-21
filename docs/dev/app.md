@@ -425,9 +425,12 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   against the dealer, so no player-vs-player wording; `stillToBet` /
   `waitLine` say who's being waited on, seats show "Betting…"; the end is
   a recap by chips with `ShowdownNotes` style lines (bet traits via
-  `BjSession.betMade`); only the host has Rematch (`startsRematch`), guests'
-  phones vote by themselves (`_goAlong`) and `GameOverCard(showAgain:
-  false)`; `showdownGuide`); in Friend
+  `BjSession.betMade`); only the host has Rematch (`startsRematch`;
+  `link.hostStarts`: it starts the next game for the whole party at once),
+  guests get `GameOverCard(showAgain: false)` and "Waiting for Luca…",
+  or "Ask for a rematch" if the host left; `showdownGuide`). It looks
+  like the home table (`homeLook`: the `_kitchen` cloth, Pops "Deals
+  tonight", "Home table · Round x of y" in the top bar); in Friend
   mode the tile opens the preview (stake, Rounds choice). New games for
   old apps: `PartyPresence.gameSince` (x.y.z) refuses with "update".
   The floor and Cash Games have an Online / Local
@@ -550,7 +553,11 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
 - `lib/core/help/home_guide.dart`: "Play at home" (preview button):
   `HomeGuide` (what you need, setup, gameplay, winning) per game in
   `lib/games/<game>/at_home.dart`, `GameInfo.atHome`. Written for someone
-  who has never played cards; every game needs one.
+  who has never played cards; every game needs one. Its `helpers`
+  (`HomeHelper`: cards, chips, dice, scores, first, teams, coin, bank)
+  show as "Handy helpers" in the needs box (`home_helpers.dart`,
+  `HandyHelpers`), each opening that table helper as it is (no per-game
+  presets yet).
 - `lib/core/help/game_guide.dart`: the mid-game "How to play" sheet
   (`GuideStage`s, `GuideButton` in every game's top bar, "You are here").
   Every game needs one; keep players told what's happening (commentary,
