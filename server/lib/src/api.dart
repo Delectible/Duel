@@ -51,6 +51,7 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/tick        {here, away, device}    -> table
 /// - POST /v1/bj/<table>/leave                               -> table
 /// - POST /v1/bj/<table>/refill  (home tables)               -> table
+/// - POST /v1/report                {uid, reason, where: {kind, id}} -> {ok} (see [Reports])
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
 /// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
 ///
@@ -93,7 +94,8 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       screen: json['screen'] is String ? (json['screen']! as String) : '',
     );
     try {
-      return _json(200, await body(player, json) ?? {});
+      // Suspended, or a name a moderator reset: see [Sanctions.screened].
+      return _json(200, await body(await referee.screened(player, json, req.url.path), json) ?? {});
     } on RefereeError catch (e) {
       return _json(e.status, {...?e.extra, 'error': e.message});
     }
@@ -327,6 +329,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
         ),
       ),
     )
+    ..post('/v1/report', (Request q) => call(q, referee.report))
     ..post(
       '/v1/matches/<id>/decide',
       (Request q, String id) => call(q, (p, b) => referee.decide(p, id, '${b['choice'] ?? ''}')),
