@@ -630,9 +630,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
   void _changed() {
     final e = c.error;
     if (e != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e), duration: const Duration(seconds: 2)));
+      toonSnack(context, e);
       c.error = null;
     }
   }

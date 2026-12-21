@@ -75,9 +75,7 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
   void _changed() {
     final e = c.error;
     if (e != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e), duration: const Duration(seconds: 2)));
+      toonSnack(context, e);
       c.error = null;
     }
     if (mounted) setState(() {});
@@ -117,9 +115,7 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
       final error = await p.helperCall(kind: 'bank', panel: 'setup');
       if (!mounted) return;
       if (error != null) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error)));
+        toonSnack(context, error);
         return;
       }
     }
@@ -141,9 +137,7 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
       // Everyone's phone follows into the game.
       final error = await _party!.helperCall(kind: 'bank', panel: 'game');
       if (error != null && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error)));
+        toonSnack(context, error);
       }
     }
   }

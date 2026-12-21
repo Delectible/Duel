@@ -885,9 +885,7 @@ class _PartyTourneySetupState extends State<PartyTourneySetup> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (error != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
+      toonSnack(context, error);
     }
   }
 

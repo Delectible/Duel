@@ -198,7 +198,7 @@ class _SunkScreenState extends State<SunkScreen> with SlowTickerProviderStateMix
                   commentary: CommentaryStrip(
                     text: _c.commentary(),
                     yourMove: _c.yourTurn,
-                    leading: _Score(points: _c.view.scores[0]),
+                    leading: ScorePill(value: _c.view.scores[0], label: 'score'),
                   ),
                   table: _Table(c: _c, sea: _sea),
                   controls: _Controls(c: _c),
@@ -240,28 +240,6 @@ class _SunkScreenState extends State<SunkScreen> with SlowTickerProviderStateMix
       onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
     );
   }
-}
-
-class _Score extends StatelessWidget {
-  const _Score({required this.points});
-  final int points;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 50),
-    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
-    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$points',
-          style: Toon.text(20, weight: FontWeight.w700, color: Toon.inkLight),
-        ),
-        Text('score', style: Toon.text(10, color: Toon.inkLight)),
-      ],
-    ),
-  );
 }
 
 /// The sea: the other divers along the top, the dive site (the sea's pile,

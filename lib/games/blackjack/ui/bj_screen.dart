@@ -415,7 +415,13 @@ class _BjScreenState extends State<BjScreen> {
                     text: _c.commentary(),
                     yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
                     leading: _showdown != null || widget.table.playChips
-                        ? _ChipsPill(n: _c.balance)
+                        ? ScorePill(
+                            key: const Key('showdown chips'),
+                            value: _c.balance,
+                            label: 'chips',
+                            format: chips,
+                            minWidth: 56,
+                          )
                         : BalancePill(account: _c.account),
                   ),
                   table: Stack(
@@ -508,34 +514,6 @@ class _BjScreenState extends State<BjScreen> {
     3 => '3rd',
     _ => '${n}th',
   };
-}
-
-/// Your chips in Showdown (the game's own, not your pips).
-class _ChipsPill extends StatelessWidget {
-  const _ChipsPill({required this.n});
-
-  final int n;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    key: const Key('showdown chips'),
-    constraints: const BoxConstraints(minWidth: 56),
-    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
-    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FittedBox(
-          child: Text(
-            chips(n),
-            maxLines: 1,
-            style: Toon.text(15, weight: FontWeight.w700, color: Toon.inkLight),
-          ),
-        ),
-        Text('chips', style: Toon.text(10, color: Toon.inkLight)),
-      ],
-    ),
-  );
 }
 
 /// Online, stood up (the phone was away a long while, or sat out too many

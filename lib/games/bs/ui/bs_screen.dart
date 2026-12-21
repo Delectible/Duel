@@ -199,7 +199,12 @@ class _BsScreenState extends State<BsScreen> {
                     commentary: CommentaryStrip(
                       text: _c.commentary(),
                       yourMove: _c.yourTurn || _c.canAnswer,
-                      leading: _CardsLeft(c: _c),
+                      leading: ScorePill(
+                        value: _c.game.hands[0].length,
+                        label: 'cards',
+                        plain: true,
+                        minWidth: 46,
+                      ),
                     ),
                     table: _Table(c: _c),
                     controls: _Controls(c: _c),
@@ -496,30 +501,6 @@ class _Awards extends StatelessWidget {
           ),
         ),
     ],
-  );
-}
-
-/// Your cards left, in the commentary strip.
-class _CardsLeft extends StatelessWidget {
-  const _CardsLeft({required this.c});
-
-  final BsController c;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 46,
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${c.game.hands[0].length}',
-          style: Toon.text(18, weight: FontWeight.w700, color: Toon.inkLight),
-        ),
-        Text('cards', style: Toon.text(10, color: Toon.inkLight)),
-      ],
-    ),
   );
 }
 

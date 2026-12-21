@@ -84,9 +84,7 @@ class _CardDealerState extends State<CardDealer> {
     if (!mounted) return;
     final e = c.error;
     if (e != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e), duration: const Duration(seconds: 2)));
+      toonSnack(context, e);
       c.error = null;
     }
     final v = c.view;

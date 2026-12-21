@@ -241,9 +241,7 @@ class _BjLobbyState extends State<BjLobby> {
     } on OnlineError catch (e) {
       Seats.opening = null;
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        toonSnack(context, e.message);
       }
     } on Object {
       Seats.opening = null;
@@ -272,9 +270,7 @@ class _BjLobbyState extends State<BjLobby> {
         ),
   ];
 
-  void _noOnline() => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text("Online isn't available right now: playing Local.")));
+  void _noOnline() => toonSnack(context, "Online isn't available right now: playing Local.");
 
   static String _tableName(String id) {
     if (isHomeTable(id)) return 'the home Blackjack table';

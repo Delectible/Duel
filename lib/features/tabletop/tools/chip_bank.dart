@@ -387,9 +387,7 @@ class _ChipBankState extends State<ChipBank> {
   void _changed() {
     final e = c.error;
     if (e != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e), duration: const Duration(seconds: 2)));
+      toonSnack(context, e);
       c.error = null;
     }
     if (mounted) setState(() {});
@@ -484,9 +482,7 @@ class _ChipBankState extends State<ChipBank> {
     if (_session != null) {
       final error = await _party!.helperCall(kind: 'chips', panel: party ? 'party' : 'middle');
       if (error != null && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error)));
+        toonSnack(context, error);
       }
       return;
     }

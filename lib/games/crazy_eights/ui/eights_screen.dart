@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import '../../../core/cards/card_view.dart';
 import 'package:duel_engine/cards.dart';
 import '../../../core/help/game_guide.dart';
-import '../../../core/recap/recap_view.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/account/account.dart';
@@ -201,9 +200,16 @@ class _EightsScreenState extends State<EightsScreen> {
                   ),
                   if (_c.phase == EightsPhase.over && !_c.watching)
                     Positioned.fill(
-                      child: _GameOver(
-                        c: _c,
+                      // The same end card as every game.
+                      child: GameOverCard(
+                        face: _c.personas[_c.game.winner!],
+                        title: _c.game.winner == 0 ? 'You won!' : '${_c.personas[_c.game.winner!].name} won',
+                        subtitle: _c.game.winner == 0
+                            ? 'You got rid of every card.'
+                            : 'You had ${_c.game.hands[0].length} card${_c.game.hands[0].length == 1 ? '' : 's'} left.',
                         ticket: _ticket,
+                        won: _c.game.winner == 0,
+                        recap: _c.recap,
                         onAgain: widget.link == null ? _playAgain : widget.link!.rematch,
                         againLabel: widget.link?.rematchLabel ?? 'Play again',
                         leaveLabel: widget.link == null ? 'Games' : 'Back to party',
@@ -910,133 +916,6 @@ class _Actions extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       alignment: Alignment.bottomCenter,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: body),
-    );
-  }
-}
-
-class _GameOver extends StatelessWidget {
-  const _GameOver({
-    required this.c,
-    required this.ticket,
-    required this.onAgain,
-    required this.onLeave,
-    this.againLabel = 'Play again',
-    this.leaveLabel = 'Games',
-  });
-
-  final EightsController c;
-  final StakeTicket ticket;
-  final VoidCallback? onAgain;
-  final VoidCallback onLeave;
-  final String againLabel;
-  final String leaveLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = c.game.winner!;
-    final won = w == 0;
-    return ColoredBox(
-      color: Toon.ink.withValues(alpha: 0.5),
-      child: Stack(
-        children: [
-          if (won) const Positioned.fill(child: IgnorePointer(child: _Confetti())),
-          Center(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.7, end: 1),
-              duration: const Duration(milliseconds: 400),
-              curve: Curves.easeOutBack,
-              builder: (context, s, child) => Transform.scale(scale: s, child: child),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: EndCardBody.maxWidth(context, recap: c.recap != null),
-                  ),
-                  child: ToonBox(
-                    color: Toon.paper,
-                    padding: const EdgeInsets.all(20),
-                    child: EndCardBody(
-                      recap: c.recap,
-                      split: 5,
-                      main: [
-                        Face(c.personas[w], size: 72),
-                        const SizedBox(height: 10),
-                        Text(
-                          won ? 'You won!' : '${c.personas[w].name} won',
-                          style: Toon.text(30, weight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          won
-                              ? 'You got rid of every card.'
-                              : 'You had ${c.game.hands[0].length} card${c.game.hands[0].length == 1 ? '' : 's'} left.',
-                          textAlign: TextAlign.center,
-                          style: Toon.text(16, weight: FontWeight.w500),
-                        ),
-                        const SizedBox(height: 10),
-                        StakeResult(ticket),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ToonButton(
-                                color: Toon.card,
-                                onPressed: onLeave,
-                                child: FittedBox(child: Text(leaveLabel)),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ToonButton(
-                                key: const Key('again'),
-                                color: Toon.green,
-                                onPressed: onAgain,
-                                child: FittedBox(child: Text(againLabel)),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Suits bursting out from the middle when you win.
-class _Confetti extends StatelessWidget {
-  const _Confetti();
-
-  @override
-  Widget build(BuildContext context) {
-    final rng = Random(8);
-    final bits = [
-      for (var i = 0; i < 24; i++)
-        (angle: rng.nextDouble() * 2 * pi, dist: 140 + rng.nextDouble() * 220, suit: Suit.values[i % 4]),
-    ];
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 1600),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, _) => Stack(
-        alignment: Alignment.center,
-        children: [
-          for (final b in bits)
-            Transform.translate(
-              offset: Offset(cos(b.angle), sin(b.angle)) * b.dist * t + Offset(0, 120 * t * t),
-              child: Opacity(
-                opacity: (1 - t).clamp(0, 1),
-                child: Transform.rotate(angle: t * 4, child: SuitIcon(b.suit, size: 26)),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

@@ -179,7 +179,7 @@ class _BankScreenState extends State<BankScreen> {
                   commentary: CommentaryStrip(
                     text: _c.commentary(),
                     yourMove: _c.yourRoll || _c.canBank,
-                    leading: _Score(points: _c.game.scores[0]),
+                    leading: ScorePill(value: _c.game.scores[0], label: 'score'),
                   ),
                   table: _Table(c: _c),
                   // A keyboard: Space rolls, B banks.
@@ -230,29 +230,6 @@ class _BankScreenState extends State<BankScreen> {
       onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
     );
   }
-}
-
-class _Score extends StatelessWidget {
-  const _Score({required this.points});
-
-  final int points;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 50),
-    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
-    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$points',
-          style: Toon.text(18, weight: FontWeight.w700, color: Toon.inkLight),
-        ),
-        Text('score', style: Toon.text(10, color: Toon.inkLight)),
-      ],
-    ),
-  );
 }
 
 /// The purple dice table: players along the top, the dice and the bank in

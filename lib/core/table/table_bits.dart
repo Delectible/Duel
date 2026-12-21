@@ -47,7 +47,7 @@ class DealIn extends StatelessWidget {
     final total = 350 + delay;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
+      duration: Motion.of(Duration(milliseconds: total)),
       curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
       builder: (context, t, child) => Transform.translate(
         offset: from * (1 - t),
@@ -67,7 +67,7 @@ class Pop extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 420),
+    duration: Motion.of(const Duration(milliseconds: 420)),
     curve: Curves.elasticOut,
     builder: (context, t, child) => Transform.scale(scale: t, child: child),
     child: child,
@@ -94,7 +94,7 @@ class FlyingCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 650),
+    duration: Motion.of(const Duration(milliseconds: 650)),
     curve: Curves.easeInOutCubic,
     builder: (context, t, child) {
       final lift = sin(t * pi) * 40;
@@ -272,9 +272,25 @@ class GameTopBar extends StatelessWidget {
   final String? Function() stage;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-    child: Row(
+  Widget build(BuildContext context) {
+    // In the side panel (on its side) the words have little room beside
+    // the buttons: the title stays on one line (smaller if need be) and
+    // the subtitle goes under the row, on one line the panel's whole width.
+    final side = SidePanel.of(context);
+    final words = WatchingScope.of(context)
+        ? WatchingLine(subtitle)
+        : Text(
+            subtitle,
+            maxLines: side ? 1 : 2,
+            overflow: side ? null : TextOverflow.ellipsis,
+            style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+          );
+    final name = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(title, maxLines: 1, style: Toon.text(18, weight: FontWeight.w700)),
+    );
+    final row = Row(
       children: [
         ToonButton(
           color: Toon.card,
@@ -285,19 +301,7 @@ class GameTopBar extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Toon.text(18, weight: FontWeight.w700)),
-              if (WatchingScope.of(context))
-                WatchingLine(subtitle)
-              else
-                Text(
-                  subtitle,
-                  style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                ),
-            ],
-          ),
+          child: side ? name : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, words]),
         ),
         if (WatchingScope.of(context))
           const SizedBox.shrink()
@@ -312,13 +316,33 @@ class GameTopBar extends StatelessWidget {
         const SizedBox(width: 6),
         GuideButton(title: title, stages: guide, current: stage),
       ],
-    ),
-  );
+    );
+    return Padding(
+      // On its side the panel's height is tight.
+      padding: side ? const EdgeInsets.fromLTRB(12, 4, 12, 2) : const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: side
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                row,
+                // One line, smaller if it must be: the panel's height is tight.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: words),
+                ),
+              ],
+            )
+          : row,
+    );
+  }
 }
 
 /// What just happened and what you can do, in up to two lines. Yellow when
-/// it's your move.
-class CommentaryStrip extends StatelessWidget {
+/// it's your move: every game's "your turn" cue. When the turn comes round
+/// to you the strip eases to yellow, gives one small nudge and the phone
+/// ticks ([Haptics]); nothing loops, so a waiting table stays still. A line
+/// too long for its room is set smaller rather than cut short.
+class CommentaryStrip extends StatefulWidget {
   const CommentaryStrip({super.key, required this.text, required this.yourMove, this.leading});
 
   final String text;
@@ -326,54 +350,118 @@ class CommentaryStrip extends StatelessWidget {
   final Widget? leading;
 
   @override
+  State<CommentaryStrip> createState() => _CommentaryStripState();
+}
+
+class _CommentaryStripState extends State<CommentaryStrip> with SingleTickerProviderStateMixin {
+  late final _nudge = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
+  late final _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.03).chain(CurveTween(curve: Motion.ease)), weight: 1),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.03, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)),
+      weight: 2,
+    ),
+  ]).animate(_nudge);
+
+  @override
+  void didUpdateWidget(CommentaryStrip old) {
+    super.didUpdateWidget(old);
+    if (widget.yourMove && !old.yourMove) {
+      Haptics.tick();
+      if (!Motion.reduce) _nudge.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nudge.dispose();
+    super.dispose();
+  }
+
+  /// The biggest size (14 down to 11) at which [text] fits [width] in the
+  /// strip's [height], and how many lines that is.
+  (double, int) _fit(String text, double width, double height, int lines) {
+    final base = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    for (final size in const [14.0, 13.0, 12.0, 11.0]) {
+      final n = size == 14 ? lines : max(lines, (height / (size * 1.24)).floor());
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: base.merge(Toon.text(size))),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: n,
+      )..layout(maxWidth: width);
+      final fits = !painter.didExceedMaxLines && painter.height <= height + 0.5;
+      painter.dispose();
+      if (fits || size == 11) return (size, n);
+    }
+    return (14, lines);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bg = yourMove ? Toon.yellow : Toon.card;
+    final bg = widget.yourMove ? Toon.yellow : Toon.card;
     final lines = SidePanel.of(context) ? 3 : 2;
+    final height = lines * 17.0 + 6;
+    // Written for fingers: "click" on a desktop.
+    final text = Desktop.words(widget.text);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: ToonBox(
-        color: bg,
-        shadow: 3,
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-        child: Row(
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 8)],
-            Expanded(
-              child: SizedBox(
-                height: lines * 17.0 + 6,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  // The old line fades out before the new one fades in, so
-                  // two lines never show on top of each other.
-                  transitionBuilder: (child, a) => FadeTransition(
-                    opacity: CurvedAnimation(parent: a, curve: const Interval(0.5, 1)),
-                    child: child,
-                  ),
-                  layoutBuilder: (current, previous) {
-                    // A line that comes back while an old copy still fades
-                    // out would clash: show each line once.
-                    final seen = <Key?>{current?.key};
-                    return Stack(
-                      alignment: Alignment.centerLeft,
-                      children: [
-                        for (final w in previous)
-                          if (seen.add(w.key)) w,
-                        ?current,
-                      ],
-                    );
-                  },
-                  child: Text(
-                    // Written for fingers: "click" on a desktop.
-                    Desktop.words(text),
-                    key: ValueKey(text),
-                    maxLines: lines,
-                    overflow: TextOverflow.ellipsis,
-                    style: Toon.text(14, color: Toon.on(bg)),
+      child: ScaleTransition(
+        scale: _scale,
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: bg),
+          duration: Motion.of(Motion.normal),
+          builder: (context, color, child) => ToonBox(
+            color: color ?? bg,
+            shadow: 3,
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            child: child!,
+          ),
+          child: Row(
+            children: [
+              if (widget.leading != null) ...[widget.leading!, const SizedBox(width: 8)],
+              Expanded(
+                child: SizedBox(
+                  height: height,
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final (size, fitLines) = _fit(text, box.maxWidth, height, lines);
+                      return AnimatedSwitcher(
+                        duration: Motion.of(const Duration(milliseconds: 300)),
+                        // The old line fades out before the new one fades in, so
+                        // two lines never show on top of each other.
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: CurvedAnimation(parent: a, curve: const Interval(0.5, 1)),
+                          child: child,
+                        ),
+                        layoutBuilder: (current, previous) {
+                          // A line that comes back while an old copy still fades
+                          // out would clash: show each line once.
+                          final seen = <Key?>{current?.key};
+                          return Stack(
+                            alignment: Alignment.centerLeft,
+                            children: [
+                              for (final w in previous)
+                                if (seen.add(w.key)) w,
+                              ?current,
+                            ],
+                          );
+                        },
+                        child: Text(
+                          text,
+                          key: ValueKey(widget.text),
+                          maxLines: fitLines,
+                          overflow: TextOverflow.ellipsis,
+                          style: Toon.text(size, color: Toon.on(bg)),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -536,7 +624,7 @@ Rect? bubbleSpot({
 
 /// Win / lose card over the table: the winner's face, the money, and Play
 /// again / Games. Suits burst out when you win.
-class GameOverCard extends StatelessWidget {
+class GameOverCard extends StatefulWidget {
   const GameOverCard({
     super.key,
     required this.face,
@@ -576,81 +664,133 @@ class GameOverCard extends StatelessWidget {
   final String againLabel;
   final String leaveLabel;
 
+  @override
+  State<GameOverCard> createState() => _GameOverCardState();
+}
+
+class _GameOverCardState extends State<GameOverCard> {
+  var _buzzed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Once, and not for someone only watching.
+    if (!_buzzed && !WatchingScope.of(context)) endBuzz(won: widget.won);
+    _buzzed = true;
+  }
+
   /// Watching (not seated): nothing; the frame's card says who won.
   @override
   Widget build(BuildContext context) => WatchingScope.of(context) ? const SizedBox.shrink() : _card(context);
 
-  Widget _card(BuildContext context) => ColoredBox(
-    color: Toon.ink.withValues(alpha: 0.55),
-    child: Stack(
-      children: [
-        if (won) const Positioned.fill(child: IgnorePointer(child: SuitConfetti())),
-        Center(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.7, end: 1),
-            duration: const Duration(milliseconds: 400),
-            curve: Curves.easeOutBack,
-            builder: (context, s, child) => Transform.scale(scale: s, child: child),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: EndCardBody.maxWidth(context, recap: recap != null)),
-                child: ToonBox(
-                  color: Toon.paper,
-                  padding: const EdgeInsets.all(20),
-                  child: EndCardBody(
-                    recap: recap,
-                    split: extra != null ? 6 : 5,
-                    main: [
-                      Face(face, size: 72),
-                      const SizedBox(height: 10),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: Toon.text(28, weight: FontWeight.w700),
+  Widget _card(BuildContext context) {
+    final GameOverCard(
+      :recap,
+      :extra,
+      :face,
+      :title,
+      :subtitle,
+      :ticket,
+      :won,
+      :onAgain,
+      :onLeave,
+      :againLabel,
+      :leaveLabel,
+      :showAgain,
+    ) = widget;
+    return EndScrim(
+      won: won,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: EndCardBody.maxWidth(context, recap: recap != null)),
+          child: ToonBox(
+            color: Toon.paper,
+            padding: const EdgeInsets.all(20),
+            child: EndCardBody(
+              recap: recap,
+              split: extra != null ? 6 : 5,
+              main: [
+                Face(face, size: 72),
+                const SizedBox(height: 10),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: Toon.text(28, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: Toon.text(16, weight: FontWeight.w500),
+                ),
+                if (extra != null) Padding(padding: const EdgeInsets.only(top: 10), child: extra),
+                const SizedBox(height: 10),
+                StakeResult(ticket),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ToonButton(
+                        color: Toon.card,
+                        key: const Key('over leave'),
+                        onPressed: onLeave,
+                        child: FittedBox(child: Text(leaveLabel, maxLines: 1)),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        textAlign: TextAlign.center,
-                        style: Toon.text(16, weight: FontWeight.w500),
-                      ),
-                      if (extra != null) Padding(padding: const EdgeInsets.only(top: 10), child: extra),
-                      const SizedBox(height: 10),
-                      StakeResult(ticket),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ToonButton(
-                              color: Toon.card,
-                              key: const Key('over leave'),
-                              onPressed: onLeave,
-                              child: FittedBox(child: Text(leaveLabel, maxLines: 1)),
-                            ),
-                          ),
-                          if (showAgain) ...[
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ToonButton(
-                                key: const Key('again'),
-                                color: Toon.green,
-                                onPressed: onAgain,
-                                child: FittedBox(child: Text(againLabel, maxLines: 1)),
-                              ),
-                            ),
-                          ],
-                        ],
+                    ),
+                    if (showAgain) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ToonButton(
+                          key: const Key('again'),
+                          color: Toon.green,
+                          onPressed: onAgain,
+                          child: FittedBox(child: Text(againLabel, maxLines: 1)),
+                        ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ),
+              ],
             ),
           ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+/// The game's end, the same at every table: the phone buzzes once (a thud
+/// for a win, softer otherwise).
+void endBuzz({required bool won}) => won ? Haptics.thud() : Haptics.confirm();
+
+/// What an end card sits on: the table dims (easing in), suits burst out
+/// for a win, and [child] (the card) rises into place.
+class EndScrim extends StatelessWidget {
+  const EndScrim({super.key, required this.won, required this.child});
+
+  final bool won;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: Motion.of(const Duration(milliseconds: 400)),
+    builder: (context, t, card) => ColoredBox(
+      color: Toon.ink.withValues(alpha: 0.55 * Curves.easeOut.transform(t)),
+      child: Stack(
+        children: [
+          if (won && !Motion.reduce) const Positioned.fill(child: IgnorePointer(child: SuitConfetti())),
+          Center(
+            child: Opacity(
+              opacity: (t * 2.5).clamp(0.0, 1.0),
+              child: Transform.scale(scale: 0.7 + 0.3 * Curves.easeOutBack.transform(t), child: card),
+            ),
+          ),
+        ],
+      ),
     ),
+    child: child,
   );
 }
 
@@ -667,7 +807,7 @@ class SuitConfetti extends StatelessWidget {
     ];
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 1600),
+      duration: Motion.of(const Duration(milliseconds: 1600)),
       curve: Curves.easeOutCubic,
       builder: (context, t, _) => Stack(
         alignment: Alignment.center,
@@ -697,7 +837,7 @@ class FaceRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedContainer(
-    duration: const Duration(milliseconds: 200),
+    duration: Motion.of(Motion.normal),
     padding: const EdgeInsets.all(3),
     decoration: BoxDecoration(
       color: color ?? Toon.card,
@@ -721,7 +861,7 @@ class FlipIn extends StatelessWidget {
     final total = 320 + delay;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
+      duration: Motion.of(Duration(milliseconds: total)),
       curve: Interval(delay / total, 1, curve: Curves.easeOutBack),
       builder: (context, t, child) => Transform(
         alignment: Alignment.center,
@@ -758,7 +898,7 @@ class DealCard extends StatelessWidget {
     final total = delay + _flight + (flip ? _turn : 0);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
+      duration: Motion.of(Duration(milliseconds: total)),
       builder: (context, t, child) {
         final ms = t * total;
         if (ms < delay) return Opacity(opacity: 0, child: child);
@@ -810,7 +950,7 @@ class TurnOver extends StatelessWidget {
     final total = delay + _turn;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
+      duration: Motion.of(Duration(milliseconds: total)),
       builder: (context, t, _) {
         final ms = t * total;
         final u = ((ms - delay) / _turn).clamp(0.0, 1.0);
@@ -891,15 +1031,94 @@ class BalancePill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           FittedBox(
-            child: Text(
-              debt ? '−${a.money(-a.balance)}' : a.money(a.balance),
-              maxLines: 1,
-              style: Toon.text(15, weight: FontWeight.w700, color: debt ? Colors.white : Toon.inkLight),
+            // Rolls to the new sum after a win or a bet.
+            child: RollingNumber(
+              value: a.balance,
+              format: (v) => v < 0 ? '−${a.money(-v)}' : a.money(v),
+              style: Toon.text(15, weight: FontWeight.w700, color: debt ? Toon.white : Toon.inkLight),
             ),
           ),
-          Text(label, style: Toon.text(10, color: debt ? Colors.white : Toon.inkLight)),
+          Text(label, style: Toon.text(10, color: debt ? Toon.white : Toon.inkLight)),
         ],
       ),
     );
   }
+}
+
+/// A number with a word under it at the start of the commentary strip:
+/// your score, your books, the dice left. Every game's is this one. The
+/// number rolls to its new value and the pill tints for a moment (green
+/// up, red down; [plain] for a count that's neither good nor bad).
+class ScorePill extends StatefulWidget {
+  const ScorePill({
+    super.key,
+    required this.value,
+    required this.label,
+    this.format,
+    this.plain = false,
+    this.minWidth = 50,
+  });
+
+  final int value;
+  final String label;
+
+  /// How the number is written (default: as it is).
+  final String Function(int)? format;
+  final bool plain;
+  final double minWidth;
+
+  @override
+  State<ScorePill> createState() => _ScorePillState();
+}
+
+class _ScorePillState extends State<ScorePill> with SingleTickerProviderStateMixin {
+  late final _flash = AnimationController(vsync: this, duration: const Duration(milliseconds: 900), value: 1);
+  var _up = true;
+
+  @override
+  void didUpdateWidget(ScorePill old) {
+    super.didUpdateWidget(old);
+    if (widget.value != old.value && !widget.plain && !Motion.reduce) {
+      _up = widget.value > old.value;
+      _flash.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _flash,
+    builder: (context, child) => Container(
+      constraints: BoxConstraints(minWidth: widget.minWidth),
+      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+      decoration: Toon.box(
+        Color.lerp(
+          _up ? Toon.green : Toon.red,
+          Toon.cardFace,
+          0.35 + 0.65 * Curves.easeOut.transform(_flash.value),
+        )!,
+        radius: 10,
+        shadow: 0,
+      ),
+      child: child,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          child: RollingNumber(
+            value: widget.value,
+            format: widget.format ?? (v) => '$v',
+            style: Toon.text(18, weight: FontWeight.w700, color: Toon.inkLight),
+          ),
+        ),
+        Text(widget.label, style: Toon.text(10, color: Toon.inkLight)),
+      ],
+    ),
+  );
 }

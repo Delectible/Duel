@@ -135,7 +135,6 @@ class _SpadesScreenState extends State<SpadesScreen> {
     final g = _c.game;
     if (g.isOver && !_ticket.settled) {
       _ticket.settle(g.winner == 0 ? Outcome.win : Outcome.loss);
-      Haptics.thud();
     }
   }
 

@@ -168,9 +168,7 @@ class _CashScreenState extends State<CashScreen> {
   int get _maxTopUp => _local?.maxTopUp ?? _online!.maxTopUp;
   int get _pendingTopUp => _local?.pendingTopUp ?? _online!.pendingTopUp;
 
-  void _say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text) => toonSnack(context, text);
 
   @override
   void initState() {

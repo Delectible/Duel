@@ -173,9 +173,7 @@ Route<void> helperRoute(HelperInfo h, {bool alone = false}) => MaterialPageRoute
   },
 );
 
-void _say(BuildContext context, String text) => ScaffoldMessenger.maybeOf(context)
-  ?..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text)));
+void _say(BuildContext context, String text) => toonSnack(context, text);
 
 /// Opens helper [id] from a tile (or a game's "Play at home"). Alone it
 /// just opens. In a party only the host opens one, for everyone (one at a

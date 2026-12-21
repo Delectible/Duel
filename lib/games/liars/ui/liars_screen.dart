@@ -191,7 +191,7 @@ class _LiarsScreenState extends State<LiarsScreen> {
                   commentary: CommentaryStrip(
                     text: _c.commentary(),
                     yourMove: _c.yourTurn,
-                    leading: _DiceLeft(c: _c),
+                    leading: ScorePill(value: _c.game.totalDice, label: 'dice', plain: true, minWidth: 52),
                   ),
                   table: _Table(c: _c),
                   controls: _Controls(c: _c),
@@ -238,30 +238,6 @@ String _ordinal(int n) => switch (n) {
   3 => '3rd',
   _ => '${n}th',
 };
-
-/// How many dice are out on the table (the number every bid is out of).
-class _DiceLeft extends StatelessWidget {
-  const _DiceLeft({required this.c});
-
-  final LiarsController c;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 52),
-    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
-    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${c.game.totalDice}',
-          style: Toon.text(20, weight: FontWeight.w700, color: Toon.inkLight),
-        ),
-        Text('dice', style: Toon.text(10, color: Toon.inkLight)),
-      ],
-    ),
-  );
-}
 
 // --- The table -------------------------------------------------------------------
 

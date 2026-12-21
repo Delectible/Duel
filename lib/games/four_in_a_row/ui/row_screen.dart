@@ -151,9 +151,7 @@ class _RowScreenState extends State<RowScreen> {
       final error = online.error;
       if (error != null && mounted) {
         online.error = null;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error)));
+        toonSnack(context, error);
       }
     }
     if (_c.over && _watching) {
@@ -172,7 +170,6 @@ class _RowScreenState extends State<RowScreen> {
             ? Outcome.win
             : Outcome.loss,
       );
-      Haptics.thud();
       if (!_c.draw) Sound.later(_c.youWon ? Sfx.winBig : Sfx.loseBig, 500);
       Future<void>.delayed(Duration(milliseconds: (1600 * widget.pace).round()), () {
         if (mounted) setState(() => _showOver = true);
@@ -182,9 +179,7 @@ class _RowScreenState extends State<RowScreen> {
 
   void _said(String error) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(error)));
+    toonSnack(context, error);
   }
 
   void _playAgain() {

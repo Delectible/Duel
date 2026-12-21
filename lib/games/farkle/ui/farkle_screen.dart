@@ -189,7 +189,7 @@ class _FarkleScreenState extends State<FarkleScreen> {
                   commentary: CommentaryStrip(
                     text: _c.commentary(),
                     yourMove: _c.canRoll || _c.canPick,
-                    leading: _Score(points: _c.game.scores[0]),
+                    leading: ScorePill(value: _c.game.scores[0], label: 'score', format: chips, minWidth: 54),
                   ),
                   table: _Table(c: _c),
                   controls: _Controls(c: _c),
@@ -230,31 +230,6 @@ class _FarkleScreenState extends State<FarkleScreen> {
       onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
     );
   }
-}
-
-class _Score extends StatelessWidget {
-  const _Score({required this.points});
-
-  final int points;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 54),
-    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
-    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FittedBox(
-          child: Text(
-            chips(points),
-            style: Toon.text(18, weight: FontWeight.w700, color: Toon.inkLight),
-          ),
-        ),
-        Text('score', style: Toon.text(10, color: Toon.inkLight)),
-      ],
-    ),
-  );
 }
 
 class _Table extends StatelessWidget {

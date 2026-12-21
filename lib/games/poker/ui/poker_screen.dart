@@ -693,9 +693,7 @@ extension on _PokerScreenState {
           party.match,
           onError: (e) {
             if (!mounted) return;
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(e)));
+            toonSnack(context, e);
           },
         )
         .press;
@@ -725,97 +723,102 @@ class _Hud extends StatelessWidget {
     // joins the subtitle.
     final narrow = SidePanel.of(context) || MediaQuery.sizeOf(context).width < 400;
     final hand = c.handNumber + (c.phase == TablePhase.shuffle ? 1 : 0);
-    return Padding(
-      // On its side the panel's height is tight.
-      padding: SidePanel.of(context)
-          ? const EdgeInsets.fromLTRB(12, 4, 12, 2)
-          : const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Row(
-        children: [
-          ToonButton(
+    final side = SidePanel.of(context);
+    final Widget words = switch (c) {
+      // A tournament: who's left and the blinds clock, ticking.
+      final TourneyView v => ListenableBuilder(
+        listenable: v.feed,
+        builder: (context, _) {
+          return Text(
+            // (Under the row on its side there's room for it all on one line.)
+            clockLine(v.feed.t, v.feed.now, side: false),
+            key: const Key('tourney clock'),
+            maxLines: side ? 1 : 2,
+            overflow: side ? null : TextOverflow.ellipsis,
+            style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+          );
+        },
+      ),
+      _ => Text(
+        '${narrow ? 'Hand $hand · ' : ''}'
+        'Blinds ${chips(sb)} / ${chips(bb)}'
+        '${left == null ? '' : ' · up in $left hand${left == 1 ? '' : 's'}'}',
+        maxLines: side ? 1 : 2,
+        overflow: side ? null : TextOverflow.ellipsis,
+        style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+      ),
+    };
+    // The stake badge wraps under the name when space is tight (on its
+    // side), rather than squeezing it.
+    final name = Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        // Smaller rather than cut short, beside the music and Help.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(c.title, maxLines: 1, style: Toon.text(18, weight: FontWeight.w700)),
+        ),
+        // One line, smaller if need be (on a small phone on its side it
+        // wrapped inside itself and pushed the panel past the screen).
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: StakeBadge(ticket)),
+      ],
+    );
+    final row = Row(
+      children: [
+        ToonButton(
+          color: Toon.card,
+          padding: const EdgeInsets.all(8),
+          tooltip: 'Leave table',
+          onPressed: onLeave,
+          child: const Icon(Icons.arrow_back_rounded),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          // In the side panel the words go under the row, the panel's
+          // whole width (as in every game's top bar): beside the buttons
+          // they were cut short on a small phone.
+          child: side ? name : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, words]),
+        ),
+        if (!narrow) ...[
+          ToonBox(
             color: Toon.card,
-            padding: const EdgeInsets.all(8),
-            tooltip: 'Leave table',
-            onPressed: onLeave,
-            child: const Icon(Icons.arrow_back_rounded),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // The stake badge wraps under the name when space is tight
-                // (on its side), rather than squeezing it.
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    // Smaller rather than cut short, beside the music and Help.
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(c.title, maxLines: 1, style: Toon.text(18, weight: FontWeight.w700)),
-                    ),
-                    // One line, smaller if need be (on a small phone on its
-                    // side it wrapped inside itself and pushed the panel
-                    // past the screen).
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: StakeBadge(ticket),
-                    ),
-                  ],
-                ),
-                if (c case final TourneyView v)
-                  // A tournament: who's left and the blinds clock, ticking.
-                  ListenableBuilder(
-                    listenable: v.feed,
-                    builder: (context, _) {
-                      return Text(
-                        clockLine(v.feed.t, v.feed.now, side: SidePanel.of(context)),
-                        key: const Key('tourney clock'),
-                        maxLines: SidePanel.of(context) ? 3 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                      );
-                    },
-                  )
-                else
-                  Text(
-                    '${narrow ? 'Hand $hand · ' : ''}'
-                    'Blinds ${chips(sb)} / ${chips(bb)}'
-                    '${left == null ? '' : ' · up in $left hand${left == 1 ? '' : 's'}'}',
-                    // Two lines at most (three in the side panel, narrower
-                    // beside the music and Help).
-                    maxLines: SidePanel.of(context) ? 3 : 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                  ),
-              ],
-            ),
-          ),
-          if (!narrow) ...[
-            ToonBox(
-              color: Toon.card,
-              shadow: 3,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              // While you shuffle, the coming hand's number (online, your
-              // turn's clock runs over the buttons).
-              child: Text('Hand $hand', style: Toon.text(14)),
-            ),
-          ],
-          const SizedBox(width: 8),
-          // Music by Help, as in every game (on its side too).
-          const SoundButton(),
-          const SizedBox(width: 6),
-          GuideButton(
-            title: c.finale ? FinalTable.name : "Texas Hold'em",
-            stages: c.finale ? finaleGuide : pokerGuide,
-            current: () => pokerStage(c),
+            shadow: 3,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            // While you shuffle, the coming hand's number (online, your
+            // turn's clock runs over the buttons).
+            child: Text('Hand $hand', style: Toon.text(14)),
           ),
         ],
-      ),
+        const SizedBox(width: 8),
+        // Music by Help, as in every game (on its side too).
+        const SoundButton(),
+        const SizedBox(width: 6),
+        GuideButton(
+          title: c.finale ? FinalTable.name : "Texas Hold'em",
+          stages: c.finale ? finaleGuide : pokerGuide,
+          current: () => pokerStage(c),
+        ),
+      ],
+    );
+    return Padding(
+      // On its side the panel's height is tight.
+      padding: side ? const EdgeInsets.fromLTRB(12, 4, 12, 2) : const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: side
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                row,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+                  // One line, smaller if it must be: the panel's height is tight.
+                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: words),
+                ),
+              ],
+            )
+          : row,
     );
   }
 }

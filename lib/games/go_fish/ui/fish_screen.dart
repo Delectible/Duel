@@ -193,7 +193,7 @@ class _FishScreenState extends State<FishScreen> {
                     commentary: CommentaryStrip(
                       text: _c.commentary(),
                       yourMove: _c.yourTurn,
-                      leading: _BooksScore(c: _c),
+                      leading: ScorePill(value: _c.game.books[0].length, label: 'books', minWidth: 46),
                     ),
                     table: _Table(c: _c),
                     controls: _Actions(c: _c),
@@ -233,30 +233,6 @@ class _FishScreenState extends State<FishScreen> {
       onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
     );
   }
-}
-
-/// Books so far, you first.
-class _BooksScore extends StatelessWidget {
-  const _BooksScore({required this.c});
-
-  final FishController c;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 46,
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    decoration: Toon.box(Toon.cardFace, radius: 10, shadow: 0),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${c.game.books[0].length}',
-          style: Toon.text(18, weight: FontWeight.w700, color: Toon.inkLight),
-        ),
-        Text('books', style: Toon.text(10, color: Toon.inkLight)),
-      ],
-    ),
-  );
 }
 
 const _opponentSpots = <int, List<Offset>>{

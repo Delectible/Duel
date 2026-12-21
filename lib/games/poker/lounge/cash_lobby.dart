@@ -218,9 +218,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
           return;
         }
         if (mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(e.message)));
+          toonSnack(context, e.message);
         }
         return;
       } on Object {
@@ -337,11 +335,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
                   online: _want,
                   onChanged: (v) {
                     if (_service == null) {
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(content: Text("Online isn't available right now: playing Local.")),
-                        );
+                      toonSnack(context, "Online isn't available right now: playing Local.");
                       return;
                     }
                     setState(() {

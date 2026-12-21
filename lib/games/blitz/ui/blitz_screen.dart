@@ -168,7 +168,6 @@ class _BlitzScreenState extends State<BlitzScreen> {
   void _settle() {
     if (_c.phase == BlitzPhase.over && !_ticket.settled) {
       _ticket.settle(_c.game.winner == 0 ? Outcome.win : Outcome.loss);
-      Haptics.thud();
     }
   }
 
