@@ -456,6 +456,7 @@ class _ChipBankState extends State<ChipBank> {
                         children: [
                           Text(
                             title,
+                            textAlign: TextAlign.start,
                             style: Toon.text(
                               17,
                               weight: FontWeight.w700,
@@ -464,6 +465,7 @@ class _ChipBankState extends State<ChipBank> {
                           ),
                           Text(
                             line,
+                            textAlign: TextAlign.start,
                             style: Toon.text(13, color: party == c.shared ? Toon.inkLight : Toon.muted),
                           ),
                         ],
@@ -1552,7 +1554,7 @@ class _SetupState extends State<_Setup> {
                     if (_seats < 10)
                       _pill(
                         'add player',
-                        widget.shared ? 'Someone without a phone' : 'Add',
+                        widget.shared ? 'Someone without the app' : 'Add',
                         on: false,
                         leading: const Icon(Icons.person_add_rounded, size: 18),
                         onTap: () async {

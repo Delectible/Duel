@@ -143,7 +143,7 @@ final List<HelperInfo> helpers = [
     id: 'bank',
     title: 'Bank! helper',
     called: 'Bank!',
-    line: 'Real dice, phone scores',
+    line: 'Real dice, scores on screen',
     icon: Icons.savings_rounded,
     color: const Color(0xFF7B5CD6),
     tileKey: 'tool bank helper',

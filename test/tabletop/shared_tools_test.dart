@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
+import 'package:duel/core/online/screen_kind.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/tabletop/tools/dice_tray.dart';
@@ -320,6 +321,37 @@ void main() {
     // One screen in the middle: Sam's says so.
     expect(on('guest', find.byKey(const Key('chips in the middle'))), findsOneWidget);
     await shot(tester, 'chips_middle');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('chip bank on a computer: it says computer, its icons show, the party follows the choice', (
+    tester,
+  ) async {
+    ScreenKind.debugHere = ScreenKind.desktop;
+    addTearDown(() => ScreenKind.debugHere = null);
+    await party(tester);
+    tester.view.physicalSize = const Size(2560, 1080);
+    await both(tester, const TabletopScreen(), guestHome, app: true);
+    await tester.ensureVisible(on('host', find.byKey(const Key('tool chips'))));
+    await tester.tap(on('host', find.byKey(const Key('tool chips'))));
+    await pump(tester, 20);
+    expect(luca.helper?.panel, 'party');
+    await tester.tap(on('host', find.byKey(const Key('chip mode'))));
+    await pump(tester);
+    expect(on('host', find.text('All on this computer')), findsOneWidget);
+    expect(on('host', find.text('One phone in the middle')), findsNothing);
+    // Both choices have their icon, drawn in a colour that shows.
+    for (final icon in [Icons.computer_rounded, Icons.groups_rounded]) {
+      final drawn = tester.widget<Icon>(on('host', find.byIcon(icon)).last);
+      expect(drawn.color, isNotNull);
+    }
+    await shot(tester, 'chips_mode_desktop');
+    await tester.tap(on('host', find.byKey(const Key('mode phone'))));
+    await pump(tester, 20);
+    expect(luca.helper?.panel, 'middle');
+    expect(on('guest', find.text('The chips are on Luca\'s computer')), findsOneWidget);
+    await shot(tester, 'chips_middle_desktop');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -102,7 +102,7 @@ class ScorerHome extends StatelessWidget {
             ),
             if (account.scoreBoards.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text('On this phone', style: Toon.text(18, weight: FontWeight.w700)),
+              Text('On this ${ScreenKind.here.noun}', style: Toon.text(18, weight: FontWeight.w700)),
               const SizedBox(height: 6),
               for (final saved in account.scoreBoards)
                 Builder(

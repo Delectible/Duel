@@ -278,7 +278,7 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
                 Text('Players', style: Toon.text(18, weight: FontWeight.w700)),
                 if (p != null)
                   Text(
-                    'Everyone in your party has their own entry. Add anyone without a phone.',
+                    'Everyone in your party has their own entry. Add anyone who isn\'t on the app.',
                     style: Toon.text(13, color: Toon.muted),
                   ),
                 const SizedBox(height: 6),
