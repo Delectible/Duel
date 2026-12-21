@@ -84,8 +84,11 @@ referee: `server/` (its own Dart package; `dart test -x emulator`).
 - **Both ways round:** every screen works upright and on its side
   (`GameLayout`, `SplitPage`); tests run each phone both ways.
 - **Desktop:** `body: Zoom.game(child: SafeArea(...))` on game screens;
-  page widths through `gutter`; never cap below 915 for a layout phones
-  use on their side.
+  page widths through `gutter`, forms through `formMax`; never cap below
+  915 for a layout phones use on their side. Say the device
+  (`ScreenKind.here.noun`), not "phone"; touch words via `Desktop.words`.
+- **Back goes up:** a tap into a menu is a push; a sideways move (banner,
+  notice, link) is a `jump` (`core/session/places.dart`).
 - **Look:** `Toon` colours and widgets, not stock Material buttons.
   `Toon.ink/fg/paper/card/muted/grey` follow dark mode, so never `const`.
   Money words follow the player's currency (`Account.money`,
