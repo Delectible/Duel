@@ -303,10 +303,8 @@ class _Tool extends StatelessWidget {
                     color: Toon.paper.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: FittedBox(child: _Sticker(icon)),
-                  ),
+                  // The picture grows with the tile (a desktop's are big).
+                  child: FractionallySizedBox(heightFactor: 0.66, child: FittedBox(child: _Sticker(icon))),
                 ),
               ),
               const SizedBox(height: 8),

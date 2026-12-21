@@ -4,6 +4,8 @@ import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/home/home_screen.dart';
 import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
+import 'package:duel/features/tabletop/helpers.dart';
+import 'package:duel/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -244,5 +246,25 @@ void main() {
     await tester.pumpWidget(_app(const StoreScreen(key: Key('sent'), tab: StoreTab.music), a));
     await tester.pumpAndSettle();
     expect(tester.widget<ToonChoice>(find.byKey(const Key('store music'))).on, isTrue);
+  });
+
+  testWidgets('a small phone: the difficulty keeps room for its word; the tools have one short line', (
+    tester,
+  ) async {
+    usePhone(tester, phones['small']!);
+    await tester.pumpWidget(DuelApp(setup: PlaySetup()..botCount = 1));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byTooltip('Bot difficulty')).width, greaterThan(56));
+    await tester.tap(find.byKey(const Key('tabletop')));
+    await tester.pumpAndSettle();
+    for (final h in helpers) {
+      expect(h.line.length, lessThanOrEqualTo(22), reason: h.title);
+      expect(
+        [Toon.yellow, Toon.orange, Toon.red, Toon.blue, Toon.purple, Toon.teal, Toon.green].contains(h.color),
+        isTrue,
+        reason: '${h.title}: a palette colour',
+      );
+    }
+    expect(tester.takeException(), isNull);
   });
 }

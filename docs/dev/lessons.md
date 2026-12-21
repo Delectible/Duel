@@ -117,3 +117,8 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
 - Flutter web (skwasm): text can be measured wrong after a window / DPR
   change or on returning to the tab; main.dart reassembles 0.7 s after
   `didChangeMetrics` (66.8).
+- An entrance animation moves what tests scroll to: `scrollUntilVisible`
+  on the first frame aimed at a home tile 10 px low and the tap missed.
+  Settle first (`openFromHome` does). And an `AnimatedSwitcher`'s old
+  child rebuilds while it leaves: its builders must not read live state
+  (profile's part grid threw a type error) (72).
