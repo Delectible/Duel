@@ -14,7 +14,7 @@ import '../../../core/web/desktop.dart';
 /// Whoever you are on the server, here you're red (player 0). Your drop
 /// shows at once and is confirmed (or undone) by the referee.
 class OnlineRowController extends ChangeNotifier implements RowTable {
-  OnlineRowController(this.party, {required this.you, DateTime Function()? clock})
+  OnlineRowController(this.party, {required this._you, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now {
     party.addListener(_changed);
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
@@ -24,8 +24,15 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   final PartyService party;
   final DateTime Function() _clock;
 
+  final Persona _you;
+
+  /// You, red; a watcher sees the host's seat there, under its own name.
   @override
-  final Persona you;
+  Persona get you => watching ? _personaAt(_seat) : _you;
+
+  /// In the party but not seated (joined after it started): you watch,
+  /// from the host's seat; nothing to drop, nothing to claim.
+  bool watching = false;
 
   @override
   FourInARow game = FourInARow();
@@ -62,11 +69,14 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   String get _otherUid => ((_m?['seats'] as List?) ?? const ['', ''])[1 - _seat] as String;
 
   @override
-  Persona get bot {
+  Persona get bot => _personaAt(1 - _seat);
+
+  Persona _personaAt(int seat) {
     final names = (_m?['names'] as List?) ?? const [];
-    final member = party.members.where((m) => m.uid == _otherUid).firstOrNull;
+    final uid = ((_m?['seats'] as List?) ?? const ['', ''])[seat];
+    final member = party.members.where((m) => m.uid == uid).firstOrNull;
     return Persona(
-      name: names.length > 1 ? '${names[1 - _seat]}' : 'Friend',
+      name: names.length > seat ? '${names[seat]}' : 'Friend',
       look: Look.headband,
       avatar: member?.persona.avatar ?? const Avatar(color: AvatarColor.lilac),
     );
@@ -80,7 +90,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   @override
   bool get thinking => live && !_myTurn;
   @override
-  bool get yourTurn => _myTurn && _pending == null;
+  bool get yourTurn => _myTurn && _pending == null && !watching;
 
   @override
   bool get over => _m != null && !live;
@@ -130,7 +140,8 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     }
     if (m['turnAt'] != _m?['turnAt'] || m['id'] != _m?['id']) _heard = _clock();
     _m = m;
-    _seat = party.seat < 0 ? 0 : party.seat;
+    watching = party.seat < 0;
+    _seat = watching ? party.viewSeat : party.seat;
     _pending = null;
     _rebuild();
     _notify();
@@ -172,6 +183,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     if (_disposed || !live) return;
     _notify();
     if (party.match?['id'] == matchId) party.watchdog();
+    if (watching) return;
     final v = _m!['version'] as int?;
     final now = _clock();
     if (_m!['deadline'] != null &&
@@ -193,6 +205,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     final name = bot.name;
     final g = game;
     if (_m == null) return 'Getting the board ready…';
+    if (watching) return _watched();
     if (over) {
       return switch (reason) {
         'draw' => 'The board is full and nobody made four: a draw.',
@@ -210,6 +223,24 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     final theirs = g.moves.isEmpty ? null : g.moves.last;
     final start = theirs == null ? '' : '$name dropped in column ${theirs + 1}. ';
     return '${start}Your turn: ${Desktop.hints ? 'click a column (or press 1–7)' : 'tap a column'} to drop a red disc.';
+  }
+
+  /// What a watcher reads: the last drop and whose turn it is.
+  String _watched() {
+    final g = game;
+    if (over) {
+      return switch (reason) {
+        'draw' => 'The board is full and nobody made four: a draw.',
+        _ when draw => 'A draw.',
+        _ => '${(youWon ? you : bot).name} won.',
+      };
+    }
+    // Moves alternate from whoever went first (red is player 0 here).
+    final last = g.moves.isEmpty ? null : g.moves.length - 1;
+    final lastBy = last == null ? null : ((g.first + last).isEven ? you : bot);
+    final turn = _myTurn ? you : bot;
+    final start = last == null ? '' : '${lastBy!.name} dropped in column ${g.moves.last + 1}. ';
+    return '$start${turn.name}’s turn.';
   }
 
   void _notify() {

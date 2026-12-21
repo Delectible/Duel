@@ -17,6 +17,7 @@ import '../../../core/online/party.dart';
 import '../../../features/party/party_call.dart';
 import '../../../core/online/reconnecting.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/online/watching.dart';
 import 'online_row.dart';
 import 'row_controller.dart';
 import '../../../core/session/screen_awake.dart';
@@ -109,6 +110,9 @@ class _RowScreenState extends State<RowScreen> {
 
   OnlineRowController? get _online => _c is OnlineRowController ? _c : null;
 
+  /// Watching the party's game (not seated): nothing to play or settle.
+  bool get _watching => _online?.watching ?? false;
+
   /// The online match the stake is for.
   String? _ticketFor;
 
@@ -152,6 +156,14 @@ class _RowScreenState extends State<RowScreen> {
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(error)));
       }
+    }
+    if (_c.over && _watching) {
+      if (!_showOver) {
+        Future<void>.delayed(Duration(milliseconds: (1600 * widget.pace).round()), () {
+          if (mounted && _c.over) setState(() => _showOver = true);
+        });
+      }
+      return;
     }
     if (_c.over && !_ticket.settled) {
       _ticket.settle(
@@ -204,7 +216,7 @@ class _RowScreenState extends State<RowScreen> {
   Future<void> _leave() async {
     final online = _online;
     if (online != null) {
-      if (online.live) {
+      if (online.live && !online.watching) {
         if (!await confirmLeave(context, _ticket, online: '${_c.bot.name} wins if you go.')) return;
         await online.forfeit();
       }
@@ -221,10 +233,13 @@ class _RowScreenState extends State<RowScreen> {
   Widget build(BuildContext context) {
     final party = widget.party;
     if (party == null) return _screen(context);
-    // Online and still playing: the screen stays on.
+    // Online and still playing (or watching it): the screen stays on.
     return ListenableBuilder(
       listenable: party,
-      builder: (context, child) => KeepAwake(on: party.inGame, child: child!),
+      builder: (context, child) => KeepAwake(
+        on: party.inGame || party.watching,
+        child: _watching ? WatchingScope(child: child!) : child!,
+      ),
       child: _screen(context),
     );
   }
@@ -256,7 +271,9 @@ class _RowScreenState extends State<RowScreen> {
                     GameLayout(
                       top: GameTopBar(
                         title: 'Four in a Row',
-                        subtitle: _online != null
+                        subtitle: _watching
+                            ? '${_c.you.name} vs ${_c.bot.name}'
+                            : _online != null
                             ? 'You vs ${_c.bot.name} · Online'
                             : 'You vs ${_c.bot.name} · ${widget.difficulty.label}',
                         onLeave: _leave,
@@ -267,7 +284,12 @@ class _RowScreenState extends State<RowScreen> {
                       commentary: CommentaryStrip(
                         text: _c.commentary(),
                         yourMove: _c.yourTurn,
-                        leading: _Disc(color: _c.yourTurn ? Toon.red : Toon.yellow, size: 28),
+                        leading: _Disc(
+                          color: _c.yourTurn || (_watching && _online!.live && !_c.thinking)
+                              ? Toon.red
+                              : Toon.yellow,
+                          size: 28,
+                        ),
                       ),
                       table: Builder(
                         builder: (context) => GameLayout.wide(context)
@@ -287,7 +309,16 @@ class _RowScreenState extends State<RowScreen> {
                       ),
                     ),
                     if (_online != null) ReconnectingBar(on: widget.party!.trouble),
-                    if (_showOver) Positioned.fill(child: _over(context)),
+                    if (_showOver && _watching)
+                      Positioned.fill(
+                        child: WatchOverCard(
+                          party: widget.party!,
+                          match: widget.party!.match!,
+                          onLeave: () => toParty(context),
+                        ),
+                      )
+                    else if (_showOver)
+                      Positioned.fill(child: _over(context)),
                   ],
                 ),
               ),
@@ -326,7 +357,7 @@ class _RowScreenState extends State<RowScreen> {
       color: Toon.red,
       active: mine,
       time: _time(mine),
-      label: mine ? 'Your turn${_clock()}' : null,
+      label: mine ? '${_watching ? '${_c.you.name}’s' : 'Your'} turn${_clock()}' : null,
     );
   }
 
