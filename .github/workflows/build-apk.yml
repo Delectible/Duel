@@ -299,6 +299,16 @@ jobs:
           rm -f build/web/.last_build_id
           test -f build/web/.well-known/assetlinks.json
           test -f build/web/_headers && test -f build/web/_redirects
+          # The icon font is cut to the icons this build uses, but its name
+          # never changed: a copy cached from an older build (a week, see
+          # _headers) had no glyph for newer icons, blank in the browser.
+          # A name per content: every cache fetches the new one.
+          f=build/web/assets/fonts/MaterialIcons-Regular.otf
+          v=$(sha1sum "$f" | cut -c1-10)
+          mv "$f" "build/web/assets/fonts/MaterialIcons-$v.otf"
+          sed -i "s#\"fonts/MaterialIcons-Regular.otf\"#\"fonts/MaterialIcons-$v.otf\"#" build/web/assets/FontManifest.json
+          grep -q "fonts/MaterialIcons-$v.otf" build/web/assets/FontManifest.json
+          if grep -rq "MaterialIcons-Regular" build/web --include=*.json; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with: { name: web, path: build/web/, include-hidden-files: true }
       - name: Look for the Cloudflare token

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import '../../../features/settings/sound_controls.dart';
 
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/poker/bot.dart';
@@ -170,9 +169,8 @@ class TableInfo extends StatelessWidget {
                 e.kind == 'level' || (me != null && me.live && e.table == me.table && e.kind != 'final'),
             child: child,
           );
-    // In the landscape side panel there's room to wrap onto two lines (and
-    // the music button moves here from the crowded top bar; not at cash
-    // tables, whose top bar keeps it).
+    // In the landscape side panel there's room to wrap onto two lines (the
+    // music button stays up by Help, as in every game).
     if (SidePanel.of(context)) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
@@ -181,7 +179,7 @@ class TableInfo extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [?live, ...pills, history, if (!c.isCash) const SoundButton(small: true)],
+            children: [?live, ...pills, history],
           ),
         ),
       );
