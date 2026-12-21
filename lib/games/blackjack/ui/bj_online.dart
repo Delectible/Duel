@@ -104,6 +104,10 @@ class OnlineBjController extends BjController {
   /// next check-in, which is now).
   bool get away => seated && (_seatDocs[_mine]?['away'] == true);
 
+  /// Hands the dealer has stood for you here (away, or out of time): told
+  /// when you're back.
+  int get stoodFor => seated ? (_seatDocs[_mine]?['as'] as int? ?? 0) : 0;
+
   /// Your seat (where you last sat, once you're stood up: the table keeps
   /// its place).
   @override

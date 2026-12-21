@@ -198,6 +198,41 @@ void main() {
     expect(((t['seats']! as List)[seatOf(t, 'sam')!]! as Map)['away'], isNull);
   });
 
+  test('away: the hands the dealer stands for you are counted (`as`), for your phone to tell you', () async {
+    const table = 'main';
+    await ref.bjSit(luca, table);
+    var t = await ref.bjSit(sam, table);
+    await ref.bjTick(luca, table, here: true);
+    await ref.bjTick(sam, table, here: true);
+    int stood(String uid) => (seats(t)[seatOf(t, uid)!]!['as'] as int?) ?? 0;
+    for (var i = 0; i < 400 && stood('sam') == 0; i++) {
+      final wants = (t['wants'] as Map?) ?? const {};
+      final answers = (t['answers'] as Map?) ?? const {};
+      switch (t['phase']) {
+        case 'betting' when !wants.containsKey('${seatOf(t, 'luca')}'):
+          t = await ref.bjBet(luca, table, 50);
+        case 'betting' when !wants.containsKey('${seatOf(t, 'sam')}'):
+          t = await ref.bjBet(sam, table, 50);
+        case 'insurance' when !answers.containsKey('${seatOf(t, 'luca')}'):
+          t = await ref.bjInsure(luca, table, false);
+        case 'insurance' when !answers.containsKey('${seatOf(t, 'sam')}'):
+          t = await ref.bjInsure(sam, table, false);
+        case 'playing' when t['turn'] == seatOf(t, 'luca'):
+          t = await ref.bjMove(luca, table, t['version']! as int, 'stand');
+        case 'playing' when t['turn'] == seatOf(t, 'sam'):
+          // Sam's tab is hidden on his turn: the dealer stands for him.
+          t = await ref.bjTick(sam, table, away: true);
+          await ref.bjTick(sam, table, here: true);
+        default:
+          now = now.add(const Duration(seconds: 5));
+          await ref.bjTick(sam, table, here: true);
+          t = await ref.bjTick(luca, table, here: true);
+      }
+    }
+    expect(stood('sam'), 1);
+    expect(stood('luca'), 0, reason: 'Luca stood himself');
+  });
+
   test('bets out of range, or more than you have, are turned down', () async {
     await ref.bjSit(luca, 'main');
     expect(() => ref.bjBet(luca, 'main', 20), throwsA(isA<RefereeError>()));

@@ -70,6 +70,10 @@ abstract final class Absent {
   /// The tab has been hidden a while.
   static bool get hidden => _hidden;
 
+  /// The tab is hidden now (a desktop browser playing on in the
+  /// background), however long for.
+  static bool get tabHidden => _hiding != null;
+
   /// "Are you still here?" is up.
   static bool get idle => _idle;
 

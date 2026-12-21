@@ -96,16 +96,16 @@ void main() {
     expect(t.entrants.where((e) => e.person).map((e) => e.id).toSet(), {'luca', 'sam'});
     expect(t.entrants.any((e) => e.name == 'Robo' && !e.person), isTrue);
     expect(t.entrants.map((e) => e.name).toSet(), hasLength(12));
-    // Nothing's dealt until the seat draw is over.
-    expect(t.tables.every((x) => x.hand == null), isTrue);
-    expect(m['deadline'], now.millisecondsSinceEpoch + 8000);
+    // The first hands come with the seat draw, timed to show once it's
+    // over (4 seconds): no phone has to ask for them.
+    expect(t.startedAt, now.millisecondsSinceEpoch + 4000);
+    expect(t.tables.every((x) => x.hand?.at == t.startedAt), isTrue);
+    expect(m['deadline'], greaterThan(t.startedAt));
     // Too early: nothing to claim, nothing changes.
     final v0 = m['version'];
     m = await ref.claimTimeout(sam, m['id']! as String);
     expect(m['version'], v0);
-    m = await tick(ref, m);
     t = tour(m);
-    expect(t.tables.every((x) => x.hand != null), isTrue);
     // No shuffles or hole cards in what everyone reads; your own cards in
     // your hands doc.
     final public = (m['state']! as Map)['t']! as Map;
@@ -145,7 +145,6 @@ void main() {
   test('a wrong move, an old hand, someone else\'s turn: refused', () async {
     final (ref, id) = await party([luca, sam]);
     var m = await ref.startMatch(luca, id, 'tourney', options: const {'field': 12});
-    m = await tick(ref, m);
     for (var i = 0; i < 200 && toAct(m) == null; i++) {
       m = await tick(ref, m);
     }
@@ -178,7 +177,6 @@ void main() {
   test('your clock runs out: you sit out (check or fold) until you say you\'re back', () async {
     final (ref, id) = await party([luca, sam]);
     var m = await ref.startMatch(luca, id, 'tourney', options: const {'field': 12});
-    m = await tick(ref, m);
     for (var i = 0; i < 300 && toAct(m)?.e.id != 'sam'; i++) {
       final who = toAct(m);
       if (who != null) {
@@ -196,8 +194,67 @@ void main() {
     // Sam's 30 seconds run out: anyone's claim plays it for him.
     m = await tick(ref, m);
     expect(tour(m).byId('sam')!.away, isTrue);
+    // Sitting out, his hands fold (counted: his phone tells him when he's
+    // back).
+    for (var i = 0; i < 400 && tour(m).byId('sam')!.autoFolds == 0; i++) {
+      final who = toAct(m);
+      m = who == null
+          ? await tick(ref, m)
+          : await ref.move(luca, m['id']! as String, 0, {
+              'k': 'act',
+              'table': who.table,
+              'no': who.no,
+              'kind': 'call',
+            });
+    }
+    expect(tour(m).byId('sam')!.autoFolds, greaterThan(0));
+    expect(tour(m).byId('luca')!.autoFolds, 0);
     m = await ref.move(sam, m['id']! as String, 0, {'k': 'back'});
     expect(tour(m).byId('sam')!.away, isFalse);
+  });
+
+  test('Next hand: once everyone still in at the table has seen it, the next comes at once', () async {
+    final (ref, id) = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'tourney', options: const {'field': 12, 'seating': 'together'});
+    final mid = m['id']! as String;
+    final table = tour(m).byId('luca')!.table;
+    expect(tour(m).byId('sam')!.table, table);
+    // Play until a hand at their table is over on the clock, both still in.
+    LiveHand? over(Map<String, Object?> m) {
+      final h = tour(m).tables[table].hand;
+      final after = h?.after;
+      if (h == null || h.settled || after == null || h.ends! <= now.millisecondsSinceEpoch) return null;
+      final both = ['luca', 'sam'].every((uid) {
+        final k = h.seats.indexOf(tour(m).byId(uid)!.seat);
+        return k >= 0 && after[k] > 0;
+      });
+      return both ? h : null;
+    }
+
+    for (var i = 0; i < 400 && over(m) == null; i++) {
+      final who = toAct(m);
+      m = who == null
+          ? await tick(ref, m)
+          : await ref.move(people[who.e.id]!, mid, 0, {
+              'k': 'act',
+              'table': who.table,
+              'no': who.no,
+              'kind': 'call',
+            });
+    }
+    final h = over(m)!;
+    // Luca's seen it: Sam hasn't yet, so it waits for its time.
+    m = await ref.move(luca, mid, 0, {'k': 'next', 'table': table, 'no': h.no});
+    expect(tour(m).tables[table].hand!.no, h.no);
+    expect(tour(m).tables[table].hand!.settled, isFalse);
+    // An old hand, another table: nothing happens (and no error).
+    m = await ref.move(sam, mid, 0, {'k': 'next', 'table': table, 'no': h.no - 1});
+    expect(tour(m).tables[table].hand!.no, h.no);
+    // Sam too: settled and the next one dealt there and then.
+    m = await ref.move(sam, mid, 0, {'k': 'next', 'table': table, 'no': h.no});
+    final next = tour(m).tables[table].hand!;
+    expect(next.no, h.no + 1);
+    expect(next.at, lessThan(h.ends!));
   });
 
   test('leaving: you sit out and the rest play on; with everyone gone it plays itself out', () async {
@@ -228,6 +285,27 @@ void main() {
     }
   });
 
+  test('nobody still playing (out of chips, or left): over at once, the party isn\'t kept waiting', () async {
+    final (ref, id) = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'tourney', stake: 500, options: const {'field': 12});
+    // Neither acts: both blinded away. The moment the second is out, it's
+    // over (the bots don't play on for the podium).
+    for (var i = 0; i < 20000 && m['status'] == 'live'; i++) {
+      m = await tick(ref, m);
+      final t = tour(m);
+      if (!t.byId('luca')!.live && !t.byId('sam')!.live) break;
+    }
+    final t = tour(m);
+    expect([t.byId('luca')!.live, t.byId('sam')!.live], [false, false]);
+    expect(m['status'], 'over');
+    expect(t.over, isTrue);
+    final seats = (m['seats']! as List).cast<String>();
+    final payouts = ((m['result']! as Map)['payouts']! as Map).cast<String, int>();
+    for (final uid in ['luca', 'sam']) {
+      expect(payouts['${seats.indexOf(uid)}'] ?? 0, Tournament.prizeIn(500 * 12, t.byId(uid)!.place!, 12));
+    }
+  });
+
   test('the host ends it early: places as the chips stand', () async {
     final (ref, id) = await party([luca, sam]);
     var m = await ref.startMatch(luca, id, 'tourney', stake: 5000, options: const {'field': 12});
@@ -252,6 +330,20 @@ void main() {
       final place = standings[k].place ?? k + 1;
       expect(payouts['${seats.indexOf(uid)}'] ?? 0, Tournament.prizeIn(5000 * 12, place, 12));
     }
+  });
+
+  test('the host sits out (left) and can still end it for everyone', () async {
+    final (ref, id) = await party([luca, sam]);
+    var m = await ref.startMatch(luca, id, 'tourney', stake: 500, options: const {'field': 12});
+    m = await tick(ref, m);
+    m = await ref.forfeit(luca, m['id']! as String);
+    expect(m['status'], 'live', reason: 'Sam still plays');
+    expect(m['paused'], isNull, reason: 'a tournament never waits on the host');
+    expect((await ref.store.get('parties/$id'))!['host'], 'luca', reason: 'the crown stays');
+    await expectLater(ref.endMatch(sam, m['id']! as String), throwsA(isA<RefereeError>()));
+    m = await ref.endMatch(luca, m['id']! as String);
+    expect(m['status'], 'over');
+    expect(m['result'], containsPair('reason', 'ended'));
   });
 
   test('out of it: the hole cam, live at tables with nobody still in', () async {

@@ -827,7 +827,7 @@ class PokerController extends ChangeNotifier {
 
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    final d = Duration(milliseconds: (ms * pace).round());
+    final d = Duration(milliseconds: _instant ? 0 : (ms * pace).round());
     _timer = GameTimer(d, () {
       if (!_disposed) f();
     });
@@ -838,6 +838,10 @@ class PokerController extends ChangeNotifier {
   }
 
   // --- Hooks (the online table answers these from the server) -------------
+
+  /// Catching up to a hand already under way (a live table just opened):
+  /// no waits, no sounds, until it's at the moment it's at.
+  bool get _instant => false;
 
   /// The button's come round to you: you shuffle and deal.
   bool get _youDeal => game.nextButtonSeat == 0;
@@ -1051,7 +1055,7 @@ class PokerController extends ChangeNotifier {
     phase = TablePhase.dealing;
     _notify();
     // A card sound for each card as it goes round.
-    for (var k = 0; k < hand!.players.length * 2; k++) {
+    for (var k = 0; k < (_instant ? 0 : hand!.players.length * 2); k++) {
       // In step with the cards: one every dealGap from the start.
       Sound.later(Sfx.deal, (k * dealGap * pace).round(), gain: 0.8);
     }
@@ -1079,11 +1083,11 @@ class PokerController extends ChangeNotifier {
         _updateOdds(h);
       }
       phase = TablePhase.collecting;
-      Sound.play(Sfx.collect, gain: 0.8);
+      if (!_instant) Sound.play(Sfx.collect, gain: 0.8);
       _notify();
       _after(450, () {
         h.nextStreet();
-        if (h.result == null) Sound.play(Sfx.place);
+        if (h.result == null && !_instant) Sound.play(Sfx.place);
         if (h.result != null) {
           _payout();
           return;

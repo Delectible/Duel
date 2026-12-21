@@ -168,6 +168,9 @@ class GameLayout extends StatelessWidget {
   /// Wide enough for the side panel?
   static bool isWide(Size size) => size.width > size.height * 1.15;
 
+  /// The side panel's width in a layout [width] wide.
+  static double panelWidth(double width) => (width * 0.36).clamp(250.0, 340.0);
+
   /// Whether the game around [context] is laid out on its side.
   static bool wide(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Landscape>()?.wide ?? false;
@@ -195,7 +198,7 @@ class GameLayout extends StatelessWidget {
           ],
         );
       }
-      final panel = (box.maxWidth * 0.36).clamp(250.0, 340.0);
+      final panel = panelWidth(box.maxWidth);
       return Row(
         children: [
           Expanded(

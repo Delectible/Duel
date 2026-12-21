@@ -160,7 +160,8 @@ class TableInfo extends StatelessWidget {
         : LiveButton(
             onPressed: () => openTourneyBoard(context, feed, table: c, pace: c.pace),
           );
-    Widget news(Widget child) => feed == null
+    // (On its side the panel's news desk has it: no ticker over the pills.)
+    Widget news(Widget child) => feed == null || SidePanel.of(context)
         ? child
         : TourneyTicker(
             feed: feed,

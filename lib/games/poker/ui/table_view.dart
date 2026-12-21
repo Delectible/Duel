@@ -167,6 +167,10 @@ class TableView extends StatelessWidget {
                       // Folded cards slide off to the middle.
                       muck: px(center) - (px(spots[s]) + const Offset(30, -17)),
                       cards: cardsAt(s),
+                      // Too near the top (a phone on its side) for the
+                      // action badge over the face: beside it. (The seat's
+                      // box is 118 high, centred on its spot.)
+                      badgeBeside: px(spots[s]).dy - 59 - 6 < 0,
                     ),
             ),
           );
@@ -941,12 +945,23 @@ String _ordinal(int n) => switch (n % 100) {
 };
 
 class _BotSeat extends StatelessWidget {
-  const _BotSeat({required this.c, required this.seat, required this.cards, required this.muck, this.deal});
+  const _BotSeat({
+    required this.c,
+    required this.seat,
+    required this.cards,
+    required this.muck,
+    this.deal,
+    this.badgeBeside = false,
+  });
 
   final PokerController c;
   final int seat;
   final _CardsAt cards;
   final _Deal? deal;
+
+  /// The action badge (and thinking dots) beside the face, not over it:
+  /// on the side away from its cards.
+  final bool badgeBeside;
 
   /// From the seat's cards to the middle of the table.
   final Offset muck;
@@ -987,6 +1002,8 @@ class _BotSeat extends StatelessWidget {
     final showCards = p != null && !folded && p.hole.length == 2;
     final faceUp = c.revealed.contains(seat);
     final winning = c.phase == TablePhase.payout ? c.winningCards() : const <PlayingCard>{};
+    // Beside the face: left of it, unless its cards are turned up there.
+    final besideRight = faceUp && cards == _CardsAt.left;
 
     return SizedBox(
       width: 92,
@@ -1080,9 +1097,19 @@ class _BotSeat extends StatelessWidget {
               ),
             ),
             if (c.actingSeat == seat)
-              const Positioned(top: -8, child: _ThinkingDots())
+              Positioned(
+                top: badgeBeside ? 38 : -8,
+                left: badgeBeside && besideRight ? 74 : null,
+                right: badgeBeside && !besideRight ? 74 : null,
+                child: const _ThinkingDots(),
+              )
             else if (p?.lastAction != null && c.phase != TablePhase.payout)
-              Positioned(top: -6, child: _ActionBubble(p!.lastAction!)),
+              Positioned(
+                top: badgeBeside ? 36 : -6,
+                left: badgeBeside && besideRight ? 74 : null,
+                right: badgeBeside && !besideRight ? 74 : null,
+                child: _ActionBubble(p!.lastAction!),
+              ),
             if (p != null && c.hand!.players[c.hand!.button] == p)
               const Positioned(top: 10, left: 2, child: _DealerButton()),
           ],

@@ -14,6 +14,7 @@ import '../../../core/account/account.dart';
 import '../../../core/account/achievements.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
+import '../../../core/table/away_note.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/online/party.dart';
 import '../../../features/party/party_call.dart';
@@ -568,8 +569,13 @@ class _PokerScreenState extends State<PokerScreen> {
                           )
                         : TableView(c: _c),
                     controls: ActionBar(c: _c),
+                    // A tournament on its side: the news desk.
+                    panelExtra: _c is TourneyView ? TourneyNews(feed: (_c as TourneyView).feed) : null,
                   ),
                   if (widget.party case final party?) ReconnectingBar(on: party.trouble),
+                  // Back from away: the hands folded for you meanwhile.
+                  if (_c case final OnlinePokerController online)
+                    AwayNote(listenable: online, count: () => online.autoFolds, overTable: true),
                   // Your seat was left (on another of your devices, say).
                   if (_youLeft)
                     Positioned.fill(
@@ -755,12 +761,8 @@ class _Hud extends StatelessWidget {
                   ListenableBuilder(
                     listenable: v.feed,
                     builder: (context, _) {
-                      final t = v.feed.t;
-                      final (sb, bb) = t.blindsAtNow(v.feed.now);
-                      final clock = levelClock(t, v.feed.now);
                       return Text(
-                        '${t.left} left · '
-                        'Blinds ${chips(sb)} / ${chips(bb)}${clock == null ? '' : ' · up in $clock'}',
+                        clockLine(v.feed.t, v.feed.now, side: SidePanel.of(context)),
                         key: const Key('tourney clock'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

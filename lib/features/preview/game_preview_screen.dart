@@ -271,7 +271,11 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                             : null,
                         child: FittedBox(
                           child: Text(
-                            party.inGame ? 'Back to the game' : 'Game In Progress',
+                            party.inGame
+                                ? 'Back to the game'
+                                : party.leftGame
+                                ? 'Rejoin'
+                                : 'Game In Progress',
                             maxLines: 1,
                             style: Toon.text(18, weight: FontWeight.w700),
                           ),

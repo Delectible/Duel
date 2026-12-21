@@ -13,6 +13,7 @@ import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/cards/card_view.dart';
+import '../../../core/table/away_note.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart';
@@ -395,6 +396,9 @@ class _CashScreenState extends State<CashScreen> {
                   ),
                   controls: ActionBar(c: _c),
                 ),
+                // Back from away: the hands folded for you meanwhile.
+                if (_online case final online?)
+                  AwayNote(listenable: online, count: () => online.autoFolds, overTable: true),
                 if (_c.phase == TablePhase.finished)
                   Positioned.fill(
                     child: Material(

@@ -42,6 +42,23 @@ enum Talk {
 
   /// You showed the bluff it just caught.
   caughtBluff,
+
+  // A tournament's moments (the live tables):
+
+  /// It just knocked someone out.
+  knockOut,
+
+  /// The blinds went up.
+  blindsUp,
+
+  /// One more out and the rest are in the money.
+  bubble,
+
+  /// The final table's first hand.
+  finalTable,
+
+  /// A word between hands, about nothing much.
+  chatter,
 }
 
 /// Each bot has a voice (lines on a move never just name it: the seat's
@@ -246,7 +263,102 @@ const _lines = <BotStyle, Map<Talk, List<String>>>{
   },
 };
 
+/// A tournament's moments, in each voice.
+const _tourneyLines = <BotStyle, Map<Talk, List<String>>>{
+  BotStyle.rookie: {
+    Talk.knockOut: ['Oh! Sorry! Good game!', 'Did I just knock you out? Sorry!'],
+    Talk.blindsUp: ['The blinds went up? Already?', 'Wait, they get bigger?'],
+    Talk.bubble: ["What's a bubble? Is it bad?", 'I just want to make the money!'],
+    Talk.finalTable: ['The final table! Me!', 'Somebody pinch me!'],
+    Talk.chatter: ['Is it my turn? No? Okay.', "I'm having so much fun!", "Which one's the big blind again?"],
+  },
+  BotStyle.rock: {
+    Talk.knockOut: ['Next.', 'GG.'],
+    Talk.blindsUp: ['Blinds up. Fine.', 'Mm. Bigger.'],
+    Talk.bubble: ['Patience.', 'I can wait.'],
+    Talk.finalTable: ['As planned.', 'Mm. Final table.'],
+    Talk.chatter: ['Mm.', '…', 'Deal.'],
+  },
+  BotStyle.shark: {
+    Talk.knockOut: ['Next victim?', 'Thanks for the chips.'],
+    Talk.blindsUp: ['Blinds up. Feeding time.', 'Now it gets interesting.'],
+    Talk.bubble: ["Bubble time. Who's scared?", 'I smell fear.'],
+    Talk.finalTable: ['Final table. My table.', 'Saved the best for last.'],
+    Talk.chatter: ["Who's next?", 'Shuffle faster.', 'I can smell weakness.'],
+  },
+  BotStyle.maniac: {
+    Talk.knockOut: ['BOOM! Next!', 'GET OUT OF HERE! Hahaha!'],
+    Talk.blindsUp: ['BIGGER BLINDS! YES!', "Now we're talking!"],
+    Talk.bubble: ['Bubble? POP IT!', 'Who wants to gamble on the bubble?!'],
+    Talk.finalTable: ["FINAL TABLE! LET'S GOOO!", 'Party at the final table!'],
+    Talk.chatter: ['Deal faster!', 'Somebody raise!', 'Is everyone asleep?!'],
+  },
+  BotStyle.grinder: {
+    Talk.knockOut: ['Chip EV, realised.', 'Good spot to get it in.'],
+    Talk.blindsUp: ['New level. Adjusting ranges.', 'Shove range widens.'],
+    Talk.bubble: ['ICM says tighten up.', 'Bubble. Pressure the short stacks.'],
+    Talk.finalTable: ['Final table. Pay jumps matter now.', 'Laddering up.'],
+    Talk.chatter: ['M of twelve. Fine.', "Folding's a skill too.", 'Grinding.'],
+  },
+  BotStyle.fish: {
+    Talk.knockOut: ["Told you I'd hit!", 'Never give up a draw!'],
+    Talk.blindsUp: ['Bigger blinds, bigger pots!', 'More to win now!'],
+    Talk.bubble: ["The bubble? I'll call anyway.", 'Money is close! I can feel it!'],
+    Talk.finalTable: ["Final table! Every hand's a winner!", 'Look at me now!'],
+    Talk.chatter: ['Any two cards can win!', "I'll see a flop with anything.", 'Ooh, pretty chips.'],
+  },
+  BotStyle.trapper: {
+    Talk.knockOut: ['Oh dear. Did that hurt?', "Snap, I'm afraid."],
+    Talk.blindsUp: ['Mm, the blinds are up.', 'Time to get busy, I suppose.'],
+    Talk.bubble: ['The bubble. How exciting.', 'Someone will have to go.'],
+    Talk.finalTable: ['Well, well. Final table.', 'Just little old me.'],
+    Talk.chatter: ['Mm, lovely table.', "Don't mind me.", "I'm just happy to be here."],
+  },
+  BotStyle.bully: {
+    Talk.knockOut: ["Who's next?", 'Out of my way.'],
+    Talk.blindsUp: ['Blinds up. Pay up.', 'Good. Bigger pots to take.'],
+    Talk.bubble: ['Bubble. Fold, all of you.', 'Nobody calls me on the bubble.'],
+    Talk.finalTable: ['My table now.', 'Final table. Bow down.'],
+    Talk.chatter: ['Keep folding.', 'Who wants it?', "This table's mine."],
+  },
+  BotStyle.sheriff: {
+    Talk.knockOut: ["Law's the law.", 'Run you out of town.'],
+    Talk.blindsUp: ['Blinds up. Bluffs up too.', 'Higher stakes, more liars.'],
+    Talk.bubble: ['Bubble bluffers, beware.', 'Everyone gets honest on the bubble.'],
+    Talk.finalTable: ['Final table. Keep it honest.', 'New town, same rules.'],
+    Talk.chatter: ["I'm watching you.", "Somebody's lying.", 'Nobody pulls a fast one on me.'],
+  },
+  BotStyle.nit: {
+    Talk.knockOut: ['Waited for that one.', 'Had it, of course.'],
+    Talk.blindsUp: ['The blinds are up. Hm.', "Can't wait forever now."],
+    Talk.bubble: ["I'm folding till the money.", 'Tight is right.'],
+    Talk.finalTable: ['Made it. Carefully.', 'Slow and steady.'],
+    Talk.chatter: ['Fold. Fold. Fold.', 'Waiting for aces.', 'Not this one either.'],
+  },
+  BotStyle.gambler: {
+    Talk.knockOut: ['All or nothing! Nothing for you!', "That's the game!"],
+    Talk.blindsUp: ['Bigger blinds, bigger thrills!', 'Now the fun starts.'],
+    Talk.bubble: ["Bubble? Let's flip for it!", 'Who wants to gamble?'],
+    Talk.finalTable: ['Final table! Double or nothing!', 'Biggest pots yet!'],
+    Talk.chatter: ["Let's make it big.", 'Fortune favours the bold!', 'Anyone up for a coin flip?'],
+  },
+  BotStyle.copycat: {
+    Talk.knockOut: ['Did that just like you would.', 'Learned that one from you.'],
+    Talk.blindsUp: ['Blinds up. What would you do?', 'Copying the big stack now.'],
+    Talk.bubble: ['Doing what the leader does.', 'Bubble. Copying the careful ones.'],
+    Talk.finalTable: ['Final table. Copied my way here.', 'Following the best.'],
+    Talk.chatter: ["What are you doing? I'll do that.", 'Taking notes.', 'Same as you.'],
+  },
+  BotStyle.wildcard: {
+    Talk.knockOut: ["Plot twist! You're out!", "Didn't see that coming, eh?"],
+    Talk.blindsUp: ['Blinds up! Chaos up!', 'New level, new me.'],
+    Talk.bubble: ['Bubbles are fun! Pop!', "Who knows what I'll do?"],
+    Talk.finalTable: ['Final table! What a ride!', 'Surprise! Still here!'],
+    Talk.chatter: ['Anything could happen.', 'I like the green chips.', "Guess what I'm thinking."],
+  },
+};
+
 String talkLine(BotStyle style, Talk talk, Random rng) {
-  final options = _lines[style]![talk]!;
+  final options = _lines[style]?[talk] ?? _tourneyLines[style]![talk]!;
   return options[rng.nextInt(options.length)];
 }

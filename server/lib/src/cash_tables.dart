@@ -355,7 +355,9 @@ extension CashTables on Referee {
     } else if (++s.timeouts >= 2) {
       s.leaving = true;
     }
-    _append(doc, h.legalMoves().canCheck ? const Move.check() : const Move.fold());
+    final check = h.legalMoves().canCheck;
+    if (!check) s.autoFolds++;
+    _append(doc, check ? const Move.check() : const Move.fold());
     doc.addAll(t.toJson());
     await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);
     return true;
@@ -630,6 +632,12 @@ extension CashTables on Referee {
         ).think(h, reads: TableReads(cashSeats), seats: g.handSeats);
         _append(doc, d.move, tempo: (d.tempo * 100).round());
       } else if (s.leaving || s.sittingOut) {
+        // Sat out for being away, or out of time twice: folded for them
+        // (counted, for their phone to tell them).
+        if (s.away || s.timeouts >= 2) {
+          s.autoFolds++;
+          doc.addAll(t.toJson());
+        }
         _append(doc, const Move.fold());
       } else {
         doc['turn'] = seat;

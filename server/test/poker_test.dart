@@ -177,6 +177,58 @@ void main() {
     expect(h0.where((mv) => mv.length > 2 && mv[2] == 50), isEmpty);
   });
 
+  int af(Map<String, Object?> m, String uid) {
+    final seat = (m['seats']! as List).indexOf(uid);
+    final af = (m['state']! as Map)['af'] as List?;
+    return af == null ? 0 : af[seat]! as int;
+  }
+
+  test('away: the hands a bot in your seat folds are counted, for your phone to tell you', () async {
+    var m = await table();
+    final id = m['id']! as String;
+    // Sam steps away (a hidden tab, say): a bot holds his seat.
+    m = await ref.standAside(sam, id, idle: true);
+    // Luca shoves every hand; the bot folds Sam's weak ones.
+    for (var i = 0; i < 100 && m['status'] == 'live' && af(m, 'sam') == 0; i++) {
+      expect(who(m), luca, reason: "Sam's seat plays itself");
+      m = await ref
+          .move(luca, id, m['version']! as int, {'kind': 'raise', 'amount': 100000})
+          .catchError((Object _) => ref.move(luca, id, m['version']! as int, {'kind': 'call'}));
+    }
+    expect(af(m, 'sam'), greaterThan(0));
+    expect(af(m, 'luca'), 0, reason: 'played by Luca himself');
+  });
+
+  test(
+    'out of time: the fold made for you is counted; your own folds and an `auto` you send are not',
+    () async {
+      var m = await table();
+      final id = m['id']! as String;
+      var samFolded = 0;
+      for (var i = 0; i < 200 && m['status'] == 'live' && (af(m, 'luca') == 0 || samFolded == 0); i++) {
+        if (who(m) == sam) {
+          // Sam folds himself (and can't pass it off as the referee's).
+          m = await ref.move(sam, id, m['version']! as int, {'kind': 'fold', 'auto': true});
+          samFolded++;
+        } else if (i.isEven && af(m, 'luca') == 0) {
+          // Luca's clock runs out: checked or folded for him.
+          now = DateTime.fromMillisecondsSinceEpoch(
+            m['deadline']! as int,
+            isUtc: true,
+          ).add(const Duration(seconds: 1));
+          m = await ref.claimTimeout(sam, id);
+        } else {
+          m = await ref
+              .move(luca, id, m['version']! as int, {'kind': 'check'})
+              .catchError((Object _) => ref.move(luca, id, m['version']! as int, {'kind': 'call'}));
+        }
+      }
+      expect(samFolded, greaterThan(0));
+      expect(af(m, 'luca'), 1);
+      expect(af(m, 'sam'), 0);
+    },
+  );
+
   test('older matches (no styles) still play by look', () {
     expect(PokerGame.styleAt({}, 0, {'look': 'shades'}), BotStyle.rock);
     expect(

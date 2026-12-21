@@ -37,6 +37,7 @@ import 'connection_bar.dart';
 import 'daily_streak.dart';
 import 'device_follow.dart';
 import 'get_the_app.dart';
+import 'party_game_card.dart';
 import '../../core/web/desktop.dart';
 
 /// The connection bar, then the games. Games that don't fit the table
@@ -63,6 +64,8 @@ class HomeScreen extends StatelessWidget {
       // The party's Tabletop helper, open and not on screen: back into it.
       const HelperBanner(),
       const ConnectionBar(),
+      // Your party is playing a game: which, and the way back to it.
+      if (setup.mode == PlayMode.friends && setup.party != null) PartyGameCard(party: setup.party!),
       const SizedBox(height: 18),
       Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
       Text(
@@ -315,7 +318,16 @@ class _LoungeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final party = setup.mode == PlayMode.friends;
     final holdem = games.firstWhere((g) => g.id == 'holdem');
-    final why = party ? holdem.blocked(setup, tile: true)?.$1 : null;
+    // Your party is at the Sit & Go or the tournament: the tile is the
+    // way back in.
+    final online = party ? setup.party : null;
+    final current = online != null && _poker.contains(partyGameOn(online));
+    final why = current
+        ? GameInfo.playingBadge(online)
+        : party
+        ? holdem.blocked(setup, tile: true)?.$1
+        : null;
+    final lit = why == null || current;
     return Semantics(
       button: true,
       label: party ? "Poker Lounge, Hold'em Sit & Go${why == null ? '' : ', $why'}" : 'Poker Lounge',
@@ -323,6 +335,7 @@ class _LoungeTile extends StatelessWidget {
         key: const Key('poker lounge'),
         onTap: () {
           Sound.play(Sfx.tap, gain: 0.6);
+          if (current) return _backIn(context, online, holdem);
           if (party && setup.party != null) {
             unawaited(_partyPoker(context, setup.party!, holdem));
             return;
@@ -336,26 +349,39 @@ class _LoungeTile extends StatelessWidget {
         child: Squish(
           child: AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
-            opacity: why == null ? 1 : 0.5,
+            opacity: lit ? 1 : 0.5,
             child: Stack(
               children: [
                 Positioned.fill(child: _face(party)),
-                if (why != null)
-                  Positioned(
-                    right: 10,
-                    top: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: Toon.box(Toon.card, radius: 8, shadow: 2),
-                      child: Text(why, style: Toon.text(12)),
-                    ),
-                  ),
+                if (why != null) Positioned(right: 10, top: 10, child: _Badge(why, now: current)),
               ],
             ),
           ),
         ),
       ).tileLift,
     );
+  }
+
+  static const _poker = {'holdem', 'tourney'};
+
+  /// Back to the party's poker as home's card does it (Back to it,
+  /// Rejoin, Watch once you're out of the tournament); not in it, its page
+  /// says you're in the next one.
+  static void _backIn(BuildContext context, PartyService party, GameInfo holdem) {
+    final out = outOf(party.match, party.uid) != null;
+    if (party.leftGame && !out) {
+      unawaited(rejoin(context, party));
+    } else if (party.seat >= 0) {
+      openGame(context, party);
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => partyGameOn(party) == 'tourney'
+              ? PartyTourneyScreen(party: party)
+              : GamePreviewScreen(game: holdem),
+        ),
+      );
+    }
   }
 
   Widget _face(bool party) => ToonBox(
@@ -491,7 +517,11 @@ class GameTile extends StatelessWidget {
     // A guest sees every game as it is: only Play! (in the preview) waits
     // for the host.
     final blocked = game.blocked(setup, tile: true);
-    final playable = blocked == null;
+    // The game your party is playing stays lit: its preview is the way
+    // back in.
+    final party = setup.mode == PlayMode.friends ? setup.party : null;
+    final current = party != null && partyGameOn(party) == game.id;
+    final playable = blocked == null || current;
     final why = blocked?.$1;
 
     // Games open their preview first (only Play! there starts one); a
@@ -559,16 +589,7 @@ class GameTile extends StatelessWidget {
                       Text(game.playersLabel, style: Toon.text(13, weight: FontWeight.w500)),
                     ],
                   ),
-                  if (why != null)
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: Toon.box(Toon.card, radius: 8, shadow: 2),
-                        child: Text(why, style: Toon.text(12)),
-                      ),
-                    ),
+                  if (why != null) Positioned(right: 0, top: 0, child: _Badge(why, now: current)),
                 ],
               ),
             ),
@@ -577,6 +598,22 @@ class GameTile extends StatelessWidget {
       ).tileLift,
     );
   }
+}
+
+/// A tile's corner note ("Needs 3+", "After the game"); [now]: the game
+/// your party is playing, in yellow.
+class _Badge extends StatelessWidget {
+  const _Badge(this.text, {this.now = false});
+
+  final String text;
+  final bool now;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: Toon.box(now ? Toon.yellow : Toon.card, radius: 8, shadow: 2),
+    child: Text(text, style: Toon.text(12, color: now ? Toon.inkLight : null)),
+  );
 }
 
 /// Version and what's new in each version.
@@ -692,7 +729,7 @@ class _MatchWatcherState extends State<_MatchWatcher> {
       return _hangUp();
     }
     // Open the game for everyone playing it (not for someone who left it:
-    // they come back through Game In Progress).
+    // they come back through Rejoin, on home's card or the game's preview).
     if (party == null || !party.inGame) return _hangUp();
     final game = gameById(party.match!['game']);
     final open = game?.openOnline;

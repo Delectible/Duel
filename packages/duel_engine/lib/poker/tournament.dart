@@ -31,6 +31,7 @@ class Entrant {
     this.waiting = false,
     this.away = false,
     this.left = false,
+    this.autoFolds = 0,
   });
 
   final String name;
@@ -65,6 +66,10 @@ class Entrant {
   /// A person who left the tournament (online): away until they come back.
   bool left;
 
+  /// Hands folded for this person (away, or their clock ran out): their
+  /// phone tells them so when they're back.
+  int autoFolds;
+
   /// You (offline: the one person).
   bool get you => style == null && id == null;
   bool get person => style == null;
@@ -87,6 +92,7 @@ class Entrant {
     if (waiting) 'w': true,
     if (away) 'a': true,
     if (left) 'x': true,
+    if (autoFolds > 0) 'af': autoFolds,
   };
 
   static Entrant fromJson(Map<String, Object?> j) => Entrant(
@@ -102,6 +108,7 @@ class Entrant {
     waiting: j['w'] == true,
     away: j['a'] == true,
     left: j['x'] == true,
+    autoFolds: j['af'] as int? ?? 0,
   );
 }
 
@@ -131,10 +138,12 @@ class LiveHand {
     this.after,
     this.best,
     this.holes,
+    Set<int>? ready,
   }) : moves = moves ?? [],
        t = t ?? at + dealMs(seats.length),
        board = board ?? [],
-       shown = shown ?? {};
+       shown = shown ?? {},
+       ready = ready ?? {};
 
   /// The hand's number at its table.
   final int no;
@@ -184,6 +193,10 @@ class LiveHand {
   /// Everyone's two cards, by table seat (secret).
   Map<int, List<String>>? holes;
 
+  /// Table seats whose person has seen it played out and asked for the
+  /// next hand ([Tournament.next]).
+  Set<int> ready;
+
   bool get over => ends != null;
 
   /// Time for the cards to go round before anyone acts.
@@ -209,6 +222,7 @@ class LiveHand {
     if (after != null) 'after': after,
     if (best != null) 'best': best,
     if (secret && holes != null) 'holes': {for (final e in holes!.entries) '${e.key}': e.value},
+    if (ready.isNotEmpty) 'rd': (ready.toList()..sort()),
   };
 
   static Map<int, List<String>> _cards(Object? m) => {
@@ -238,6 +252,7 @@ class LiveHand {
     after: (j['after'] as List?)?.cast<int>().toList(),
     best: j['best'] as String?,
     holes: j['holes'] == null ? null : _cards(j['holes']),
+    ready: {...((j['rd'] as List?) ?? const []).cast<int>()},
   );
 
   /// The hand rebuilt from its shuffle and moves (needs [seed]), with the
@@ -764,6 +779,7 @@ class Tournament {
       var tempo = -1;
       if (e == null || e.person) {
         m = h.legalMoves().canCheck ? const Move.check() : const Move.fold();
+        if (e != null && m.kind == MoveKind.fold) e.autoFolds++;
         lh.t += 700;
       } else {
         final d = bot(e).think(h, reads: reads, seats: lh.seats);
@@ -801,10 +817,33 @@ class Tournament {
     final h = lh.replay().h;
     if (h.toAct == null) return;
     final m = h.legalMoves().canCheck ? const Move.check() : const Move.fold();
+    if (m.kind == MoveKind.fold) at(t, lh.seats[h.toAct!])?.autoFolds++;
     lh.moves.add([m.kind.index, 0, -1]);
     lh.t = max(lh.t, now) + 300;
     tt.turn = null;
     tt.deadline = null;
+  }
+
+  /// [who] has seen hand [no] at [table] played out and wants the next:
+  /// once everyone still in there who's at their phone has said so, the
+  /// hand ends now rather than on its clock (the next is dealt at once).
+  /// False if there's nothing to hurry (the hand isn't over, or is gone).
+  bool next(Entrant who, int table, int no, {required int time}) {
+    if (time > now) now = time;
+    if (table < 0 || table >= tables.length) return false;
+    final lh = tables[table].hand;
+    final ends = lh?.ends;
+    final after = lh?.after;
+    if (lh == null || lh.no != no || ends == null || after == null || lh.settled || ends <= now) return false;
+    if (who.table != table || !lh.seats.contains(who.seat)) return false;
+    lh.ready.add(who.seat);
+    for (final (k, s) in lh.seats.indexed) {
+      final e = at(table, s);
+      if (e == null || !e.person || e.away || e.left || after[k] == 0) continue;
+      if (!lh.ready.contains(s)) return true;
+    }
+    lh.ends = now;
+    return true;
   }
 
   /// [who] (a person) plays [move] at [table] in hand [no]. Throws

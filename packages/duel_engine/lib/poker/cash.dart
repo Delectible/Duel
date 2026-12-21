@@ -70,6 +70,7 @@ class CashSeat {
     this.topUp = 0,
     this.outSince,
     this.away = false,
+    this.autoFolds = 0,
   });
 
   final String id;
@@ -105,6 +106,10 @@ class CashSeat {
   /// app closed or lost its connection); back in as soon as it does.
   bool away;
 
+  /// Hands folded for them (away, or their clock ran out): their phone
+  /// tells them so when they're back.
+  int autoFolds;
+
   bool get bot => id.startsWith('bot:');
 
   BotStyle get botStyle => BotStyle.values.asNameMap()[style] ?? BotStyle.shark;
@@ -122,6 +127,7 @@ class CashSeat {
     if (topUp > 0) 'topUp': topUp,
     'out': ?outSince,
     if (away) 'away': true,
+    if (autoFolds > 0) 'af': autoFolds,
   };
 
   static CashSeat fromJson(Map<Object?, Object?> j) => CashSeat(
@@ -137,6 +143,7 @@ class CashSeat {
     topUp: j['topUp'] as int? ?? 0,
     outSince: j['out'] as int?,
     away: j['away'] == true,
+    autoFolds: j['af'] as int? ?? 0,
   );
 }
 

@@ -26,6 +26,10 @@ import 'store.dart';
 /// Moves (all unversioned; `at` is the referee's time):
 /// - `{k: act, table, no, kind, amount}`: your move in hand `no` at
 ///   `table` (a [MoveKind] name; `amount` to raise to);
+/// - `{k: next, table, no}`: you've seen hand `no` at `table` played out
+///   (Next hand, or its countdown ran out): once everyone still in there
+///   who's at their phone has, the next hand is dealt at once rather than
+///   when the last one's time on screen is up;
 /// - `{k: back}`: back from sitting out (your clock ran out, or your phone
 ///   went quiet): dealt in again.
 ///
@@ -52,8 +56,11 @@ class TourneyGame extends ClockedGame {
   @override
   int stakeFor(int stake) => buyIns.contains(stake) ? stake : 0;
 
-  /// How long the phones show the seat draw before the cards go out.
-  static const drawMs = 8000;
+  /// How long the phones show the seat draw before the cards go out. The
+  /// first hands are dealt with the draw (each table's bots play up to
+  /// the first person's turn), timed to show from then: no phone has to
+  /// ask for them.
+  static const drawMs = 4000;
 
   static const _looks = ['cap', 'shades', 'fin', 'spiky'];
 
@@ -111,7 +118,10 @@ class TourneyGame extends ClockedGame {
       rng: rng,
       now: now + drawMs,
       together: state['together'] == true,
-    )..now = now;
+    );
+    t
+      ..advance(now + drawMs, bot: _bots(state, rng), rng: rng)
+      ..now = now;
     return {...state, 'seats': seats, 't': t.toJson()};
   }
 
@@ -124,11 +134,14 @@ class TourneyGame extends ClockedGame {
     return (e) => PokerBot(style: e.botStyle, difficulty: d, rng: rng);
   }
 
-  /// Every person has left: nobody's watching, so it plays straight
-  /// through.
-  static bool _deserted(Doc state) {
+  /// No person is still playing (each has left, or is out of chips): it
+  /// plays straight through to the podium, rather than keep the party
+  /// waiting on the bots.
+  static bool _deserted(Doc state, Tournament t) {
     final left = ((state['left'] as List?) ?? const []).cast<int>();
-    return _humans(state).every(left.contains);
+    final seats = _seats(state);
+    bool out(int i) => left.contains(i) || i >= seats.length || !(t.byId(seats[i])?.live ?? false);
+    return _humans(state).every(out);
   }
 
   @override
@@ -138,7 +151,7 @@ class TourneyGame extends ClockedGame {
     if (t.over) return null;
     final bot = _bots(state, rng);
     var changed = t.advance(now, bot: bot, rng: rng, budget: 120);
-    if (_deserted(state) && !t.over) {
+    if (_deserted(state, t) && !t.over) {
       t.finishFast(bot: bot, rng: rng);
       changed = true;
     }
@@ -193,6 +206,10 @@ class TourneyGame extends ClockedGame {
         } on TourneyError catch (x) {
           throw MoveError(x.message);
         }
+      case 'next':
+        final table = move['table'], no = move['no'];
+        if (table is! int || no is! int) throw const MoveError('Send table and no');
+        if (!t.next(e, table, no, time: at)) return state;
       case 'back':
         if (!e.live) return state;
         e
