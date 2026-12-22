@@ -36,6 +36,15 @@ test('publishing never lands on something else', async () => {
   [r] = await go([[D, 200, ok([])], [S, 200, ok([])], ['GET /zones', 200, ok([{name: 'other.app'}])]]); assert.equal(r.code, 1); assert.match(r.out, /isn't in this Cloudflare account/);
   [r] = await go([[D, 403, {success: false, errors: [{message: 'no rights'}]}]]); assert.equal(r.code, 1); assert.match(r.out, /no rights/);
 });
+test('more addresses lead to the main one, and are never taken from another', async () => {
+  const d = await site('Many'), f = path.join(d, 'project.json'); fs.writeFileSync(f, JSON.stringify({...JSON.parse(fs.readFileSync(f)), also: ['www.many.app']}));
+  assert.equal((await run('tool/deploy.mjs', ['--pack'], {}, d)).code, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'build/worker/wrangler.json'))).routes.map(r => r.pattern), ['many.dingodigital.app', 'www.many.app']);
+  const w = path.join(d, 'build/worker/try.mjs'); fs.writeFileSync(w, fs.readFileSync(path.join(d, 'build/worker/worker.js'), 'utf8').replace(/^import f(\d+) .*$/gm, 'const f$1 = "x";'));
+  const r = await (await import(w)).default.fetch(new Request('https://www.many.app/a?b=1')); assert.deepEqual([r.status, r.headers.get('location')], [301, 'https://many.dingodigital.app/a?b=1']);
+  const [no] = await pretend([['GET /accounts/a/workers/domains', 200, {success: true, result: [{hostname: 'www.many.app', service: 'other'}]}], ['GET /accounts/a/workers/scripts', 200, {success: true, result: []}]], u => run('tool/deploy.mjs', [], {CLOUDFLARE_API: u, CLOUDFLARE_ACCOUNT_ID: 'a', CLOUDFLARE_API_TOKEN: 't', no_proxy: '127.0.0.1'}, d));
+  assert.equal(no.code, 1); assert.match(no.out, /www.many.app already belongs to "other"/);
+});
 test('Apple: ready, not made yet, and no key', async () => {
   const d = await site('Shop'), key = generateKeyPairSync('ec', {namedCurve: 'P-256'}).privateKey.export({type: 'pkcs8', format: 'pem'}), out = path.join(tmp, 'o1');
   const go = (answers, more = {}) => pretend(answers, u => { fs.writeFileSync(out, ''); return run('tool/stores.mjs', ['apple'], {APPLE_API: u, APPSTORE_KEY: key, APPSTORE_KEY_ID: 'K', APPSTORE_ISSUER_ID: 'I', APPLE_TEAM_ID: 'T', GITHUB_OUTPUT: out, ...more}, d); });

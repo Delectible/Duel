@@ -1,6 +1,7 @@
 # From an idea to a live website, in one go
 
-Luca hands over a repo (empty is fine) and an idea:
+Luca hands over a repo (empty is fine; new ones live in the DingoDigital
+organization) and an idea:
 
 > New project in this repo, with our development method from Duel: **name**.
 > **What it is, who it's for, how it should feel.** Take it live.

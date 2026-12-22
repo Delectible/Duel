@@ -903,7 +903,8 @@ Bots first; online with a party comes later (each needs the referee).
 
 - [~] **79.1 From one prompt to a live website, app builds ready** (docs
   only): `docs/method/starter/`, web or Flutter; `START.md` is the recipe.
-  Not run yet: the builds on GitHub, a first real publish, the stores.
+  First real publish: dingodigital.app. Not run yet: the builds on
+  GitHub, the stores.
 
 ### 78. Play Games and Game Center (requested 2026-12-22)
 

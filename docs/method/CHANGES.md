@@ -2,6 +2,9 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2026-12-22, Duel, 8** Starter: `also` in `project.json` sends more addresses
+  (www) to the main one; `.xml` served as such. Its first real publish worked
+  (dingodigital.app).
 - **2026-12-22, Duel, 7** `starter/`: a new project from one prompt to a live
   website, web or Flutter, with the `.apk`, TestFlight and Play builds ready to
   switch on. Lessons on browsers in the cloud and publishing safely (LESSONS).
