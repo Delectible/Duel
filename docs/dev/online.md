@@ -478,7 +478,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
 - Hands played for you while you were away (1.12): the referee marks a
   stand-in's or a clock's move `auto: true` (`Referee._botMove`; a phone's
   own `auto` is stripped in `move`). Sit & Go: state `af` (per seat, folds
-  by `auto` for people); cash: `CashSeat.autoFolds` (`af`: folds by the
+  by `auto` for people; turns checked are `ac`, likewise below); cash: `CashSeat.autoFolds` (`af`: folds by the
   clock, or for an `away` / timed-out seat); Blackjack tables: seat `as`
   (stands for a quiet, timed-out or away seat); tournament: `Entrant.af`.
   App: `AwayNote` (`core/table/away_note.dart`) on the party poker,
@@ -993,3 +993,41 @@ online game's seed can be read.
   person and a watcher could read is searched for every hidden card),
   `veil_gate_test.dart`, `test/online/hidden_cards_online_test.dart`.
 
+## Play Games and Game Center
+
+Backing a player up, achievements, friends who play there too. Hidden until
+`GamesConfig` (`lib/core/games/games_config.dart`) and
+`res/values/games.xml` are filled in and the referee has its settings
+(docs/RELEASE.md section 6). The browser has neither service.
+
+- **Who's asking.** `POST /v1/games/look {proof}`: the referee checks the
+  proof (`games_proof.dart`: Google's one-time server auth code, or Apple's
+  signature) and answers a **ticket** (`tickets/{id}`, 10 minutes, only for
+  the uid that asked) plus the player backed up there, if any. Google's code
+  works once, so everything after goes by the ticket: `keep` (tie this
+  player), `claim` (have the other back: a device joins it, as `linkClaim`),
+  `friends/add {uid, ticket}`.
+- **What's kept** (`backup.dart`): `backups/{link}` {uid} and
+  `players/{uid}.games` {service: link}; `link` = a hash of service + id,
+  never the id. One person there, one player here. Never merge two players or
+  add up their pips. Gone with `me/delete` and `_forget`; a backed-up player
+  isn't swept as a one-time visitor.
+- **App:** `Social.gamer` (`GamerLink`) over a `GamesHub` (`PluginHub`: the
+  `games_services` plugin; `NoHub`; tests: `FakeHub`). On or off is the
+  player document's word (`MyDevices.backedUpWith`), so every device agrees.
+  Screens: `lib/features/friends/backup.dart` (Settings, the welcome screen's
+  "Welcome back", home's one-time offer after five games, Friends).
+- **Quiet on Android, asked on iPhone:** Play Games signs in by itself as the
+  app starts, so the welcome screen can look unasked; Game Center's first ask
+  puts up its own screen, so only on a tap (`GamesHub.quiet`).
+- **Achievements** (`store_achievements.dart`): Duel to the service, never
+  back, worked out from the account; only to the person who backed up this
+  player on this device (`GamerMemory.who`), each once; earlier ones go the
+  first time. A change to the list is a change in both stores; a published one
+  can't be deleted there. The icons are drawn by
+  `test/friends/store_achievements_test.dart`.
+- **Friends** (Android): the referee reads the Play Games list itself with the
+  person's code (so nobody can send in a made-up list) and never stores it.
+  Google allows 30 days at most, and only for finding friends.
+- **Google's terms:** the switch has to say results show in the Play Games
+  profile; never show a Google name or id to other players.

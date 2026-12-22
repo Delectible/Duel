@@ -33,6 +33,10 @@ void main() {
         await tester.tap(find.byKey(const Key('welcome go')));
         await tester.pumpAndSettle();
         expect(account.name, 'Lu');
+        // Who are you playing with? Nobody yet.
+        await tester.ensureVisible(find.byKey(const Key('first look around')));
+        await tester.tap(find.byKey(const Key('first look around')));
+        await tester.pumpAndSettle();
         expect(find.text('Pick a game'), findsOneWidget);
         expect(FirstRun.needed(account), isFalse);
       });

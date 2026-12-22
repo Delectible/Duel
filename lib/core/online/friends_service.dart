@@ -160,11 +160,17 @@ class FriendsService extends ChangeNotifier {
     _took(await party.backend.call('/v1/friends/add', {'code': c}));
   });
 
-  /// Adds [uid], someone in your party (or the game you just played).
-  Future<String?> addPlayer(String uid, {String? match}) => _run(() async {
+  /// Adds [uid], someone in your party (or the game you just played, or a
+  /// friend Play Games found: its [ticket]).
+  Future<String?> addPlayer(String uid, {String? match, String? ticket}) => _run(() async {
     await party.signedIn();
     _took(
-      await party.backend.call('/v1/friends/add', {'uid': uid, 'party': ?party.partyId, 'match': ?match}),
+      await party.backend.call('/v1/friends/add', {
+        'uid': uid,
+        'party': ?party.partyId,
+        'match': ?match,
+        'ticket': ?ticket,
+      }),
     );
   });
 

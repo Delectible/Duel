@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/games/gamer_link.dart';
+import 'package:duel/core/games/games_hub.dart';
 import 'package:duel/core/online/identity.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/online/push.dart';
@@ -12,7 +14,9 @@ import 'fake_server.dart';
 /// A [FakeServer] whose referee mints custom tokens ([ref.FakeMinter]).
 FakeServer socialServer({int seed = 1}) {
   final srv = FakeServer(seed: seed, outbox: true)..now = DateTime.now().toUtc();
-  srv.referee.tokens = const ref.FakeMinter();
+  srv.referee
+    ..tokens = const ref.FakeMinter()
+    ..games = ref.FakeGamesProof();
   return srv;
 }
 
@@ -93,6 +97,47 @@ class FakePush implements PushChannel {
   Future<Map<String, String>?> initial() async => first;
 }
 
+/// Play Games by hand: [account] is who's signed in there.
+class FakeHub implements GamesHub {
+  FakeHub(this.account, {this.apple = false, this.signsIn});
+
+  final bool apple;
+  String? account;
+
+  /// Who signs in when asked (null: they back out).
+  String? signsIn;
+  var friendsAllowed = true;
+  final unlocked = <String>[];
+  var shown = 0;
+
+  @override
+  String get service => apple ? 'gc' : 'play';
+  @override
+  String get name => apple ? 'Game Center' : 'Play Games';
+  @override
+  bool get ready => true;
+  @override
+  bool get quiet => !apple;
+  @override
+  bool get hasFriends => !apple;
+  @override
+  Future<String?> current() async => account;
+  @override
+  Future<String?> signIn() async => account ??= signsIn;
+  @override
+  Future<Map<String, Object?>?> proof() async => {'service': service, 'code': account};
+  @override
+  Future<bool> allowFriends() async => friendsAllowed;
+  @override
+  Future<bool> unlock(String id) async {
+    unlocked.add(id);
+    return true;
+  }
+
+  @override
+  Future<void> showAchievements() async => shown++;
+}
+
 /// One phone: its sign-in, identity, party and social side.
 class Phone {
   Phone(
@@ -101,6 +146,7 @@ class Phone {
     IdentityStore? ids,
     Account? account,
     FakePush? push,
+    this.hub,
     Duration settle = Duration.zero,
     Duration profileSettle = Duration.zero,
     String label = 'Android phone',
@@ -115,6 +161,8 @@ class Phone {
       party: party,
       identity: identity,
       push: this.push,
+      games: hub ?? const NoHub(),
+      gamerMemory: memory,
       label: label,
       platform: platform,
       settle: settle,
@@ -126,6 +174,8 @@ class Phone {
   final IdentityStore ids;
   final Account account;
   final FakePush push;
+  final FakeHub? hub;
+  final memory = LocalGamerMemory();
   late final IdentityBackend identity;
   late final PartyService party;
   late final Social social;

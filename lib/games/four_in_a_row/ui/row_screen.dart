@@ -1,4 +1,5 @@
 import 'package:duel/core/theme/desktop.dart';
+import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -271,14 +272,30 @@ class _RowScreenState extends State<RowScreen> {
                         guide: rowGuide,
                         stage: _stage,
                       ),
-                      commentary: CommentaryStrip(
-                        text: _c.commentary(),
-                        yourMove: _c.yourTurn,
-                        leading: _Disc(
-                          color: _c.yourTurn || (_watching && _online!.live && !_c.thinking)
-                              ? Toon.red
-                              : Toon.yellow,
-                          size: 28,
+                      commentary: FirstTips(
+                        game: 'connect4',
+                        on: _online == null,
+                        tips: [
+                          FirstTip(
+                            'drop',
+                            'Tap a column to drop your red disc. Four in a line wins.',
+                            when: _c.yourTurn && _c.game.moves.length < 2,
+                          ),
+                          FirstTip(
+                            'watch',
+                            'Three yellow in a line? Block the fourth.',
+                            when: _c.yourTurn && _c.game.moves.length >= 4,
+                          ),
+                        ],
+                        child: CommentaryStrip(
+                          text: _c.commentary(),
+                          yourMove: _c.yourTurn,
+                          leading: _Disc(
+                            color: _c.yourTurn || (_watching && _online!.live && !_c.thinking)
+                                ? Toon.red
+                                : Toon.yellow,
+                            size: 28,
+                          ),
                         ),
                       ),
                       table: Builder(

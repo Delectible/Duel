@@ -115,6 +115,9 @@ class MyDevices extends ChangeNotifier {
   /// Where the referee has you seated (a cash or Blackjack table), or null.
   SeatAt? get at => SeatAt.fromJson(_player?['at']);
 
+  /// This player is backed up with [service] (`play`, `gc`; see GamerLink).
+  bool backedUpWith(String service) => ((_player?['games'] as Map?) ?? const {})[service] is String;
+
   /// Another device of yours is in the app.
   bool get othersHere => others.isNotEmpty;
 

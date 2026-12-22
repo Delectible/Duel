@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.14.1';
+  static const version = '1.14.2';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,13 +24,21 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Smoother and quicker. Home scrolls without catching, menus open more evenly, and the short '
-      'launch no longer stands waiting for the sounds to load. A sound that has finished playing no '
-      'longer keeps the phone working behind it.';
+      'Smoother screen openings on Android. New players pick a game right away, with a few tips. '
+      "Bets in Hold'em no longer cover the cards, and poker tells you when we checked for you while you "
+      'were away. Also groundwork for backing up your player, coming in a later update.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
-    ('1.14', ['Hands nobody can peek at', 'Shuffles too big to guess', 'Smoother menus, quicker launch']),
+    (
+      '1.14',
+      [
+        'Hands nobody can peek at',
+        'Shuffles too big to guess',
+        'Smoother menus, quicker launch',
+        'A first game right away',
+      ],
+    ),
     (
       '1.13',
       [

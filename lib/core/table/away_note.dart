@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -20,12 +21,16 @@ class AwayNote extends StatefulWidget {
     super.key,
     required this.listenable,
     required this.count,
+    this.checks,
     this.stood = false,
     this.overTable = false,
   });
 
   final Listenable listenable;
   final int Function() count;
+
+  /// Poker: the turns checked for you, where folding wasn't needed.
+  final int Function()? checks;
 
   /// Blackjack: the dealer stood for you (nothing's folded).
   final bool stood;
@@ -45,12 +50,17 @@ class AwayNote extends StatefulWidget {
   static String why({required bool idle}) =>
       idle ? 'you didn\u2019t answer \u201cAre you still here?\u201d' : 'Duel wasn\u2019t on screen';
 
-  /// The note: [n] hands, [idle] the reason.
-  static String text(int n, {required bool idle, bool stood = false}) {
+  /// The note: [n] hands folded and [checks] turns checked, [idle] the
+  /// reason.
+  static String text(int n, {int checks = 0, required bool idle, bool stood = false}) {
     final hands = n == 1 ? 'a hand' : '$n hands';
-    return stood
-        ? 'The dealer stood for you on $hands: ${why(idle: idle)} on your turn.'
-        : 'We folded $hands for you: ${why(idle: idle)} on your turn.';
+    final checked = 'checked for you ${checks == 1 ? 'once' : '$checks times'}';
+    final what = stood
+        ? 'The dealer stood for you on $hands'
+        : n == 0
+        ? 'We $checked'
+        : 'We folded $hands for you${checks == 0 ? '' : ' and $checked'}';
+    return '$what: ${why(idle: idle)} on your turn.';
   }
 
   @override
@@ -58,8 +68,8 @@ class AwayNote extends StatefulWidget {
 }
 
 class _AwayNoteState extends State<AwayNote> {
-  /// The count when you were last here.
-  int? _seen;
+  /// The counts when you were last here.
+  ({int folds, int checks})? _seen;
 
   /// Away since the count was last seen (and why), and when you came back.
   bool _away = false, _idle = false;
@@ -90,7 +100,7 @@ class _AwayNoteState extends State<AwayNote> {
 
   void _check() {
     if (!mounted) return;
-    final n = widget.count();
+    final n = (folds: widget.count(), checks: widget.checks?.call() ?? 0);
     if (!_here) {
       if (!_away) _idle = false;
       _away = true;
@@ -105,7 +115,7 @@ class _AwayNoteState extends State<AwayNote> {
       _away = false;
       _backAt = null;
     }
-    if (seen == null || n <= seen) {
+    if (seen == null || n.folds + n.checks <= seen.folds + seen.checks) {
       _seen = n;
       return;
     }
@@ -113,14 +123,24 @@ class _AwayNoteState extends State<AwayNote> {
     if (!_away) return;
     // More since you were last here (and you've been away): say so, adding
     // to a note still up.
-    final before = _note == null ? 0 : _shownCount;
-    _shownCount = before + n - seen;
+    final before = _note == null ? (folds: 0, checks: 0) : _shownCount;
+    _shownCount = (
+      folds: before.folds + max(0, n.folds - seen.folds),
+      checks: before.checks + max(0, n.checks - seen.checks),
+    );
     _hide?.cancel();
     _hide = Timer(AwayNote.showFor, _close);
-    setState(() => _note = AwayNote.text(_shownCount, idle: _idle, stood: widget.stood));
+    setState(
+      () => _note = AwayNote.text(
+        _shownCount.folds,
+        checks: _shownCount.checks,
+        idle: _idle,
+        stood: widget.stood,
+      ),
+    );
   }
 
-  var _shownCount = 0;
+  var _shownCount = (folds: 0, checks: 0);
 
   void _close() {
     _hide?.cancel();

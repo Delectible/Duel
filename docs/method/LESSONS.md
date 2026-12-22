@@ -173,6 +173,10 @@ project's notes. How they travel: `README.md`.
 - `MenuAnchor` and `showMenu` place a menu from its size on every frame,
   so one that grows open near an edge jumps. Lay it out whole, place it
   once, animate only the clip. (Duel's `context_menu.dart`.)
+- Android's stock page change fades two whole screens at once, each through
+  an offscreen layer: late frames on every opening at 120 Hz. Draw one page
+  at a time under a veil of the background colour instead of fading.
+  (Duel's `page_change.dart`.)
 - `AnimatedSize` drops the old child at once and then closes an empty box.
   Keep the old child, fading, until it's shut (Duel's `Fold`).
 - To check an animation, step it frame by frame in a widget test and

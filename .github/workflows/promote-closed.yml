@@ -1,11 +1,13 @@
 name: Promote to closed testing
-# Also sends the same build to TestFlight's external testers ("Friends")
-# and submits it for Apple's beta review (tool/testflight/external.py).
-# The slow path: sends a build that's already on internal testing to the
+# Run after every push to main, once the build is on internal testing (the
+# same as Darkroom). `to` says where: play (closed testing), testflight
+# (external testers, "Friends", with Apple's beta review:
+# tool/testflight/external.py), or both. An x.y.0 goes to both; for any
+# other build Luca is asked about testflight.
+# The play half sends a build that's already on internal testing to the
 # closed testing track ("alpha" in the Play API), with its release notes.
 # Every push to main still goes straight to internal testing (build-apk.yml),
-# so the owner keeps getting every build; testers on the closed track only
-# get the builds promoted here. Play reviews each closed release.
+# so the owner gets it first. Play reviews each closed release.
 #
 # Run it from the Actions tab: "Promote to closed testing" > Run workflow.
 # Leave the build number empty for the newest internal build.
@@ -16,6 +18,11 @@ on:
         description: 'Build number to promote (empty = newest on internal testing / TestFlight)'
         required: false
         default: ''
+      to:
+        description: 'Where to'
+        type: choice
+        options: [play, testflight, both]
+        default: play
 permissions:
   contents: read
 concurrency:
@@ -24,6 +31,7 @@ concurrency:
 
 jobs:
   promote:
+    if: inputs.to != 'testflight'
     runs-on: ubuntu-latest
     env:
       SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -55,6 +63,7 @@ jobs:
             "${extra[@]}"
 
   testflight:
+    if: inputs.to != 'play'
     runs-on: ubuntu-latest
     env:
       APPSTORE_KEY: ${{ secrets.APPSTORE_KEY }}

@@ -10,7 +10,8 @@ part of 'referee.dart';
 ///    hashes, friend code, block list), `friendCodes/{CODE}`,
 ///    `wallets/{uid}`, `profiles/{uid}`, `friends/{uid}` and their entry in
 ///    each friend's list, `invites/{uid}`, `inbox/{uid}`, `limits/{uid}`,
-///    a link or move code in progress, `mods/{uid}`;
+///    a link or move code in progress, `mods/{uid}`, `backups/{link}` (what
+///    ties them to Play Games or Game Center);
 /// 3. reports they sent and reports about them (when a [lister] is set:
 ///    the referee's [Store] only reads by path);
 /// 4. their Firebase sign-in ([eraser]; the app deletes it too).
@@ -57,6 +58,7 @@ extension Deletion on Referee {
     await store.transaction((tx) async {
       final now = await tx.get('players/$uid');
       final theirs = {for (final o in others) o: await tx.get('friends/$o')};
+      await Backups.dropLinks(tx, uid, {...Backups.linksOf(player).values, ...Backups.linksOf(now).values});
       for (final path in const ['players', 'wallets', 'profiles', 'friends', 'invites', 'inbox', 'limits']) {
         tx.delete('$path/$uid');
       }

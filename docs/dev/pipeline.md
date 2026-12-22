@@ -27,6 +27,10 @@ The rules that matter every session are in CLAUDE.md; this is the detail.
   upload (90035); frameworks without a dSYM get one from `dsymutil` (so
   the symbol upload has no gaps). Started by hand with `testflight` ticked, a branch build
   uploads to TestFlight too.
+- No Mac free: the `ios` job is cancelled without starting ("not acquired
+  by Runner"). `ios-retry.yml` runs after every Build and starts it again,
+  up to three times (2, 10 and 20 minutes later). It only works from
+  `main`; for a branch build, rerun the failed jobs by hand.
 - **iOS SDK deadline: April 2027.** App Store Connect will only take builds
   made with the iOS 27 SDK (Xcode 27) or later (Apple's ITMS-90725 warning
   on build 41, made with iOS 26.5). The `ios` job picks the newest Xcode
@@ -59,10 +63,12 @@ The rules that matter every session are in CLAUDE.md; this is the detail.
   **Closed testing** (other testers, Google Group
   darkroom-closed-testing@googlegroups.com, opt-in at
   https://play.google.com/apps/testing/com.dingo.duel) is the slow path:
-  the `promote-closed.yml` workflow (Actions tab, run by hand, optional
-  build number) promotes a build already on internal testing to the closed
-  track (`alpha`), which Play reviews. The same run sends that build to
-  TestFlight's external group "Friends" and submits it for Apple's beta
+  the `promote-closed.yml` workflow (Claude runs it after every push to
+  `main`; `to`: play, testflight or both) promotes the newest build on
+  internal testing to the closed track (`alpha`), which Play reviews. Leave
+  the build number empty for Play (Darkroom: with one, fastlane once said
+  internal had no releases). Its testflight half (x.y.0 builds, others when
+  Luca says so; give it the build number) sends a build to TestFlight's external group "Friends" and submits it for Apple's beta
   review (`tool/testflight/external.py`, App Store Connect API key).
   The store listing (title, descriptions, icon, feature graphic) lives in
   `fastlane/metadata/android/en-AU/`; `play-listing.yml` publishes it when

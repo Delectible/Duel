@@ -494,6 +494,10 @@ void main() {
         ...player('Bo', t, t + 600000),
         'at': {'kind': 'cash', 'id': 'micro'},
       });
+      await put('players/backed', {
+        ...player('Lu', t, t + 600000),
+        'games': {'play': 'link'},
+      });
       now = now.add(const Duration(hours: 3, minutes: 5));
       expect(await desk.sweep(), containsPair('visitors', 0), reason: 'not gone a day yet');
       expect(store.docs['players/robot'], isNotNull);
@@ -502,7 +506,7 @@ void main() {
       expect(await desk.sweep(), containsPair('visitors', 1));
       expect(store.docs['players/robot'], isNull);
       expect(store.docs['wallets/robot'], isNull);
-      for (final kept in ['regular', 'friendly', 'seated']) {
+      for (final kept in ['regular', 'friendly', 'seated', 'backed']) {
         expect(store.docs['players/$kept'], isNotNull, reason: kept);
       }
     });

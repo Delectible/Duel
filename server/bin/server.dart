@@ -40,6 +40,7 @@ Future<void> main() async {
   final store = Outbox(firestore, emulator != null ? const NoPusher() : FcmPusher(client, project));
   final referee = Referee(store)
     ..eraser = emulator != null ? const NoEraser() : IdentityEraser(client, project)
+    ..games = emulator != null ? FakeGamesProof() : LiveGamesProof.fromEnv(env)
     ..tokens = emulator != null ? const FakeMinter() : IamTokenMinter(client, email: env['REFEREE_ACCOUNT']);
   final mod = ModDesk.fromEnv(
     referee: referee,

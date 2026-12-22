@@ -71,6 +71,7 @@ class CashSeat {
     this.outSince,
     this.away = false,
     this.autoFolds = 0,
+    this.autoChecks = 0,
   });
 
   final String id;
@@ -110,6 +111,9 @@ class CashSeat {
   /// tells them so when they're back.
   int autoFolds;
 
+  /// Turns checked for them.
+  int autoChecks;
+
   bool get bot => id.startsWith('bot:');
 
   BotStyle get botStyle => BotStyle.values.asNameMap()[style] ?? BotStyle.shark;
@@ -128,6 +132,7 @@ class CashSeat {
     'out': ?outSince,
     if (away) 'away': true,
     if (autoFolds > 0) 'af': autoFolds,
+    if (autoChecks > 0) 'ac': autoChecks,
   };
 
   static CashSeat fromJson(Map<Object?, Object?> j) => CashSeat(
@@ -144,6 +149,7 @@ class CashSeat {
     outSince: j['out'] as int?,
     away: j['away'] == true,
     autoFolds: j['af'] as int? ?? 0,
+    autoChecks: j['ac'] as int? ?? 0,
   );
 }
 

@@ -899,11 +899,48 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
-### 78. A starter for new projects (requested 2026-12-22)
+### 79. A starter for new projects (requested 2026-12-22)
 
-- [~] **78.1 From one prompt to a live website, app builds ready** (docs
+- [~] **79.1 From one prompt to a live website, app builds ready** (docs
   only): `docs/method/starter/`, web or Flutter; `START.md` is the recipe.
   Not run yet: the builds on GitHub, a first real publish, the stores.
+
+### 78. Play Games and Game Center (requested 2026-12-22)
+
+Luca: "can we incorporate into Google play games?", then "yes start building
+backup and achievements, then friends". Hidden until both services are
+switched on (docs/RELEASE.md section 6).
+
+- [~] **78.1 Back up my player**: a switch in Settings (and one offer on home
+  after five games) ties your player to Play Games or Game Center. A new phone
+  says "Welcome back, Luca?" and one tap brings back balance, friends and
+  progress. If there are two players, you pick one; pips are never added up.
+- [~] **78.2 Achievements** in your Play Games / Game Center profile: 33 of
+  them, from every game, several within the first hour. Earlier ones count.
+- [~] **78.3 Find friends from Play Games** (Android): one tap shows the ones
+  who play Duel too.
+- [~] **78.4 Switching it on**: Luca's steps, the achievements file for Play,
+  the privacy policy.
+
+Then "do 1-4" (four extras) and a performance report from his Pixel:
+
+- [~] **78.5 Bets clear of the cards**: in Hold'em a bet moves to the nearest
+  spot that covers no card in the middle, on every phone, either way round.
+- [~] **78.6 "We checked for you"**: back from away in online poker, the note
+  counts turns checked for you as well as hands folded.
+- [~] **78.7 iPhone builds that retry**: when GitHub has no Mac free, the
+  build starts again by itself, up to three times (`ios-retry.yml`).
+- [~] **78.8 A first launch that ends in a game**: a face is already there
+  (tap for another) and you type a name. Then one question: Friends (a party
+  starts, invite ready), or Crazy Eights, Four in a Row or Blackjack at once,
+  with a few small tips the first time. From an invite: "Join Sam's party",
+  and nothing after.
+- [~] **78.9 Smoother screen openings**: his numbers put the late frames on
+  screens opening. Android's page change blended two whole screens on every
+  frame; the old page now goes before the new one shows.
+- [~] **78.10 Promoting like Darkroom**: every push to `main` also goes to
+  Play's closed testing once it's uploaded. TestFlight's Friends get x.y.0
+  versions by themselves; for the rest Luca is asked.
 
 ### 77. Menus that open cleanly (requested 2026-12-22)
 

@@ -15,6 +15,7 @@ import '../../core/online/screen_kind.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';
+import '../friends/backup.dart';
 import '../friends/link_device.dart';
 import '../home/home_screen.dart';
 import '../moderator/moderator.dart';
@@ -148,6 +149,8 @@ class SettingsScreen extends StatelessWidget {
         after: [
           // Online only: linking devices, your devices.
           const DeviceButtons(),
+          // Play Games / Game Center: the player's backup, achievements.
+          const BackupGroup(),
           // The browser: turning on its notifications.
           const WebPushButton(),
           // What Duel keeps about you, and deleting it.

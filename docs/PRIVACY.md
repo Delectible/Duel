@@ -59,7 +59,37 @@ makes a new player). It gets notifications only if you turn them on in
 its Settings (the browser asks you).
 
 Duel has no accounts and never asks for an email address or a sign-in:
-linking another device uses a short code from Settings instead.
+linking another device uses a short code from Settings instead. (Backing
+your player up with Google Play Games or Apple's Game Center, below, is
+your choice.)
+
+**Play Games and Game Center (optional).** On Android you can back up
+your player with Google Play Games, and on an iPhone or iPad with Game
+Center (Settings > Back up my player). It's off until you turn it on.
+- To check it's you, your device sends our server a one-time code from
+  Google, or a signature from Apple. From it the server learns the player
+  ID that service gives you for Duel: no email address and no password.
+  We keep only a scrambled fingerprint of that ID with your account ID,
+  so the same Google or Apple account can bring your player back on
+  another device. Your device remembers the ID itself.
+- On an Android phone where Duel hasn't been set up yet, it asks Play
+  Games (if you're signed in there) whether a player is backed up, so it
+  can say "Welcome back". If none is, nothing is kept: the check is
+  deleted within a day or so.
+- While it's on, your device tells Play Games or Game Center which of
+  Duel's achievements you've earned. They show in your profile there, and
+  who sees them follows your settings and that service's own privacy
+  policy.
+- **Find friends from Play Games** looks only when you tap it, and Play
+  Games asks you first. The server reads your friends list there once,
+  matches it with other backed-up players, and shows you the ones who
+  play Duel. Your Play Games friends list is never stored; which Duel
+  players matched is kept for a few minutes, so you can add them. While
+  your player is backed up, your Play Games friends can find you the same
+  way (not if you've blocked them).
+- Turn it off in the same place, or delete your data, and the
+  fingerprint is deleted. Achievements already given stay in your Play
+  Games or Game Center profile, where you can delete them.
 
 **Your parties and games.** For online play we keep your party (its code
 and who's in it) and the matches you play: who played, the moves, the
@@ -121,7 +151,8 @@ account was kept for at most 10 minutes.)
 **Where it's kept.** Account and game data is stored on the servers of the
 cloud provider that runs Duel's online games, which processes it only on
 our behalf. Data is sent over encrypted connections (HTTPS / TLS). We
-don't share it with anyone else, except where the law requires it.
+don't share it with anyone else, except where the law requires it (and
+your achievements with Play Games or Game Center, if you turn that on).
 
 **Error reports.** When Duel hits an error it didn't expect, it sends us
 a short report so we can fix it: the error and where in the code it
@@ -154,7 +185,7 @@ once.
 **Deleting your data.** Settings > Your data > Delete my data removes,
 straight away: your player, pips, friends list (and you from your
 friends' lists), devices and notification tokens, the copy of your
-account, your blocked list, reports you sent, and your anonymous sign-in.
+account, its tie to Play Games or Game Center, your blocked list, reports you sent, and your anonymous sign-in.
 You leave any party or table you're in, and the device starts afresh as a
 new player. What stays: games already played keep the name you had in
 them until those are deleted (a day after the last move); a note that this account ID was

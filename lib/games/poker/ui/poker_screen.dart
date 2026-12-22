@@ -575,7 +575,12 @@ class _PokerScreenState extends State<PokerScreen> {
                   if (widget.party case final party?) ReconnectingBar(on: party.trouble),
                   // Back from away: the hands folded for you meanwhile.
                   if (_c case final OnlinePokerController online)
-                    AwayNote(listenable: online, count: () => online.autoFolds, overTable: true),
+                    AwayNote(
+                      listenable: online,
+                      count: () => online.autoFolds,
+                      checks: () => online.autoChecks,
+                      overTable: true,
+                    ),
                   // Your seat was left (on another of your devices, say).
                   if (_youLeft)
                     Positioned.fill(

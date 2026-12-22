@@ -130,9 +130,14 @@ class OnlineCashController extends PokerController {
 
   /// Hands the referee has folded for you here (sat out for being away, or
   /// out of time): told when you're back.
-  int get autoFolds {
+  int get autoFolds => _playedFor('af');
+
+  /// Turns it has checked for you.
+  int get autoChecks => _playedFor('ac');
+
+  int _playedFor(String key) {
     for (final s in (_doc['seats'] as List?) ?? const []) {
-      if (s is Map && s['id'] == service.uid) return s['af'] as int? ?? 0;
+      if (s is Map && s['id'] == service.uid) return s[key] as int? ?? 0;
     }
     return 0;
   }

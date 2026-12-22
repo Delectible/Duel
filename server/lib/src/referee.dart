@@ -22,6 +22,7 @@ import 'package:duel_engine/scoreboard/scoreboard.dart';
 import 'auth_eraser.dart';
 import 'browse.dart';
 import 'games.dart';
+import 'games_proof.dart';
 import 'name_screen.dart';
 import 'poker_game.dart';
 import 'push.dart';
@@ -29,6 +30,7 @@ import 'store.dart';
 import 'tokens.dart';
 import 'usage.dart' show pacificDay;
 
+part 'backup.dart';
 part 'bj_tables.dart';
 part 'boards.dart';
 part 'chips.dart';

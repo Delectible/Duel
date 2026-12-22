@@ -113,9 +113,14 @@ class OnlinePokerController extends PokerController {
 
   /// Hands the referee has folded for you (out of time, or a bot holding
   /// your seat while you're away): told when you're back.
-  int get autoFolds {
-    final af = _state['af'];
-    return af is List && mySeat < af.length ? af[mySeat] as int? ?? 0 : 0;
+  int get autoFolds => _playedFor('af');
+
+  /// Turns it has checked for you.
+  int get autoChecks => _playedFor('ac');
+
+  int _playedFor(String key) {
+    final n = _state[key];
+    return n is List && mySeat < n.length ? n[mySeat] as int? ?? 0 : 0;
   }
 
   @override

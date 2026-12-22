@@ -485,7 +485,12 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
                   ),
                   ReconnectingBar(on: party.trouble),
                   // Back from away: the hands folded for you meanwhile.
-                  AwayNote(listenable: feed, count: () => feed.me?.autoFolds ?? 0, overTable: true),
+                  AwayNote(
+                    listenable: feed,
+                    count: () => feed.me?.autoFolds ?? 0,
+                    checks: () => feed.me?.autoChecks ?? 0,
+                    overTable: true,
+                  ),
                   // Left with chips still in front of you (out already, the
                   // out card says so: nothing to rejoin).
                   if (party.leftGame && m != null && (me?.live ?? true))

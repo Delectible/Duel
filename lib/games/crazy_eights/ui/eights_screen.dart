@@ -1,4 +1,5 @@
 import 'package:duel/core/theme/desktop.dart';
+import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -181,7 +182,28 @@ class _EightsScreenState extends State<EightsScreen> {
                       guide: eightsGuide,
                       stage: _stage,
                     ),
-                    commentary: _Commentary(c: _c),
+                    commentary: FirstTips(
+                      game: 'crazy8',
+                      on: widget.link == null,
+                      tips: [
+                        FirstTip(
+                          'draw',
+                          'Nothing matches? Tap the deck to draw a card.',
+                          when: _c.yourTurn && _c.yourPlayable.isEmpty,
+                        ),
+                        FirstTip(
+                          'match',
+                          'Match the suit or the number. Tap a lifted card to play it.',
+                          when: _c.yourTurn && _c.yourPlayable.any((x) => x.rank != 8),
+                        ),
+                        FirstTip(
+                          'eight',
+                          'Got an 8? It goes on anything, and you pick the next suit.',
+                          when: _c.yourTurn && _c.yourPlayable.any((x) => x.rank == 8),
+                        ),
+                      ],
+                      child: _Commentary(c: _c),
+                    ),
                     table: _Table(c: _c),
                     // A keyboard: 1–9 play that card of your hand (left to
                     // right), or ← → walk along it and Enter / Space plays;

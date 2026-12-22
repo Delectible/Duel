@@ -45,7 +45,13 @@ class _DailyStreakState extends State<DailyStreak> {
   }
 
   void _check() {
-    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    if (!mounted) return;
+    // In a game (a new player's first, say): once they're back home.
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _wait?.cancel();
+      _wait = Timer(const Duration(seconds: 10), _check);
+      return;
+    }
     final account = AccountScope.read(context);
     final reward = account.dailyCheckIn();
     if (reward == null) return;

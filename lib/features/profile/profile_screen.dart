@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../core/account/surprise_face.dart';
 import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/store/shop.dart';
@@ -164,17 +165,6 @@ class _AvatarPickerState extends State<_AvatarPicker> {
     (FacePart.extra, 'Extras', Icons.auto_awesome_rounded, Extra.values),
   ];
 
-  /// A random face from the parts you own.
-  static Avatar _surprise(Account account) {
-    var face = Avatar.random(Random());
-    for (final part in FacePart.values) {
-      if (!account.owns(ShopItem.face(part, face.partValue(part)))) {
-        face = face.withPart(part, account.avatar.partValue(part));
-      }
-    }
-    return face;
-  }
-
   @override
   Widget build(BuildContext context) {
     final account = widget.account;
@@ -197,7 +187,7 @@ class _AvatarPickerState extends State<_AvatarPicker> {
               color: Toon.yellow,
               radius: 12,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              onPressed: () => account.avatar = _surprise(account),
+              onPressed: () => account.avatar = surpriseFace(account),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
