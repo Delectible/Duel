@@ -75,7 +75,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                     _Feature(
                       key: Key(scorer.tileKey),
                       color: scorer.color,
-                      icon: scorer.icon,
+                      art: scorer.art,
                       title: scorer.title,
                       body: 'Any game, with presets for the classics.',
                       onTap: () => openHelper(context, scorer.id),
@@ -96,7 +96,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                         _Tool(
                           key: Key(h.tileKey),
                           color: h.color,
-                          icon: h.icon,
+                          art: h.art,
                           title: h.title,
                           line: h.line,
                           onTap: () => openHelper(context, h.id),
@@ -171,44 +171,19 @@ class _TabletopScreenState extends State<TabletopScreen> {
   }
 }
 
-/// A tool's picture: its icon on a white sticker, tipped a little, as the
-/// games' tiles have their cards.
-class _Sticker extends StatelessWidget {
-  const _Sticker(this.icon, {this.size = 56});
-
-  final IconData icon;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Transform.rotate(
-    angle: -0.09,
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Toon.cardFace,
-        borderRadius: BorderRadius.circular(size * 0.26),
-        border: Border.all(color: Toon.inkLight, width: Toon.outline),
-        boxShadow: const [BoxShadow(color: Toon.inkLight, offset: Offset(0, 3))],
-      ),
-      child: Icon(icon, size: size * 0.62, color: Toon.inkLight),
-    ),
-  );
-}
-
 /// The Score counter's wide tile.
 class _Feature extends StatelessWidget {
   const _Feature({
     super.key,
     required this.color,
-    required this.icon,
+    required this.art,
     required this.title,
     required this.body,
     required this.onTap,
   });
 
   final Color color;
-  final IconData icon;
+  final Widget Function() art;
   final String title, body;
   final VoidCallback onTap;
 
@@ -230,12 +205,12 @@ class _Feature extends StatelessWidget {
               Container(
                 width: 84,
                 height: 72,
-                alignment: Alignment.center,
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: Toon.paper.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: _Sticker(icon, size: 50),
+                child: FittedBox(child: art()),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -269,14 +244,14 @@ class _Tool extends StatelessWidget {
   const _Tool({
     super.key,
     required this.color,
-    required this.icon,
+    required this.art,
     required this.title,
     required this.line,
     required this.onTap,
   });
 
   final Color color;
-  final IconData icon;
+  final Widget Function() art;
   final String title, line;
   final VoidCallback onTap;
 
@@ -298,13 +273,13 @@ class _Tool extends StatelessWidget {
             children: [
               Expanded(
                 child: Container(
-                  alignment: Alignment.center,
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Toon.paper.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   // The picture grows with the tile (a desktop's are big).
-                  child: FractionallySizedBox(heightFactor: 0.66, child: FittedBox(child: _Sticker(icon))),
+                  child: FittedBox(child: art()),
                 ),
               ),
               const SizedBox(height: 8),

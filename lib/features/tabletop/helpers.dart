@@ -9,9 +9,11 @@ import '../../core/session/seats.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bank/ui/bank_companion.dart';
+import '../../games/tile_art.dart';
 import '../party/lobby.dart';
 import 'helper_session.dart';
 import 'scorer/scorer_screen.dart';
+import 'tool_art.dart';
 import 'tools/card_dealer.dart';
 import 'tools/chip_bank.dart';
 import 'tools/dice_tray.dart';
@@ -30,6 +32,7 @@ class HelperInfo extends HelperKind {
     required super.called,
     required this.line,
     required this.icon,
+    required this.art,
     required this.color,
     required this.tileKey,
     required this.page,
@@ -40,7 +43,13 @@ class HelperInfo extends HelperKind {
 
   /// Under the tile's title.
   final String line;
+
+  /// Its glyph, beside its name in a button.
   final IconData icon;
+
+  /// Its picture (`tool_art.dart`), one of the games' family: on its tile
+  /// and wherever there's room for it.
+  final Widget Function() art;
   final Color color;
 
   /// The tile's key ('tool chips').
@@ -62,6 +71,7 @@ final List<HelperInfo> helpers = [
     called: 'the score counter',
     line: 'Scores for any game',
     icon: Icons.scoreboard_rounded,
+    art: () => const ScoreArt(),
     color: Toon.blue,
     tileKey: 'score counter',
     page: (_) => const ScorerEntry(),
@@ -72,6 +82,7 @@ final List<HelperInfo> helpers = [
     called: 'who goes first',
     line: 'Fingers on the screen',
     icon: Icons.touch_app_rounded,
+    art: () => const FirstArt(),
     color: Toon.red,
     tileKey: 'tool first',
     page: (_) => const TurnPicker(),
@@ -83,6 +94,7 @@ final List<HelperInfo> helpers = [
     called: 'the team picker',
     line: 'Fair teams at random',
     icon: Icons.groups_rounded,
+    art: () => const TeamsArt(),
     color: Toon.green,
     tileKey: 'tool teams',
     page: (_) => const TeamPicker(),
@@ -93,6 +105,7 @@ final List<HelperInfo> helpers = [
     called: 'the dice tray',
     line: 'Roll up to 8 dice',
     icon: Icons.casino_rounded,
+    art: () => const DiceArt(),
     color: Toon.orange,
     tileKey: 'tool dice',
     page: (_) => const DiceTray(),
@@ -103,6 +116,7 @@ final List<HelperInfo> helpers = [
     called: 'the coin flip',
     line: 'Heads or tails',
     icon: Icons.monetization_on_rounded,
+    art: () => const CoinArt(),
     color: Toon.yellow,
     tileKey: 'tool coin',
     page: (_) => const FlipSpin(),
@@ -113,6 +127,7 @@ final List<HelperInfo> helpers = [
     called: 'the spinner',
     line: 'Your own choices',
     icon: Icons.donut_large_rounded,
+    art: () => const WheelArt(),
     color: Toon.purple,
     tileKey: 'tool wheel',
     page: (_) => const FlipSpin(wheel: true),
@@ -123,6 +138,7 @@ final List<HelperInfo> helpers = [
     called: 'the card dealer',
     line: 'Deals secret hands',
     icon: Icons.style_rounded,
+    art: () => const DealerArt(),
     color: Toon.teal,
     tileKey: 'tool dealer',
     page: (_) => const CardDealer(),
@@ -134,6 +150,7 @@ final List<HelperInfo> helpers = [
     called: 'the chip bank',
     line: 'Stacks, bets, the pot',
     icon: Icons.toll_rounded,
+    art: () => const ChipsArt(),
     color: Toon.blue,
     tileKey: 'tool chips',
     page: (_) => const ChipBank(),
@@ -146,6 +163,7 @@ final List<HelperInfo> helpers = [
     called: 'Bank!',
     line: 'Your dice, its scores',
     icon: Icons.savings_rounded,
+    art: () => const BankArt(),
     color: Toon.red,
     tileKey: 'tool bank helper',
     page: (_) => const BankCompanionSetup(),
@@ -282,7 +300,7 @@ class _OnlyTheHost extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(helper.icon, size: 40, color: helper.color),
+            SizedBox(height: 52, child: FittedBox(child: helper.art())),
             const SizedBox(height: 6),
             Text(
               'Only the host opens helpers',
@@ -488,7 +506,7 @@ class HelperBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       child: Row(
         children: [
-          Icon(info.icon, size: 26, color: Toon.on(info.color)),
+          SizedBox(height: 30, child: FittedBox(child: info.art())),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

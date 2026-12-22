@@ -1,10 +1,11 @@
-// Contact sheets for the game icons (`lib/games/tile_art.dart`): the whole
-// family on its real tiles at grid size and at the small sizes, light and
-// dark, and home itself on a phone and a desktop.
+// Contact sheets for the game icons (`lib/games/tile_art.dart`) and the
+// Tabletop tools' (`lib/features/tabletop/tool_art.dart`): the whole family
+// on its real tiles at grid size and at the small sizes, light and dark,
+// and home and Tabletop themselves on a phone and a desktop.
 //
 // Not a `_test.dart` file, so CI doesn't run it. To draw the sheets:
 //   SHOTS=<dir> flutter test -j 1 test/icon_sheets/sheets.dart
-// ONLY=family,zoom,home picks sheets; IDS=gofish,bs picks games;
+// ONLY=family,zoom,home,tools picks sheets; IDS=gofish,bs picks games;
 // DPR=1 draws a desktop's pixels (phones are about 3).
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -14,6 +15,8 @@ import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/desktop.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/home/home_screen.dart';
+import 'package:duel/features/tabletop/helpers.dart';
+import 'package:duel/features/tabletop/tabletop_screen.dart';
 import 'package:duel/games/art_kit.dart';
 import 'package:duel/games/catalog.dart';
 import 'package:duel/games/tile_art.dart';
@@ -209,6 +212,46 @@ Widget familyPage(String title, List<Entry> all) => _page(title, [
 Widget lineUp(String title, List<Entry> all, double scale) =>
     _page(title, [const SizedBox(height: 10), _wrap(all.map((e) => bare(e, scale)), 10)]);
 
+/// The Tabletop tools as entries (their tile, as `_Tool` builds it, is a
+/// game's with its one line).
+List<Entry> tools() => [for (final h in helpers) Entry(h.id, h.title, h.line, h.color, h.art)];
+
+/// The helper banner's strip: the picture straight on the tool's colour.
+Widget banner(Entry e) => SizedBox(
+  width: 330,
+  child: ToonBox(
+    color: e.color,
+    padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+    child: Row(
+      children: [
+        SizedBox(height: 30, child: FittedBox(child: e.art())),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            '${e.name} is open for your party',
+            style: Toon.text(15, weight: FontWeight.w700, color: Toon.on(e.color)),
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+
+Widget toolsPage(List<Entry> all) => _page('Tabletop tools', [
+  _label('The grid (phone, 172 x 164)'),
+  _wrap(all.map((e) => tile(e, w: 172, h: 164)), 12),
+  _label('3x on the panel'),
+  _wrap(all.map((e) => bare(e, 3)), 10),
+  _label('The helper banner'),
+  _wrap(all.map(banner), 10),
+  _label('"Only the host opens helpers" (52 tall on paper) · 24 tall on the panel · 24 tall on the colour'),
+  _wrap(all.map((e) => SizedBox(height: 52, child: FittedBox(child: e.art()))), 14),
+  const SizedBox(height: 10),
+  _wrap(all.map((e) => bare(e, 24 / iconH)), 10),
+  const SizedBox(height: 10),
+  _wrap(all.map(thumb), 10),
+]);
+
 Future<ui.Image> _capture(WidgetTester tester, Widget child, double width, double dpr) async {
   final key = GlobalKey();
   tester.view.physicalSize = Size(width, 5000) * dpr;
@@ -315,6 +358,47 @@ Future<void> home(WidgetTester tester, String name, Size size, double dpr) async
   }
 }
 
+/// The Tabletop screen as the app shows it, saved as
+/// `$SHOTS/tabletop_[name]_[look].png`.
+Future<void> tabletop(WidgetTester tester, String name, Size size, double dpr) async {
+  final dir = Platform.environment['SHOTS'];
+  addTearDown(() => Toon.dark = false);
+  addTearDown(tester.view.reset);
+  tester.view.physicalSize = size * dpr;
+  tester.view.devicePixelRatio = dpr;
+  for (final dark in [false, true]) {
+    Toon.dark = dark;
+    await tester.pumpWidget(
+      AccountScope(
+        key: UniqueKey(),
+        account: Account(),
+        child: PlaySetupScope(
+          setup: PlaySetup(),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: Toon.theme(),
+            builder: (context, child) => Zoom.app(child: SnackWidth(child: child!)),
+            home: const TabletopScreen(),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.takeException(), isNull);
+    if (dir == null) continue;
+    final image = await captureImage(tester.element(find.byType(MaterialApp)));
+    final bytes = await tester.runAsync(() => image.toByteData(format: ui.ImageByteFormat.png));
+    Directory(dir).createSync(recursive: true);
+    File(
+      '$dir/tabletop_${name}_${dark ? 'dark' : 'light'}.png',
+    ).writeAsBytesSync(bytes!.buffer.asUint8List());
+  }
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 1));
+}
+
 void main() {
   final only = Platform.environment['ONLY'];
   bool want(String n) => only == null || only.split(',').contains(n);
@@ -341,6 +425,19 @@ void main() {
       ('desktop_all', const Size(1366, 1500), 1.0),
     ]) {
       testWidgets('home, $name', (tester) => home(tester, name, size, dpr));
+    }
+  }
+
+  if (want('tools')) {
+    testWidgets('the Tabletop tools, every size', (tester) async {
+      await sheet(tester, 'tabletop', [() => toolsPage(tools())], width: 1500);
+    });
+    for (final (name, size, dpr) in [
+      ('small', const Size(360, 740), 3.0),
+      ('small_land', const Size(740, 360), 3.0),
+      ('desktop', const Size(1366, 768), 1.0),
+    ]) {
+      testWidgets('Tabletop, $name', (tester) => tabletop(tester, name, size, dpr));
     }
   }
 }
