@@ -315,7 +315,7 @@ final games = <GameInfo>[
     id: 'blackjack',
     notes: const BjNotes(),
     name: 'Blackjack Tables',
-    blurb: 'Twenty-one. Not a pip more.',
+    blurb: 'The dealer has no choice. You do.',
     minPlayers: 1,
     maxPlayers: 6,
     color: Toon.green,

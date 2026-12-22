@@ -150,7 +150,7 @@ class LoungeMode {
   static const bosses = LoungeMode(
     id: 'bosses',
     name: 'Boss Tables',
-    tagline: 'Five bosses. Each with a weakness.',
+    tagline: 'Five sharks. Learn their habits.',
     icon: Icons.local_fire_department_rounded,
     color: Lounge.ruby,
     open: true,
