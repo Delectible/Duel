@@ -913,6 +913,13 @@ app, re-evaluate moderation, and raise the look and feel throughout.
 - [~] **72.4 Settings**: redesigned so nothing needs explaining.
 - [~] **72.5 Quality of life**: small helpful touches in the menus and
   at the tables.
+- [~] **72.6 No hang-ups online**: find every wait where an online game
+  can stall (bots' turns, clocks, next hand, waking the server, quiet
+  live updates), measure it, fix it, keep the limits as tests.
+- [~] **72.7 Cards lift on hover**, and pick cards from the keyboard in
+  Go Fish, BS and Goofspiel.
+- [~] **72.8 Fewer check-ins**: the 2-minute heartbeat and the shared
+  tables' check-ins cost less.
 
 ### 71. Helpers as party sessions, tournaments, party polish (requested 2026-12-21)
 
