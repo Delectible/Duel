@@ -753,7 +753,7 @@ final partyGames = <GameInfo>[
     minPlayers: 2,
     maxPlayers: 6,
     color: Toon.green,
-    art: (_) => const HoldemArt(),
+    art: (_) => const TourneyArt(),
     board: (_) => const HoldemPreview(),
     rules: const [
       'Your party and bots in a field of 12, 18 or 27, at tables of six. Everyone starts with 1,500 chips.',

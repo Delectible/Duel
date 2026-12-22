@@ -420,8 +420,9 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   in `games` (party lookups, online) but isn't on home's grid. Tests open
   games with `openFromHome` (`test/screens.dart`).
 - `lib/games/catalog.dart`: the game picker's list (`GameInfo`: player
-  range, tile art (`tile_art.dart`: a small painted scene per game, about
-  84 x 64, scaled to the tile), sample `board` (`previews.dart`), `rules`, `minutes`
+  range, tile art (`tile_art.dart`: one painted character per game, 72 x 64,
+  scaled to the tile; the family's rules and drawing kit are `art_kit.dart`, its
+  contact sheets `test/icon_sheets/sheets.dart`), sample `board` (`previews.dart`), `rules`, `minutes`
   per player count, `open`; null `open` = "Soon"; `blocked(setup)` says
   why Play! is off; `partyGameOn` / `playingBadge`: the party's game
   keeps its tile lit, home's `PartyGameCard` names it). Adding a game: its folder in `lib/games/` plus one
