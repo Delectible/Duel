@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,17 +7,21 @@ import 'package:http/http.dart' as http;
 import 'identity.dart';
 import 'nested_lists.dart';
 import 'party.dart';
+import 'referee_http.dart';
+import 'link_stats.dart';
 
 /// [OnlineBackend] on Firebase: anonymous sign-in, Firestore for the live
 /// party and game, HTTPS calls to the referee on Cloud Run. Switching
 /// players ([AuthSwitch]): custom tokens from the referee (a reinstall, a
 /// move to a new phone).
 class FirebaseBackend implements OnlineBackend, AuthSwitch {
-  FirebaseBackend(this.referee, {http.Client? client}) : _http = client ?? http.Client();
+  FirebaseBackend(this.referee, {http.Client? client}) : _wire = RefereeHttp(referee, client: client);
 
   /// The referee's address (FirebaseConfig.referee).
   final String referee;
-  final http.Client _http;
+
+  /// The calls themselves (time-out, second tries: [RefereeHttp]).
+  final RefereeHttp _wire;
 
   @override
   Future<String> signIn() async {
@@ -44,42 +48,46 @@ class FirebaseBackend implements OnlineBackend, AuthSwitch {
   }
 
   @override
-  Stream<Doc?> watch(String path) => FirebaseFirestore.instance
-      .doc(path)
-      .snapshots()
-      // Offline, a document that isn't in the phone's cache comes as
-      // "missing" from the cache: that says nothing (only the server's
-      // "missing" means it's gone).
-      .where((s) => s.exists || !s.metadata.isFromCache)
-      .map(
-        // Lists inside lists come stored as {_list: [...]}.
-        (s) => s.exists ? unnestLists(s.data()) as Doc : null,
-      );
+  Stream<Doc?> watch(String path) => counted(
+    FirebaseFirestore.instance
+        .doc(path)
+        .snapshots()
+        // Offline, a document that isn't in the phone's cache comes as
+        // "missing" from the cache: that says nothing (only the server's
+        // "missing" means it's gone).
+        .where((s) => s.exists || !s.metadata.isFromCache)
+        .map(
+          // Lists inside lists come stored as {_list: [...]}.
+          (s) => s.exists ? unnestLists(s.data()) as Doc : null,
+        ),
+    LinkStats.instance,
+  );
+
+  /// [source], counted in [stats] while someone listens to it (the debug
+  /// report says how many live documents are open: one left open after
+  /// its screen closed shows there).
+  static Stream<T> counted<T>(Stream<T> source, LinkStats stats) {
+    late final StreamController<T> out;
+    StreamSubscription<T>? sub;
+    out = StreamController<T>(
+      onListen: () {
+        stats.listen();
+        sub = source.listen(out.add, onError: out.addError, onDone: out.close);
+      },
+      onPause: () => sub?.pause(),
+      onResume: () => sub?.resume(),
+      onCancel: () {
+        stats.unlisten();
+        return sub?.cancel();
+      },
+    );
+    return out.stream;
+  }
 
   @override
   Future<Doc> call(String path, [Doc body = const {}]) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     if (token == null) throw const OnlineError("You're not signed in yet. Try again.", status: 401);
-    final res = await _http
-        .post(
-          Uri.parse('$referee$path'),
-          headers: {'authorization': 'Bearer $token', 'content-type': 'application/json'},
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 20));
-    Object? json;
-    try {
-      json = jsonDecode(res.body);
-    } on FormatException {
-      json = null;
-    }
-    if (res.statusCode != 200) {
-      final error = json is Map ? json['error'] : null;
-      throw OnlineError(
-        error is String ? error : 'The server had a problem (${res.statusCode}). Try again.',
-        status: res.statusCode,
-      );
-    }
-    return (json! as Map).cast<String, Object?>();
+    return _wire.post(path, body, token: token);
   }
 }

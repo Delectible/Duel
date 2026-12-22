@@ -10,6 +10,7 @@ import '../account/stake.dart';
 import '../app_info.dart';
 import '../avatars/faces.dart';
 import '../session/away.dart';
+import '../session/live_scope.dart';
 import 'screen_kind.dart';
 
 typedef Doc = Map<String, Object?>;
@@ -21,6 +22,10 @@ class OnlineError implements Exception {
 
   /// The referee's HTTP status (404: gone, 409: out of date…), if it said.
   final int? status;
+
+  /// What every screen says when a call didn't get through at all (no
+  /// connection, or the server couldn't be reached): one wording.
+  static const unreachable = "Couldn't reach the server. Check your connection and try again.";
 
   @override
   String toString() => message;
@@ -115,12 +120,13 @@ class PartyBot {
 /// the live documents (or the referee's answer, whichever is newer).
 class PartyService extends ChangeNotifier {
   PartyService(
-    this.backend, {
+    OnlineBackend backend, {
     required this.account,
     DateTime Function()? clock,
     ValueListenable<bool>? absent,
   }) : _clock = clock ?? DateTime.now,
        _absent = absent ?? Absent.notifier {
+    this.backend = _Heard(backend, this);
     account.addListener(_accountChanged);
     Away.notifier.addListener(_awayChanged);
     _absent.addListener(_absentChanged);
@@ -132,7 +138,10 @@ class PartyService extends ChangeNotifier {
     }
   }
 
-  final OnlineBackend backend;
+  /// The online side. Every call through it is heard here: one that
+  /// doesn't get through sets [trouble], the next that does clears it,
+  /// whichever screen or service made it (tables, friends, helpers).
+  late final OnlineBackend backend;
   final Account account;
   final DateTime Function() _clock;
 
@@ -906,7 +915,7 @@ class PartyService extends ChangeNotifier {
       return e.message;
     } on Object {
       _troubled();
-      return "Couldn't reach the server. Check your connection and try again.";
+      return OnlineError.unreachable;
     } finally {
       if (!quiet) {
         busy = false;
@@ -918,13 +927,21 @@ class PartyService extends ChangeNotifier {
   // --- Staying in step ------------------------------------------------------
 
   /// Something online isn't getting through (a dropped call, a broken
-  /// listener): games show "Reconnecting…". The next good answer or live
+  /// listener): online screens show "Reconnecting…" ([Reconnecting]). The
+  /// next answer from the referee (to any call, from any screen) or live
   /// update clears it.
   bool trouble = false;
 
   void _troubled() {
     if (trouble || _disposed) return;
     trouble = true;
+    _notify();
+  }
+
+  /// The referee answered (a "no" is an answer too).
+  void _reached() {
+    if (!trouble || _disposed) return;
+    trouble = false;
     _notify();
   }
 
@@ -1199,9 +1216,47 @@ class PartyService extends ChangeNotifier {
   }
 }
 
+/// [PartyService.backend]: the real one, with every call's fate told to
+/// the service (see [PartyService.trouble]).
+class _Heard implements OnlineBackend {
+  _Heard(this._inner, this._party);
+
+  final OnlineBackend _inner;
+  final PartyService _party;
+
+  @override
+  Future<String> signIn() => _inner.signIn();
+
+  @override
+  Stream<Doc?> watch(String path) => _inner.watch(path);
+
+  @override
+  Future<Doc> call(String path, [Doc body = const {}]) async {
+    try {
+      final answer = await _inner.call(path, body);
+      _party._reached();
+      return answer;
+    } on OnlineError catch (e) {
+      // A gateway's 502 / 503 / 504 isn't the referee; "not signed in
+      // yet" (401) never left the phone. Anything else is its answer.
+      final status = e.status;
+      if (status == 502 || status == 503 || status == 504) {
+        _party._troubled();
+      } else if (status != 401) {
+        _party._reached();
+      }
+      rethrow;
+    } on Object {
+      _party._troubled();
+      rethrow;
+    }
+  }
+}
+
 /// The party, for every screen (null when this build can't go online).
-class PartyScope extends InheritedNotifier<PartyService> {
-  const PartyScope({super.key, required PartyService? party, required super.child}) : super(notifier: party);
+class PartyScope extends LiveScope<PartyService> {
+  const PartyScope({super.key, required PartyService? party, super.live, required super.child})
+    : super(notifier: party);
 
   static PartyService? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PartyScope>()?.notifier;

@@ -24,6 +24,31 @@ abstract final class Startup {
 
   static bool get ready => _pending == 0;
 
+  // --- How long it took (the debug menu's report) -----------------------------
+
+  static final _clock = Stopwatch();
+  static final _steps = <(String, int)>[];
+
+  /// main() began: the steps count from here.
+  static void begin() {
+    _steps.clear();
+    _clock
+      ..reset()
+      ..start();
+  }
+
+  /// [step] is done now ("first frame", "online", "sounds"…).
+  static void mark(String step) {
+    if (_clock.isRunning) _steps.add((step, _clock.elapsedMilliseconds));
+  }
+
+  /// [work], marked as [step] when it finishes (however it ends).
+  static Future<T> timed<T>(String step, Future<T> work) => work.whenComplete(() => mark(step));
+
+  /// "account 41 ms · first frame 380 ms · online 900 ms · …", each
+  /// counted from the start of main(); empty before [begin] (tests).
+  static String get times => [for (final (step, ms) in _steps) '$step $ms ms'].join(' · ');
+
   /// Tests and screens built on their own have no start-up to wait for.
   static bool get tracking => _started;
 }
@@ -99,6 +124,9 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
     if (waited < widget.maximum && !Startup.ready) return;
     _poll?.cancel();
     LaunchCurtain.covering.value = false;
+    // One line in the log: where the launch's time went on this device.
+    Startup.mark('curtain lifts');
+    if (Startup.times.isNotEmpty) debugPrint('startup: ${Startup.times}');
     _fade.forward().whenComplete(() {
       _loop.stop();
       if (mounted) setState(() => _up = false);

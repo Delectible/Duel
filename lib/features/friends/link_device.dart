@@ -164,7 +164,7 @@ class _LinkCodeCardState extends State<LinkCodeCard> {
     } on OnlineError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on Object {
-      if (mounted) setState(() => _error = "Couldn't reach the server. Check your connection and try again.");
+      if (mounted) setState(() => _error = OnlineError.unreachable);
     }
   }
 
@@ -438,7 +438,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     } on OnlineError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on Object {
-      if (mounted) setState(() => _error = "Couldn't reach the server. Check your connection and try again.");
+      if (mounted) setState(() => _error = OnlineError.unreachable);
     }
   }
 

@@ -97,6 +97,14 @@ class AttemptLimiter {
   static const maxPlayerWait = Duration(hours: 1);
   static const maxGlobalWait = Duration(minutes: 15);
 
+  /// Players with a wrong guess on record: trimmed of day-old ones past
+  /// [trimAt], cut to half of [maxPlayers] past that (the global limit
+  /// still slows a flood of fresh accounts).
+  static const trimAt = 200, maxPlayers = 5000;
+
+  /// How many players have a wrong guess on record (tests).
+  int get remembered => _players.length;
+
   final _players = <String, ({int fails, DateTime last})>{};
   final _globalFails = <DateTime>[];
   final _checking = <String>{};
@@ -131,8 +139,16 @@ class AttemptLimiter {
     final now = _clock();
     _players[uid] = (fails: (_players[uid]?.fails ?? 0) + 1, last: now);
     _globalFails.add(now);
-    if (_players.length > 5000) {
+    // Kept small: who failed over a day ago has waited out any backoff
+    // (an hour at most); and never more than [maxPlayers], oldest out first.
+    if (_players.length > trimAt) {
       _players.removeWhere((_, p) => now.difference(p.last) > const Duration(days: 1));
+    }
+    if (_players.length > maxPlayers) {
+      final oldest = _players.entries.toList()..sort((a, b) => a.value.last.compareTo(b.value.last));
+      for (final e in oldest.take(_players.length - maxPlayers ~/ 2)) {
+        _players.remove(e.key);
+      }
     }
   }
 

@@ -383,7 +383,7 @@ class Social extends ChangeNotifier {
     } on OnlineError catch (e) {
       return e.message;
     } on Object {
-      return "Couldn't reach the server. Check your connection and try again.";
+      return OnlineError.unreachable;
     }
   }
 
