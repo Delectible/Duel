@@ -691,7 +691,7 @@ final games = <GameInfo>[
     id: 'mahjong',
     notes: const MahjongNotes(),
     name: 'Mahjong',
-    blurb: 'American: the card, jokers, the Charleston',
+    blurb: 'Pick a hand. Tell no one.',
     // Always four at the table: bots fill the empty seats.
     minPlayers: 2,
     maxPlayers: 4,
