@@ -924,21 +924,21 @@ switched on (docs/RELEASE.md section 6).
 
 Then "do 1-4" (four extras) and a performance report from his Pixel:
 
-- [~] **78.5 Bets clear of the cards**: in Hold'em a bet moves to the nearest
+- [x] **78.5 Bets clear of the cards** → 1.14.2 · 2026-12-22 · 15bedd2: in Hold'em a bet moves to the nearest
   spot that covers no card in the middle, on every phone, either way round.
-- [~] **78.6 "We checked for you"**: back from away in online poker, the note
+- [x] **78.6 "We checked for you"** → 1.14.2 · 2026-12-22 · 15bedd2: back from away in online poker, the note
   counts turns checked for you as well as hands folded.
-- [~] **78.7 iPhone builds that retry**: when GitHub has no Mac free, the
+- [x] **78.7 iPhone builds that retry** → 1.14.2 · 2026-12-22 · 15bedd2: when GitHub has no Mac free, the
   build starts again by itself, up to three times (`ios-retry.yml`).
-- [~] **78.8 A first launch that ends in a game**: a face is already there
+- [x] **78.8 A first launch that ends in a game** → 1.14.2 · 2026-12-22 · 15bedd2: a face is already there
   (tap for another) and you type a name. Then one question: Friends (a party
   starts, invite ready), or Crazy Eights, Four in a Row or Blackjack at once,
   with a few small tips the first time. From an invite: "Join Sam's party",
   and nothing after.
-- [~] **78.9 Smoother screen openings**: his numbers put the late frames on
+- [x] **78.9 Smoother screen openings** → 1.14.2 · 2026-12-22 · 15bedd2: his numbers put the late frames on
   screens opening. Android's page change blended two whole screens on every
   frame; the old page now goes before the new one shows.
-- [~] **78.10 Promoting like Darkroom**: every push to `main` also goes to
+- [x] **78.10 Promoting like Darkroom** → 2026-12-22, first used for 1.14.2 (build 80): every push to `main` also goes to
   Play's closed testing once it's uploaded. TestFlight's Friends get x.y.0
   versions by themselves; for the rest Luca is asked.
 
