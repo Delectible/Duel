@@ -30,7 +30,15 @@ class AppInfo {
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
-    ('1.14', ['Hands nobody can peek at', 'Shuffles too big to guess', 'Smoother menus, quicker launch', 'A first game right away']),
+    (
+      '1.14',
+      [
+        'Hands nobody can peek at',
+        'Shuffles too big to guess',
+        'Smoother menus, quicker launch',
+        'A first game right away',
+      ],
+    ),
     (
       '1.13',
       [

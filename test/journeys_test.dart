@@ -104,6 +104,7 @@ void main() {
       await shot(tester, 'j1_${device}_0_age');
       await adult(tester);
       await shot(tester, 'j1_${device}_1_first_run');
+      expect(find.text('Join Sam’s party'), findsOneWidget, reason: 'the button says where it leads');
       await tester.enterText(find.byKey(const Key('welcome name')), 'Ana');
       await tester.pump();
       await tester.ensureVisible(find.byKey(const Key('welcome go')));
