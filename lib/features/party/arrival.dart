@@ -253,20 +253,30 @@ class _Hint extends StatefulWidget {
   State<_Hint> createState() => _HintState();
 }
 
-class _HintState extends State<_Hint> with SingleTickerProviderStateMixin {
-  /// In, a read, out: one run, then it's gone.
-  late final _run = AnimationController(vsync: this, duration: const Duration(seconds: 6))
-    ..forward().whenComplete(widget.onDone);
+class _HintState extends State<_Hint> {
+  /// In, a read, out. Timers, not a running animation: the table under
+  /// it stays at rest (no frames asked for while it's up).
+  var _on = false;
+  late final Timer _out;
+  Timer? _gone;
 
-  late final _show = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 4),
-    TweenSequenceItem(tween: ConstantTween(1.0), weight: 90),
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 6),
-  ]).animate(_run);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _on = true);
+    });
+    _out = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      setState(() => _on = false);
+      _gone = Timer(Motion.slow, widget.onDone);
+    });
+  }
 
   @override
   void dispose() {
-    _run.dispose();
+    _out.cancel();
+    _gone?.cancel();
     super.dispose();
   }
 
@@ -277,8 +287,9 @@ class _HintState extends State<_Hint> with SingleTickerProviderStateMixin {
     right: MediaQuery.paddingOf(context).right + 10,
     child: IgnorePointer(
       child: RepaintBoundary(
-        child: FadeTransition(
-          opacity: _show,
+        child: AnimatedOpacity(
+          opacity: _on ? 1 : 0,
+          duration: Motion.of(Motion.slow),
           child: Material(
             type: MaterialType.transparency,
             child: Container(

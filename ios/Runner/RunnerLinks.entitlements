@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Push (as Runner.entitlements) plus Universal Links: join, friend and
+     handoff links (https://duel.darkroomcamera.app/j/…, /f/…, /l/…) open
+     the app instead of Safari. Needs Associated Domains ticked on the App
+     ID com.dingo.duel (developer.apple.com > Identifiers) and the site's
+     .well-known/apple-app-site-association (web/; CI fills in the Team
+     ID). CI tries this file first when signing for TestFlight and falls
+     back to Runner.entitlements (push only) if the export refuses it, so
+     nothing breaks before the box is ticked (build-apk.yml). -->
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:duel.darkroomcamera.app</string>
+	</array>
+</dict>
+</plist>

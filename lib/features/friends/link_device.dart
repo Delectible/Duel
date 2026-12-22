@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr/qr.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/account/account.dart';
 import '../../core/debug/web_info.dart';
 import '../../core/online/doing.dart';
+import '../../core/online/handoff_link.dart';
 import '../../core/online/party.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/online/social.dart';
@@ -129,9 +131,16 @@ class _WebPushButtonState extends State<WebPushButton> {
 /// A code (and its QR) for the other device, good for ten minutes, with
 /// Copy. [start]: ask for one at once; else a "Show a code" button first.
 class LinkCodeCard extends StatefulWidget {
-  const LinkCodeCard({super.key, this.start = false});
+  const LinkCodeCard({super.key, this.start = false, this.appButton});
 
   final bool start;
+
+  /// An "Open Duel" button that hands this player to the app on the same
+  /// phone (null: an Android phone's or tablet's browser; tests say).
+  final bool? appButton;
+
+  /// Opens the app with the handoff link (tests put their own here).
+  static Future<void> Function(String url) open = (url) => launchUrl(Uri.parse(url));
 
   @override
   State<LinkCodeCard> createState() => _LinkCodeCardState();
@@ -232,6 +241,21 @@ class _LinkCodeCardState extends State<LinkCodeCard> {
           ),
           if (!over) ...[
             const SizedBox(height: 4),
+            // The same phone: straight into the app as you (or to Google
+            // Play, and this button again once it's installed).
+            if (widget.appButton ??
+                (kIsWeb &&
+                    defaultTargetPlatform == TargetPlatform.android &&
+                    ScreenKind.here != ScreenKind.desktop)) ...[
+              ToonButton(
+                key: const Key('link open app'),
+                color: Toon.green,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                onPressed: () => unawaited(LinkCodeCard.open(HandoffLink.intent(link.code))),
+                child: Text('Open Duel', style: Toon.text(18, weight: FontWeight.w700)),
+              ),
+              const SizedBox(height: 8),
+            ],
             ToonButton(
               key: const Key('link copy'),
               color: Toon.card,
@@ -250,7 +274,15 @@ class _LinkCodeCardState extends State<LinkCodeCard> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-              child: QrPicture(text: link.code, size: 150),
+              // The handoff link: a phone's camera opens it (in Duel if
+              // it's there, else in its browser) and the device is linked.
+              child: QrPicture(key: const Key('link qr'), text: HandoffLink.url(link.code), size: 150),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Or point the other device’s camera here.',
+              textAlign: TextAlign.center,
+              style: Toon.text(13, color: Toon.inkLight),
             ),
           ],
           const SizedBox(height: 8),
@@ -302,6 +334,46 @@ const _linkOutHow =
     'open tap "Link it", or go to Settings > Your devices. Both then play as you: the same balance, '
     'friends, things you own and record.';
 
+/// From the browser: carry this player over to the app (the phone's own,
+/// or a phone beside a computer). The same code as [LinkOutScreen], said
+/// for someone who has never heard of linking.
+class HandoffScreen extends StatelessWidget {
+  const HandoffScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final desk = ScreenKind.here == ScreenKind.desktop;
+    return DoingMark(
+      doing: DoingNow.menu,
+      child: Scaffold(
+        body: SplitPage(
+          left: [
+            _header(context, desk ? 'Continue on your phone' : 'Continue in the app'),
+            const SizedBox(height: 16),
+            Text(
+              desk
+                  ? 'Point your phone’s camera at the code. Duel opens there as you: the same name, '
+                        'friends, balance and party. No app on it yet? It opens in the phone’s browser, '
+                        'still as you.'
+                  : 'Open Duel and it carries on as you: the same name, friends, balance and party. '
+                        'No app yet? The button goes to the store; once it’s installed, come back to '
+                        'this page and press it again.',
+              style: Toon.text(16, weight: FontWeight.w500),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Or copy the code, open the app, and on its first screen choose Link it, then Paste.',
+              style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+            ),
+            const SizedBox(height: 16),
+          ],
+          right: const [LinkCodeCard(start: true), SizedBox(height: 16)],
+        ),
+      ),
+    );
+  }
+}
+
 /// Typing in the other device's code: this device then plays as that
 /// player (its own account is left behind). A 1.7 phone's move code works
 /// here too.
@@ -327,7 +399,8 @@ class _LinkCodeEntryState extends State<LinkCodeEntry> {
     if (social == null || _busy) return;
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
-    final error = await social.linkIn(_code.text);
+    // A pasted handoff link works as well as its code.
+    final error = await social.linkIn(HandoffLink.codeFrom(_code.text));
     if (!mounted) return;
     setState(() => _busy = false);
     final account = AccountScope.read(context);
@@ -337,6 +410,23 @@ class _LinkCodeEntryState extends State<LinkCodeEntry> {
         SnackBar(content: Text(error ?? 'Welcome back${account.name == 'You' ? '' : ', ${account.name}'}!')),
       );
     if (error == null) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  /// What was copied on the other device (its code, or the handoff link).
+  Future<void> _paste() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    final code = HandoffLink.codeFrom(text).toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    if (!mounted) return;
+    if (code.length != 8) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('No code copied yet. Copy it on the other device first.')),
+        );
+      return;
+    }
+    _code.text = code;
+    await _go();
   }
 
   @override
@@ -364,6 +454,25 @@ class _LinkCodeEntryState extends State<LinkCodeEntry> {
               hintText: 'ABCD1234',
             ),
             onSubmitted: (_) => _go(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Copied in the browser ("Continue in the app"): no typing.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ToonButton(
+            key: const Key('link paste'),
+            color: Toon.card,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            onPressed: _busy ? null : _paste,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.content_paste_rounded, size: 18),
+                const SizedBox(width: 6),
+                Text('Paste', style: Toon.text(15)),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 12),

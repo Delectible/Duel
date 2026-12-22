@@ -6,6 +6,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/account/account.dart';
 import '../../core/debug/web_info.dart';
+import '../../core/online/party.dart';
+import '../../core/online/screen_kind.dart';
+import '../../core/online/social.dart';
+import '../friends/link_device.dart';
 import '../../core/theme/toon.dart';
 import '../../core/web/web_page.dart';
 
@@ -79,6 +83,9 @@ class _GetTheAppState extends State<GetTheApp> {
   );
 
   Widget _line(BuildContext context, Account account, bool iphone) {
+    // Online: the app as the same player (name, friends, balance, the
+    // party you're in), not a stranger's fresh install.
+    if (!iphone && Social.of(PartyScope.of(context)) != null) return _carryOn(context, account);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: ToonBox(
@@ -117,6 +124,42 @@ class _GetTheAppState extends State<GetTheApp> {
       ),
     );
   }
+}
+
+extension on _GetTheAppState {
+  Widget _carryOn(BuildContext context, Account account) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: ToonBox(
+      key: const Key('continue in app'),
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+      child: Row(
+        children: [
+          const Icon(Icons.install_mobile_rounded),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              ScreenKind.here == ScreenKind.desktop
+                  ? 'Take this player to your phone.'
+                  : 'Take this player to the app.',
+              style: Toon.text(15),
+            ),
+          ),
+          TextButton(
+            key: const Key('continue in app go'),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HandoffScreen())),
+            child: Text('Continue', style: Toon.text(15, color: Toon.purple)),
+          ),
+          IconButton(
+            key: const Key('get the app close'),
+            tooltip: 'Not now',
+            onPressed: () => _close(account),
+            icon: Icon(Icons.close_rounded, color: Toon.muted),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// How to add Duel to an iPhone's Home Screen (Safari, or Chrome on iOS).

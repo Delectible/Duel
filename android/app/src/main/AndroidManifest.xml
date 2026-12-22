@@ -47,6 +47,8 @@
                 <data android:host="duel.darkroomcamera.app" />
                 <data android:pathPrefix="/j/" />
                 <data android:pathPrefix="/f/" />
+                <!-- "Continue in the app" from the browser (handoff_link.dart). -->
+                <data android:pathPrefix="/l/" />
             </intent-filter>
             <meta-data
                 android:name="flutter_deeplinking_enabled"

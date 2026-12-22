@@ -40,3 +40,12 @@
 # Android App Links checks this file.
 /.well-known/assetlinks.json
   Content-Type: application/json
+
+# iOS Universal Links checks this one (no extension: say what it is).
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+
+# The picture shared links show. A day, so a new one gets round.
+/share.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
