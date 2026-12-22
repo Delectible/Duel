@@ -9,6 +9,9 @@ class LinkStats {
 
   var calls = 0, retried = 0, failed = 0;
 
+  /// Wake-up pings sent (`RefereeHttp.ping`).
+  var pings = 0;
+
   /// Live documents being listened to now, and the most at once.
   var listening = 0, mostListening = 0;
 
@@ -30,7 +33,7 @@ class LinkStats {
   /// One line for the report.
   String get summary {
     final avg = _answered == 0 ? 0 : (_totalMs / _answered).round();
-    return '$calls calls ($retried second tries, $failed not through), '
+    return '$calls calls ($retried second tries, $failed not through), $pings wake-up pings, '
         'answers $avg ms on average, slowest $_slowestMs ms; '
         'listening to $listening live documents (most at once: $mostListening)';
   }

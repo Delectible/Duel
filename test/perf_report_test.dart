@@ -64,7 +64,7 @@ void main() {
       ..unlisten();
     expect(
       s.summary,
-      '12 calls (2 second tries, 1 not through), answers 200 ms on average, slowest 300 ms; '
+      '12 calls (2 second tries, 1 not through), 0 wake-up pings, answers 200 ms on average, slowest 300 ms; '
       'listening to 1 live documents (most at once: 2)',
     );
   });

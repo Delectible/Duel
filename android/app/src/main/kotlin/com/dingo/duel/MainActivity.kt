@@ -37,6 +37,18 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         preferFastestRefreshRate()
+        clearNotifications()
+    }
+
+    // In front: whatever Duel's notifications said ("your turn", an
+    // invite) is on screen now, or waiting in Friends. None is left in
+    // the shade to say "your turn" after the move.
+    private fun clearNotifications() {
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancelAll()
+        } catch (e: Exception) {
+            // Not worth a crash.
+        }
     }
 
     // The debug menu's "Screen" line (Settings, long-press About).

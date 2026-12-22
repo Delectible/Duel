@@ -168,7 +168,7 @@ class _BjLobbyState extends State<BjLobby> {
     final first = !_looked;
     _looked = true;
     if (first) {
-      _wakeNote = Timer(const Duration(seconds: 3), () {
+      _wakeNote = Timer(PartyService.wakeSaid, () {
         if (mounted && _docs == null) setState(() => _waking = true);
       });
     }

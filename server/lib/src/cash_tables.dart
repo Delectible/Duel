@@ -243,6 +243,7 @@ extension CashTables on Referee {
     String? device,
     int rules = cashRules,
     int? beat,
+    bool cards = false,
   }) async => {
     ...await _cashTick(
       p,
@@ -256,6 +257,12 @@ extension CashTables on Referee {
     ),
     // This referee understands a check-in's `beat` ([Presence]).
     'beats': 1,
+    // The caller's own two cards, when it asks ([cards]): they normally
+    // come by their own live document, which a phone whose listener has
+    // gone deaf never gets. Their own only (the path is theirs); read
+    // after the step, so a hand this very tick dealt is the one answered.
+    // One read more, only for a phone that asks.
+    if (cards) 'mine': await store.get('cash/${_stake(stakeName).name}/hands/${p.uid}'),
   };
 
   Future<Doc> _cashTick(

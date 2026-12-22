@@ -1,5 +1,6 @@
 import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -263,10 +264,38 @@ class _SpadesScreenState extends State<SpadesScreen> {
 /// they'd like as a partner (kept secret); then the server seats the
 /// teams (two who want each other always sit together; a coin toss
 /// settles the rest).
-class PartnerPicker extends StatelessWidget {
+class PartnerPicker extends StatefulWidget {
   const PartnerPicker({super.key, required this.party});
 
   final PartyService party;
+
+  @override
+  State<PartnerPicker> createState() => _PartnerPickerState();
+}
+
+class _PartnerPickerState extends State<PartnerPicker> {
+  PartyService get party => widget.party;
+
+  /// The pick just tapped, on its way to the referee (the seat, -1 for no
+  /// preference; null: none): its button shows it at once, the others wait.
+  int? _picked;
+
+  void _pick(int want) {
+    if (_picked != null) return;
+    setState(() => _picked = want);
+    unawaited(
+      party.move({'kind': 'partner', 'want': want}).then((e) {
+        if (!mounted) return;
+        // Refused, or it never got there: pick again.
+        if (e != null) {
+          setState(() => _picked = null);
+          ScaffoldMessenger.maybeOf(context)
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(e)));
+        }
+      }),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -319,16 +348,16 @@ class PartnerPicker extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: ToonButton(
                             key: Key('partner $s'),
-                            color: Toon.card,
-                            onPressed: party.busy ? null : () => party.move({'kind': 'partner', 'want': s}),
-                            child: Text('${names[s]}'),
+                            color: _picked == s ? Toon.yellow : Toon.card,
+                            onPressed: party.busy || _picked != null ? null : () => _pick(s),
+                            child: Pending(on: _picked == s, child: Text('${names[s]}')),
                           ),
                         ),
                       ToonButton(
                         key: const Key('partner any'),
-                        color: Toon.card,
-                        onPressed: party.busy ? null : () => party.move({'kind': 'partner', 'want': -1}),
-                        child: const Text('No preference'),
+                        color: _picked == -1 ? Toon.yellow : Toon.card,
+                        onPressed: party.busy || _picked != null ? null : () => _pick(-1),
+                        child: Pending(on: _picked == -1, child: const Text('No preference')),
                       ),
                     ],
                     const SizedBox(height: 10),

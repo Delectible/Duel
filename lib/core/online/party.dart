@@ -11,6 +11,8 @@ import '../app_info.dart';
 import '../avatars/faces.dart';
 import '../session/away.dart';
 import '../session/live_scope.dart';
+import 'doing.dart';
+import 'join_link.dart';
 import 'screen_kind.dart';
 
 typedef Doc = Map<String, Object?>;
@@ -44,6 +46,14 @@ abstract interface class OnlineBackend {
 
   /// POSTs [body] to the referee at [path]; throws [OnlineError].
   Future<Doc> call(String path, [Doc body = const {}]);
+}
+
+/// A backend whose referee can be woken without asking it anything
+/// (Cloud Run starts an instance on the first request after a quiet
+/// spell, which takes seconds): [wake] completes once it's up, and throws
+/// if it couldn't be reached. No sign-in, nothing read or written.
+abstract interface class Wakeable {
+  Future<void> wake();
 }
 
 /// Someone in your party.
@@ -127,9 +137,16 @@ class PartyService extends ChangeNotifier {
   }) : _clock = clock ?? DateTime.now,
        _absent = absent ?? Absent.notifier {
     this.backend = _Heard(backend, this);
+    _waker = backend is Wakeable ? backend as Wakeable : null;
     account.addListener(_accountChanged);
     Away.notifier.addListener(_awayChanged);
     _absent.addListener(_absentChanged);
+    Doing.notifier.addListener(_doingChanged);
+    JoinLink.pending.addListener(_linkArrived);
+    FriendLink.pending.addListener(_linkArrived);
+    // The app has just opened: the referee starts waking now, before the
+    // sign-in and the first real call are ready to go.
+    warm();
     final saved = account.partyId;
     if (saved != null) {
       unawaited(_resume(saved));
@@ -178,6 +195,7 @@ class PartyService extends ChangeNotifier {
     _screen = screen;
     screenGame = game;
     _opening = false;
+    warm();
     _expect();
     _scheduleClaim();
     // While a game is on screen (live or finished), the watchdog runs
@@ -460,24 +478,23 @@ class PartyService extends ChangeNotifier {
   Future<String?> setMode(String mode) => _run(() async {
     final id = partyId;
     if (id == null) return;
-    final p = await backend.call('/v1/parties/$id/mode', {'mode': mode});
-    if (p['id'] == id) {
-      party = p;
-      _notify();
-    }
+    // Shown at once (the choice lights up, votes clear); the referee's
+    // answer is the truth a moment later, and a refusal takes it back.
+    await _hoping('mode', (p) => {...p, 'mode': mode, 'votes': const <String, Object?>{}}, () async {
+      final p = await backend.call('/v1/parties/$id/mode', {'mode': mode});
+      if (p['id'] == id) _heardParty(p);
+    });
   });
 
   /// Host: the bots that sit in (replaces the list).
   Future<String?> setBots(List<PartyBot> bots) => _run(() async {
     final id = partyId;
     if (id == null) return;
-    final p = await backend.call('/v1/parties/$id/bots', {
-      'bots': [for (final b in bots) b.toJson()],
+    final list = [for (final b in bots) b.toJson()];
+    await _hoping('bots', (p) => {...p, 'bots': list}, () async {
+      final p = await backend.call('/v1/parties/$id/bots', {'bots': list});
+      if (p['id'] == id) _heardParty(p);
     });
-    if (p['id'] == id) {
-      party = p;
-      _notify();
-    }
   });
 
   /// Your own cards in the current game (card games), live.
@@ -497,19 +514,84 @@ class PartyService extends ChangeNotifier {
   Future<String?> vote(String gameId, {int stake = 0, Doc options = const {}}) => _run(() async {
     final id = partyId;
     if (id == null) throw const OnlineError('Make or join a party first.');
-    final p = await backend.call('/v1/parties/$id/vote', {
-      'game': gameId,
-      'stake': stake,
-      'options': options,
-    });
-    final match = p['match'];
-    if (match is Map) {
-      _take(match.cast<String, Object?>(), adopt: true);
-    } else if (p['id'] == id) {
-      party = p;
-      _notify();
-    }
+    final me = uid;
+    // Your vote shows at once (the last one in starts the game instead).
+    await _hoping(
+      'vote',
+      (p) => me == null
+          ? p
+          : {
+              ...p,
+              'votes': {
+                ...?(p['votes'] as Map?),
+                me: {'game': gameId, 'stake': stake, 'options': options},
+              },
+            },
+      () async {
+        final p = await backend.call('/v1/parties/$id/vote', {
+          'game': gameId,
+          'stake': stake,
+          'options': options,
+        });
+        final match = p['match'];
+        if (match is Map) {
+          _take(match.cast<String, Object?>(), adopt: true);
+        } else if (p['id'] == id) {
+          _heardParty(p);
+        }
+      },
+    );
   });
+
+  // --- Shown before the referee answers ---------------------------------------
+
+  /// The party as the referee last had it (its live document, or a call's
+  /// answer); [party] is that with what this phone has asked for and not
+  /// yet heard back about laid over it ([_hopes]).
+  Doc? _partyTruth;
+  final _hopes = <String, Doc Function(Doc)>{};
+
+  /// What's on its way to the referee, by what it is ('mode', 'bots',
+  /// 'vote'): shown already, not yet confirmed.
+  bool sending(String what) => _hopes.containsKey(what);
+
+  /// The party's truth is now [p]: shown with this phone's hopes over it.
+  void _heardParty(Doc p) {
+    _partyTruth = p;
+    party = _hoped(p);
+    _notify();
+  }
+
+  Doc _hoped(Doc p) {
+    var out = p;
+    for (final h in _hopes.values) {
+      out = h(out);
+    }
+    return out;
+  }
+
+  /// Shows [change] on the party now, sends it ([call], which takes the
+  /// answer), and takes the change back if the referee says no or can't be
+  /// reached. A live document arriving meanwhile (still the old party)
+  /// doesn't undo it on screen.
+  Future<void> _hoping(String what, Doc Function(Doc) change, Future<void> Function() call) async {
+    final truth = _partyTruth ?? party;
+    if (truth == null) return call();
+    _partyTruth = truth;
+    _hopes[what] = change;
+    party = _hoped(truth);
+    _notify();
+    try {
+      await call();
+    } finally {
+      _hopes.remove(what);
+      final now = _partyTruth;
+      if (now != null && party != null && !_disposed) {
+        party = _hoped(now);
+        _notify();
+      }
+    }
+  }
 
   /// The party this player is in, as the referee says (joined on another
   /// of their devices): followed here too, unless this one is in a party.
@@ -630,7 +712,8 @@ class PartyService extends ChangeNotifier {
   }
 
   void _follow(Doc p) {
-    party = p;
+    _partyTruth = p;
+    party = _hoped(p);
     account.partyId = p['id'] as String?;
     _watchParty(p['id']! as String);
     _notify();
@@ -672,7 +755,8 @@ class PartyService extends ChangeNotifier {
   /// update on the way, so it only moves this phone off a game that's
   /// over (never off a live one onto an older one).
   void _takeParty(Doc p, {bool live = false}) {
-    party = p;
+    _partyTruth = p;
+    party = _hoped(p);
     final m = p['matchId'] as String?;
     if (m != null && m != _matchId && (live || match == null || match!['status'] != 'live')) {
       _watchMatch(m);
@@ -855,6 +939,8 @@ class PartyService extends ChangeNotifier {
     unawaited(_mineSub?.cancel());
     _partySub = _matchSub = _mineSub = null;
     party = match = mine = null;
+    _partyTruth = null;
+    _hopes.clear();
     _matchId = null;
     account
       ..partyId = null
@@ -905,7 +991,25 @@ class PartyService extends ChangeNotifier {
   /// everyone still in has asked. Stopped early, or the host isn't playing
   /// in it ([asksHost]): it asks the host, whose own press starts it
   /// afresh for the party. [start]: the host starts it now, whoever asked.
-  Future<String?> rematch({bool start = false}) => _matchCall('rematch', body: {if (start) 'start': true});
+  Future<String?> rematch({bool start = false}) async {
+    // Heard at once: the button says Waiting… (or Asked Sam, or Starting…)
+    // before the referee answers, and says Rematch again if it says no.
+    final id = match?['id'] as String?;
+    _rematchAsked = id;
+    _rematchStarts = start;
+    _notify();
+    try {
+      return await _matchCall('rematch', body: {if (start) 'start': true});
+    } finally {
+      if (_rematchAsked == id) _rematchAsked = null;
+      _notify();
+    }
+  }
+
+  /// The match this phone has just asked a rematch of (its call is on its
+  /// way), and whether that was the host starting it.
+  String? _rematchAsked;
+  var _rematchStarts = false;
 
   /// Whether a rematch of [m] (over) waits on the host's say rather than a
   /// vote: stopped early (ended, left, timed out), too few still in, or
@@ -938,7 +1042,9 @@ class PartyService extends ChangeNotifier {
         if (e != null) onError?.call(e);
       }),
     );
-    final asked = ((m['rematch'] as List?) ?? const []).contains(uid);
+    final asking = _rematchAsked != null && _rematchAsked == m['id'];
+    if (asking && _rematchStarts) return (label: 'Starting…', press: null);
+    final asked = asking || ((m['rematch'] as List?) ?? const []).contains(uid);
     if (isHost && (hostStarts || asksHost(m))) return (label: 'Rematch', press: () => send(start: true));
     // Watched it (joined during it): in the next one, not a vote here.
     if (_seat(m) < 0) return (label: 'Rematch', press: null);
@@ -1052,6 +1158,82 @@ class PartyService extends ChangeNotifier {
     }
   }
 
+  // --- The referee awake before it's needed --------------------------------------
+
+  /// The referee counts as awake this long after it last answered
+  /// anything (Cloud Run keeps an idle instance for up to 15 minutes, and
+  /// promises nothing): past it, [warm] pings.
+  static const warmFor = Duration(minutes: 5);
+
+  /// A wake that takes longer than this is said ("Waking the tables…":
+  /// [waking]); a quicker one is nobody's business.
+  static const wakeSaid = Duration(milliseconds: 1500);
+
+  /// When the referee last answered (a call's answer, a refusal, a ping).
+  DateTime? _answeredAt;
+  DateTime? _wakingSince;
+  Timer? _wakeNote;
+  Wakeable? _waker;
+
+  /// The referee is taking its time to wake up: a ping has been out for
+  /// [wakeSaid] and nothing has answered yet. Screens that wait on it say
+  /// so; nothing is said for a wake quicker than that.
+  bool get waking {
+    final since = _wakingSince;
+    return since != null && _clock().difference(since) >= wakeSaid;
+  }
+
+  /// Wakes the referee if it may have gone to sleep (nothing heard from
+  /// it for [warmFor]): one unsigned request that reads nothing
+  /// (`GET /health`). Called when the app opens or comes back to the
+  /// front, when a party / table / game screen opens, when a join or
+  /// friend link arrives, and by [keepWarm]. Never in the background, and
+  /// not for a player still on the welcome screen (never online yet)
+  /// unless [asked] (a link they tapped).
+  void warm({bool asked = false}) {
+    if (_disposed || Away.now || _wakingSince != null) return;
+    if (!asked && account.newPlayer) return;
+    final waker = _waker;
+    if (waker == null) return;
+    final now = _clock(), last = _answeredAt;
+    if (last != null && now.difference(last) < warmFor) return;
+    _wakingSince = now;
+    _wakeNote = Timer(wakeSaid, () {
+      if (_wakingSince != null) _notify();
+    });
+    unawaited(
+      waker.wake().then<void>((_) => _reached(), onError: (Object _) {}).whenComplete(() {
+        final said = waking;
+        _wakingSince = null;
+        _wakeNote?.cancel();
+        if (said) _notify();
+      }),
+    );
+  }
+
+  /// While a party, table or game screen is in front: [warm], so the
+  /// referee doesn't nod off between check-ins (the hello is every ten
+  /// minutes). No timer of its own: [Social]'s heartbeat calls it.
+  void keepWarm() {
+    if (_screen != null || _tableScreens.contains(Doing.now.kind)) warm();
+  }
+
+  /// The party's screen and the shared tables (a party game says
+  /// [showing] itself).
+  static const _tableScreens = {'party', 'cash', 'bj'};
+
+  /// A screen opened: the party's, a shared table's, or (in a party) any
+  /// menu on the way to a game.
+  void _doingChanged() {
+    final kind = Doing.now.kind;
+    if (_tableScreens.contains(kind) || (kind == 'menu' && (inParty || account.partyId != null))) warm();
+  }
+
+  /// A join or friend link was tapped: the referee is about to be asked.
+  void _linkArrived() {
+    if (JoinLink.pending.value != null || FriendLink.pending.value != null) warm(asked: true);
+  }
+
   // --- Staying in step ------------------------------------------------------
 
   /// Something online isn't getting through (a dropped call, a broken
@@ -1068,6 +1250,7 @@ class PartyService extends ChangeNotifier {
 
   /// The referee answered (a "no" is an answer too).
   void _reached() {
+    _answeredAt = _clock();
     if (!trouble || _disposed) return;
     trouble = false;
     _notify();
@@ -1336,6 +1519,7 @@ class PartyService extends ChangeNotifier {
       unawaited(_resume(later));
       return;
     }
+    warm();
     unawaited(hello());
     if (playing) unawaited(refresh());
     // A listener waiting to try again (maybe a long wait by now): at once.
@@ -1365,6 +1549,10 @@ class PartyService extends ChangeNotifier {
     _screenTick?.cancel();
     IdleWatch.expect(this, false);
     _absent.removeListener(_absentChanged);
+    Doing.notifier.removeListener(_doingChanged);
+    JoinLink.pending.removeListener(_linkArrived);
+    FriendLink.pending.removeListener(_linkArrived);
+    _wakeNote?.cancel();
     _relistenMatch?.cancel();
     _relistenParty?.cancel();
     Away.notifier.removeListener(_awayChanged);

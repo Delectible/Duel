@@ -16,7 +16,9 @@ class Push {
     this.data = const {},
     this.onlyIfAway = false,
     this.inboxOnly = false,
+    this.noNote = false,
     this.tag,
+    this.ttl,
   });
 
   final String uid;
@@ -31,9 +33,22 @@ class Push {
   /// reminder of something already sent.
   final bool inboxOnly;
 
+  /// No `inbox/{uid}` note though it goes out whoever's there (a turn
+  /// nudge: an open app shows the game itself).
+  final bool noNote;
+
   /// Notifications with the same tag replace each other on the phone (a
-  /// rematch ask naming one more person): null, each stands alone.
+  /// rematch ask naming one more person; a party's "started" and "your
+  /// turn"), and one still on its way is dropped for the newer: null,
+  /// each stands alone.
   final String? tag;
+
+  /// Not worth delivering after this long (a phone that was off: "your
+  /// turn" once the turn has run out). Null: FCM's own four weeks.
+  final Duration? ttl;
+
+  /// The words that mute it on a device (`mute` in its hello): its kind.
+  String get kind => data['kind'] ?? '';
 
   /// The same, with its inbox `note` id in [data].
   Push withNote(String id) => Push(
@@ -43,7 +58,9 @@ class Push {
     data: {...data, 'note': id},
     onlyIfAway: onlyIfAway,
     inboxOnly: inboxOnly,
+    noNote: noNote,
     tag: tag,
+    ttl: ttl,
   );
 
   @override
@@ -106,33 +123,48 @@ class FcmPusher implements Pusher {
     _ => '$site/',
   };
 
+  /// What FCM is sent for [push] ([now]: when an iPhone's copy runs out
+  /// is a time of day). Every kind goes at once (Android HIGH wakes a
+  /// dozing phone, APNs 10, web push "high"): they're all someone waiting.
+  /// With a [Push.ttl] it's dropped rather than delivered late; with a
+  /// [Push.tag] a newer one replaces it, shown or still on its way.
+  static Map<String, Object?> message(String token, Push push, DateTime now) {
+    final ttl = push.ttl?.inSeconds;
+    return {
+      'token': token,
+      'notification': {'title': push.title, 'body': push.body},
+      'data': push.data,
+      'android': {
+        'priority': 'HIGH',
+        'ttl': ?(ttl == null ? null : '${ttl}s'),
+        'collapse_key': ?push.tag,
+        'notification': {'channel_id': channel, 'tag': ?push.tag},
+      },
+      'apns': {
+        'headers': {
+          'apns-priority': '10',
+          'apns-collapse-id': ?push.tag,
+          'apns-expiration': ?(ttl == null ? null : '${now.millisecondsSinceEpoch ~/ 1000 + ttl}'),
+        },
+        'payload': {
+          'aps': {'sound': 'default'},
+        },
+      },
+      // The browser: a tap opens this (an invite's join link).
+      'webpush': {
+        'headers': {'Urgency': 'high', 'TTL': ?(ttl == null ? null : '$ttl')},
+        'notification': {'tag': ?push.tag},
+        'fcm_options': {'link': webLink(push)},
+      },
+    };
+  }
+
   @override
   Future<Sent> send(String token, Push push) async {
     final res = await _client.post(
       Uri.parse('https://fcm.googleapis.com/v1/projects/$projectId/messages:send'),
       headers: {'content-type': 'application/json'},
-      body: jsonEncode({
-        'message': {
-          'token': token,
-          'notification': {'title': push.title, 'body': push.body},
-          'data': push.data,
-          'android': {
-            'priority': 'HIGH',
-            'notification': {'channel_id': channel, 'tag': ?push.tag},
-          },
-          'apns': {
-            'headers': {'apns-collapse-id': ?push.tag},
-            'payload': {
-              'aps': {'sound': 'default'},
-            },
-          },
-          // The browser: a tap opens this (an invite's join link).
-          'webpush': {
-            'notification': {'tag': ?push.tag},
-            'fcm_options': {'link': webLink(push)},
-          },
-        },
-      }),
+      body: jsonEncode({'message': message(token, push, DateTime.now())}),
     );
     if (res.statusCode == 200) return Sent.ok;
     // UNREGISTERED (404), a token from another project (403), or a token
@@ -179,7 +211,7 @@ class Outbox implements Store {
     final q = _queues[tx];
     if (q == null) return;
     q.pushes.add(push);
-    if (push.onlyIfAway) q.lookUp(push.uid);
+    if (push.onlyIfAway || push.noNote) q.lookUp(push.uid);
   }
 
   /// In the app this long after its last hello (the app says hello every
@@ -227,14 +259,27 @@ class Outbox implements Store {
     return here(player);
   }
 
-  /// [player]'s push tokens: one per device that sent one.
-  static Set<String> tokens(Doc? player) {
+  /// The kinds of notification a device may switch off (`mute` in its
+  /// hello, 1.13: "Your turn" in Settings).
+  static const mutable = {'turn'};
+
+  /// [player]'s push tokens: one per device that sent one, less those
+  /// that have switched [kind] off.
+  static Set<String> tokens(Doc? player, {String? kind}) {
     final devices = player?['devices'];
+    bool muted(Map<Object?, Object?> d) =>
+        kind != null && d['mute'] is List && (d['mute'] as List).contains(kind);
+    final quiet = {
+      if (devices is Map)
+        for (final d in devices.values)
+          if (d is Map && muted(d)) d['fcm'],
+    };
     return {
       if (devices is Map)
         for (final d in devices.values)
-          if (d is Map && d['fcm'] is String && (d['fcm'] as String).isNotEmpty) d['fcm'] as String,
-      if (player?['fcm'] case final String t when t.isNotEmpty) t,
+          if (d is Map && !muted(d) && d['fcm'] is String && (d['fcm'] as String).isNotEmpty)
+            d['fcm'] as String,
+      if (player?['fcm'] case final String t when t.isNotEmpty && !quiet.contains(t)) t,
     };
   }
 
@@ -276,9 +321,10 @@ class Outbox implements Store {
     for (final raw in pushes)
       () async {
         final now = _clock();
-        final p = raw.onlyIfAway ? raw : raw.withNote('${now.microsecondsSinceEpoch}${_seq++}');
+        final bare = raw.onlyIfAway || raw.noNote;
+        final p = bare ? raw : raw.withNote('${now.microsecondsSinceEpoch}${_seq++}');
         // The note and the look-up go out together.
-        final noted = p.onlyIfAway
+        final noted = bare
             ? null
             : inner.transaction((tx) async {
                 tx.set('inbox/${p.uid}', {
@@ -300,7 +346,7 @@ class Outbox implements Store {
         ).wait;
         if (p.onlyIfAway && present(player, now)) return;
         await Future.wait([
-          for (final token in tokens(player))
+          for (final token in tokens(player, kind: p.kind))
             () async {
               if (await pusher.send(token, p) == Sent.badToken) await _drop(p.uid, token);
             }(),

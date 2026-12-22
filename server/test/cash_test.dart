@@ -90,6 +90,28 @@ void main() {
     expect(lobby['mine'], 'kitchen');
   });
 
+  test(
+    'a tick that asks for cards answers the caller\'s own two (a deaf listener), nobody else\'s',
+    () async {
+      await ref.cashSit(luca, 'kitchen', 1000);
+      await ref.cashSit(sam, 'kitchen', 1000);
+      await play(1);
+      now = now.add(const Duration(seconds: 6));
+      // The tick that deals the next hand already answers its cards.
+      final t = await ref.cashTick(luca, 'kitchen', here: true, cards: true);
+      final mine = t['mine']! as Map;
+      expect(mine['no'], (t['hand']! as Map)['no']);
+      expect(mine['cards'], (await store.get('cash/kitchen/hands/luca'))!['cards']);
+      expect(mine['cards'], isNot((await store.get('cash/kitchen/hands/sam'))!['cards']));
+      // Not saved on the table, and not sent unless asked for.
+      expect((await store.get('cash/kitchen'))!.containsKey('mine'), isFalse);
+      expect((await ref.cashTick(luca, 'kitchen', here: true)).containsKey('mine'), isFalse);
+      // Someone not at the table gets nothing of anyone's.
+      const kit = Player(uid: 'kit', name: 'Kit');
+      expect((await ref.cashTick(kit, 'kitchen', here: true, cards: true))['mine'], isNull);
+    },
+  );
+
   test('a person who stops answering is stood up after two turns', () async {
     var t = await ref.cashSit(luca, 'kitchen', 1000);
     for (

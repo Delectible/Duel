@@ -53,11 +53,14 @@ class CashService {
   /// quiet). [deal] false: only checking in (still showing the last hand).
   /// Stepped away ([Absent]): says so instead (sat out at once).
   /// [beat]: this phone checks in only that often (seconds: [TableBeat]).
-  Future<Doc> tick(CashStake stake, {bool deal = true, int? beat}) =>
+  /// [cards]: the answer carries your own cards too (`mine`), for when
+  /// their live document isn't arriving.
+  Future<Doc> tick(CashStake stake, {bool deal = true, int? beat, bool cards = false}) =>
       backend.call('/v1/cash/${stake.name}/tick', {
         if (Absent.now) 'away': true else 'here': true,
         'beat': ?beat,
         if (!deal) 'deal': false,
+        if (cards) 'cards': true,
         'device': ?party.device,
         'rules': cashRules,
       });

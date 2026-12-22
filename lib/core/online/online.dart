@@ -29,13 +29,16 @@ abstract final class Online {
 
   static bool get configured => _options != null;
 
-  static Future<void> start() async {
+  static Future<void> start({void Function()? early}) async {
     final options = _options;
     if (options == null) return;
     if (await _testRobot()) {
       debugPrint('Online off: a test robot (pre-launch report)');
       return;
     }
+    // Going online: what needn't wait for Firebase starts now (the
+    // referee's wake-up ping).
+    early?.call();
     try {
       // Never hang on it: after a while the app just stays offline.
       await Firebase.initializeApp(options: options).timeout(const Duration(seconds: 15));

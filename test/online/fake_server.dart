@@ -51,7 +51,21 @@ class FakeServer {
   bool _asleep = false;
   void sleep() => _asleep = true;
 
+  /// The referee nods off when nothing has asked it anything for this
+  /// long (Cloud Run: about fifteen minutes), if set.
+  Duration? sleepAfter;
+  DateTime? _askedAt;
+
+  /// Wake-up pings (`GET /health`): who, and when each reached the referee.
+  final pings = <({String uid, DateTime at})>[];
+
+  /// As an app from before the wake-up ping: it's never sent.
+  var noPings = false;
+
   Future<void> _wake() {
+    final quiet = sleepAfter, last = _askedAt;
+    if (quiet != null && last != null && _waking == null && now.difference(last) > quiet) _asleep = true;
+    _askedAt = now;
     if (_asleep) {
       _asleep = false;
       _waking = Future<void>.delayed(cold).then((_) => _waking = null);
@@ -86,6 +100,11 @@ class FakeServer {
 
   /// The next this many calls reach the referee but their answers are lost.
   int loseAnswers = 0;
+
+  /// The next call from each of these phones (by uid) whose path ends with
+  /// the given word ("move", "mode"…) is turned down by the referee (409,
+  /// as when the table has moved on), after the usual time on the line.
+  final refuse = <String, String>{};
 
   /// Answers to this phone (by uid) take this long, while its live
   /// documents arrive at once (as a slow call over Firestore's quick
@@ -178,11 +197,22 @@ class _Watcher {
   String? last = '';
 }
 
-class FakeBackend implements OnlineBackend {
+class FakeBackend implements OnlineBackend, Wakeable {
   FakeBackend(this.server, this.uid);
 
   final FakeServer server;
   final String uid;
+
+  /// `GET /health`: no sign-in, nothing read; waits for a sleeping referee.
+  @override
+  Future<void> wake() async {
+    if (server.noPings || server.offline || server.cut.contains(uid)) throw StateError('offline');
+    final each = server.lag[uid] ?? server.lagAll;
+    if (each > Duration.zero) await Future<void>.delayed(each);
+    await server._wake();
+    server.pings.add((uid: uid, at: server.now));
+    if (each > Duration.zero) await Future<void>.delayed(each);
+  }
 
   @override
   Future<String> signIn() async => uid;
@@ -214,6 +244,11 @@ class FakeBackend implements OnlineBackend {
     if (each > Duration.zero) await Future<void>.delayed(each);
     await server._wake();
     server.calls.add((uid: uid, path: path, at: server.now));
+    if (server.refuse[uid] case final what? when path.endsWith('/$what')) {
+      server.refuse.remove(uid);
+      if (each > Duration.zero) await Future<void>.delayed(each);
+      throw const OnlineError('Out of date: the game moved on', status: 409);
+    }
     final res = await server.handler(
       shelf.Request(
         'POST',

@@ -111,7 +111,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         // waking up: "Waking the tables…" after a moment); after that it
         // keeps trying in the background.
         if (first) {
-          _wakeNote = Timer(const Duration(seconds: 3), () {
+          _wakeNote = Timer(PartyService.wakeSaid, () {
             if (mounted && _finding) setState(() => _waking = true);
           });
         }

@@ -4,6 +4,7 @@ import '../../../core/account/account.dart';
 import '../../../core/account/achievements.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/help/home_guide.dart';
+import '../../../core/online/wake.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
@@ -66,7 +67,9 @@ class LoungeScreen extends StatelessWidget {
       LoungeHeading('Achievements  ${account.earned.length} / ${_Achievements.shown(account).length}'),
       _Achievements(account: account),
     ];
-    return LoungePage(skin: LoungeSkin.poker, listKey: const Key('lounge'), left: left, right: right);
+    return WakesReferee(
+      child: LoungePage(skin: LoungeSkin.poker, listKey: const Key('lounge'), left: left, right: right),
+    );
   }
 }
 

@@ -5,6 +5,7 @@ import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
 import '../../core/app_info.dart';
 import '../../core/debug/perf.dart';
+import '../../core/online/party.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -108,6 +109,18 @@ class SettingsScreen extends StatelessWidget {
                 value: account.pokerOdds,
                 onChanged: (v) => account.pokerOdds = v,
               ),
+              // Online: "your turn" notifications on this device. (Read,
+              // not followed: Settings mustn't rebuild as the party changes.)
+              if (PartyScope.read(context) != null)
+                SettingsRow.toggle(
+                  switchKey: const Key('turn push'),
+                  icon: Icons.notifications_active_rounded,
+                  tint: Toon.purple,
+                  label: 'Your turn',
+                  note: 'A notification when it’s your move in a party game and Duel isn’t open.',
+                  value: account.turnPush,
+                  onChanged: (v) => account.turnPush = v,
+                ),
               // A desktop browser: carry on while the tab is hidden.
               if (Desktop.browser)
                 SettingsRow.toggle(

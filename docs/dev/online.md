@@ -633,6 +633,194 @@ one fetch (2 reads) every 2.5 s while it lasts and it isn't your turn. A
 long wait on a person costs one fetch more than before (5, 10, 20, 30,
 40 s instead of 5, 10, 20, 40 s).
 
+## A tap shows at once (1.13)
+
+Your own action must change the screen in the frame of the tap, settle
+on the referee's answer without going back first, and be taken back if
+the referee says no. Others' moves come by the live document (0.3 s on
+the test line) with no fetch. Measured on the stall harness's line (0.8 s
+a call): `test/online/instant_test.dart` (`STALL_REPORT` prints it).
+"Round trip" below is that 0.8 s; "0" is the same frame.
+
+| Surface | Tap to reaction, before | Now | How |
+|---|---|---|---|
+| Card games: Crazy Eights, Go Fish, Spades (bid, play), Blitz; Goofspiel's bid; Liar's Dice bid | 0 | 0 | `OnlineLink.send`: counted as shown (`cursor++`), the controller plays it through the engine; refused → `onReset` rebuilds the table from the referee's state |
+| Four in a Row | 0 | 0 | `_pending` disc; refused → taken out quietly |
+| Hold'em (party Sit & Go), the tournament | 0 | 0 | the move is played on the table, then sent; refused → `onReset` |
+| Cash table: a move | 0, but a refusal showed "Reconnecting…" and left the wrong move up until the next hand | 0; refused → the hand again as the referee has it, within one call | `OnlineCashController.act` checks the answer's log (`_tookMove`), `_redo` |
+| Cash table: Sit out / I'm back | round trip | 0 | `_sitOutAsked` over the table's own; cleared by the answer |
+| Cash table: chat line, show cards | 0 | 0 | bubble / cards up at once |
+| Cash table: top-up, rebuy, sitting down; lobbies' Sit | round trip, behind a dialog's own busy state | same | the result is the referee's (wallet, seat): the pressed button waits |
+| Blackjack table and Showdown: Hit / Stand / Double / Split | round trip with nothing shown (table), buttons gone (Showdown) | 0: the tapped button hops (`Pending`), the row keeps its shape; the card is the referee's (round trip) | `BjController.sent` |
+| Blackjack table: Deal, insurance | button greyed | 0: "Bet in…", the question goes | commentary reads `_sending`; `canInsure` |
+| Bank!: Roll | round trip (the swipe hint faded) | 0: the throw sounds and "You roll…"; the dice are the referee's and tumble on its answer (0.7 s here) | `_threw` |
+| Bank!: Bank; Farkle: roll / keep / bank; Sunk: dive / surface / keep; Liar's Dice: Liar! / Spot on; BS: BS! / pass, a play | 0: "Rolling…", "Diving…", "Calling…", `_sent` greys the controls | same | the outcome (dice, the card turned, the cups) is the referee's secret; the line says the tap was heard |
+| Spades: picking a partner | round trip (buttons greyed by `party.busy` one frame later) | 0: the pick lights up and hops | `PartnerPicker._picked` |
+| Party: who picks the games, bots, a vote | round trip | 0 | `PartyService._hoping`: the change is laid over the party (`_hopes` over `_partyTruth`), kept through live documents that still show the old party, dropped on the answer or a refusal |
+| Rematch / Ask for a rematch / the host's Rematch | round trip | 0: "Waiting…" / "Asked Sam" / "Starting…" | `_rematchAsked` |
+| Party: Start, Join, Leave; Play! in the preview; friends: Add | 0: `Pending` on the button | same | the answer makes the party / game |
+| Pause card: Bring in a bot / End; End it | greyed next frame (`party.busy`) | same | |
+| Tabletop: chip bank, score counter, Bank! at the table, dice / coin / wheel / teams (host) | 0 | 0 | each plays the op on its own copy, queues it, replays it over newer docs |
+| Tabletop: card dealer | controls wait (`busy`) for the round trip | same | hands are secret: the deal is the referee's |
+| Someone else's move | 0.3 s (the live document), no fetch | same | "needs no fetch" test: a minute of Crazy Eights, 37 moves, 0 `get` |
+
+Left as they are, on purpose: anything whose result only the referee
+knows (a hit's card, a roll, a dive) shows that the tap was heard and
+waits for the answer; nothing is guessed and corrected.
+
+**A deaf listener at a cash table** (your two cards come by their own
+live document): a tick may ask for them (`cards: true` → `mine` in the
+answer, read after the step so a hand that very tick dealt is the one
+answered; the caller's own path only). The app asks with every tick
+while the table's listener is deaf (`TableBeat.deaf`), and otherwise only
+when it has been dealt in for a second without cards (again every 3 s).
+One read more per asking tick (`cost_test`: "deaf, with its cards");
+nothing for anyone else. Before: no cards, every turn ran out. Now: 14
+of his own moves in 3 minutes, cards 2.4 s at worst after the deal. A
+1.12 referee ignores `cards`; a 1.12 app never sends it.
+
+## The referee awake before the first move (1.13)
+
+Cloud Run runs the referee with `--min-instances 0`: after a quiet spell
+(up to 15 minutes, no promise) the next request starts an instance, which
+takes seconds. So the app sends one request that asks nothing before the
+first that matters: `GET /health` (no sign-in, no Firestore), through the
+same client as every call (`RefereeHttp.ping`), so the TLS handshake is
+done too. Phones keep that connection open 50 s between calls
+(`referee_client_io.dart`; dart:io's 15 s dropped it between 20 s
+check-ins).
+
+`PartyService.warm()` pings only if the referee hasn't answered anything
+(a call, a refusal, a ping) for `warmFor` (5 min), one at a time. Called:
+
+| When | Where |
+|---|---|
+| The app opens (before Firebase has started and signed in) | `main.dart` `_goOnline`, and the service's constructor |
+| Back in front | `PartyService._awayChanged` |
+| The party screen, a shared table, the Poker Lounge opens; in a party, any menu | `_doingChanged` (`Doing`), `WakesReferee` |
+| A join or friend link, a tapped notification, an invite arriving | `_linkArrived`, `Social._tap` / `_note` |
+| A party game's screen opens | `showing` |
+| Every 2 min while a party / table / game screen is in front | `keepWarm`, on `Social`'s heartbeat timer (no timer of its own) |
+
+Never in the background (`Away`), never for someone still on the welcome
+screen (`account.newPlayer`) unless they tapped a link, never while
+check-ins or moves are being answered anyway. The lobbies and the cash
+and blackjack tables call the referee the moment they open and every
+15-20 s after, so they need none.
+
+"Waking the tables…" (both lobbies) shows once the first look has taken
+`PartyService.wakeSaid` (1.5 s; it was 3 s): a quicker wake says nothing.
+`PartyService.waking` is the same for any other screen that wants it
+(true from 1.5 s into a ping until it answers); the party screen doesn't
+use it yet.
+
+Measured (`test/online/warm_test.dart`, a 6 s wake, 0.8 s a call, both
+phones left open 20 min first):
+
+| Party screen opened → first move landed | Before | With the ping |
+|---|---|---|
+| Start tapped 3 s after opening | 11.3 s | 8.3 s |
+| Start tapped 8 s after opening | 16.3 s | 10.3 s (no wake left to wait for) |
+| Party screen in front 40 min, then Start (call only) | 6.8 s | 0.8 s |
+
+The wake itself is no shorter: it starts earlier, by however long the
+player looks before tapping. The last row overstates the real app, where
+the hello every ten minutes mostly kept an instance up already; the ping
+closes that gap to six minutes at most. At launch the ping leads the
+hello only by Firebase starting and signing in. The first live document
+needs nothing: the wallet's listener opens Firestore's channel at sign-in.
+
+**Cost** (Cloud Run, request billing; prices as remembered, check the
+pricing page): a ping is a request billed at the 100 ms minimum of CPU
+and memory, and idle time between requests isn't billed. At about ten
+pings a player a day: 100 daily players ≈ 30,000 requests and 3,000
+vCPU-seconds a month; 1,000 ≈ 300,000 and 30,000. Both sit inside the
+free 2 million requests and 180,000 vCPU-seconds; past the free tier
+that would be about $0.12 + $0.75 a month for 1,000 players. A ping that
+wakes an instance nobody then uses costs its start-up (a few
+vCPU-seconds). No Firestore reads or writes.
+
+`--min-instances 1` would bill one idle instance around the clock: about
+$10 a month at 1 vCPU / 512 MiB. It removes the wake altogether (the
+waits above and "Waking the tables…" go, apart from a scale-up to a
+second instance) and makes the ping matter only for the handshake.
+`--cpu-boost` shortens a cold start at no standing cost. Not changed
+here: see `online.yml`.
+
+## Notifications: when, how fast, where a tap lands (1.13)
+
+Every notification is queued in the transaction that caused it and sent
+right after its commit, in the same call (`Outbox`): the referee has no
+scheduler, so nothing is sent "later". What FCM is told:
+`FcmPusher.message` (Android `HIGH`, APNs priority 10, web push
+`Urgency: high`; `Push.ttl` → Android `ttl`, `apns-expiration`, web push
+`TTL`; `Push.tag` → Android tag + `collapse_key`, `apns-collapse-id`,
+web push tag).
+
+| Kind | Sent when | To | Kept for a phone out of reach | Replaces |
+|---|---|---|---|---|
+| `turn` "Your turn" | the move (or timeout claim) that made it your turn | you, if no device of yours is in the app; or whatever your app says, if your last turn ran out (the nudge) | the turn's own clock (45 s; at least 20 s) | the party's last `turn` / `start` (`game-<party>`) |
+| `start` "Your party started…" | the host's Start / rematch | each person away | 5 min | same tag |
+| `rematch` | someone asks, the host is away | the host | 10 min | `rematch-<match>` |
+| `invite` | a friend invites you | always (plus `inbox/{uid}` for an open app: the banner) | 5 min (`inviteLife`: after that the invite has run out anyway) | no |
+| `friend` "New friend" | someone adds you | always (+ inbox) | a day | no |
+| `ended` "Party over" | the host ends the party | inbox only: no notification | | |
+
+Not sent at all: shared tables (a cash or blackjack turn is 20-odd
+seconds and a bot plays it), a friend request
+(adding is mutual at once: the `friend` push is it), moderator notices
+(a report's outcome, a ban: the app says so on its next call), "you were
+removed from the party", your turn in a paused game resuming.
+
+**In the app** nothing is a system notification: `invite` / `friend`
+show the banner (`SocialWatcher._show`), `turn` / `start` are the game
+itself opening (`_MatchWatcher`), `rematch` its own notice. "In the app"
+is `Outbox.present`: a device that said hello within 4 minutes (plus its
+`beat` slack: up to 12 minutes for a 1.13 app) and didn't say it went
+away. An app says "away" the moment it's backgrounded; one that's killed
+or loses its network while in front counts as present until that runs
+out. That was the one way a turn push could be missing for minutes; now
+the first turn that runs out on such a device makes the next "your turn"
+go regardless (`_turnPush`: `timeouts[seat] > 0`), and playing a move
+makes it quiet again. A nudge at 20 s isn't possible without a caller:
+during your turn nobody calls the referee until your clock runs out
+(the others' watchdogs claim it), and that claim is where the nudge
+rides.
+
+**How late can one be?** After commit the send is awaited (5 s cap) in
+the call that caused it: the referee's side is one FCM request, about
+0.1-0.3 s. The player's read (`players/{uid}`) for an away-only push
+starts while the move is being saved. After that it's FCM / APNs: HIGH
+priority is immediate on a reachable phone; a phone out of reach gets it
+when it's back only if the lifetime above hasn't passed (before 1.13:
+up to four weeks later, each one stacking up). An iPhone in Low Power
+Mode or with Focus on may hold it; a browser only gets one while it's
+running (a closed desktop browser: when it next starts, within the TTL).
+
+**A tap** (`Social._tap` → `SocialWatcher._open`; from a closed app
+`push.initial()` → `pendingTap`): `invite` → `openInvite` (joins, then
+the party screen, a `jump`: back goes home); `friend` → Friends (a
+`jump`); `turn` / `start` / `rematch` → nothing to route: in that party
+the game opens by itself on top of home as soon as the party's match is
+heard (`_MatchWatcher`, the same on a cold start), so back from the
+table goes home; not in that party any more → the party screen. In the
+browser the notification's link is the site (an invite: its join link).
+A tap also starts the referee waking (`warm(asked: true)`).
+
+**Clearing.** One notification per party at most (the tag). Android
+clears Duel's notifications when the app comes to the front
+(`MainActivity.clearNotifications`). iOS and the browser leave a tapped
+one cleared and others in place until replaced; there is no badge count
+(`aps` carries none). Clearing on iOS needs native code or a plugin:
+not done.
+
+**Settings.** "Your turn" (Settings, online only): `Account.turnPush`,
+per device, sent as `mute: ['turn']` in the hello and kept on the
+device's entry; `Outbox.tokens(kind:)` skips it. Only `turn` may be muted
+(`Outbox.mutable`). A 1.12 referee ignores `mute`; a 1.12 app never
+sends it. Tests: `server/test/social_test.dart` ("game notifications"),
+`test/online/turn_push_test.dart`.
+
 ## Check-ins at shared tables, and the heartbeat (2.0)
 
 Presence used to be most of the calls and writes: a check-in every 5 s

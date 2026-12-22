@@ -160,6 +160,10 @@ class OnlineCashController extends PokerController {
 
   /// The hand dealt on this table.
   int? _dealtNo;
+
+  /// The hand this table is showing (the referee's number), for tests.
+  @visibleForTesting
+  int? get shownHandNo => _dealtNo;
   int _cursor = 0;
 
   /// The hand being shown, as the server last had it: kept when the
@@ -393,13 +397,25 @@ class OnlineCashController extends PokerController {
   }
 
   @override
-  bool get sittingOut => state.seats[mySeat]?.sittingOut ?? false;
+  bool get sittingOut => _sitOutAsked ?? state.seats[mySeat]?.sittingOut ?? false;
+
+  /// Sit out / I'm back, just tapped: shown at once, until the referee
+  /// answers (or doesn't: then it's as the table has it again).
+  bool? _sitOutAsked;
 
   @override
   Future<void> setSittingOut(bool out) async {
+    _sitOutAsked = out;
+    _notify();
     try {
-      _onDoc(await service.sitOut(stake, out));
+      final d = await service.sitOut(stake, out);
+      _sitOutAsked = null;
+      _onDoc(d);
+    } on OnlineError {
+      _sitOutAsked = null;
+      _notify();
     } on Object {
+      _sitOutAsked = null;
       _troubled();
     }
   }
@@ -411,14 +427,74 @@ class OnlineCashController extends PokerController {
   void act(Move move) {
     if (!yourTurn) return;
     final version = _doc['version']! as int;
+    final no = _dealtNo, at = _cursor;
     _cursor++;
     _play(hand!, move);
     _afterMove();
     unawaited(
       service
           .move(stake, version, {'kind': move.kind.name, 'amount': move.amount})
-          .then((d) => _onDoc(d), onError: (Object _) => _troubled()),
+          .then(
+            (d) {
+              _onDoc(d);
+              // Answered, but not with this move in the hand's log (stood
+              // up meanwhile, say): what this phone showed never happened.
+              if (!_tookMove(no, at, move)) _redo();
+            },
+            onError: (Object e) {
+              if (e is! OnlineError) return _troubled();
+              // Turned down (the table had moved on: your clock ran out as
+              // you tapped): the table as the referee has it, and this
+              // hand again from its log.
+              unawaited(
+                service.tick(stake, deal: false, beat: _beat.beat, cards: true).then((d) {
+                  _takeCards(d);
+                  _onDoc(d);
+                  if (!_tookMove(no, at, move)) _redo();
+                }, onError: (Object _) => _troubled()),
+              );
+            },
+          ),
     );
+  }
+
+  /// Whether hand [no]'s log, as this phone has it, has [move] at [at]
+  /// (true too once that hand is out of sight: the table has moved on and
+  /// catches up by itself).
+  bool _tookMove(int? no, int at, Move move) {
+    final h = _handNumbered(no);
+    if (h == null) return true;
+    final moves = (h['moves'] as List?) ?? const [];
+    return at < moves.length && (moves[at] as List)[0] == move.kind.index;
+  }
+
+  /// Shows the hand again from the referee's log (a move this phone
+  /// showed wasn't taken): dealt afresh, the moves so far at once.
+  void _redo() {
+    if (_disposed) return;
+    _timer?.cancel();
+    _countdown?.cancel();
+    _parked = null;
+    waitingForYou = false;
+    secondsLeft = null;
+    _cursor = 0;
+    _played = null;
+    _dealtNo = null;
+    _rushNo = _handNo;
+    _rushTo = ((_hand?['moves'] as List?) ?? const []).length;
+    if (phase == TablePhase.finished) return _notify();
+    phase = TablePhase.dealing;
+    _newHand();
+  }
+
+  /// A tick's answer may carry your own cards (asked for with `cards`).
+  void _takeCards(Doc d) {
+    final mine = d['mine'];
+    if (mine is! Map) return;
+    final had = _mine?['no'];
+    // (Never an older hand's over a newer one the listener brought.)
+    if (had is int && mine['no'] is int && (mine['no']! as int) < had) return;
+    _mine = mine.cast<String, Object?>();
   }
 
   @override
@@ -588,14 +664,24 @@ class OnlineCashController extends PokerController {
   /// The table version this phone has shown up for (its turn).
   int? _shownUp;
 
+  /// Dealt into the hand on the table and your cards haven't come.
+  bool get _noCards => _imIn && !_handOver && _myCards == null;
+  DateTime? _noCardsSince, _cardsAskedAt;
+
   /// Asks the referee to move the table on, and says this phone's here.
+  /// Your cards come back with the answer when their live document isn't
+  /// bringing them (a deaf listener: every tick; else only once they're
+  /// missing).
   void _ask({bool deal = true}) {
+    final cards = _beat.deaf || _noCards;
+    if (cards) _cardsAskedAt = _clock();
     unawaited(
       service
-          .tick(stake, deal: deal, beat: _beat.beat)
+          .tick(stake, deal: deal, beat: _beat.beat, cards: cards)
           .then(
             (d) {
               _beat.answered(d, news: (d['version'] as int? ?? 0) > (_doc['version'] as int? ?? 0));
+              _takeCards(d);
               _onDoc(d);
             },
             onError: (Object _) {
@@ -705,7 +791,20 @@ class OnlineCashController extends PokerController {
         _doc['deadline'] != null &&
         _shownUp != v &&
         now.difference(_heard).inMilliseconds >= TableBeat.showUp;
-    if ((due && _asked != v) || again || checkIn || showUp) {
+    // Dealt in and your cards haven't come within a second or two (they
+    // have their own live document, a third of a second behind the table
+    // as a rule): asked for, and again every three seconds until they do.
+    if (!_noCards) {
+      _noCardsSince = null;
+    } else {
+      _noCardsSince ??= now;
+    }
+    final asked = _cardsAskedAt;
+    final wantCards =
+        _noCards &&
+        now.difference(_noCardsSince!).inMilliseconds >= 1000 &&
+        (asked == null || now.difference(asked).inSeconds >= 3);
+    if ((due && _asked != v) || again || checkIn || showUp || wantCards) {
       _asked = v;
       _askedAt = now;
       _fetchedAt = now;

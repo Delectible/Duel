@@ -103,16 +103,19 @@ Future<AccountStore> _store() async {
 }
 
 Future<void> _goOnline(Account account, PlaySetup setup) async {
-  await Online.start();
+  final wire = FirebaseBackend(FirebaseConfig.referee);
+  // The referee (asleep after a quiet spell) starts waking while Firebase
+  // starts and signs in: not for someone still on the welcome screen.
+  await Online.start(
+    early: () {
+      if (!account.newPlayer) unawaited(wire.wake().then((_) {}, onError: (Object _) {}));
+    },
+  );
   debugPrint(Online.ready ? 'Duel: online ready' : 'Duel: online off');
   if (!Online.ready) return;
   // Keeps your player across a reinstall (the restore key in the phone's
   // settings, which Android backs up).
-  final backend = IdentityBackend(
-    FirebaseBackend(FirebaseConfig.referee),
-    await _identityStore(),
-    onNewPlayer: account.restartWallet,
-  );
+  final backend = IdentityBackend(wire, await _identityStore(), onNewPlayer: account.restartWallet);
   final party = PartyService(backend, account: account);
   // Hello, friends, notifications (before the party shows, so home finds it).
   // (None in the browser: web push needs a service worker; phones only.)
