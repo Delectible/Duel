@@ -1343,6 +1343,10 @@ typedef _Cloth = ({Color felt, Color lit, Color line, Color rail, bool gold, boo
 
 _Cloth _clothOf(Felt f) => (felt: f.felt, lit: f.lit, line: f.line, rail: f.rail, gold: f.gold, home: false);
 
+/// The kitchen table's wood grain, and the rings mugs left on it.
+const _oakGrain = Color(0xFF8A5A2E);
+const _mugStain = Color(0xFF5B3A1E);
+
 /// Green baize, cream chalk lines, a warm oak table round it.
 const _Cloth _kitchen = (
   felt: Color(0xFF3C8A47),
@@ -1490,7 +1494,7 @@ class _FeltPainter extends CustomPainter {
   /// The oak's grain along the rail, between its edge and the cloth.
   void _grain(Canvas canvas, Rect outer) {
     final grain = Paint()
-      ..color = const Color(0xFF8A5A2E).withValues(alpha: 0.45)
+      ..color = _oakGrain.withValues(alpha: 0.45)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
     canvas.save();
@@ -1544,10 +1548,10 @@ class _FeltPainter extends CustomPainter {
     // Someone's mug was here.
     final ring = Offset(cloth.left + cloth.width * 0.14, cloth.top + 26);
     final stain = Paint()
-      ..color = const Color(0xFF5B3A1E).withValues(alpha: 0.22)
+      ..color = _mugStain.withValues(alpha: 0.22)
       ..style = PaintingStyle.stroke;
     // A full ring with a faint wash inside: a coffee stain, not a spinner.
-    canvas.drawCircle(ring, 14, Paint()..color = const Color(0xFF5B3A1E).withValues(alpha: 0.08));
+    canvas.drawCircle(ring, 14, Paint()..color = _mugStain.withValues(alpha: 0.08));
     canvas.drawCircle(ring, 14, stain..strokeWidth = 2.4);
     canvas.drawArc(Rect.fromCircle(center: ring, radius: 11), 2.2, 2.4, false, stain..strokeWidth = 1.1);
   }

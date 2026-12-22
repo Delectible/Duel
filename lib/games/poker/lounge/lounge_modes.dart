@@ -19,6 +19,12 @@ abstract final class Lounge {
   static const panel = Color(0xFF22325A);
   static const ruby = Color(0xFFE0525E);
   static const sky = Color(0xFF5B9BF0);
+
+  /// Second and third place; the wood of a frame, of a table's rail.
+  static const silver = Color(0xFFD7DEE8);
+  static const bronze = Color(0xFFD08A4E);
+  static const wood = Color(0xFF6B4A2B);
+  static const rail = Color(0xFF8A5A2B);
 }
 
 /// One way to play in the lounge. Sit & Go is the Hold'em game the app

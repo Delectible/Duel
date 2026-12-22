@@ -16,6 +16,11 @@ import '../../../core/web/desktop.dart';
 /// set it aside (it stays put while you roll the rest); the total and the
 /// last few rolls show above. In a party the host rolls and everyone's
 /// phone shows the same throw.
+/// The tray: a wooden box lined in wine-red felt.
+const _trayWood = Color(0xFF6B4423);
+const _trayFelt = Color(0xFF8A2B3A);
+const _trayFeltDark = Color(0xFF55182A);
+
 class DiceTray extends StatefulWidget {
   const DiceTray({super.key, this.seed});
 
@@ -273,17 +278,14 @@ class _DiceTrayState extends State<DiceTray> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6B4423),
+                  color: _trayWood,
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: Toon.ink, width: Toon.outline),
                 ),
                 padding: const EdgeInsets.all(9),
                 child: Container(
                   decoration: BoxDecoration(
-                    gradient: const RadialGradient(
-                      colors: [Color(0xFF8A2B3A), Color(0xFF55182A)],
-                      radius: 0.95,
-                    ),
+                    gradient: const RadialGradient(colors: [_trayFelt, _trayFeltDark], radius: 0.95),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: LayoutBuilder(

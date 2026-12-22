@@ -543,8 +543,8 @@ class TrophyShelf extends StatelessWidget {
     );
     Color medal(int best) => switch (best) {
       1 => Lounge.gold,
-      2 => const Color(0xFFD7DEE8),
-      3 => const Color(0xFFD08A4E),
+      2 => Lounge.silver,
+      3 => Lounge.bronze,
       _ => Lounge.dim,
     };
     return Container(
@@ -613,7 +613,7 @@ class TrophyShelf extends StatelessWidget {
           Container(
             height: 6,
             margin: const EdgeInsets.only(top: 6),
-            decoration: BoxDecoration(color: const Color(0xFF6B4A2B), borderRadius: BorderRadius.circular(3)),
+            decoration: BoxDecoration(color: Lounge.wood, borderRadius: BorderRadius.circular(3)),
           ),
         ],
       ),

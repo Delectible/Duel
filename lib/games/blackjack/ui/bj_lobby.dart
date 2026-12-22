@@ -43,6 +43,9 @@ abstract final class Casino {
   static const lamp = Color(0xFFFFE8A3);
   static const ruby = Color(0xFFE0525E);
 
+  /// The high table's chip (its felt is too dark to tell from the floor).
+  static const blackChip = Color(0xFF2E2A27);
+
   /// The floor as a room: the Lounge's layout and pieces in casino green.
   static const skin = LoungeSkin(
     bg: floor,
@@ -1308,7 +1311,7 @@ class _TableCard extends StatelessWidget {
                 children: [
                   // The table's chip: its colour, its smallest bet.
                   _CasinoChip(
-                    color: felt == Felt.black ? const Color(0xFF2E2A27) : felt.lit,
+                    color: felt == Felt.black ? Casino.blackChip : felt.lit,
                     size: 42,
                     child: FittedBox(
                       child: Padding(

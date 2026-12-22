@@ -536,7 +536,7 @@ class _TableCard extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: Lounge.felt,
                             borderRadius: BorderRadius.circular(h),
-                            border: Border.all(color: const Color(0xFF6B4A2B), width: 4),
+                            border: Border.all(color: Lounge.wood, width: 4),
                           ),
                         ),
                       ),
@@ -789,8 +789,8 @@ class _Prizes extends StatelessWidget {
                       size: 18,
                       color: switch (p) {
                         1 => Lounge.gold,
-                        2 => const Color(0xFFD7DEE8),
-                        3 => const Color(0xFFD08A4E),
+                        2 => Lounge.silver,
+                        3 => Lounge.bronze,
                         _ => Lounge.dim,
                       },
                     ),

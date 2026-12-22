@@ -64,8 +64,18 @@ abstract final class Tavern {
   static const clothDark = Color(0xFF4E1B16);
   static const candle = Color(0xFFFFC75A);
   static const brass = Color(0xFFD9A441);
+  static const brassLight = Color(0xFFF2CC6B);
+  static const brassDark = Color(0xFFA9792A);
+
+  /// Your own cup's leather, the light catching a cup, its stitching.
+  static const leather = Color(0xFF8B5A2B);
+  static const shine = Color(0xFFFFF1D6);
+  static const stitch = Color(0xFFF3E2B8);
+
+  /// The number on a cup that just lost a die.
+  static const lost = Color(0xFFFFB4A8);
   static const cups = [
-    Color(0xFF8B5A2B),
+    leather,
     Color(0xFF2F5D62),
     Color(0xFF6D3B6E),
     Color(0xFF3F6B35),
@@ -700,11 +710,7 @@ class _Cup extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Die(
-                  gained ? 6 : 1,
-                  size: width * 0.34,
-                  color: gained ? Toon.cardFace : const Color(0xFFFFB4A8),
-                ),
+                Die(gained ? 6 : 1, size: width * 0.34, color: gained ? Toon.cardFace : Tavern.lost),
                 const SizedBox(width: 2),
                 Text(
                   gained ? '+1' : '−1',
@@ -737,7 +743,7 @@ class _CupPainter extends CustomPainter {
     double leftAt(double y) => l0 + (l1 - l0) * ((y - top) / (lipTop - top));
     final dark = Color.lerp(color, Colors.black, 0.5)!;
     final deep = Color.lerp(color, Colors.black, 0.28)!;
-    final light = Color.lerp(color, const Color(0xFFFFF1D6), 0.32)!;
+    final light = Color.lerp(color, Tavern.shine, 0.32)!;
     // Round, like a cylinder: dark at both sides, a worn highlight left of
     // the middle.
     Shader round(Rect r) => LinearGradient(
@@ -776,7 +782,7 @@ class _CupPainter extends CustomPainter {
 
     // Two stitched seams round the cup (below the dome, above the lip).
     final stitch = Paint()
-      ..color = const Color(0xFFF3E2B8)
+      ..color = Tavern.stitch
       ..strokeWidth = max(1.2, w * 0.022)
       ..strokeCap = StrokeCap.round;
     final groove = Paint()
@@ -909,7 +915,7 @@ class _BidPlaque extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFF2CC6B), Tavern.brass, Color(0xFFA9792A)]),
+              gradient: const LinearGradient(colors: [Tavern.brassLight, Tavern.brass, Tavern.brassDark]),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Toon.ink, width: Toon.outline),
               boxShadow: const [BoxShadow(color: Colors.black38, offset: Offset(0, 3), blurRadius: 4)],
@@ -1232,7 +1238,7 @@ class _Controls extends StatelessWidget {
 
 /// A dice cup on its own (tile art, previews).
 class LiarsCup extends StatelessWidget {
-  const LiarsCup({super.key, this.width = 40, this.color = const Color(0xFF8B5A2B)});
+  const LiarsCup({super.key, this.width = 40, this.color = Tavern.leather});
 
   final double width;
   final Color color;

@@ -613,7 +613,7 @@ Future<int?> chooseSeat(BuildContext context, CashTableState table) => showModal
                             decoration: BoxDecoration(
                               color: Lounge.felt,
                               borderRadius: BorderRadius.circular(h),
-                              border: Border.all(color: const Color(0xFF8A5A2B), width: 8),
+                              border: Border.all(color: Lounge.rail, width: 8),
                             ),
                           ),
                         ),

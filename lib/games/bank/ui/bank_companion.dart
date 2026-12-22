@@ -353,6 +353,9 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
   }
 }
 
+/// The leader's cup, dark enough to read on a yellow row.
+const _cupOnYellow = Color(0xFF9A6400);
+
 class BankCompanion extends StatefulWidget {
   const BankCompanion({
     super.key,
@@ -1072,7 +1075,7 @@ class _BankCompanionState extends State<BankCompanion> {
                               Icons.emoji_events_rounded,
                               key: Key('leader $p'),
                               size: 16,
-                              color: const Color(0xFF9A6400),
+                              color: _cupOnYellow,
                             ),
                             const SizedBox(width: 3),
                           ],

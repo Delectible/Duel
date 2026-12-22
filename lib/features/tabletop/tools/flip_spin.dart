@@ -80,6 +80,8 @@ class _FlipSpinState extends State<FlipSpin> {
 // --- The coin ------------------------------------------------------------------
 
 const _gold = Color(0xFFF2C14E);
+const _goldLight = Color(0xFFFFE9A8);
+const _goldPale = Color(0xFFFFF1C4);
 const _goldDark = Color(0xFFB8862B);
 const _goldDeep = Color(0xFF8A5F18);
 
@@ -214,7 +216,7 @@ class _Face extends StatelessWidget {
         gradient: const RadialGradient(
           center: Alignment(-0.35, -0.4),
           radius: 1.0,
-          colors: [Color(0xFFFFE9A8), _gold, _goldDark],
+          colors: [_goldLight, _gold, _goldDark],
           stops: [0, 0.55, 1],
         ),
         border: Border.all(color: Toon.ink, width: 2),
@@ -244,11 +246,8 @@ class _Face extends StatelessWidget {
             child: Opacity(
               opacity: 0.6,
               child: heads
-                  ? CustomPaint(
-                      size: Size.square(size * 0.5),
-                      painter: _GhostPainter(const Color(0xFFFFF1C4)),
-                    )
-                  : SuitIcon(Suit.spades, size: size * 0.42, color: const Color(0xFFFFF1C4), onLight: true),
+                  ? CustomPaint(size: Size.square(size * 0.5), painter: _GhostPainter(_goldPale))
+                  : SuitIcon(Suit.spades, size: size * 0.42, color: _goldPale, onLight: true),
             ),
           ),
           engraved,
@@ -883,7 +882,7 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
                 height: size * 0.16,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const RadialGradient(colors: [Color(0xFFFFE9A8), _gold, _goldDark]),
+                  gradient: const RadialGradient(colors: [_goldLight, _gold, _goldDark]),
                   border: Border.all(color: Toon.ink, width: 3),
                 ),
               ),

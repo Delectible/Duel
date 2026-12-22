@@ -253,10 +253,7 @@ class BankTotal extends StatelessWidget {
       '${v.round()}',
       style: Toon.text(size, weight: FontWeight.w700, color: color).copyWith(
         shadows: glow
-            ? const [
-                Shadow(color: Color(0xFFFF4A1A), blurRadius: 18),
-                Shadow(color: Color(0xFFFF8A00), blurRadius: 6),
-              ]
+            ? const [Shadow(color: Ember.flame, blurRadius: 18), Shadow(color: Ember.orange, blurRadius: 6)]
             : null,
       ),
     ),
@@ -377,6 +374,15 @@ String? bankStageName(int stage) => switch (stage) {
   _ => null,
 };
 
+/// The fire as the bank gets hot: the number's glow, the table's pulse, the sparks.
+abstract final class Ember {
+  static const flame = Color(0xFFFF4A1A);
+  static const orange = Color(0xFFFF8A00);
+  static const hot = Color(0xFFFF5A1F);
+  static const alarm = Color(0xFFFF2E3A);
+  static const spark = Color(0xFFFFD54A);
+}
+
 /// The table's colour at each stage: purple warming to red, then a deep
 /// crimson, then nearly black.
 Color bankStageColor(int stage) => switch (stage) {
@@ -494,7 +500,7 @@ class _HeatPainter extends CustomPainter {
       5 => 0.58,
       _ => 0.72,
     };
-    final glow = stage >= 5 ? const Color(0xFFFF5A1F) : const Color(0xFFFF2E3A);
+    final glow = stage >= 5 ? Ember.hot : Ember.alarm;
     final a = strength * (0.55 + 0.45 * _beat);
     canvas.drawRect(
       rect,
@@ -521,12 +527,7 @@ class _HeatPainter extends CustomPainter {
       canvas.drawCircle(
         p,
         r,
-        Paint()
-          ..color = Color.lerp(
-            const Color(0xFFFFD54A),
-            const Color(0xFFFF4A1A),
-            u,
-          )!.withValues(alpha: (1 - u) * 0.85),
+        Paint()..color = Color.lerp(Ember.spark, Ember.flame, u)!.withValues(alpha: (1 - u) * 0.85),
       );
     }
   }

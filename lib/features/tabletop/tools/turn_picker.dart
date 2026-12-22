@@ -17,6 +17,9 @@ import 'tool_page.dart';
 /// again. Order: the numbers stay where the fingers were until Again.
 /// A mouse is one finger: each click leaves a spot (a click on one takes
 /// it away), and the pick waits a little longer between clicks.
+/// The dark the fingers glow on.
+const _night = Color(0xFF1B1B2F);
+
 class TurnPicker extends StatefulWidget {
   const TurnPicker({super.key, this.seed});
 
@@ -200,7 +203,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
       (_Mode.one, true) => 'Everyone click a spot of their own',
       (_Mode.order, true) => 'Everyone click a spot for the order',
     },
-    background: const Color(0xFF1B1B2F),
+    background: _night,
     actions: [
       for (final m in _Mode.values)
         Padding(

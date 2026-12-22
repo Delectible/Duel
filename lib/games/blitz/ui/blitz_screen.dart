@@ -598,6 +598,9 @@ class _Swords extends StatelessWidget {
   );
 }
 
+/// A sword's blade.
+const _steel = Color(0xFFDDE3EA);
+
 class _SwordsPainter extends CustomPainter {
   _SwordsPainter(this.t);
 
@@ -647,7 +650,7 @@ class _SwordsPainter extends CustomPainter {
       ..lineTo(-r * 0.11, r * 0.45)
       ..lineTo(-r * 0.11, -r * 0.8)
       ..close();
-    canvas.drawPath(blade, Paint()..color = const Color(0xFFDDE3EA));
+    canvas.drawPath(blade, Paint()..color = _steel);
     canvas.drawPath(blade, ink);
     final guard = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(0, r * 0.5), width: r * 0.62, height: r * 0.13),
