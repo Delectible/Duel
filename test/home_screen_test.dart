@@ -60,8 +60,7 @@ void main() {
     await tester.pumpWidget(DuelApp());
     await tester.tap(find.byKey(const Key('settings')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('about')));
-    await tester.pumpAndSettle();
+    await reveal(tester, find.byKey(const Key('about')));
     await tester.tap(find.byKey(const Key('about')));
     await tester.pumpAndSettle();
     // The row says the version; the sheet says it again over what's new.

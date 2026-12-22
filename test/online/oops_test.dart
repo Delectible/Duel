@@ -134,7 +134,7 @@ void main() {
     c.srv.offline = true;
     Diagnostics.error('Waiting', at('A.build'));
     expect(Oops.queued, 1);
-    await tester.tap(find.byKey(const Key('send error reports')));
+    await c.tap(find.byKey(const Key('send error reports')));
     await c.wait();
     expect(Oops.enabled(c.luca.account), isFalse);
     expect(Oops.queued, 0);
@@ -142,7 +142,7 @@ void main() {
     Diagnostics.error('While off', at('B.build'));
     await c.wait(200);
     expect(kept(c), isEmpty);
-    await tester.tap(find.byKey(const Key('send error reports')));
+    await c.tap(find.byKey(const Key('send error reports')));
     await c.wait();
     Diagnostics.error('Back on', at('C.build'));
     await c.wait(200);

@@ -154,8 +154,7 @@ void main() {
       expect(a.reduceMotion, isFalse);
       expect(a.haptics, isTrue);
       for (final key in ['reduce motion', 'haptics']) {
-        await tester.ensureVisible(find.byKey(Key(key)));
-        await tester.pumpAndSettle();
+        await reveal(tester, find.byKey(Key(key)));
         await tester.tap(find.byKey(Key(key)));
         await tester.pumpAndSettle();
       }
@@ -165,8 +164,7 @@ void main() {
       expect(again.reduceMotion, isTrue);
       expect(again.haptics, isFalse);
       // The currency's sample follows the pick.
-      await tester.ensureVisible(find.byKey(const Key('currency gbp')));
-      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const Key('currency gbp')), by: -200);
       await tester.tap(find.byKey(const Key('currency gbp')));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(find.byKey(const Key('currency sample'))).data, '£1,240');

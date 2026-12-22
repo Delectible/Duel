@@ -99,13 +99,17 @@ void main() {
 
   testWidgets('a new install opens the link: it is Ana, in Sam’s party, with nothing typed', (tester) async {
     await open(tester);
-    expect(find.text('Welcome to Duel'), findsOneWidget);
+    expect(find.byKey(const Key('first step')), findsOneWidget, reason: 'nobody yet');
     final link = await run(() => browser.social.linkOut());
     expect(HandoffLink.arrived(HandoffLink.url(link.code)), isTrue);
     await wait(2500);
     expect(HandoffLink.pending.value, isNull, reason: 'taken');
     expect(app.auth.currentUid, browser.auth.currentUid, reason: 'the same player');
     expect(app.account.name, 'Ana');
+    // Once on each device, whoever it is: 18 or over.
+    expect(find.byType(PartyScreen), findsNothing, reason: 'the question comes first');
+    await tester.tap(find.byKey(const Key('intro ok')));
+    await wait(1200);
     expect(find.text('Welcome to Duel'), findsNothing, reason: 'no name to give');
     expect(app.party.partyId, sam.party.partyId, reason: 'in the party the browser is in');
     expect(find.byType(PartyScreen), findsOneWidget);
@@ -263,6 +267,8 @@ void main() {
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
+    await tester.tap(find.byKey(const Key('intro ok')));
+    await wait();
     await tester.ensureVisible(find.byKey(const Key('welcome link go')));
     await tester.tap(find.byKey(const Key('welcome link go')));
     await wait(900);

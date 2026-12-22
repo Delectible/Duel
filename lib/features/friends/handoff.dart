@@ -10,6 +10,7 @@ import '../../core/online/party.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/online/social.dart';
 import '../../core/session/places.dart';
+import '../home/first_step.dart';
 import '../party/party_screen.dart';
 
 /// Opens a handoff link (`/l/CODE`: "Continue in the app" in the browser,
@@ -86,6 +87,8 @@ class _HandoffWatcherState extends State<HandoffWatcher> {
       // Where that player is: their party (heard with the first hello).
       final party = social.party;
       await _until(party, () => party.inParty, const Duration(seconds: 4));
+      // Not over the 18-or-over step: the party waits for the answer.
+      await _until(account, () => !mounted || !FirstStep.needed(account));
       if (!mounted || !party.inParty || Doing.now.kind == 'party') return;
       final nav = Navigator.of(context);
       unawaited(
@@ -100,14 +103,15 @@ class _HandoffWatcherState extends State<HandoffWatcher> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Waits (at most [most]) until [ok] says so, checking as [party] changes.
-Future<void> _until(PartyService party, bool Function() ok, Duration most) {
+/// Waits (at most [most]) until [ok] says so, checking as [on] changes.
+Future<void> _until(Listenable on, bool Function() ok, [Duration? most]) {
   if (ok()) return Future.value();
   final done = Completer<void>();
   void check() {
     if (ok() && !done.isCompleted) done.complete();
   }
 
-  party.addListener(check);
-  return done.future.timeout(most, onTimeout: () {}).whenComplete(() => party.removeListener(check));
+  on.addListener(check);
+  final wait = most == null ? done.future : done.future.timeout(most, onTimeout: () {});
+  return wait.whenComplete(() => on.removeListener(check));
 }

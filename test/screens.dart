@@ -52,6 +52,16 @@ Future<void> shot(WidgetTester tester, String name) async {
   File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
 }
 
+/// Scrolls the page to [f] (its rows are only built near the screen) and
+/// brings it fully into view. [by] < 0: it's further up.
+Future<void> reveal(WidgetTester tester, Finder f, {double by = 200}) async {
+  if (f.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(f, by, scrollable: find.byType(Scrollable).first);
+  }
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+}
+
 /// Taps a card in a fanned hand where a player would: its left edge (the
 /// next card covers the rest).
 Future<void> tapCard(WidgetTester tester, Finder card) =>
