@@ -904,11 +904,11 @@ Bots first; online with a party comes later (each needs the referee).
 For 1.14.1. Luca: the music menu shifts as it opens, and on No music the
 old song's part shows for a moment before the box shrinks.
 
-- [~] **77.1 One menu for the whole app**, placed once and then uncovered:
+- [x] **77.1 One menu for the whole app** → 1.14.1 · 2026-12-22 · dbaf644, placed once and then uncovered:
   the music picker, every ⋮ menu and right-click menus, with the same look,
   speed and sound. It opens with what's on in view, on whichever side of
   its button has room.
-- [~] **77.2 Boxes that fold never close empty**: what was inside fades as
+- [x] **77.2 Boxes that fold never close empty** → 1.14.1 · 2026-12-22 · dbaf644: what was inside fades as
   the box shuts (volumes, notes, home's cards, the moderator's lists).
 
 ### 76. The Development Method, shared (requested 2026-12-22)
@@ -922,19 +922,19 @@ old song's part shows for a moment before the box shrinks.
 For 1.14.1. Luca: the Pixel runs at 120 Hz but stutters a bit, even in
 the menus; and the short intro sits on the ghost for about a second.
 
-- [~] **75.1 A smoothness report**, app and browser: late frames by the
+- [x] **75.1 A smoothness report** → 1.14.1 · 2026-12-22 · dbaf644, app and browser: late frames by the
   screen's own rate, per screen and moment, and whether it was building,
   drawing or waiting. In the debug menu and Copy report.
-- [~] **75.2 Sounds no longer keep the phone busy**: every sound player
+- [x] **75.2 Sounds no longer keep the phone busy** → 1.14.1 · 2026-12-22 · dbaf644: every sound player
   used went on calling Android on every frame for good.
-- [~] **75.3 Home and menus draw less**: the games' pictures are kept as
+- [x] **75.3 Home and menus draw less** → 1.14.1 · 2026-12-22 · dbaf644: the games' pictures are kept as
   images, home's tiles are built before you scroll to them, and the log
   is saved less often.
-- [~] **75.4 The short intro doesn't wait for sounds** to load, and waits
+- [x] **75.4 The short intro doesn't wait for sounds** → 1.14.1 · 2026-12-22 · dbaf644 to load, and waits
   0.9 s at most for anything else.
-- [~] **75.5 Developer in Settings**, under About: Moderation (for a
+- [x] **75.5 Developer in Settings** → 1.14.1 · 2026-12-22 · dbaf644, under About: Moderation (for a
   moderator), Performance (a page of its own) and Debug.
-- [~] **75.6 Hold About 5 s to unlock Developer**, for good on this device
+- [x] **75.6 Hold About 5 s to unlock Developer** → 1.14.1 · 2026-12-22 · dbaf644, for good on this device
   only, like Android's Build number; clearing the app's data locks it.
 
 ### 74. Carry out the roadmap (requested 2026-12-22)
