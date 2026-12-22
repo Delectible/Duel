@@ -1,10 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info.dart';
 import '../../core/online/party.dart';
 import '../../core/theme/toon.dart';
+import '../home/update_gate.dart';
+
+export '../home/update_gate.dart' show openStore;
 
 /// Someone in your party has a newer Duel (a newer x.Y): say so once per
 /// version, and offer the store. Nothing is blocked.
@@ -108,17 +109,4 @@ Future<void> showUpdateNeeded(BuildContext context, String why) async {
     ),
   );
   if (update == true) await openStore();
-}
-
-/// Duel in the store: Google Play, or TestFlight on an iPhone (where the
-/// builds come from for now).
-Future<void> openStore() async {
-  final url = defaultTargetPlatform == TargetPlatform.iOS
-      ? Uri.parse('itms-beta://')
-      : Uri.parse('https://play.google.com/store/apps/details?id=com.dingo.duel');
-  try {
-    await launchUrl(url, mode: LaunchMode.externalApplication);
-  } on Object {
-    // No store app: nothing to do.
-  }
 }
