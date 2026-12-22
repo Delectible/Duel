@@ -453,11 +453,12 @@ void main() {
     report(
       'Cash table, Luca\'s listener deaf: ${r.late.map((k, v) => MapEntry(k, v.reduce(max)))}, calls ${r.calls}',
     );
-    // (Luca's cards come by a listener too, so he can't play: his turns
-    // run out. The table goes on all the same, on time.)
+    // (Luca's cards used to come by a listener only, so his turns ran
+    // out; now a deaf phone's ticks bring them: `instant_test`. The table
+    // goes on on time, and nobody's clock runs out.)
     expect(r.late['next hand']!.length, greaterThan(5));
     expect(r.late['next hand']!.reduce(max), lessThan(6000));
-    expect((r.late['turn'] ?? const [0]).reduce(max), lessThan(5000));
+    expect(r.late['turn'] ?? const [], isEmpty);
   });
 
   testWidgets('the party tournament: what is due is dealt, played and settled on time', (tester) async {

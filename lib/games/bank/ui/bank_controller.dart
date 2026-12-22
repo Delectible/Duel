@@ -80,6 +80,9 @@ class BankController extends ChangeNotifier implements Resumable {
   /// Online: your roll or bank is on its way.
   bool _sent = false;
 
+  /// Your roll is on its way to the referee (online).
+  bool _threw = false;
+
   /// Online: a word from the referee (a bank that came too late).
   String? news;
 
@@ -302,11 +305,18 @@ class BankController extends ChangeNotifier implements Resumable {
   void _send(Map<String, Object?> move) {
     _sent = true;
     news = null;
+    // Your throw is heard at once (the dice themselves are the referee's:
+    // they land when its roll arrives).
+    if (move['k'] == 'roll') {
+      _threw = true;
+      Sound.play(Sfx.shuffle);
+    }
     _notify();
     unawaited(
       link!.party.move(move).then((e) {
         if (_disposed || e == null) return;
         _sent = false;
+        _threw = false;
         // Refused or not through (the chip says Reconnecting…): only a late bank is news.
         news = move['k'] == 'bank' ? 'Too late: the dice rolled on.' : null;
         _notify();
@@ -323,7 +333,8 @@ class BankController extends ChangeNotifier implements Resumable {
     final r = game.roll(a, b);
     _record({'k': 'roll', 'a': a, 'b': b});
     _tally.rolled(game, roller, r);
-    Sound.play(Sfx.shuffle);
+    if (!_threw) Sound.play(Sfx.shuffle);
+    _threw = false;
     _notify();
     // The dice land, then the news.
     _after(diceRollMs + 30, () {
@@ -484,7 +495,7 @@ class BankController extends ChangeNotifier implements Resumable {
       }
       return 'Everyone banked. Round ${g.round} done.';
     }
-    if (tumbling) return '${_name(g.roller)} ${isYou(g.roller) ? 'roll' : 'rolls'}…';
+    if (tumbling || _threw) return '${_name(g.roller)} ${isYou(g.roller) ? 'roll' : 'rolls'}…';
     final r = g.last;
     final what = r == null
         ? 'Round ${g.round} of ${g.rounds}.'

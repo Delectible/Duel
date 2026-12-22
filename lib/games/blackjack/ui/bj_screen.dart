@@ -1758,6 +1758,9 @@ class _Controls extends StatelessWidget {
       );
     } else if (c.yourTurn) {
       final moves = c.moves;
+      // Online: the move tapped is on its way (its button says so, the
+      // others wait; the row keeps its shape).
+      final sent = c.sent;
       Widget move(BjMove mv, String label, Color color) => Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -1766,8 +1769,11 @@ class _Controls extends StatelessWidget {
             color: color,
             tooltip: Desktop.keyTip(null, _keyNames[mv]!),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-            onPressed: moves.contains(mv) ? () => c.act(mv) : null,
-            child: FittedBox(child: Text(label, maxLines: 1)),
+            onPressed: sent == null && moves.contains(mv) ? () => c.act(mv) : null,
+            child: Pending(
+              on: sent == mv,
+              child: FittedBox(child: Text(label, maxLines: 1)),
+            ),
           ),
         ),
       );

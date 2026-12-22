@@ -117,7 +117,13 @@ class ShowdownController extends BjController {
       _shown == _log.length;
 
   @override
-  List<BjMove> get moves => _sending ? const [] : super.moves;
+  List<BjMove> get moves => _sending && _sentMove == null ? const [] : super.moves;
+
+  /// The move just tapped, until the referee answers.
+  BjMove? _sentMove;
+
+  @override
+  BjMove? get sent => _sending ? _sentMove : null;
 
   @override
   int get shoeLeft => _s['left'] as int? ?? shoeDecks * 52;
@@ -311,9 +317,10 @@ class ShowdownController extends BjController {
 
   @override
   void act(BjMove m) {
-    if (!moves.contains(m)) return;
+    if (_sending || !moves.contains(m)) return;
     final r = round!, allowed = moves;
     session.decided(r.current, r.upCard, allowed, m);
+    _sentMove = m;
     _send({'k': 'move', 'm': m.name});
   }
 
@@ -322,6 +329,7 @@ class ShowdownController extends BjController {
     _notify();
     party.move(move).then((error) {
       _sending = false;
+      _sentMove = null;
       if (_disposed) return;
       if (error == null) then?.call();
       _sync();

@@ -460,24 +460,23 @@ class PartyService extends ChangeNotifier {
   Future<String?> setMode(String mode) => _run(() async {
     final id = partyId;
     if (id == null) return;
-    final p = await backend.call('/v1/parties/$id/mode', {'mode': mode});
-    if (p['id'] == id) {
-      party = p;
-      _notify();
-    }
+    // Shown at once (the choice lights up, votes clear); the referee's
+    // answer is the truth a moment later, and a refusal takes it back.
+    await _hoping('mode', (p) => {...p, 'mode': mode, 'votes': const <String, Object?>{}}, () async {
+      final p = await backend.call('/v1/parties/$id/mode', {'mode': mode});
+      if (p['id'] == id) _heardParty(p);
+    });
   });
 
   /// Host: the bots that sit in (replaces the list).
   Future<String?> setBots(List<PartyBot> bots) => _run(() async {
     final id = partyId;
     if (id == null) return;
-    final p = await backend.call('/v1/parties/$id/bots', {
-      'bots': [for (final b in bots) b.toJson()],
+    final list = [for (final b in bots) b.toJson()];
+    await _hoping('bots', (p) => {...p, 'bots': list}, () async {
+      final p = await backend.call('/v1/parties/$id/bots', {'bots': list});
+      if (p['id'] == id) _heardParty(p);
     });
-    if (p['id'] == id) {
-      party = p;
-      _notify();
-    }
   });
 
   /// Your own cards in the current game (card games), live.
@@ -497,19 +496,84 @@ class PartyService extends ChangeNotifier {
   Future<String?> vote(String gameId, {int stake = 0, Doc options = const {}}) => _run(() async {
     final id = partyId;
     if (id == null) throw const OnlineError('Make or join a party first.');
-    final p = await backend.call('/v1/parties/$id/vote', {
-      'game': gameId,
-      'stake': stake,
-      'options': options,
-    });
-    final match = p['match'];
-    if (match is Map) {
-      _take(match.cast<String, Object?>(), adopt: true);
-    } else if (p['id'] == id) {
-      party = p;
-      _notify();
-    }
+    final me = uid;
+    // Your vote shows at once (the last one in starts the game instead).
+    await _hoping(
+      'vote',
+      (p) => me == null
+          ? p
+          : {
+              ...p,
+              'votes': {
+                ...?(p['votes'] as Map?),
+                me: {'game': gameId, 'stake': stake, 'options': options},
+              },
+            },
+      () async {
+        final p = await backend.call('/v1/parties/$id/vote', {
+          'game': gameId,
+          'stake': stake,
+          'options': options,
+        });
+        final match = p['match'];
+        if (match is Map) {
+          _take(match.cast<String, Object?>(), adopt: true);
+        } else if (p['id'] == id) {
+          _heardParty(p);
+        }
+      },
+    );
   });
+
+  // --- Shown before the referee answers ---------------------------------------
+
+  /// The party as the referee last had it (its live document, or a call's
+  /// answer); [party] is that with what this phone has asked for and not
+  /// yet heard back about laid over it ([_hopes]).
+  Doc? _partyTruth;
+  final _hopes = <String, Doc Function(Doc)>{};
+
+  /// What's on its way to the referee, by what it is ('mode', 'bots',
+  /// 'vote'): shown already, not yet confirmed.
+  bool sending(String what) => _hopes.containsKey(what);
+
+  /// The party's truth is now [p]: shown with this phone's hopes over it.
+  void _heardParty(Doc p) {
+    _partyTruth = p;
+    party = _hoped(p);
+    _notify();
+  }
+
+  Doc _hoped(Doc p) {
+    var out = p;
+    for (final h in _hopes.values) {
+      out = h(out);
+    }
+    return out;
+  }
+
+  /// Shows [change] on the party now, sends it ([call], which takes the
+  /// answer), and takes the change back if the referee says no or can't be
+  /// reached. A live document arriving meanwhile (still the old party)
+  /// doesn't undo it on screen.
+  Future<void> _hoping(String what, Doc Function(Doc) change, Future<void> Function() call) async {
+    final truth = _partyTruth ?? party;
+    if (truth == null) return call();
+    _partyTruth = truth;
+    _hopes[what] = change;
+    party = _hoped(truth);
+    _notify();
+    try {
+      await call();
+    } finally {
+      _hopes.remove(what);
+      final now = _partyTruth;
+      if (now != null && party != null && !_disposed) {
+        party = _hoped(now);
+        _notify();
+      }
+    }
+  }
 
   /// The party this player is in, as the referee says (joined on another
   /// of their devices): followed here too, unless this one is in a party.
@@ -630,7 +694,8 @@ class PartyService extends ChangeNotifier {
   }
 
   void _follow(Doc p) {
-    party = p;
+    _partyTruth = p;
+    party = _hoped(p);
     account.partyId = p['id'] as String?;
     _watchParty(p['id']! as String);
     _notify();
@@ -672,7 +737,8 @@ class PartyService extends ChangeNotifier {
   /// update on the way, so it only moves this phone off a game that's
   /// over (never off a live one onto an older one).
   void _takeParty(Doc p, {bool live = false}) {
-    party = p;
+    _partyTruth = p;
+    party = _hoped(p);
     final m = p['matchId'] as String?;
     if (m != null && m != _matchId && (live || match == null || match!['status'] != 'live')) {
       _watchMatch(m);
@@ -855,6 +921,8 @@ class PartyService extends ChangeNotifier {
     unawaited(_mineSub?.cancel());
     _partySub = _matchSub = _mineSub = null;
     party = match = mine = null;
+    _partyTruth = null;
+    _hopes.clear();
     _matchId = null;
     account
       ..partyId = null
@@ -905,7 +973,25 @@ class PartyService extends ChangeNotifier {
   /// everyone still in has asked. Stopped early, or the host isn't playing
   /// in it ([asksHost]): it asks the host, whose own press starts it
   /// afresh for the party. [start]: the host starts it now, whoever asked.
-  Future<String?> rematch({bool start = false}) => _matchCall('rematch', body: {if (start) 'start': true});
+  Future<String?> rematch({bool start = false}) async {
+    // Heard at once: the button says Waiting… (or Asked Sam, or Starting…)
+    // before the referee answers, and says Rematch again if it says no.
+    final id = match?['id'] as String?;
+    _rematchAsked = id;
+    _rematchStarts = start;
+    _notify();
+    try {
+      return await _matchCall('rematch', body: {if (start) 'start': true});
+    } finally {
+      if (_rematchAsked == id) _rematchAsked = null;
+      _notify();
+    }
+  }
+
+  /// The match this phone has just asked a rematch of (its call is on its
+  /// way), and whether that was the host starting it.
+  String? _rematchAsked;
+  var _rematchStarts = false;
 
   /// Whether a rematch of [m] (over) waits on the host's say rather than a
   /// vote: stopped early (ended, left, timed out), too few still in, or
@@ -938,7 +1024,9 @@ class PartyService extends ChangeNotifier {
         if (e != null) onError?.call(e);
       }),
     );
-    final asked = ((m['rematch'] as List?) ?? const []).contains(uid);
+    final asking = _rematchAsked != null && _rematchAsked == m['id'];
+    if (asking && _rematchStarts) return (label: 'Starting…', press: null);
+    final asked = asking || ((m['rematch'] as List?) ?? const []).contains(uid);
     if (isHost && (hostStarts || asksHost(m))) return (label: 'Rematch', press: () => send(start: true));
     // Watched it (joined during it): in the next one, not a vote here.
     if (_seat(m) < 0) return (label: 'Rematch', press: null);

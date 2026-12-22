@@ -87,6 +87,11 @@ class FakeServer {
   /// The next this many calls reach the referee but their answers are lost.
   int loseAnswers = 0;
 
+  /// The next call from each of these phones (by uid) whose path ends with
+  /// the given word ("move", "mode"…) is turned down by the referee (409,
+  /// as when the table has moved on), after the usual time on the line.
+  final refuse = <String, String>{};
+
   /// Answers to this phone (by uid) take this long, while its live
   /// documents arrive at once (as a slow call over Firestore's quick
   /// listeners).
@@ -214,6 +219,11 @@ class FakeBackend implements OnlineBackend {
     if (each > Duration.zero) await Future<void>.delayed(each);
     await server._wake();
     server.calls.add((uid: uid, path: path, at: server.now));
+    if (server.refuse[uid] case final what? when path.endsWith('/$what')) {
+      server.refuse.remove(uid);
+      if (each > Duration.zero) await Future<void>.delayed(each);
+      throw const OnlineError('Out of date: the game moved on', status: 409);
+    }
     final res = await server.handler(
       shelf.Request(
         'POST',

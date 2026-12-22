@@ -174,6 +174,12 @@ void main() {
       now = now.add(const Duration(seconds: 5));
       return ref.cashTick(luca, 'kitchen', here: true, device: 'phone-luca');
     });
+    // A phone whose listener has gone deaf asks for its cards with each
+    // tick: one read (and one trip) more than the tick, while it lasts.
+    await most('cash: a minute of check-ins, deaf, with its cards (12)', 42, 12, 42, times: 12, () {
+      now = now.add(const Duration(seconds: 5));
+      return ref.cashTick(luca, 'kitchen', here: true, device: 'phone-luca', cards: true);
+    });
     await ref.bjLobby(sam);
     now = now.add(const Duration(seconds: 15));
     await most('blackjack lobby (every 15 s while open)', 9, 0, 3, () => ref.bjLobby(sam));

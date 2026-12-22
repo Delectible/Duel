@@ -228,6 +228,10 @@ class BjController extends ChangeNotifier {
   List<BjMove> get moves =>
       yourTurn ? round!.moves(balance: credit ? max(balance, round!.current.bet) : balance) : const [];
 
+  /// Online: your move on its way to the referee (its button shows it was
+  /// heard; the card it brings comes back with the answer). Null here.
+  BjMove? get sent => null;
+
   BjSeat _newBot(Persona p) {
     final style = BjStyle.values[_rng.nextInt(BjStyle.values.length)];
     return BjSeat(

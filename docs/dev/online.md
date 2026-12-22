@@ -633,6 +633,52 @@ one fetch (2 reads) every 2.5 s while it lasts and it isn't your turn. A
 long wait on a person costs one fetch more than before (5, 10, 20, 30,
 40 s instead of 5, 10, 20, 40 s).
 
+## A tap shows at once (2.0)
+
+Your own action must change the screen in the frame of the tap, settle
+on the referee's answer without going back first, and be taken back if
+the referee says no. Others' moves come by the live document (0.3 s on
+the test line) with no fetch. Measured on the stall harness's line (0.8 s
+a call): `test/online/instant_test.dart` (`STALL_REPORT` prints it).
+"Round trip" below is that 0.8 s; "0" is the same frame.
+
+| Surface | Tap to reaction, before | Now | How |
+|---|---|---|---|
+| Card games: Crazy Eights, Go Fish, Spades (bid, play), Blitz; Goofspiel's bid; Liar's Dice bid | 0 | 0 | `OnlineLink.send`: counted as shown (`cursor++`), the controller plays it through the engine; refused → `onReset` rebuilds the table from the referee's state |
+| Four in a Row | 0 | 0 | `_pending` disc; refused → taken out quietly |
+| Hold'em (party Sit & Go), the tournament | 0 | 0 | the move is played on the table, then sent; refused → `onReset` |
+| Cash table: a move | 0, but a refusal showed "Reconnecting…" and left the wrong move up until the next hand | 0; refused → the hand again as the referee has it, within one call | `OnlineCashController.act` checks the answer's log (`_tookMove`), `_redo` |
+| Cash table: Sit out / I'm back | round trip | 0 | `_sitOutAsked` over the table's own; cleared by the answer |
+| Cash table: chat line, show cards | 0 | 0 | bubble / cards up at once |
+| Cash table: top-up, rebuy, sitting down; lobbies' Sit | round trip, behind a dialog's own busy state | same | the result is the referee's (wallet, seat): the pressed button waits |
+| Blackjack table and Showdown: Hit / Stand / Double / Split | round trip with nothing shown (table), buttons gone (Showdown) | 0: the tapped button hops (`Pending`), the row keeps its shape; the card is the referee's (round trip) | `BjController.sent` |
+| Blackjack table: Deal, insurance | button greyed | 0: "Bet in…", the question goes | commentary reads `_sending`; `canInsure` |
+| Bank!: Roll | round trip (the swipe hint faded) | 0: the throw sounds and "You roll…"; the dice are the referee's and tumble on its answer (0.7 s here) | `_threw` |
+| Bank!: Bank; Farkle: roll / keep / bank; Sunk: dive / surface / keep; Liar's Dice: Liar! / Spot on; BS: BS! / pass, a play | 0: "Rolling…", "Diving…", "Calling…", `_sent` greys the controls | same | the outcome (dice, the card turned, the cups) is the referee's secret; the line says the tap was heard |
+| Spades: picking a partner | round trip (buttons greyed by `party.busy` one frame later) | 0: the pick lights up and hops | `PartnerPicker._picked` |
+| Party: who picks the games, bots, a vote | round trip | 0 | `PartyService._hoping`: the change is laid over the party (`_hopes` over `_partyTruth`), kept through live documents that still show the old party, dropped on the answer or a refusal |
+| Rematch / Ask for a rematch / the host's Rematch | round trip | 0: "Waiting…" / "Asked Sam" / "Starting…" | `_rematchAsked` |
+| Party: Start, Join, Leave; Play! in the preview; friends: Add | 0: `Pending` on the button | same | the answer makes the party / game |
+| Pause card: Bring in a bot / End; End it | greyed next frame (`party.busy`) | same | |
+| Tabletop: chip bank, score counter, Bank! at the table, dice / coin / wheel / teams (host) | 0 | 0 | each plays the op on its own copy, queues it, replays it over newer docs |
+| Tabletop: card dealer | controls wait (`busy`) for the round trip | same | hands are secret: the deal is the referee's |
+| Someone else's move | 0.3 s (the live document), no fetch | same | "needs no fetch" test: a minute of Crazy Eights, 37 moves, 0 `get` |
+
+Left as they are, on purpose: anything whose result only the referee
+knows (a hit's card, a roll, a dive) shows that the tap was heard and
+waits for the answer; nothing is guessed and corrected.
+
+**A deaf listener at a cash table** (your two cards come by their own
+live document): a tick may ask for them (`cards: true` → `mine` in the
+answer, read after the step so a hand that very tick dealt is the one
+answered; the caller's own path only). The app asks with every tick
+while the table's listener is deaf (`TableBeat.deaf`), and otherwise only
+when it has been dealt in for a second without cards (again every 3 s).
+One read more per asking tick (`cost_test`: "deaf, with its cards");
+nothing for anyone else. Before: no cards, every turn ran out. Now: 14
+of his own moves in 3 minutes, cards 2.4 s at worst after the deal. A
+1.12 referee ignores `cards`; a 1.12 app never sends it.
+
 ## Check-ins at shared tables, and the heartbeat (2.0)
 
 Presence used to be most of the calls and writes: a check-in every 5 s

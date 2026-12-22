@@ -33,7 +33,8 @@ import 'store.dart';
 /// - POST /v1/cash                                           -> {tables, mine}
 /// - POST /v1/cash/<stake>/sit       {buyIn, seat, name, avatar, rules} -> table
 /// - POST /v1/cash/<stake>/move      {version, move, rules}  -> table
-/// - POST /v1/cash/<stake>/tick      {here, deal, away, device, rules} -> table
+/// - POST /v1/cash/<stake>/tick      {here, deal, away, device, rules, cards} -> table
+///   (`cards`: + `mine`, the caller's own cards, for a phone whose listener is deaf)
 ///   (`rules`: the app's `cashRules`; too old for a table's: 426 update)
 /// - POST /v1/cash/<stake>/leave                             -> table
 /// - POST /v1/cash/<stake>/topup     {pips}                  -> table
@@ -229,6 +230,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
           device: b['device'] is String ? b['device']! as String : null,
           rules: b['rules'] is int ? b['rules']! as int : 0,
           beat: Presence.beatOf(b['beat']),
+          cards: b['cards'] == true,
         ),
       ),
     )

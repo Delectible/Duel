@@ -85,6 +85,17 @@ class OnlineBjController extends BjController {
   bool betIn = false;
   bool _sending = false;
 
+  /// The move just tapped, until the referee answers.
+  BjMove? _sentMove;
+
+  @override
+  BjMove? get sent => _sending ? _sentMove : null;
+
+  /// Insurance answered (on its way): the question goes at once.
+  @override
+  bool get canInsure => super.canInsure && !(_sending && _answering);
+  var _answering = false;
+
   static BjRules _rulesOf(Doc doc) => (BjTable.ofDoc(doc) ?? bjTables.first).onlineRules;
 
   int get _version => _doc['version'] as int? ?? 0;
@@ -412,6 +423,7 @@ class OnlineBjController extends BjController {
     final r = round!, allowed = moves;
     final h = r.current, up = r.upCard;
     final version = _version;
+    _sentMove = m;
     // Resent only while the table is where it was (the referee checks
     // the version, so a move that did land can't land twice).
     _send(
@@ -425,6 +437,7 @@ class OnlineBjController extends BjController {
   void insure(bool yes) {
     if (!canInsure || _sending) return;
     final no = _doc['no'];
+    _answering = true;
     // The count isn't kept here: insurance is off the book.
     _send(
       () => service.insure(table.id, yes),
@@ -439,15 +452,21 @@ class OnlineBjController extends BjController {
   void _send(Future<Doc> Function() call, {VoidCallback? then, required bool Function() still}) {
     _sending = true;
     _notify();
+    void done() {
+      _sending = false;
+      _sentMove = null;
+      _answering = false;
+    }
+
     Future<void> go(int attempt) async {
       try {
         final d = await call();
-        _sending = false;
+        done();
         if (_disposed) return;
         then?.call();
         _apply(d);
       } on OnlineError {
-        _sending = false;
+        done();
         _tick();
         _notify();
       } on Object {
@@ -457,7 +476,7 @@ class OnlineBjController extends BjController {
           await Future<void>.delayed(Duration(milliseconds: 800 * (1 << attempt)));
           if (!_disposed && still()) return go(attempt + 1);
         }
-        _sending = false;
+        done();
         _notify();
       }
     }
@@ -599,7 +618,8 @@ class OnlineBjController extends BjController {
     if (phase == BjPhase.betting) {
       final n = news;
       if (n != null) return n;
-      if (betIn) {
+      // (Sent and not yet answered reads the same: the tap was heard.)
+      if (betIn || _sending) {
         final waiting = _seatDocs.nonNulls.where((s) => s['id'] != null).length > 1;
         return waiting ? 'Bet in. Waiting for the others…' : 'Bet in. Dealing…';
       }
