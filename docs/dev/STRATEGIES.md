@@ -104,6 +104,11 @@ repo's own lessons file.
 - Slow frames on a phone with no cause in sight (from Darkroom): ship a
   debug report that times each step and lists the frames over 50 ms with
   the steps they overlapped, before guessing at fixes.
+- Dart AOT (from Darkroom): a hot loop inside a big function with many
+  live values ran ~3x slower (they spill to the stack). Give each hot
+  inner loop its own small function (`@pragma('vm:never-inline')`), and
+  keep one kind of typed list per loop (mixing lists and views cost
+  30-50%).
 - AnimatedSwitcher's default layoutBuilder is a loose Stack: children can
   take their intrinsic size; give it a tight one when size must hold.
 
