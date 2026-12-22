@@ -108,8 +108,14 @@ void main() {
     Oops.callFailed('/v1/parties/abcDEF123456789/start', const OnlineError('Not your turn', status: 409));
     Oops.callFailed('/v1/hello', StateError('offline'));
     expect(Oops.queued, 0);
-    Oops.callFailed('/v1/parties/abcDEF123456789/start', const OnlineError('Something went wrong', status: 500));
-    Oops.callFailed('/v1/parties/zzzYYY987654321/start', const OnlineError('Something went wrong', status: 500));
+    Oops.callFailed(
+      '/v1/parties/abcDEF123456789/start',
+      const OnlineError('Something went wrong', status: 500),
+    );
+    Oops.callFailed(
+      '/v1/parties/zzzYYY987654321/start',
+      const OnlineError('Something went wrong', status: 500),
+    );
     Oops.callFailed('/v1/oops', const OnlineError('Something went wrong', status: 500));
     expect(Oops.queued, 1, reason: 'one route, one report; its own call never');
     await c.wait(200);

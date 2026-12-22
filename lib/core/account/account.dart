@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../avatars/faces.dart';
 import '../recap/recap.dart';
 import '../session/live_scope.dart';
+import 'rate_moment.dart';
 import 'achievements.dart';
 import 'profile_merge.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -620,6 +621,8 @@ class Account extends ChangeNotifier {
     late List<GameFeat> earned;
     _change(() => earned = notebook.write(game, also: game.allFeats));
     game.earned = earned;
+    // (A win with friends may be the moment to ask for a rating.)
+    RateMoment.finished(this, game);
     for (final f in earned) {
       bonus(game.gameId, f.reward);
     }
