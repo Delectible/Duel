@@ -10,16 +10,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Your name and face, for others to see.
-    match /users/{uid} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'avatar', 'updatedAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 14;
-      allow delete: if signedIn() && request.auth.uid == uid;
-    }
-
     // Your pips: only you see them; only the referee changes them.
     match /wallets/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -134,6 +124,13 @@ service cloud.firestore {
     // words, suspensions) stay closed: the dashboard reads them through
     // the referee.
     match /config/notice {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // The moderators' switches (shared tables open or closed, the versions
+    // behind "Update Duel"): nothing private; the referee writes them.
+    match /config/features {
       allow read: if signedIn();
       allow write: if false;
     }

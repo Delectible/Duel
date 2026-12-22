@@ -38,7 +38,7 @@ extension Boards on Referee {
         ];
       }
       try {
-        board.apply(move, by: p.uid, host: party['host'] == p.uid, now: _now);
+        board.apply(TextScreen.screen(move), by: p.uid, host: party['host'] == p.uid, now: _now);
       } on ScoreError catch (e) {
         throw RefereeError(403, e.message);
       }

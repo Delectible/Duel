@@ -94,6 +94,10 @@ extension Friends on Referee {
       final me = await tx.get('players/${p.uid}');
       final them = await tx.get('players/$target');
       if (them == null) throw const RefereeError(404, 'No such player');
+      if (Blocks.of(me).containsKey(target)) {
+        throw const RefereeError(409, "You've blocked them. Unblock them in Settings first.");
+      }
+      if (Blocks.of(them).containsKey(p.uid)) throw Blocks.hiddenAdd;
       final mine = await _list(tx, p.uid);
       final theirs = await _list(tx, target);
       final doing = (them['doing'] as Map?) ?? const {};

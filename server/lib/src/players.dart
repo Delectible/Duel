@@ -129,6 +129,8 @@ extension Players on Referee {
     final install = _text(b['installId'], 64) ?? 'phone';
     final former = _formerOf(old);
     if (former.contains(install)) return {'owner': false};
+    // They deleted their data (on another device): this one starts afresh.
+    if (old == null && await _tomb(tx, p.uid)) return {'owner': false, 'deleted': true};
     final devices = devicesOf(old);
     final next = <String, Object?>{...?old};
     if (old == null) {
@@ -232,6 +234,7 @@ extension Players on Referee {
   Future<Doc> restore(Player p, String uid, String key) async {
     await _checkGuesses(p.uid);
     final player = await store.get('players/$uid');
+    if (player == null && await store.get('deleted/$uid') != null) throw Deletion._gone;
     final hash = hashKey(key);
     final known = {
       for (final d in devicesOf(player).values) d['restoreHash'],

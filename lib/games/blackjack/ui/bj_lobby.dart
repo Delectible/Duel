@@ -11,6 +11,7 @@ import '../../../core/help/game_guide.dart';
 import '../../../core/help/home_guide.dart';
 import '../../../core/online/bj_service.dart';
 import '../../../core/online/doing.dart';
+import '../../../core/online/features.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
 import '../../../core/recap/recap.dart';
@@ -111,6 +112,13 @@ class _BjLobbyState extends State<BjLobby> {
   Doc? _home;
   var _homes = false;
 
+  /// The shared tables are open (a moderators' switch). Closed: the
+  /// tables here are this device's, and only a party's home table is online.
+  late var _shared = Features.of(_service?.party)?.sharedTables != false;
+
+  /// The casino's tables come from the referee (not this device).
+  bool get _casino => _online && _shared;
+
   /// You're seated at a cash table (one seat at a time).
   Doc? _elsewhere;
   String? _problem;
@@ -182,6 +190,7 @@ class _BjLobbyState extends State<BjLobby> {
         _elsewhere = r.elsewhere;
         _home = r.home;
         _homes = r.homes;
+        _shared = r.shared || (r.mine != null && homeTableParty(r.mine!) == null);
         _problem = null;
         _waking = false;
       });
@@ -367,16 +376,18 @@ class _BjLobbyState extends State<BjLobby> {
       // Who you're playing with, as on home (it keeps its own colours).
       if (PlaySetupScope.read(context) != null) ...[const ConnectionBar(), const SizedBox(height: 18)],
       const LoungeHeading('Tables', skin: Casino.skin),
-      WhereSwitch(
-        online: _online,
-        onChanged: _service == null ? (_) => _noOnline() : _switch,
-        on: Casino.gold,
-        off: Casino.night,
-        text: Casino.dim,
-        textOn: Casino.night,
-      ),
-      const SizedBox(height: 10),
-      if (!_online)
+      if (_shared) ...[
+        WhereSwitch(
+          online: _online,
+          onChanged: _service == null ? (_) => _noOnline() : _switch,
+          on: Casino.gold,
+          off: Casino.night,
+          text: Casino.dim,
+          textOn: Casino.night,
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (!_casino)
         _HouseRules(account: account)
       else
         Text(
@@ -385,7 +396,7 @@ class _BjLobbyState extends State<BjLobby> {
           style: Toon.text(14, weight: FontWeight.w500, color: Casino.dim),
         ),
       const SizedBox(height: 12),
-      if (_online && _problem != null)
+      if (_casino && _problem != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Text(
@@ -394,7 +405,7 @@ class _BjLobbyState extends State<BjLobby> {
             style: Toon.text(14, weight: FontWeight.w600, color: Casino.gold),
           ),
         ),
-      if (_online && _docs == null && _problem == null)
+      if (_casino && _docs == null && _problem == null)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 30),
           child: Column(
@@ -412,7 +423,7 @@ class _BjLobbyState extends State<BjLobby> {
           ),
         ),
       for (final (i, t) in bjTables.indexed)
-        if (!_online)
+        if (!_casino)
           _TableCard(
             table: t,
             level: i,

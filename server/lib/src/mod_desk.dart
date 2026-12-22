@@ -64,7 +64,10 @@ class ModDesk {
   }) : stats = stats ?? ServerStats(clock: clock),
        _hash = PasswordHash.parse(passwordHash ?? modPasswordHash),
        _clock = clock ?? DateTime.now,
-       limiter = limiter ?? AttemptLimiter(clock: clock);
+       limiter = limiter ?? AttemptLimiter(clock: clock) {
+    // Deleting a player's data finds the reports they sent through it.
+    referee.lister ??= browser;
+  }
 
   /// From the environment: `MOD_PASSWORD_HASH` overrides the built-in hash.
   factory ModDesk.fromEnv({
@@ -317,6 +320,8 @@ class ModDesk {
       for (final kind in const ['cash', 'bj']) ...(tables[kind]! as List).cast<Doc>(),
     ].where((t) => t['stuck'] == true).length;
     final errors = stats.errors.where((e) => now - ((e['at'] as int?) ?? 0) < _hour).length;
+    // Wallet reports cut to the bounds ([WalletCaps]) in the last day.
+    final walletFlags = await browser.count(DocQuery('wallets', where: [('flagAt', '>=', now - 24 * _hour)]));
 
     // Each free limit: today's (or this month's) share so far, and where
     // it's heading. The main ones always; the rest once they matter.
@@ -360,6 +365,12 @@ class ModDesk {
           {'text': 'Over the free tier on ${'${f['label']}'.toLowerCase()}', 'level': 'red', 'tab': 'usage'}
         else if ((f['heading']! as num) >= 0.8)
           {'text': '${f['label']} near the free limit', 'level': 'orange', 'tab': 'usage'},
+      if (walletFlags > 0)
+        {
+          'text': '$walletFlags wallet ${walletFlags == 1 ? 'report' : 'reports'} over the limits today',
+          'level': 'orange',
+          'tab': 'people',
+        },
       if (errors > 0)
         {
           'text': '$errors server ${errors == 1 ? 'error' : 'errors'} in the last hour',
@@ -538,6 +549,7 @@ class ModDesk {
       },
       'balance': wallet?['balance'],
       'walletUpdated': wallet?['updatedAt'],
+      'walletFlag': ?WalletCaps.flagOf(wallet),
       'mod': mod != null,
       'party': party,
       'table': table,
@@ -946,6 +958,14 @@ class ModDesk {
             for (final f in mods) {'uid': f.id, ...f.doc},
           ],
           'notice': await referee.notice(fresh: true),
+          'features': {...await referee.features(fresh: true), ...await referee.featuresForApps()},
+          // Errors apps and the referee ran into, the newest thirty (1.13).
+          'oops': [
+            for (final f in await browser.list(
+              const DocQuery('oops', orderBy: 'last', descending: true, limit: 30),
+            ))
+              {'id': f.id, ...f.doc}..remove('expireAt'),
+          ],
           'words': config['words'] ?? const <Object?>[],
           'allow': config['allow'] ?? const <Object?>[],
           'held': [
@@ -1051,6 +1071,17 @@ class ModDesk {
             paused: body['paused'] == true,
             by: by,
             minutes: _int(body['minutes']),
+          ),
+        },
+      ),
+      'features' => (
+        'features',
+        {
+          'features': await referee.setFeatures(
+            sharedTables: body['sharedTables'] is bool ? body['sharedTables']! as bool : null,
+            minVersion: body['minVersion'] is String ? (body['minVersion']! as String).trim() : null,
+            latestVersion: body['latestVersion'] is String ? (body['latestVersion']! as String).trim() : null,
+            by: by,
           ),
         },
       ),

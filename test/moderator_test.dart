@@ -445,6 +445,34 @@ class FakeModApi implements ModApi {
       'boards': <Doc>[],
     },
     'admin': {
+      'oops': [
+        {
+          'id': 'aaa',
+          'source': 'app',
+          'error': 'Null check operator used on a null value',
+          'stack': '#0 TableView.build (package:duel/games/poker/ui/table_view.dart:41:9)',
+          'count': 3,
+          'first': now - 3 * 60 * min,
+          'last': now - 2 * min,
+          'versions': {'1.13.0': 2, '1.12.1': 1},
+          'platforms': {'android': 3},
+          'screens': {'phone': 3},
+          'log': ['12:00:01 screen: poker'],
+        },
+        {
+          'id': 'bbb',
+          'source': 'server',
+          'error': 'Bad state: boom',
+          'stack': '#0 Referee.createParty',
+          'count': 40,
+          'first': now - 26 * 60 * min,
+          'last': now - 50 * min,
+          'versions': {'duel-referee-00042': 40},
+          'platforms': {'referee': 40},
+          'screens': {'POST v1/parties': 40},
+          'log': <String>[],
+        },
+      ],
       'at': now,
       'notice': {'message': 'Updating the server: back in 10 minutes', 'paused': true, 'at': now - 4 * min},
       'mods': [
@@ -1008,6 +1036,36 @@ void main() {
       'paused': true,
       'minutes': 60,
     });
+
+    // The switches: the shared tables (asked first), and the versions.
+    await open(tester, const Key('mod shared tables'));
+    expect(find.text('Open the shared tables?'), findsOneWidget);
+    await shot(tester, 'mod_switches');
+    await tester.tap(find.byKey(const Key('mod go')));
+    await settle(tester);
+    expect(last(), {'kind': 'features', 'sharedTables': true});
+    await tester.ensureVisible(find.byKey(const Key('mod min version')));
+    await tester.enterText(find.byKey(const Key('mod min version')), '2.0.0');
+    await open(tester, const Key('mod versions save'));
+    await tester.tap(find.byKey(const Key('mod go')));
+    await settle(tester);
+    expect(last(), {'kind': 'features', 'minVersion': '2.0.0', 'latestVersion': ''});
+
+    // Errors (1.13): one row an error with its count; a tap for the detail.
+    await tester.ensureVisible(find.byKey(const Key('mod oops aaa')));
+    expect(find.textContaining('Seen in 1.13.0 ×2, 1.12.1 ×1'), findsOneWidget);
+    double y(String id) => tester.getTopLeft(find.byKey(Key('mod oops $id'))).dy;
+    expect(y('aaa'), lessThan(y('bbb')), reason: 'newest first');
+    await shot(tester, 'mod_errors');
+    await open(tester, const Key('mod oops sort'));
+    expect(y('bbb'), lessThan(y('aaa')), reason: 'most seen first');
+    await open(tester, const Key('mod oops aaa'));
+    expect(find.byKey(const Key('mod oops detail')), findsOneWidget);
+    expect(find.textContaining('table_view.dart'), findsOneWidget);
+    expect(find.textContaining('screen: poker'), findsOneWidget);
+    await shot(tester, 'mod_error_detail');
+    await tester.tapAt(const Offset(20, 20));
+    await settle(tester);
 
     expect(find.byKey(const Key('mod held u7')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('mod word')));

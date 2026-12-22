@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/online/blocks.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/table/tally_line.dart';
 import 'package:duel/features/party/party_screen.dart';
@@ -145,6 +146,20 @@ void main() {
     await close();
   });
 
+  testWidgets('someone blocked since the last party is not asked back', (tester) async {
+    await open(tester, phones['small']!);
+    expect(await run(() => sam.party.create()), isNull);
+    expect(await run(() => luca.party.join(sam.party.code!)), isNull);
+    await wait(600);
+    expect(await run(() => luca.party.leave()), isNull);
+    await wait(600);
+    expect(find.byKey(const Key('crew')), findsOneWidget);
+    expect(await run(() => Blocks.of(luca.party)!.set(sam.party.uid!, on: true)), isNull);
+    await wait();
+    expect(find.byKey(const Key('crew')), findsNothing);
+    await close();
+  });
+
   testWidgets('the night’s tally: each finished game counts, in the lobby and on home', (tester) async {
     await open(tester, phones['small']!);
     expect(await run(() => luca.party.create()), isNull);
@@ -153,9 +168,9 @@ void main() {
     expect(TallyLine.standings(luca.party), isEmpty);
     expect(find.byKey(const Key('tally')), findsNothing);
     // In the lobby with company: the QR is a tap away for the next arrival.
-    Navigator.of(tester.element(find.byType(Scaffold).last)).push(
-      MaterialPageRoute<void>(builder: (_) => const PartyScreen()),
-    );
+    Navigator.of(
+      tester.element(find.byType(Scaffold).last),
+    ).push(MaterialPageRoute<void>(builder: (_) => const PartyScreen()));
     await wait(900);
     expect(find.byKey(const Key('party qr')), findsNothing);
     await tester.ensureVisible(find.byKey(const Key('show qr')));

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -17,6 +18,8 @@ import 'package:duel_engine/poker/reads.dart';
 import 'package:duel_engine/deck_table/deck_table.dart';
 import 'package:duel_engine/scoreboard/scoreboard.dart';
 
+import 'auth_eraser.dart';
+import 'browse.dart';
 import 'games.dart';
 import 'name_screen.dart';
 import 'poker_game.dart';
@@ -28,11 +31,19 @@ part 'bj_tables.dart';
 part 'boards.dart';
 part 'chips.dart';
 part 'decks.dart';
+part 'text_screen.dart';
 part 'tools.dart';
+part 'wallet_caps.dart';
 part 'party_helper.dart';
 part 'party_night.dart';
 part 'cash_tables.dart';
+part 'blocks.dart';
+part 'device_hold.dart';
+part 'features.dart';
+part 'me_delete.dart';
+part 'mod_ping.dart';
 part 'moderation.dart';
+part 'oops.dart';
 part 'mod_reports.dart';
 part 'mod_sanctions.dart';
 part 'friends.dart';
@@ -173,6 +184,7 @@ class Referee {
     if (party == null) throw const RefereeError(404, 'That party has ended');
     final members = (party['members']! as List).cast<String>();
     if (!members.contains(p.uid)) {
+      await _blockedJoin(tx, p.uid, player, members);
       if (members.length >= maxPartySize) throw const RefereeError(409, 'That party is full');
       members.add(p.uid);
     }
@@ -950,17 +962,20 @@ class Referee {
     final w = await tx.get('wallets/${p.uid}');
     final Doc next;
     if (w == null) {
+      if (await _tomb(tx, p.uid)) throw Deletion._gone;
+      // (Within the bounds on what a phone may report: see [WalletCaps].)
       next = {
-        'balance': (carry ?? startingBalance).clamp(-maxCarry, maxCarry),
         'applied': [?id],
         'createdAt': _now,
       };
+      next['balance'] = _firstCarry(next, p.uid, carry ?? startingBalance);
     } else {
       final applied = ((w['applied'] as List?) ?? const []).cast<String>();
       if (id == null || applied.contains(id)) return w;
+      final capped = _capped(w, p.uid, delta);
+      if (capped == null) return w;
       next = {
-        ...w,
-        'balance': (w['balance']! as int) + delta.clamp(-maxCarry, maxCarry),
+        ...capped,
         'applied': [...applied.skip(max(0, applied.length - 19)), id],
       };
     }

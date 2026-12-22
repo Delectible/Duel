@@ -126,8 +126,90 @@ upload key on Play.
   `runs-on` to an image with Xcode 27 if `macos-latest` lags). (C)
 - [ ] TestFlight testers: internal first, then external (needs a light
   beta review). (L)
-- [ ] App Store Connect listing, privacy labels matching
-  `docs/PRIVACY.md`, App Review. (L / C)
+- [ ] App Store Connect listing, privacy labels (section 4), App Review.
+  (L / C)
+
+## 4. Store rules and safety (1.13 for testers, then 2.0)
+
+Built in 1.13 (details and switches: `docs/dev/online.md`, Store and
+safety):
+
+- [x] Delete my data in the app (Settings > Your data) and a web page for
+  it (`/delete`). (C)
+- [x] Block a player; blocked list in Settings. (C)
+- [x] Terms (`docs/TERMS.md`, `/terms`), privacy page (`/privacy`),
+  support page (`/support`), links in Settings and on the first screen. (C)
+- [x] 18 or over, asked once. (C)
+- [x] Moderators' switches: shared tables, minimum and latest version. (C)
+- [x] Pips can't be minted from a device; suspensions follow the device;
+  error reports reach the desk; call-speed limit; helper text screened;
+  moderators notified of reports. (C)
+- [ ] Seed-dealt hands (Crazy Eights, Go Fish, Spades, Blitz) moved to
+  referee-dealt hands: its own batch. (C)
+
+For Luca, before 2.0 goes public:
+
+- [ ] **A support address.** Put it in `Legal.supportEmail`
+  (`lib/core/legal.dart`) and at the `OWNER:` comments in
+  `web/support/index.html`, `web/delete/index.html`, `docs/TERMS.md`
+  (then `python3 tool/legal_pages.py`). Until then Contact opens the
+  support page, which points at GitHub issues.
+- [ ] **App Store id** in `Legal.appStoreId`, and `Legal.testFlight` to
+  false, once the App Store page exists (until then Update opens
+  TestFlight and the rating card never shows on iPhone).
+- [ ] **Read `docs/TERMS.md`** (a plain first draft, not legal advice):
+  who "we" is, the governing law, the address.
+- [ ] **IAM:** give the referee's service account
+  `roles/firebaseauth.admin` so Delete my data can erase the anonymous
+  sign-in too (without it everything else is still deleted and the app
+  forgets the sign-in on the device).
+- [ ] **Deploy order:** rules and the TTL policies (`deleted`, `oops`)
+  ride the `online` workflow; nothing by hand.
+- [ ] **Play > App content > Privacy policy:**
+  `https://duel.darkroomcamera.app/privacy`.
+- [ ] **Play > App content > Data safety.** Collects data: Yes. Encrypted
+  in transit: Yes. Account creation: No (anonymous sign-in). Deletion:
+  Yes, in the app, and `https://duel.darkroomcamera.app/delete`. Each
+  type: collected, not shared, processed on the server (not ephemeral):
+  - Personal info > **Name**: optional; App functionality.
+  - Personal info > **User IDs** (the anonymous account ID): optional;
+    App functionality, Fraud prevention and security (suspensions, wallet
+    flags).
+  - Device or other IDs > **Device or other IDs** (the install ID, the
+    notification token): optional; App functionality, Fraud prevention
+    and security (a suspension follows the device).
+  - App activity > **App interactions** (parties, moves, results, what
+    you're doing for friends to see): optional; App functionality.
+  - App activity > **Other user-generated content** (names typed into
+    helpers; the face you built): optional; App functionality.
+  - App info and performance > **Crash logs** and **Diagnostics** (error
+    reports): optional (the Settings switch); Analytics (fixing bugs).
+    Not tied to the user.
+  - Not collected: email, phone, address, location, contacts, photos,
+    files, messages, audio, financial info, purchases, health, web
+    history, advertising ID.
+- [ ] **Play > Content rating:** as 1.6 (simulated gambling: Yes; users
+  interact: Yes). New answers if asked: users can block and report;
+  no chat or shared media.
+- [ ] **Play > Target audience:** 18 and over only (the app asks).
+- [ ] **Play > UGC policy check:** terms accepted before play (first
+  screen), report and block in the app, moderators with a desk: all in.
+- [ ] **App Store Connect > App Privacy.** Tracking: No. Purpose for all:
+  App Functionality (diagnostics: also Analytics).
+  - Data linked to you: Contact Info > **Name** (the display name);
+    Identifiers > **User ID**, **Device ID** (install ID, push token);
+    User Content > **Gameplay Content**, **Other User Content** (names
+    typed into helpers); Usage Data > **Product Interaction**.
+  - Data not linked to you: Diagnostics > **Crash Data**, **Other
+    Diagnostic Data**.
+- [ ] **App Store Connect > Age rating:** Simulated gambling: Frequent
+  (the top band); unrestricted web access: No; user-generated content:
+  Yes, with the block / report / moderation answers above.
+- [ ] **App Review notes:** no sign-in needed; "Delete my data" is in
+  Settings > Your data; pips can't be bought or cashed out.
+- [ ] **For 2.0:** decide the shared tables (Admin > Switches closes
+  them), set `latestVersion` after each release, and `minVersion` only
+  when old apps must stop.
 
 ## Log
 

@@ -8,6 +8,7 @@ import '../avatars/faces.dart';
 import '../recap/recap.dart';
 import '../recap/streak.dart';
 import '../session/live_scope.dart';
+import 'rate_moment.dart';
 import 'achievements.dart';
 import 'profile_merge.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -269,7 +270,20 @@ class Account extends ChangeNotifier {
     if (_pinned.isNotEmpty) 'pins': _pinned,
     if (_recent.isNotEmpty) 'recent': _recent,
     if (_lastTabs.isNotEmpty) 'tabs': _lastTabs,
+    if (_notes.isNotEmpty) 'notes': {..._notes},
   };
+
+  /// Things only this device remembers (never synced, never sent): the
+  /// first-run answers, "don't ask again"s. Null: not set.
+  String? deviceNote(String key) => _notes[key];
+  final Map<String, String> _notes = {};
+
+  void setDeviceNote(String key, String? value) {
+    if (_notes[key] == value) return;
+    value == null ? _notes.remove(key) : _notes[key] = value;
+    _save();
+    notifyListeners();
+  }
 
   void _readUi(Object? j) {
     _haptics = true;
@@ -277,8 +291,12 @@ class Account extends ChangeNotifier {
     _pinned.clear();
     _recent.clear();
     _lastTabs.clear();
+    _notes.clear();
     _opened = null;
     if (j is! Map) return;
+    ((j['notes'] as Map?) ?? const {}).forEach((k, v) {
+      if (v is String) _notes['$k'] = v;
+    });
     _opened = j['opened'] is String ? j['opened'] as String : null;
     _haptics = j['haptics'] != false;
     _reduceMotion = j['calm'] == true;
@@ -436,6 +454,19 @@ class Account extends ChangeNotifier {
     );
     _read();
     _tips.removeAll(_phoneTips);
+    CardBack.chosen = _back;
+    TableFelt.chosen = _felt;
+    _markSaved();
+    _save();
+    notifyListeners();
+  }
+
+  /// "Delete my data": everything on this device back to a first open's
+  /// (settings, volumes and what this device remembered too).
+  void wipe() {
+    _clearAll();
+    _store.save('{}');
+    _read();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
     _markSaved();
@@ -632,6 +663,8 @@ class Account extends ChangeNotifier {
           runNote(game.title, streak: notebook.record(game.gameId).streak, run: notebook.run) ??
           LateNight.note(DateTime.now());
     }
+    // (A win with friends may be the moment to ask for a rating.)
+    RateMoment.finished(this, game);
     for (final f in earned) {
       bonus(game.gameId, f.reward);
     }

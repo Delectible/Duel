@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/avatars/faces.dart';
+import '../../core/online/blocks.dart';
 import '../../core/online/party.dart';
 import '../../core/theme/context_menu.dart';
 import '../../core/theme/sheet.dart';
@@ -78,7 +79,7 @@ class ReportLink extends StatelessWidget {
   ).clickable;
 }
 
-enum _Step { card, why, sent }
+enum _Step { card, why, sent, block, blocked }
 
 class _PlayerCard extends StatefulWidget {
   const _PlayerCard({required this.uid, required this.persona, required this.met});
@@ -96,6 +97,30 @@ class _PlayerCardState extends State<_PlayerCard> {
   String? _sending;
   String? _error;
 
+  /// "Also block them" on the report step.
+  var _alsoBlock = false;
+  var _blocking = false;
+
+  Blocks? get _blocks => Blocks.of(PartyScope.read(context));
+  bool get _isBlocked => _blocks?.has(widget.uid) ?? false;
+
+  /// Blocks or unblocks them; the card says what happened.
+  Future<void> _block(bool on) async {
+    final blocks = _blocks;
+    if (blocks == null || _blocking) return;
+    setState(() {
+      _blocking = true;
+      _error = null;
+    });
+    final error = await blocks.set(widget.uid, on: on);
+    if (!mounted) return;
+    setState(() {
+      _blocking = false;
+      _error = error;
+      if (error == null) _step = on ? _Step.blocked : _Step.card;
+    });
+  }
+
   Future<void> _send(String reason) async {
     final party = PartyScope.read(context);
     if (party == null || _sending != null) return;
@@ -110,6 +135,8 @@ class _PlayerCardState extends State<_PlayerCard> {
         'where': {'kind': widget.met.kind, 'id': widget.met.id},
         'name': party.account.name,
       });
+      // "Report and block": the report first (it needs you both there).
+      if (_alsoBlock) await Blocks.of(party)?.set(widget.uid, on: true);
       if (mounted) setState(() => _step = _Step.sent);
     } on Object catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -151,9 +178,106 @@ class _PlayerCardState extends State<_PlayerCard> {
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(child: _close('Close')),
+              Expanded(
+                child: ToonButton(
+                  key: Key(_isBlocked ? 'unblock' : 'block start'),
+                  color: Toon.card,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  onPressed: _blocking
+                      ? null
+                      : _isBlocked
+                      ? () => unawaited(_block(false))
+                      : () => setState(() => _step = _Step.block),
+                  child: Pending(
+                    on: _blocking,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(_isBlocked ? Icons.undo_rounded : Icons.block_rounded, size: 20),
+                        const SizedBox(width: 8),
+                        Text(_isBlocked ? 'Unblock' : 'Block', style: Toon.text(16)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _error!,
+                style: Toon.text(14, weight: FontWeight.w600, color: Toon.red),
+              ),
+            ),
+          const SizedBox(height: 10),
+          Align(alignment: Alignment.centerRight, child: _close('Close')),
+        ];
+      case _Step.block:
+        final together = widget.met.kind == 'party';
+        final host = PartyScope.read(context)?.isHost ?? false;
+        return [
+          Text('Block $name?', style: Toon.text(18, weight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+            'They can’t add you, invite you or join your party, and you can’t join theirs. At a shared '
+            'table they show as “Player”, with nothing they say. $name isn’t told.'
+            '${together ? (host ? ' They leave your party now.' : ' You leave this party now.') : ''}',
+            style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _error!,
+                key: const Key('block error'),
+                style: Toon.text(14, weight: FontWeight.w600, color: Toon.red),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _close('Not now')),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ToonButton(
+                  key: const Key('block go'),
+                  color: Toon.red,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                  onPressed: _blocking ? null : () => unawaited(_block(true)),
+                  child: Pending(
+                    on: _blocking,
+                    child: Text('Block', style: Toon.text(16)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ];
+      case _Step.blocked:
+        return [
+          Row(
+            key: const Key('block done'),
+            children: [
+              const Icon(Icons.block_rounded, size: 34, color: Toon.red),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Blocked', style: Toon.text(19, weight: FontWeight.w700)),
+                    Text(
+                      'Change your mind under Settings, Blocked players.',
+                      style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Align(alignment: Alignment.centerRight, child: _close('Done')),
         ];
       case _Step.why:
         return [
@@ -190,6 +314,27 @@ class _PlayerCardState extends State<_PlayerCard> {
                 ),
               ),
             ),
+          if (!_isBlocked)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GestureDetector(
+                key: const Key('report also block'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _alsoBlock = !_alsoBlock),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('Block $name too', style: Toon.text(16, weight: FontWeight.w600)),
+                    ),
+                    ToonSwitch(
+                      value: _alsoBlock,
+                      onChanged: (v) => setState(() => _alsoBlock = v),
+                      label: 'Block $name too',
+                    ),
+                  ],
+                ),
+              ).clickable,
+            ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -214,7 +359,8 @@ class _PlayerCardState extends State<_PlayerCard> {
                   children: [
                     Text('Thanks, sent', style: Toon.text(19, weight: FontWeight.w700)),
                     Text(
-                      'A moderator will take a look. You won’t hear back, but it counts.',
+                      'A moderator will take a look. You won’t hear back, but it counts.'
+                      '${_isBlocked ? ' $name is blocked.' : ''}',
                       style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
                     ),
                   ],

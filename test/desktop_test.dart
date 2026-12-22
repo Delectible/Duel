@@ -314,6 +314,12 @@ void main() {
             ),
           );
           await _frames(tester, 20);
+          // The step before the name (18 or over), then the name.
+          await shot(tester, 'desktop_first_step_${look}_$desk');
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const Key('intro ok')));
+          await _frames(tester, 20);
+          expect(find.byKey(const Key('welcome name')), findsOneWidget);
           await shot(tester, 'desktop_welcome_${look}_$desk');
           expect(tester.takeException(), isNull);
         });

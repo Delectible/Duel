@@ -6,6 +6,8 @@ import '../../core/online/party.dart';
 import '../../core/theme/toon.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
+import 'mod_features.dart';
+import 'mod_oops.dart';
 import 'mod_people.dart';
 
 /// The maintenance notice, who's suspended or renamed, the words blocked
@@ -259,6 +261,12 @@ class _AdminTabState extends State<AdminTab> {
             ],
           ),
         ),
+        ModFeatures(
+          key: ValueKey('features ${widget.data['features']}'),
+          controller: c,
+          features: doc(widget.data['features']),
+        ),
+        if (widget.data['oops'] != null) ModOops(oops: docs(widget.data['oops'])),
         ModHeading('Held', note: held.isEmpty ? null : 'suspended, or their name reset'),
         if (held.isEmpty)
           const ModBlank(

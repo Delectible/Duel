@@ -1,6 +1,6 @@
 # Duel privacy policy
 
-_Last updated: 21 December 2026_
+_Last updated: 22 December 2026_
 
 Duel is an app for playing card games against other people online or
 against a bot. To run online games it keeps a small amount of data about
@@ -21,7 +21,9 @@ friends. We keep:
   knows which phone is which;
 - your **pips balance** (the game's play money, which can't be bought or
   cashed out) and how it changed: what you won or lost against bots, and
-  the stakes and pots of online games;
+  the stakes and pots of online games. If your device reports a gain
+  larger than play can make, the server keeps the size and time of that
+  report with your balance, for the moderators;
 - the **name and face** you chose in your profile, shown to the people in
   your party, and to anyone looking at a cash table while you sit at it
   (cash tables are shared by everyone with the app);
@@ -40,6 +42,9 @@ friends. We keep:
   server). The key also sits in the app's settings, which Android's own
   backup (to your Google account) may keep, so a reinstall gets you back
   as the same player;
+- the players you've **blocked** (their account IDs and the names they
+  had then), so they can't join your party or add you. Only you see the
+  list (Settings > Your data > Blocked players);
 
 **The browser version** (duel.darkroomcamera.app) works the same way:
 it signs in anonymously and keeps the same anonymous player in the
@@ -66,9 +71,22 @@ name, cheating or stalling, something else), where you were together,
 and when. There is nothing to type, and the other player isn't told who
 reported them. Reports are deleted after 30 days. Duel's moderators see
 them, and can reset a name, or pause a player's games with other people
-for a while (the app says so, and for how long). What a moderator does,
-with their reason and any note they keep about a player, is logged for
-90 days.
+for a while (the app says so, and for how long). A pause also covers
+the devices that player has used (their install IDs are kept with it
+until it ends), so a new player started on one of them is paused too.
+What a moderator does, with their reason and any note they keep about a
+player, is logged for 90 days. Text typed into a Tabletop helper for
+your party (names, notes, a spinner's choices) is checked against the
+same word list.
+
+**Blocking.** You can block a player from their card in a party, a game
+or at a table, or with a report. They aren't told. They can't join a
+party you're in or add you as a friend, and at shared tables you see
+them as "Player" with no face.
+
+**Age.** Duel asks once whether you're 18 or over, because its poker and
+blackjack use play money. The answer stays on your device; it isn't sent
+to us.
 
 **Notifications.** If you allow notifications (invites, "X added you as
 a friend", "your game is starting", "it's your turn" while you're away),
@@ -99,26 +117,44 @@ cloud provider that runs Duel's online games, which processes it only on
 our behalf. Data is sent over encrypted connections (HTTPS / TLS). We
 don't share it with anyone else, except where the law requires it.
 
-**Crash reports.** If the app crashes, details may be kept on your phone
-to help fix the problem. They are not sent anywhere unless you choose to
-send one to us.
+**Error reports.** When Duel hits an error it didn't expect, it sends us
+a short report so we can fix it: the error and where in the code it
+happened, Duel's version, the platform (Android / iOS / web), the kind of
+screen (phone, tablet, computer) and the last 20 lines of the app's own
+debug log (which screens opened, what failed), with your name taken out.
+The report is sent signed in, like every call, but the server uses your
+account ID only to count how many reports a device has sent this hour (in
+memory, never saved): what's stored has no account ID, name or address.
+The same error from many devices is one record with a count, deleted 14
+days after it was last seen. Turn it off in Settings > Your data > Send
+error reports. The fuller debug log stays on your device unless you copy
+it into a message to us yourself.
 
-**How long we keep it.** Your account and match history are kept while
-your account exists. When you delete your account they are deleted within
-30 days. Games you played may still show your opponent that they played
-"a deleted player".
+**How long we keep it.** Your account is kept while you use it. Games are
+deleted a day after their last move and parties 30 days after they were
+last used. Deleting your data (below) removes the rest at
+once.
 
 <a id="deleting-your-account"></a>
-**Deleting your account.** Delete it in the app (Settings > Delete
-account, once accounts arrive), or ask us to delete it by opening an
-issue at https://github.com/Delectible/Duel/issues with your username
-(don't post your email address there). Uninstalling the app removes
-everything it stored on your phone; it does not delete your online
-account.
+**Deleting your data.** Settings > Your data > Delete my data removes,
+straight away: your player, pips, friends list (and you from your
+friends' lists), devices and notification tokens, the copy of your
+account, your blocked list, reports you sent, and your anonymous sign-in.
+You leave any party or table you're in, and the device starts afresh as a
+new player. What stays: games already played keep the name you had in
+them until those are deleted (a day after the last move); a note that this account ID was
+deleted (the ID and the time, nothing else) for 30 days, so another of
+your devices can't bring the player back by accident; reports others
+sent about you until their 30 days are up; and a moderator's pause, if
+one is running, without your name. If you can't open the app, the page
+at https://duel.darkroomcamera.app/delete says how to ask us instead.
+Uninstalling the app removes everything it stored on your device; it
+does not delete your online data.
 
-**Children.** Duel is not directed at children under 13 and we don't
-knowingly collect data from them. If you think a child has made an
-account, tell us and we'll delete it.
+**Children.** Duel is for adults (18 and over) and asks before you
+start. It is not directed at children and we don't knowingly collect
+data from them. If you think a child is playing, tell us and we'll
+delete their data.
 
 **Changes.** If what we collect changes, we'll update this page and the
 date at the top.

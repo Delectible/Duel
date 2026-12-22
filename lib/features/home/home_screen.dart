@@ -38,6 +38,8 @@ import '../preview/game_preview_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../store/store_screen.dart';
+import 'rate_card.dart';
+import 'update_gate.dart';
 import 'connection_bar.dart';
 import 'daily_streak.dart';
 import 'device_follow.dart';
@@ -105,6 +107,10 @@ class _HomePage extends StatelessWidget {
       const GetTheApp(),
       const SizedBox(height: 12),
       const NoticeBanner(),
+      // A newer Duel is out (a moderators' switch): once a day at most.
+      const UpdateNudge(),
+      // Once ever, after a win with friends: "Enjoying Duel?"
+      const RateCard(),
       // Your other devices in the app (a phone, a browser): what each is up to.
       const OtherDevicesBanner(),
       // The party's Tabletop helper, open and not on screen: back into it.

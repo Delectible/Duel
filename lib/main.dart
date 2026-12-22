@@ -33,6 +33,7 @@ import 'features/friends/handoff.dart';
 import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
 import 'games/catalog.dart';
+import 'features/home/update_gate.dart';
 import 'features/home/welcome.dart';
 import 'features/party/join_link_watcher.dart';
 import 'core/theme/system_bars.dart';
@@ -318,12 +319,15 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
   /// Home, whatever the app was opened with (a join link's `/j/CODE` is
   /// [JoinLink]'s, a friend link's `/f/CODE` [FriendLink]'s, not screens).
   late final Widget _home = SocialWatcher(
-    // A handoff link (/l/CODE) comes before the welcome screen: the
-    // device becomes a player who already has a name.
-    child: HandoffWatcher(
-      child: FirstRun(
-        on: widget.welcome,
-        child: JoinLinkWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
+    // (Older than the moderators' minimum: "Update Duel" and nothing else.)
+    child: UpdateGate(
+      // A handoff link (/l/CODE) comes before the welcome screen: the
+      // device becomes a player who already has a name.
+      child: HandoffWatcher(
+        child: FirstRun(
+          on: widget.welcome,
+          child: JoinLinkWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
+        ),
       ),
     ),
   );

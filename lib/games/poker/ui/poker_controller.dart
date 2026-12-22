@@ -18,6 +18,7 @@ import 'package:duel_engine/poker/story.dart';
 import 'package:duel_engine/poker/tournament.dart';
 import '../../../core/account/achievements.dart';
 import '../../../core/avatars/faces.dart';
+import '../../../core/online/blocks.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/table_beat.dart';

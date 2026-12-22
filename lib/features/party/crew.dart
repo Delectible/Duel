@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
+import '../../core/online/blocks.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
 import '../../core/session/places.dart';
@@ -27,6 +28,7 @@ class CrewRow extends StatefulWidget {
 
 class _CrewRowState extends State<CrewRow> {
   PartyService? _party;
+  Blocks? _blocks;
   var _busy = false;
 
   @override
@@ -36,6 +38,8 @@ class _CrewRowState extends State<CrewRow> {
     if (party == _party) return;
     _party?.removeListener(_remember);
     _party = party?..addListener(_remember);
+    _blocks?.removeListener(_blocked);
+    _blocks = Blocks.of(party)?..addListener(_blocked);
     // (Not while building: remembering tells the account's listeners.)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _remember();
@@ -45,8 +49,11 @@ class _CrewRowState extends State<CrewRow> {
   @override
   void dispose() {
     _party?.removeListener(_remember);
+    _blocks?.removeListener(_blocked);
     super.dispose();
   }
+
+  void _blocked() => setState(() {});
 
   /// In a party with someone: they're the crew now (everyone seen in this
   /// party, so one person leaving early doesn't drop them).
@@ -108,7 +115,12 @@ class _CrewRowState extends State<CrewRow> {
     final account = AccountScope.of(context);
     final party = PartyScope.of(context);
     final social = Social.of(party);
-    final crew = account.crew;
+    // (Someone you've blocked since isn't asked back.)
+    final blocks = _blocks;
+    final crew = [
+      for (final m in account.crew)
+        if (!(blocks?.has(m.uid) ?? false)) m,
+    ];
     if (social == null || party == null || party.inParty || account.partyId != null || crew.isEmpty) {
       return const SizedBox.shrink();
     }

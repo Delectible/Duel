@@ -90,6 +90,12 @@ abstract interface class AuthSwitch {
   Future<String> signInFresh();
 }
 
+/// Deleting the signed-in player's sign-in itself ("Delete my data").
+abstract interface class AuthForget {
+  /// Deletes the current sign-in (best effort: the referee does it too).
+  Future<void> forgetUser();
+}
+
 /// The [OnlineBackend] the app uses: [inner] (Firebase) plus keeping your
 /// player across a reinstall. Signing in, if this phone has a saved player
 /// that isn't the one signed in (a reinstall: Firebase made a new one),
@@ -109,6 +115,10 @@ class IdentityBackend implements OnlineBackend, Wakeable {
   /// This phone became a different player than the one it had saved (the
   /// old one couldn't be restored): its pips start over on the server.
   void Function()? onNewPlayer;
+
+  /// The saved player deleted their data (on another device): this phone's
+  /// copy goes too, rather than coming back as a new player's.
+  void Function()? onDeleted;
 
   /// The saved player came back after a reinstall (this launch).
   var restored = false;
@@ -137,9 +147,10 @@ class IdentityBackend implements OnlineBackend, Wakeable {
           final uid = await auth.signInWithToken('${r['token']}');
           restored = true;
           return keep(uid);
-        } on OnlineError {
-          // The referee doesn't know the key: this phone is someone new.
-          onNewPlayer?.call();
+        } on OnlineError catch (e) {
+          // The referee doesn't know the key: this phone is someone new
+          // (410: that player deleted their data, so nothing is carried).
+          (e.status == 410 ? onDeleted ?? onNewPlayer : onNewPlayer)?.call();
           return keep(anon);
         }
       }
@@ -174,9 +185,17 @@ class IdentityBackend implements OnlineBackend, Wakeable {
   }
 
   /// Starts again as a brand-new player (this phone's player moved away).
-  Future<String> startAfresh() async {
+  /// [forget]: the old sign-in is deleted first (they deleted their data).
+  Future<String> startAfresh({bool forget = false}) async {
     final auth = _auth;
     if (auth == null) throw const OnlineError("Can't switch players here");
+    if (forget && inner is AuthForget) {
+      try {
+        await (inner as AuthForget).forgetUser();
+      } on Object {
+        // Already gone (the referee deletes it too).
+      }
+    }
     return keep(await auth.signInFresh());
   }
 

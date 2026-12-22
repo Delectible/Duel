@@ -71,6 +71,7 @@ extension Reports on Referee {
     final now = _clock().toUtc();
     final day = '${now.year}${'${now.month}'.padLeft(2, '0')}${'${now.day}'.padLeft(2, '0')}';
     final path = 'reports/${about}_${p.uid}_$day';
+    final tell = await _modsToPing(p.uid);
     return store.transaction((tx) async {
       // Once a day per player is plenty: the second says thanks too.
       if (await tx.get(path) != null) return {'ok': true, 'already': true};
@@ -85,6 +86,7 @@ extension Reports on Referee {
         'open': true,
         'expireAt': now.add(reportLife),
       });
+      _pingMods(tx, tell, label ?? 'a table');
       return {'ok': true};
     });
   }

@@ -1,0 +1,17 @@
+/* Duel's plain pages (terms, privacy, delete, support): no script, no tracking. */
+:root { color-scheme: light dark; --ink: #2d2a45; --paper: #fff6e5; --card: #fffdf8; --muted: #8a8778; --gold: #ffc745; }
+@media (prefers-color-scheme: dark) { :root { --ink: #f4f1ff; --paper: #1d1b2e; --card: #2a2740; --muted: #a19eb2; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 4px; }
+h2 { font-size: 20px; margin: 28px 0 6px; }
+p, li { margin: 8px 0; }
+a { color: inherit; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.brand { font-weight: 700; letter-spacing: .02em; text-decoration: none; }
+.note { color: var(--muted); font-size: 15px; }
+.box { background: var(--card); border: 2.5px solid var(--ink); border-radius: 18px; padding: 14px 18px; margin: 16px 0; box-shadow: 0 5px 0 var(--ink); }
+ol, ul { padding-left: 22px; }
+nav { margin-top: 36px; font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+td, th { text-align: left; vertical-align: top; padding: 6px 8px 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }

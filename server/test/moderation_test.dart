@@ -426,7 +426,11 @@ void main() {
       });
       final fresh = await ref.createParty(const Player(uid: 'ann', name: 'Ann'));
 
-      final r = await handler(Request('POST', Uri.parse('http://referee/v1/sweep')));
+      // (Signed in, since 1.13.)
+      expect((await handler(Request('POST', Uri.parse('http://referee/v1/sweep')))).statusCode, 401);
+      final r = await handler(
+        Request('POST', Uri.parse('http://referee/v1/sweep'), headers: {'authorization': 'Bearer ann'}),
+      );
       expect(r.statusCode, 200);
       final out = jsonDecode(await r.readAsString()) as Map;
       expect(out, allOf(containsPair('swept', true), containsPair('games', 1), containsPair('parties', 1)));

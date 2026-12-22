@@ -64,6 +64,8 @@ void main() {
     srv = socialServer();
     final account = Account()..theme = dark ? ThemeChoice.dark : ThemeChoice.light;
     if (!welcome) account.name = 'Luca';
+    // The step before the name (18 or over, the Terms): passed.
+    account.setDeviceNote('age', 'yes');
     luca = Phone(srv, account: account);
     sam = Phone(srv, account: Account()..name = 'Sam');
     for (final p in [luca, sam]) {

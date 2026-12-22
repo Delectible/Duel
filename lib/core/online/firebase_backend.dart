@@ -14,7 +14,7 @@ import 'link_stats.dart';
 /// party and game, HTTPS calls to the referee on Cloud Run. Switching
 /// players ([AuthSwitch]): custom tokens from the referee (a reinstall, a
 /// move to a new phone).
-class FirebaseBackend implements OnlineBackend, AuthSwitch, Wakeable {
+class FirebaseBackend implements OnlineBackend, AuthSwitch, AuthForget, Wakeable {
   FirebaseBackend(this.referee, {http.Client? client}) : _wire = RefereeHttp(referee, client: client);
 
   /// The referee's address (FirebaseConfig.referee).
@@ -43,6 +43,9 @@ class FirebaseBackend implements OnlineBackend, AuthSwitch, Wakeable {
     if (user == null) throw const OnlineError("Couldn't sign in. Try again in a moment.");
     return user.uid;
   }
+
+  @override
+  Future<void> forgetUser() async => FirebaseAuth.instance.currentUser?.delete();
 
   @override
   Future<String> signInFresh() async {

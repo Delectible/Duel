@@ -48,15 +48,18 @@ extension BjTables on Referee {
   /// your party, whose home table comes too (`home`: its doc, null if it
   /// hasn't been set up; the key is there for apps to tell this referee
   /// has home tables), and the home table you're seated at, if another.
-  Future<Doc> bjLobby(Player p, {String? party}) => store.transaction((tx) async {
+  /// [casino] false: the shared tables are closed ([Features]), so only
+  /// home tables are looked at.
+  Future<Doc> bjLobby(Player p, {String? party, bool casino = true}) => store.transaction((tx) async {
     final tables = <Doc>[];
     String? mine;
+    final rooms = casino ? bjTables : const <BjTable>[];
     await Referee._warm(tx, [
-      for (final table in bjTables) 'bj/${table.id}',
+      for (final table in rooms) 'bj/${table.id}',
       'players/${p.uid}',
       if (party != null) 'parties/$party',
     ]);
-    for (final table in bjTables) {
+    for (final table in rooms) {
       // A table with nobody at it needs its shoe only to be saved.
       final (doc, _) = await _bjLook(tx, table, shoe: false);
       if (_bjPeople(doc).isEmpty && _bjShuffleBots(table, doc)) {

@@ -117,8 +117,12 @@ abstract final class Diagnostics {
     if (_store != null) _saving ??= Timer(const Duration(seconds: 3), flush);
   }
 
+  /// Told of every error (the error beacon: `Oops`).
+  static void Function(String message, StackTrace? stack)? onError;
+
   static void error(String message, StackTrace? stack) {
     errors++;
+    onError?.call(message, stack);
     final top = (stack?.toString() ?? '').split('\n').where((l) => l.trim().isNotEmpty).take(3).join(' | ');
     add('ERROR $message${top.isEmpty ? '' : ' @ $top'}');
     flush();

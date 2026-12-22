@@ -33,7 +33,7 @@ extension Chips on Referee {
         throw const RefereeError(409, 'Set up the chips first');
       }
       try {
-        t.apply(move, by: p.uid, host: host);
+        t.apply(TextScreen.screen(move), by: p.uid, host: host);
       } on ChipError catch (e) {
         throw RefereeError(403, e.message);
       }

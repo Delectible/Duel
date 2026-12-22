@@ -27,7 +27,7 @@ extension Decks on Referee {
     var changed = table.syncMembers(members, names) || saved == null;
     if (op['op'] != null) {
       try {
-        table.apply(op, by: p.uid, host: party['host'] == p.uid);
+        table.apply(TextScreen.screen(op), by: p.uid, host: party['host'] == p.uid);
       } on DeckError catch (e) {
         throw RefereeError(403, e.message);
       }

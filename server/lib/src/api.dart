@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
 
@@ -5,6 +6,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'auth.dart';
+import 'rate_limit.dart';
 import 'cors.dart';
 import 'mod_desk.dart';
 import 'referee.dart';
@@ -55,19 +57,28 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/leave                               -> table
 /// - POST /v1/bj/<table>/refill  (home tables)               -> table
 /// - POST /v1/report                {uid, reason, where: {kind, id}} -> {ok} (see [Reports])
+/// - POST /v1/block {uid, on}                                -> {blocked: [{uid, name, at}]} (see [Blocks])
+/// - POST /v1/oops {error, stack, version, build, platform, screen, log} -> {ok} (see [Oopses])
+/// - POST /v1/me/delete                                      -> {deleted} (see [Deletion])
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
-/// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
+/// - POST /v1/sweep (signed in; also runs on its own hourly)  -> see [ModDesk.sweep]
 ///
 /// Who you are, friends and invites: see [socialRoutes].
 ///
 /// Errors: {error: "…"} with 400 (bad move), 401 (sign in), 403, 404, 409.
-Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
+Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? rate}) {
+  final limit = rate ?? RateLimit();
   final r = Router()..get('/health', (Request _) => Response.ok('ok'));
   if (mod != null) {
     r.post('/v1/mod/<what>', (Request q, String what) => mod.handle(q, what, verifier));
     // Idle parties and games close: harmless to call, it runs at most
     // hourly whoever asks (it also runs by itself, see [_sweeps]).
-    r.post('/v1/sweep', (Request _) async {
+    // (Signed in, since 1.13: nobody outside the app has a reason to ask.)
+    r.post('/v1/sweep', (Request q) async {
+      final auth = q.headers['authorization'] ?? '';
+      if (await verifier.uid(auth.startsWith('Bearer ') ? auth.substring(7) : '') == null) {
+        return _json(401, {'error': 'Sign in first'});
+      }
       try {
         return _json(200, await mod.sweep());
       } on Object catch (e) {
@@ -81,6 +92,8 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     final token = auth.startsWith('Bearer ') ? auth.substring(7) : '';
     final uid = await verifier.uid(token);
     if (uid == null) return _json(401, {'error': 'Sign in first'});
+    // Far faster than play needs: turned down calmly ([RateLimit]).
+    if (!limit.allow(uid)) return _json(429, {'error': 'One moment: that was a lot at once', 'slow': true});
     Doc json;
     try {
       final text = await req.readAsString();
@@ -189,7 +202,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
         ),
       ),
     )
-    ..post('/v1/cash', (Request q) => call(q, (p, _) => referee.cashLobby(p)))
+    ..post('/v1/cash', (Request q) => call(q, (p, _) => referee.cashLobbyFor(p)))
     ..post(
       '/v1/cash/<stake>/sit',
       (Request q, String stake) => call(
@@ -271,8 +284,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     )
     ..post(
       '/v1/bj',
-      (Request q) =>
-          call(q, (p, b) => referee.bjLobby(p, party: b['party'] is String ? b['party']! as String : null)),
+      (Request q) => call(
+        q,
+        (p, b) => referee.bjLobbyFor(p, party: b['party'] is String ? b['party']! as String : null),
+      ),
     )
     ..post(
       '/v1/bj/<table>/sit',
@@ -338,13 +353,19 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     )
     ..post('/v1/report', (Request q) => call(q, referee.report))
     ..post(
+      '/v1/block',
+      (Request q) => call(q, (p, b) => referee.block(p, '${b['uid'] ?? ''}', on: b['on'] != false)),
+    )
+    ..post('/v1/oops', (Request q) => call(q, referee.oops))
+    ..post('/v1/me/delete', (Request q) => call(q, (p, _) => referee.deleteMe(p)))
+    ..post(
       '/v1/matches/<id>/decide',
       (Request q, String id) => call(q, (p, b) => referee.decide(p, id, '${b['choice'] ?? ''}')),
     );
 
   socialRoutes(r, referee, call);
   // CORS outermost, so even a 500 reaches the browser readable.
-  final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors);
+  final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors(referee));
   // Gzip innermost, so the dashboard's count of bytes sent is what went
   // out.
   return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware).addMiddleware(_sweeps(mod)))
@@ -386,16 +407,19 @@ Response _json(int status, Object? body) => Response(
 );
 
 /// Anything unexpected: log it, answer 500 without details.
-Handler _errors(Handler inner) => (req) async {
-  try {
-    return await inner(req);
-  } on Object catch (e, st) {
-    // Cloud Run collects stderr into Cloud Logging.
-    // ignore: avoid_print
-    print('ERROR ${req.method} ${req.url}: $e\n$st');
-    return _json(500, {'error': 'Something went wrong'});
-  }
-};
+/// (And counted with the apps' own reports, for the desk: [Oopses].)
+Middleware _errors(Referee referee) =>
+    (inner) => (req) async {
+      try {
+        return await inner(req);
+      } on Object catch (e, st) {
+        // Cloud Run collects stderr into Cloud Logging.
+        // ignore: avoid_print
+        print('ERROR ${req.method} ${req.url}: $e\n$st');
+        unawaited(referee.oopsServer(e, st, '${req.method} ${req.url.path}'));
+        return _json(500, {'error': 'Something went wrong'});
+      }
+    };
 
 /// The hourly sweep rides on calls that already happen and aren't waited
 /// on: a phone's background hello and the moderator's desk. No scheduler,

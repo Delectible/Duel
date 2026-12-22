@@ -903,3 +903,36 @@ flowchart TD
 | Tournament: host ends it (even sitting out) | Places as the chips stand | Card gone | `tourney_test` host ends |
 | Joined the party after it started | Watches it live (hands face down), plays the next one | "X and Y are playing: watch it live": Watch | `watch_test`, `party_game_card_test` |
 | Nobody moves for an hour | The sweep ends it (a new start replaces one 30 min stale) | Card gone | `lobby_test` abandoned |
+
+## Store and safety (1.13)
+
+What the stores ask for, and the gaps the release research found. Each
+has a switch; the ones in `config/features` flip from the moderator desk
+(Admin > Switches) without a build.
+
+| What | Where | Switch | Cost |
+|---|---|---|---|
+| Delete my data: `POST /v1/me/delete` wipes the player, wallet, friends (both ways), profile, devices, reports sent, the sign-in; a tombstone `deleted/{uid}` (30 days) stops another device recreating them (hello / restore / wallet answer 410, the device starts afresh) | `me_delete.dart`, `auth_eraser.dart`; app `your_data.dart`, `Social.deleteMe` | none (a store rule) | one-off: ~10 reads, ~10 writes + a query for reports |
+| Block: `POST /v1/block {uid, on}` on the blocker's `players/{uid}.blocked`; a blocked player can't join their party or add them; shared tables mask them (`Blocks.masked`) | `blocks.dart`; app `core/online/blocks.dart`, `report.dart`, `blocked_players.dart` | none | join: members' player docs (one read each, new joins only) |
+| 18 or over + terms, one tap, once a device (answer never leaves it) | `home/first_step.dart`, `core/legal.dart` | `Legal.askAge`, `Legal.ageRetry` | none |
+| Shared tables switch (`config/features.sharedTables`, default open): closed, lobbies show your own tables and sits answer 403 | `features.dart`; app `core/online/features.dart` | desk | lobby closed: 1 read; config re-read every 60 s an instance |
+| Update gate: `minVersion` (blocking "Update Duel"), `latestVersion` (a nudge a day); both unset by default; apps hear in hello's answer | `features.dart`; app `home/update_gate.dart` | desk | none |
+| Wallet bounds: first carry <= 100,000; a report gains <= max(100,000, 10x the day's high); a day <= max(500,000, 50x); 30 reports a minute; over: cut and flagged (`wallets/{uid}.flag`), never refused | `wallet_caps.dart` | `WalletCaps.enforce` | none (same read and write) |
+| A suspension follows the device: `sus.devices` (install ids); a new uid's hello from one inherits it (`from`); lifting lifts the family | `device_hold.dart` | `DeviceHold.on` | hello: none; inheriting: 2 reads, 2 writes once |
+| Error beacon: `POST /v1/oops` -> `oops/{hash}` (count, versions, 14 days, no uid); the referee's own 500s too; desk Admin > Errors | `oops.dart`; app `core/debug/oops.dart`, `mod_oops.dart` | Settings > Send error reports | a report: 1 read, 1 write; the desk: up to 30 reads an Admin refresh |
+| Call speed: 240 at once, 4 a second a player, per instance; over: 429 | `rate_limit.dart` (`api(rate:)`) | `RateLimit.on` | none |
+| Helper text past the name screen (score names, notes, spinner choices, teams) | `text_screen.dart` | `TextScreen.on` | none |
+| A new report notifies moderators' devices (once per 10 min an instance) | `mod_ping.dart` | `ModPing.on` | mods list: 1 query per 10 min at most; an inbox write a moderator |
+| `POST /v1/sweep` needs a sign-in; the client-writable `users/{uid}` rule is gone | `api.dart`, `firestore.rules` | | |
+| "Enjoying Duel?" once, after a win with friends (5th game on); never on web | `account/rate_moment.dart`, `home/rate_card.dart` | `RateMoment.on` | none |
+
+**Not built: seed-dealt hands.** Crazy Eights, Go Fish, Spades and Blitz
+keep `state.seed` in the public match doc, which every seat (and party
+member watching) reads: a modified app can rebuild the whole deck (every
+hand, the stock, what comes next). Poker, blackjack and BS already deal
+through `secrets/{id}` + `hands/{uid}`. Moving the four over means the
+referee writing a public view and each hand, and the four controllers
+drawing from those instead of replaying the engine: a rules change (a
+middle-number bump) and a rewrite of each game's online side, so it's its
+own batch.
+

@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
+import '../../../core/online/blocks.dart';
 import '../../../core/online/bj_service.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
