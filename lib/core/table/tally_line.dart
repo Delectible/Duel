@@ -27,8 +27,8 @@ class TallyLine extends StatelessWidget {
     final tally = party?.party?['tally'];
     if (party == null || tally is! Map) return const [];
     final at = tally['at'];
-    if (at is! int || (now ?? party.clockNow).millisecondsSinceEpoch - at > night.inMilliseconds)
-      return const [];
+    final age = at is int ? (now ?? party.clockNow).millisecondsSinceEpoch - at : null;
+    if (age == null || age > night.inMilliseconds) return const [];
     final names = (party.party?['names'] as Map?) ?? const {};
     final wins = (tally['wins'] as Map?) ?? const {};
     final list = <(String, int)>[

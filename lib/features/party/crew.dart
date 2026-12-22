@@ -117,58 +117,63 @@ class _CrewRowState extends State<CrewRow> {
       padding: const EdgeInsets.only(top: 12),
       child: ToonBox(
         key: const Key('crew'),
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        child: Row(
-          children: [
-            // Their faces, overlapping like a hand of cards.
-            SizedBox(
-              width: 40.0 + 22 * (shown.length - 1),
-              height: 40,
-              child: Stack(
-                children: [
-                  for (final (i, m) in shown.indexed)
-                    Positioned(left: 22.0 * i, child: Face.of(m.avatar, size: 40)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Same table as last time?',
-                    style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              // Their faces, overlapping like a hand of cards (room allowing).
+              if (box.maxWidth >= 400) ...[
+                SizedBox(
+                  width: 36.0 + 20 * (shown.length - 1),
+                  height: 36,
+                  child: Stack(
+                    children: [
+                      for (final (i, m) in shown.indexed)
+                        Positioned(left: 20.0 * i, child: Face.of(m.avatar, size: 36)),
+                    ],
                   ),
-                  Text(
-                    nameList([for (final m in crew) m.name]),
-                    key: const Key('crew names'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Toon.text(16, weight: FontWeight.w700),
-                  ),
-                ],
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Last table',
+                      maxLines: 1,
+                      style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+                    ),
+                    Text(
+                      nameList([for (final m in crew) m.name]),
+                      key: const Key('crew names'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Toon.text(16, weight: FontWeight.w700),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            ToonButton(
-              key: const Key('crew go'),
-              color: Toon.green,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              onPressed: _busy || party.busy ? null : () => unawaited(_dealIn(social, crew)),
-              child: Pending(
-                on: _busy,
-                child: Text('Deal them in', style: Toon.text(15, weight: FontWeight.w700)),
+              const SizedBox(width: 8),
+              ToonButton(
+                key: const Key('crew go'),
+                color: Toon.green,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                onPressed: _busy || party.busy ? null : () => unawaited(_dealIn(social, crew)),
+                child: Pending(
+                  on: _busy,
+                  child: Text('Deal them in', style: Toon.text(15, weight: FontWeight.w700)),
+                ),
               ),
-            ),
-            IconButton(
-              key: const Key('crew forget'),
-              tooltip: 'Forget',
-              visualDensity: VisualDensity.compact,
-              onPressed: account.forgetCrew,
-              icon: Icon(Icons.close_rounded, color: Toon.muted, size: 20),
-            ),
-          ],
+              IconButton(
+                key: const Key('crew forget'),
+                tooltip: 'Forget',
+                visualDensity: VisualDensity.compact,
+                onPressed: account.forgetCrew,
+                icon: Icon(Icons.close_rounded, color: Toon.muted, size: 20),
+              ),
+            ],
+          ),
         ),
       ),
     );
