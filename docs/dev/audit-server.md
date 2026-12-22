@@ -138,16 +138,29 @@ the commit, so a move waits for two steps where it waited for five.
 All of it is additive for the 1.12.0 app: same calls, same answers
 (plus `codeAt` on a party, which old apps ignore).
 
+## Fewer check-ins (2.0)
+
+How it works: `docs/dev/online.md`, "Check-ins at shared tables, and the
+heartbeat". Additive: a 1.12 app sends no `beat` and is judged as
+before, at the same table and in the same party.
+
+| | 1.12 app | 2.0 app |
+|---|---|---|
+| An open app doing nothing, an hour (hellos) | 30 calls, 30-60 reads, 30 writes | 6 calls, 6-12 reads, 6 writes |
+| Cash, a minute of check-ins alone with bots (`cost_test`) | 12 calls: 25 / 10 | 3 calls: 7 / 5 |
+| Blackjack, the same | 20 calls: 48 / 16 | 3 calls: 9 / 6 |
+| Cash, two people taking 6 s a turn: ticks per player-minute (`stall_test`) | 12.8 | 5.2 |
+| Blackjack, two people: ticks per player-minute | 21.8 | 6.8 |
+| Writes to `here/{table}` per player-minute | 6-7 | about 1, plus one per turn that takes over 5 s |
+
+(A tick is 2 reads when nothing's due. The writes in the `cost_test`
+minutes are mostly the hands the bots played in it, which cost the same
+either way.)
+
 ## Left, and why
 
-- **Hello every 2 min writes `players/{uid}`** (30 writes an hour per
-  open app). It's what "online", turn pushes and the sweep's "in use"
-  lean on, each with its own time window; stretching it changes several
-  behaviours at once. Worth doing with the next protocol bump: beat every
-  4-5 min, with the windows moved to match.
-- **Table check-ins are still calls** (5 s cash, 3 s blackjack: 2 reads
-  each). The real fix is the phone's listener carrying the table and a
-  slower beat; that changes what phones send, so it wants a new version.
+- ~~Hello every 2 min writes `players/{uid}`~~ and ~~table check-ins
+  are still calls~~: done in 2.0, below.
 - **Moves answer with the whole match** and the listener then delivers
   it again. Answering `{version}` only would halve a move's bytes, but
   1.12.0 reads the answer.

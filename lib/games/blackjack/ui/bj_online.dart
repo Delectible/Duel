@@ -13,8 +13,9 @@ class OnlineBjController extends BjController {
     _applySeats(doc);
     _apply(doc, first: true);
     _listen();
-    // Any phone at the table moves it on when something's due.
-    _ticker = awakeTimer(const Duration(seconds: 3), (_) => _tick());
+    // Any phone at the table moves it on when something's due ([_armDue]),
+    // and says now and then that it's still here ([_beatNow]).
+    _ticker = awakeTimer(const Duration(seconds: _beatSecs), (_) => _beatNow());
     // Stepped away ([Absent]) or back: the referee hears at once.
     Absent.notifier.addListener(_tick);
     // "Are you still here?" counts while the table waits on you.
@@ -39,7 +40,9 @@ class OnlineBjController extends BjController {
         .watch(table.id)
         .listen(
           (d) {
-            if (d != null) _apply(d);
+            if (d == null) return;
+            _beat.live();
+            _apply(d);
           },
           onError: (Object _) {
             _troubled();
@@ -477,19 +480,22 @@ class OnlineBjController extends BjController {
   /// The referee has no clock of its own: the table moves on when a phone
   /// asks. So the next step (betting closes, a turn runs out, the next
   /// round opens) is asked for when it falls due, not at the next
-  /// check-in, which could be three seconds later. Counted from when this
+  /// check-in, which could be twenty seconds later. Counted from when this
   /// phone heard [d], so never early.
   void _armDue(Doc d) {
     final key = d['version'];
-    if (key == _dueFor && _due != null) return;
+    if (key == _dueFor) return;
     _dueFor = key;
+    _waited = 0;
+    _overdue = false;
     _due?.cancel();
     _due = null;
     final at = d['turnAt'], deadline = d['deadline'];
     final wait = switch (d['phase']) {
       'done' => _donePause,
       'betting' || 'insurance' || 'playing' => at is int && deadline is int ? deadline - at : null,
-      _ => null,
+      // Nothing going with people seated: betting opens when someone asks.
+      _ => 0,
     };
     final seats = [for (final s in (d['seats'] as List?) ?? const []) s as Map?];
     final me = seats.indexWhere((s) => s?['id'] == service.uid);
@@ -506,21 +512,75 @@ class OnlineBjController extends BjController {
     }
     _due = Timer(Duration(milliseconds: max(0, wait) + _dueGrace + rank * _dueStep), () {
       _due = null;
-      if (!Away.now && (_pending ?? _doc)['version'] == key) _tick();
+      if ((_pending ?? _doc)['version'] != key) return;
+      // (Asked again every few seconds until the table moves: [_beatNow].)
+      _overdue = true;
+      if (!Away.now) _tick();
     });
+  }
+
+  /// How often this phone checks in ([TableBeat]).
+  final _beat = TableBeat();
+  static const _beatSecs = 3;
+
+  /// Beats ([_beatSecs] each) since the last tick, and since this version
+  /// of the table was heard; whether its step has fallen due, and whether
+  /// this phone has shown up for it.
+  var _sinceTick = 0, _waited = 0, _overdue = false;
+  Object? _shownUp;
+
+  /// The referee is waiting on this phone (as the table doc has it).
+  bool get _waitsOnMe {
+    final d = _pending ?? _doc;
+    final seats = (d['seats'] as List?) ?? const [];
+    final me = seats.indexWhere((s) => s is Map && s['id'] == service.uid);
+    if (me < 0 || (seats[me] as Map)['away'] == true) return false;
+    return switch (d['phase']) {
+      'playing' => d['turn'] == me,
+      'betting' => (d['wants'] as Map?)?.containsKey('$me') != true,
+      'insurance' =>
+        ((d['bets'] as List?)?.elementAtOrNull(me) != null) &&
+            (d['answers'] as Map?)?.containsKey('$me') != true,
+      _ => false,
+    };
+  }
+
+  /// Every [_beatSecs]: a check-in when one's due ([TableBeat.every]),
+  /// when a step that's overdue still hasn't happened, or to show up for
+  /// a wait on this phone that the person hasn't answered yet.
+  void _beatNow() {
+    _sinceTick++;
+    _waited++;
+    final key = (_pending ?? _doc)['version'];
+    final showUp =
+        _beat.slowNow && _shownUp != key && _waited * _beatSecs * 1000 >= TableBeat.showUp && _waitsOnMe;
+    if (showUp) _shownUp = key;
+    // (The old way was every beat: three seconds.)
+    if (showUp || _overdue || !_beat.slowNow || _sinceTick * _beatSecs >= TableBeat.slow) _tick();
   }
 
   void _tick() {
     if (_disposed) return;
-    service.tick(table.id).then((d) {
-      if (_disposed) return;
-      if ((d['version'] as int? ?? 0) > _version) {
-        _apply(d);
-      } else if (trouble) {
-        trouble = false;
-        _notify();
-      }
-    }, onError: (Object _) => _troubled());
+    _sinceTick = 0;
+    service
+        .tick(table.id, beat: _beat.beat)
+        .then(
+          (d) {
+            if (_disposed) return;
+            _beat.answered(d, news: (d['version'] as int? ?? 0) > _version);
+            if ((d['version'] as int? ?? 0) > _version) {
+              _apply(d);
+            } else if (trouble) {
+              trouble = false;
+              _notify();
+            }
+          },
+          onError: (Object _) {
+            // (It never arrived: this phone hasn't shown up yet.)
+            _shownUp = null;
+            _troubled();
+          },
+        );
   }
 
   @override

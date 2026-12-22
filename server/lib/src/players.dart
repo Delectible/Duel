@@ -33,7 +33,8 @@ extension Players on Referee {
   set tokens(TokenMinter m) => _minters[this] = m;
 
   /// A hello with nothing new only writes once `seen` is this old (the app
-  /// says hello every two minutes while it's open).
+  /// says hello every two minutes while it's open; since 2.0 every ten,
+  /// and says so: `beat`, see [Outbox.slackOf]).
   static const fresh = Duration(seconds: 100);
 
   static const doingKinds = {'home', 'party', 'match', 'cash', 'bj', 'bot', 'menu'};
@@ -161,6 +162,13 @@ extension Players on Referee {
       'added': was?['added'] ?? _now,
       'seen': was?['seen'] ?? 0,
     };
+    // How often this app says hello, if it says (seconds; else every two
+    // minutes): "seen lately" allows for it ([Outbox.slackOf]).
+    if (b['beat'] case final int beat when beat > 120) {
+      device['beat'] = beat.clamp(120, Outbox.beatMost);
+    } else {
+      device.remove('beat');
+    }
     if (_text(b['label'], 30) case final label?) device['label'] = label;
     if (_text(b['fcm'], 4096) case final token?) device['fcm'] = token;
     if (_text(b['restoreKey'], 200) case final key? when key.length >= 16) {
@@ -182,13 +190,16 @@ extension Players on Referee {
       updated['seen'] = _now;
       tx.set(path, updated);
     }
-    return {'owner': true, 'friendCode': updated['friendCode'], 'party': ?party};
+    // (`beats`: this referee understands a hello's `beat`.)
+    return {'owner': true, 'friendCode': updated['friendCode'], 'party': ?party, 'beats': 1};
   });
 
   /// In the app on this device right now (see [Outbox.present]).
   bool _here(Doc device) {
     final seen = device['seen'];
-    return device['away'] != true && seen is int && _now - seen < Outbox.presentFor.inMilliseconds;
+    return device['away'] != true &&
+        seen is int &&
+        _now - seen < Outbox.presentFor.inMilliseconds + Outbox.slackOf(device);
   }
 
   /// [player] without its `seen` times (to see whether a hello changes

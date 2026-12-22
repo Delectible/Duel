@@ -228,6 +228,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
           away: b['away'] == true,
           device: b['device'] is String ? b['device']! as String : null,
           rules: b['rules'] is int ? b['rules']! as int : 0,
+          beat: Presence.beatOf(b['beat']),
         ),
       ),
     )
@@ -310,6 +311,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
           here: b['here'] == true,
           away: b['away'] == true,
           device: b['device'] is String ? b['device']! as String : null,
+          beat: Presence.beatOf(b['beat']),
         ),
       ),
     )

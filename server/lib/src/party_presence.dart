@@ -128,7 +128,7 @@ extension PartyPresence on Referee {
       final seen = d['seen'];
       final doing = d['doing'];
       return seen is int &&
-          _now - seen < Outbox.presentFor.inMilliseconds &&
+          _now - seen < Outbox.presentFor.inMilliseconds + Outbox.slackOf(d) &&
           doing is Map &&
           doing['kind'] == 'match' &&
           doing['id'] == id;

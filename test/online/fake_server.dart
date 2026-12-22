@@ -62,6 +62,9 @@ class FakeServer {
   /// Every call made, in order: (uid, path, when it reached the referee).
   final calls = <({String uid, String path, DateTime at})>[];
 
+  /// An older referee: its answers don't say it understands `beat`.
+  var older = false;
+
   final _watchers = <_Watcher>[];
 
   /// The network is down (calls fail).
@@ -220,6 +223,7 @@ class FakeBackend implements OnlineBackend {
       ),
     );
     final json = (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>();
+    if (server.older) json.remove('beats');
     await server.publish();
     if (server.slowAnswers[uid] case final late?) await Future<void>.delayed(late);
     if (each > Duration.zero) await Future<void>.delayed(each);

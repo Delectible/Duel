@@ -410,13 +410,17 @@ class ModDesk {
       for (final f in await browser.list(
         DocQuery(
           'players',
-          where: [('seen', '>=', now - onlineWindow.inMilliseconds)],
+          // (As far back as the slowest heartbeat reaches; each is then
+          // judged by its own.)
+          where: [('seen', '>=', now - onlineWindow.inMilliseconds - Outbox.slackMost)],
           orderBy: 'seen',
           descending: true,
           limit: 100,
         ),
       ))
-        if (f.doc['away'] != true) _player(f),
+        if (f.doc['away'] != true &&
+            now - ((f.doc['seen'] as int?) ?? 0) < onlineWindow.inMilliseconds + Outbox.slack(f.doc))
+          _player(f),
     ];
     final byKind = <String, int>{}, byGame = <String, int>{};
     for (final p in online) {
@@ -718,7 +722,8 @@ class ModDesk {
                 'id': f.id,
                 'phones': {
                   for (final e in f.doc.entries)
-                    if (e.value is int) e.key: now - (e.value! as int),
+                    // (`uid+` is how long they may stay quiet, not a time.)
+                    if (e.value is int && !e.key.endsWith('+')) e.key: now - (e.value! as int),
                 },
               },
           ],
@@ -1389,7 +1394,12 @@ class ModDesk {
       final seen = p?['seen'];
       final doing = (p?['doing'] as Map?) ?? const {};
       final here = doing['id'] == id || (matchId is String && doing['id'] == matchId);
-      if (here && p?['away'] != true && seen is int && _now - seen < lookingFor.inMilliseconds) return true;
+      if (here &&
+          p?['away'] != true &&
+          seen is int &&
+          _now - seen < lookingFor.inMilliseconds + Outbox.slack(p)) {
+        return true;
+      }
     }
     return false;
   }
