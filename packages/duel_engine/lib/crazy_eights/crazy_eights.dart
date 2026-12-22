@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../cards.dart';
+import '../veil.dart';
 
 /// Something that happened, for the commentary line and animations.
 sealed class EightsEvent {
@@ -49,7 +50,7 @@ class Won extends EightsEvent {
 /// play, draw one and play it if it fits, else your turn ends. First to
 /// empty their hand wins. Players sit clockwise; 0 is you.
 class CrazyEights {
-  CrazyEights({required this.players, required this.rng, int? dealer}) {
+  CrazyEights({required this.players, required this.rng, int? dealer, this.veil}) {
     assert(players >= 2 && players <= 4);
     final deck = [...PlayingCard.fullDeck]..shuffle(rng);
     final perHand = players == 2 ? 7 : 5;
@@ -57,7 +58,8 @@ class CrazyEights {
     final d = dealer ?? rng.nextInt(players);
     for (var k = 0; k < perHand; k++) {
       for (var p = 1; p <= players; p++) {
-        hands[(d + p) % players].add(deck.removeLast());
+        final q = (d + p) % players;
+        hands[q].add(_give(q, deck.removeLast()));
       }
     }
     // The starter can't be an eight: bury it and turn another.
@@ -66,6 +68,7 @@ class CrazyEights {
       deck.insert(rng.nextInt(deck.length + 1), start);
       start = deck.removeLast();
     }
+    start = veil?.show(start) ?? start;
     discard.add(start);
     drawPile.addAll(deck);
     suit = start.suit;
@@ -74,6 +77,11 @@ class CrazyEights {
 
   final int players;
   final Random rng;
+
+  /// Online: what this side may see (null: everything).
+  final Veil? veil;
+
+  PlayingCard _give(int player, PlayingCard card) => veil?.give(player, card) ?? card;
 
   late final List<List<PlayingCard>> hands;
   final List<PlayingCard> drawPile = [];
@@ -123,9 +131,10 @@ class CrazyEights {
 
   void play(int player, PlayingCard card, {Suit? chose}) {
     if (player != turn || isOver) throw StateError('Not your turn');
-    if (!playable(player).contains(card)) throw ArgumentError('$card does not fit');
+    final fit = veiled(hands[player]) ? fits(card) : playable(player).contains(card);
+    if (!fit) throw ArgumentError('$card does not fit');
     if (card.rank == 8 && chose == null) throw ArgumentError('An eight needs a suit');
-    hands[player].remove(card);
+    takeFrom(hands[player], card);
     discard.add(card);
     if (card.rank != 8) lacking[player]?.remove(card.suit);
     suit = card.rank == 8 ? chose! : card.suit;
@@ -152,9 +161,9 @@ class CrazyEights {
         ..add(keep);
       events.add(const Reshuffled());
     }
-    final card = drawPile.removeLast();
+    final card = _give(player, drawPile.removeLast());
     hands[player].add(card);
-    final ok = fits(card);
+    final ok = veil?.ask(fits(card)) ?? fits(card);
     if (!ok) lacking.putIfAbsent(player, () => {}).add(suit);
     events.add(Drew(player, card, playable: ok));
     _passesInARow = 0;

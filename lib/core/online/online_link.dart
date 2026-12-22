@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/veil.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/party/lobby.dart';
@@ -10,17 +12,24 @@ import '../account/account.dart';
 import '../account/stake.dart';
 import '../avatars/faces.dart';
 import '../table/table_bits.dart';
+import '../theme/controls.dart';
 import 'party.dart';
 import 'reconnecting.dart';
 import '../session/away.dart';
 import '../session/screen_awake.dart';
 import 'watching.dart';
 
-/// A card game played with the party (Crazy Eights, Go Fish, Spades): the
-/// server keeps the seed, the seating and the log of moves; every phone
-/// rebuilds the same table from them (turned round so you sit at 0) and
+/// A card game played with the party (Crazy Eights, Go Fish, Spades,
+/// Blitz): the server keeps the seating and the log of moves; every phone
+/// builds the same table from them (turned round so you sit at 0) and
 /// plays the others' moves through it as they arrive. The game's
 /// controller asks [next] where it would ask a bot, and [send]s your moves.
+///
+/// The deck is the referee's secret: this phone's engine has your cards
+/// ([veil], fed from your own document) and face-down ones for the rest.
+/// A move of yours that needs a card you can't see is asked for ([ask])
+/// and played when the referee's entry brings it. (A match started before
+/// 1.14 still gives its seed, and is replayed from it.)
 class OnlineLink {
   OnlineLink(this.party)
     : _matchId = party.match!['id']! as String,
@@ -68,7 +77,6 @@ class OnlineLink {
 
   bool get live => _match?['status'] == 'live';
   int get n => state['n']! as int;
-  int get seed => state['seed']! as int;
   Doc get options => ((state['options'] as Map?) ?? const {}).cast<String, Object?>();
 
   /// Engine position -> match seat (null while Spades partners are picked).
@@ -82,7 +90,59 @@ class OnlineLink {
   int pos(int local) => (local + _myPos) % n;
 
   int get localDealer => local(state['dealer']! as int);
-  Random get rng => Random(seed);
+
+  /// The deck of a match from before 1.14; now only for shuffling cards
+  /// that are face down here anyway.
+  Random get rng => Random(state['seed'] as int? ?? 0);
+
+  // --- Hidden cards ------------------------------------------------------------
+
+  bool get _veiled => state['v'] == 2;
+
+  /// What this phone's engine may see (null: an old match, the seed says).
+  Veil? veil;
+
+  /// For a new engine, with the deal's notes read. Only once [dealt].
+  Veil? newVeil() {
+    if (!_veiled) return null;
+    final v = veil = Veil.phone(me: watching ? null : 0);
+    v.read((state['open'] as Map?) ?? const {});
+    _readMine();
+    return v;
+  }
+
+  List<Object?> get _mine {
+    if (party.match?['id'] != _matchId) return const [];
+    final live = (party.mine?['cards'] as List?) ?? const [];
+    final answered = (party.mineAnswered?['cards'] as List?) ?? const [];
+    return answered.length > live.length ? answered : live;
+  }
+
+  /// Your cards as far as they've come (the list only ever grows).
+  void _readMine() {
+    final v = veil;
+    if (v == null || watching) return;
+    final cards = _mine;
+    if (cards.length > v.mine.length) v.mine = [for (final c in cards) PlayingCard.parse('$c')];
+  }
+
+  /// Your next [count] cards are here.
+  bool holds(int count) {
+    if (!_veiled || watching) return true;
+    _readMine();
+    return max(veil?.mine.length ?? 0, _mine.length) - (veil?.used ?? 0) >= count;
+  }
+
+  /// Your cards have come: the table can be laid.
+  bool get dealt =>
+      veil != null || !seated || holds(Veil.givenIn((state['open'] as Map?) ?? const {}, _myPos));
+
+  /// Waiting for a card of yours whose document hasn't come.
+  bool get _short =>
+      seated &&
+      (!dealt || (cursor < moves.length && !holds(Veil.givenIn(moves[cursor], _myPos)))) &&
+      party.match?['id'] == _matchId;
+  int _shortFor = 0;
 
   /// Who sits at each local seat (you at 0).
   List<Persona> personas(Persona you) {
@@ -127,7 +187,14 @@ class OnlineLink {
     final list = moves;
     if (cursor >= list.length) return null;
     final m = list[cursor].cast<String, Object?>();
+    if (!holds(Veil.givenIn(m, _myPos))) return null;
     return {...m, 'p': local(m['p']! as int)};
+  }
+
+  /// [m] (from [next]) is about to be played on the table.
+  void took(Map<String, Object?> m) {
+    cursor++;
+    veil?.read(m);
   }
 
   /// Called once when a new move arrives (or the pause lifts).
@@ -141,6 +208,17 @@ class OnlineLink {
   void send(Doc move) {
     if (watching) return;
     cursor++;
+    unawaited(
+      party.move(move).then((e) {
+        if (e != null && !_disposed) onReset?.call();
+      }),
+    );
+  }
+
+  /// Sends your move whose outcome only the referee knows (a card to
+  /// draw): not counted as shown, it comes back in the log ([waiting]).
+  void ask(Doc move) {
+    if (watching) return;
     unawaited(
       party.move(move).then((e) {
         if (e != null && !_disposed) onReset?.call();
@@ -217,6 +295,13 @@ class OnlineLink {
   void _second() {
     if (_disposed || _match?['id'] != party.match?['id']) return;
     party.watchdog();
+    // The move is here but not the card it gave you: that document's
+    // listener may have died, so ask (after two seconds, then every five).
+    if (!_short) {
+      _shortFor = 0;
+    } else if (_shortFor++ % 5 == 2) {
+      unawaited(party.refresh());
+    }
   }
 
   /// Leaving mid-game: say what happens, forfeit, back to the party.
@@ -364,6 +449,8 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
   Widget build(BuildContext context) {
     final link = _link, ticket = _ticket;
     if (link == null || ticket == null) return const Scaffold(body: SizedBox.shrink());
+    // Your cards are on their way.
+    if (!link.dealt) return const Scaffold(body: Center(child: ToonSpinner()));
     if (link.watching) return _watch(link, ticket);
     final m = party.match;
     final r = (m?['result'] as Map?) ?? const {};

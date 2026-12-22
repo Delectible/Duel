@@ -8,9 +8,9 @@ import 'package:test/test.dart';
 /// Players (hello, restore, moving phones), friends, invites and
 /// notifications.
 void main() {
-  const luca = Player(uid: 'luca', name: 'Luca');
-  const sam = Player(uid: 'sam', name: 'Sam');
-  const eve = Player(uid: 'eve', name: 'Eve');
+  const luca = Player(uid: 'luca', name: 'Luca', version: '1.14.0');
+  const sam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
+  const eve = Player(uid: 'eve', name: 'Eve', version: '1.14.0');
   late MemoryStore memory;
   late FakePusher pusher;
   late Referee ref;

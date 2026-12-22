@@ -1,12 +1,14 @@
 import 'dart:math';
 
 import '../cards.dart';
+import '../veil.dart';
 
 /// A card in a castle (home row): face down until revealed.
 class CastleCard {
   CastleCard(this.card, {this.faceUp = false});
 
-  final PlayingCard card;
+  /// [PlayingCard.hidden] while it's face down on a phone online.
+  PlayingCard card;
   bool faceUp;
 
   @override
@@ -292,6 +294,7 @@ class Blitz {
     this.handSize = 4,
     int? first,
     this.origin = 0,
+    this.veil,
   }) : assert(players >= 2 && players <= 6) {
     final deck = [for (var d = 0; d < decksFor(players); d++) ...PlayingCard.fullDeck]..shuffle(rng);
     castles = [for (var p = 0; p < players; p++) <CastleCard>[]];
@@ -301,12 +304,12 @@ class Blitz {
         castles[p].add(CastleCard(deck.removeLast()));
       }
     }
-    for (final c in castles) {
-      c.last.faceUp = true;
+    for (final p in _seats) {
+      _turnUp(castles[p].last);
     }
     for (var k = 0; k < handSize; k++) {
       for (final p in _seats) {
-        hands[p].add(deck.removeLast());
+        hands[p].add(_give(p, deck.removeLast()));
       }
     }
     drawPile.addAll(deck);
@@ -323,6 +326,29 @@ class Blitz {
 
   final int players;
   final Random rng;
+
+  /// Online: what this side may see (null: everything).
+  final Veil? veil;
+
+  PlayingCard _give(int player, PlayingCard card) => veil?.give(player, card) ?? card;
+
+  /// [c] is turned face up.
+  void _turnUp(CastleCard c) => c
+    ..card = _show(c.card)
+    ..faceUp = true;
+
+  PlayingCard _show(PlayingCard card) => veil?.show(card) ?? card;
+
+  /// Whether [move] shows a card nobody at the table has seen, or draws
+  /// one: what happens is the referee's to say. The rest a phone can play
+  /// by itself.
+  bool reveals(BlitzMove move) => switch (move) {
+    Strike(:final target, :final index) =>
+      !castles[target][index].faceUp ||
+          (index == castles[target].length - 1 && index > 0 && !castles[target][index - 1].faceUp),
+    Scout() || Fortify() || Pair() || BlitzAttack() => true,
+    Discard() || PassTurn() => false,
+  };
 
   /// The seat everything is counted from (dealing, wars, knock-outs, ties):
   /// online, each phone turns the table so its player is 0, and counting
@@ -412,24 +438,27 @@ class Blitz {
   void apply(BlitzMove move) {
     if (isOver) throw StateError('The game is over');
     final p = turn;
-    if (!moves(p).contains(move)) throw ArgumentError('$move is not allowed now');
+    // (Another player's hand, face down here: the referee checked it.)
+    if (!veiled(hands[p]) && !moves(p).contains(move)) throw ArgumentError('$move is not allowed now');
     switch (move) {
       case Strike(:final card, :final target, :final index):
-        hands[p].remove(card);
+        takeFrom(hands[p], card);
         final hit = castles[target].removeAt(index);
+        if (!hit.faceUp) hit.card = _show(hit.card);
         discard
           ..add(card)
           ..add(hit.card);
         events.add(Struck(p, card, target, hit.card, blind: !hit.faceUp));
         _endAction(p, endsTurn: true);
       case Scout(:final card, :final target, :final index):
-        hands[p].remove(card);
+        takeFrom(hands[p], card);
         discard.add(card);
-        final cc = castles[target][index]..faceUp = true;
+        final cc = castles[target][index];
+        _turnUp(cc);
         events.add(Scouted(p, card, target, cc.card));
         _endAction(p, endsTurn: true);
       case Fortify(:final card, :final index):
-        hands[p].remove(card);
+        takeFrom(hands[p], card);
         final mine = castles[p].removeAt(index);
         discard
           ..add(card)
@@ -438,15 +467,17 @@ class Blitz {
         for (final up in [false, true]) {
           final c = _take();
           if (c == null) break;
-          castles[p].add(CastleCard(c, faceUp: up));
+          final cc = CastleCard(c);
+          if (up) _turnUp(cc);
+          castles[p].add(cc);
           added++;
         }
         events.add(Fortified(p, card, mine.card, added));
         _endAction(p, endsTurn: true);
       case Pair(:final rank):
         for (var k = 0; k < 2; k++) {
-          final c = hands[p].firstWhere((c) => c.rank == rank);
-          hands[p].remove(c);
+          final c = _show(hands[p].firstWhere((c) => c.rank == rank, orElse: () => PlayingCard.hidden));
+          takeFrom(hands[p], c);
           discard.add(c);
         }
         pairUsed = true;
@@ -454,9 +485,10 @@ class Blitz {
         _drawInto(p, 2);
         _endAction(p, endsTurn: false);
       case BlitzAttack(:final red, :final target):
-        final spent = _blitzCards(p, red);
+        final mine = _blitzCards(p, red);
+        final spent = [for (var k = 0; k < 5; k++) _show(k < mine.length ? mine[k] : PlayingCard.hidden)];
         for (final c in spent) {
-          hands[p].remove(c);
+          takeFrom(hands[p], c);
           discard.add(c);
         }
         final up = castles[target].where((c) => c.faceUp).toList();
@@ -466,7 +498,7 @@ class Blitz {
         _drawInto(p, 5);
         _endAction(p, endsTurn: false, extraTurn: true);
       case Discard(:final card):
-        hands[p].remove(card);
+        takeFrom(hands[p], card);
         discard.add(card);
         events.add(Discarded(p, card));
         _endAction(p, endsTurn: true);
@@ -540,7 +572,7 @@ class Blitz {
       for (final p in alive) {
         final c = castles[p];
         if (c.isNotEmpty && !c.last.faceUp) {
-          c.last.faceUp = true;
+          _turnUp(c.last);
           events.add(Flipped(p, c.last.card));
           changed = true;
         }
@@ -624,7 +656,7 @@ class Blitz {
     for (var k = 0; k < n; k++) {
       final c = _take();
       if (c == null) break;
-      hands[p].add(c);
+      hands[p].add(_give(p, c));
       got++;
     }
     if (got > 0) events.add(Drew(p, got));

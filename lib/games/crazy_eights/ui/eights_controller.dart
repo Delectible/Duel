@@ -112,7 +112,11 @@ class EightsController extends ChangeNotifier implements Resumable {
 
   int get players => game.players;
 
-  bool get yourTurn => phase == EightsPhase.playing && isYou(game.turn) && !game.isOver;
+  bool get yourTurn => phase == EightsPhase.playing && isYou(game.turn) && !game.isOver && !drawing;
+
+  /// Online: you've tapped the deck and the card is on its way (only the
+  /// referee knows it): a card back flies over meanwhile.
+  bool drawing = false;
 
   List<PlayingCard> get yourPlayable => yourTurn ? game.playable(0) : const [];
 
@@ -154,7 +158,7 @@ class EightsController extends ChangeNotifier implements Resumable {
     final link = this.link;
     if (link != null) {
       personas = link.personas(you);
-      game = CrazyEights(players: link.n, rng: link.rng, dealer: link.localDealer);
+      game = CrazyEights(players: link.n, rng: link.rng, dealer: link.localDealer, veil: link.newVeil());
       _bots = List.filled(link.n, null);
       draws.clear();
       round++;
@@ -162,7 +166,7 @@ class EightsController extends ChangeNotifier implements Resumable {
       // Coming back to it: everything so far, at once.
       final caughtUp = link.cursor < link.moves.length;
       for (var m = link.next(); m != null; m = link.next()) {
-        link.cursor++;
+        link.took(m);
         _apply(m);
       }
       draws.clear();
@@ -237,7 +241,7 @@ class EightsController extends ChangeNotifier implements Resumable {
         return;
       }
       _after(isYou(p) ? 0 : 700 + _rng.nextInt(500), () {
-        link.cursor++;
+        link.took(m);
         _apply(m);
         _afterMove();
       });
@@ -267,7 +271,8 @@ class EightsController extends ChangeNotifier implements Resumable {
         game.play(p, card, chose: card.rank == 8 ? (suit ?? card.suit) : null);
       case 'draw':
         game.draw(p);
-        draws.add((game.events.length, p));
+        // (Yours flew when you tapped.)
+        if (!(drawing && isYou(p))) draws.add((game.events.length, p));
       case 'pass':
         game.pass(p);
     }
@@ -279,9 +284,11 @@ class EightsController extends ChangeNotifier implements Resumable {
   void _afterMove() {
     final news = game.events.skip(_heard);
     _heard = game.events.length;
+    final tapped = drawing;
+    drawing = false;
     if (news.any((e) => e is Reshuffled)) Sound.play(Sfx.shuffle);
     if (news.any((e) => e is Played)) Sound.play(Sfx.place);
-    if (news.any((e) => e is Drew)) Sound.play(Sfx.deal);
+    if (!tapped && news.any((e) => e is Drew)) Sound.play(Sfx.deal);
     _notify();
     // Time for the card to fly before the next player goes.
     _after(500, _step);
@@ -322,6 +329,18 @@ class EightsController extends ChangeNotifier implements Resumable {
 
   void draw() {
     if (!yourTurn || !game.canDraw) return;
+    final link = this.link;
+    if (link?.veil != null) {
+      drawing = true;
+      // (Not an event yet: a key no event's flight has.)
+      draws.add((-1 - game.events.length, 0));
+      Sound.play(Sfx.deal);
+      link!
+        ..waiting = _step
+        ..ask({'kind': 'draw'});
+      _notify();
+      return;
+    }
     game.draw(0);
     link?.send({'kind': 'draw'});
     _record({'p': 0, 'kind': 'draw'});
@@ -361,6 +380,7 @@ class EightsController extends ChangeNotifier implements Resumable {
           : '${_name(w)} played their last card and wins.';
     }
     if (phase == EightsPhase.pickSuit) return 'Eights are wild: pick the suit the next player has to follow.';
+    if (drawing) return 'Drawing a card…';
     if (yourTurn) {
       final d = g.drawn;
       if (d != null) return 'You drew ${cardName(d)} and it fits: play it, or keep it.';

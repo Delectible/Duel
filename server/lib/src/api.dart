@@ -171,11 +171,11 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? r
     )
     ..post(
       '/v1/matches/<id>/move',
-      (Request q, String id) => call(q, (p, b) {
+      (Request q, String id) => call(q, (p, b) async {
         final version = b['version'];
         final move = b['move'];
         if (version is! int || move is! Map) throw const RefereeError(400, 'Send {version, move}');
-        return referee.move(p, id, version, move.cast<String, Object?>());
+        return Referee.answer(p, await referee.move(p, id, version, move.cast<String, Object?>()));
       }),
     )
     ..post(

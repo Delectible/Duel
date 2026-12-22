@@ -95,11 +95,11 @@ void main() {
     await seen('sam', const Duration(minutes: 1));
     // Kit's phone went to the background an hour ago.
     await seen('kit', const Duration(hours: 1), away: true);
-    var m = await ref.startMatch(luca, id, 'crazy8');
+    var m = await ref.startMatch(luca, id, 'gops');
     expect(m['seats'], unorderedEquals(['luca', 'sam']), reason: 'Kit sits this one out');
     var p = (await store.get('parties/$id'))!;
     expect(p['away'], ['kit']);
-    expect(p['playing'], containsPair('game', 'crazy8'));
+    expect(p['playing'], containsPair('game', 'gops'));
     expect((p['playing']! as Map)['names'], unorderedEquals(['Luca', 'Sam']));
     m = await ref.endMatch(luca, m['id']! as String);
     expect((await store.get('parties/$id'))!['playing'], isNull, reason: 'over: nothing playing');

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../cards.dart';
+import '../veil.dart';
 
 /// What happened, in order: the commentary and animations read these.
 sealed class SpadesEvent {
@@ -117,7 +118,7 @@ enum SpadesPhase { draw, bid, play, handOver, gameOver }
 /// - First to [target] wins (higher if both pass it); at -200 you lose
 ///   (both there: the higher score wins).
 class Spades {
-  Spades({required this.players, this.target = 250, Random? rng, this.dealer = 0})
+  Spades({required this.players, this.target = 250, Random? rng, this.dealer = 0, this.veil})
     : assert(players == 2 || players == 4),
       rng = rng ?? Random() {
     scores = List.filled(teams, 0);
@@ -128,6 +129,11 @@ class Spades {
   final int players;
   final int target;
   final Random rng;
+
+  /// Online: what this side may see (null: everything).
+  final Veil? veil;
+
+  PlayingCard _give(int player, PlayingCard card) => veil?.give(player, card) ?? card;
 
   /// Lose at this score or below.
   static const mercy = -200;
@@ -190,7 +196,8 @@ class Spades {
     turn = (dealer + 1) % players;
     if (players == 4) {
       for (var i = 0; i < 52; i++) {
-        hands[(dealer + 1 + i) % 4].add(deck[i]);
+        final p = (dealer + 1 + i) % 4;
+        hands[p].add(_give(p, deck[i]));
       }
       phase = SpadesPhase.bid;
     } else {
@@ -202,13 +209,19 @@ class Spades {
   /// Two-handed: the card [turn] is looking at.
   PlayingCard? get offered => phase == SpadesPhase.draw && stock.isNotEmpty ? stock.first : null;
 
+  /// Online: the referee has shown this phone the card [turn] is looking
+  /// at (its own player's).
+  void offer(PlayingCard card) {
+    if (offered != null) stock[0] = card;
+  }
+
   /// Two-handed draw: keep the top card (and throw the next away), or throw
   /// it away and take the next. Returns the card that went into the hand.
   PlayingCard draw(int player, {required bool keep}) {
     if (phase != SpadesPhase.draw || player != turn) throw StateError('Not your draw');
     final first = stock.removeAt(0);
     final second = stock.removeAt(0);
-    final taken = keep ? first : second;
+    final taken = _give(player, keep ? first : second);
     hands[player].add(taken);
     events.add(Drew(player, kept: keep));
     turn = 1 - turn;
@@ -268,8 +281,12 @@ class Spades {
   }
 
   void play(int player, PlayingCard card) {
-    if (!legal(player).contains(card)) throw StateError('Can not play $card now');
-    hands[player].remove(card);
+    // (Another player's hand, face down here: the referee checked it.)
+    final ok = veiled(hands[player])
+        ? phase == SpadesPhase.play && player == turn
+        : legal(player).contains(card);
+    if (!ok) throw StateError('Can not play $card now');
+    takeFrom(hands[player], card);
     trick.add((player, card));
     seen.add(card);
     events.add(Played(player, card));

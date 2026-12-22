@@ -14,6 +14,13 @@ enum Suit {
 /// A playing card. Ranks run 2..14 (Jack 11, Queen 12, King 13, Ace 14).
 class PlayingCard {
   const PlayingCard(this.rank, this.suit) : assert(rank >= 2 && rank <= 14);
+  const PlayingCard._hidden() : rank = 0, suit = Suit.clubs;
+
+  /// A face-down card this phone can't see (online: another player's, the
+  /// deck's). All alike: it matches no rank, and says nothing.
+  static const hidden = PlayingCard._hidden();
+
+  bool get isHidden => rank == 0;
 
   /// Parses short notation: 'As', 'Td', '7h', '10c'.
   factory PlayingCard.parse(String s) {
@@ -42,6 +49,7 @@ class PlayingCard {
     13 => 'K',
     12 => 'Q',
     11 => 'J',
+    0 => '',
     _ => '$rank',
   };
 
@@ -52,7 +60,7 @@ class PlayingCard {
   int get hashCode => id;
 
   @override
-  String toString() => '${rank == 10 ? 'T' : rankLabel}${suit.letter}';
+  String toString() => isHidden ? '??' : '${rank == 10 ? 'T' : rankLabel}${suit.letter}';
 
   static List<PlayingCard> parseAll(String s) =>
       s.split(' ').where((x) => x.isNotEmpty).map(PlayingCard.parse).toList();
