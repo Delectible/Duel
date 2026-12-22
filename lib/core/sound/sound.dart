@@ -36,7 +36,12 @@ enum Sfx {
   winBig('win_big'),
   loseSmall('lose_small'),
   loseMedium('lose_medium'),
-  loseBig('lose_big');
+  loseBig('lose_big'),
+
+  /// Someone joined your party; a game pinned to home's front
+  /// (tool/sounds/synth_motion.py).
+  arrive('arrive'),
+  pin('pin');
 
   const Sfx(this.file, [this.variants = 0]);
 
@@ -55,6 +60,10 @@ abstract final class Sound {
   static double volume = 0.8;
 
   static final _rng = Random();
+
+  /// Tests: what would have been heard, newest last (null: not recording).
+  @visibleForTesting
+  static List<Sfx>? debugLog;
 
   /// Each recording has its own few players, loaded once: a sound plays at
   /// once (nothing to load) and the same one can overlap itself (a deal).
@@ -134,7 +143,9 @@ abstract final class Sound {
   /// Plays [s] at [gain] (of the volume). The same sound twice within
   /// 40 ms plays once.
   static void play(Sfx s, {double gain = 1}) {
-    if (!_started || !on || volume <= 0 || Away.now) return;
+    if (!on || volume <= 0 || Away.now) return;
+    debugLog?.add(s);
+    if (!_started) return;
     final now = DateTime.now();
     final last = _last[s];
     if (last != null && now.difference(last).inMilliseconds < 40) return;

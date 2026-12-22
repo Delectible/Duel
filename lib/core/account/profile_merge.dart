@@ -248,19 +248,25 @@ abstract final class ProfileMerge {
     return out.take(boards).toList();
   }
 
-  /// The notebook {r: records, m: people met, f: feats, sd, day}.
+  /// The notebook {r: records, m: people met, f: feats, sd, day, run (it
+  /// goes with the copy that has played more)}.
   static Object? _book(Object? a, Object? b) {
     if (a is! Map || b is! Map) return a ?? b;
     final dayA = a['day'] as String?, dayB = b['day'] as String?;
     final sameDay = dayA == dayB;
     final laterDay = _later(dayA, dayB);
     final streakFrom = laterDay == dayA ? a : b;
+    int played(Map<Object?, Object?> book) => [
+      for (final r in ((book['r'] as Map?) ?? const {}).values)
+        if (r is Map) (r['p'] as int?) ?? 0,
+    ].fold(0, (s, n) => s + n);
     final out = <String, Object?>{
       'r': _byKey(a['r'], b['r'], _record),
       'm': _byKey(a['m'], b['m'], _met),
       'f': _byKey(a['f'], b['f'], _earlier),
       'sd': sameDay ? _higher(a['sd'], b['sd']) : streakFrom['sd'],
       'day': laterDay,
+      'run': (played(b) >= played(a) ? b : a)['run'],
     }..removeWhere((_, v) => v == null || (v is Map && v.isEmpty));
     return out;
   }

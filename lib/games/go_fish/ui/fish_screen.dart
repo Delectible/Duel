@@ -13,6 +13,7 @@ import 'package:duel_engine/cards.dart';
 import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/theme/poke.dart';
 import '../../../core/theme/toon.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
 import 'fish_controller.dart';
@@ -451,28 +452,32 @@ class _Pond extends StatelessWidget {
           SizedBox(
             width: 150,
             height: 96,
-            child: AnimatedContainer(
-              duration: Motion.of(const Duration(milliseconds: 250)),
-              decoration: BoxDecoration(
-                color: Toon.blue.withValues(alpha: glow ? 0.55 : 0.3),
-                borderRadius: BorderRadius.circular(48),
-                border: Border.all(
-                  color: glow ? Toon.yellow : Colors.white.withValues(alpha: 0.4),
-                  width: glow ? 4 : 2,
+            // Not your moment to fish: just water.
+            child: Ripples(
+              onTap: glow ? c.fish : null,
+              child: AnimatedContainer(
+                duration: Motion.of(const Duration(milliseconds: 250)),
+                decoration: BoxDecoration(
+                  color: Toon.blue.withValues(alpha: glow ? 0.55 : 0.3),
+                  borderRadius: BorderRadius.circular(48),
+                  border: Border.all(
+                    color: glow ? Toon.yellow : Colors.white.withValues(alpha: 0.4),
+                    width: glow ? 4 : 2,
+                  ),
                 ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  for (var i = 0; i < shown; i++)
-                    Transform.translate(
-                      offset: Offset(spots[i].dx, spots[i].dy),
-                      child: Transform.rotate(
-                        angle: spots[i].a,
-                        child: const CardView(card: null, width: 26, faceUp: false),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    for (var i = 0; i < shown; i++)
+                      Transform.translate(
+                        offset: Offset(spots[i].dx, spots[i].dy),
+                        child: Transform.rotate(
+                          angle: spots[i].a,
+                          child: const CardView(card: null, width: 26, faceUp: false),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -115,6 +115,9 @@ class _SpadesScreenState extends State<SpadesScreen> {
   /// A bot game: saved after every move (and maybe picked up again).
   late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
 
+  @visibleForTesting
+  SpadesController get controller => _c;
+
   late final SpadesController _c = SpadesController(
     bots: widget.bots,
     difficulty: widget.difficulty,
@@ -489,6 +492,35 @@ class _Table extends StatelessWidget {
             child: _Hand(c: c, cardWidth: card),
           ),
         );
+
+        // A bot's word, by its seat and clear of every face and card; on a
+        // table with no room for it, unsaid.
+        for (final MapEntry(key: p, value: said) in c.speech.entries) {
+          Rect at(Offset o, double w, double h) => Rect.fromCenter(center: o, width: w, height: h);
+          final spot = bubbleSpot(
+            text: said,
+            context: context,
+            seat: at(seat(p), 112, 128),
+            level: seat(p).dy - 14,
+            area: size,
+            sides: const [BubbleSide.right, BubbleSide.left, BubbleSide.below, BubbleSide.above],
+            hard: [
+              for (var q = 1; q < g.players; q++) at(seat(q), 112, 128),
+              if (c.stage == SpadesStage.drawing)
+                at(center, card * 4, card * 2.2)
+              else
+                for (var q = 0; q < g.players; q++) at(slot(q), trickCard, trickCard * 1.4),
+              Rect.fromLTRB(0, size.height - handHeight - 26, size.width, size.height),
+            ],
+          );
+          if (spot == null) continue;
+          children.add(
+            BubbleAt(
+              spot,
+              bubble: IgnorePointer(child: SpeechBubble(said, key: ValueKey('say$p-${c.speechId}'))),
+            ),
+          );
+        }
         return Stack(clipBehavior: Clip.none, children: children);
       },
     );

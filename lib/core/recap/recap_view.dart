@@ -6,6 +6,7 @@ import '../avatars/faces.dart';
 import '../theme/sheet.dart';
 import '../theme/toon.dart';
 import 'recap.dart';
+import 'streak.dart';
 
 String _ordinal(int n) => switch (n) {
   1 => '1st',
@@ -55,6 +56,7 @@ class _RecapBoardState extends State<RecapBoard> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        RunLine(r),
         for (final p in r.players) _Row(p, notes: r.notesOn(p), drawn: r.drawn),
         for (final f in _earned)
           Container(

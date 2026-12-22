@@ -492,7 +492,9 @@ class LiarsController extends ChangeNotifier implements Resumable {
       _say(
         loser,
         game.counts[loser] == 0
-            ? pick(['I\'m out!', 'Well played.', 'Next time…'])
+            ? game.isOver && game.counts[game.winner!] == 1
+                  ? 'Beaten by one die.'
+                  : pick(['I\'m out!', 'Well played.', 'Next time…'])
             : r.call == LiarsCall.liar && r.bidder == loser
             ? pick(['Caught.', 'Worth a try!', 'Hmph.'])
             : pick(['How?!', 'No way!', 'Unbelievable.']),
@@ -502,7 +504,18 @@ class LiarsController extends ChangeNotifier implements Resumable {
     if (r.gainer != null && isBot(r.gainer!)) {
       _say(r.gainer!, pick(['Spot on!', 'Called it exactly.', 'Read you like a book.']));
     } else if (loser != null && winner != loser && isBot(winner) && _rng.nextDouble() < 0.5) {
-      _say(winner, pick(['Told you.', 'Ha!', 'Never doubt me.']));
+      final over = r.bid.count - r.found;
+      _say(
+        winner,
+        pick(
+          // A bid nowhere near, or one that stood to the very die.
+          over >= 3
+              ? const ['Not even close.', 'Where did you see those?']
+              : over == 0
+              ? const ['To the die.', 'Counted it myself.']
+              : const ['Told you.', 'Ha!', 'Never doubt me.'],
+        ),
+      );
     }
   }
 

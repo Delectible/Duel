@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 
 import '../avatars/faces.dart';
+import 'streak.dart' show RunNote;
 
 /// How one player played one game: counts of things they did, named by
 /// the game (Crazy Eights: 'eights' played, 'draws', ...). Summed over
@@ -111,6 +112,9 @@ class GameRecap {
   /// Feats this game earned, once written down (see Account.recordGame;
   /// null until then, so it's only written once).
   List<GameFeat>? earned;
+
+  /// A word on how it's been going (a run of wins), once written down.
+  RunNote? note;
 
   /// Every feat there is in this game.
   List<GameFeat> get allFeats => featsFor(gameId, title, notes);
@@ -288,6 +292,9 @@ class Notebook {
 
   int streakDays = 0;
 
+  /// Wins in a row over every game (below zero: losses).
+  int run = 0;
+
   /// The last day checked in ('2026-12-14').
   String? lastDay;
 
@@ -317,6 +324,11 @@ class Notebook {
       } else {
         r.streak = 0;
       }
+      run = game.drawn
+          ? 0
+          : game.youWon
+          ? max(run, 0) + 1
+          : min(run, 0) - 1;
       r.best = max(r.best, r.streak);
     }
     final book = people.putIfAbsent(game.gameId, () => {});
@@ -376,6 +388,7 @@ class Notebook {
       },
     if (feats.isNotEmpty) 'f': feats,
     if (streakDays > 0) 'sd': streakDays,
+    if (run != 0) 'run': run,
     'day': ?lastDay,
   };
 
@@ -396,6 +409,7 @@ class Notebook {
       if (v is int) feats[k as String] = v;
     });
     streakDays = j['sd'] as int? ?? 0;
+    run = j['run'] as int? ?? 0;
     lastDay = j['day'] as String?;
   }
 }

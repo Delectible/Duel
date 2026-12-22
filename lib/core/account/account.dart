@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../avatars/faces.dart';
 import '../recap/recap.dart';
+import '../recap/streak.dart';
 import '../session/live_scope.dart';
 import 'achievements.dart';
 import 'profile_merge.dart';
@@ -509,6 +510,7 @@ class Account extends ChangeNotifier {
       ..people.clear()
       ..feats.clear()
       ..streakDays = 0
+      ..run = 0
       ..lastDay = null;
     _rivals.clear();
     _memory.clear();
@@ -590,6 +592,11 @@ class Account extends ChangeNotifier {
     late List<GameFeat> earned;
     _change(() => earned = notebook.write(game, also: game.allFeats));
     game.earned = earned;
+    if (game.you != null) {
+      game.note =
+          runNote(game.title, streak: notebook.record(game.gameId).streak, run: notebook.run) ??
+          LateNight.note(DateTime.now());
+    }
     for (final f in earned) {
       bonus(game.gameId, f.reward);
     }

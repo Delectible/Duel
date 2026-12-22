@@ -14,6 +14,9 @@ import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/web/desktop.dart';
+import '../../../core/table/banter.dart';
+import '../../../core/table/table_bits.dart' show readMs;
+import '../spades_banter.dart';
 import '../spades_notes.dart';
 
 enum SpadesStage {
@@ -209,6 +212,39 @@ class SpadesController extends ChangeNotifier implements Resumable {
   /// Two-handed: the card you got on your last draw.
   PlayingCard? justTook;
 
+  /// What a bot is saying (one at a time, bot games only), gone once read.
+  final Map<int, String> speech = {};
+  int speechId = 0;
+  Banter? _banter;
+  Timer? _quiet;
+
+  void _remark(Moment? m) {
+    final seat = m?.seat;
+    // Counted in tricks taken.
+    final line = seat == null ? null : _banter?.word(game.events.whereType<TrickWon>().length, m!.lines);
+    if (line != null) say(seat!, line);
+  }
+
+  @visibleForTesting
+  void say(int seat, String line) {
+    speech
+      ..clear()
+      ..[seat] = line;
+    speechId++;
+    _quiet?.cancel();
+    _quiet = GameTimer(Duration(milliseconds: (readMs(line) * pace).round()), () {
+      if (_disposed) return;
+      _hush();
+      _notify();
+    });
+    _notify();
+  }
+
+  void _hush() {
+    _quiet?.cancel();
+    speech.clear();
+  }
+
   Timer? _timer;
   var _disposed = false;
 
@@ -229,6 +265,8 @@ class SpadesController extends ChangeNotifier implements Resumable {
     _seed = saved?['seed'] as int? ?? newSeed(_rng);
     _dealer = saved?['dealer'] as int? ?? _rng.nextInt(personas.length);
     game = Spades(players: personas.length, target: target, rng: Random(_seed), dealer: _dealer);
+    _banter = Banter(Random(_seed ^ 73), gap: 4);
+    _hush();
     _moves.clear();
     // Picked up again: everything so far, at once (each hand dealt as the
     // last one ends).
@@ -267,6 +305,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
   void nextHand() {
     if (stage != SpadesStage.handOver) return;
     game.nextHand();
+    _remark(handMoment([...game.events.whereType<HandScored>()], four: teams));
     _newHand();
   }
 
@@ -353,6 +392,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
       // Leave the trick up a moment, then sweep it to the winner.
       lastTrick = last;
       stage = SpadesStage.trickDone;
+      _remark(trickMoment(last, bids: game.bids, tricks: game.tricksWon));
       _notify();
       _after(1100, () {
         sweeping = true;
@@ -490,6 +530,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _quiet?.cancel();
     super.dispose();
   }
 }

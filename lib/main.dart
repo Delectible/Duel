@@ -24,6 +24,7 @@ import 'core/session/away.dart';
 import 'core/session/play_setup.dart';
 import 'core/session/screen_awake.dart';
 import 'core/startup/launch_curtain.dart';
+import 'core/recap/streak.dart' show LateNight;
 import 'core/theme/rotation_fade.dart';
 import 'core/theme/desktop.dart';
 import 'core/theme/toon.dart';
@@ -85,6 +86,7 @@ Future<void> main() async {
   Startup.track(Startup.timed('online', _goOnline(account, setup)));
   // Never waited for either: no audio just means no sounds.
   Startup.track(Startup.timed('sounds', Sound.start()));
+  LateNight.on = true;
   // Live online games keep the screen on (tests never start it).
   ScreenAwake.start();
 }
