@@ -36,6 +36,33 @@ void main() {
     });
   }
 
+  test('no online game puts its seed where a phone can read it', () {
+    for (final g in onlineGames.values) {
+      for (var i = 0; i < 4; i++) {
+        final rng = Random(i);
+        // (Those two don't seat three.)
+        final n = g.id == 'connect4' || g.id == 'spades' ? 2 : 3;
+        var s = g.start(n, rng, first: 0, humans: {0, 1});
+        final seeds = <String>{};
+        for (var step = 0; step < 400; step++) {
+          _seeds(s, seeds);
+          final shown = jsonEncode([
+            g.public(s),
+            for (var p = 0; p < n; p++) g.private(s, p),
+          ], toEncodable: encodeTime);
+          expect(shown.contains('"seed"'), isFalse, reason: '${g.id} shows a seed');
+          for (final seed in seeds) {
+            expect(shown.contains(seed), isFalse, reason: '${g.id} shows its seed under another name');
+          }
+          final turn = g.turn(s);
+          if (turn == null) break;
+          s = g.play(s, turn, g.autoMove(s, turn, rng));
+        }
+        if (g.id != 'connect4' && g.id != 'tourney') expect(seeds, isNotEmpty, reason: g.id);
+      }
+    }
+  });
+
   test('a client cannot write the notes that go with a move', () {
     const g = EightsGame();
     final s = g.start(2, Random(1), first: 0, humans: {0, 1});
@@ -416,5 +443,19 @@ void _same(Object real, Object phone, int? me) {
       );
     default:
       fail('no such pair');
+  }
+}
+
+/// Every seed anywhere in [doc], as text.
+void _seeds(Object? doc, Set<String> out) {
+  if (doc is Map) {
+    for (final e in doc.entries) {
+      if (e.key == 'seed' && e.value is int && (e.value! as int) > 9999) out.add('${e.value}');
+      _seeds(e.value, out);
+    }
+  } else if (doc is List) {
+    for (final x in doc) {
+      _seeds(x, out);
+    }
   }
 }

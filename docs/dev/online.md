@@ -190,8 +190,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   game is on). `/v1/invite {mode}` sets the mode of the party an invite
   makes.
 - Card games online (Crazy Eights, Go Fish, Spades, Blitz): server
-  `card_games.dart` (`SeededCardGame`: seed + dealer + `order` + move log
-  `{p, kind, …}`, replayed through the engine; Spades: `wants` → `pairUp`
+  `card_games.dart` (`SeededCardGame`: seed (secret, see "Hidden cards")
+  + dealer + `order` + move log `{p, kind, …}`, replayed through the engine; Spades: `wants` → `pairUp`
   → `order`, next hand dealt by itself; Blitz: `blitzMoveToJson` /
   `FromJson`, and the phone's engine gets `origin` (its turned-round
   seat 0) so deals, wars and knockouts run in the server's seat order). App: `core/online/online_link.dart`
@@ -644,7 +644,8 @@ a call): `test/online/instant_test.dart` (`STALL_REPORT` prints it).
 
 | Surface | Tap to reaction, before | Now | How |
 |---|---|---|---|
-| Card games: Crazy Eights, Go Fish, Spades (bid, play), Blitz; Goofspiel's bid; Liar's Dice bid | 0 | 0 | `OnlineLink.send`: counted as shown (`cursor++`), the controller plays it through the engine; refused → `onReset` rebuilds the table from the referee's state |
+| Card games: Crazy Eights, Spades (bid, play, keep), Blitz (when nothing turns up); Goofspiel's bid; Liar's Dice bid | 0 | 0 | `OnlineLink.send`: counted as shown (`cursor++`), the controller plays it through the engine; refused → `onReset` rebuilds the table from the referee's state |
+| A card only the referee knows (1.14): Crazy Eights' draw; Go Fish's ask and fish; Spades' pass on a card; Blitz's strike, scout, pair, BLITZ, or any move that draws | 0 | 0: "Drawing…", the question, "Scouting…"; the card comes with the answer (round trip) | `OnlineLink.ask`; the controllers' `drawing`, `fishing`, `passing`, `sent` |
 | Four in a Row | 0 | 0 | `_pending` disc; refused → taken out quietly |
 | Hold'em (party Sit & Go), the tournament | 0 | 0 | the move is played on the table, then sent; refused → `onReset` |
 | Cash table: a move | 0, but a refusal showed "Reconnecting…" and left the wrong move up until the next hand | 0; refused → the hand again as the referee has it, within one call | `OnlineCashController.act` checks the answer's log (`_tookMove`), `_redo` |
@@ -926,13 +927,43 @@ has a switch; the ones in `config/features` flip from the moderator desk
 | `POST /v1/sweep` needs a sign-in; the client-writable `users/{uid}` rule is gone | `api.dart`, `firestore.rules` | | |
 | "Enjoying Duel?" once, after a win with friends (5th game on); never on web | `account/rate_moment.dart`, `home/rate_card.dart` | `RateMoment.on` | none |
 
-**Not built: seed-dealt hands.** Crazy Eights, Go Fish, Spades and Blitz
-keep `state.seed` in the public match doc, which every seat (and party
-member watching) reads: a modified app can rebuild the whole deck (every
-hand, the stock, what comes next). Poker, blackjack and BS already deal
-through `secrets/{id}` + `hands/{uid}`. Moving the four over means the
-referee writing a public view and each hand, and the four controllers
-drawing from those instead of replaying the engine: a rules change (a
-middle-number bump) and a rewrite of each game's online side, so it's its
-own batch.
+**Seed-dealt hands** are gone (1.14): see "Hidden cards" below.
+
+## Hidden cards (1.14)
+
+Crazy Eights, Go Fish, Spades and Blitz: no phone is told a card its
+player may not see. (Before, `state.seed` was in the match doc and every
+phone replayed the whole deck.) Poker, blackjack, BS and the dice games
+already worked that way; `server/test/veil_test.dart` checks that no
+online game's seed can be read.
+
+| Where | What | Who reads it |
+|---|---|---|
+| `secrets/{id}` | the whole state with the `seed` (62 bits) | the referee |
+| `matches/{id}.state` | `v: 2`, dealer, order, `open` (the deal's notes), the move log with each move's notes | the party |
+| `matches/{id}/hands/{uid}` | `cards`: every card you were ever given face down, in order; two-handed Spades: `offer`, the card you're being shown | you |
+
+- **Notes** on a logged move (`packages/duel_engine/lib/veil.dart`,
+  only the referee writes them; a client's are dropped): `up`: cards it
+  turned face up, in order; `say`: numbers everyone may know (how many
+  were handed over in Go Fish…); `to`: `{seat: count}` given face down.
+- **One engine, two uses.** With `Veil.referee()` it deals from the seed
+  and writes the notes; with `Veil.phone(me:)` it plays the same moves
+  from the notes and your `cards`, everything else is
+  `PlayingCard.hidden`. No veil (bot games): as ever.
+- **On the phone** `OnlineLink`: `newVeil()`, `took(m)`, `next()` holds a
+  move back until your cards for it are here, `ask(move)` sends a move
+  only the referee can finish (it comes back in the log), `dealt` keeps
+  the table's spinner until your first hand has come. A call's answer
+  carries your own cards when they changed (`mine`), so a dead listener
+  doesn't stop you; still short after 2 s, it asks again.
+- **The seed never comes out**, the end included: recaps use what was
+  played.
+- **Versions**: `PartyPresence.gameSince` has the four at 1.14.0: an older
+  app can't start, join a rematch of, or join a party in the middle of
+  one (409, "update from the store"). A match without `v` (dealt before
+  the deploy) is played on the old way to its end, by old and new apps.
+- **Tests**: `server/test/veil_test.dart` (whole games: everything each
+  person and a watcher could read is searched for every hidden card),
+  `veil_gate_test.dart`, `test/online/hidden_cards_online_test.dart`.
 
