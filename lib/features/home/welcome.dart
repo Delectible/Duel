@@ -121,7 +121,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             Expanded(
               child: Text(
                 online
-                    ? 'Already play on another device? Link this one: same pips, friends and progress.'
+                    ? 'Already play on another device? Link this one: same balance, friends and progress.'
                     : 'Already play on another device? Connect to the internet to link this one.',
                 style: Toon.text(14, weight: FontWeight.w500),
               ),

@@ -299,7 +299,7 @@ class LinkOutScreen extends StatelessWidget {
 
 const _linkOutHow =
     'On the other device, open Duel (the app, or Duel in a browser) and enter this code: on its first '
-    'open tap "Link it", or go to Settings > Your devices. Both then play as you: the same pips, '
+    'open tap "Link it", or go to Settings > Your devices. Both then play as you: the same balance, '
     'friends, things you own and record.';
 
 /// Typing in the other device's code: this device then plays as that
@@ -490,7 +490,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
             _header(context, 'Your devices'),
             const SizedBox(height: 12),
             Text(
-              'Every device here plays as you, with the same pips, friends, things you own and record. '
+              'Every device here plays as you, with the same balance, friends, things you own and record. '
               'Lost one, or sold it? Remove it: it starts afresh as a new player.',
               style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
             ),

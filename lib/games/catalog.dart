@@ -322,7 +322,7 @@ final games = <GameInfo>[
     art: (_) => const BlackjackArt(),
     board: (_) => const BlackjackPreview(),
     rules: const [
-      'Casino rules: everyone plays against the dealer, betting pips straight from your balance. Stay as long as '
+      'Casino rules: everyone plays against the dealer, betting straight from your balance. Stay as long as '
           'you like and leave whenever you want.',
       'Get closer to 21 than the dealer without going over. Face cards are 10, an Ace is 1 or 11.',
       'Hit for another card or stand. Double: twice the bet, one more card. Split two of a kind into two hands.',
