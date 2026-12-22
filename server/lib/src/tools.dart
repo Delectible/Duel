@@ -36,7 +36,7 @@ extension Tools on Referee {
         m['uids'] = [for (final u in m['uids']! as List) members.contains(u) ? u : null];
       }
       try {
-        table.apply(m, by: p.uid, host: party['host'] == p.uid);
+        table.apply(TextScreen.screen(m), by: p.uid, host: party['host'] == p.uid);
       } on BankTableError catch (e) {
         throw RefereeError(409, e.message);
       }
@@ -49,7 +49,7 @@ extension Tools on Referee {
       if (state is! Map) throw const RefereeError(400, 'What happened?');
       if (jsonEncode(state).length > 20000) throw const RefereeError(400, 'Too much to share');
       final was = doc?[tool] is Map ? doc![tool]! as Map : const {};
-      out[tool] = {...state.cast<String, Object?>(), 'n': ((was['n'] as int?) ?? 0) + 1};
+      out[tool] = {...TextScreen.screen(state), 'n': ((was['n'] as int?) ?? 0) + 1};
       write = true;
     }
     if (write) _put(tx, 'tools/$partyId', out);

@@ -4,6 +4,7 @@ library;
 export 'src/api.dart';
 export 'src/auth.dart';
 export 'src/auth_eraser.dart';
+export 'src/rate_limit.dart';
 export 'src/bj_showdown.dart';
 export 'src/browse.dart';
 export 'src/card_games.dart';

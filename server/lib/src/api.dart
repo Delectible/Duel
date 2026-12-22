@@ -6,6 +6,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'auth.dart';
+import 'rate_limit.dart';
 import 'cors.dart';
 import 'mod_desk.dart';
 import 'referee.dart';
@@ -58,18 +59,24 @@ import 'store.dart';
 /// - POST /v1/oops {error, stack, version, build, platform, screen, log} -> {ok} (see [Oopses])
 /// - POST /v1/me/delete                                      -> {deleted} (see [Deletion])
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
-/// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
+/// - POST /v1/sweep (signed in; also runs on its own hourly)  -> see [ModDesk.sweep]
 ///
 /// Who you are, friends and invites: see [socialRoutes].
 ///
 /// Errors: {error: "…"} with 400 (bad move), 401 (sign in), 403, 404, 409.
-Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
+Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? rate}) {
+  final limit = rate ?? RateLimit();
   final r = Router()..get('/health', (Request _) => Response.ok('ok'));
   if (mod != null) {
     r.post('/v1/mod/<what>', (Request q, String what) => mod.handle(q, what, verifier));
     // Idle parties and games close: harmless to call, it runs at most
     // hourly whoever asks (it also runs by itself, see [_sweeps]).
-    r.post('/v1/sweep', (Request _) async {
+    // (Signed in, since 1.13: nobody outside the app has a reason to ask.)
+    r.post('/v1/sweep', (Request q) async {
+      final auth = q.headers['authorization'] ?? '';
+      if (await verifier.uid(auth.startsWith('Bearer ') ? auth.substring(7) : '') == null) {
+        return _json(401, {'error': 'Sign in first'});
+      }
       try {
         return _json(200, await mod.sweep());
       } on Object catch (e) {
@@ -83,6 +90,8 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     final token = auth.startsWith('Bearer ') ? auth.substring(7) : '';
     final uid = await verifier.uid(token);
     if (uid == null) return _json(401, {'error': 'Sign in first'});
+    // Far faster than play needs: turned down calmly ([RateLimit]).
+    if (!limit.allow(uid)) return _json(429, {'error': 'One moment: that was a lot at once', 'slow': true});
     Doc json;
     try {
       final text = await req.readAsString();

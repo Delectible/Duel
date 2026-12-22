@@ -13,7 +13,8 @@ class FakeServer {
     // [outbox]: notifications go out (to [pusher]) and land in `inbox/`.
     final s = outbox ? server.Outbox(store, pusher, clock: () => now) : store;
     referee = server.Referee(s, rng: Random(seed), clock: () => now);
-    handler = server.api(referee, const server.TrustingVerifier());
+    // (The limit on calls runs on this server's clock, like everything else.)
+    handler = server.api(referee, const server.TrustingVerifier(), rate: server.RateLimit(clock: () => now));
   }
 
   final store = server.MemoryStore();
