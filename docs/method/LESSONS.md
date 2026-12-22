@@ -136,6 +136,18 @@ project's notes. How they travel: `README.md`.
 - In Claude's cloud, Node's `fetch` skips the proxy that adds saved keys unless
   `NODE_USE_ENV_PROXY=1` is set (curl doesn't need it).
 
+- **A browser that isn't there:** the newest Playwright looks for its own
+  Chromium, and Claude's cloud has another. Point it at
+  `/opt/pw-browsers/chromium` when that exists.
+- **Publishing by name overwrites by name.** Before the first publish, ask who
+  holds the name and the address, and stop if it's something else. Live means
+  the address shows this very build, several times running: right after a
+  publish the old page and half a server still answer.
+- **An ignore rule drops files silently.** After adding a folder, run
+  `git check-ignore -v` on what's in it.
+- **A site inside its Worker** (packed, 3 MB in all) is how Claude's cloud
+  publishes: the separate file upload gets a 401 there.
+
 ## Flutter gotchas
 - Flutter `Image` resets its frame state on a provider change even with
   `gaplessPlayback`: placeholder / frameBuilder logic must track "already

@@ -899,6 +899,12 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 78. A starter for new projects (requested 2026-12-22)
+
+- [~] **78.1 From one prompt to a live website, app builds ready** (docs
+  only): `docs/method/starter/`, web or Flutter; `START.md` is the recipe.
+  Not run yet: the builds on GitHub, a first real publish, the stores.
+
 ### 77. Menus that open cleanly (requested 2026-12-22)
 
 For 1.14.1. Luca: the music menu shifts as it opens, and on No music the
