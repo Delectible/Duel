@@ -24,6 +24,10 @@ it is part of every task, not a separate job. Claude's side:
 - **Capture.** Any idea, wish or loose end that comes up (his, yours, an
   agent's report, something noticed in the code) becomes an item the same
   turn, or a line on an existing one. Search first; merge duplicates.
+- **Log bugs.** Any problem seen (by him, a test, a screenshot, reading the
+  code) goes in the Bugs tab the same turn: severity, nature, where it was
+  seen, steps, cause, suggested fix. Say when a cause is a guess. Offer the
+  worst open ones with each batch.
 - **Develop.** An item holds enough to build from cold: what it is, how to
   do it, limits, what to weigh, when it's done, and a good moment for it.
   Sharpen older items when you learn something that changes them.

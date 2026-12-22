@@ -18,6 +18,21 @@ roadmap" (or pastes the copied list of ids).
 - Luca's edits stamp `editedBy`, `editedAt`, `edited` (field names).
 - Old finished items still have `group`, `detail`, `done`; the page reads both.
 
+## Bugs (the Bugs tab)
+An item with `kind: "bug"`, id `bug-…` (Luca's own: `bug-luca-…`). Any problem
+seen while working goes here the same turn, even one that isn't being fixed.
+- `severity`: high ("Breaks play"), medium ("Gets in the way"), low
+  ("Minor"), "" (not rated: rate it).
+- `nature`: Layout, Online, Rules and scoring, Speed, Sound, Wording,
+  Safety, Builds, Other.
+- `seen` (where, when, version; say if it's only from reading the code),
+  `steps`, `cause` (say if it's a guess), `plan` (the suggested fix),
+  `limits` (what to do until it's fixed), `finish`, `notes`.
+- `status`: the same values, shown as Reported, Fix planned, Go ahead, Being
+  fixed, Fixed ready to try, Fixed, Leaving it.
+- Luca's reports may be one line: fill in the rest, find the cause. Suggest
+  open bugs for each batch, worst first.
+
 ## Carrying items out
 1. Query `status == go` (none: Claude's `planned` ones); read every field, `notes` and `edited` first. The
    answers to decisions they lean on are in the `d-*` items.
