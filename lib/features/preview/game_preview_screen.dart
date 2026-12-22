@@ -59,7 +59,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
     if (counts != null && !counts.contains(players)) {
       players = counts.reduce((a, b) => (a - players).abs() <= (b - players).abs() ? a : b);
     }
-    final header = PageHeader(game.name, size: 28);
+    final header = PageHeader(game.name, subtitle: game.blurb, size: 28);
     final chips = Wrap(
       spacing: 8,
       runSpacing: 8,
