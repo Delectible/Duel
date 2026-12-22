@@ -12,6 +12,7 @@ import 'mod_admin.dart';
 import 'mod_bits.dart';
 import 'mod_controller.dart';
 import 'mod_log.dart';
+import 'mod_numbers.dart';
 import 'mod_overview.dart';
 import 'mod_reports.dart';
 import 'mod_parties.dart';
@@ -182,7 +183,7 @@ class _ModLoginScreenState extends State<ModLoginScreen> {
 }
 
 /// The moderator dashboard: an overview first (anything needing a look,
-/// the main numbers, who's online), then parties, players, the shared
+/// the main numbers, who's online), then how launch is going, parties, players, the shared
 /// tables, usage against the free tier (and the server), and the log.
 /// Pull to refresh; the open tab refreshes itself every 30 seconds.
 class ModDashboard extends StatefulWidget {
@@ -301,6 +302,7 @@ class _ModDashboardState extends State<ModDashboard> {
           ),
         switch (_c.tab) {
           ModTab.overview => OverviewTab(data: d, controller: _c),
+          ModTab.numbers => NumbersTab(data: d),
           ModTab.parties => PartiesTab(data: d, controller: _c),
           ModTab.players => PlayersTab(controller: _c),
           ModTab.tables => TablesTab(data: d, controller: _c),
