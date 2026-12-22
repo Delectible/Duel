@@ -22,6 +22,7 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
 | First-guess numbers and loose ends | `docs/dev/open-threads.md` |
 | Road to the public release | `docs/RELEASE.md` |
 | Privacy policy (update with Play's Data safety form when data changes) | `docs/PRIVACY.md` |
+| Audits (Dec 2026): Firestore cost per call and its test ceilings; app rebuilds, idle frames, the connection chip | `docs/dev/audit-server.md`, `docs/dev/audit-app.md` |
 | Every requested change, by number | `docs/CHANGELOG.md` |
 
 ## The person and how we work
@@ -89,7 +90,9 @@ referee: `server/` (its own Dart package; `dart test -x emulator`).
   (`ScreenKind.here.noun`), not "phone"; touch words via `Desktop.words`.
 - **Back goes up:** a tap into a menu is a push; a sideways move (banner,
   notice, link) is a `jump` (`core/session/places.dart`).
-- **Look:** `Toon` colours and widgets, not stock Material buttons.
+- **Look:** `Toon` colours and the design system's controls and motion
+  (`core/theme/controls.dart`, `Motion`, `Haptics`; list in `docs/dev/app.md`),
+  not stock Material widgets or hand-typed durations.
   `Toon.ink/fg/paper/card/muted/grey` follow dark mode, so never `const`.
   Money words follow the player's currency (`Account.money`,
   `CurrencyChoice.noun`). Hands sort with alternating suit colours

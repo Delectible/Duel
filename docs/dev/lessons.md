@@ -54,6 +54,10 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
 - A `MouseRegion` between a `Draggable` and its `GestureDetector` swallowed
   drags in widget tests (chip bank, 68.10): wrap the Draggable from
   outside instead.
+- Agent worktrees start from `main`, not the work branch: tell each to
+  merge the work branch first when it builds on unreleased work. Two
+  agents each added a widget with the same name (`Appear`): analyze
+  right after every merge.
 - Parallel agents in worktrees: give each its own files; the clashes on
   merge were always the shared lists (`api.dart` routes, the TTL line in
   `online.yml`, `docs/dev/app.md`). Keep both sides, then re-run the

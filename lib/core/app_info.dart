@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.12.0';
+  static const version = '1.12.1';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,17 +24,19 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Helpers now belong to the whole party: the host opens one, everyone follows, and a banner brings '
-      'you back. Bank! at the table, scores, chips and a new card dealer work across devices. '
-      'Tournaments get a live news desk, a faster start and an instant bust-out. Ask the host for a '
-      'rematch, invite friends in a tap, watch a game that started before you joined, and back now goes '
-      'up a level.';
+      'A polish pass everywhere. Settings is rebuilt with real switches and sliders, plus Reduce motion '
+      'and Vibration. Hold a game on home to pin it, and jump back into your last games. Your turn is '
+      'easier to spot, scores roll, greyed-out buttons say why, and every game has keyboard shortcuts on '
+      'a computer. Online play is quicker, uses less battery and rides out short network drops. You can '
+      'report a player, and offensive names are screened.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
     (
       '1.12',
       [
+        'A studio polish pass: motion, Settings, shortcuts',
+        'Report a player; names screened',
         'Helpers shared with your party',
         'A new card dealer',
         'Tournament news desk',
