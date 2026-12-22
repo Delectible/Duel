@@ -42,8 +42,12 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
   main push also `test/sweep_test.dart` and `test/desktop_test.dart`.
   If CI fails, fix and push again.
 - After a push to `main` that builds: wait for the run (background
-  Monitor); ~2 min after the `play` job uploads, PushNotification:
-  version, build number, one-line what's new. Notify failures too.
+  Monitor); ~2 min after the `play` job uploads, run `promote-closed.yml`
+  (`to: play`, build number empty: closed testing gets every push, as in
+  Darkroom), then PushNotification: version, build number, one-line what's
+  new. Notify failures too. TestFlight's "Friends": an x.y.0 goes by
+  itself (`to: testflight` once the `ios` job has uploaded); for any other
+  build ask Luca after the push.
 - **Versions:** the middle number (x.**Y**.0) when old and new apps can't
   play online together (rules, protocol, what phones replay; a newer x.Y
   in your party shows "Update Duel?"), the last number otherwise. Each

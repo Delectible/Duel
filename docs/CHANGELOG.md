@@ -932,6 +932,9 @@ Then "do 1-4" (four extras) and a performance report from his Pixel:
 - [~] **78.9 Smoother screen openings**: his numbers put the late frames on
   screens opening. Android's page change blended two whole screens on every
   frame; the old page now goes before the new one shows.
+- [~] **78.10 Promoting like Darkroom**: every push to `main` also goes to
+  Play's closed testing once it's uploaded. TestFlight's Friends get x.y.0
+  versions by themselves; for the rest Luca is asked.
 
 ### 77. Menus that open cleanly (requested 2026-12-22)
 
