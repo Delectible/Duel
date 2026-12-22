@@ -983,7 +983,7 @@ class _PartyTourneySetupState extends State<PartyTourneySetup> {
               ),
               Text(
                 '${tablesFor(_field)} tables · ${people.clamp(0, _field)} of you, ${_field - people} bots'
-                '${pool > 0 ? ' · pool ${account.money(pool)}, top ${shares.length} paid' : ' · no pips'}',
+                '${pool > 0 ? ' · pool ${account.money(pool)}, top ${shares.length} paid' : ' · for fun'}',
                 key: const Key('tourney summary'),
                 style: text(14, weight: FontWeight.w500, color: Lounge.dim),
               ),
