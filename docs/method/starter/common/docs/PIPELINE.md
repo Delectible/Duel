@@ -7,6 +7,8 @@ touch a name or address that belongs to something else, and ends only when
 the address shows the new build. In Claude's cloud the Cloudflare key is
 added on the way; it never appears in the repo.
 
+- **More addresses:** `"also": ["www.example.app"]` in `project.json`; each leads
+  to the main one.
 - **A server of its own:** `server/index.js` exporting
   `api(request, env, ctx)` answers everything under `/api/`. Storage, limits
   and Durable Objects go in `server/wrangler.json` (merged into the

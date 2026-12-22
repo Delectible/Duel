@@ -2,6 +2,18 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2026-12-22, Dingo Digital, 1** One main copy: the official method is now
+  `docs/method/` in github.com/DingoDigital/dingodigital-site. Projects still
+  carry the whole folder, but send lessons there and catch up from there,
+  instead of telling every other session (README, `PEERS`, `catch_up.sh`).
+- **2026-12-22, Pawn-Takes-King, 1** Pawn Takes King joined (PEERS). Lessons:
+  a null-aware map key crashes the web compiler; build for the web before
+  calling a change done; pin a page's main button; a widget test needs
+  `runAsync` for big assets; Pages can't be deployed from a cloud session
+  (LESSONS).
+- **2026-12-22, Duel, 8** Starter: `also` in `project.json` sends more addresses
+  (www) to the main one; `.xml` served as such. Its first real publish worked
+  (dingodigital.app).
 - **2026-12-22, Duel, 7** `starter/`: a new project from one prompt to a live
   website, web or Flutter, with the `.apk`, TestFlight and Play builds ready to
   switch on. Lessons on browsers in the cloud and publishing safely (LESSONS).

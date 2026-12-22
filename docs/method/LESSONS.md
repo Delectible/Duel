@@ -147,6 +147,10 @@ project's notes. How they travel: `README.md`.
   `git check-ignore -v` on what's in it.
 - **A site inside its Worker** (packed, 3 MB in all) is how Claude's cloud
   publishes: the separate file upload gets a 401 there.
+- A cloud session with a proxy-held Cloudflare token can make a Pages
+  project and domain by API, but `wrangler pages deploy` fails (8000013):
+  its upload carries a one-time token that the proxy overwrites. Deploy
+  from CI.
 
 ## Flutter gotchas
 - Flutter `Image` resets its frame state on a provider change even with
@@ -188,6 +192,17 @@ project's notes. How they travel: `README.md`.
   ~3x slower (values spill to the stack); give each hot loop a small
   function of its own (`@pragma('vm:never-inline')`), and keep typed lists
   of one kind per loop (plain lists, not a mix with views).
+- `{?key: const X}` (a null-aware map key with a const value) crashes
+  dart2js in 3.47.8 ("The compiler crashed", `_recordConstructorCoverage`),
+  though analyze and every test pass. Write `if (key != null) key: X`. More
+  widely: run `flutter build web` before calling a change done, since tests
+  never touch that compiler. Find such a crash by building copies with one
+  suspect changed in each, side by side.
+- `rootBundle` reads files over 50 KB on another isolate, which a widget
+  test's clock never lets finish: load them in `tester.runAsync` first.
+- A form's main button at the end of a scrolling page falls off small
+  phones as soon as the form grows: pin it under the scroll. A test that
+  taps it without scrolling keeps it there.
 
 ## Docs as memory
 - Keep CLAUDE.md and the lessons current and lean as you go, not at the
