@@ -254,7 +254,7 @@ void main() {
   });
 
   test('both people bust: the bots are ranked by their chances, a full lineup', () async {
-    ref = Referee(store, rng: Random(4), clock: () => now); // a deal where the people go out first
+    ref = Referee(store, rng: Random(5), clock: () => now); // a deal where the people go out first
     var m = await table();
     final id = m['id']! as String;
     final seats = (m['seats']! as List).cast<String>();

@@ -12,6 +12,7 @@ import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/chip_table/chip_table.dart';
 import 'package:duel_engine/names.dart';
 import 'package:duel_engine/poker/bot.dart';
+import 'package:duel_engine/poker/tournament.dart' show Tournament;
 import 'package:duel_engine/poker/cash.dart';
 import 'package:duel_engine/poker/poker_hand.dart';
 import 'package:duel_engine/poker/reads.dart';
@@ -107,13 +108,24 @@ class Player {
 ///   the host decides what happens to a seat, `paused` is {seats, decider,
 ///   at, until} and nobody moves.
 class Referee {
-  Referee(this.store, {Random? rng, DateTime Function()? clock, this.turnTime = const Duration(seconds: 45)})
-    : _rng = rng ?? Random.secure(),
-      _clock = clock ?? DateTime.now;
+  Referee(
+    this.store, {
+    Random? rng,
+    DateTime Function()? clock,
+    this.turnTime = const Duration(seconds: 45),
+    this.gates = PartyPresence.gameSince,
+  }) : _rng = rng ?? Random.secure(),
+       _clock = clock ?? DateTime.now {
+    Tournament.seedOf = wideSeed;
+  }
 
   final Store store;
   final Random _rng;
   final DateTime Function() _clock;
+
+  /// The first app version that plays each game (tests of an app whose
+  /// version hasn't been bumped yet lower them to it).
+  final Map<String, (int, int, int)> gates;
 
   /// How long a player has for a move before anyone can claim the timeout.
   final Duration turnTime;
@@ -193,6 +205,7 @@ class Referee {
     if (!members.contains(p.uid)) {
       await _blockedJoin(tx, p.uid, player, members);
       if (members.length >= maxPartySize) throw const RefereeError(409, 'That party is full');
+      _watchCheck(party, p);
       members.add(p.uid);
     }
     (party['names']! as Map)[p.uid] = cleanName(p.name);
@@ -931,6 +944,12 @@ class Referee {
       );
       match['next'] = next['id'];
     } else {
+      final here = [
+        for (final uid in people)
+          if ((party['members']! as List).contains(uid)) uid,
+      ];
+      _versionCheck(party, here);
+      _gameVersionCheck(party, here, game.id);
       final first = ((match['first'] as int? ?? 0) + 1) % seats.length;
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
       final next = await _newMatch(
@@ -1231,10 +1250,23 @@ class Referee {
       final mine = game.private(state, i);
       if (mine == null) continue;
       final mark = marks[uid] = _mark(mine);
-      if (sent[uid] != mark) _put(tx, 'matches/$id/hands/$uid', mine);
+      if (sent[uid] != mark) {
+        _put(tx, 'matches/$id/hands/$uid', mine);
+        (_parts[match] ??= {})[uid] = mine;
+      }
     }
     _put(tx, 'secrets/$id', {'state': state, 'hands': marks});
     await _save(tx, match);
+  }
+
+  static final _parts = Expando<Map<String, Doc>>();
+
+  /// [match] as [p]'s call is answered: with their own part (`mine`) when
+  /// this call changed it (the card they drew comes with the answer, not
+  /// only by the live document). Nobody else's, ever.
+  static Doc answer(Player p, Doc match) {
+    final mine = _parts[match]?[p.uid];
+    return mine == null ? match : {...match, 'mine': mine};
   }
 
   /// What each person's `hands/{uid}` was last written as ([_mark]s by

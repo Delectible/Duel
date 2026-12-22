@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../cards.dart';
+import '../veil.dart';
 
 /// Something that happened, for the commentary and animations.
 sealed class FishEvent {
@@ -56,16 +57,18 @@ class GameEnded extends FishEvent {
 /// a rank is a book, put down at once. A player with no cards draws one on
 /// their turn (none left: they sit out). All 13 books made: most wins.
 class GoFish {
-  GoFish({required this.players, required this.rng, int? dealer}) {
+  GoFish({required this.players, required this.rng, int? dealer, this.veil}) {
     assert(players >= 2 && players <= 6);
-    final deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    var deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    deck = veil?.cover(deck) ?? deck;
     final perHand = players <= 3 ? 7 : 5;
     hands = [for (var p = 0; p < players; p++) <PlayingCard>[]];
     books = [for (var p = 0; p < players; p++) <int>[]];
     final d = dealer ?? rng.nextInt(players);
     for (var k = 0; k < perHand; k++) {
       for (var p = 1; p <= players; p++) {
-        hands[(d + p) % players].add(deck.removeLast());
+        final q = (d + p) % players;
+        hands[q].add(_give(q, deck.removeLast()));
       }
     }
     pond.addAll(deck);
@@ -79,6 +82,11 @@ class GoFish {
 
   final int players;
   final Random rng;
+
+  /// Online: what this side may see (null: everything).
+  final Veil? veil;
+
+  PlayingCard _give(int player, PlayingCard card) => veil?.give(player, card) ?? card;
   late final List<List<PlayingCard>> hands;
   late final List<List<int>> books;
   final List<PlayingCard> pond = [];
@@ -111,10 +119,22 @@ class GoFish {
   /// Asks [target] for [rank]. Returns how many came back.
   int ask(int player, int target, int rank) {
     if (isOver || player != turn || mustFish) throw StateError('Not your turn to ask');
-    if (!askable(player).contains(rank)) throw ArgumentError('You must hold the rank you ask for');
+    if (!veiled(hands[player]) && !askable(player).contains(rank)) {
+      throw ArgumentError('You must hold the rank you ask for');
+    }
     if (!targets(player).contains(target)) throw ArgumentError('Ask someone holding cards');
-    final got = hands[target].where((c) => c.rank == rank).toList();
-    hands[target].removeWhere((c) => c.rank == rank);
+    final held = hands[target].where((c) => c.rank == rank).toList();
+    final veil = this.veil;
+    // Handed over face up, for all to see.
+    final got = veil == null
+        ? held
+        : [
+            for (var k = 0, n = veil.tell(held.length); k < n; k++)
+              veil.show(k < held.length ? held[k] : PlayingCard.hidden),
+          ];
+    for (final c in got) {
+      takeFrom(hands[target], c);
+    }
     hands[player].addAll(got);
     events.add(Asked(player, target, rank, got));
     if (got.isNotEmpty) {
@@ -135,9 +155,11 @@ class GoFish {
   /// Draws after a miss.
   PlayingCard fish(int player) {
     if (isOver || player != turn || !mustFish) throw StateError('Not fishing');
-    final card = pond.removeLast();
+    var card = pond.removeLast();
+    // The card they asked for is shown; any other is theirs to know.
+    final lucky = veil?.ask(card.rank == _asked) ?? card.rank == _asked;
+    card = lucky ? veil?.show(card) ?? card : _give(player, card);
     hands[player].add(card);
-    final lucky = card.rank == _asked;
     events.add(Fished(player, card, lucky: lucky));
     mustFish = false;
     _asked = null;
@@ -151,12 +173,15 @@ class GoFish {
   }
 
   void _checkBooks(int p) {
-    for (final rank in askable(p).toList()) {
-      if (count(p, rank) == 4) {
-        hands[p].removeWhere((c) => c.rank == rank);
-        books[p].add(rank);
-        events.add(Booked(p, rank));
+    for (;;) {
+      final four = askable(p).where((r) => r > 0 && count(p, r) == 4).firstOrNull ?? 0;
+      final rank = veil?.tell(four) ?? four;
+      if (rank == 0) break;
+      for (final suit in Suit.values) {
+        takeFrom(hands[p], PlayingCard(rank, suit));
       }
+      books[p].add(rank);
+      events.add(Booked(p, rank));
     }
     if (booksMade == 13) _end();
   }
@@ -177,7 +202,7 @@ class GoFish {
     for (var guard = 0; guard < players * 2 && !isOver; guard++) {
       if (hands[turn].isNotEmpty && targets(turn).isNotEmpty) return;
       if (hands[turn].isEmpty && pond.isNotEmpty) {
-        final card = pond.removeLast();
+        final card = _give(turn, pond.removeLast());
         hands[turn].add(card);
         events.add(Fished(turn, card, lucky: false));
         if (targets(turn).isNotEmpty) return;

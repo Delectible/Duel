@@ -501,6 +501,10 @@ class PartyService extends ChangeNotifier {
   /// Your own cards in the current game (card games), live.
   Doc? mine;
 
+  /// The same as your last move's answer brought it (it can beat the live
+  /// document): for the table, which keeps whichever is further on.
+  Doc? mineAnswered;
+
   /// Host: starts [gameId] for everyone, with each player putting in [stake].
   Future<String?> start(String gameId, {int stake = 0, Doc options = const {}}) => _run(() async {
     final id = partyId;
@@ -782,7 +786,7 @@ class PartyService extends ChangeNotifier {
       // Broke: fetch it now, and listen again in a moment.
       onError: (Object _) => _matchBroke(id),
     );
-    if (!again) mine = null;
+    if (!again) mine = mineAnswered = null;
     unawaited(_mineSub?.cancel());
     _mineSub = backend.watch('matches/$id/hands/$uid').listen((d) {
       if (_matchId != id) return;
@@ -939,7 +943,7 @@ class PartyService extends ChangeNotifier {
     unawaited(_matchSub?.cancel());
     unawaited(_mineSub?.cancel());
     _partySub = _matchSub = _mineSub = null;
-    party = match = mine = null;
+    party = match = mine = mineAnswered = null;
     _partyTruth = null;
     _hopes.clear();
     _matchId = null;
@@ -1126,6 +1130,8 @@ class PartyService extends ChangeNotifier {
   Future<void> _matchSend(Doc m, String what, Doc body) async {
     try {
       final r = await backend.call('/v1/matches/${m['id']}/$what', body);
+      final own = r.remove('mine');
+      if (own is Map && m['id'] == _matchId) mineAnswered = own.cast<String, Object?>();
       _take(r);
       // Everyone asked for a rematch: on to the next game.
       final next = r['next'] as String?;

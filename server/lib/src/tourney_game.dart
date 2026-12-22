@@ -76,7 +76,7 @@ class TourneyGame extends ClockedGame {
       'level': const {'easy', 'normal', 'hard'}.contains(level) ? level : 'normal',
       'bots': List<Object?>.filled(players, null),
       'left': <int>[],
-      'seed': rng.nextInt(1 << 31),
+      'seed': wideSeed(rng),
       't': null,
     };
   }

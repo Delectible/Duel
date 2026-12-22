@@ -246,30 +246,52 @@ extension PartyPresence on Referee {
 
   /// The first app version that plays each game added since online play
   /// began (older apps don't have it: they're asked to update), or whose
-  /// rules changed since (Sunk's second rules: 1.10.0).
+  /// rules changed since (Sunk's second rules: 1.10.0; the card games that
+  /// stopped giving phones the deck's seed: 1.14.0).
   static const gameSince = {
     'blackjack': (1, 8, 2),
     'farkle': (1, 9, 0),
     'sunk': (1, 10, 0),
     'tourney': (1, 10, 0),
+    // Their phones no longer get the deck's seed.
+    'crazy8': (1, 14, 0),
+    'gofish': (1, 14, 0),
+    'spades': (1, 14, 0),
+    'blitz': (1, 14, 0),
   };
+
+  /// Version [v] of the app is older than [since] (or unknown).
+  static bool _older(Object? v, (int, int, int) since) {
+    final p = [for (final x in '${v ?? ''}'.split('.')) int.tryParse(x) ?? 0];
+    if (p.length < 3) return true;
+    final (a, b, c) = since;
+    return p[0] != a ? p[0] < a : (p[1] != b ? p[1] < b : p[2] < c);
+  }
+
+  /// Whoever joins now would watch the game that's on, and an app from
+  /// before the card games stopped giving phones the deck's seed can't
+  /// follow one that doesn't: it's asked to update first.
+  void _watchCheck(Doc party, Player p) {
+    final playing = party['playing'];
+    if (playing is! Map || playing['veiled'] != true) return;
+    final since = gates[playing['game']];
+    if (since == null || !_older(p.version, since)) return;
+    throw RefereeError(
+      409,
+      'They\'re playing a game that needs the latest Duel (${since.$1}.${since.$2}.${since.$3}): '
+      'update from the store, then join',
+    );
+  }
 
   /// [gameId] is newer than someone's app: it won't start for them.
   void _gameVersionCheck(Doc party, List<String> people, String gameId) {
-    final since = gameSince[gameId];
+    final since = gates[gameId];
     if (since == null) return;
     final versions = (party['versions'] as Map?) ?? const {};
-    bool old(Object? v) {
-      final p = [for (final x in '${v ?? ''}'.split('.')) int.tryParse(x) ?? 0];
-      if (p.length < 3) return true;
-      final (a, b, c) = since;
-      return p[0] != a ? p[0] < a : (p[1] != b ? p[1] < b : p[2] < c);
-    }
-
     final names = party['names']! as Map;
     final behind = [
       for (final uid in people)
-        if (old(versions[uid])) '${names[uid] ?? 'Player'}',
+        if (_older(versions[uid], since)) '${names[uid] ?? 'Player'}',
     ];
     if (behind.isEmpty) return;
     final who = behind.length == 1
@@ -286,6 +308,8 @@ extension PartyPresence on Referee {
   void _nowPlaying(Doc party, Doc match) => party['playing'] = {
     'match': match['id'],
     'game': match['game'],
+    // (Only this kind needs a new enough app to watch: [_watchCheck].)
+    if ((match['state'] as Map?)?['v'] == 2) 'veiled': true,
     'names': [
       for (final (i, n) in (match['names']! as List).indexed)
         if ((match['bots']! as List)[i] == null) n,

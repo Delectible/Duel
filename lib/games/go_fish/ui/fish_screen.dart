@@ -194,7 +194,7 @@ class _FishScreenState extends State<FishScreen> {
                     ),
                     commentary: CommentaryStrip(
                       text: _c.commentary(),
-                      yourMove: _c.yourTurn,
+                      yourMove: _c.yourTurn || _c.fishing,
                       leading: ScorePill(value: _c.game.books[0].length, label: 'books', minWidth: 46),
                     ),
                     table: _Table(c: _c),
@@ -719,13 +719,16 @@ class _Hand extends StatelessWidget {
             children: [
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
-                  key: ValueKey('h${card.id}'),
+                  key: // (Watching, they're all alike.)
+                  ValueKey(
+                    'h${card.isHidden ? 'x$i' : card.id}',
+                  ),
                   duration: Motion.of(const Duration(milliseconds: 250)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: c.selected == card.rank ? 0 : 18,
                   child: DealIn(
-                    key: ValueKey('hd${c.round}-${card.id}'),
+                    key: ValueKey('hd${c.round}-${card.isHidden ? 'x$i' : card.id}'),
                     delay: c.phase == FishPhase.dealing ? i * 100 : 0,
                     from: const Offset(0, -160),
                     child: watching
@@ -794,6 +797,8 @@ class _Actions extends StatelessWidget {
             child: Text(
               c.phase == FishPhase.dealing
                   ? 'Dealing…'
+                  : c.fishing
+                  ? 'Fishing…'
                   : c.yourTurn
                   ? Desktop.words('Tap a card to ask for its rank')
                   : (c.game.isOver

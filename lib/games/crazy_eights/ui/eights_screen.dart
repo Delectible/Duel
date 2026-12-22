@@ -174,7 +174,7 @@ class _EightsScreenState extends State<EightsScreen> {
                     top: GameTopBar(
                       title: 'Crazy Eights',
                       subtitle: widget.link != null
-                          ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}'
+                          ? 'With your party${_c.yourTurn || _c.drawing ? ' · ${widget.link!.secondsLeft}s' : ''}'
                           : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}',
                       onLeave: _leave,
                       ticket: _ticket,
@@ -235,7 +235,7 @@ class _Commentary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CommentaryStrip(
     text: c.commentary(),
-    yourMove: c.yourTurn,
+    yourMove: c.yourTurn || c.drawing,
     leading: Tooltip(
       message: 'Suit to follow: ${suitName(c.game.suit)}',
       child: Container(
@@ -409,7 +409,7 @@ class _Fly extends StatelessWidget {
     builder: (context, t, child) => _At(
       Offset.lerp(from, to, t)!,
       child: Opacity(
-        opacity: t < 0.85 ? 1 : (1 - t) / 0.15,
+        opacity: ((1 - t) / 0.15).clamp(0.0, 1.0),
         child: Transform.rotate(angle: t * 0.6, child: child),
       ),
     ),
@@ -584,7 +584,7 @@ class _SuitBurst extends StatelessWidget {
     builder: (context, t, _) {
       if (t >= 1) return const SizedBox.shrink();
       final grow = Curves.elasticOut.transform((t / 0.5).clamp(0, 1));
-      final fade = t < 0.7 ? 1.0 : (1 - t) / 0.3;
+      final fade = ((1 - t) / 0.3).clamp(0.0, 1.0);
       return Center(
         child: Opacity(
           opacity: fade,
@@ -783,13 +783,14 @@ class _Hand extends StatelessWidget {
             children: [
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
-                  key: ValueKey('h${card.id}'),
+                  // (Watching, they're all alike.)
+                  key: ValueKey('h${card.isHidden ? 'x$i' : card.id}'),
                   duration: Motion.of(const Duration(milliseconds: 250)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: playable.contains(card) || card == c.pendingEight ? 0 : 20,
                   child: _DealIn(
-                    key: ValueKey('hd${c.round}-${card.id}'),
+                    key: ValueKey('hd${c.round}-${card.isHidden ? 'x$i' : card.id}'),
                     delay: c.phase == EightsPhase.dealing ? i * 110 : 0,
                     from: const Offset(0, -160),
                     child: watching
@@ -920,6 +921,8 @@ class _Actions extends StatelessWidget {
           child: Text(
             c.phase == EightsPhase.dealing
                 ? 'Dealing…'
+                : c.drawing
+                ? 'Drawing…'
                 : (g.isOver ? '' : '${c.personas[g.turn].name}\'s turn'),
             style: Toon.text(16, color: Toon.muted),
           ),

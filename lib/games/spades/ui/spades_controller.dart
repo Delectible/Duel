@@ -139,16 +139,29 @@ class SpadesController extends ChangeNotifier implements Resumable {
 
   void _startOnline(OnlineLink link) {
     final t = link.options['target'];
-    game = Spades(players: link.n, target: t is int ? t : 250, rng: link.rng, dealer: link.localDealer);
+    game = Spades(
+      players: link.n,
+      target: t is int ? t : 250,
+      rng: link.rng,
+      dealer: link.localDealer,
+      veil: link.newVeil(),
+    );
     // Coming back to it: everything so far, at once (the server deals the
     // next hand as soon as one ends).
     for (var m = link.next(); m != null; m = link.next()) {
-      if (game.phase == SpadesPhase.handOver) game.nextHand();
-      link.cursor++;
+      if (game.phase == SpadesPhase.handOver) {
+        if (!link.holds(_perDeal)) break; // its cards are on their way
+        game.nextHand();
+      }
+      link.took(m);
       _apply(m);
     }
     _newHand();
   }
+
+  /// Cards each player is dealt with a new hand (two-handed: none, they're
+  /// drawn).
+  int get _perDeal => teams ? 13 : 0;
 
   /// A move from the server's log.
   void _apply(Map<String, Object?> m) {
@@ -174,11 +187,13 @@ class SpadesController extends ChangeNotifier implements Resumable {
       return true;
     }
     _after(isYou(p) ? 0 : 700, () {
-      link.cursor++;
+      link.took(m);
       if (m['kind'] == 'play') {
         _played(p, PlayingCard.parse('${m['card']}'));
       } else {
         _apply(m);
+        passing = false;
+        if (m['kind'] == 'draw' && isYou(p)) justTook = game.hands[0].last;
         _step();
       }
     });
@@ -252,7 +267,12 @@ class SpadesController extends ChangeNotifier implements Resumable {
   bool get teams => players == 4;
 
   bool get yourTurn => isYou(game.turn) && !game.isOver;
-  bool get yourDraw => stage == SpadesStage.drawing && yourTurn;
+  bool get yourDraw =>
+      stage == SpadesStage.drawing && yourTurn && !passing && !(game.offered?.isHidden ?? true);
+
+  /// Online: you've passed on the card you saw, and the next one is on its
+  /// way (only the referee knows it).
+  bool passing = false;
   bool get yourBidTurn => stage == SpadesStage.bidding && yourTurn;
   bool get yourPlay => stage == SpadesStage.playing && yourTurn;
 
@@ -304,6 +324,10 @@ class SpadesController extends ChangeNotifier implements Resumable {
 
   void nextHand() {
     if (stage != SpadesStage.handOver) return;
+    // (Online, your next cards normally came as this hand ended.)
+    if (link case final link? when !link.holds(_perDeal)) {
+      return link.until(() => link.holds(_perDeal), nextHand);
+    }
     game.nextHand();
     _remark(handMoment([...game.events.whereType<HandScored>()], four: teams));
     _newHand();
@@ -339,6 +363,15 @@ class SpadesController extends ChangeNotifier implements Resumable {
         stage = SpadesStage.drawing;
         _notify();
         final p = g.turn;
+        final link = this.link;
+        if (link?.veil != null && isYou(p) && link!.next() == null) {
+          // The card you're offered comes in your own document.
+          link.until(() => link.offer != null, () {
+            if (g.turn != p || g.phase != SpadesPhase.draw) return;
+            g.offer(link.offer!);
+            _notify();
+          });
+        }
         if (_online(p)) return;
         final bot = _bots[p];
         if (bot == null) return;
@@ -414,6 +447,16 @@ class SpadesController extends ChangeNotifier implements Resumable {
   /// Two-handed draw: keep the card on top, or pass and take the next.
   void draw({required bool keep}) {
     if (!yourDraw) return;
+    final link = this.link;
+    if (link?.veil != null && !keep) {
+      passing = true;
+      justTook = null;
+      link!
+        ..waiting = _step
+        ..ask({'kind': 'draw', 'keep': false});
+      _notify();
+      return;
+    }
     justTook = game.draw(0, keep: keep);
     link?.send({'kind': 'draw', 'keep': keep});
     _record({'p': 0, 'kind': 'draw', 'keep': keep});
@@ -468,6 +511,8 @@ class SpadesController extends ChangeNotifier implements Resumable {
           return '$start${have == 0 ? 'Draw your 13 cards: k' : 'You have $have of 13. K'}eep '
               '${cardName(g.offered!)}, or pass and take the next card instead.';
         }
+        if (passing) return 'You pass on ${cardName(g.offered!)}: taking the next card…';
+        if (yourTurn) return '${start}Your next card is on its way…';
         if (watching) return '${name(g.turn)} is drawing…';
         return '$start${name(g.turn)} is drawing… (you have $have of 13)';
       case SpadesStage.bidding:

@@ -138,7 +138,9 @@ void main() {
         // Caught up: no hidden card is face up anywhere on Kit's screen.
         final now = (await run(() => srv.store.get('secrets/$id')))!['state']! as Map<String, Object?>;
         final secretCards = hidden(now);
-        expect(secretCards, isNotEmpty);
+        // (All played out, if that was the last card of the game.)
+        final live = (await run(() => srv.store.get('matches/$id')))!['status'] == 'live';
+        if (live) expect(secretCards, isNotEmpty);
         expect(faceUp().intersection(secretCards), isEmpty, reason: 'step $step');
         if (!shown) {
           shown = true;

@@ -828,7 +828,7 @@ extension CashTables on Referee {
     }
     t.button = button;
     t.hands++;
-    final seed = _rng.nextInt(1 << 31);
+    final seed = wideSeed(_rng);
     tx.set('cashSecrets/${stake.name}', {'seed': seed});
     doc.addAll(t.toJson());
     doc['hand'] = {

@@ -10,6 +10,7 @@ import 'package:duel_engine/go_fish/fish_bot.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
 import 'package:duel_engine/spades/spades.dart';
 import 'package:duel_engine/spades/spades_bot.dart';
+import 'package:duel_engine/veil.dart';
 
 import 'games.dart';
 import 'store.dart';
@@ -17,13 +18,19 @@ import 'store.dart';
 /// A card game played from a seeded shuffle and a log of moves: the state
 /// is the seed, the dealer, the seating [order] (engine position -> match
 /// seat) and every move so far, and the table is rebuilt by replaying them
-/// through the shared engine. Phones get the same (public) state and
-/// rebuild the same table, each showing only its own hand.
+/// through the shared engine.
+///
+/// The seed never leaves the server (`secrets/{id}`): it deals every card.
+/// Phones get the log, each move noted with what the table saw of it
+/// ([Veil.takeNotes]; the deal's own notes in `open`), and their own cards
+/// in `hands/{uid}` ([private]): enough to play the same table with
+/// everything else face down. (A match started before 1.14 has no `v`: its
+/// phones replay the seed, so it's still given to them until it ends.)
 abstract class SeededCardGame<G> extends OnlineGame {
   const SeededCardGame();
 
   /// A fresh engine for [state] (before any moves).
-  G deal(Doc state, Random rng);
+  G deal(Doc state, Random rng, Veil veil);
 
   /// Plays [move] for engine position [pos]; throws [MoveError] if it
   /// isn't allowed.
@@ -53,8 +60,9 @@ abstract class SeededCardGame<G> extends OnlineGame {
     required int first,
     required Set<int> humans,
     Doc options = const {},
-  }) => {
-    'seed': rng.nextInt(1 << 31),
+  }) => opened({
+    'v': 2,
+    'seed': wideSeed(rng),
     'n': players,
     'dealer': (first + players - 1) % players,
     'order': [for (var i = 0; i < players; i++) i],
@@ -62,15 +70,26 @@ abstract class SeededCardGame<G> extends OnlineGame {
     'options': options,
     'moves': <Doc>[],
     ...extraStart(players, rng, options),
-  };
+  });
+
+  /// Its phones don't have the seed (every match since 1.14).
+  static bool veiled(Doc state) => state['v'] == 2;
+
+  /// [state] once everyone is seated: what the table saw of the deal.
+  Doc opened(Doc state) {
+    if (order(state) == null || !veiled(state)) return state;
+    final veil = Veil.referee();
+    deal(state, Random(state['seed']! as int), veil);
+    return {...state, 'open': veil.takeNotes()};
+  }
 
   List<int>? order(Doc state) => (state['order'] as List?)?.cast<int>();
 
   /// The table so far (null while there's no seating yet).
-  G? replay(Doc state) {
+  G? replay(Doc state, [Veil? veil]) {
     final o = order(state);
     if (o == null) return null;
-    final g = deal(state, Random(state['seed']! as int));
+    final g = deal(state, Random(state['seed']! as int), veil ?? Veil.referee());
     for (final m in (state['moves']! as List).cast<Map<Object?, Object?>>()) {
       settle(g);
       apply(g, m['p']! as int, m.cast<String, Object?>());
@@ -89,12 +108,15 @@ abstract class SeededCardGame<G> extends OnlineGame {
 
   @override
   Doc play(Doc state, int seat, Doc move) {
-    final g = replay(state);
+    final veil = Veil.referee();
+    final g = replay(state, veil);
     if (g == null || isOver(g)) throw const MoveError('The game is over');
     final pos = order(state)!.indexOf(seat);
     if (toMove(g) != pos) throw const MoveError('Not your turn');
-    final clean = {...move, 'p': pos}..remove('tempo');
+    final clean = {...move, 'p': pos}..removeWhere((k, _) => k == 'tempo' || Veil.notes.contains(k));
+    veil.takeNotes();
     apply(g, pos, clean);
+    if (veiled(state)) clean.addAll(veil.takeNotes());
     return {
       ...state,
       'moves': [...(state['moves']! as List), clean],
@@ -129,7 +151,28 @@ abstract class SeededCardGame<G> extends OnlineGame {
   Doc? leave(Doc state, int seat) => state;
 
   @override
-  Doc public(Doc state) => {...state}..remove('wants');
+  Doc public(Doc state) {
+    final out = {...state}..remove('wants');
+    return veiled(state) ? (out..remove('seed')) : out;
+  }
+
+  /// {cards}: every card this seat has been given face down, in order (the
+  /// ones turned up for all are in the log). It only ever grows, so it's
+  /// written when they draw, not when they play.
+  @override
+  Doc? private(Doc state, int seat) {
+    final pos = order(state)?.indexOf(seat) ?? -1;
+    if (pos < 0 || !veiled(state)) return null;
+    final veil = Veil.referee();
+    final g = replay(state, veil) as G;
+    return {
+      'cards': [for (final c in veil.given[pos] ?? const <PlayingCard>[]) '$c'],
+      ...alsoPrivate(g, pos),
+    };
+  }
+
+  /// Anything else only [pos] may know now.
+  Doc alsoPrivate(G g, int pos) => const {};
 
   /// About a second a move for phones to show it.
   @override
@@ -170,8 +213,8 @@ class EightsGame extends SeededCardGame<CrazyEights> {
   int get maxPlayers => 4;
 
   @override
-  CrazyEights deal(Doc state, Random rng) =>
-      CrazyEights(players: state['n']! as int, rng: rng, dealer: state['dealer']! as int);
+  CrazyEights deal(Doc state, Random rng, Veil veil) =>
+      CrazyEights(players: state['n']! as int, rng: rng, dealer: state['dealer']! as int, veil: veil);
 
   @override
   void apply(CrazyEights g, int pos, Doc move) => SeededCardGame.check(() {
@@ -218,8 +261,8 @@ class FishGame extends SeededCardGame<GoFish> {
   int get maxPlayers => 6;
 
   @override
-  GoFish deal(Doc state, Random rng) =>
-      GoFish(players: state['n']! as int, rng: rng, dealer: state['dealer']! as int);
+  GoFish deal(Doc state, Random rng, Veil veil) =>
+      GoFish(players: state['n']! as int, rng: rng, dealer: state['dealer']! as int, veil: veil);
 
   @override
   void apply(GoFish g, int pos, Doc move) => SeededCardGame.check(() {
@@ -260,6 +303,10 @@ class FishGame extends SeededCardGame<GoFish> {
 class SpadesGame extends SeededCardGame<Spades> {
   const SpadesGame();
 
+  /// {offer}: two-handed, the card you're looking at.
+  @override
+  Doc alsoPrivate(Spades g, int pos) => {if (g.offered != null && g.turn == pos) 'offer': '${g.offered}'};
+
   @override
   String get id => 'spades';
   @override
@@ -275,17 +322,18 @@ class SpadesGame extends SeededCardGame<Spades> {
     final s = super.start(players, rng, first: first, humans: humans, options: options);
     if (players != 4) return s;
     // Four: everyone picks a partner first; the seating comes after.
-    return {...s, 'order': null, 'wants': <String, Object?>{}};
+    return {...s, 'order': null, 'wants': <String, Object?>{}}..remove('open');
   }
 
   @override
-  Spades deal(Doc state, Random rng) {
+  Spades deal(Doc state, Random rng, Veil veil) {
     final target = (state['options'] as Map?)?['target'];
     return Spades(
       players: state['n']! as int,
       target: target is int ? target : 250,
       rng: rng,
       dealer: state['dealer']! as int,
+      veil: veil,
     );
   }
 
@@ -319,7 +367,7 @@ class SpadesGame extends SeededCardGame<Spades> {
     final (o, tossed) = pairUp({
       for (final e in wants.entries) int.parse('${e.key}'): e.value as int,
     }, Random(state['seed']! as int));
-    return {...next, 'order': o, 'tossed': tossed};
+    return opened({...next, 'order': o, 'tossed': tossed});
   }
 
   /// Seats for two teams from who wants whom: every pairing scores a point
@@ -414,13 +462,14 @@ class BlitzGame extends SeededCardGame<Blitz> {
   int get maxPlayers => 6;
 
   @override
-  Blitz deal(Doc state, Random rng) {
+  Blitz deal(Doc state, Random rng, Veil veil) {
     final n = state['n']! as int;
     return Blitz(
       players: n,
       rng: rng,
       wars: const [true, 1].contains((state['options'] as Map?)?['wars']),
       first: ((state['dealer']! as int) + 1) % n,
+      veil: veil,
     );
   }
 

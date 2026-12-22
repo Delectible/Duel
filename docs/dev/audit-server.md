@@ -103,6 +103,19 @@ Documents read / written / round trips (before: plus the
 | Blackjack: sit down | 13 / 4 / 15 | 13 / 4 / 7 |
 | Blackjack: a minute at the table | 59 / 22 / 99 | 48 / 15 / 48 |
 
+Since 1.14 the referee keeps the deck in Crazy Eights, Go Fish, Spades
+and Blitz (`online.md`, "Hidden cards"), so hands are written: one each
+at the start, then only the hand of whoever was given a card. Read /
+written / round trips, from `cost_test`:
+
+| Call | Before 1.14 | 1.14 |
+|---|---|---|
+| Start Crazy Eights (4) | 11 / 3 / 5 | 11 / 7 / 5 |
+| Move; a move that draws, Crazy Eights | 3 / 2 / 3 | 3 / 2 / 3; 3 / 3 / 3 |
+| Start; ask; fish, Go Fish (4) | hands not written | 10 / 7 / 4; 2 / 2 / 2; 3 / 3 / 3 |
+| Start; draw; move, Spades (2) | hands not written | 6 / 5 / 4; 3 / 4 / 3; 3 / 2 / 3 |
+| Start; move, Blitz (4) | hands not written | 10 / 7 / 4; 3 / 3 / 3 |
+
 (The minute at a table includes the hands played in it; the check-ins
 alone went from 12 to 6-7 writes at cash, 20 to 7 at blackjack.)
 

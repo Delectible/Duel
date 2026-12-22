@@ -191,7 +191,7 @@ extension BjTables on Referee {
       ..['refills'] = <String, Object?>{}
       ..['shuffles'] = (doc['shuffles'] as int? ?? 0) + 1;
     secret
-      ..['seed'] = _rng.nextInt(1 << 31)
+      ..['seed'] = wideSeed(_rng)
       ..['pos'] = 0;
     doc['left'] = _bjShoe(fresh, secret).left;
     return (fresh, doc, secret);
@@ -832,7 +832,7 @@ extension BjTables on Referee {
     secret['pos'] = (secret['pos']! as int) + r.drawn;
     if (_bjShoe(table, secret).due) {
       secret
-        ..['seed'] = _rng.nextInt(1 << 31)
+        ..['seed'] = wideSeed(_rng)
         ..['pos'] = 0;
       doc['shuffles'] = (doc['shuffles'] as int? ?? 0) + 1;
     }
@@ -982,7 +982,7 @@ extension BjTables on Referee {
   }
 
   Future<Doc> _bjSecret(Tx tx, BjTable table) async =>
-      await tx.get('bjSecrets/${table.id}') ?? {'seed': _rng.nextInt(1 << 31), 'pos': 0};
+      await tx.get('bjSecrets/${table.id}') ?? {'seed': wideSeed(_rng), 'pos': 0};
 
   /// Saves the table; anyone who sat down or got up there is noted on
   /// their `players/{uid}` (`at`: [Presence]'s `_noteSeats`).

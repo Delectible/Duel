@@ -62,12 +62,7 @@ class GopsGame extends OnlineGame {
     required int first,
     required Set<int> humans,
     Doc options = const {},
-  }) => {
-    'seed': rng.nextInt(1 << 31),
-    'n': players,
-    'humans': (humans.toList()..sort()),
-    'bids': <List<int>>[],
-  };
+  }) => {'seed': wideSeed(rng), 'n': players, 'humans': (humans.toList()..sort()), 'bids': <List<int>>[]};
 
   @override
   int? turn(Doc state) {
@@ -204,7 +199,7 @@ class BankOnline extends OnlineGame {
     required Set<int> humans,
     Doc options = const {},
   }) => {
-    'seed': rng.nextInt(1 << 31),
+    'seed': wideSeed(rng),
     'n': players,
     'rounds': ((options['rounds'] as int?) ?? 10).clamp(1, 30),
     'first': first,
@@ -344,7 +339,7 @@ class LiarsOnline extends OnlineGame {
     required Set<int> humans,
     Doc options = const {},
   }) => {
-    'seed': rng.nextInt(1 << 31),
+    'seed': wideSeed(rng),
     'n': players,
     'first': first,
     'order': [for (var i = 0; i < players; i++) i],
@@ -487,7 +482,7 @@ class SunkOnline extends OnlineGame {
     Doc options = const {},
   }) => {
     'rules': sunkRules,
-    'seed': rng.nextInt(1 << 31),
+    'seed': wideSeed(rng),
     'n': players,
     'first': first,
     'rounds': ((options['rounds'] as int?) ?? sunkRounds).clamp(1, 12),
@@ -648,7 +643,7 @@ class BsOnline extends OnlineGame {
     required Set<int> humans,
     Doc options = const {},
   }) => {
-    'seed': rng.nextInt(1 << 31),
+    'seed': wideSeed(rng),
     'n': players,
     'first': first,
     'humans': (humans.toList()..sort()),
@@ -916,7 +911,7 @@ class FarkleOnline extends OnlineGame {
     required Set<int> humans,
     Doc options = const {},
   }) => {
-    'seed': rng.nextInt(1 << 31),
+    'seed': wideSeed(rng),
     'n': players,
     'first': first,
     'target': ((options['target'] as int?) ?? 10000).clamp(1000, 20000),

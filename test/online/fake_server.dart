@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:duel/core/app_info.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel_server/duel_server.dart' as server;
 import 'package:shelf/shelf.dart' as shelf;
@@ -12,10 +13,21 @@ class FakeServer {
   FakeServer({int seed = 1, bool outbox = false}) {
     // [outbox]: notifications go out (to [pusher]) and land in `inbox/`.
     final s = outbox ? server.Outbox(store, pusher, clock: () => now) : store;
-    referee = server.Referee(s, rng: Random(seed), clock: () => now);
+    referee = server.Referee(s, rng: Random(seed), clock: () => now, gates: gates);
     // (The limit on calls runs on this server's clock, like everything else.)
     handler = server.api(referee, const server.TrustingVerifier(), rate: server.RateLimit(clock: () => now));
   }
+
+  /// The app under test counts as new enough for every game: a gate can be
+  /// ahead of [AppInfo.version], which moves only with the release.
+  static final gates = server.PartyPresence.gameSince.map((game, since) {
+    final v = [for (final x in AppInfo.version.split('.')) int.parse(x)];
+    final app = (v[0], v[1], v[2]);
+    final ahead = since.$1 != app.$1
+        ? since.$1 > app.$1
+        : (since.$2 != app.$2 ? since.$2 > app.$2 : since.$3 > app.$3);
+    return MapEntry(game, ahead ? app : since);
+  });
 
   final store = server.MemoryStore();
   final pusher = server.FakePusher();

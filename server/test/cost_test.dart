@@ -10,10 +10,10 @@ import 'package:test/test.dart';
 /// round trips (each one is time a player waits). The numbers here are
 /// ceilings: a change that makes a call dearer fails, and says by how much.
 void main() {
-  const luca = Player(uid: 'luca', name: 'Luca', version: '1.12.0');
-  const sam = Player(uid: 'sam', name: 'Sam', version: '1.12.0');
-  const kim = Player(uid: 'kim', name: 'Kim', version: '1.12.0');
-  const ann = Player(uid: 'ann', name: 'Ann', version: '1.12.0');
+  const luca = Player(uid: 'luca', name: 'Luca', version: '1.14.0');
+  const sam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
+  const kim = Player(uid: 'kim', name: 'Kim', version: '1.14.0');
+  const ann = Player(uid: 'ann', name: 'Ann', version: '1.14.0');
   final people = {
     for (final p in [luca, sam, kim, ann]) p.uid: p,
   };
@@ -118,6 +118,16 @@ void main() {
       return m = await ref.move(toMove(m), m['id']! as String, m['version']! as int, mv);
     }
 
+    /// The next move of [what] kind (the others are played by the way).
+    Future<void> kind(String what, String name, int writes) async {
+      for (var i = 0; i < 200; i++) {
+        final next = await auto(m);
+        if (next['kind'] == what) return most(name, 3, writes, 3, move);
+        await move();
+      }
+      fail('nobody made a $what');
+    }
+
     await most(
       'start Four in a Row (2 people)',
       6,
@@ -149,14 +159,39 @@ void main() {
     );
     await ref.endMatch(luca, m['id']! as String);
 
+    // Four more writes than before 1.14: each person's cards go to their
+    // own document (the deck's seed used to be in the match for all).
     await most(
       'start Crazy Eights (4 people)',
       11,
-      3,
+      7,
       5,
       () async => m = await ref.startMatch(luca, four, 'crazy8'),
     );
-    await most('move, Crazy Eights (4 people)', 3, 2, 3, move);
+    // Playing a card writes nobody's; drawing one, the drawer's.
+    await kind('play', 'move, Crazy Eights (4 people)', 2);
+    await kind('draw', 'move that draws, Crazy Eights (4 people)', 3);
+    await ref.endMatch(luca, m['id']! as String);
+    // The same way in the others: a hand each at the start, and the hand
+    // of whoever was given a card. Two-handed Spades writes both while the
+    // cards are drawn: the card just taken, and the next one offered.
+    await most(
+      'start Go Fish (4 people)',
+      10,
+      7,
+      4,
+      () async => m = await ref.startMatch(luca, four, 'gofish'),
+    );
+    await kind('ask', 'ask, Go Fish (4 people)', 3);
+    await kind('fish', 'fish, Go Fish (4 people)', 3);
+    await ref.endMatch(luca, m['id']! as String);
+    await most('start Spades (2 people)', 8, 5, 5, () async => m = await ref.startMatch(luca, two, 'spades'));
+    await kind('draw', 'draw, Spades (2 people)', 4);
+    await kind('play', 'move, Spades (2 people)', 2);
+    await ref.endMatch(luca, m['id']! as String);
+    // Blitz: nearly every move ends a turn, and the next player draws.
+    await most('start Blitz (4 people)', 10, 7, 4, () async => m = await ref.startMatch(luca, four, 'blitz'));
+    await most('move, Blitz (4 people)', 3, 3, 3, move);
     await ref.endMatch(luca, m['id']! as String);
     await most(
       "start Liar's Dice (4 people)",

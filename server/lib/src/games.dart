@@ -10,6 +10,10 @@ import 'poker_game.dart';
 import 'store.dart';
 import 'tourney_game.dart';
 
+/// A shuffle's seed: 62 bits, too many deals to try them all against the
+/// cards you were dealt (31 bits took minutes on one computer).
+int wideSeed(Random rng) => (rng.nextInt(1 << 31) << 31) | rng.nextInt(1 << 31);
+
 /// A move the rules don't allow (or that's not this player's turn).
 class MoveError implements Exception {
   const MoveError(this.message);

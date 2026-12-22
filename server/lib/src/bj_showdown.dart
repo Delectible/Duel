@@ -65,7 +65,7 @@ class BjShowdown extends OnlineGame {
   Doc start(int players, Random rng, {required int first, required Set<int> humans, Doc options = const {}}) {
     final rounds = options['rounds'];
     return {
-      'seed': rng.nextInt(1 << 31),
+      'seed': wideSeed(rng),
       'n': players,
       'rounds': showdownRoundChoices.contains(rounds) ? rounds : showdownDefaultRounds,
       'start': showdownChips,

@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.13.0';
+  static const version = '1.14.0';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,14 +24,13 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Online play feels immediate: your taps show at once, and waits no longer leave a game hanging. '
-      'American Mahjong arrives, with a full card of hands. Every game has a new icon, and the intro is '
-      'new too. Invites show whose party it is, home brings back the people you last played with, and '
-      'the night keeps score across games. In Settings you can block a player, delete your data or turn '
-      'off turn notifications.';
+      'Your cards are safer online. In Crazy Eights, Go Fish, Spades and Blitz the server now keeps the '
+      'deck, and each phone is sent only its own hand, so nobody can peek with a doctored app. Everyone '
+      'in the party needs this version to play those four together.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
+    ('1.14', ['Hands nobody can peek at', 'Shuffles too big to guess']),
     (
       '1.13',
       [

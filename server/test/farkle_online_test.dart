@@ -17,7 +17,7 @@ void main() {
   var now = DateTime(2026);
   Future<(Referee, String)> party({List<Map<String, Object?>> bots = const []}) async {
     now = DateTime(2026);
-    final ref = Referee(MemoryStore(), rng: Random(7), clock: () => now);
+    final ref = Referee(MemoryStore(), rng: Random(2), clock: () => now);
     final p = await ref.createParty(luca);
     for (final x in [luca, sam]) {
       await ref.wallet(x, carry: 1000);
@@ -169,7 +169,7 @@ void main() {
     final winner = r['winner'] as int?;
     expect(winner, isNotNull);
     expect(g.winners, [winner]);
-    final pot = 100;
+    final pot = 150; // (The bot's stake too, on the house.)
     if (winner == botSeat) {
       expect([await _balance(ref, 'luca'), await _balance(ref, 'sam')], [950, 950]);
     } else {

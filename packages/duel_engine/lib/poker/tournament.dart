@@ -417,6 +417,10 @@ class TourneyEvent {
 /// table is [TourneyTable.external]: the app plays it and reports each
 /// hand ([homeHandOver]); it never breaks and you never move.
 class Tournament {
+  /// Each hand's shuffle. The referee makes its own, too big to guess (a
+  /// browser's numbers don't go that far).
+  static int Function(Random rng) seedOf = (rng) => rng.nextInt(1 << 31);
+
   Tournament._({
     required this.entrants,
     required this.tables,
@@ -729,7 +733,7 @@ class Tournament {
       level0 = lvl;
       _say('level', t: at, amount: bb, text: '${_chips(sb)} / ${_chips(bb)}');
     }
-    final seed = rng.nextInt(1 << 31);
+    final seed = seedOf(rng);
     final h = tt.hand = LiveHand(
       no: tt.hands,
       seed: seed,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:duel_engine/poker/cash.dart';
+import 'package:duel_engine/poker/poker_hand.dart';
 import 'package:duel_server/duel_server.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
@@ -68,17 +69,38 @@ void main() {
       throwsA(isA<RefereeError>()),
     );
     final seat = t['turn']! as int;
-    final before = ((t['seats']! as List)[seat] as Map)['stack']! as int;
-    final callers = ((hand['moves']! as List).cast<List<Object?>>()).where((m) => m[0] == 2).length;
-    final raised = ((hand['moves']! as List).cast<List<Object?>>()).any((m) => m[0] == 3);
-    t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'call'});
-    if (!raised) {
-      // Paid the 5 (unless everyone else had folded and it came back).
-      final after = (t['hand']! as Map)['won'] == null
-          ? ((t['seats']! as List)[seat] as Map)['stack']! as int
-          : null;
-      if (after != null) expect(before - after, CashStake.kitchen.toPlay, reason: '$callers called before');
+    // The hand as the phones replay it, Luca's call the last thing done.
+    Future<int> paid() async {
+      final h = (t['hand']! as Map).cast<String, Object?>();
+      final seats = (h['seats']! as List).cast<int>(), stacks = (h['stacks']! as List).cast<int>();
+      final g = CashGame(
+        stake: CashStake.kitchen,
+        rng: Random((await store.get('cashSecrets/kitchen'))!['seed']! as int),
+        button: h['button']! as int,
+      );
+      for (final (k, s) in seats.indexed) {
+        g.sit(s, '', stacks[k]);
+      }
+      final hand = g.startHand();
+      for (final m in (h['moves']! as List).cast<List<Object?>>()) {
+        if (g.handSeats[hand.toAct!] == seat && m[0] == MoveKind.call.index) {
+          final at = hand.toAct!;
+          hand.apply(const Move.call());
+          return hand.players[at].committed;
+        }
+        hand.apply(switch (MoveKind.values[m[0]! as int]) {
+          MoveKind.fold => const Move.fold(),
+          MoveKind.check => const Move.check(),
+          MoveKind.call => const Move.call(),
+          MoveKind.raise => Move.raiseTo(m[1]! as int),
+        });
+      }
+      return 0;
     }
+
+    final raised = (hand['moves']! as List).cast<List<Object?>>().any((m) => m[0] == 3);
+    t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'call'});
+    expect(await paid(), raised ? greaterThan(CashStake.kitchen.toPlay) : CashStake.kitchen.toPlay);
   });
 
   group('over HTTP', () {
