@@ -402,6 +402,8 @@ class _DebugSheetState extends State<_DebugSheet> {
           const SizedBox(height: 16),
           const _SmoothnessTest(),
           const SizedBox(height: 18),
+          const _Intro(),
+          const SizedBox(height: 18),
           const _DeviceInfo(),
           const SizedBox(height: 18),
           Text('Money', style: Toon.text(18, weight: FontWeight.w700)),
@@ -409,6 +411,61 @@ class _DebugSheetState extends State<_DebugSheet> {
           const _SetMoney(),
         ],
       ),
+    );
+  }
+}
+
+/// Plays the launch animation again, over the app: the whole cut (the
+/// first launch of the day) or the short one (every other launch).
+class _Intro extends StatelessWidget {
+  const _Intro();
+
+  @override
+  Widget build(BuildContext context) {
+    void play(LaunchCut cut) {
+      final nav = Navigator.of(context, rootNavigator: true);
+      nav.pop();
+      LaunchCurtain.replayOver(nav.context, cut);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Launch animation', style: Toon.text(18, weight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ToonButton(
+              key: const Key('debug intro full'),
+              color: Toon.yellow,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              onPressed: () => play(LaunchCut.full),
+              child: const Text('Play whole'),
+            ),
+            ToonButton(
+              key: const Key('debug intro short'),
+              color: Toon.yellow,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              onPressed: () => play(LaunchCut.short),
+              child: const Text('Play short'),
+            ),
+            ToonButton(
+              key: const Key('debug intro again'),
+              color: Toon.card,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              onPressed: () {
+                AccountScope.read(context).forgetOpened();
+                ScaffoldMessenger.maybeOf(context)
+                  ?..hideCurrentSnackBar()
+                  ..showSnackBar(const SnackBar(content: Text('The next launch plays the whole one')));
+              },
+              child: const Text('Whole on next launch'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

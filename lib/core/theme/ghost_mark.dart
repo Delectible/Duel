@@ -7,7 +7,14 @@ import 'toon.dart';
 /// edges, glancing sideways with a spade glinting in each eye. Outlined in
 /// ink so it reads on Duel's yellow.
 class GhostMark extends StatelessWidget {
-  const GhostMark({super.key, this.size = 120, this.split = 5, this.glint = 1});
+  const GhostMark({
+    super.key,
+    this.size = 120,
+    this.split = 5,
+    this.glint = 1,
+    this.look = Offset.zero,
+    this.open = 1,
+  });
 
   final double size;
 
@@ -17,20 +24,27 @@ class GhostMark extends StatelessWidget {
   /// The spade glints' scale (0 = none; pops above 1 when they twinkle).
   final double glint;
 
+  /// Where the eyes look, from the icon's sideways glance (grid units),
+  /// and how open they are (1; 0 = shut).
+  final Offset look;
+  final double open;
+
   @override
   Widget build(BuildContext context) => SizedBox(
     width: size,
     height: size,
     child: CustomPaint(
-      painter: GhostPainter(split: split, glint: glint),
+      painter: GhostPainter(split: split, glint: glint, look: look, open: open),
     ),
   );
 }
 
 class GhostPainter extends CustomPainter {
-  GhostPainter({required this.split, required this.glint});
+  GhostPainter({required this.split, required this.glint, this.look = Offset.zero, this.open = 1});
 
   final double split, glint;
+  final Offset look;
+  final double open;
 
   static Path body() {
     Path oval(double x, double y, double rx, double ry) =>
@@ -91,11 +105,12 @@ class GhostPainter extends CustomPainter {
     // Eyes, glancing left.
     final ink = Paint()..color = Toon.inkLight;
     for (final x in <double>[72, 108]) {
-      canvas.drawOval(Rect.fromCenter(center: Offset(x, 94), width: 20, height: 28), ink);
+      canvas.drawOval(Rect.fromCenter(center: Offset(x, 94) + look, width: 20, height: 28 * open), ink);
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(GhostPainter old) => old.split != split || old.glint != glint;
+  bool shouldRepaint(GhostPainter old) =>
+      old.split != split || old.glint != glint || old.look != look || old.open != open;
 }

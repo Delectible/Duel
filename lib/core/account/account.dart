@@ -210,7 +210,28 @@ class Account extends ChangeNotifier {
     _save();
   }
 
+  /// The day (yyyy-mm-dd, this device's clock) Duel was last opened here.
+  String? _opened;
+
+  /// Duel has been opened at [now]: true the first time that day (and the
+  /// first time ever), when the whole launch animation plays; after that
+  /// its short cut. Quiet: nothing on screen follows it.
+  bool firstOpenToday(DateTime now) {
+    final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    if (_opened == day) return false;
+    _opened = day;
+    _save();
+    return true;
+  }
+
+  /// The next launch plays the whole animation again (the debug menu).
+  void forgetOpened() {
+    _opened = null;
+    _save();
+  }
+
   Map<String, Object?> get _ui => {
+    if (_opened != null) 'opened': _opened,
     if (!_haptics) 'haptics': false,
     if (_reduceMotion) 'calm': true,
     if (_pinned.isNotEmpty) 'pins': _pinned,
@@ -224,7 +245,9 @@ class Account extends ChangeNotifier {
     _pinned.clear();
     _recent.clear();
     _lastTabs.clear();
+    _opened = null;
     if (j is! Map) return;
+    _opened = j['opened'] is String ? j['opened'] as String : null;
     _haptics = j['haptics'] != false;
     _reduceMotion = j['calm'] == true;
     _pinned.addAll(((j['pins'] as List?) ?? const []).whereType<String>());

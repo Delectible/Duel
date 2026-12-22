@@ -144,7 +144,9 @@ log line, counted from `main()`:
 So in the browser everything start-up waits for is done within half a
 second and the remaining two seconds are the curtain's own minimum
 (2.6 s: its animation). That's a choice, not a cost; if it should be
-shorter on later launches it's `LaunchCurtain.minimum`.
+shorter on later launches it's `LaunchCurtain.minimum`. (Since 2.0: the
+whole cut, about 2.7 s, only on the day's first launch; about 1.1 s after
+that. `LaunchCut.length` in `core/startup/launch_sim.dart`.)
 
 On phones the numbers will differ: the sounds are 27 files loaded into
 62 players one after another (`Sound.start`), each a few round trips to
