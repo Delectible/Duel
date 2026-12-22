@@ -70,7 +70,7 @@ final List<HelperInfo> helpers = [
     id: 'first',
     title: 'Who goes first',
     called: 'who goes first',
-    line: 'Fingers down. It picks.',
+    line: 'Ends the argument.',
     icon: Icons.touch_app_rounded,
     color: Toon.red,
     tileKey: 'tool first',

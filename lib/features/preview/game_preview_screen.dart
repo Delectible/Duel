@@ -235,7 +235,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                   key: const Key('nevermind'),
                   color: Toon.card,
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const FittedBox(child: Text('Nevermind', maxLines: 1)),
+                  child: const FittedBox(child: Text('Never mind', maxLines: 1)),
                 ),
               ),
               const SizedBox(width: 10),
