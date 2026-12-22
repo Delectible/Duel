@@ -62,7 +62,7 @@ class LoungeMode {
   static const sitAndGo = LoungeMode(
     id: 'sitgo',
     name: 'Sit & Go',
-    tagline: 'One table, everyone starts equal, last one standing wins.',
+    tagline: 'Everyone starts even. It doesn\'t last.',
     icon: Icons.style_rounded,
     color: Lounge.felt,
     open: true,
@@ -150,7 +150,7 @@ class LoungeMode {
   static const bosses = LoungeMode(
     id: 'bosses',
     name: 'Boss Tables',
-    tagline: 'Beat the boss, climb the ladder.',
+    tagline: 'Five bosses. Each with a weakness.',
     icon: Icons.local_fire_department_rounded,
     color: Lounge.ruby,
     open: true,

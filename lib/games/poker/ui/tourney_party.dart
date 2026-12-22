@@ -824,7 +824,7 @@ class _Finished extends StatelessWidget {
 const partyTourneyMode = LoungeMode(
   id: 'party tourney',
   name: 'Party Tournament',
-  tagline: 'Your party in a field of bots. Every table live.',
+  tagline: 'Outlast the field. And each other.',
   icon: Icons.emoji_events_rounded,
   color: Lounge.sky,
   open: true,
