@@ -1,3 +1,5 @@
+import '../../core/table/tally_line.dart';
+import '../party/crew.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -110,6 +112,11 @@ class _HomePage extends StatelessWidget {
       const ConnectionBar(),
       // Your party is playing a game: which, and the way back to it.
       if (setup.mode == PlayMode.friends && setup.party != null) PartyGameCard(party: setup.party!),
+      // In a party: how the night stands, across its games.
+      if (setup.mode == PlayMode.friends && setup.party != null)
+        TallyLine(party: setup.party, boxed: true, padding: const EdgeInsets.only(top: 12)),
+      // In none: the people from the last one, one tap away.
+      const CrewRow(),
       // The games you last played, one tap away.
       JumpBackIn(account: account, setup: setup),
       const SizedBox(height: 18),

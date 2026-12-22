@@ -1,3 +1,4 @@
+import 'tally_line.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -728,6 +729,8 @@ class _GameOverCardState extends State<GameOverCard> {
                 if (extra != null) Padding(padding: const EdgeInsets.only(top: 10), child: extra),
                 const SizedBox(height: 10),
                 StakeResult(ticket),
+                // A party's game: how the night stands now.
+                const TallyLine(padding: EdgeInsets.only(top: 10)),
                 const SizedBox(height: 14),
                 Row(
                   children: [

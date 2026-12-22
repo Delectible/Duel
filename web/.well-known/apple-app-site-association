@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.dingo.duel"],
+        "components": [
+          { "/": "/j/*", "comment": "Join a party" },
+          { "/": "/f/*", "comment": "Add a friend" },
+          { "/": "/l/*", "comment": "Continue in the app as the same player" }
+        ]
+      }
+    ]
+  }
+}

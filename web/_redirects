@@ -4,3 +4,4 @@
 # would be refused as a loop).
 /j/*  /index.html  200
 /f/*  /index.html  200
+/l/*  /index.html  200

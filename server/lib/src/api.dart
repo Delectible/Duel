@@ -16,6 +16,7 @@ import 'store.dart';
 ///
 /// - POST /v1/parties                {name, avatar, version} -> party
 /// - POST /v1/parties/join           {code, name, avatar, version} -> party
+/// - POST /v1/parties/peek           {code} -> {host, face, size, full, game?} (before joining)
 /// - POST /v1/parties/<id>/bots      {bots: [{name, look, difficulty}]} -> party
 /// - POST /v1/parties/<id>/leave                             -> {}
 /// - POST /v1/parties/<id>/check     {name, avatar, version, screen} -> party (404: it ended)
@@ -109,6 +110,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       (Request q) => call(q, (p, b) => referee.createParty(p, mode: '${b['mode'] ?? 'host'}')),
     )
     ..post('/v1/parties/join', (Request q) => call(q, (p, b) => referee.joinParty(p, '${b['code'] ?? ''}')))
+    ..post('/v1/parties/peek', (Request q) => call(q, (p, b) => referee.peekParty(p, '${b['code'] ?? ''}')))
     ..post(
       '/v1/parties/<id>/bots',
       (Request q, String id) => call(q, (p, b) {

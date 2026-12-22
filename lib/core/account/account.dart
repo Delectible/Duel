@@ -58,6 +58,31 @@ enum ThemeChoice {
 
 enum Outcome { win, loss, tie }
 
+/// Someone you shared a party with ([Account.crew]).
+@immutable
+class CrewMate {
+  const CrewMate({required this.uid, required this.name, this.avatar = const Avatar()});
+
+  final String uid;
+  final String name;
+  final Avatar avatar;
+
+  bool same(CrewMate o) =>
+      uid == o.uid && name == o.name && jsonEncode(avatar.toJson()) == jsonEncode(o.avatar.toJson());
+
+  Map<String, Object?> toJson() => {'u': uid, 'n': name, 'f': avatar.toJson()};
+
+  static CrewMate? fromJson(Object? j) {
+    if (j is! Map || j['u'] is! String) return null;
+    final face = j['f'];
+    return CrewMate(
+      uid: j['u'] as String,
+      name: '${j['n'] ?? 'Player'}',
+      avatar: face is Map && face.isNotEmpty ? Avatar.fromJson(face.cast<String, dynamic>()) : const Avatar(),
+    );
+  }
+}
+
 /// How one game has gone for you over time.
 class GameStats {
   int played = 0;
@@ -525,6 +550,8 @@ class Account extends ChangeNotifier {
     _boards.clear();
     _tools.clear();
     _invited.clear();
+    _crew.clear();
+    _crewParty = null;
     _loungeGame = null;
     _botGame = null;
     _tips.clear();
@@ -695,6 +722,46 @@ class Account extends ChangeNotifier {
   void invitedFriend(String uid, {DateTime? now}) {
     _invited[uid] = [invitedCount(uid) + 1, (now ?? DateTime.now()).millisecondsSinceEpoch];
     _save();
+  }
+
+  // --- The crew: who you last shared a party with --------------------------
+
+  /// The people in the last party you were in with someone (this device
+  /// only, like the invite counts): home offers them again in one tap.
+  List<CrewMate> get crew => List.unmodifiable(_crew);
+  final List<CrewMate> _crew = [];
+  String? _crewParty;
+
+  /// You're in [partyId] with [others]: they're the crew (added to, while
+  /// it's the same party: someone leaving early stays in it). Saved only
+  /// when it changes.
+  void rememberCrew(String partyId, List<CrewMate> others) {
+    final next = [
+      if (_crewParty == partyId)
+        for (final m in _crew)
+          if (!others.any((o) => o.uid == m.uid)) m,
+      ...others,
+    ];
+    final same =
+        _crewParty == partyId &&
+        next.length == _crew.length &&
+        [for (final (i, m) in next.indexed) m.same(_crew[i])].every((x) => x);
+    if (same) return;
+    _crewParty = partyId;
+    _crew
+      ..clear()
+      ..addAll(next.take(5));
+    _save();
+    notifyListeners();
+  }
+
+  /// Not them again (the row's ✕).
+  void forgetCrew() {
+    if (_crew.isEmpty) return;
+    _crew.clear();
+    _crewParty = null;
+    _save();
+    notifyListeners();
   }
 
   // --- The lounge: Boss Tables and tournaments --------------------------------
@@ -1267,6 +1334,10 @@ class Account extends ChangeNotifier {
       ((j['invited'] as Map?) ?? const {}).forEach((k, v) {
         if (v is List && v.length == 2 && v.every((n) => n is int)) _invited['$k'] = [...v.cast<int>()];
       });
+      if (j['crew'] case {'party': final String id, 'who': final List<Object?> who}) {
+        _crewParty = id;
+        _crew.addAll([for (final m in who) ?CrewMate.fromJson(m)]);
+      }
       for (final b in (j['boards'] as List?) ?? const []) {
         if (b is Map<String, dynamic>) _boards.add(b);
       }
@@ -1364,6 +1435,11 @@ class Account extends ChangeNotifier {
     if (_boards.isNotEmpty) 'boards': _boards,
     if (_tools.isNotEmpty) 'tools': _tools,
     if (_invited.isNotEmpty) 'invited': _invited,
+    if (_crew.isNotEmpty)
+      'crew': {
+        'party': _crewParty,
+        'who': [for (final m in _crew) m.toJson()],
+      },
     if (_bosses > 0) 'bosses': _bosses,
     if (_tips.isNotEmpty) 'tips': [..._tips],
     if (_tourneys.isNotEmpty)

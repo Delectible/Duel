@@ -15,6 +15,7 @@ import 'core/online/firebase_backend.dart';
 import 'core/online/doing.dart';
 import 'core/online/firebase_config.dart';
 import 'core/online/identity.dart';
+import 'core/online/handoff_link.dart';
 import 'core/online/join_link.dart';
 import 'core/online/online.dart';
 import 'core/online/party.dart';
@@ -28,6 +29,7 @@ import 'core/recap/streak.dart' show LateNight;
 import 'core/theme/rotation_fade.dart';
 import 'core/theme/desktop.dart';
 import 'core/theme/toon.dart';
+import 'features/friends/handoff.dart';
 import 'features/friends/invites.dart';
 import 'features/home/home_screen.dart';
 import 'games/catalog.dart';
@@ -61,6 +63,8 @@ Future<void> main() async {
   // Opened by a join link (/j/CODE): that party, once you've a name.
   JoinLink.fromLaunch();
   FriendLink.fromLaunch();
+  // Or by "Continue in the app" (/l/CODE): the browser's player, here.
+  HandoffLink.fromLaunch();
   // The browser: one tab at a time is Duel (the newest).
   WebPage.guardTabs();
   // The browser: right clicks are Duel's (menus on friends, items, seats),
@@ -303,18 +307,24 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     return KeyEventResult.handled;
   }
 
-  /// A join or friend link opened the app while it was running (Android App
-  /// Links): [JoinLinkWatcher] takes it from there. Anything else: not ours.
+  /// A join, friend or handoff link opened the app while it was running (App
+  /// Links, Universal Links): [JoinLinkWatcher] takes it from there. Anything else: not ours.
   @override
   Future<bool> didPushRouteInformation(RouteInformation info) async =>
-      JoinLink.arrived(info.uri.toString()) || FriendLink.arrived(info.uri.toString());
+      JoinLink.arrived(info.uri.toString()) ||
+      FriendLink.arrived(info.uri.toString()) ||
+      HandoffLink.arrived(info.uri.toString());
 
   /// Home, whatever the app was opened with (a join link's `/j/CODE` is
   /// [JoinLink]'s, a friend link's `/f/CODE` [FriendLink]'s, not screens).
   late final Widget _home = SocialWatcher(
-    child: FirstRun(
-      on: widget.welcome,
-      child: JoinLinkWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
+    // A handoff link (/l/CODE) comes before the welcome screen: the
+    // device becomes a player who already has a name.
+    child: HandoffWatcher(
+      child: FirstRun(
+        on: widget.welcome,
+        child: JoinLinkWatcher(child: HomeScreen(dailyStreak: widget.curtain)),
+      ),
     ),
   );
 

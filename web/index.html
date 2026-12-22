@@ -18,9 +18,21 @@
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Shared links (WhatsApp, Messages...) -->
-  <meta property="og:title" content="Duel">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Duel">
+  <meta property="og:url" content="https://duel.darkroomcamera.app/">
+  <meta property="og:title" content="Duel · A seat’s open">
   <meta property="og:description" content="Card and dice games with friends. No ads, no sign-up. Tap to play.">
-  <meta property="og:image" content="https://duel.darkroomcamera.app/icons/Icon-512.png">
+  <!-- 1200 x 630, drawn from the app's own art: test/share_image_test.dart -->
+  <meta property="og:image" content="https://duel.darkroomcamera.app/share.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Duel’s ghost holding a hand of cards. A seat’s open.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Duel · A seat’s open">
+  <meta name="twitter:description" content="Card and dice games with friends. No ads, no sign-up. Tap to play.">
+  <meta name="twitter:image" content="https://duel.darkroomcamera.app/share.png">
 
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
@@ -58,10 +70,14 @@
 <body>
   <div id="loading" aria-live="polite">
     <img src="icons/Icon-192.png" alt="">
-    <div>Loading Duel<span class="dots"></span></div>
+    <div><span id="loading-line">Loading Duel</span><span class="dots"></span></div>
   </div>
   <noscript>Duel needs JavaScript turned on.</noscript>
   <script>
+    // Opened by an invite (/j/CODE): the wait says where it's headed.
+    if (location.pathname.indexOf('/j/') === 0) {
+      document.getElementById('loading-line').textContent = 'Finding your seat';
+    }
     // Ctrl + wheel (and a Mac trackpad's pinch) zooms the page, as on any
     // site: Flutter would otherwise take it and stop the browser's zoom.
     window.addEventListener('wheel', function (e) {

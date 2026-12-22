@@ -30,6 +30,7 @@ part 'chips.dart';
 part 'decks.dart';
 part 'tools.dart';
 part 'party_helper.dart';
+part 'party_night.dart';
 part 'cash_tables.dart';
 part 'moderation.dart';
 part 'mod_reports.dart';
@@ -986,6 +987,8 @@ class Referee {
       final p = party ?? await tx.get('parties/${match['party']}');
       if (p != null && (p['playing'] as Map?)?['match'] == match['id']) {
         p['playing'] = null;
+        // The night's tally rides on this same write.
+        _nightTally(p, match);
         _put(tx, 'parties/${p['id']}', p);
       }
     }

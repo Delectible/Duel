@@ -105,6 +105,9 @@ void main() {
     await ref.checkParty(luca, four);
     await most('party check, nothing new (4 people)', 5, 0, 3, () => ref.checkParty(luca, four));
     await most('party: the host changes a setting', 1, 1, 2, () => ref.setMode(luca, four, 'first'));
+    // An invite link looks before it joins: the code and the party.
+    final code = (await meter.inner.get('parties/$four'))!['code']! as String;
+    await most('peek at a party by its code', 2, 0, 2, () => ref.peekParty(kim, code));
   });
 
   test('party games: start, moves, fetch', () async {

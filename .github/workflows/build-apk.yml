@@ -294,10 +294,21 @@ jobs:
           git checkout -- pubspec.lock
           flutter pub get --enforce-lockfile
       - name: Build the site
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           flutter build web --release --wasm --build-number=${{ github.run_number }}
           rm -f build/web/.last_build_id
           test -f build/web/.well-known/assetlinks.json
+          # iOS Universal Links: the association file names the app by the
+          # Apple Team ID (public once served; kept as a secret only because
+          # the TestFlight step already has it). Without it the placeholder
+          # stays and iPhones keep opening links in Safari.
+          AASA=build/web/.well-known/apple-app-site-association
+          test -f "$AASA" && test -f build/web/share.png
+          if [ -n "$TEAM" ]; then sed -i "s/TEAMID\.com\.dingo\.duel/$TEAM.com.dingo.duel/" "$AASA"
+          else echo "::notice::No APPLE_TEAM_ID secret: apple-app-site-association keeps its placeholder."; fi
+          python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$AASA"
           test -f build/web/_headers && test -f build/web/_redirects
           # The icon font is cut to the icons this build uses, but its name
           # never changed: a copy cached from an older build (a week, see

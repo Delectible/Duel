@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- NOT USED YET (1.13): prepared for Universal Links. Push (as
+     Runner.entitlements) plus applinks, so join, friend and handoff links
+     (https://duel.darkroomcamera.app/j/…, /f/…, /l/…) open the app instead
+     of Safari. To turn it on (docs/dev/journeys.md, "iPhone links"):
+     tick Associated Domains on the App ID com.dingo.duel, then make
+     build-apk.yml sign the archive with this file instead of
+     Runner.entitlements. Until then nothing reads it. -->
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:duel.darkroomcamera.app</string>
+	</array>
+</dict>
+</plist>
