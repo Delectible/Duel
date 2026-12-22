@@ -1704,12 +1704,19 @@ class _Controls extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,
-                child: ToonButton(
-                  key: const Key('deal'),
-                  color: Toon.green,
-                  tooltip: Desktop.keyTip(null, 'Enter; ↑ ↓ change the bet'),
-                  onPressed: c.canDeal ? c.deal : null,
-                  child: FittedBox(child: Text(c.bet > 0 ? 'Deal · ${m(c.bet)}' : 'Deal', maxLines: 1)),
+                child: WhyNot(
+                  reason: c.canDeal || c.phase != BjPhase.betting
+                      ? null
+                      : c.bet < c.table.min
+                      ? 'The least you can bet here is ${m(c.table.min)}'
+                      : null,
+                  child: ToonButton(
+                    key: const Key('deal'),
+                    color: Toon.green,
+                    tooltip: Desktop.keyTip(null, 'Enter; ↑ ↓ change the bet'),
+                    onPressed: c.canDeal ? c.deal : null,
+                    child: FittedBox(child: Text(c.bet > 0 ? 'Deal · ${m(c.bet)}' : 'Deal', maxLines: 1)),
+                  ),
                 ),
               ),
             ],

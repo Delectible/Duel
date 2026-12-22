@@ -950,31 +950,45 @@ class _Controls extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: ToonButton(
-            key: const Key('surface'),
-            color: Deep.gold,
-            tooltip: Desktop.keyTip(null, 'S'),
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-            onPressed: canDive && worth > 0 ? c.surface : null,
-            child: _Two(worth > 0 ? 'Surface' : 'Surface', worth > 0 ? 'bank +$worth' : 'bag empty'),
+          child: WhyNot(
+            reason: !canDive
+                ? (g.diving(0) ? _notYet : 'You are out until the next round')
+                : worth > 0
+                ? null
+                : 'Your bag is empty: nothing to bank yet',
+            child: ToonButton(
+              key: const Key('surface'),
+              color: Deep.gold,
+              tooltip: Desktop.keyTip(null, 'S'),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+              onPressed: canDive && worth > 0 ? c.surface : null,
+              child: _Two(worth > 0 ? 'Surface' : 'Surface', worth > 0 ? 'bank +$worth' : 'bag empty'),
+            ),
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           flex: 3,
-          child: ToonButton(
-            key: const Key('dive'),
-            tooltip: Desktop.keyTip(null, 'D'),
-            color: safe ? Deep.shallow : Color.lerp(Deep.shallow, Toon.red, min(1, risk * 1.6))!,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-            onPressed: canDive ? c.dive : null,
-            child: _Two(
-              'Dive',
-              !g.diving(0)
-                  ? 'out this round'
-                  : safe
-                  ? 'safe'
-                  : '${(risk * 100).round()}% to sink',
+          child: WhyNot(
+            reason: canDive
+                ? null
+                : g.diving(0)
+                ? _notYet
+                : 'You are out until the next round',
+            child: ToonButton(
+              key: const Key('dive'),
+              tooltip: Desktop.keyTip(null, 'D'),
+              color: safe ? Deep.shallow : Color.lerp(Deep.shallow, Toon.red, min(1, risk * 1.6))!,
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+              onPressed: canDive ? c.dive : null,
+              child: _Two(
+                'Dive',
+                !g.diving(0)
+                    ? 'out this round'
+                    : safe
+                    ? 'safe'
+                    : '${(risk * 100).round()}% to sink',
+              ),
             ),
           ),
         ),
@@ -1242,3 +1256,6 @@ class _MiniBag extends StatelessWidget {
     ),
   );
 }
+
+/// A greyed-out button, tapped while someone else is playing.
+const _notYet = 'Not your turn yet';

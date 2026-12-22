@@ -1418,18 +1418,23 @@ class _Controls extends StatelessWidget {
         icon = Icons.check_rounded;
         label = 'Play ${bsClaim(n, rank)}';
       }
-      body = ToonButton(
-        key: const Key('play'),
-        color: color,
-        tooltip: Desktop.keyTip(null, 'Enter'),
-        onPressed: c.canPlaySelected ? c.playSelected : null,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon),
-            const SizedBox(width: 8),
-            Flexible(child: FittedBox(child: Text(label, maxLines: 1))),
-          ],
+      body = WhyNot(
+        reason: c.canPlaySelected || !c.yourTurn
+            ? null
+            : Desktop.words('Tap the cards you want to play first'),
+        child: ToonButton(
+          key: const Key('play'),
+          color: color,
+          tooltip: Desktop.keyTip(null, 'Enter'),
+          onPressed: c.canPlaySelected ? c.playSelected : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon),
+              const SizedBox(width: 8),
+              Flexible(child: FittedBox(child: Text(label, maxLines: 1))),
+            ],
+          ),
         ),
       );
     } else if (c.canAnswer) {

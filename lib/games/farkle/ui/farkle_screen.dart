@@ -558,27 +558,37 @@ class _Controls extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: ToonButton(
-              key: const Key('keep roll'),
-              color: Toon.green,
-              tooltip: Desktop.keyTip(null, 'Space; 1–6 pick a die'),
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-              onPressed: c.canKeepAndRoll ? c.keepAndRoll : null,
-              child: FittedBox(
-                child: Text(s == null ? 'Keep & roll' : '+$s · roll ${c.afterKeep}', maxLines: 1),
+            child: WhyNot(
+              reason: c.canKeepAndRoll ? null : Desktop.words('Tap a die that scores first'),
+              child: ToonButton(
+                key: const Key('keep roll'),
+                color: Toon.green,
+                tooltip: Desktop.keyTip(null, 'Space; 1–6 pick a die'),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                onPressed: c.canKeepAndRoll ? c.keepAndRoll : null,
+                child: FittedBox(
+                  child: Text(s == null ? 'Keep & roll' : '+$s · roll ${c.afterKeep}', maxLines: 1),
+                ),
               ),
             ),
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: ToonButton(
-              key: const Key('keep bank'),
-              color: Tray.gold,
-              tooltip: Desktop.keyTip(null, 'B'),
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-              onPressed: c.canKeepAndBank ? c.keepAndBank : null,
-              child: FittedBox(
-                child: Text(s == null ? 'Keep & bank' : 'Bank ${g.turnPoints + s}', maxLines: 1),
+            child: WhyNot(
+              reason: c.canKeepAndBank
+                  ? null
+                  : s == null
+                  ? Desktop.words('Tap a die that scores first')
+                  : 'Your first bank needs ${g.entry} in one turn',
+              child: ToonButton(
+                key: const Key('keep bank'),
+                color: Tray.gold,
+                tooltip: Desktop.keyTip(null, 'B'),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                onPressed: c.canKeepAndBank ? c.keepAndBank : null,
+                child: FittedBox(
+                  child: Text(s == null ? 'Keep & bank' : 'Bank ${g.turnPoints + s}', maxLines: 1),
+                ),
               ),
             ),
           ),

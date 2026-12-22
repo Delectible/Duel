@@ -63,6 +63,33 @@ Set<String> clashes(WidgetTester t) {
 }
 
 void main() {
+  testWidgets("Liar's Dice: a greyed-out Liar! says why when tapped", (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: Toon.theme(),
+        home: const LiarsScreen(bots: 1, difficulty: Difficulty.normal, pace: 0.05, seed: 1),
+      ),
+    );
+    var said = false;
+    for (var i = 0; i < 20000 && !said && !has(const Key('again')); i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      if (on(tester, const Key('bid')) && !on(tester, const Key('liar'))) {
+        // You open the round: there is no bid to call yet.
+        await tester.tap(find.byKey(const Key('liar')), warnIfMissed: false);
+        await tester.pump();
+        expect(find.text('Nobody has bid yet: nothing to call'), findsOneWidget);
+        said = true;
+      } else if (on(tester, const Key('liar'))) {
+        await tester.tap(find.byKey(const Key('liar')));
+      }
+    }
+    expect(said, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   for (final bots in [1, 3, 5]) {
     for (final MapEntry(key: phone, value: size) in phones.entries) {
       testWidgets("Liar's Dice with $bots bots on $phone plays to the end", (tester) async {

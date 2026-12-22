@@ -1185,16 +1185,23 @@ class _Controls extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: ToonButton(
-                key: const Key('bid'),
-                color: Toon.green,
-                tooltip: Desktop.keyTip(null, 'Enter; 1–6 the face, ↑ ↓ how many'),
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-                onPressed: c.pickOk ? c.bid : null,
-                child: FittedBox(
-                  child: Text(
-                    'Bid ${bidWords(c.picked).toLowerCase()} · ${(c.pickOdds * 100).round()}%',
-                    maxLines: 1,
+              child: WhyNot(
+                reason: !c.yourTurn
+                    ? _notYet
+                    : c.pickOk
+                    ? null
+                    : 'That does not beat the bid: go higher',
+                child: ToonButton(
+                  key: const Key('bid'),
+                  color: Toon.green,
+                  tooltip: Desktop.keyTip(null, 'Enter; 1–6 the face, ↑ ↓ how many'),
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                  onPressed: c.pickOk ? c.bid : null,
+                  child: FittedBox(
+                    child: Text(
+                      'Bid ${bidWords(c.picked).toLowerCase()} · ${(c.pickOdds * 100).round()}%',
+                      maxLines: 1,
+                    ),
                   ),
                 ),
               ),
@@ -1205,27 +1212,44 @@ class _Controls extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: ToonButton(
-                key: const Key('liar'),
-                color: Toon.red,
-                tooltip: Desktop.keyTip(null, 'L'),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                onPressed: c.canCall ? c.callLiar : null,
-                child: FittedBox(
-                  child: Text(odds == null ? 'Liar!' : 'Liar! · ${(100 - odds * 100).round()}%', maxLines: 1),
+              child: WhyNot(
+                reason: !c.yourTurn
+                    ? _notYet
+                    : c.canCall
+                    ? null
+                    : 'Nobody has bid yet: nothing to call',
+                child: ToonButton(
+                  key: const Key('liar'),
+                  color: Toon.red,
+                  tooltip: Desktop.keyTip(null, 'L'),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  onPressed: c.canCall ? c.callLiar : null,
+                  child: FittedBox(
+                    child: Text(
+                      odds == null ? 'Liar!' : 'Liar! · ${(100 - odds * 100).round()}%',
+                      maxLines: 1,
+                    ),
+                  ),
                 ),
               ),
             ),
             if (c.rulesNow.spotOn) ...[
               const SizedBox(width: 6),
               Expanded(
-                child: ToonButton(
-                  key: const Key('spot on'),
-                  color: Toon.yellow,
-                  tooltip: Desktop.keyTip(null, 'S'),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  onPressed: c.canSpotOn ? c.callSpotOn : null,
-                  child: const FittedBox(child: Text('Spot on', maxLines: 1)),
+                child: WhyNot(
+                  reason: !c.yourTurn
+                      ? _notYet
+                      : c.canSpotOn
+                      ? null
+                      : 'Nobody has bid yet: nothing to call',
+                  child: ToonButton(
+                    key: const Key('spot on'),
+                    color: Toon.yellow,
+                    tooltip: Desktop.keyTip(null, 'S'),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onPressed: c.canSpotOn ? c.callSpotOn : null,
+                    child: const FittedBox(child: Text('Spot on', maxLines: 1)),
+                  ),
                 ),
               ),
             ],
@@ -1298,3 +1322,6 @@ class _FlatDiePainter extends CustomPainter {
   @override
   bool shouldRepaint(_FlatDiePainter old) => old.value != value;
 }
+
+/// A greyed-out button, tapped while someone else is playing.
+const _notYet = 'Not your turn yet';

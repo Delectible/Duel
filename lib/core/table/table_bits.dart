@@ -1007,6 +1007,36 @@ class NamePlate extends StatelessWidget {
   }
 }
 
+/// A greyed-out action that says why when it's tapped ("Nobody has bid
+/// yet"), in a short notice: nobody should have to guess what a button is
+/// waiting for. [reason] null: the button is live, or needs no words.
+class WhyNot extends StatelessWidget {
+  const WhyNot({super.key, required this.reason, required this.child});
+
+  final String? reason;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    // The button keeps the size it would have had alone.
+    fit: StackFit.passthrough,
+    children: [
+      child,
+      // Over the button (a disabled one still swallows its own taps).
+      if (reason != null)
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              Haptics.tick();
+              toonSnack(context, reason!, duration: const Duration(seconds: 2));
+            },
+          ),
+        ),
+    ],
+  );
+}
+
 /// Your pips (what's in the bank, off the table), kept in view where you
 /// bet (Blackjack, cash tables). Red when you're in debt.
 class BalancePill extends StatelessWidget {
