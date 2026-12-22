@@ -13,9 +13,9 @@ Darkroom) are in `docs/method/LESSONS.md`.
 - He tests on a phone and in a desktop browser at once (same player on
   both): anything online gets tried on two devices.
 
-- The Darkroom session: find it with `list_sessions` (title starts
-  "Darkroom"); tell it there (`send_message`) about new entries in
-  `docs/method/CHANGES.md`.
+- Lessons go to the hub's session: find it with `list_sessions` (title
+  "Dingo Digital site management hub") and tell it (`send_message`) about new
+  entries in `docs/method/CHANGES.md`.
 
 ## CI and tests
 - Before a main push run `test/sweep_test.dart` and `test/desktop_test.dart`
