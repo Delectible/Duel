@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
+import '../../core/account/surprise_face.dart';
+import '../../core/avatars/faces.dart';
 import '../../core/legal.dart';
+import '../../core/online/join_link.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
 import '../../core/theme/ghost_mark.dart';
@@ -10,6 +13,7 @@ import '../../core/theme/toon.dart';
 import '../friends/backup.dart';
 import '../friends/link_device.dart';
 import '../party/arrival.dart';
+import 'first_game.dart';
 import 'first_step.dart';
 
 /// The first open (the real app): your name, or link this device to the
@@ -34,8 +38,9 @@ class FirstRun extends StatelessWidget {
     // Once on each device, before the name: 18 or over, and the Terms
     // (1.13: someone who already plays is asked once too).
     if (FirstStep.needed(account)) return const FirstStepScreen();
-    if (!needed(account)) return child;
-    return const WelcomeScreen();
+    if (needed(account)) return const WelcomeScreen();
+    if (FirstGame.asking(account)) return const FirstGameScreen();
+    return child;
   }
 }
 
@@ -51,6 +56,12 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   final _name = TextEditingController();
 
+  /// A face to start with, already theirs; tap it for another.
+  late Avatar _face = surpriseFace(AccountScope.read(context));
+
+  /// Whose party the invite leads to, once the referee says.
+  String? _host;
+
   @override
   void dispose() {
     _name.dispose();
@@ -62,7 +73,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     if (name.isEmpty) return;
     // "Let's play" with the Terms line under it is the agreeing.
     FirstStep.agreed(account);
+    // An invite says who they're playing with; else that's the one question.
+    if (JoinLink.pending.value == null && FriendLink.pending.value == null) FirstGame.ask(account);
     account
+      ..avatar = _face
       ..name = name
       // The home banner asks the same; this screen has.
       ..tipShown(LinkOffer.tip)
@@ -91,37 +105,73 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     ];
     final form = [
       // Opened by an invite link: whose party it leads to.
-      const InviteHello(),
+      InviteHello(onHost: (host) => setState(() => _host = host)),
       // Backed up with Play Games or Game Center: "Welcome back, Luca?"
       const WelcomeBack(),
       Text('What should we call you?', style: Toon.text(17)),
       const SizedBox(height: 6),
-      ToonBox(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        shadow: 3,
-        child: TextField(
-          key: const Key('welcome name'),
-          controller: _name,
-          maxLength: 14,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.done,
-          style: Toon.text(20),
-          cursorColor: Toon.fg,
-          decoration: const InputDecoration(
-            border: InputBorder.none,
-            counterText: '',
-            hintText: 'A name or nickname',
+      Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ToonButton(
+                key: const Key('welcome face'),
+                color: Toon.card,
+                padding: const EdgeInsets.all(5),
+                tooltip: 'Another face',
+                onPressed: () => setState(() => _face = surpriseFace(account)),
+                child: Face.of(_face, size: 46),
+              ),
+              Positioned(
+                right: -7,
+                bottom: -5,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: Toon.box(Toon.yellow, radius: 9, shadow: 0),
+                    child: const Icon(Icons.casino_rounded, size: 16, color: Toon.inkLight),
+                  ),
+                ),
+              ),
+            ],
           ),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => _go(account),
-        ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: ToonBox(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shadow: 3,
+              child: TextField(
+                key: const Key('welcome name'),
+                controller: _name,
+                maxLength: 14,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                style: Toon.text(20),
+                cursorColor: Toon.fg,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  counterText: '',
+                  hintText: 'A name or nickname',
+                ),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _go(account),
+              ),
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: 14),
       ToonButton(
         key: const Key('welcome go'),
         color: Toon.green,
         onPressed: ready ? () => _go(account) : null,
-        child: Text("Let's play", style: Toon.text(20, weight: FontWeight.w700)),
+        child: Text(
+          _host == null ? "Let's play" : 'Join $_host’s party',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Toon.text(20, weight: FontWeight.w700),
+        ),
       ),
       const SizedBox(height: 18),
       ToonBox(

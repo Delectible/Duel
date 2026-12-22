@@ -103,7 +103,10 @@ class ArrivalCard extends StatelessWidget {
 /// step in, not the first step of a sign-up. Nothing without a link, or
 /// while the referee hasn't answered.
 class InviteHello extends StatefulWidget {
-  const InviteHello({super.key});
+  const InviteHello({super.key, this.onHost});
+
+  /// Told whose party it is, once known and open to join.
+  final ValueChanged<String>? onHost;
 
   @override
   State<InviteHello> createState() => _InviteHelloState();
@@ -146,7 +149,9 @@ class _InviteHelloState extends State<InviteHello> {
     try {
       await party.signedIn();
       final r = await party.backend.call('/v1/parties/peek', {'code': code});
-      if (mounted && code == _asked) setState(() => (_peek = r, _gone = null));
+      if (!mounted || code != _asked) return;
+      setState(() => (_peek = r, _gone = null));
+      if (r['full'] != true) widget.onHost?.call('${r['host'] ?? 'Player'}');
     } on OnlineError catch (e) {
       // Over, or never was: said plainly, before a name is asked for.
       if (mounted && code == _asked && e.status == 404) setState(() => (_peek = null, _gone = e.message));

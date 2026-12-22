@@ -65,7 +65,7 @@ class TableView extends StatelessWidget {
         // Where a seat's bet sits, in pixels. On its side the table is short:
         // yours goes just above your cards (straight in, it would sit on
         // them) and the top middle seat's beside it (in front, on its name).
-        Offset betAt(int seat) {
+        Offset betFirst(int seat) {
           final spot = spots[seat];
           if (wide && seat == 0) return px(spot) + const Offset(-24, -86);
           if (wide && spot.dy < 0.2 && (spot.dx - 0.5).abs() < 0.1) return px(spot) + const Offset(-84, 22);
@@ -80,6 +80,14 @@ class TableView extends StatelessWidget {
           wide ? size.height * 0.13 : 56.0,
         ).clamp(36.0, 56.0);
         final potAt = wide ? px(center) - Offset(0, boardCard * 0.7 + 16) : px(_potSpot);
+        final bets = _betSpots(
+          size: size,
+          spots: [for (final s in spots) px(s)],
+          first: [for (var s = 0; s < seats; s++) betFirst(s)],
+          board: _boardRect(px(center), boardCard),
+          potAt: potAt,
+        );
+        Offset betAt(int seat) => bets[seat];
         final children = <Widget>[
           Positioned.fill(
             child: RepaintBoundary(child: CustomPaint(painter: _FeltPainter(felt))),
@@ -188,7 +196,7 @@ class TableView extends StatelessWidget {
             wide: wide,
             spots: [for (final s in spots) px(s)],
             cardsAt: cardsAt,
-            board: Rect.fromCenter(center: px(center), width: boardCard * 5 + 24, height: boardCard * 1.4),
+            board: _boardRect(px(center), boardCard),
             potAt: potAt,
             betAt: betAt,
             under: px(center).dy + boardCard * 0.7 + 12,
@@ -516,6 +524,66 @@ _Busy _busyRects({
     busy.add(Rect.fromLTWH(size.width * 0.25, under, size.width * 0.5, 60));
   }
   return (hard: busy, soft: soft);
+}
+
+/// The five board cards, with the gaps between them.
+Rect _boardRect(Offset center, double card) =>
+    Rect.fromCenter(center: center, width: card * 5 + 24, height: card * 1.4);
+
+/// A bet lying at [at]: its chips and the amount.
+@visibleForTesting
+Rect betRect(Offset at) => Rect.fromCenter(center: at, width: 80, height: 36);
+
+/// Where each seat's bet goes: its [first] spot, or, where that's on the
+/// board (a short table), the nearest one that's off the cards. Clear of the
+/// pot, the seats and the other bets too where there's room.
+List<Offset> _betSpots({
+  required Size size,
+  required List<Offset> spots,
+  required List<Offset> first,
+  required Rect board,
+  required Offset potAt,
+}) {
+  final out = [...first];
+  final cards = board.inflate(3);
+  if (!first.any((at) => betRect(at).overlaps(cards))) return out;
+  final pot = Rect.fromCenter(center: potAt, width: 96, height: 32);
+  // Yours: your two cards. Theirs: face and name.
+  Rect seat(int s) => s == 0
+      ? Rect.fromCenter(center: spots[0], width: 200, height: 120)
+      : Rect.fromCenter(center: spots[s] + const Offset(0, -4), width: 92, height: 108);
+  for (var s = 0; s < first.length; s++) {
+    if (!betRect(first[s]).overlaps(cards)) continue;
+    double cost(Offset at) {
+      final r = betRect(at);
+      if (r.overlaps(cards) || r.left < 0 || r.top < 0 || r.right > size.width || r.bottom > size.height) {
+        return double.infinity;
+      }
+      double on(Rect other) {
+        final i = r.intersect(other);
+        return i.width <= 0 || i.height <= 0 ? 0 : i.width * i.height;
+      }
+
+      var over = on(pot);
+      for (var o = 0; o < spots.length; o++) {
+        over += on(seat(o));
+        if (o != s) over += on(betRect(out[o]));
+      }
+      return over + (at - first[s]).distance;
+    }
+
+    var best = double.infinity;
+    for (var dy = -120.0; dy <= 120; dy += 6) {
+      for (var dx = -60.0; dx <= 60; dx += 6) {
+        final at = first[s] + Offset(dx, dy);
+        final c = cost(at);
+        if (c >= best) continue;
+        best = c;
+        out[s] = at;
+      }
+    }
+  }
+  return out;
 }
 
 /// Side seats in the upper half show turned-up cards above the avatar;

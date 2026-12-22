@@ -32,6 +32,7 @@ class Entrant {
     this.away = false,
     this.left = false,
     this.autoFolds = 0,
+    this.autoChecks = 0,
   });
 
   final String name;
@@ -70,6 +71,11 @@ class Entrant {
   /// phone tells them so when they're back.
   int autoFolds;
 
+  /// Turns checked for them.
+  int autoChecks;
+
+  void _playedFor(MoveKind kind) => kind == MoveKind.fold ? autoFolds++ : autoChecks++;
+
   /// You (offline: the one person).
   bool get you => style == null && id == null;
   bool get person => style == null;
@@ -93,6 +99,7 @@ class Entrant {
     if (away) 'a': true,
     if (left) 'x': true,
     if (autoFolds > 0) 'af': autoFolds,
+    if (autoChecks > 0) 'ac': autoChecks,
   };
 
   static Entrant fromJson(Map<String, Object?> j) => Entrant(
@@ -109,6 +116,7 @@ class Entrant {
     away: j['a'] == true,
     left: j['x'] == true,
     autoFolds: j['af'] as int? ?? 0,
+    autoChecks: j['ac'] as int? ?? 0,
   );
 }
 
@@ -783,7 +791,7 @@ class Tournament {
       var tempo = -1;
       if (e == null || e.person) {
         m = h.legalMoves().canCheck ? const Move.check() : const Move.fold();
-        if (e != null && m.kind == MoveKind.fold) e.autoFolds++;
+        e?._playedFor(m.kind);
         lh.t += 700;
       } else {
         final d = bot(e).think(h, reads: reads, seats: lh.seats);
@@ -821,7 +829,7 @@ class Tournament {
     final h = lh.replay().h;
     if (h.toAct == null) return;
     final m = h.legalMoves().canCheck ? const Move.check() : const Move.fold();
-    if (m.kind == MoveKind.fold) at(t, lh.seats[h.toAct!])?.autoFolds++;
+    at(t, lh.seats[h.toAct!])?._playedFor(m.kind);
     lh.moves.add([m.kind.index, 0, -1]);
     lh.t = max(lh.t, now) + 300;
     tt.turn = null;

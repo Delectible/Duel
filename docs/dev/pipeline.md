@@ -27,6 +27,10 @@ The rules that matter every session are in CLAUDE.md; this is the detail.
   upload (90035); frameworks without a dSYM get one from `dsymutil` (so
   the symbol upload has no gaps). Started by hand with `testflight` ticked, a branch build
   uploads to TestFlight too.
+- No Mac free: the `ios` job is cancelled without starting ("not acquired
+  by Runner"). `ios-retry.yml` runs after every Build and starts it again,
+  up to three times (2, 10 and 20 minutes later). It only works from
+  `main`; for a branch build, rerun the failed jobs by hand.
 - **iOS SDK deadline: April 2027.** App Store Connect will only take builds
   made with the iOS 27 SDK (Xcode 27) or later (Apple's ITMS-90725 warning
   on build 41, made with iOS 26.5). The `ios` job picks the newest Xcode

@@ -250,6 +250,34 @@ void main() {
     },
   );
 
+  test('away: the turns checked for you are counted too (`ac`)', () async {
+    Map<Object?, Object?>? seatOf(Map<String, Object?> t, String uid) =>
+        (t['seats']! as List).whereType<Map<Object?, Object?>>().where((s) => s['id'] == uid).firstOrNull;
+    await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
+    var t = await ref.cashSit(sam, 'kitchen', 1000, checksIn: true);
+    // Sam calls before the flop, and lets the clock run out after it: a
+    // fold if somebody bet, a check if nobody did.
+    for (var i = 0; i < 2000 && (seatOf(t, 'sam')?['ac'] as int? ?? 0) == 0; i++) {
+      final turn = t['turn'] as int?;
+      final who = turn == null ? null : ((t['seats']! as List)[turn] as Map?)?['id'];
+      if (who == 'luca') {
+        t = await ref.cashMove(luca, 'kitchen', t['version']! as int, {'kind': 'fold'});
+        continue;
+      }
+      if (who == 'sam' && ((t['hand']! as Map)['board'] as List? ?? const []).isEmpty) {
+        t = await ref.cashMove(sam, 'kitchen', t['version']! as int, {'kind': 'call'});
+        continue;
+      }
+      now = now.add(const Duration(seconds: 3));
+      await ref.cashTick(sam, 'kitchen', here: true);
+      t = await ref.cashTick(luca, 'kitchen', here: true);
+    }
+    expect(seatOf(t, 'sam')?['ac'], 1);
+    expect(seatOf(t, 'luca')?['ac'], isNull);
+    // Survives the round trip.
+    expect(CashSeat.fromJson(seatOf(t, 'sam')!).autoChecks, 1);
+  });
+
   test('a phone that sits down and is gone at once (a test robot) holds nobody up for long', () async {
     await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
     var t = await ref.cashSit(sam, 'kitchen', 1000, checksIn: true);

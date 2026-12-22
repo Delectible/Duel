@@ -79,7 +79,11 @@ abstract final class Kitchen {
 /// with bots or your party. Bets at the casino come straight off your
 /// balance.
 class BjLobby extends StatefulWidget {
-  const BjLobby({super.key, this.pace = 1, this.seed, this.now, this.resume});
+  const BjLobby({super.key, this.pace = 1, this.seed, this.now, this.resume, this.sitAtHome = false});
+
+  /// Straight to the home table with the usual setup (a new player's first
+  /// game): play chips, nothing to choose.
+  final bool sitAtHome;
 
   /// The local table you were at when the app closed (its save): sits you
   /// back down at it.
@@ -140,6 +144,11 @@ class _BjLobbyState extends State<BjLobby> {
     if (party != null) _service = BjService(party);
     super.initState();
     if (_online) unawaited(_load());
+    if (widget.sitAtHome) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_sitHome(HomeSetup.usual, _homeCrowd));
+      });
+    }
     final back = widget.resume;
     final table = BjTable.byId('${back?['table']}');
     final home = HomeSetup.fromJson(back?['home']);

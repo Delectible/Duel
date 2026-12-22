@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../sound/sound.dart';
 import 'haptics.dart';
 import 'motion.dart';
+import 'page_change.dart';
 
 export 'controls.dart';
 export 'haptics.dart';
@@ -128,12 +129,12 @@ abstract final class Toon {
       // 450 ms, which felt like the app was loading on the way back.
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: _SnappyBack(),
+          TargetPlatform.android: PageChange(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: _SnappyBack(),
-          TargetPlatform.windows: _SnappyBack(),
-          TargetPlatform.fuchsia: _SnappyBack(),
+          TargetPlatform.linux: PageChange(),
+          TargetPlatform.windows: PageChange(),
+          TargetPlatform.fuchsia: PageChange(),
         },
       ),
     );
@@ -518,17 +519,6 @@ void rebuildAll() {
   }
 
   WidgetsBinding.instance.rootElement?.visitChildren(mark);
-}
-
-/// [PredictiveBackPageTransitionsBuilder], in 280 ms there and 220 back.
-class _SnappyBack extends PredictiveBackPageTransitionsBuilder {
-  const _SnappyBack();
-
-  @override
-  Duration get transitionDuration => const Duration(milliseconds: 280);
-
-  @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
 }
 
 /// A small rounded tag in Duel's style: a name to remove (the ✕), or a

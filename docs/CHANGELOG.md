@@ -916,6 +916,23 @@ switched on (docs/RELEASE.md section 6).
 - [~] **78.4 Switching it on**: Luca's steps, the achievements file for Play,
   the privacy policy.
 
+Then "do 1-4" (four extras) and a performance report from his Pixel:
+
+- [~] **78.5 Bets clear of the cards**: in Hold'em a bet moves to the nearest
+  spot that covers no card in the middle, on every phone, either way round.
+- [~] **78.6 "We checked for you"**: back from away in online poker, the note
+  counts turns checked for you as well as hands folded.
+- [~] **78.7 iPhone builds that retry**: when GitHub has no Mac free, the
+  build starts again by itself, up to three times (`ios-retry.yml`).
+- [~] **78.8 A first launch that ends in a game**: a face is already there
+  (tap for another) and you type a name. Then one question: Friends (a party
+  starts, invite ready), or Crazy Eights, Four in a Row or Blackjack at once,
+  with a few small tips the first time. From an invite: "Join Sam's party",
+  and nothing after.
+- [~] **78.9 Smoother screen openings**: his numbers put the late frames on
+  screens opening. Android's page change blended two whole screens on every
+  frame; the old page now goes before the new one shows.
+
 ### 77. Menus that open cleanly (requested 2026-12-22)
 
 For 1.14.1. Luca: the music menu shifts as it opens, and on No music the

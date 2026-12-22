@@ -35,7 +35,11 @@ import '../../core/theme/slow_ticker.dart';
 /// theirs. Once you're together, the host picks games from home and both
 /// phones go to the table.
 class PartyScreen extends StatefulWidget {
-  const PartyScreen({super.key});
+  const PartyScreen({super.key, this.start = false});
+
+  /// Starts a party as it opens, if you're in none ("Friends" on a new
+  /// player's first question): the invite's what they came for.
+  final bool start;
 
   @override
   State<PartyScreen> createState() => _PartyScreenState();
@@ -58,6 +62,14 @@ class _PartyScreenState extends State<PartyScreen> {
     unawaited(PartyScope.read(context)?.hello());
     // Closed (or the page refreshed) while here: it opens here again.
     AccountScope.read(context).partyScreen = true;
+    if (widget.start) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final party = mounted ? PartyScope.read(context) : null;
+        if (party != null && !party.inParty && !party.busy) {
+          unawaited(_send('create', () => party.create(mode: _mode)));
+        }
+      });
+    }
   }
 
   /// The join QR, asked for while others are already here.

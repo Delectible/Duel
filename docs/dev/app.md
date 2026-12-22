@@ -135,6 +135,17 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   Relaunch / refresh: home's `_backToParty` (party screen via
   `Account.partyScreen`, Friend mode), `_backToTable` (`seatedAt`), and
   the watcher reopens the party's game.
+- **First launch:** `FirstRun` (`home/welcome.dart`): age and terms, then a
+  name with a random face (`surpriseFace`), then `FirstGameScreen`
+  (`home/first_game.dart`: Friends → `PartyScreen(start: true)`, three free
+  games against easy bots, or home). Skipped by an invite. The question
+  waits through a restart (device note `first game`).
+- **First-game tips:** `FirstTips` (`core/help/first_tips.dart`) wraps a
+  game's `CommentaryStrip`: each tip once ever, only in your first game of it
+  against bots, no taps taken. In Crazy Eights, Four in a Row and Blackjack.
+- **Page changes:** `PageChange` (`core/theme/page_change.dart`): slide plus a
+  paper-coloured veil, one page drawn at a time. Never fade a whole page:
+  that's an offscreen layer of the full screen on every frame.
 - **Landscape:** every screen must work both ways (tests run each phone
   upright and on its side: `phones` in `test/screens.dart`).
   `core/theme/split_page.dart` (`SplitPage`: two columns on its side) for

@@ -399,7 +399,12 @@ class _CashScreenState extends State<CashScreen> {
                 if (_online case final online?) ReconnectingBar(on: online.trouble),
                 // Back from away: the hands folded for you meanwhile.
                 if (_online case final online?)
-                  AwayNote(listenable: online, count: () => online.autoFolds, overTable: true),
+                  AwayNote(
+                    listenable: online,
+                    count: () => online.autoFolds,
+                    checks: () => online.autoChecks,
+                    overTable: true,
+                  ),
                 if (_c.phase == TablePhase.finished)
                   Positioned.fill(
                     child: Material(

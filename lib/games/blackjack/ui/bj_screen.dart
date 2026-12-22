@@ -8,6 +8,7 @@ import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/help/first_tips.dart';
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/cards/card_view.dart';
@@ -411,18 +412,30 @@ class _BjScreenState extends State<BjScreen> {
                     guide: _showdown != null ? showdownGuide : blackjackGuide,
                     stage: _stage,
                   ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
-                    leading: _showdown != null || widget.table.playChips
-                        ? ScorePill(
-                            key: const Key('showdown chips'),
-                            value: _c.balance,
-                            label: 'chips',
-                            format: chips,
-                            minWidth: 56,
-                          )
-                        : BalancePill(account: _c.account),
+                  commentary: FirstTips(
+                    game: 'blackjack',
+                    on: _online == null && _showdown == null,
+                    tips: [
+                      FirstTip('bet', 'Set your bet, then tap Deal.', when: _c.phase == BjPhase.betting),
+                      FirstTip(
+                        'hit',
+                        'Get closer to 21 than the dealer. Hit takes a card, Stand stops. Over 21 loses.',
+                        when: _c.yourTurn,
+                      ),
+                    ],
+                    child: CommentaryStrip(
+                      text: _c.commentary(),
+                      yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
+                      leading: _showdown != null || widget.table.playChips
+                          ? ScorePill(
+                              key: const Key('showdown chips'),
+                              value: _c.balance,
+                              label: 'chips',
+                              format: chips,
+                              minWidth: 56,
+                            )
+                          : BalancePill(account: _c.account),
+                    ),
                   ),
                   table: Stack(
                     children: [

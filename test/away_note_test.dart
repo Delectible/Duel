@@ -100,4 +100,26 @@ void main() {
     expect(find.textContaining('The dealer stood for you on a hand'), findsOneWidget);
     await tester.pump(AwayNote.showFor + const Duration(seconds: 1));
   });
+
+  testWidgets('checked for you, not folded: told too, on its own or with the folds', (tester) async {
+    final table = ValueNotifier((folds: 0, checks: 0));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: Toon.theme(),
+        home: Scaffold(
+          body: AwayNote(listenable: table, count: () => table.value.folds, checks: () => table.value.checks),
+        ),
+      ),
+    );
+    Away.set(true);
+    table.value = (folds: 0, checks: 1);
+    await tester.pump();
+    Away.set(false);
+    await tester.pump();
+    expect(find.textContaining('We checked for you once'), findsOneWidget);
+    table.value = (folds: 1, checks: 2);
+    await tester.pump();
+    expect(find.textContaining('We folded a hand for you and checked for you 2 times'), findsOneWidget);
+    await tester.pump(AwayNote.showFor + const Duration(seconds: 1));
+  });
 }

@@ -416,7 +416,7 @@ extension CashTables on Referee {
       s.leaving = true;
     }
     final check = h.legalMoves().canCheck;
-    if (!check) s.autoFolds++;
+    check ? s.autoChecks++ : s.autoFolds++;
     _append(doc, check ? const Move.check() : const Move.fold());
     doc.addAll(t.toJson());
     await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);

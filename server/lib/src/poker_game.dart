@@ -214,15 +214,14 @@ class PokerGame extends OnlineGame {
     // their seat while they're away): counted, for their phone to tell
     // them once they're back.
     final forThem = !bot && move['auto'] == true;
+    List<int> oneMore(String key) => [
+      for (final (i, n) in ((state[key] as List?)?.cast<int>() ?? List.filled(state['n']! as int, 0)).indexed)
+        i == seat ? n + 1 : n,
+    ];
     final next = {
       ...state,
       'hands': hands,
-      if (forThem && kind == MoveKind.fold)
-        'af': [
-          for (final (i, n)
-              in ((state['af'] as List?)?.cast<int>() ?? List.filled(state['n']! as int, 0)).indexed)
-            i == seat ? n + 1 : n,
-        ],
+      if (forThem) kind == MoveKind.fold ? 'af' : 'ac': oneMore(kind == MoveKind.fold ? 'af' : 'ac'),
     };
     // Hand over and the tournament isn't: deal the next one. A hand can
     // also finish with no moves at all (a short stack all in on the
@@ -291,6 +290,8 @@ class PokerGame extends OnlineGame {
       'gone': state['gone'],
       // Hands folded for each person while they were away (or out of time).
       if (state['af'] != null) 'af': state['af'],
+      // Turns checked for them.
+      if (state['ac'] != null) 'ac': state['ac'],
       'places': {for (final e in t.places.entries) '${e.key}': e.value},
       'simulated': t.simulated,
       // Once it's over, how each bot really played.

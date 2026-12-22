@@ -478,7 +478,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
 - Hands played for you while you were away (1.12): the referee marks a
   stand-in's or a clock's move `auto: true` (`Referee._botMove`; a phone's
   own `auto` is stripped in `move`). Sit & Go: state `af` (per seat, folds
-  by `auto` for people); cash: `CashSeat.autoFolds` (`af`: folds by the
+  by `auto` for people; turns checked are `ac`, likewise below); cash: `CashSeat.autoFolds` (`af`: folds by the
   clock, or for an `away` / timed-out seat); Blackjack tables: seat `as`
   (stands for a quiet, timed-out or away seat); tournament: `Entrant.af`.
   App: `AwayNote` (`core/table/away_note.dart`) on the party poker,

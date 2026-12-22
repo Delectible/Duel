@@ -1,0 +1,40 @@
+name: iPhone build retry
+# GitHub sometimes has no Mac free: the Build run's ios job is then
+# cancelled without ever starting. This starts it again, up to three more
+# times, with the rest of the run left as it is. A job that did start and
+# failed, or that a person cancelled, is left alone.
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+concurrency:
+  group: ios-retry-${{ github.event.workflow_run.id }}
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Start the iPhone build again while no Mac was free
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          no_mac() {
+            job=$(gh api "$RUN/jobs?per_page=50" --jq '.jobs[] | select(.name == "ios" and .conclusion == "cancelled" and (.steps | length) == 0) | .id')
+            [ -n "$job" ] || return 1
+            gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"
+          }
+          for wait in 120 600 1200; do
+            if ! no_mac; then echo "Nothing to do."; exit 0; fi
+            if [ "$(gh api "$RUN" --jq .run_attempt)" -ge 4 ]; then break; fi
+            sleep "$wait"
+            gh api -X POST "$RUN/rerun-failed-jobs"
+            echo "::notice::No Mac was free: iPhone build started again."
+            sleep 60
+            until [ "$(gh api "$RUN" --jq .status || true)" = completed ]; do sleep 60; done
+          done
+          if no_mac; then echo "::error::Still no Mac free after several tries."; exit 1; fi
