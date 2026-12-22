@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'link_stats.dart';
 import 'party.dart';
+import 'referee_client.dart';
 
 /// HTTPS calls to the referee, apart from Firebase so the wire can be
 /// tested with a fake client.
@@ -28,7 +29,7 @@ class RefereeHttp {
     Future<void> Function(Duration)? pause,
     Random? random,
     LinkStats? stats,
-  }) : _http = client ?? http.Client(),
+  }) : _http = client ?? refereeClient(),
        _pause = pause ?? Future<void>.delayed,
        _random = random ?? Random(),
        stats = stats ?? LinkStats.instance;
@@ -87,6 +88,18 @@ class RefereeHttp {
     ])
       RegExp('^$p\$'),
   ];
+
+  /// Wakes the referee and opens the connection the next call will use:
+  /// `GET /health`, which needs no sign-in and reads nothing (so it can go
+  /// out before Firebase has even started). Cloud Run starts an instance
+  /// for it if none is up; the call that follows finds it awake, on a
+  /// connection whose TLS handshake is already done. Throws if it didn't
+  /// get through ([limit]: a cold start can take a while).
+  Future<void> ping({Duration limit = const Duration(seconds: 20)}) async {
+    stats.pings++;
+    final res = await _http.get(Uri.parse('$base/health')).timeout(limit);
+    if (res.statusCode != 200) throw StateError('The referee answered ${res.statusCode}');
+  }
 
   /// [send]'s answer within [timeout]; past [patience] with none, a second
   /// [send] runs beside the first and the first answer of the two counts.

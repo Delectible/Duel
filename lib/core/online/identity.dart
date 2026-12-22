@@ -95,8 +95,13 @@ abstract interface class AuthSwitch {
 /// that isn't the one signed in (a reinstall: Firebase made a new one),
 /// asks the referee for the old one back with the saved key
 /// (`/v1/restore`) and signs in as it.
-class IdentityBackend implements OnlineBackend {
+class IdentityBackend implements OnlineBackend, Wakeable {
   IdentityBackend(this.inner, this.store, {this.onNewPlayer});
+
+  @override
+  Future<void> wake() async {
+    if (inner case final Wakeable w) await w.wake();
+  }
 
   final OnlineBackend inner;
   final IdentityStore store;

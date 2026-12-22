@@ -11,6 +11,8 @@ import '../app_info.dart';
 import '../avatars/faces.dart';
 import '../session/away.dart';
 import '../session/live_scope.dart';
+import 'doing.dart';
+import 'join_link.dart';
 import 'screen_kind.dart';
 
 typedef Doc = Map<String, Object?>;
@@ -44,6 +46,14 @@ abstract interface class OnlineBackend {
 
   /// POSTs [body] to the referee at [path]; throws [OnlineError].
   Future<Doc> call(String path, [Doc body = const {}]);
+}
+
+/// A backend whose referee can be woken without asking it anything
+/// (Cloud Run starts an instance on the first request after a quiet
+/// spell, which takes seconds): [wake] completes once it's up, and throws
+/// if it couldn't be reached. No sign-in, nothing read or written.
+abstract interface class Wakeable {
+  Future<void> wake();
 }
 
 /// Someone in your party.
@@ -127,9 +137,16 @@ class PartyService extends ChangeNotifier {
   }) : _clock = clock ?? DateTime.now,
        _absent = absent ?? Absent.notifier {
     this.backend = _Heard(backend, this);
+    _waker = backend is Wakeable ? backend as Wakeable : null;
     account.addListener(_accountChanged);
     Away.notifier.addListener(_awayChanged);
     _absent.addListener(_absentChanged);
+    Doing.notifier.addListener(_doingChanged);
+    JoinLink.pending.addListener(_linkArrived);
+    FriendLink.pending.addListener(_linkArrived);
+    // The app has just opened: the referee starts waking now, before the
+    // sign-in and the first real call are ready to go.
+    warm();
     final saved = account.partyId;
     if (saved != null) {
       unawaited(_resume(saved));
@@ -178,6 +195,7 @@ class PartyService extends ChangeNotifier {
     _screen = screen;
     screenGame = game;
     _opening = false;
+    warm();
     _expect();
     _scheduleClaim();
     // While a game is on screen (live or finished), the watchdog runs
@@ -1140,6 +1158,82 @@ class PartyService extends ChangeNotifier {
     }
   }
 
+  // --- The referee awake before it's needed --------------------------------------
+
+  /// The referee counts as awake this long after it last answered
+  /// anything (Cloud Run keeps an idle instance for up to 15 minutes, and
+  /// promises nothing): past it, [warm] pings.
+  static const warmFor = Duration(minutes: 5);
+
+  /// A wake that takes longer than this is said ("Waking the tables…":
+  /// [waking]); a quicker one is nobody's business.
+  static const wakeSaid = Duration(milliseconds: 1500);
+
+  /// When the referee last answered (a call's answer, a refusal, a ping).
+  DateTime? _answeredAt;
+  DateTime? _wakingSince;
+  Timer? _wakeNote;
+  Wakeable? _waker;
+
+  /// The referee is taking its time to wake up: a ping has been out for
+  /// [wakeSaid] and nothing has answered yet. Screens that wait on it say
+  /// so; nothing is said for a wake quicker than that.
+  bool get waking {
+    final since = _wakingSince;
+    return since != null && _clock().difference(since) >= wakeSaid;
+  }
+
+  /// Wakes the referee if it may have gone to sleep (nothing heard from
+  /// it for [warmFor]): one unsigned request that reads nothing
+  /// (`GET /health`). Called when the app opens or comes back to the
+  /// front, when a party / table / game screen opens, when a join or
+  /// friend link arrives, and by [keepWarm]. Never in the background, and
+  /// not for a player still on the welcome screen (never online yet)
+  /// unless [asked] (a link they tapped).
+  void warm({bool asked = false}) {
+    if (_disposed || Away.now || _wakingSince != null) return;
+    if (!asked && account.newPlayer) return;
+    final waker = _waker;
+    if (waker == null) return;
+    final now = _clock(), last = _answeredAt;
+    if (last != null && now.difference(last) < warmFor) return;
+    _wakingSince = now;
+    _wakeNote = Timer(wakeSaid, () {
+      if (_wakingSince != null) _notify();
+    });
+    unawaited(
+      waker.wake().then<void>((_) => _reached(), onError: (Object _) {}).whenComplete(() {
+        final said = waking;
+        _wakingSince = null;
+        _wakeNote?.cancel();
+        if (said) _notify();
+      }),
+    );
+  }
+
+  /// While a party, table or game screen is in front: [warm], so the
+  /// referee doesn't nod off between check-ins (the hello is every ten
+  /// minutes). No timer of its own: [Social]'s heartbeat calls it.
+  void keepWarm() {
+    if (_screen != null || _tableScreens.contains(Doing.now.kind)) warm();
+  }
+
+  /// The party's screen and the shared tables (a party game says
+  /// [showing] itself).
+  static const _tableScreens = {'party', 'cash', 'bj'};
+
+  /// A screen opened: the party's, a shared table's, or (in a party) any
+  /// menu on the way to a game.
+  void _doingChanged() {
+    final kind = Doing.now.kind;
+    if (_tableScreens.contains(kind) || (kind == 'menu' && (inParty || account.partyId != null))) warm();
+  }
+
+  /// A join or friend link was tapped: the referee is about to be asked.
+  void _linkArrived() {
+    if (JoinLink.pending.value != null || FriendLink.pending.value != null) warm(asked: true);
+  }
+
   // --- Staying in step ------------------------------------------------------
 
   /// Something online isn't getting through (a dropped call, a broken
@@ -1156,6 +1250,7 @@ class PartyService extends ChangeNotifier {
 
   /// The referee answered (a "no" is an answer too).
   void _reached() {
+    _answeredAt = _clock();
     if (!trouble || _disposed) return;
     trouble = false;
     _notify();
@@ -1424,6 +1519,7 @@ class PartyService extends ChangeNotifier {
       unawaited(_resume(later));
       return;
     }
+    warm();
     unawaited(hello());
     if (playing) unawaited(refresh());
     // A listener waiting to try again (maybe a long wait by now): at once.
@@ -1453,6 +1549,10 @@ class PartyService extends ChangeNotifier {
     _screenTick?.cancel();
     IdleWatch.expect(this, false);
     _absent.removeListener(_absentChanged);
+    Doing.notifier.removeListener(_doingChanged);
+    JoinLink.pending.removeListener(_linkArrived);
+    FriendLink.pending.removeListener(_linkArrived);
+    _wakeNote?.cancel();
     _relistenMatch?.cancel();
     _relistenParty?.cancel();
     Away.notifier.removeListener(_awayChanged);

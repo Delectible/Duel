@@ -138,6 +138,10 @@ class Social extends ChangeNotifier {
     _lastName = _nameFace;
     _beat = Timer.periodic(heartbeat, (_) async {
       if (Away.now) return;
+      // A party, table or game in front: the referee is kept awake between
+      // the hellos (a ping that reads nothing, when nothing else has been
+      // heard from it for a while).
+      party.keepWarm();
       // A referee that knows this app says hello less often ([slowBeats])
       // hears it that often; anything that changes still goes at once.
       if (_slow && ++_quietBeats < slowBeats) return;
@@ -181,8 +185,12 @@ class Social extends ChangeNotifier {
   void _note(PushNote n) {
     final id = n.data['note'];
     if (id != null && !_notes.add(id)) return;
-    // An invite: it waits in the Friends screen too.
-    if (n.data['kind'] == 'invite') unawaited(friends.refresh());
+    // An invite: it waits in the Friends screen too. (And the referee
+    // starts waking: joining is the likely next tap.)
+    if (n.data['kind'] == 'invite') {
+      party.warm();
+      unawaited(friends.refresh());
+    }
     _received.add(n);
   }
 
@@ -210,6 +218,8 @@ class Social extends ChangeNotifier {
 
   void _tap(Map<String, String> data) {
     if (data['note'] case final String id) _notes.add(id);
+    // A notification tapped: whatever it opens asks the referee next.
+    party.warm(asked: true);
     if (_opened.hasListener) {
       _opened.add(data);
     } else {

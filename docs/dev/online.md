@@ -633,7 +633,7 @@ one fetch (2 reads) every 2.5 s while it lasts and it isn't your turn. A
 long wait on a person costs one fetch more than before (5, 10, 20, 30,
 40 s instead of 5, 10, 20, 40 s).
 
-## A tap shows at once (2.0)
+## A tap shows at once (1.13)
 
 Your own action must change the screen in the frame of the tap, settle
 on the referee's answer without going back first, and be taken back if
@@ -678,6 +678,74 @@ One read more per asking tick (`cost_test`: "deaf, with its cards");
 nothing for anyone else. Before: no cards, every turn ran out. Now: 14
 of his own moves in 3 minutes, cards 2.4 s at worst after the deal. A
 1.12 referee ignores `cards`; a 1.12 app never sends it.
+
+## The referee awake before the first move (1.13)
+
+Cloud Run runs the referee with `--min-instances 0`: after a quiet spell
+(up to 15 minutes, no promise) the next request starts an instance, which
+takes seconds. So the app sends one request that asks nothing before the
+first that matters: `GET /health` (no sign-in, no Firestore), through the
+same client as every call (`RefereeHttp.ping`), so the TLS handshake is
+done too. Phones keep that connection open 50 s between calls
+(`referee_client_io.dart`; dart:io's 15 s dropped it between 20 s
+check-ins).
+
+`PartyService.warm()` pings only if the referee hasn't answered anything
+(a call, a refusal, a ping) for `warmFor` (5 min), one at a time. Called:
+
+| When | Where |
+|---|---|
+| The app opens (before Firebase has started and signed in) | `main.dart` `_goOnline`, and the service's constructor |
+| Back in front | `PartyService._awayChanged` |
+| The party screen, a shared table, the Poker Lounge opens; in a party, any menu | `_doingChanged` (`Doing`), `WakesReferee` |
+| A join or friend link, a tapped notification, an invite arriving | `_linkArrived`, `Social._tap` / `_note` |
+| A party game's screen opens | `showing` |
+| Every 2 min while a party / table / game screen is in front | `keepWarm`, on `Social`'s heartbeat timer (no timer of its own) |
+
+Never in the background (`Away`), never for someone still on the welcome
+screen (`account.newPlayer`) unless they tapped a link, never while
+check-ins or moves are being answered anyway. The lobbies and the cash
+and blackjack tables call the referee the moment they open and every
+15-20 s after, so they need none.
+
+"Waking the tables…" (both lobbies) shows once the first look has taken
+`PartyService.wakeSaid` (1.5 s; it was 3 s): a quicker wake says nothing.
+`PartyService.waking` is the same for any other screen that wants it
+(true from 1.5 s into a ping until it answers); the party screen doesn't
+use it yet.
+
+Measured (`test/online/warm_test.dart`, a 6 s wake, 0.8 s a call, both
+phones left open 20 min first):
+
+| Party screen opened → first move landed | Before | With the ping |
+|---|---|---|
+| Start tapped 3 s after opening | 11.3 s | 8.3 s |
+| Start tapped 8 s after opening | 16.3 s | 10.3 s (no wake left to wait for) |
+| Party screen in front 40 min, then Start (call only) | 6.8 s | 0.8 s |
+
+The wake itself is no shorter: it starts earlier, by however long the
+player looks before tapping. The last row overstates the real app, where
+the hello every ten minutes mostly kept an instance up already; the ping
+closes that gap to six minutes at most. At launch the ping leads the
+hello only by Firebase starting and signing in. The first live document
+needs nothing: the wallet's listener opens Firestore's channel at sign-in.
+
+**Cost** (Cloud Run, request billing; prices as remembered, check the
+pricing page): a ping is a request billed at the 100 ms minimum of CPU
+and memory, and idle time between requests isn't billed. At about ten
+pings a player a day: 100 daily players ≈ 30,000 requests and 3,000
+vCPU-seconds a month; 1,000 ≈ 300,000 and 30,000. Both sit inside the
+free 2 million requests and 180,000 vCPU-seconds; past the free tier
+that would be about $0.12 + $0.75 a month for 1,000 players. A ping that
+wakes an instance nobody then uses costs its start-up (a few
+vCPU-seconds). No Firestore reads or writes.
+
+`--min-instances 1` would bill one idle instance around the clock: about
+$10 a month at 1 vCPU / 512 MiB. It removes the wake altogether (the
+waits above and "Waking the tables…" go, apart from a scale-up to a
+second instance) and makes the ping matter only for the handshake.
+`--cpu-boost` shortens a cold start at no standing cost. Not changed
+here: see `online.yml`.
 
 ## Check-ins at shared tables, and the heartbeat (2.0)
 

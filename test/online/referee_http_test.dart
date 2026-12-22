@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:duel/core/online/firebase_backend.dart';
 import 'package:duel/core/online/link_stats.dart';
 import 'package:duel/core/online/party.dart';
+import 'package:duel/core/online/referee_client_io.dart';
 import 'package:duel/core/online/referee_http.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -236,6 +237,42 @@ void main() {
       r.wire.post('/v1/parties', const {}, token: 't'),
       throwsA(isA<OnlineError>().having((e) => e.message, 'message', contains('server had a problem'))),
     );
+  });
+
+  test(
+    'the wake-up ping: GET /health, no sign-in, nothing in it; a failure is the caller\'s to shrug off',
+    () async {
+      final asked = <http.Request>[];
+      var status = 200;
+      final stats = LinkStats();
+      final wire = RefereeHttp(
+        'https://referee.test',
+        client: MockClient((q) async {
+          asked.add(q);
+          return http.Response('ok', status);
+        }),
+        stats: stats,
+      );
+      await wire.ping();
+      expect(asked.single.method, 'GET');
+      expect(asked.single.url.path, '/health');
+      expect(asked.single.headers.containsKey('authorization'), isFalse);
+      expect(asked.single.body, isEmpty);
+      expect(stats.pings, 1);
+      expect(stats.calls, 0, reason: 'not a call: the debug report counts it apart');
+      status = 503;
+      await expectLater(wire.ping(), throwsStateError);
+    },
+  );
+
+  test('phones keep the connection to the referee open between check-ins (20 s apart)', () {
+    // dart:io's own 15 s would drop it before the next tick, and the wake-up
+    // ping's handshake would be thrown away before the tap it was for.
+    expect(refereeIdle, greaterThan(const Duration(seconds: 20)));
+    expect(refereeIdle, lessThanOrEqualTo(const Duration(seconds: 60)));
+    final c = refereeClient();
+    expect(c, isA<http.Client>());
+    c.close();
   });
 
   test('live documents are counted while listened to, and let go when cancelled or done', () async {
