@@ -69,7 +69,7 @@ final List<HelperInfo> helpers = [
     id: 'scorer',
     title: 'Score counter',
     called: 'the score counter',
-    line: 'So nobody has to do the maths.',
+    line: 'The maths, handled.',
     icon: Icons.scoreboard_rounded,
     art: () => const ScoreArt(),
     color: Toon.blue,
