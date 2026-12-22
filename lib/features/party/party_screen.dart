@@ -20,6 +20,7 @@ import '../moderator/report.dart';
 import '../friends/add_friend.dart';
 import '../friends/link_device.dart' show QrPicture;
 import '../tabletop/helpers.dart';
+import '../../core/table/tally_line.dart';
 import 'arrival.dart';
 import 'lobby.dart';
 import 'quick_invite.dart';
@@ -381,6 +382,8 @@ class _PartyScreenState extends State<PartyScreen> {
       // Just in by an invite: whose party, and what happens next.
       ArrivalCard(party: party),
       NowPlaying(party: party),
+      // How the night stands, across games.
+      TallyLine(party: party, boxed: true, padding: const EdgeInsets.only(bottom: 12)),
       // The Tabletop helper the party has open, when it isn't on screen.
       const HelperBanner(),
       ToonBox(
