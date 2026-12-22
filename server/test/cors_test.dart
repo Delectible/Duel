@@ -49,6 +49,8 @@ void main() {
     for (final origin in [
       'https://evil.example',
       'https://duel.darkroomcamera.app.evil.example',
+      'https://duel.dingodigital.app.evil.example',
+      'https://dingodigital.app',
       'http://duel.darkroomcamera.app',
       'https://localhost:8080',
       'http://localhost.evil.example',

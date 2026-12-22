@@ -899,6 +899,20 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 79. A new address: duel.dingodigital.app (requested 2026-12-22)
+
+Luca: "change our domain to the new dingodigital.app for Duel without a
+significant overhaul". Two steps, so no shared link and no browser player is
+lost (a browser keeps its player per address):
+
+- [~] **79.1 Both addresses work**: app links, the referee and the site
+  accept duel.dingodigital.app beside duel.darkroomcamera.app. The address
+  must be live before the app ships.
+- [ ] **79.2 The new one is the one shared**, once most phones have 79.1:
+  invites, legal pages and store listings; the old address stays up and
+  offers browser players a one-tap move (a `/l/` link code). "Continue in the
+  app" keeps the old host, which every installed version knows.
+
 ### 78. Play Games and Game Center (requested 2026-12-22)
 
 Luca: "can we incorporate into Google play games?", then "yes start building

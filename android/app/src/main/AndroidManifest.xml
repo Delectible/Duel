@@ -46,6 +46,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="duel.darkroomcamera.app" />
+                <!-- The new address. It must be serving assetlinks.json before
+                     a build with this ships: Android 11 and older check
+                     every host, and one failing turns links off for all. -->
+                <data android:host="duel.dingodigital.app" />
                 <data android:pathPrefix="/j/" />
                 <data android:pathPrefix="/f/" />
                 <!-- "Continue in the app" from the browser (handoff_link.dart). -->

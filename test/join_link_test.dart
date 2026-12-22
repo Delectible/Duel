@@ -6,6 +6,7 @@ void main() {
     expect(JoinLink.codeIn('/j/AB12CD'), 'AB12CD');
     expect(JoinLink.codeIn('/j/ab12cd/'), 'AB12CD');
     expect(JoinLink.codeIn('https://duel.darkroomcamera.app/j/ab12cd?from=x'), 'AB12CD');
+    expect(JoinLink.codeIn('https://duel.dingodigital.app/j/ab12cd'), 'AB12CD', reason: 'the new address');
     expect(JoinLink.codeIn(JoinLink.url('XY34ZW')), 'XY34ZW');
     for (final no in [null, '/', '/j', '/j/', '/j/ABC', '/x/AB12CD', '/j/AB12CD/more', 'nonsense']) {
       expect(JoinLink.codeIn(no), isNull, reason: '$no');

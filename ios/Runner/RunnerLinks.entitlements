@@ -14,6 +14,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:duel.darkroomcamera.app</string>
+		<string>applinks:duel.dingodigital.app</string>
 	</array>
 </dict>
 </plist>

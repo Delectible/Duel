@@ -16,8 +16,9 @@ Middleware cors({Set<String> sites = webSites}) =>
       return res.change(headers: {'access-control-allow-origin': origin, 'vary': 'Origin'});
     };
 
-/// Where the browser version lives.
-const webSites = {'https://duel.darkroomcamera.app'};
+/// Where the browser version lives: its first address, and the one it's
+/// moving to (both stay: a browser's player is kept per address).
+const webSites = {'https://duel.darkroomcamera.app', 'https://duel.dingodigital.app'};
 
 /// [origin] may call: one of [sites], or a local dev server on any port.
 bool corsAllows(String origin, {Set<String> sites = webSites}) {
