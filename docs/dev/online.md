@@ -100,7 +100,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   next move / `rejoin`. Listeners: cache-only "missing" ignored, errors
   re-listen after 3 s and fetch (`/v1/matches/<id>/get`); the watchdog
   runs each second while a party game is on screen (`showing`; refetch
-  when overdue, rejoin an away seat; a finished game whose party has gone
+  when overdue or quiet, claim what's due, rejoin an away seat: "Waits
+  and who moves them along" below; a finished game whose party has gone
   quiet asks the party, which follows its next game); moves resent on
   network drops (~90 s) while the version stands; a left seat can't move
   (your other device shows `LeftCard`: Rejoin); background calls are
@@ -591,6 +592,39 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   deploys the rules and the referee (Cloud Run, us-east4) if
   secret `GCP_DEPLOY_KEY` and variable `FIREBASE_PROJECT` exist (made by
   `tool/online/setup_gcp.sh`). Server-only changes don't build the app.
+
+## Waits and who moves them along
+
+The referee has no scheduler, so everything timed happens when a phone
+asks. `test/online/stall_harness.dart` plays whole games on the test
+clock with slow calls (0.8 s there and back), late live documents
+(0.3 s), dead listeners and a sleeping referee; `stall_test.dart` holds
+the ceilings (`--dart-define=STALL_REPORT=true` prints the numbers).
+"Late" is from the moment something is due to the referee having done it;
+every phone then shows it one live document later (0.3 s in the tests).
+
+| Wait | Who asks, and when | Late, before | Now | Ceiling (test) |
+|---|---|---|---|---|
+| A person's turn clock (45 s; poker, card games, Four in a Row) | `PartyService._claimIfDue`: a timer for 1.5 s past the clock (`claimGrace`: a move sent in the last second wins), each person further round the table 0.7 s later (`claimStep`, `claimRank`); again every 4 s if nothing came of it | 2.3-7.8 s | 2.3 s | 3 s ("never moves") |
+| The same, table rebuilt or app reopened mid-turn | the turn's clock is the party's (`turnMsLeft`, from when the phone first heard of the turn, or the referee's `now` on a fetch), not each table's | up to a whole turn (22.5 s measured) | 3 s | 4.5 s ("mid-turn") |
+| A bot's roll in Bank! (`botWait`) | the same claim, 0.15 s past the wait (`botGrace`) | 3.8 s | 0.95 s | 1.5 s ("Bank!") |
+| Bots in other turn games | nobody: played in the mover's own call | 0 | 0 | |
+| Tournament: deals, bots, clocks, blinds | `TourneyLink`: a timer 0.1 s past `deadline`, 0.7 s more per person down the seats; its clock is the party's too | 0.8 s (2.9 s for a table opened late) | 0.8-1.1 s | 1.5 s ("tournament") |
+| Host deciding about a leaver (30 s) | `PausedCard`: any phone asks for the bot 1.5 s past it, every 4 s | 1.5-2.5 s | same | `lobby_test` |
+| Blackjack table: bets close (15 s), insurance (12 s), a turn (25 s), next round (4 s after the last) | `OnlineBjController._armDue`: a timer 0.15 s past it, 0.7 s more per person round the table; the check-in is the fallback | 2.7 s (up to 3 s) | 0.85 s | 1.5 s ("blackjack table") |
+| Cash table: a turn (30 s), next hand (2 s after this phone showed the last) | `OnlineCashController._second`, each second; the referee also checks on every check-in | 1.5-2.5 s | same | `cash_online_test` |
+| A move by someone else | the match's listener; the mover's own phone takes the call's answer | 0.3 s | same | 0.7 s |
+| The same, listener dead without a word (browsers) | the watchdog fetches after 4 s quiet, then at most 10 s apart (`quietMost`); once a fetch finds what the listener never brought (`listenerDead`) it fetches every 2.5 s while it isn't your turn and listens afresh every 30 s, until the listener brings something first | 16.8 s | 3.4 s | 5 s ("listener has died") |
+| A call that gets no answer (a connection gone stale) | `RefereeHttp.patience`: a repeatable call is asked again beside the first after 8 s; first answer counts | 20 s, then the resend | 8 s | `referee_http_test` |
+| The referee asleep (Cloud Run cold start) | calls wait for it; claims repeat every 4 s and the extra ones are told "there is still time" | the wake | the wake + 1.5 s | 10 s for a 6 s wake ("asleep") |
+| Waiting on a person, anything over 10 s | `WaitingOn` (in `OnlineGameFrame`): "Waiting for Sam… 23", then "Sam’s time is up…" | no word | the chip | "says whose" |
+
+Costs: a claim that loses the race is told "there is still time" and
+fetches the match (2 reads), which the stagger mostly avoids (Bank!, two
+phones, two minutes: 20 fetches before, 6 after). A dead listener costs
+one fetch (2 reads) every 2.5 s while it lasts and it isn't your turn. A
+long wait on a person costs one fetch more than before (5, 10, 20, 30,
+40 s instead of 5, 10, 20, 40 s).
 
 ## Leaving a party game
 
