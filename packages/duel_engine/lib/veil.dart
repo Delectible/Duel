@@ -78,6 +78,10 @@ class Veil {
 
   // --- What the engines ask ----------------------------------------------------------
 
+  /// A shuffled [deck], face down: a phone's is all backs.
+  List<PlayingCard> cover(List<PlayingCard> deck) =>
+      _referee ? deck : List.filled(deck.length, PlayingCard.hidden, growable: true);
+
   /// [card] goes to [player], face down: the card as this side sees it.
   PlayingCard give(int player, PlayingCard card) {
     if (_referee) {

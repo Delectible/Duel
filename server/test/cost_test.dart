@@ -189,6 +189,10 @@ void main() {
     await kind('draw', 'draw, Spades (2 people)', 4);
     await kind('play', 'move, Spades (2 people)', 2);
     await ref.endMatch(luca, m['id']! as String);
+    // Blitz: nearly every move ends a turn, and the next player draws.
+    await most('start Blitz (4 people)', 10, 7, 4, () async => m = await ref.startMatch(luca, four, 'blitz'));
+    await most('move, Blitz (4 people)', 3, 3, 3, move);
+    await ref.endMatch(luca, m['id']! as String);
     await most(
       "start Liar's Dice (4 people)",
       10,

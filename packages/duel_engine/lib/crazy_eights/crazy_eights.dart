@@ -52,7 +52,8 @@ class Won extends EightsEvent {
 class CrazyEights {
   CrazyEights({required this.players, required this.rng, int? dealer, this.veil}) {
     assert(players >= 2 && players <= 4);
-    final deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    var deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    deck = veil?.cover(deck) ?? deck;
     final perHand = players == 2 ? 7 : 5;
     hands = [for (var p = 0; p < players; p++) <PlayingCard>[]];
     final d = dealer ?? rng.nextInt(players);
@@ -155,7 +156,8 @@ class CrazyEights {
     if (!canDraw) throw StateError('Cannot draw');
     if (drawPile.isEmpty) {
       final keep = discard.removeLast();
-      drawPile.addAll(discard..shuffle(rng));
+      discard.shuffle(rng);
+      drawPile.addAll(veil?.cover(discard) ?? discard);
       discard
         ..clear()
         ..add(keep);

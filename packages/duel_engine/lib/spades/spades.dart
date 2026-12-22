@@ -192,7 +192,8 @@ class Spades {
     seen.clear();
     spadesBroken = false;
     tricksPlayed = 0;
-    final deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    var deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    deck = veil?.cover(deck) ?? deck;
     turn = (dealer + 1) % players;
     if (players == 4) {
       for (var i = 0; i < 52; i++) {

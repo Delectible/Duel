@@ -257,6 +257,7 @@ extension PartyPresence on Referee {
     'crazy8': (1, 14, 0),
     'gofish': (1, 14, 0),
     'spades': (1, 14, 0),
+    'blitz': (1, 14, 0),
   };
 
   /// Version [v] of the app is older than [since] (or unknown).

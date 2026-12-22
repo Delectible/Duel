@@ -2,12 +2,15 @@ import 'dart:convert';
 
 import 'package:duel/core/online/online_link.dart';
 import 'package:duel/core/session/away.dart';
+import 'package:duel/games/blitz/ui/blitz_controller.dart';
 import 'package:duel/games/crazy_eights/ui/eights_controller.dart';
 import 'package:duel/games/go_fish/ui/fish_controller.dart';
 import 'package:duel/games/spades/ui/spades_controller.dart';
+import 'package:duel_engine/blitz/blitz.dart' hide Drew;
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
+import 'package:duel_server/duel_server.dart' as server;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,6 +29,7 @@ void main() {
     'crazy8': _Eights.new,
     'gofish': _Fish.new,
     'spades': _Spades.new,
+    'blitz': _Blitz.new,
   };
 
   /// Each phone with the game's real controller, dealt.
@@ -34,12 +38,14 @@ void main() {
     String game, {
     int bots = 0,
     Map<String, Object?> options = const {},
+    Future<void> Function()? before,
   }) async {
     sim.srv
       ..lagAll = const Duration(milliseconds: 400)
       ..listenLagAll = const Duration(milliseconds: 300);
     await sim.party(['luca', 'sam'], bots: bots);
     await sim.start(game, options: options);
+    await before?.call();
     final tables = <String, _Table>{};
     for (final p in sim.phones.values) {
       // (Spades: partners are picked first.)
@@ -52,41 +58,46 @@ void main() {
     return tables;
   }
 
-  for (final game in games.keys) {
-    testWidgets('$game: two phones play to the end by their own taps, and never hold another\'s card', (
-      tester,
-    ) async {
-      final sim = Sim(tester, seed: 5);
-      final tables = await open(
-        sim,
-        game,
-        bots: game == 'spades' ? 2 : 1,
-        options: const {'target': 150, 'wars': 1},
-      );
-      var resets = 0;
-      for (final p in sim.phones.values) {
-        p.link!.onReset = () => resets++;
-      }
-      for (var t = 0; t < 4000000 && !tables.values.every((t) => t.over); t += 100) {
-        await sim.wait(100, step: 100);
-        for (final t in tables.values) {
-          // (One call at a time: at this pace a table runs ahead of the line.)
-          if (t.yours && !t.link.party.busy) t.act();
-          for (final c in t.others) {
-            expect(c.isHidden || t.seen.contains(c), isTrue, reason: '$c in another\'s hand on this phone');
+  for (final (game, bots) in [('crazy8', 1), ('gofish', 1), ('spades', 0), ('spades', 2), ('blitz', 1)]) {
+    testWidgets(
+      '$game with $bots bots: two phones play to the end by their own taps, and never hold another\'s card',
+      (tester) async {
+        final sim = Sim(tester, seed: 5);
+        final tables = await open(
+          sim,
+          game,
+          bots: game == 'spades' ? 2 : 1,
+          options: const {'target': 150, 'wars': 1},
+        );
+        var resets = 0;
+        for (final p in sim.phones.values) {
+          p.link!.onReset = () => resets++;
+        }
+        for (var t = 0; t < 4000000 && !tables.values.every((t) => t.over); t += 100) {
+          await sim.wait(100, step: 100);
+          for (final t in tables.values) {
+            // (One call at a time: at this pace a table runs ahead of the line.)
+            if (t.yours && !t.link.party.busy) t.act();
+            final seen = t.seen;
+            for (final c in t.others) {
+              expect(c.isHidden || seen.contains(c), isTrue, reason: '$c in another\'s hand on this phone');
+            }
+            expect(t.hand.every((c) => !c.isHidden), isTrue, reason: 'your own hand is all here');
           }
         }
-      }
-      expect(tables.values.every((t) => t.over), isTrue);
-      expect(sim.serverMatch!['status'], 'over');
-      expect(resets, 0, reason: 'no phone ever had to start its table again');
-      expect(jsonEncode(sim.serverMatch).contains('seed'), isFalse);
-      for (final t in tables.values) {
-        t.c.dispose();
-      }
-      await sim.dispose();
-    });
+        expect(tables.values.every((t) => t.over), isTrue);
+        expect(sim.serverMatch!['status'], 'over');
+        expect(resets, 0, reason: 'no phone ever had to start its table again');
+        expect(jsonEncode(sim.serverMatch).contains('seed'), isFalse);
+        for (final t in tables.values) {
+          t.c.dispose();
+        }
+        await sim.dispose();
+      },
+    );
+  }
 
+  for (final game in games.keys) {
     testWidgets('$game: a card to draw: the tap shows at once, the card comes with the answer', (
       tester,
     ) async {
@@ -146,6 +157,26 @@ void main() {
       await sim.dispose();
     });
 
+    testWidgets('$game: a game from before 1.14 (its seed in the match) is played on to the end', (
+      tester,
+    ) async {
+      final sim = Sim(tester, seed: 5);
+      final tables = await open(sim, game, options: const {'target': 150}, before: () => _asBefore(sim));
+      for (var t = 0; t < 4000000 && !tables.values.every((t) => t.over); t += 100) {
+        await sim.wait(100, step: 100);
+        for (final t in tables.values) {
+          expect(t.link.veil, isNull);
+          if (t.yours && !t.link.party.busy) t.act();
+        }
+      }
+      expect(tables.values.every((t) => t.over), isTrue);
+      expect(sim.serverMatch!['status'], 'over');
+      for (final t in tables.values) {
+        t.c.dispose();
+      }
+      await sim.dispose();
+    });
+
     testWidgets('$game: a phone whose live documents have died still gets its cards', (tester) async {
       final sim = Sim(tester, seed: 9);
       final tables = await open(sim, game);
@@ -171,6 +202,31 @@ void main() {
       }
       await sim.dispose();
     });
+  }
+}
+
+/// The match just started, as a referee from before 1.14 would have made
+/// it: the seed for everyone, no notes, nobody's own part.
+Future<void> _asBefore(Sim sim) async {
+  final match = sim.serverMatch!, id = match['id'];
+  final secret = sim.srv.store.docs['secrets/$id']!;
+  final state = {...(secret['state']! as Map).cast<String, Object?>()}
+    ..remove('v')
+    ..remove('open')
+    ..['seed'] = 1234567;
+  final rules = server.onlineGames[match['game']]!;
+  await sim.srv.store.transaction((tx) async {
+    tx.set('secrets/$id', {'state': state, 'hands': <String, Object?>{}});
+    tx.set('matches/$id', {...match, 'version': 2, 'state': rules.public(state), 'turn': rules.turn(state)});
+    for (final p in sim.phones.keys) {
+      tx.delete('matches/$id/hands/$p');
+    }
+  });
+  await sim.srv.publish();
+  await sim.wait(1000);
+  for (final p in sim.phones.values) {
+    expect((p.party.match!['state']! as Map)['seed'], 1234567);
+    p.reset();
   }
 }
 
@@ -296,7 +352,10 @@ class _Spades extends _Table {
   @override
   void act() {
     if (c.stage == SpadesStage.handOver) return c.nextHand();
-    if (c.yourDraw) return c.draw(keep: (_k++).isEven);
+    if (c.yourDraw) {
+      expect(c.game.offered!.isHidden, isFalse);
+      return c.draw(keep: (_k++).isEven);
+    }
     if (c.yourBidTurn) return c.bid();
     c.play(c.yourPlayable.first);
   }
@@ -309,10 +368,79 @@ class _Spades extends _Table {
   Iterable<PlayingCard> get others => [
     ...c.game.hands.skip(1).expand((h) => h),
     // (The top one is yours to see on your draw.)
-    ...c.game.stock.skip(c.game.turn == 0 ? 1 : 0),
+    ...c.game.stock.skip(c.yourDraw || c.passing ? 1 : 0),
   ];
   @override
   Set<PlayingCard> get seen => const {};
   @override
   bool get moved => !c.passing;
+}
+
+class _Blitz extends _Table {
+  _Blitz(super.link)
+    : c = BlitzController(bots: link.n - 1, difficulty: Difficulty.normal, link: link, pace: 0.05) {
+    c.addListener(_look);
+    _look();
+  }
+  @override
+  final BlitzController c;
+
+  @override
+  final Set<PlayingCard> seen = {};
+  void _look() => seen.addAll([
+    for (final castle in c.game.castles)
+      for (final cc in castle)
+        if (cc.faceUp) cc.card,
+    ...c.game.discard,
+  ]);
+
+  @override
+  bool get yours => c.yourTurn;
+  @override
+  bool get over => c.phase == BlitzPhase.over || c.game.isOut(0);
+  @override
+  bool get needsCard => c.game.reveals(_next);
+
+  BlitzMove get _next {
+    final moves = c.game.moves(0);
+    // (Hits first, so it ends.)
+    return moves.whereType<Strike>().firstOrNull ?? moves.first;
+  }
+
+  @override
+  void act() {
+    switch (_next) {
+      case Strike(:final card, :final target, :final index) ||
+          Scout(:final card, :final target, :final index):
+        c.select(card);
+        c.tapCastle(target, index);
+      case Fortify(:final card, :final index):
+        c.select(card);
+        c.tapCastle(0, index);
+      case Discard(:final card):
+        c.select(card);
+        c.throwAway();
+      case Pair():
+        c.pair();
+      case BlitzAttack(:final target):
+        c.blitz();
+        c.blitzAt(target);
+      case PassTurn():
+        c.pass();
+    }
+  }
+
+  @override
+  String sees() => c.commentary();
+  @override
+  List<PlayingCard> get hand => c.game.hands[0];
+  @override
+  Iterable<PlayingCard> get others => [
+    ...c.game.hands.skip(1).expand((h) => h),
+    for (final castle in c.game.castles)
+      for (final cc in castle)
+        if (!cc.faceUp) cc.card,
+  ];
+  @override
+  bool get moved => c.sent == null;
 }

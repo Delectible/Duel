@@ -5,7 +5,13 @@ import '../veil.dart';
 
 /// A card in a castle (home row): face down until revealed.
 class CastleCard {
-  CastleCard(this.card, {this.faceUp = false});
+  CastleCard(this.card, {this.faceUp = false, int? id}) : id = id ?? _made++;
+
+  static int _made = 0;
+
+  /// Which card it is, face down or up (a copy keeps it): what's on show
+  /// is matched to the castle by this.
+  final int id;
 
   /// [PlayingCard.hidden] while it's face down on a phone online.
   PlayingCard card;
@@ -296,7 +302,8 @@ class Blitz {
     this.origin = 0,
     this.veil,
   }) : assert(players >= 2 && players <= 6) {
-    final deck = [for (var d = 0; d < decksFor(players); d++) ...PlayingCard.fullDeck]..shuffle(rng);
+    var deck = [for (var d = 0; d < decksFor(players); d++) ...PlayingCard.fullDeck]..shuffle(rng);
+    deck = veil?.cover(deck) ?? deck;
     castles = [for (var p = 0; p < players; p++) <CastleCard>[]];
     hands = [for (var p = 0; p < players; p++) <PlayingCard>[]];
     for (var k = 0; k < castleSize; k++) {
@@ -608,7 +615,7 @@ class Blitz {
       ];
       if (losers.isEmpty) continue;
       final before = [
-        for (final c in castles) [for (final cc in c) CastleCard(cc.card, faceUp: cc.faceUp)],
+        for (final c in castles) [for (final cc in c) CastleCard(cc.card, faceUp: cc.faceUp, id: cc.id)],
       ];
       for (final p in losers) {
         final c = castles[p];
@@ -644,7 +651,8 @@ class Blitz {
   PlayingCard? _take() {
     if (drawPile.isEmpty) {
       if (discard.isEmpty) return null;
-      drawPile.addAll(discard..shuffle(rng));
+      discard.shuffle(rng);
+      drawPile.addAll(veil?.cover(discard) ?? discard);
       discard.clear();
       events.add(const Reshuffled());
     }

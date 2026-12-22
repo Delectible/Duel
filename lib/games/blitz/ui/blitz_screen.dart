@@ -222,7 +222,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
                     top: GameTopBar(
                       title: 'Blitz',
                       subtitle:
-                          '${widget.link != null ? 'With your party${_c.yourTurn ? ' · ${widget.link!.secondsLeft}s' : ''}' : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}'}'
+                          '${widget.link != null ? 'With your party${_c.yourTurn || _c.sent != null ? ' · ${widget.link!.secondsLeft}s' : ''}' : 'You + ${widget.bots} ${widget.bots == 1 ? 'bot' : 'bots'} · ${widget.difficulty.label}'}'
                           ' · $decks deck${decks == 1 ? '' : 's'}${widget.wars ? ' · Wars' : ''}',
                       onLeave: _leave,
                       ticket: _ticket,
@@ -231,11 +231,11 @@ class _BlitzScreenState extends State<BlitzScreen> {
                     ),
                     commentary: CommentaryStrip(
                       text: _c.commentary(),
-                      yourMove: _c.yourTurn,
+                      yourMove: _c.yourTurn || _c.sent != null,
                       leading: Icon(
                         _c.phase == BlitzPhase.blitzTarget ? Icons.flash_on_rounded : Icons.fort_rounded,
                         size: 28,
-                        color: _c.yourTurn ? Toon.inkLight : Toon.fg,
+                        color: _c.yourTurn || _c.sent != null ? Toon.inkLight : Toon.fg,
                       ),
                     ),
                     table: _Table(c: _c),
@@ -883,14 +883,10 @@ class _CastleState extends State<_Castle> {
   var _slots = <_Slot>[];
   int? _round;
 
-  /// Matches the shown cards to the castle: by card (the second of two
-  /// equal cards, with two decks, by order), keeping leaving ones in place.
+  /// Matches the shown cards to the castle, keeping leaving ones in place.
   void _sync() {
     final castle = widget.c.castle(widget.player);
-    final seen = <String, int>{};
-    final keys = [
-      for (final cc in castle) '${cc.card} ${seen['${cc.card}'] = (seen['${cc.card}'] ?? 0) + 1}',
-    ];
+    final keys = [for (final cc in castle) '${cc.id}'];
     if (_round != widget.c.round) {
       // A new game: dealt in with a pop, nothing to animate away.
       _round = widget.c.round;
@@ -977,7 +973,8 @@ class _CastleState extends State<_Castle> {
     final c = widget.c;
     final player = widget.player;
     final move = c.moveAt(player, i);
-    final ring = switch (move) {
+    // (Kept while the referee's answer to your tap there is on its way.)
+    final ring = switch (move ?? c.sentAt(player, i)) {
       Strike() => Toon.red,
       Scout() => Toon.blue,
       Fortify() => Toon.green,

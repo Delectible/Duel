@@ -61,9 +61,9 @@ abstract class SeededCardGame<G> extends OnlineGame {
     required Set<int> humans,
     Doc options = const {},
   }) => opened({
-    if (veils) 'v': 2,
+    'v': 2,
     // 62 bits: too many deals to try them all against your own hand.
-    'seed': veils ? (rng.nextInt(1 << 31) << 31) | rng.nextInt(1 << 31) : rng.nextInt(1 << 31),
+    'seed': (rng.nextInt(1 << 31) << 31) | rng.nextInt(1 << 31),
     'n': players,
     'dealer': (first + players - 1) % players,
     'order': [for (var i = 0; i < players; i++) i],
@@ -72,9 +72,6 @@ abstract class SeededCardGame<G> extends OnlineGame {
     'moves': <Doc>[],
     ...extraStart(players, rng, options),
   });
-
-  /// (Temporary, while the games move over one by one.)
-  bool get veils => false;
 
   /// Its phones don't have the seed (every match since 1.14).
   static bool veiled(Doc state) => state['v'] == 2;
@@ -210,8 +207,6 @@ class EightsGame extends SeededCardGame<CrazyEights> {
   const EightsGame();
 
   @override
-  bool get veils => true;
-  @override
   String get id => 'crazy8';
   @override
   int get minPlayers => 2;
@@ -259,8 +254,6 @@ class EightsGame extends SeededCardGame<CrazyEights> {
 class FishGame extends SeededCardGame<GoFish> {
   const FishGame();
 
-  @override
-  bool get veils => true;
   @override
   String get id => 'gofish';
   @override
@@ -315,8 +308,6 @@ class SpadesGame extends SeededCardGame<Spades> {
   @override
   Doc alsoPrivate(Spades g, int pos) => {if (g.offered != null && g.turn == pos) 'offer': '${g.offered}'};
 
-  @override
-  bool get veils => true;
   @override
   String get id => 'spades';
   @override

@@ -59,7 +59,8 @@ class GameEnded extends FishEvent {
 class GoFish {
   GoFish({required this.players, required this.rng, int? dealer, this.veil}) {
     assert(players >= 2 && players <= 6);
-    final deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    var deck = [...PlayingCard.fullDeck]..shuffle(rng);
+    deck = veil?.cover(deck) ?? deck;
     final perHand = players <= 3 ? 7 : 5;
     hands = [for (var p = 0; p < players; p++) <PlayingCard>[]];
     books = [for (var p = 0; p < players; p++) <int>[]];

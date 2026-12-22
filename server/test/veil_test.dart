@@ -22,6 +22,9 @@ void main() {
     ('gofish', 3, 2, const <String, Object?>{}),
     ('spades', 2, 0, const {'target': 150}),
     ('spades', 3, 1, const {'target': 150}),
+    ('blitz', 2, 0, const {'wars': true}),
+    ('blitz', 2, 1, const <String, Object?>{}),
+    ('blitz', 3, 1, const {'wars': true}),
   ]) {
     final name =
         '$game: $people people${bots > 0 ? ' and $bots bots' : ''}${options.isEmpty ? '' : ' $options'}';
@@ -331,7 +334,12 @@ void _apply(Object g, int p, Doc m) {
     case (final spades.Spades g, 'play'):
       g.play(p, card());
     case (final Blitz g, _):
-      g.apply(blitzMoveFromJson(m));
+      final move = blitzMoveFromJson(m);
+      if (!g.reveals(move)) {
+        // Played on your own phone the moment you tap: nothing to be told.
+        expect([m['up'], m['say'], (m['to'] as Map?)?['$p']], everyElement(isNull));
+      }
+      g.apply(move);
     default:
       fail('no such move: $m');
   }
@@ -358,6 +366,7 @@ void _same(Object real, Object phone, int? me) {
   switch ((real, phone)) {
     case (final eights.CrazyEights a, final eights.CrazyEights b):
       hands(a.hands, b.hands);
+      expect(b.drawPile.every((c) => c.isHidden), isTrue);
       expect(b.hands.indexed.where((h) => h.$1 != me).expand((h) => h.$2).every((c) => c.isHidden), isTrue);
       expect(
         (b.top, b.suit, b.turn, b.winner, b.drawPile.length, b.drawn != null, b.events.length),

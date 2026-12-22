@@ -137,7 +137,20 @@ class BlitzController extends ChangeNotifier implements Resumable {
 
   int get players => game.players;
 
-  bool get yourTurn => phase == BlitzPhase.playing && isYou(game.turn) && !game.isOver && !fighting;
+  bool get yourTurn =>
+      phase == BlitzPhase.playing && isYou(game.turn) && !game.isOver && !fighting && sent == null;
+
+  /// Online: your move that turns up or draws a card, on its way to the
+  /// referee (only it knows the card). What you tapped stays lit meanwhile.
+  BlitzMove? sent;
+
+  /// [sent], if it's aimed at castle card ([player], [index]).
+  BlitzMove? sentAt(int player, int index) => switch (sent) {
+    final Strike m when m.target == player && m.index == index => m,
+    final Scout m when m.target == player && m.index == index => m,
+    final Fortify m when player == 0 && m.index == index => m,
+    _ => null,
+  };
 
   List<BlitzMove> get _yours => yourTurn ? game.moves(0) : const [];
 
@@ -223,6 +236,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
 
   void _start(int bots) {
     selected = null;
+    sent = null;
     lastAction = null;
     lastWars = const [];
     fighting = false;
@@ -240,12 +254,13 @@ class BlitzController extends ChangeNotifier implements Resumable {
         wars: wars,
         first: (link.localDealer + 1) % n,
         origin: link.local(0),
+        veil: link.newVeil(),
       );
       _bots = List.filled(n, null);
       // Coming back to it: everything so far, at once.
       final caughtUp = link.cursor < link.moves.length;
       for (var m = link.next(); m != null; m = link.next()) {
-        link.cursor++;
+        link.took(m);
         game.apply(blitzMoveFromJson(m, link.local));
       }
       _after(caughtUp ? 300 : 1300, _step);
@@ -315,7 +330,9 @@ class BlitzController extends ChangeNotifier implements Resumable {
         return;
       }
       _after(isYou(p) ? 0 : 800 + _rng.nextInt(400), () {
-        link.cursor++;
+        link.took(m);
+        if (sent != null) selected = null;
+        sent = null;
         _play(blitzMoveFromJson(m, link.local));
         _after((game.isOver ? 900 : 1100) + _warPause, _step);
       });
@@ -430,8 +447,17 @@ class BlitzController extends ChangeNotifier implements Resumable {
 
   void _you(BlitzMove m) {
     if (game.turn != 0 || game.isOver) return;
+    final link = this.link;
+    if (link?.veil != null && game.reveals(m)) {
+      sent = m;
+      link!
+        ..waiting = _step
+        ..ask(blitzMoveToJson(m, link.pos));
+      _notify();
+      return;
+    }
     selected = null;
-    link?.send(blitzMoveToJson(m, link!.pos));
+    link?.send(blitzMoveToJson(m, link.pos));
     _play(m);
     _after((game.turn == 0 && !game.isOver ? 300 : 700) + _warPause, _step);
   }
@@ -456,6 +482,16 @@ class BlitzController extends ChangeNotifier implements Resumable {
       return 'BLITZ! Tap the castle to knock down (every face-up card goes).';
     }
     final said = _said();
+    if (sent case final m?) {
+      return switch (m) {
+        Strike(:final target) => 'Striking ${_whose(target)} castle…',
+        Scout(:final target) => 'Scouting ${_whose(target)} castle…',
+        Fortify() => 'Fortifying your castle…',
+        Pair(:final rank) => 'A pair of ${rankWord(rank)}s: drawing two…',
+        BlitzAttack(:final target) => 'BLITZ on ${_whose(target)} castle…',
+        Discard() || PassTurn() => 'Playing…',
+      };
+    }
     if (fighting) return said ?? 'War!';
     if (!yourTurn) {
       final p = game.turn;

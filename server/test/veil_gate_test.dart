@@ -12,7 +12,7 @@ void main() {
   const newLuca = Player(uid: 'luca', name: 'Luca', version: '1.14.0');
   const newSam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
   const kim = Player(uid: 'kim', name: 'Kim', version: '1.13.0');
-  const veiled = ['crazy8', 'gofish', 'spades'];
+  const veiled = ['crazy8', 'gofish', 'spades', 'blitz'];
 
   late MemoryStore store;
   late Referee ref;
