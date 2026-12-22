@@ -10,6 +10,7 @@ import '../account/stake.dart';
 import '../app_info.dart';
 import '../avatars/faces.dart';
 import '../session/away.dart';
+import '../session/live_scope.dart';
 import 'screen_kind.dart';
 
 typedef Doc = Map<String, Object?>;
@@ -1253,8 +1254,9 @@ class _Heard implements OnlineBackend {
 }
 
 /// The party, for every screen (null when this build can't go online).
-class PartyScope extends InheritedNotifier<PartyService> {
-  const PartyScope({super.key, required PartyService? party, required super.child}) : super(notifier: party);
+class PartyScope extends LiveScope<PartyService> {
+  const PartyScope({super.key, required PartyService? party, super.live, required super.child})
+    : super(notifier: party);
 
   static PartyService? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PartyScope>()?.notifier;

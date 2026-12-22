@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../avatars/faces.dart';
 import '../recap/recap.dart';
+import '../session/live_scope.dart';
 import 'achievements.dart';
 import 'profile_merge.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
@@ -1343,8 +1344,9 @@ class Account extends ChangeNotifier {
   };
 }
 
-class AccountScope extends InheritedNotifier<Account> {
-  const AccountScope({super.key, required Account account, required super.child}) : super(notifier: account);
+class AccountScope extends LiveScope<Account> {
+  const AccountScope({super.key, required Account account, super.live, required super.child})
+    : super(notifier: account);
 
   /// The account, rebuilding [context] when it changes.
   static Account of(BuildContext context) =>

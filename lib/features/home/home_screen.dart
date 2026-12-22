@@ -59,12 +59,33 @@ class HomeScreen extends StatelessWidget {
   @visibleForTesting
   static void debugArriveAgain() => _arrived = false;
 
+  // What acts on a change stays live (opening the party's game, following
+  // your other device, the daily bonus); what's only drawn goes quiet
+  // while another screen covers home: it used to be rebuilt, all of it, on
+  // every move of an online game and every tick of a slider in Settings.
+  @override
+  Widget build(BuildContext context) => _MatchWatcher(
+    child: DeviceFollower(
+      child: DailyStreak(
+        on: dailyStreak,
+        child: QuietWhenCovered(child: _HomePage(dailyStreak: dailyStreak)),
+      ),
+    ),
+  );
+}
+
+/// Home's page itself: you, the connection bar, the games.
+class _HomePage extends StatelessWidget {
+  const _HomePage({required this.dailyStreak});
+
+  final bool dailyStreak;
+
   @override
   Widget build(BuildContext context) {
     final setup = PlaySetupScope.of(context);
     final account = AccountScope.of(context);
-    final arrive = !_arrived;
-    if (arrive) WidgetsBinding.instance.addPostFrameCallback((_) => _arrived = true);
+    final arrive = !HomeScreen._arrived;
+    if (arrive) WidgetsBinding.instance.addPostFrameCallback((_) => HomeScreen._arrived = true);
     // Pinned games first (newest pin first), the rest as ever.
     final onHome = [
       for (final g in games)
@@ -155,58 +176,51 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
-    return _MatchWatcher(
-      child: DeviceFollower(
-        child: DailyStreak(
-          on: dailyStreak,
-          child: Scaffold(
-            body: SafeArea(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  // On its side: you and the connection bar on the left, the
-                  // games on the right.
-                  // A big window: more margin round it all.
-                  final m = roomy(box.maxWidth);
-                  if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
-                    final side = (box.maxWidth * 0.42).clamp(340.0, 400.0) + m;
-                    return Row(
-                      children: [
-                        SizedBox(
-                          width: side,
-                          child: ListView(
-                            padding: EdgeInsets.fromLTRB(16 + m, 12 + m / 3, 8, 16),
-                            children: header,
-                          ),
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // On its side: you and the connection bar on the left, the
+            // games on the right.
+            // A big window: more margin round it all.
+            final m = roomy(box.maxWidth);
+            if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 600) {
+              final side = (box.maxWidth * 0.42).clamp(340.0, 400.0) + m;
+              return Row(
+                children: [
+                  SizedBox(
+                    width: side,
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(16 + m, 12 + m / 3, 8, 16),
+                      children: header,
+                    ),
+                  ),
+                  Expanded(
+                    child: CustomScrollView(
+                      slivers: [
+                        grid(
+                          box.maxWidth - side - m,
+                          padding: EdgeInsets.fromLTRB(8, 14 + m / 3, 16 + m, 16),
+                          wide: true,
                         ),
-                        Expanded(
-                          child: CustomScrollView(
-                            slivers: [
-                              grid(
-                                box.maxWidth - side - m,
-                                padding: EdgeInsets.fromLTRB(8, 14 + m / 3, 16 + m, 16),
-                                wide: true,
-                              ),
-                              pinHint,
-                            ],
-                          ),
-                        ),
+                        pinHint,
                       ],
-                    );
-                  }
-                  return CustomScrollView(
-                    slivers: [
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(16 + m, 12, 16 + m, 0),
-                        sliver: SliverList.list(children: header),
-                      ),
-                      grid(box.maxWidth - 2 * m, padding: EdgeInsets.fromLTRB(16 + m, 0, 16 + m, 16)),
-                      pinHint,
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16 + m, 12, 16 + m, 0),
+                  sliver: SliverList.list(children: header),
+                ),
+                grid(box.maxWidth - 2 * m, padding: EdgeInsets.fromLTRB(16 + m, 0, 16 + m, 16)),
+                pinHint,
+              ],
+            );
+          },
         ),
       ),
     );

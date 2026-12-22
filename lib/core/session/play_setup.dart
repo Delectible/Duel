@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 
 import 'package:duel_engine/difficulty.dart';
 
+import '../account/account.dart';
 import '../online/party.dart';
+import 'live_scope.dart';
 
 /// Who you're playing with: bots, or a friend in a party.
 enum PlayMode { bots, friends }
@@ -68,8 +70,9 @@ class PlaySetup extends ChangeNotifier {
   }
 }
 
-class PlaySetupScope extends InheritedNotifier<PlaySetup> {
-  const PlaySetupScope({super.key, required PlaySetup setup, required super.child}) : super(notifier: setup);
+class PlaySetupScope extends LiveScope<PlaySetup> {
+  const PlaySetupScope({super.key, required PlaySetup setup, super.live, required super.child})
+    : super(notifier: setup);
 
   static PlaySetup of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PlaySetupScope>()!.notifier!;
@@ -79,4 +82,39 @@ class PlaySetupScope extends InheritedNotifier<PlaySetup> {
 
   static PlaySetup? read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<PlaySetupScope>()?.notifier;
+}
+
+/// [child] stops hearing of account, party and connection-bar changes
+/// while another screen fully covers it, and catches up (one rebuild) when
+/// it shows again. For a screen that stays under others for long: home.
+///
+/// "Covered" is what the navigator already works out for animations
+/// ([TickerMode] is off under an opaque route): under a dialog or a sheet
+/// the screen still shows, and stays live.
+///
+/// Only what is *drawn* from the scopes may sit inside: anything that must
+/// act on a change while hidden (opening the party's game) listens to the
+/// notifier itself, or sits outside.
+class QuietWhenCovered extends StatelessWidget {
+  const QuietWhenCovered({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final live = TickerMode.valuesOf(context).enabled;
+    // Depending on the scopes above costs this one small build per change;
+    // what's below is the same widget each time, so nothing else builds.
+    var scoped = child;
+    if (PlaySetupScope.maybeOf(context) case final setup?) {
+      scoped = PlaySetupScope(setup: setup, live: live, child: scoped);
+    }
+    if (context.getInheritedWidgetOfExactType<PartyScope>() != null) {
+      scoped = PartyScope(party: PartyScope.of(context), live: live, child: scoped);
+    }
+    if (AccountScope.maybeOf(context) case final account?) {
+      scoped = AccountScope(account: account, live: live, child: scoped);
+    }
+    return scoped;
+  }
 }
