@@ -121,6 +121,7 @@ extension Friends on Referee {
           title: 'New friend',
           body: '$myName added you as a friend',
           data: {'kind': 'friend', 'uid': p.uid},
+          ttl: const Duration(days: 1),
         ),
       );
       return {'friend': entry};
@@ -172,6 +173,9 @@ extension Friends on Referee {
       body: again ? 'Still waiting for you. Tap to join their party.' : 'Tap to join their party.',
       data: {'kind': 'invite', 'code': code, 'party': id, 'from': name, 'at': '$_now'},
       inboxOnly: again,
+      // An invite may wait for a phone that's out of reach, as long as
+      // the invite itself lasts (tapped later it has "run out").
+      ttl: inviteLife,
     );
     if (store case final Outbox out) await out.deliver([push]);
     return {'party': doc, if (again) 'reminded': true};

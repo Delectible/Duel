@@ -135,7 +135,7 @@ class Social extends ChangeNotifier {
     Doing.notifier.addListener(_later);
     party.addListener(_partyChanged);
     account.addListener(_accountChanged);
-    _lastName = _nameFace;
+    _lastName = '$_nameFace ${account.turnPush}';
     _beat = Timer.periodic(heartbeat, (_) async {
       if (Away.now) return;
       // A party, table or game in front: the referee is kept awake between
@@ -264,6 +264,8 @@ class Social extends ChangeNotifier {
     if (_slow) 'beat': heartbeat.inSeconds * slowBeats,
     'installId': _ids.installId,
     'fcm': ?_token,
+    // Notifications switched off here (1.13; an older referee ignores it).
+    if (!account.turnPush) 'mute': ['turn'],
     if (!_ids.keySent) 'restoreKey': ?_ids.key,
   };
 
@@ -340,7 +342,7 @@ class Social extends ChangeNotifier {
   }
 
   void _accountChanged() {
-    final now = _nameFace;
+    final now = '$_nameFace ${account.turnPush}';
     if (now == _lastName) return;
     _lastName = now;
     _later();

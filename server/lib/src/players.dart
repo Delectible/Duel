@@ -171,6 +171,17 @@ extension Players on Referee {
     }
     if (_text(b['label'], 30) case final label?) device['label'] = label;
     if (_text(b['fcm'], 4096) case final token?) device['fcm'] = token;
+    // Notifications switched off on this device (1.13: "Your turn").
+    final mute = [
+      if (b['mute'] case final List<Object?> kinds)
+        for (final k in kinds)
+          if (Outbox.mutable.contains(k)) k,
+    ];
+    if (mute.isEmpty) {
+      device.remove('mute');
+    } else {
+      device['mute'] = mute;
+    }
     if (_text(b['restoreKey'], 200) case final key? when key.length >= 16) {
       final hash = hashKey(key);
       device['restoreHash'] = hash;
@@ -493,6 +504,10 @@ extension Players on Referee {
           body: 'Tap to jump in.',
           data: {'kind': 'start', 'party': '${match['party']}', 'match': '${match['id']}'},
           onlyIfAway: true,
+          // One notification per party on the phone: "your turn" takes
+          // its place. Old news once the party has played on without you.
+          tag: 'game-${match['party']}',
+          ttl: startPushLife,
         ),
       );
     }
@@ -535,6 +550,7 @@ extension Players on Referee {
         data: {'kind': 'rematch', 'party': '${party['id']}', 'match': '${match['id']}'},
         onlyIfAway: true,
         tag: 'rematch-${match['id']}',
+        ttl: const Duration(minutes: 10),
       ),
     );
   }
@@ -549,6 +565,12 @@ extension Players on Referee {
     final gone = (match['gone'] as List?) ?? const [];
     if (bots[turn] != null || Referee._standIns(match).containsKey('$turn') || gone.contains(turn)) return;
     if (Referee._left(match).contains(turn)) return;
+    // Their last turn ran out: whatever their app last said, nobody's
+    // looking at this table, so this one goes out even to an app that
+    // counts as open (one killed without a goodbye counts for minutes).
+    final missed = ((match['timeouts'] as List?)?.elementAtOrNull(turn) as int? ?? 0) > 0;
+    final deadline = match['deadline'] as int?;
+    final left = deadline == null ? turnPushLeast : Duration(milliseconds: deadline - _now);
     Outbox.queue(
       tx,
       Push(
@@ -556,8 +578,20 @@ extension Players on Referee {
         title: 'Your turn',
         body: 'Your move in ${gameNames[match['game']] ?? 'your game'}.',
         data: {'kind': 'turn', 'party': '${match['party']}', 'match': '${match['id']}'},
-        onlyIfAway: true,
+        onlyIfAway: !missed,
+        noNote: true,
+        // Replaces the last one for this party (and "started"), and isn't
+        // worth having once the turn's clock has run out.
+        tag: 'game-${match['party']}',
+        ttl: left < turnPushLeast ? turnPushLeast : left,
       ),
     );
   }
+
+  /// A "your turn" notification is kept for a phone that's out of reach
+  /// until the turn runs out, and at least this long.
+  static const turnPushLeast = Duration(seconds: 20);
+
+  /// "Your party started…" is kept this long for a phone out of reach.
+  static const startPushLife = Duration(minutes: 5);
 }

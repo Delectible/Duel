@@ -747,6 +747,80 @@ second instance) and makes the ping matter only for the handshake.
 `--cpu-boost` shortens a cold start at no standing cost. Not changed
 here: see `online.yml`.
 
+## Notifications: when, how fast, where a tap lands (1.13)
+
+Every notification is queued in the transaction that caused it and sent
+right after its commit, in the same call (`Outbox`): the referee has no
+scheduler, so nothing is sent "later". What FCM is told:
+`FcmPusher.message` (Android `HIGH`, APNs priority 10, web push
+`Urgency: high`; `Push.ttl` → Android `ttl`, `apns-expiration`, web push
+`TTL`; `Push.tag` → Android tag + `collapse_key`, `apns-collapse-id`,
+web push tag).
+
+| Kind | Sent when | To | Kept for a phone out of reach | Replaces |
+|---|---|---|---|---|
+| `turn` "Your turn" | the move (or timeout claim) that made it your turn | you, if no device of yours is in the app; or whatever your app says, if your last turn ran out (the nudge) | the turn's own clock (45 s; at least 20 s) | the party's last `turn` / `start` (`game-<party>`) |
+| `start` "Your party started…" | the host's Start / rematch | each person away | 5 min | same tag |
+| `rematch` | someone asks, the host is away | the host | 10 min | `rematch-<match>` |
+| `invite` | a friend invites you | always (plus `inbox/{uid}` for an open app: the banner) | 5 min (`inviteLife`: after that the invite has run out anyway) | no |
+| `friend` "New friend" | someone adds you | always (+ inbox) | a day | no |
+| `ended` "Party over" | the host ends the party | inbox only: no notification | | |
+
+Not sent at all: shared tables (a cash or blackjack turn is 20-odd
+seconds and a bot plays it), a friend request
+(adding is mutual at once: the `friend` push is it), moderator notices
+(a report's outcome, a ban: the app says so on its next call), "you were
+removed from the party", your turn in a paused game resuming.
+
+**In the app** nothing is a system notification: `invite` / `friend`
+show the banner (`SocialWatcher._show`), `turn` / `start` are the game
+itself opening (`_MatchWatcher`), `rematch` its own notice. "In the app"
+is `Outbox.present`: a device that said hello within 4 minutes (plus its
+`beat` slack: up to 12 minutes for a 1.13 app) and didn't say it went
+away. An app says "away" the moment it's backgrounded; one that's killed
+or loses its network while in front counts as present until that runs
+out. That was the one way a turn push could be missing for minutes; now
+the first turn that runs out on such a device makes the next "your turn"
+go regardless (`_turnPush`: `timeouts[seat] > 0`), and playing a move
+makes it quiet again. A nudge at 20 s isn't possible without a caller:
+during your turn nobody calls the referee until your clock runs out
+(the others' watchdogs claim it), and that claim is where the nudge
+rides.
+
+**How late can one be?** After commit the send is awaited (5 s cap) in
+the call that caused it: the referee's side is one FCM request, about
+0.1-0.3 s. The player's read (`players/{uid}`) for an away-only push
+starts while the move is being saved. After that it's FCM / APNs: HIGH
+priority is immediate on a reachable phone; a phone out of reach gets it
+when it's back only if the lifetime above hasn't passed (before 1.13:
+up to four weeks later, each one stacking up). An iPhone in Low Power
+Mode or with Focus on may hold it; a browser only gets one while it's
+running (a closed desktop browser: when it next starts, within the TTL).
+
+**A tap** (`Social._tap` → `SocialWatcher._open`; from a closed app
+`push.initial()` → `pendingTap`): `invite` → `openInvite` (joins, then
+the party screen, a `jump`: back goes home); `friend` → Friends (a
+`jump`); `turn` / `start` / `rematch` → nothing to route: in that party
+the game opens by itself on top of home as soon as the party's match is
+heard (`_MatchWatcher`, the same on a cold start), so back from the
+table goes home; not in that party any more → the party screen. In the
+browser the notification's link is the site (an invite: its join link).
+A tap also starts the referee waking (`warm(asked: true)`).
+
+**Clearing.** One notification per party at most (the tag). Android
+clears Duel's notifications when the app comes to the front
+(`MainActivity.clearNotifications`). iOS and the browser leave a tapped
+one cleared and others in place until replaced; there is no badge count
+(`aps` carries none). Clearing on iOS needs native code or a plugin:
+not done.
+
+**Settings.** "Your turn" (Settings, online only): `Account.turnPush`,
+per device, sent as `mute: ['turn']` in the hello and kept on the
+device's entry; `Outbox.tokens(kind:)` skips it. Only `turn` may be muted
+(`Outbox.mutable`). A 1.12 referee ignores `mute`; a 1.12 app never
+sends it. Tests: `server/test/social_test.dart` ("game notifications"),
+`test/online/turn_push_test.dart`.
+
 ## Check-ins at shared tables, and the heartbeat (2.0)
 
 Presence used to be most of the calls and writes: a check-in every 5 s

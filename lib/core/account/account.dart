@@ -134,6 +134,7 @@ class Account extends ChangeNotifier {
   ThemeChoice _theme = ThemeChoice.system;
   bool _pokerOdds = true;
   bool _keepPlaying = true;
+  bool _turnPush = true;
   bool _sound = true;
   double _volume = 0.8;
   Track? _music = newMusic;
@@ -159,6 +160,11 @@ class Account extends ChangeNotifier {
   /// seconds. This device only.
   bool get keepPlaying => _keepPlaying;
   set keepPlaying(bool v) => _change(() => _keepPlaying = v);
+
+  /// "Your turn" notifications on this device (1.13; the referee is told
+  /// in the hello: `mute`).
+  bool get turnPush => _turnPush;
+  set turnPush(bool v) => _change(() => _turnPush = v);
 
   // --- How the app feels (this device only) -----------------------------------
 
@@ -434,6 +440,7 @@ class Account extends ChangeNotifier {
       'musicVolume': _musicVolume,
       if (!_sound) 'sound': false,
       if (!_keepPlaying) 'keepPlaying': false,
+      if (!_turnPush) 'turnPush': false,
       if (_ui.isNotEmpty) 'ui': _ui,
       'music': _music?.name ?? 'off',
       'wallet': true,
@@ -495,6 +502,7 @@ class Account extends ChangeNotifier {
     _theme = ThemeChoice.system;
     _pokerOdds = true;
     _keepPlaying = true;
+    _turnPush = true;
     _readUi(null);
     _sound = true;
     _music = newMusic;
@@ -1213,6 +1221,7 @@ class Account extends ChangeNotifier {
       _partyScreen = j['partyScreen'] == true;
       _pokerOdds = j['odds'] as bool? ?? true;
       _keepPlaying = j['keepPlaying'] as bool? ?? true;
+      _turnPush = j['turnPush'] as bool? ?? true;
       _readUi(j['ui']);
       _sound = j['sound'] as bool? ?? true;
       _volume = (j['volume'] as num?)?.toDouble() ?? 0.8;
@@ -1330,6 +1339,7 @@ class Account extends ChangeNotifier {
     if (_partyScreen) 'partyScreen': true,
     if (!_pokerOdds) 'odds': false,
     if (!_keepPlaying) 'keepPlaying': false,
+    if (!_turnPush) 'turnPush': false,
     if (_ui.isNotEmpty) 'ui': _ui,
     if (!_sound) 'sound': false,
     'volume': _volume,

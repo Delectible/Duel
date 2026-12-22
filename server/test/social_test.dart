@@ -656,10 +656,83 @@ void main() {
       now = now.add(const Duration(minutes: 1));
       match = await ref.claimTimeout(luca, match['id']! as String);
       expect(pusher.sent, isEmpty);
-      // Sam back in the app: Luca moves, no notification.
+      // Sam's app says it's open, but the last turn ran out on it: nobody's
+      // looking, so this turn is said all the same (1.13), without a note
+      // in the inbox (an app that is open shows the game).
       await sayHello(sam, fcm: 'sam-token');
+      final notes = memory.docs['inbox/sam'];
+      match = await ref.move(luca, match['id']! as String, match['version']! as int, {'column': 1});
+      expect(pusher.sent.map((s) => (s.token, s.push.data['kind'])), [('sam-token', 'turn')]);
+      expect(memory.docs['inbox/sam'], notes);
+      // Sam plays: here after all. The next turn is quiet again.
+      pusher.sent.clear();
+      match = await ref.move(sam, match['id']! as String, match['version']! as int, {'column': 2});
       match = await ref.move(luca, match['id']! as String, match['version']! as int, {'column': 1});
       expect(pusher.sent, isEmpty);
+    });
+
+    test(
+      'your turn lasts as long as the turn, and takes the place of the last one for that party (1.13)',
+      () async {
+        final party = await partyOfTwo();
+        var match = await ref.startMatch(luca, party['id']! as String, 'connect4');
+        final start = pusher.sent.single.push;
+        expect(start.tag, 'game-${party['id']}');
+        expect(start.ttl, const Duration(minutes: 5));
+        final seats = (match['seats']! as List).cast<String>();
+        if (seats[match['turn']! as int] == 'sam') {
+          match = await ref.move(sam, match['id']! as String, match['version']! as int, {'column': 3});
+        }
+        pusher.sent.clear();
+        match = await ref.move(luca, match['id']! as String, match['version']! as int, {'column': 0});
+        final turn = pusher.sent.single.push;
+        expect(turn.tag, start.tag, reason: 'one notification per party on the phone');
+        expect(turn.ttl, Duration(milliseconds: (match['deadline']! as int) - now.millisecondsSinceEpoch));
+        expect(turn.ttl!.inSeconds, inInclusiveRange(20, 60));
+        // As FCM gets it: at once on every platform, dropped once the turn is over.
+        final m = FcmPusher.message('t', turn, now);
+        final android = m['android']! as Map, apns = (m['apns']! as Map)['headers']! as Map;
+        final web = (m['webpush']! as Map)['headers']! as Map;
+        expect(android['priority'], 'HIGH');
+        expect(android['ttl'], '${turn.ttl!.inSeconds}s');
+        expect(android['collapse_key'], turn.tag);
+        expect((android['notification']! as Map)['tag'], turn.tag);
+        expect(apns['apns-priority'], '10');
+        expect(apns['apns-collapse-id'], turn.tag);
+        expect(apns['apns-expiration'], '${now.millisecondsSinceEpoch ~/ 1000 + turn.ttl!.inSeconds}');
+        expect(web, {'Urgency': 'high', 'TTL': '${turn.ttl!.inSeconds}'});
+        // One with no lifetime says nothing about it (FCM's own).
+        final plain = FcmPusher.message('t', const Push(uid: 'sam', title: 'a', body: 'b'), now);
+        expect((plain['android']! as Map).containsKey('ttl'), isFalse);
+        expect(((plain['apns']! as Map)['headers']! as Map).containsKey('apns-expiration'), isFalse);
+      },
+    );
+
+    test('"Your turn" switched off on a device: none there, the rest as before (1.13)', () async {
+      await sayHello(luca, fcm: 'luca-token', doing: {'kind': 'party'});
+      await ref.hello(sam, {
+        ...hello('phone-sam', name: 'Sam', away: true, fcm: 'sam-token'),
+        'mute': ['turn', 'invite'],
+      });
+      await ref.hello(sam, hello('tablet-sam', name: 'Sam', away: true, fcm: 'sam-tablet'));
+      expect(device('sam', 'phone-sam')['mute'], ['turn'], reason: 'only what may be switched off');
+      final party = await ref.createParty(luca);
+      await ref.joinParty(sam, party['code']! as String);
+      var match = await ref.startMatch(luca, party['id']! as String, 'connect4');
+      expect(pusher.sent.map((s) => s.token).toSet(), {
+        'sam-token',
+        'sam-tablet',
+      }, reason: 'the start still comes');
+      final seats = (match['seats']! as List).cast<String>();
+      if (seats[match['turn']! as int] == 'sam') {
+        match = await ref.move(sam, match['id']! as String, match['version']! as int, {'column': 3});
+      }
+      pusher.sent.clear();
+      match = await ref.move(luca, match['id']! as String, match['version']! as int, {'column': 0});
+      expect(pusher.sent.map((s) => (s.token, s.push.data['kind'])), [('sam-tablet', 'turn')]);
+      // Switched back on: the mark goes.
+      await ref.hello(sam, hello('phone-sam', name: 'Sam', away: true, fcm: 'sam-token'));
+      expect(device('sam', 'phone-sam').containsKey('mute'), isFalse);
     });
 
     test('a token FCM refuses is dropped', () async {
