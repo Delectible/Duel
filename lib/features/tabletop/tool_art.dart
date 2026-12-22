@@ -81,7 +81,7 @@ void _first(Canvas canvas) {
     cel(canvas, rrect(const Offset(1, 23), 25, 8, 3), cream, depth: 1.4);
     cel(canvas, _mitt, sun, depth: 3);
     glint(canvas, const Offset(-9.6, -24), const Offset(-9.6, -17));
-    for (final x in [5.4, 12]) {
+    for (final x in [5.4, 12.0]) {
       canvas.drawLine(Offset(x, -4.2), Offset(x, -0.6), ink(thin));
     }
     // Me! Me!
