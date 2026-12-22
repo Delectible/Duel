@@ -712,7 +712,7 @@ class OnlineCashController extends PokerController {
     } on OnlineError catch (e) {
       return e.message;
     } on Object {
-      return "Couldn't reach the table. Try again.";
+      return OnlineError.unreachable;
     }
   }
 
@@ -733,7 +733,7 @@ class OnlineCashController extends PokerController {
     } on OnlineError catch (e) {
       return e.message;
     } on Object {
-      return "Couldn't reach the table. Try again.";
+      return OnlineError.unreachable;
     }
   }
 

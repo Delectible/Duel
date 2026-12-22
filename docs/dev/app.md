@@ -37,6 +37,29 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `FaceRing` (a seat's face in its ring). `felts.dart`: `Felt` (green /
   blue / red / black by stake, `Felt.forLevel`; blackjack and cash
   tables); black tables wrap their cards in `GoldCards` (`card_view.dart`).
+- **The same cues at every table** (all in `table_bits.dart`; use them,
+  don't make a game's own):
+  - Your turn: `CommentaryStrip(yourMove:)` eases to yellow, nudges once
+    and ticks the phone (one shot: nothing repeats, `test/idle_test.dart`).
+    A long line is set smaller (14 down to 11) before it's cut.
+  - The number at the start of the strip: `ScorePill` (rolls, tints green
+    / red for a moment; `plain:` for counts like dice left).
+  - The end: `GameOverCard` (dims the table in, rises, buzzes once); a
+    custom end card wraps itself in `EndScrim` and calls `endBuzz`.
+  - A greyed-out action: `WhyNot(reason:)` round the button says why in a
+    2 s notice when it's tapped ("Nobody has bid yet").
+  - `GameTopBar` on a phone's side: title on one line, the subtitle
+    under the row on one line (both shrink to fit, never wrap).
+  - Touch: a pick `Haptics.tick()`, a move you make `.tap()` (cards
+    played, `SwipeToRoll`), your dice landing `.confirm()`
+    (`ThrownDice(buzz:)`), the end `.thud()` / `.confirm()` (`endBuzz`).
+  - Keys: every game screen has one `GameKeys` round its controls, each
+    key in its button's tooltip (`Desktop.keyTip`).
+  - Small motions go through `Motion.of` (implicit animations, deals,
+    flips, pops); timers and anything a controller waits on don't.
+  - `CardView` reads out as the card's name; art colours live in one
+    named place per game (`Tavern`, `Ember`, `Lounge`, `Casino`…), never
+    inline.
 - **Consistency across games:** a new game reuses these (deals, reveals,
   faces, speech bubbles, pops, sounds, live scores in the commentary
   strip) so every game feels the same; don't write a new animation for

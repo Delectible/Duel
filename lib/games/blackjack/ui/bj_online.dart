@@ -131,7 +131,7 @@ class OnlineBjController extends BjController {
       return e.message;
     } on Object {
       _troubled();
-      return "Couldn't reach the table. Try again.";
+      return OnlineError.unreachable;
     }
   }
 

@@ -11,6 +11,7 @@ import '../../../core/account/account.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/reconnecting.dart';
 import '../../../core/online/screen_kind.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/cards/card_view.dart';
@@ -378,7 +379,6 @@ class _CashScreenState extends State<CashScreen> {
                     c: _c,
                     name: stake.label,
                     online: _onlineTable,
-                    trouble: _online?.trouble ?? false,
                     pending: _pendingTopUp,
                     onLeave: _leave,
                     onTopUp: _account.balance > 0 && _maxTopUp > 0 ? _topUp : null,
@@ -395,6 +395,8 @@ class _CashScreenState extends State<CashScreen> {
                   ),
                   controls: ActionBar(c: _c),
                 ),
+                // The line's down: the chip every online screen shows.
+                if (_online case final online?) ReconnectingBar(on: online.trouble),
                 // Back from away: the hands folded for you meanwhile.
                 if (_online case final online?)
                   AwayNote(listenable: online, count: () => online.autoFolds, overTable: true),
@@ -473,7 +475,6 @@ class _CashHud extends StatelessWidget {
     required this.c,
     required this.name,
     required this.online,
-    required this.trouble,
     required this.pending,
     required this.onLeave,
     this.onTopUp,
@@ -482,7 +483,6 @@ class _CashHud extends StatelessWidget {
   final PokerController c;
   final String name;
   final bool online;
-  final bool trouble;
   final int pending;
   final VoidCallback onLeave;
   final VoidCallback? onTopUp;
@@ -518,10 +518,8 @@ class _CashHud extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    trouble
-                        ? 'Reconnecting…'
-                        : '${stakeRates((c.game as CashGame).stake, short: true)}'
-                              '${pending > 0 ? ' · +${chips(pending)} next hand' : ''}',
+                    '${stakeRates((c.game as CashGame).stake, short: true)}'
+                    '${pending > 0 ? ' · +${chips(pending)} next hand' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
