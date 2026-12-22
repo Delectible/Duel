@@ -184,13 +184,12 @@ class _EightsScreenState extends State<EightsScreen> {
                     commentary: _Commentary(c: _c),
                     table: _Table(c: _c),
                     // A keyboard: 1–9 play that card of your hand (left to
-                    // right), D draws.
+                    // right), or ← → walk along it and Enter / Space plays;
+                    // D draws.
                     controls: GameKeys(
                       keys: {
-                        ...GameKeys.numbered([
-                          for (final card in sortBySuit(_c.game.hands[0]))
-                            _c.yourPlayable.contains(card) ? () => _c.play(card) : null,
-                        ]),
+                        ..._c.focus.keys(_taps(_c)),
+                        ...GameKeys.numbered(_taps(_c)),
                         LogicalKeyboardKey.keyD: _c.yourTurn && _c.game.drawn == null && _c.game.canDraw
                             ? _c.draw
                             : null,
@@ -740,6 +739,21 @@ class _DealIn extends StatelessWidget {
 
 /// Your cards, fanned along the bottom. On your turn the ones that fit are
 /// lifted and lit; tap one to play it.
+/// What a tap on each card of your hand does, left to right (null: it
+/// can't be played now).
+List<VoidCallback?> _taps(EightsController c) {
+  final playable = c.watching ? const <PlayingCard>{} : c.yourPlayable.toSet();
+  return [
+    for (final card in sortBySuit(c.game.hands[0]))
+      playable.contains(card)
+          ? () {
+              Haptics.tap();
+              c.play(card);
+            }
+          : null,
+  ];
+}
+
 class _Hand extends StatelessWidget {
   const _Hand({required this.c, required this.cardWidth});
 
@@ -750,6 +764,7 @@ class _Hand extends StatelessWidget {
   Widget build(BuildContext context) {
     final hand = sortBySuit(c.game.hands[0]);
     final playable = c.yourPlayable.toSet();
+    final taps = _taps(c);
     final drawn = c.game.drawn;
     // Watching: the host's hand, face down, with their name.
     final watching = c.watching;
@@ -764,8 +779,7 @@ class _Hand extends StatelessWidget {
         final left = (box.maxWidth - total) / 2;
         return SizedBox(
           height: w * 1.4 + 26,
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: HandFan(
             children: [
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
@@ -782,19 +796,14 @@ class _Hand extends StatelessWidget {
                         ? CardView(card: null, width: w, faceUp: false)
                         : GestureDetector(
                             key: ValueKey('card ${card.id}'),
-                            onTap: playable.contains(card)
-                                ? () {
-                                    Haptics.tap();
-                                    c.play(card);
-                                  }
-                                : null,
+                            onTap: taps[i],
                             child: CardView(
                               card: card,
                               width: w,
                               glow: playable.contains(card) || card == drawn || card == c.pendingEight,
                               dim: c.yourTurn && !playable.contains(card),
                             ),
-                          ).lifts,
+                          ).liftsAt(c.focus, i),
                   ),
                 ),
               if (watching)
@@ -886,7 +895,7 @@ class _Actions extends StatelessWidget {
             child: ToonButton(
               key: const Key('draw'),
               color: stuck ? Toon.yellow : Toon.card,
-              tooltip: Desktop.keyTip(null, 'D; 1–9 play a card'),
+              tooltip: Desktop.keyTip(null, 'D; 1–9 play a card, or ← → and Enter'),
               onPressed: g.canDraw ? c.draw : null,
               child: Text(stuck ? 'Draw a card' : 'Draw instead'),
             ),

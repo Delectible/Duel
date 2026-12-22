@@ -206,21 +206,19 @@ class _SpadesScreenState extends State<SpadesScreen> {
                     ),
                     table: _Table(c: _c),
                     // A keyboard: 1–9 play that card of your hand (left to
-                    // right); bidding, ↑ ↓ and Enter; drawing, K keeps and P
+                    // right), or ← → walk along it and Enter / Space plays;
+                    // bidding, ↑ ↓ and Enter; drawing, K keeps and P
                     // passes.
                     controls: GameKeys(
                       keys: {
-                        ...GameKeys.numbered([
-                          for (final card in sortBySuit(_c.game.hands[0]))
-                            _c.yourPlayable.contains(card) ? () => _c.play(card) : null,
-                        ]),
+                        ..._c.focus.keys(_taps(_c), enter: _c.yourBidTurn ? _c.bid : null),
+                        ...GameKeys.numbered(_taps(_c)),
                         LogicalKeyboardKey.arrowUp: _c.yourBidTurn && _c.yourBid < 13
                             ? () => _c.setBid(_c.yourBid + 1)
                             : null,
                         LogicalKeyboardKey.arrowDown: _c.yourBidTurn && _c.yourBid > 0
                             ? () => _c.setBid(_c.yourBid - 1)
                             : null,
-                        LogicalKeyboardKey.enter: _c.yourBidTurn ? _c.bid : null,
                         LogicalKeyboardKey.keyK: _c.yourDraw ? () => _c.draw(keep: true) : null,
                         LogicalKeyboardKey.keyP: _c.yourDraw ? () => _c.draw(keep: false) : null,
                       },
@@ -726,6 +724,21 @@ class _Label extends StatelessWidget {
 
 /// Your cards, sorted by suit ([suitOrder]) and rank. On your turn the
 /// cards you may play lift up.
+/// What a tap on each card of your hand does, left to right (null: it
+/// can't be played now).
+List<VoidCallback?> _taps(SpadesController c) {
+  final playable = c.watching ? const <PlayingCard>{} : c.yourPlayable.toSet();
+  return [
+    for (final card in sortBySuit(c.game.hands[0]))
+      playable.contains(card)
+          ? () {
+              Haptics.tap();
+              c.play(card);
+            }
+          : null,
+  ];
+}
+
 class _Hand extends StatelessWidget {
   const _Hand({required this.c, required this.cardWidth});
 
@@ -736,6 +749,7 @@ class _Hand extends StatelessWidget {
   Widget build(BuildContext context) {
     final hand = sortBySuit(c.game.hands[0]);
     final playable = c.yourPlayable.toSet();
+    final taps = _taps(c);
     final dealing = c.stage == SpadesStage.dealing;
     return LayoutBuilder(
       builder: (context, box) {
@@ -747,8 +761,7 @@ class _Hand extends StatelessWidget {
         final left = (box.maxWidth - total) / 2;
         return SizedBox(
           height: w * 1.4 + 20,
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: HandFan(
             children: [
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
@@ -766,19 +779,14 @@ class _Hand extends StatelessWidget {
                         ? CardView(card: null, width: w, faceUp: false)
                         : GestureDetector(
                             key: ValueKey('card ${card.id}'),
-                            onTap: playable.contains(card)
-                                ? () {
-                                    Haptics.tap();
-                                    c.play(card);
-                                  }
-                                : null,
+                            onTap: taps[i],
                             child: CardView(
                               card: card,
                               width: w,
                               glow: playable.contains(card),
                               dim: c.yourPlay && !playable.contains(card),
                             ),
-                          ).lifts,
+                          ).liftsAt(c.focus, i),
                   ),
                 ),
             ],
@@ -898,7 +906,10 @@ class _Controls extends StatelessWidget {
       body = SizedBox(
         height: 50,
         child: Center(
-          child: Text(text, style: Toon.text(16, color: Toon.muted)),
+          child: KeyTip(
+            '1–9 play a card; ${KeyTip.hand}',
+            child: Text(text, style: Toon.text(16, color: Toon.muted)),
+          ),
         ),
       );
     }

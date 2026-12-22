@@ -197,9 +197,20 @@ class _FishScreenState extends State<FishScreen> {
                       leading: ScorePill(value: _c.game.books[0].length, label: 'books', minWidth: 46),
                     ),
                     table: _Table(c: _c),
-                    // A keyboard: F goes fishing.
+                    // A keyboard: ← → walk along your hand, Enter or Space
+                    // picks that rank, 1–3 ask that player (left to
+                    // right); F goes fishing.
                     controls: GameKeys(
-                      keys: {LogicalKeyboardKey.keyF: _c.youMustFish ? _c.fish : null},
+                      keys: {
+                        ..._c.focus.keys(_taps(_c)),
+                        ...GameKeys.numbered([
+                          for (var p = 1; p < _c.game.players; p++)
+                            _c.yourTurn && _c.selected != null && _c.game.targets(0).contains(p)
+                                ? () => _c.askPlayer(p)
+                                : null,
+                        ]),
+                        LogicalKeyboardKey.keyF: _c.youMustFish ? _c.fish : null,
+                      },
                       child: _Actions(c: _c),
                     ),
                   ),
@@ -646,7 +657,8 @@ class _Opponent extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: Toon.box(Toon.yellow, radius: 8, shadow: 2),
                     child: Text(
-                      'Ask',
+                      // On a desktop: the key that asks them.
+                      Desktop.hints ? 'Ask · $player' : 'Ask',
                       style: Toon.text(12, weight: FontWeight.w700, color: Toon.inkLight),
                     ),
                   ),
@@ -657,6 +669,21 @@ class _Opponent extends StatelessWidget {
       ),
     ).clickable;
   }
+}
+
+/// What a tap on each card of your hand does, left to right (null: not
+/// now): asks for its rank.
+List<VoidCallback?> _taps(FishController c) {
+  final canPick = !c.watching && c.yourTurn && !c.game.mustFish;
+  return [
+    for (final card in sortByRank(c.game.hands[0]))
+      canPick
+          ? () {
+              Haptics.tick();
+              c.pick(card.rank);
+            }
+          : null,
+  ];
 }
 
 /// Your cards, sorted by rank. On your turn tap one to ask for its rank;
@@ -670,7 +697,7 @@ class _Hand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hand = sortByRank(c.game.hands[0]);
-    final canPick = c.yourTurn && !c.game.mustFish;
+    final taps = _taps(c);
     // Watching: the host's hand, face down, with their name.
     final watching = c.watching;
     return LayoutBuilder(
@@ -683,8 +710,7 @@ class _Hand extends StatelessWidget {
         final left = (box.maxWidth - total) / 2;
         return SizedBox(
           height: w * 1.4 + 22,
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: HandFan(
             children: [
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
@@ -701,14 +727,9 @@ class _Hand extends StatelessWidget {
                         ? CardView(card: null, width: w, faceUp: false)
                         : GestureDetector(
                             key: ValueKey('card ${card.id}'),
-                            onTap: canPick
-                                ? () {
-                                    Haptics.tick();
-                                    c.pick(card.rank);
-                                  }
-                                : null,
+                            onTap: taps[i],
                             child: CardView(card: card, width: w, glow: c.selected == card.rank),
-                          ).lifts,
+                          ).liftsAt(c.focus, i),
                   ),
                 ),
               if (watching)
@@ -755,6 +776,7 @@ class _Actions extends StatelessWidget {
       body = ToonButton(
         key: const Key('cancel ask'),
         color: Toon.card,
+        tooltip: Desktop.keyTip(null, '1–${c.game.players - 1} ask that player'),
         onPressed: () => c.pick(c.selected!),
         child: Text('Not ${rankPlural(c.selected!)} after all'),
       );
@@ -762,17 +784,20 @@ class _Actions extends StatelessWidget {
       body = SizedBox(
         height: 48,
         child: Center(
-          child: Text(
-            c.phase == FishPhase.dealing
-                ? 'Dealing…'
-                : c.yourTurn
-                ? Desktop.words('Tap a card to ask for its rank')
-                : (c.game.isOver
-                      ? ''
-                      : c.isYou(c.game.turn)
-                      ? 'Your turn'
-                      : "${c.personas[c.game.turn].name}'s turn"),
-            style: Toon.text(16, color: Toon.muted),
+          child: KeyTip(
+            KeyTip.hand,
+            child: Text(
+              c.phase == FishPhase.dealing
+                  ? 'Dealing…'
+                  : c.yourTurn
+                  ? Desktop.words('Tap a card to ask for its rank')
+                  : (c.game.isOver
+                        ? ''
+                        : c.isYou(c.game.turn)
+                        ? 'Your turn'
+                        : "${c.personas[c.game.turn].name}'s turn"),
+              style: Toon.text(16, color: Toon.muted),
+            ),
           ),
         ),
       );

@@ -54,7 +54,19 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
     played, `SwipeToRoll`), your dice landing `.confirm()`
     (`ThrownDice(buzz:)`), the end `.thud()` / `.confirm()` (`endBuzz`).
   - Keys: every game screen has one `GameKeys` round its controls, each
-    key in its button's tooltip (`Desktop.keyTip`).
+    key in its button's tooltip (`Desktop.keyTip`; `KeyTip` round a hint
+    with no button).
+  - Your hand (`core/web/desktop.dart`): the cards sit in a `HandFan`
+    (a `Stack`), each tap detector ends `.liftsAt(c.focus, i)` (`.lifts`
+    for tiles). A card you can play or pick rises 8 under the mouse and
+    is drawn in front (hits stay where the cards rest), sinks 3 while
+    pressed (fingers too), on top of the game's own lift; a card you
+    can't play doesn't move. `c.focus` (`HandFocus`, on the controller)
+    is the keyboard's place: spread `c.focus.keys(taps)` into `GameKeys`
+    (← → walk the live cards, Enter / Space click; `enter:` for what
+    Enter does otherwise, `keep:` where you pick several). `taps` is one
+    list per screen (`_taps(c)`), shared by the hand and the keys.
+    `test/card_hover_test.dart`, `test/desktop_input_test.dart`.
   - Small motions go through `Motion.of` (implicit animations, deals,
     flips, pops); timers and anything a controller waits on don't.
   - `CardView` reads out as the card's name; art colours live in one

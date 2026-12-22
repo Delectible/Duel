@@ -494,7 +494,7 @@ class _Table extends StatelessWidget {
         final up = c.selected == i;
         final waiting = c.stage == MjStage.calling && c.calls.any((x) => _uses(x, g.discard!, t));
         Widget tile = AnimatedSlide(
-          duration: const Duration(milliseconds: 120),
+          duration: Motion.of(Motion.fast),
           offset: Offset(0, up ? -geo.lift / tileHeight(geo.hw) : 0),
           child: MjTileView(tile: t, width: geo.hw, glow: up || waiting),
         );

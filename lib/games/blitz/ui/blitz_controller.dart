@@ -13,6 +13,7 @@ import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/web/desktop.dart';
 import '../blitz_notes.dart';
 
 enum BlitzPhase {
@@ -35,6 +36,9 @@ enum BlitzPhase {
 /// the castles (a strike, a scout, a fortify), and Pair / Blitz light up
 /// when your hand allows them.
 class BlitzController extends ChangeNotifier implements Resumable {
+  /// Where the keyboard is in your hand (← →).
+  final focus = HandFocus();
+
   BlitzController({
     required int bots,
     required this.difficulty,

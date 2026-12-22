@@ -35,7 +35,8 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   Settings; FCM `webpush.fcm_options.link` = the join link).
 - Desktop (`core/web/desktop.dart`, `core/theme/context_menu.dart`):
   `.clickable` / `.lifts` / `.tileLift` on tap `GestureDetector`s (hand
-  cursor, hover lift; always wrapped, so toggling `onTap` keeps the tree),
+  cursor, hover lift; always wrapped, so toggling `onTap` keeps the tree;
+  cards in a hand: `HandFan` + `.liftsAt`, keys via `HandFocus`, app.md),
   `ContextMenuRegion` for right-click menus (the browser's is off on the
   web), `GameKeys` per game screen (one per screen: it autofocuses; plain
   keys only, not while typing), `Desktop.keyTip` (key hints in tooltips,
