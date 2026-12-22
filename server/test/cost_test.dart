@@ -194,6 +194,35 @@ void main() {
     });
   });
 
+  // The Launch tab's counts and an error that spreads (1.14): they ride on
+  // writes that happen anyway, or are saved a few minutes' worth at a time.
+  test('the daily counts, and telling the moderators of an error', () async {
+    const new1 = Player(uid: 'new1', name: 'New', version: '1.14.0');
+    final body = {'installId': 'phone-new1', 'name': 'New', 'version': '1.14.0'};
+    await most('hello, a brand-new player', 3, 2, 4, () => ref.hello(new1, body));
+    final id = await party([luca, sam]);
+    final code = (await meter.inner.get('parties/$id'))!['code']! as String;
+    await most('join a party by its code (new player)', 5, 2, 5, () => ref.joinParty(new1, code));
+    now = now.add(const Duration(hours: 20));
+    await most('hello, back the next day', 2, 1, 3, () => ref.hello(new1, body));
+    await most('saving the counts (at most every 5 min)', 1, 1, 2, () => ref.saveNumbers(force: true));
+    await most('nothing to save', 0, 0, 0, () => ref.saveNumbers(force: true));
+
+    final browser = MemoryBrowser(meter.inner);
+    ref.lister = browser;
+    await meter.inner.transaction((tx) async => tx.set('mods/kim', {'since': 1}));
+    var n = 0;
+    Future<Doc> oops() =>
+        ref.oops(Player(uid: 'd${n++}', name: ''), {'error': 'Boom', 'stack': '#0 a', 'version': '1.14.0'});
+    await most('an error report', 1, 1, 2, oops);
+    for (var i = 0; i < 19; i++) {
+      await oops();
+    }
+    // (And the moderators' list, a query: a document each.)
+    await most('… the one that tells a moderator', 3, 3, 6, oops);
+    await most('… and the ones after it', 1, 1, 2, oops);
+  });
+
   // Since 2.0 an app checks in every 20 s and says so (`beat`), and
   // says hello every ten minutes: see `Presence` and `Outbox.slackOf`.
   test('the shared tables and an open app, checking in the slow way (2.0)', () async {

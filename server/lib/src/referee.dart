@@ -26,6 +26,7 @@ import 'poker_game.dart';
 import 'push.dart';
 import 'store.dart';
 import 'tokens.dart';
+import 'usage.dart' show pacificDay;
 
 part 'bj_tables.dart';
 part 'boards.dart';
@@ -47,6 +48,7 @@ part 'oops.dart';
 part 'mod_reports.dart';
 part 'mod_sanctions.dart';
 part 'friends.dart';
+part 'numbers.dart';
 part 'players.dart';
 part 'profiles.dart';
 part 'party_presence.dart';
@@ -169,8 +171,13 @@ class Referee {
 
   /// Notes on `players/{uid}` the party [uid] is in, so their other
   /// devices find it (the hello's answer: [PlayerRecords.hello]).
-  void _inParty(Tx tx, String uid, Doc? player, String id) {
-    if (player != null && player['party'] != id) tx.set('players/$uid', {...player, 'party': id});
+  /// [joined]: the party's document, when they've just come in.
+  void _inParty(Tx tx, String uid, Doc? player, String id, {Doc? joined}) {
+    if (player == null) return Outbox.after(tx, () => _joinedEarly(uid, id));
+    if (player['party'] == id) return;
+    final next = {...player, 'party': id};
+    if (joined != null) _follow(tx, uid, next, party: joined, joined: true);
+    tx.set('players/$uid', next);
   }
 
   /// Joins the party with [code]. Joining twice is fine.
@@ -198,7 +205,7 @@ class Referee {
     _seen(party, p.uid);
     await _tidyParty(tx, party, by: p.uid);
     _put(tx, 'parties/$id', party);
-    _inParty(tx, p.uid, player, id);
+    _inParty(tx, p.uid, player, id, joined: party);
     return party;
   });
 
@@ -228,7 +235,11 @@ class Referee {
     }
     // Their other devices stop following it (players/{uid}.party).
     final player = await tx.get('players/${p.uid}');
-    if (player != null && player['party'] == id) tx.set('players/${p.uid}', {...player}..remove('party'));
+    if (player != null && player['party'] == id) {
+      final next = {...player}..remove('party');
+      _follow(tx, p.uid, next, party: party);
+      tx.set('players/${p.uid}', next);
+    }
     final members = (party['members']! as List).cast<String>()..remove(p.uid);
     if (members.isEmpty) {
       final deck = await tx.get('deck/$id');
@@ -246,6 +257,9 @@ class Referee {
     (party['names']! as Map).remove(p.uid);
     (party['avatars']! as Map).remove(p.uid);
     (party['screens'] as Map?)?.remove(p.uid);
+    if (party['finished'] case final List<Object?> done) {
+      party['finished'] = done.where((m) => m != p.uid).toList();
+    }
     party['members'] = members;
     _put(tx, 'parties/$id', party);
   });
@@ -269,7 +283,11 @@ class Referee {
       await _save(tx, match, party: party);
     }
     for (final MapEntry(key: uid, value: player) in players.entries) {
-      if (player != null && player['party'] == id) tx.set('players/$uid', {...player}..remove('party'));
+      if (player != null && player['party'] == id) {
+        final next = {...player}..remove('party');
+        _follow(tx, uid, next, party: party);
+        tx.set('players/$uid', next);
+      }
     }
     tx.delete('parties/$id');
     tx.delete('codes/${party['code']}');
@@ -549,6 +567,7 @@ class Referee {
       'next': null,
       'createdAt': _now,
     };
+    _countAfter(tx, 'started:${game.id}');
     await _commit(tx, match, game, state, state);
     return match;
   }
@@ -1000,7 +1019,9 @@ class Referee {
     if (match['status'] == 'over' && match['noted'] != true) {
       match['noted'] = true;
       final p = party ?? await tx.get('parties/${match['party']}');
-      if (p != null && (p['playing'] as Map?)?['match'] == match['id']) {
+      final theirs = p != null && (p['playing'] as Map?)?['match'] == match['id'];
+      _finished(tx, match, theirs ? p : null);
+      if (theirs) {
         p['playing'] = null;
         // The night's tally rides on this same write.
         _nightTally(p, match);

@@ -254,6 +254,7 @@ extension BjTables on Referee {
     doc['seats'] = [
       for (final x in seats) x == null ? null : {...x},
     ];
+    _countAfter(tx, 'started:bj');
     if (doc['phase'] == 'idle' || doc['phase'] == null) _bjOpenBetting(table, doc);
     _bump(doc);
     await _bjPut(tx, table, doc, secret);

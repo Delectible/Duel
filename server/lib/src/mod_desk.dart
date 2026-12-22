@@ -28,6 +28,9 @@ import 'usage.dart';
 /// - parties {hours}             -> each party, its members and live game
 /// - usage                       -> each number against the free tier
 ///                                  (and, under `server`, what `server` says)
+/// - numbers                     -> is it working: new players, how far
+///                                  they get, who comes back, the games
+///                                  ([Numbers.report])
 /// - server                      -> this instance, every instance, errors
 /// - live                        -> who's online and what they're doing
 ///                                  (older apps; the overview has it)
@@ -164,6 +167,7 @@ class ModDesk {
         'parties' => partiesTab(hours: _int(body['hours']) ?? 6),
         'usage' => usageTab().then((u) async => {...u, 'server': await serverTab()}),
         'server' => serverTab(),
+        'numbers' => numbersTab(),
         'live' => liveTab(),
         'players' => playersTab(q: _str(body['q']), after: body['after']),
         'player' => playerDetail(_need(body, 'uid')),
@@ -253,6 +257,15 @@ class ModDesk {
       }
     }
     return usageReport(now: now, use: stats.estimate(), exact: false, note: note);
+  });
+
+  // --- Is it working? --------------------------------------------------------------
+
+  /// The Launch tab ([Numbers.report]): one read (and one write, if this
+  /// instance had counts waiting).
+  Future<Doc> numbersTab() => _cached('numbers', const Duration(minutes: 1), () async {
+    await referee.saveNumbers(force: true);
+    return Numbers.report(await store.get(Numbers.path), _clock());
   });
 
   // --- Server -----------------------------------------------------------------------
@@ -964,7 +977,9 @@ class ModDesk {
             for (final f in await browser.list(
               const DocQuery('oops', orderBy: 'last', descending: true, limit: 30),
             ))
-              {'id': f.id, ...f.doc}..remove('expireAt'),
+              {'id': f.id, ...f.doc}
+                ..remove('expireAt')
+                ..remove('recent'),
           ],
           'words': config['words'] ?? const <Object?>[],
           'allow': config['allow'] ?? const <Object?>[],

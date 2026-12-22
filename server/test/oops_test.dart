@@ -120,7 +120,7 @@ void main() {
     expect(doc['source'], 'server');
     expect(doc['error'], contains('boom'));
     expect(doc['screens'], {'POST v1/parties': 1});
-    // Twenty more: the same document, and never more than the hour allows.
+    // Twenty more: the same document, every one counted.
     for (var i = 0; i < 20; i++) {
       await broken(
         Request(
@@ -132,7 +132,7 @@ void main() {
       );
     }
     await Future<void>.delayed(Duration.zero);
-    expect(kept().single['count'], Oopses.perUidHour);
+    expect(kept().single['count'], 21);
   });
 }
 
