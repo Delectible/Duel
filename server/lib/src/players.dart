@@ -33,7 +33,7 @@ extension Players on Referee {
   set tokens(TokenMinter m) => _minters[this] = m;
 
   /// A hello with nothing new only writes once `seen` is this old (the app
-  /// says hello every two minutes while it's open; since 2.0 every ten,
+  /// says hello every two minutes while it's open; since 1.13 every ten,
   /// and says so: `beat`, see [Outbox.slackOf]).
   static const fresh = Duration(seconds: 100);
 

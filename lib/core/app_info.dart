@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.12.1';
+  static const version = '1.13.0';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,14 +24,26 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'A polish pass everywhere. Settings is rebuilt with real switches and sliders, plus Reduce motion '
-      'and Vibration. Hold a game on home to pin it, and jump back into your last games. Your turn is '
-      'easier to spot, scores roll, greyed-out buttons say why, and every game has keyboard shortcuts on '
-      'a computer. Online play is quicker, uses less battery and rides out short network drops. You can '
-      'report a player, and offensive names are screened.';
+      'Online play feels immediate: your taps show at once, and waits no longer leave a game hanging. '
+      'American Mahjong arrives, with a full card of hands. Every game has a new icon, and the intro is '
+      'new too. Invites show whose party it is, home brings back the people you last played with, and '
+      'the night keeps score across games. In Settings you can block a player, delete your data or turn '
+      'off turn notifications.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
+    (
+      '1.13',
+      [
+        'Online taps show at once',
+        'American Mahjong',
+        'New icons and a new intro',
+        'The night’s score across games',
+        'Last table, dealt in again',
+        'Browser player to app',
+        'Block a player, delete your data',
+      ],
+    ),
     (
       '1.12',
       [

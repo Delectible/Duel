@@ -74,6 +74,14 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   }
 
+  /// 18 or over, the step before a name.
+  Future<void> adult(WidgetTester tester) async {
+    await tester.ensureVisible(find.byKey(const Key('intro ok')));
+    await tester.tap(find.byKey(const Key('intro ok')));
+    await wait();
+    expect(find.byKey(const Key('invite hello')), findsOneWidget, reason: 'still says whose party');
+  }
+
   final sizes = {
     'small': phones['small']!,
     'pixel9pro': phones['pixel9pro']!,
@@ -93,6 +101,8 @@ void main() {
       // Before a name: whose party the link leads to.
       expect(find.byKey(const Key('invite hello')), findsOneWidget);
       expect(find.text('Sam dealt you in'), findsOneWidget);
+      await shot(tester, 'j1_${device}_0_age');
+      await adult(tester);
       await shot(tester, 'j1_${device}_1_first_run');
       await tester.enterText(find.byKey(const Key('welcome name')), 'Ana');
       await tester.pump();
@@ -126,6 +136,7 @@ void main() {
       await wait(600);
       expect(find.textContaining('Goofspiel is on'), findsOneWidget);
       await shot(tester, 'j1_${device}_4a_first_run_game_on');
+      await adult(tester);
       await tester.enterText(find.byKey(const Key('welcome name')), 'Ana');
       await tester.pump();
       await tester.ensureVisible(find.byKey(const Key('welcome go')));

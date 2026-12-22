@@ -902,7 +902,8 @@ Bots first; online with a party comes later (each needs the referee).
 ### 73. Road to 2.0, the public release (requested 2026-12-22)
 
 Duel 2.0 goes live on the App Store and Google Play. Luca: do as much
-as possible, then ask thoroughly where direction is needed.
+as possible, then ask thoroughly where direction is needed. Later: ship
+it as 1.13; 2.0 comes after testing.
 
 - [~] **73.1 A phone's performance read**: needs a Copy report from
   Luca's phone (the report records start-up steps and slow frames).
@@ -933,6 +934,11 @@ as possible, then ask thoroughly where direction is needed.
   the stores; ideas from other apps, most important first.
 - [~] **73.15 Words**: every tagline and blurb checked: makes sense, is
   needed, is short, and has some style (dry and clever, no puns).
+- [~] **73.16 Safety and store rules**: delete my data, block a player,
+  terms and 18-or-over, moderators' switches, limits on reported pips.
+- [~] **73.17 The roadmap**: the checklist remade as a page Luca edits and
+  Claude reads; keeping it is part of the Development Method.
+- [~] **73.18 Asked again**: the last party's people, one tap from home.
 
 ### 72. Studio polish: server, moderation, design (requested 2026-12-21)
 

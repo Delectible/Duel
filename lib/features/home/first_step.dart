@@ -7,6 +7,7 @@ import '../../core/account/account.dart';
 import '../../core/legal.dart';
 import '../../core/theme/ghost_mark.dart';
 import '../../core/theme/toon.dart';
+import '../party/arrival.dart';
 
 /// The step before a name, once on each device: "Are you 18 or over?"
 /// (Duel has poker and blackjack for pretend money) and the Terms, in one
@@ -126,6 +127,8 @@ class FirstStepScreen extends StatelessWidget {
             ],
           ]
         : [
+            // Opened by an invite link: whose party it leads to, first.
+            const InviteHello(),
             const Center(child: GhostMark(size: 72)),
             const SizedBox(height: 14),
             Text(
