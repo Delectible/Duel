@@ -44,7 +44,7 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   `WheelStep`. `ToonButton`: Tab / Enter / Space, right click = its
   `onLongPress`. Touch words: `Desktop.words` (click, not tap; app.md);
   Who's first (`TurnPicker`) takes clicks: each player clicks a spot,
-  a click on one takes it back, then wait. Debug menu: hold About in Settings 5 s, or right-click
+  a click on one takes it back, then wait. Debug menu: Settings, Developer (hold About 5 s to unlock), or right-click
   it twice on desktop (`DebugDoor`). index.html: Ctrl + wheel zooms the
   page, no overscroll / selection, `beforeinstallprompt` kept for
   `WebPage.install`; the tab title follows `Doing` (`tabTitle`).

@@ -200,9 +200,16 @@ abstract final class Frames {
   /// A screen came to the top: its name once it's built.
   static void _top(Route<Object?>? route) {
     if (route == null) return;
-    // (Until then it's the opening of a screen all the same.)
-    onScreen('a new screen');
-    SchedulerBinding.instance.addPostFrameCallback((_) => _screen = nameOf(route));
+    // (Until then it's a screen opening all the same: the frames counted so
+    // far become its own, before their times come in.)
+    const opening = 'a new screen';
+    onScreen(opening);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _screen = nameOf(route);
+      for (var i = 0; i < _keep; i++) {
+        if (_what[i].$1 == opening) _what[i] = (_screen, _what[i].$2);
+      }
+    });
   }
 
   /// The menus' names, by their screens' types (main fills it in: a browser

@@ -23,7 +23,7 @@ import 'frames.dart';
 import 'web_info.dart';
 import '../theme/toon.dart';
 
-/// The hidden debug menu's switches (hold About in Settings 3 s). Kept
+/// The hidden debug menu's switches (Settings, Developer). Kept
 /// for this run of the app only.
 class Perf extends ChangeNotifier {
   Perf._();
