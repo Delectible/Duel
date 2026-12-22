@@ -33,6 +33,12 @@ class Comply {
   static void use(WidgetTester tester, (String, Size, bool, bool) look) =>
       look.$4 ? useDesktop(tester, look.$2) : usePhone(tester, look.$2);
 
+  static FakeServer server() => socialServer();
+
+  /// A phone that hasn't started anything (plain unit tests).
+  static Future<Phone> quietPhone(FakeServer srv, String name) async =>
+      Phone(srv, account: Account()..name = name);
+
   Future<void> wait([int ms = 300]) async {
     for (var i = 0; i < 4; i++) {
       unawaited(srv.publish());

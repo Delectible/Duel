@@ -28,11 +28,12 @@ class OnlineCashController extends PokerController {
   /// The table [doc] (from the referee) with you sitting at it.
   factory OnlineCashController.forTable(
     CashService service,
-    Doc doc, {
+    Doc heard, {
     required Persona you,
     double pace = 1,
     DateTime Function()? clock,
   }) {
+    final doc = Blocks.of(service.party)?.masked(heard) ?? heard;
     final t = CashTableState.fromJson(doc);
     final me = t.seats.indexWhere((s) => s?.id == service.uid);
     final mySeat = me < 0 ? 0 : me;
@@ -607,8 +608,10 @@ class OnlineCashController extends PokerController {
     );
   }
 
-  void _onDoc(Doc d) {
+  void _onDoc(Doc heard) {
     if (_disposed) return;
+    // Someone you blocked: "Player", a plain face, nothing they say.
+    final d = Blocks.of(service.party)?.masked(heard) ?? heard;
     if ((d['version'] as int? ?? 0) < (_doc['version'] as int? ?? 0)) return;
     if (d['version'] != _doc['version']) _stuckSince = null;
     _doc = d;

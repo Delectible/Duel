@@ -11,6 +11,7 @@ import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';
 import '../friends/link_device.dart';
 import '../home/home_screen.dart';
+import 'blocked_players.dart';
 import 'sound_controls.dart';
 import 'your_data.dart';
 
@@ -131,7 +132,7 @@ class SettingsScreen extends StatelessWidget {
           // The browser: turning on its notifications.
           const WebPushButton(),
           // What Duel keeps about you, and deleting it.
-          const YourDataGroup(),
+          const YourDataGroup(more: [BlockedRow()]),
           SettingsGroup(
             title: 'About',
             children: [

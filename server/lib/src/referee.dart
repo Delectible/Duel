@@ -33,6 +33,7 @@ part 'decks.dart';
 part 'tools.dart';
 part 'party_helper.dart';
 part 'cash_tables.dart';
+part 'blocks.dart';
 part 'me_delete.dart';
 part 'moderation.dart';
 part 'mod_reports.dart';
@@ -175,6 +176,7 @@ class Referee {
     if (party == null) throw const RefereeError(404, 'That party has ended');
     final members = (party['members']! as List).cast<String>();
     if (!members.contains(p.uid)) {
+      await _blockedJoin(tx, p.uid, player, members);
       if (members.length >= maxPartySize) throw const RefereeError(409, 'That party is full');
       members.add(p.uid);
     }

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../account/account.dart';
 import '../app_info.dart';
 import '../session/away.dart';
+import 'blocks.dart';
 import 'devices.dart';
 import 'doing.dart';
 import 'friends_service.dart';
@@ -479,6 +480,7 @@ class Social extends ChangeNotifier {
     var seen = false;
     _subs.add(
       party.backend.watch('players/$uid').listen((d) {
+        if (party.uid == uid) Blocks.of(party)?.heard(d);
         if (d != null) {
           seen = true;
         } else if (seen && party.uid == uid) {

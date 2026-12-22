@@ -230,7 +230,9 @@ class OnlineBjController extends BjController {
 
   /// The seats from the doc: you, bots and other people (each a bot-shaped
   /// seat here: the referee plays the bots).
-  void _applySeats(Doc d) {
+  void _applySeats(Doc heard) {
+    // Someone you blocked: "Player" with a plain face.
+    final d = Blocks.of(service.party)?.masked(heard) ?? heard;
     final docs = [for (final s in (d['seats']! as List)) s as Map?];
     seats
       ..clear()
