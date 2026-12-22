@@ -194,8 +194,7 @@ class FannedHand extends StatelessWidget {
         child: SizedBox(
           width: wide,
           height: h + rowStep * (rows - 1) + lift,
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: HandFan(
             children: [
               for (final (i, c) in cards.indexed)
                 AnimatedPositioned(
@@ -213,7 +212,7 @@ class FannedHand extends StatelessWidget {
                       flip: faceUp,
                       child: TableCardView(card: c, width: w, faceUp: faceUp, glow: picked.contains(c.token)),
                     ),
-                  ).clickable,
+                  ).lifts,
                 ),
             ],
           ),

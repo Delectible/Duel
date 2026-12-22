@@ -15,6 +15,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/web/desktop.dart';
 import '../bs_notes.dart';
 
 enum BsStage {
@@ -48,6 +49,9 @@ class BsFlight {
 /// log; this table plays it back with your own cards) or against bots
 /// here. Seat 0 is you.
 class BsController extends ChangeNotifier implements Resumable {
+  /// Where the keyboard is in your hand (← →).
+  final focus = HandFocus();
+
   BsController({
     int bots = 2,
     this.difficulty = Difficulty.normal,

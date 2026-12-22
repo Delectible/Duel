@@ -13,6 +13,7 @@ import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/web/desktop.dart';
 import '../fish_notes.dart';
 
 enum FishPhase { dealing, playing, over }
@@ -32,6 +33,9 @@ class Flight {
 
 /// Runs a game of Go Fish against bots. Seat 0 is you.
 class FishController extends ChangeNotifier implements Resumable {
+  /// Where the keyboard is in your hand (← →).
+  final focus = HandFocus();
+
   FishController({
     required int bots,
     required this.difficulty,

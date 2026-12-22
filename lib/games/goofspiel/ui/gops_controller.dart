@@ -12,12 +12,16 @@ import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/web/desktop.dart';
 import '../gops_notes.dart';
 
 enum GopsPhase { dealing, bidding, revealing, over }
 
 /// Runs a game of Goofspiel against one or two bots. Seat 0 is you.
 class GopsController extends ChangeNotifier implements Resumable {
+  /// Where the keyboard is in your hand (← →).
+  final focus = HandFocus();
+
   GopsController({
     required int bots,
     required this.difficulty,

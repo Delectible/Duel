@@ -13,6 +13,7 @@ import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/web/desktop.dart';
 import '../eights_notes.dart';
 
 enum EightsPhase {
@@ -32,6 +33,9 @@ enum EightsPhase {
 /// Runs a game of Crazy Eights against bots for the table screen. Seat 0 is
 /// you.
 class EightsController extends ChangeNotifier implements Resumable {
+  /// Where the keyboard is in your hand (← →).
+  final focus = HandFocus();
+
   EightsController({
     required int bots,
     required this.difficulty,

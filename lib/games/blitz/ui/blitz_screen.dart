@@ -246,13 +246,18 @@ class _BlitzScreenState extends State<BlitzScreen> {
                         LogicalKeyboardKey.keyP: _c.yourTurn && _c.pairRank != null ? _c.pair : null,
                         LogicalKeyboardKey.keyB: _c.yourTurn && _c.blitzRed != null ? _c.blitz : null,
                         LogicalKeyboardKey.escape: _c.phase == BlitzPhase.blitzTarget ? _c.cancelBlitz : null,
-                        LogicalKeyboardKey.enter: !_c.yourTurn
-                            ? null
-                            : _c.mustDiscard && _c.selected != null
-                            ? _c.throwAway
-                            : _c.mustPass
-                            ? _c.pass
-                            : null,
+                        // ← → walk along your hand; Space (or Enter, when it
+                        // has nothing else to do) picks that card up.
+                        ..._c.focus.keys(
+                          _taps(_c),
+                          enter: !_c.yourTurn
+                              ? null
+                              : _c.mustDiscard && _c.selected != null
+                              ? _c.throwAway
+                              : _c.mustPass
+                              ? _c.pass
+                              : null,
+                        ),
                       },
                       child: _Controls(c: _c),
                     ),
@@ -1147,7 +1152,13 @@ class _Controls extends StatelessWidget {
             height: 46,
             child: Center(
               child: buttons.isEmpty
-                  ? Text(c.yourTurn ? 'Pick up a card' : '', style: Toon.text(14, color: Toon.muted))
+                  ? KeyTip(
+                      KeyTip.hand,
+                      child: Text(
+                        c.yourTurn ? 'Pick up a card' : '',
+                        style: Toon.text(14, color: Toon.muted),
+                      ),
+                    )
                   // One line, shrunk to fit: a second line would sit
                   // on top of your hand.
                   : FittedBox(
@@ -1168,6 +1179,18 @@ class _Controls extends StatelessWidget {
   }
 }
 
+/// What a tap on each card of your hand does, left to right (null: not
+/// now): picks it, or puts it back.
+List<VoidCallback?> _taps(BlitzController c) => [
+  for (final card in c.hand)
+    c.yourTurn && !c.watching
+        ? () {
+            Haptics.tick();
+            c.select(card);
+          }
+        : null,
+];
+
 class _Hand extends StatelessWidget {
   const _Hand({required this.c});
 
@@ -1176,6 +1199,7 @@ class _Hand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hand = c.hand;
+    final taps = _taps(c);
     final reds = hand.where((x) => x.suit.isRed).length;
     // Watching: the host's hand, face down (not even its colours).
     final watching = c.watching;
@@ -1196,8 +1220,7 @@ class _Hand extends StatelessWidget {
                 child: SizedBox(
                   width: width,
                   height: h + 14,
-                  child: Stack(
-                    clipBehavior: Clip.none,
+                  child: HandFan(
                     children: [
                       for (final (i, card) in hand.indexed)
                         AnimatedPositioned(
@@ -1208,14 +1231,9 @@ class _Hand extends StatelessWidget {
                               ? CardView(card: null, width: w, faceUp: false)
                               : GestureDetector(
                                   key: Key('hand $i'),
-                                  onTap: c.yourTurn
-                                      ? () {
-                                          Haptics.tick();
-                                          c.select(card);
-                                        }
-                                      : null,
+                                  onTap: taps[i],
                                   child: CardView(card: card, width: w, glow: c.selected == card),
-                                ).lifts,
+                                ).liftsAt(c.focus, i),
                         ),
                     ],
                   ),

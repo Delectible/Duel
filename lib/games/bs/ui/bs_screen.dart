@@ -208,11 +208,13 @@ class _BsScreenState extends State<BsScreen> {
                       ),
                     ),
                     table: _Table(c: _c),
-                    // A keyboard: Enter plays the cards you picked; B calls
-                    // BS, L lets it go.
+                    // A keyboard: ← → walk along your hand, Space picks
+                    // that card (or puts it back), Enter picks it and then
+                    // plays what you picked; B calls BS, L lets it go.
                     controls: GameKeys(
                       keys: {
-                        LogicalKeyboardKey.enter: _c.canPlaySelected ? _c.playSelected : null,
+                        ..._c.focus.keys(_taps(_c), keep: true),
+                        LogicalKeyboardKey.enter: _c.yourTurn ? () => _enter(_c)?.call() : null,
                         LogicalKeyboardKey.keyB: _c.canAnswer ? _c.callBs : null,
                         LogicalKeyboardKey.keyL: _c.canAnswer ? _c.believe : null,
                       },
@@ -1331,6 +1333,35 @@ class _Opponent extends StatelessWidget {
   }
 }
 
+/// Your hand, left to right.
+List<PlayingCard> _sorted(BsController c) => sortByRank([for (final x in c.game.hands[0]) ?x]);
+
+/// What a tap on each card of your hand does, left to right (null: not
+/// now): picks it, or puts it back.
+List<VoidCallback?> _taps(BsController c) => [
+  for (final card in _sorted(c))
+    c.yourTurn
+        ? () {
+            Haptics.tick();
+            c.toggle(card);
+          }
+        : null,
+];
+
+/// Enter: picks the card the keyboard is on if it isn't picked yet,
+/// otherwise plays what's picked (so it never plays a card you didn't
+/// see lift).
+VoidCallback? _enter(BsController c) {
+  final taps = _taps(c);
+  final i = c.focus.on(taps);
+  if (i != null && !c.selected.contains(_sorted(c)[i])) return taps[i];
+  if (!c.canPlaySelected) return null;
+  return () {
+    c.focus.clear();
+    c.playSelected();
+  };
+}
+
 /// Your cards, by rank (suits alternating). On your turn tap cards to pick
 /// what goes down; picked cards lift.
 class _Hand extends StatelessWidget {
@@ -1341,8 +1372,8 @@ class _Hand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hand = sortByRank([for (final x in c.game.hands[0]) ?x]);
-    final canPick = c.yourTurn;
+    final hand = _sorted(c);
+    final taps = _taps(c);
     return LayoutBuilder(
       builder: (context, box) {
         final w = cardWidth;
@@ -1353,8 +1384,7 @@ class _Hand extends StatelessWidget {
         final left = (box.maxWidth - total) / 2;
         return SizedBox(
           height: w * 1.4 + 22,
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: HandFan(
             children: [
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
@@ -1369,14 +1399,9 @@ class _Hand extends StatelessWidget {
                     from: const Offset(0, -160),
                     child: GestureDetector(
                       key: ValueKey('card ${card.id}'),
-                      onTap: canPick
-                          ? () {
-                              Haptics.tick();
-                              c.toggle(card);
-                            }
-                          : null,
+                      onTap: taps[i],
                       child: CardView(card: card, width: w, glow: c.selected.contains(card)),
-                    ).lifts,
+                    ).liftsAt(c.focus, i),
                   ),
                 ),
             ],
@@ -1425,7 +1450,7 @@ class _Controls extends StatelessWidget {
         child: ToonButton(
           key: const Key('play'),
           color: color,
-          tooltip: Desktop.keyTip(null, 'Enter'),
+          tooltip: Desktop.keyTip(null, 'Enter; ← → and Space pick cards'),
           onPressed: c.canPlaySelected ? c.playSelected : null,
           child: Row(
             mainAxisSize: MainAxisSize.min,

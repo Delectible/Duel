@@ -13,6 +13,7 @@ import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/web/desktop.dart';
 import '../spades_notes.dart';
 
 enum SpadesStage {
@@ -36,6 +37,9 @@ enum SpadesStage {
 /// Runs a game of Spades against bots for the table screen. Seat 0 is you;
 /// with four players seat 2 is your partner.
 class SpadesController extends ChangeNotifier implements Resumable {
+  /// Where the keyboard is in your hand (← →).
+  final focus = HandFocus();
+
   SpadesController({
     required int bots,
     required this.difficulty,

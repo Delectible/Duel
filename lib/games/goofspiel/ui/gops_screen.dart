@@ -193,9 +193,14 @@ class _GopsScreenState extends State<GopsScreen> {
                     leading: _Leaders(c: _c),
                   ),
                   table: _Table(c: _c),
-                  // A keyboard: Enter bids the card you lifted.
+                  // A keyboard: ← → walk along your hand, Space lifts that
+                  // card (or puts it back), Enter lifts it and then bids
+                  // the card you lifted.
                   controls: GameKeys(
-                    keys: {LogicalKeyboardKey.enter: _c.canBid && _c.selected != null ? _c.bid : null},
+                    keys: {
+                      ..._c.focus.keys(_taps(_c), keep: true),
+                      LogicalKeyboardKey.enter: _c.canBid ? () => _enter(_c)?.call() : null,
+                    },
                     child: _Actions(c: _c),
                   ),
                 ),
@@ -573,6 +578,35 @@ class _Opponent extends StatelessWidget {
   }
 }
 
+/// Your hand, left to right.
+List<int> _sorted(GopsController c) => c.game.hands[0].toList()..sort();
+
+/// What a tap on each card of your hand does, left to right (null: not
+/// now): lifts it, or puts it back.
+List<VoidCallback?> _taps(GopsController c) => [
+  for (final v in _sorted(c))
+    c.canBid
+        ? () {
+            Haptics.tick();
+            c.pick(v);
+          }
+        : null,
+];
+
+/// Enter: lifts the card the keyboard is on if it isn't the lifted one,
+/// otherwise bids the lifted card (so it never bids a card you didn't see
+/// lift).
+VoidCallback? _enter(GopsController c) {
+  final taps = _taps(c);
+  final i = c.focus.on(taps);
+  if (i != null && c.selected != _sorted(c)[i]) return taps[i];
+  if (!c.canBid || c.selected == null) return null;
+  return () {
+    c.focus.clear();
+    c.bid();
+  };
+}
+
 /// Your suit, Ace to King. Tap to lift, tap Bid to play it.
 class _Hand extends StatelessWidget {
   const _Hand({required this.c, required this.cardWidth});
@@ -582,7 +616,8 @@ class _Hand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hand = c.game.hands[0].toList()..sort();
+    final hand = _sorted(c);
+    final taps = _taps(c);
     return LayoutBuilder(
       builder: (context, box) {
         final w = cardWidth;
@@ -593,8 +628,7 @@ class _Hand extends StatelessWidget {
         final left = (box.maxWidth - total) / 2;
         return SizedBox(
           height: w * 1.4 + 22,
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: HandFan(
             children: [
               for (final (i, v) in hand.indexed)
                 AnimatedPositioned(
@@ -609,19 +643,14 @@ class _Hand extends StatelessWidget {
                     from: const Offset(0, -160),
                     child: GestureDetector(
                       key: ValueKey('card $v'),
-                      onTap: c.canBid
-                          ? () {
-                              Haptics.tick();
-                              c.pick(v);
-                            }
-                          : null,
+                      onTap: taps[i],
                       child: CardView(
                         card: _card(v, gopsSuits[0]),
                         width: w,
                         glow: c.selected == v,
                         dim: !c.canBid && c.phase == GopsPhase.bidding,
                       ),
-                    ).lifts,
+                    ).liftsAt(c.focus, i),
                   ),
                 ),
             ],
@@ -646,20 +675,23 @@ class _Actions extends StatelessWidget {
           ? ToonButton(
               key: const Key('bid'),
               color: Toon.green,
-              tooltip: Desktop.keyTip(null, 'Enter'),
+              tooltip: Desktop.keyTip(null, 'Enter; ← → and Space lift another'),
               onPressed: c.bid,
               child: Text('Bid ${gopsLabel(s)} for ${c.game.potWorth}'),
             )
           : SizedBox(
               height: 48,
               child: Center(
-                child: Text(switch (c.phase) {
-                  GopsPhase.dealing => 'Dealing…',
-                  GopsPhase.bidding when c.canBid => Desktop.words('Tap a card to bid it'),
-                  GopsPhase.bidding => 'Waiting for the others…',
-                  GopsPhase.revealing => 'Turning the bids over…',
-                  GopsPhase.over => '',
-                }, style: Toon.text(16, color: Toon.muted)),
+                child: KeyTip(
+                  KeyTip.hand,
+                  child: Text(switch (c.phase) {
+                    GopsPhase.dealing => 'Dealing…',
+                    GopsPhase.bidding when c.canBid => Desktop.words('Tap a card to bid it'),
+                    GopsPhase.bidding => 'Waiting for the others…',
+                    GopsPhase.revealing => 'Turning the bids over…',
+                    GopsPhase.over => '',
+                  }, style: Toon.text(16, color: Toon.muted)),
+                ),
               ),
             ),
     );
