@@ -64,7 +64,10 @@ class ModDesk {
   }) : stats = stats ?? ServerStats(clock: clock),
        _hash = PasswordHash.parse(passwordHash ?? modPasswordHash),
        _clock = clock ?? DateTime.now,
-       limiter = limiter ?? AttemptLimiter(clock: clock);
+       limiter = limiter ?? AttemptLimiter(clock: clock) {
+    // Deleting a player's data finds the reports they sent through it.
+    referee.lister ??= browser;
+  }
 
   /// From the environment: `MOD_PASSWORD_HASH` overrides the built-in hash.
   factory ModDesk.fromEnv({

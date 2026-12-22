@@ -38,6 +38,7 @@ Future<void> main() async {
   // Notifications go out once the move (or invite) that made them is saved.
   final store = Outbox(firestore, emulator != null ? const NoPusher() : FcmPusher(client, project));
   final referee = Referee(store)
+    ..eraser = emulator != null ? const NoEraser() : IdentityEraser(client, project)
     ..tokens = emulator != null ? const FakeMinter() : IamTokenMinter(client, email: env['REFEREE_ACCOUNT']);
   final mod = ModDesk.fromEnv(
     referee: referee,

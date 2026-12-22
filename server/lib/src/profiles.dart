@@ -19,6 +19,7 @@ extension Profiles on Referee {
     if (data.length > maxData) throw const RefereeError(413, 'Your account is too big to keep');
     final path = 'profiles/${p.uid}';
     final now = await tx.get(path);
+    if (now == null && await _tomb(tx, p.uid)) throw Deletion._gone;
     final current = (now?['version'] as int?) ?? 0;
     if (current != version) {
       throw RefereeError(409, 'Your account changed on another device', now ?? {'version': 0});

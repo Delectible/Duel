@@ -12,6 +12,7 @@ import '../../core/web/desktop.dart';
 import '../friends/link_device.dart';
 import '../home/home_screen.dart';
 import 'sound_controls.dart';
+import 'your_data.dart';
 
 /// Settings: panels of rows (an icon, a name, its control), a choice shown
 /// as segments with the pick gliding, at most one short line of help.
@@ -129,6 +130,8 @@ class SettingsScreen extends StatelessWidget {
           const DeviceButtons(),
           // The browser: turning on its notifications.
           const WebPushButton(),
+          // What Duel keeps about you, and deleting it.
+          const YourDataGroup(),
           SettingsGroup(
             title: 'About',
             children: [

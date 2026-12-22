@@ -33,6 +33,7 @@ class Social extends ChangeNotifier {
        label = label ?? _label(platform ?? _platform) {
     _of[party] = this;
     identity.onNewPlayer ??= () => account.restartWallet();
+    identity.onDeleted ??= () => account.wipe();
     friends = FriendsService(party, onFriendAdded: askForNotifications);
     profile = ProfileSync(party, settle: profileSettle);
     party.device = identity.store.installId;
@@ -162,6 +163,7 @@ class Social extends ChangeNotifier {
       _token = await push.token();
       await hello(force: true);
       _watchInbox();
+      _watchGone();
       unawaited(mine.start().catchError((Object e) => debugPrint('devices: not following ($e)')));
       await friends.refresh();
     }());
@@ -276,7 +278,7 @@ class Social extends ChangeNotifier {
       final r = await party.backend.call('/v1/hello', body);
       _lastSent = text;
       _quietBeats = 0;
-      if (r['owner'] == false) return await _movedAway();
+      if (r['owner'] == false) return await _movedAway(deleted: r['deleted'] == true);
       // An older referee (no `beats`): the heartbeat every time, and said
       // again without a `beat`. (And back, should it change.)
       if (_slow != (r['beats'] == 1)) {
@@ -428,11 +430,63 @@ class Social extends ChangeNotifier {
 
   /// This device was removed from its player (or the player moved to
   /// another phone): start afresh here.
-  Future<void> _movedAway() async {
-    await identity.startAfresh();
-    account.moveIn(null);
-    notice = 'This device was removed from your player, so it starts afresh as a new one.';
+  /// [deleted]: the player deleted their data, here ([quiet]: they know)
+  /// or on another device: nothing of it stays on this one.
+  Future<void> _movedAway({bool deleted = false, bool quiet = false}) async {
+    await identity.startAfresh(forget: deleted);
+    if (deleted) {
+      account.wipe();
+    } else {
+      account.moveIn(null);
+    }
+    notice = quiet
+        ? null
+        : deleted
+        ? 'Your data was deleted from another device, so this one starts afresh too.'
+        : 'This device was removed from your player, so it starts afresh as a new one.';
     await _restart();
+  }
+
+  /// "Delete my data": the referee deletes everything it keeps about you
+  /// (`POST /v1/me/delete`), then this device forgets too and starts
+  /// afresh as a new player. Returns an error to show (nothing was
+  /// deleted), or null.
+  Future<String?> deleteMe() async {
+    try {
+      await party.signedIn();
+      await party.backend.call('/v1/me/delete');
+    } on OnlineError catch (e) {
+      return e.message;
+    } on Object {
+      return OnlineError.unreachable;
+    }
+    try {
+      await _movedAway(deleted: true, quiet: true);
+    } on Object catch (e) {
+      // The server's side is done; this device's is too, whatever else.
+      debugPrint('delete: starting afresh failed ($e)');
+      account.wipe();
+    }
+    return null;
+  }
+
+  /// Your player's document went while the app was open (your data was
+  /// deleted on another device): ask the referee now, not at the next
+  /// heartbeat.
+  void _watchGone() {
+    final uid = party.uid;
+    if (uid == null || _disposed) return;
+    var seen = false;
+    _subs.add(
+      party.backend.watch('players/$uid').listen((d) {
+        if (d != null) {
+          seen = true;
+        } else if (seen && party.uid == uid) {
+          seen = false;
+          unawaited(hello(force: true));
+        }
+      }, onError: (Object _) {}),
+    );
   }
 
   Future<void> _restart() async {

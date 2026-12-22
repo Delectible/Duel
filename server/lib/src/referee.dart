@@ -17,6 +17,8 @@ import 'package:duel_engine/poker/reads.dart';
 import 'package:duel_engine/deck_table/deck_table.dart';
 import 'package:duel_engine/scoreboard/scoreboard.dart';
 
+import 'auth_eraser.dart';
+import 'browse.dart';
 import 'games.dart';
 import 'name_screen.dart';
 import 'poker_game.dart';
@@ -31,6 +33,7 @@ part 'decks.dart';
 part 'tools.dart';
 part 'party_helper.dart';
 part 'cash_tables.dart';
+part 'me_delete.dart';
 part 'moderation.dart';
 part 'mod_reports.dart';
 part 'mod_sanctions.dart';
@@ -949,6 +952,7 @@ class Referee {
     final w = await tx.get('wallets/${p.uid}');
     final Doc next;
     if (w == null) {
+      if (await _tomb(tx, p.uid)) throw Deletion._gone;
       next = {
         'balance': (carry ?? startingBalance).clamp(-maxCarry, maxCarry),
         'applied': [?id],

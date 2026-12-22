@@ -53,6 +53,7 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/leave                               -> table
 /// - POST /v1/bj/<table>/refill  (home tables)               -> table
 /// - POST /v1/report                {uid, reason, where: {kind, id}} -> {ok} (see [Reports])
+/// - POST /v1/me/delete                                      -> {deleted} (see [Deletion])
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
 /// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
 ///
@@ -333,6 +334,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       ),
     )
     ..post('/v1/report', (Request q) => call(q, referee.report))
+    ..post('/v1/me/delete', (Request q) => call(q, (p, _) => referee.deleteMe(p)))
     ..post(
       '/v1/matches/<id>/decide',
       (Request q, String id) => call(q, (p, b) => referee.decide(p, id, '${b['choice'] ?? ''}')),
