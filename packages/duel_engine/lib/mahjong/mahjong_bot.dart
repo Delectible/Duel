@@ -3,163 +3,331 @@ import 'dart:math';
 import '../difficulty.dart';
 import 'mahjong.dart';
 
-/// A Mahjong bot. It throws the tile that leaves its hand closest to
-/// ready (shanten), then the one that leaves the most tiles that would
-/// help (Normal and Hard); it keeps pairs of dragons and its own winds,
-/// which score. It calls a pung, kong or chow when that brings the hand
-/// closer, always takes a win, and (Hard) late in a hand throws tiles
-/// already out when someone looks close.
+/// A line a hand could go for: one way of filling it in, how many tiles
+/// away it is, and a score (lower is better: the distance, how scarce the
+/// missing tiles are, a little for what it pays).
+class MjTarget {
+  const MjTarget(this.instance, this.distance, this.score);
+
+  final CardInstance instance;
+  final int distance;
+  final double score;
+
+  CardLine get line => instance.line;
+}
+
+/// The hands of [card] closest to a hand, best first ([take] of them, one
+/// per way of filling a line in). [counts]: the kinds held (not exposed),
+/// [exposed]: the groups laid down, [unseen]: how many of each kind are
+/// still out there ([Mahjong.unseenBy]; null: a full set less the hand).
+/// Lines that need more of a tile than is left are dropped.
+List<MjTarget> rankTargets(
+  MjCard card,
+  List<int> counts,
+  List<Exposure> exposed, {
+  List<int>? unseen,
+  int take = 5,
+}) {
+  final left = unseen ?? [for (var k = 0; k < mjKinds; k++) copiesOf(k) - counts[k]];
+  final out = <MjTarget>[];
+  var worst = double.infinity;
+  for (final i in card.instances) {
+    final d = i.distance(counts, exposed);
+    if (d >= mjNever) continue;
+    if (out.length >= take && d > worst + 0.01) continue;
+    // What's missing against what's left: a pair's tiles must still be
+    // out there; a group can make do with jokers.
+    var scarce = 0.0;
+    var jokersNeeded = 0;
+    var dead = false;
+    for (final x in i.needs) {
+      if (exposed.isNotEmpty && exposed.any((e) => e.kind == x.kind)) continue;
+      final missing = x.count - counts[x.kind];
+      if (missing <= 0) continue;
+      final there = left[x.kind];
+      if (x.group) {
+        if (missing > there) jokersNeeded += missing - there;
+        scarce += 0.25 * missing / (there + 1);
+      } else {
+        if (missing > there) {
+          dead = true;
+          break;
+        }
+        scarce += 0.5 * missing / (there + 0.5);
+      }
+    }
+    if (dead || jokersNeeded > counts[mjJoker] + left[mjJoker]) continue;
+    final score =
+        d + scarce + (i.line.concealed ? 0.4 : 0) + (i.line.pairsOnly ? 0.6 : 0) - i.line.value / 250;
+    out.add(MjTarget(i, d, score));
+    if (out.length > take * 3) {
+      out.sort((a, b) => a.score.compareTo(b.score));
+      out.removeRange(take, out.length);
+      worst = out.last.score;
+    }
+  }
+  out.sort((a, b) => a.score.compareTo(b.score));
+  if (out.length > take) out.removeRange(take, out.length);
+  return out;
+}
+
+/// How much each kind held is worth keeping for [targets] (0: no target
+/// wants this copy; higher: the better targets do). [counts] as held now.
+List<double> keepValues(List<MjTarget> targets, List<int> counts) {
+  final keep = List.filled(mjKinds, 0.0);
+  if (targets.isEmpty) return keep;
+  final best = targets.first.score;
+  for (final t in targets) {
+    final w = exp(-1.3 * (t.score - best));
+    var groups = false;
+    for (final x in t.instance.needs) {
+      if (x.group) groups = true;
+      final have = counts[x.kind];
+      if (have == 0) continue;
+      // Every copy held is wanted; one too many and a copy can go.
+      if (have <= x.count) keep[x.kind] += w * (x.group ? 1.0 : 1.25);
+    }
+    if (groups) keep[mjJoker] += w * 1.5;
+  }
+  return keep;
+}
+
+/// A Mahjong bot. It reads the card for the lines closest to its hand,
+/// keeps what the best of them want and throws the rest; passes its
+/// spares in the Charleston (blind when it likes its hand); calls a
+/// discard when that brings an exposed line closer; takes jokers from
+/// exposures when it holds the real tile; always takes Mahjong. Hard also
+/// holds back tiles that fit what others have exposed.
 class MahjongBot {
   MahjongBot({required this.difficulty, required Random rng}) : _rng = rng;
 
   final Difficulty difficulty;
   final Random _rng;
 
-  /// The move for [p] on their turn: a win, a kong or a discard.
+  int get _breadth => switch (difficulty) {
+    Difficulty.easy => 2,
+    Difficulty.normal => 3,
+    Difficulty.hard => 6,
+  };
+
+  /// How often it throws (or passes) a tile without thinking.
+  double get _slips => switch (difficulty) {
+    Difficulty.easy => 0.025,
+    Difficulty.normal => 0.012,
+    Difficulty.hard => 0,
+  };
+
+  String? _key;
+  List<MjTarget> _targets = const [];
+
+  /// Easy picks a line and stays with it (a beginner's tunnel vision)
+  /// until another is two tiles closer: the hand and the line.
+  (int, CardInstance)? _stuck;
+
+  /// The lines [p] is going for now, best first.
+  List<MjTarget> targets(Mahjong g, int p) {
+    final key = '${g.hand}|$p|${g.concealed[p].join(',')}|${g.exposed[p].length}|${g.discards.length ~/ 6}';
+    if (key == _key) return _targets;
+    _key = key;
+    final counts = countsOf(g.concealed[p]);
+    var ts = rankTargets(g.card, counts, g.exposed[p], unseen: g.unseenBy(p), take: _breadth);
+    if (difficulty == Difficulty.easy && ts.isNotEmpty) {
+      final stuck = _stuck;
+      if (stuck != null && stuck.$1 == g.hand && !g.passingPhase) {
+        final d = stuck.$2.distance(counts, g.exposed[p]);
+        if (d < mjNever && d <= ts.first.distance + 1) ts = [MjTarget(stuck.$2, d, d.toDouble())];
+      }
+      ts = [ts.first];
+      _stuck = (g.hand, ts.first.instance);
+    }
+    return _targets = ts;
+  }
+
+  /// [p]'s tiles (not jokers), the least wanted first, with how much each
+  /// is wanted.
+  List<(int, double)> _spares(Mahjong g, int p) {
+    final counts = countsOf(g.concealed[p]);
+    final ts = targets(g, p);
+    final hand = [...g.concealed[p]]..removeWhere(isJoker);
+    final out = <(int, double)>[];
+    // One at a time: passing a tile changes what its twin is worth.
+    while (hand.isNotEmpty) {
+      final keep = keepValues(ts, counts);
+      var best = 0;
+      var least = double.infinity;
+      for (final (i, t) in hand.indexed) {
+        final v = _rng.nextDouble() < _slips ? -1.0 : keep[kindOf(t)] + _rng.nextDouble() * 0.01;
+        if (v < least) (best, least) = (i, v);
+      }
+      final t = hand.removeAt(best);
+      counts[kindOf(t)]--;
+      out.add((t, least));
+    }
+    return out;
+  }
+
+  /// The tiles [p] passes from its rack in the Charleston: three, or fewer
+  /// when a blind pass is allowed and it wants to keep more.
+  List<int> passTiles(Mahjong g, int p) {
+    final spares = _spares(g, p);
+    var n = min(3, spares.length);
+    if (g.blindAllowed && difficulty != Difficulty.easy) {
+      n = min(n, spares.where((s) => s.$2 < 0.7).length);
+    }
+    return [for (final s in spares.take(n)) s.$1];
+  }
+
+  /// Whether [p] is for going on with the second Charleston.
+  bool goOn(Mahjong g, int p) {
+    if (difficulty == Difficulty.easy) return true;
+    final best = targets(g, p).firstOrNull;
+    if (best != null && best.distance <= 3) return false;
+    return _spares(g, p).where((s) => s.$2 < 0.7).length >= 3;
+  }
+
+  /// How many tiles [p] would swap in the courtesy pass.
+  int courtesyWant(Mahjong g, int p) {
+    final spare = _spares(g, p).where((s) => s.$2 < 0.35).length;
+    return min(3, difficulty == Difficulty.easy ? _rng.nextInt(spare + 1) : spare);
+  }
+
+  /// The tiles [p] passes across in the courtesy pass.
+  List<int> courtesyTiles(Mahjong g, int p) => [for (final s in _spares(g, p).take(g.courtesyCount(p))) s.$1];
+
+  /// The move for [p] on their turn: Mahjong, a joker exchange, or a
+  /// discard.
   Map<String, Object?> turn(Mahjong g, int p) {
-    if (g.canSelfDraw(p)) return {'k': 'w', 'p': p};
-    final hand = g.concealed[p];
-    final m = g.melds[p].length;
-    final now = _bestAfterDiscard(g, p, hand, m).$2;
-    for (final t in g.kongOptions(p)) {
-      final added = g.melds[p].any((x) => x.kind == MeldKind.pung && x.tile == t);
-      final rest = [...hand];
-      if (added) {
-        rest.remove(t);
-        if (shanten(rest, m) <= now) return {'k': 'g', 'p': p, 't': t};
-      } else {
-        rest.removeWhere((x) => x == t);
-        if (shanten(rest, m + 1) <= now) return {'k': 'g', 'p': p, 't': t};
+    if (g.canDeclare(p)) return {'k': 'w', 'p': p};
+    final ts = targets(g, p);
+    final counts = countsOf(g.concealed[p]);
+    for (final (seat, index) in g.exchangeOptions(p)) {
+      // Unless the best line wants the real tile as a pair or single.
+      final kind = g.exposed[seat][index].kind;
+      final best = ts.firstOrNull?.instance;
+      if (best != null && !best.groupOf(kind) && best.needOf(kind) >= counts[kind]) continue;
+      if (difficulty == Difficulty.easy && _rng.nextDouble() < 0.6) continue;
+      return {'k': 'j', 'p': p, 's': seat, 'e': index};
+    }
+    return {'k': 'd', 'p': p, 't': _discard(g, p, ts, counts)};
+  }
+
+  int _discard(Mahjong g, int p, List<MjTarget> ts, List<int> counts) {
+    final keep = keepValues(ts, counts);
+    final hot = difficulty == Difficulty.hard ? _hot(g, p) : null;
+    final unseen = g.unseenBy(p);
+    int? pick;
+    var least = double.infinity;
+    for (final t in g.concealed[p]) {
+      final k = kindOf(t);
+      var v = keep[k];
+      // A joker nobody wants is still the last thing to throw.
+      if (k == mjJoker) v += 0.3;
+      if (hot != null) v += hot[k];
+      // Among equals: the one with the fewest left out there (the least
+      // use to anyone), and Easy wobbles.
+      v += unseen[k] * 0.004;
+      v += _rng.nextDouble() * 0.002;
+      if (v < least) (pick, least) = (t, v);
+    }
+    // A slip: any tile but a joker.
+    if (_rng.nextDouble() < _slips) {
+      final any = [
+        for (final t in g.concealed[p])
+          if (!isJoker(t)) t,
+      ];
+      if (any.isNotEmpty) return any[_rng.nextInt(any.length)];
+    }
+    return pick!;
+  }
+
+  /// Hard: how much each kind would help the others, from what they've
+  /// exposed (two groups or more: their hand can be read).
+  List<double>? _hot(Mahjong g, int p) {
+    List<double>? hot;
+    for (var q = 0; q < 4; q++) {
+      if (q == p || g.exposed[q].length < 2) continue;
+      final fits = [
+        for (final i in g.card.instances)
+          if (i.fits(g.exposed[q])) i,
+      ];
+      if (fits.isEmpty || fits.length > 40) continue;
+      hot ??= List.filled(mjKinds, 0.0);
+      final each = 0.45 * (g.exposed[q].length - 1) / fits.length;
+      for (final i in fits) {
+        for (final x in i.needs) {
+          if (!g.exposed[q].any((e) => e.kind == x.kind)) hot[x.kind] += each;
+        }
       }
     }
-    return {'k': 'd', 'p': p, 't': _bestAfterDiscard(g, p, hand, m).$1};
+    return hot;
   }
 
   /// What [p] calls on the discard on offer (null: pass).
-  Claim? claim(Mahjong g, int p) {
-    final options = g.claimOptions(p);
-    if (options.isEmpty) return null;
-    if (options.contains(const Claim.win())) return const Claim.win();
-    final t = g.discard!;
-    final hand = g.concealed[p];
-    final m = g.melds[p].length;
-    final before = shanten(hand, m);
-    final value = _valueHonour(g, p, t);
-    Claim? best;
-    var bestAfter = 99;
-    for (final c in options) {
-      final rest = [...hand];
-      final int after;
-      switch (c.kind) {
-        case ClaimKind.kong:
-          // Three already a set: a fourth is a free extra tile.
-          rest.removeWhere((x) => x == t);
-          after = shanten(rest, m + 1);
-          if (after > before) continue;
-        case ClaimKind.pung:
-          rest
-            ..remove(t)
-            ..remove(t);
-          after = _bestAfterDiscard(g, p, rest, m + 1).$2;
-          if (after >= before && !(value && after == before)) continue;
-        case ClaimKind.chow:
-          final low = c.chow!;
-          for (final x in [low, low + 1, low + 2]) {
-            if (x != t) rest.remove(x);
-          }
-          after = _bestAfterDiscard(g, p, rest, m + 1).$2;
-          if (after >= before) continue;
-          // Hard keeps a closed hand that's nearly there (it scores more).
-          if (difficulty == Difficulty.hard && m == 0 && before <= 1) continue;
-        case ClaimKind.win:
-          continue;
-      }
-      // Lower is better; on a tie a kong, then a pung, beats a chow.
-      if (best == null || after < bestAfter || (after == bestAfter && c.kind.index > best.kind.index)) {
-        (best, bestAfter) = (c, after);
-      }
+  MjCall? claim(Mahjong g, int p) {
+    final t = g.discard;
+    if (t == null || isJoker(t)) return null;
+    final ts = targets(g, p);
+    if (ts.isEmpty) return null;
+    final kind = kindOf(t);
+    if (ts.any((x) => x.distance <= 1) && g.made(p, withTile: t) != null) return const MjCall.mahjong();
+    final best = ts.first;
+    if (best.line.concealed) return null;
+    // For the line it's going for (or one as good), and only if the hand
+    // is closer for it.
+    for (final target in ts.take(2)) {
+      if (target.score > best.score + 0.5) break;
+      final i = target.instance;
+      if (i.line.concealed || !i.groupOf(kind)) continue;
+      final size = i.needOf(kind);
+      if (!g.exposeSizes(p, kind).contains(size)) continue;
+      // As the call would leave things: real tiles first, then jokers.
+      final counts = countsOf(g.concealed[p]);
+      var need = size - 1;
+      final real = min(need, counts[kind]);
+      counts[kind] -= real;
+      need -= real;
+      counts[mjJoker] -= need;
+      final after = i.distance(counts, [...g.exposed[p], Exposure(kind, List.filled(size, t))]);
+      if (after >= target.distance) continue;
+      if (difficulty == Difficulty.easy && _rng.nextDouble() < 0.4) return null;
+      return MjCall.expose(size);
     }
-    // Easy sometimes misses a call.
-    if (best != null && difficulty == Difficulty.easy && _rng.nextDouble() < 0.25) return null;
-    return best;
+    return null;
   }
+}
 
-  /// A dragon, or the round or the bot's own wind: a pung of it scores.
-  bool _valueHonour(Mahjong g, int p, int t) =>
-      isDragon(t) || t == windTile(g.seatWind(p)) || t == windTile(g.roundWind);
-
-  /// The suit [p]'s hand is mostly in (with honours), if a flush looks
-  /// on: 9 or more of its tiles and melds, and no meld in another suit.
-  MjSuit? _flushSuit(Mahjong g, int p, List<int> hand) {
-    final all = [...hand, for (final m in g.melds[p]) ...m.tiles];
-    final bySuit = [0, 0, 0];
-    for (final t in all) {
-      if (isSuited(t)) bySuit[t ~/ 9]++;
-    }
-    final honours = all.where(isHonor).length;
-    final top = bySuit.indexOf(bySuit.reduce(max));
-    if (bySuit[top] + honours < 9 || bySuit[top] + honours < all.length - 4) return null;
-    final suit = MjSuit.values[top];
-    if (g.melds[p].any((m) => isSuited(m.tile) && suitOf(m.tile) != suit)) return null;
-    return suit;
+/// Plays whatever comes next in [g] with [bots] in every seat ([bots]
+/// may hold nulls for seats someone else plays: then the step stops there
+/// and false comes back). For bot-only games and for finishing the
+/// Charleston for a player who skips it.
+bool botStep(Mahjong g, List<MahjongBot?> bots) {
+  switch (g.phase) {
+    case MjPhase.passing:
+      if (bots.contains(null)) return false;
+      g.pass([for (var p = 0; p < 4; p++) bots[p]!.passTiles(g, p)]);
+    case MjPhase.voting:
+      if (bots.contains(null)) return false;
+      g.vote([for (var p = 0; p < 4; p++) bots[p]!.goOn(g, p)]);
+    case MjPhase.courtesy:
+      if (bots.contains(null)) return false;
+      g.courtesyWants([for (var p = 0; p < 4; p++) bots[p]!.courtesyWant(g, p)]);
+    case MjPhase.courtesyPass:
+      if (bots.contains(null)) return false;
+      g.courtesyTiles([for (var p = 0; p < 4; p++) bots[p]!.courtesyTiles(g, p)]);
+    case MjPhase.turn:
+      final bot = bots[g.turn];
+      if (bot == null) return false;
+      g.apply(bot.turn(g, g.turn));
+    case MjPhase.claims:
+      if (bots.contains(null)) return false;
+      g.resolve({
+        for (var p = 0; p < 4; p++)
+          if (p != g.discarder) p: ?bots[p]!.claim(g, p),
+      });
+    case MjPhase.handOver:
+      g.nextHand();
+    case MjPhase.over:
+      return false;
   }
-
-  /// The tile to throw from [hand] (one too many) and the shanten it leaves.
-  (int, int) _bestAfterDiscard(Mahjong g, int p, List<int> hand, int m) {
-    final counts = countsOf(hand);
-    final seen = countsOf([...g.visibleTo(p), ...hand]);
-    final late = g.live < 24;
-    final danger = late && [for (var q = 0; q < 4; q++) q != p && g.melds[q].length >= 2].any((x) => x);
-    final flush = difficulty == Difficulty.hard ? _flushSuit(g, p, hand) : null;
-    int? bestTile;
-    var bestShanten = 99;
-    var bestScore = double.negativeInfinity;
-    final options = <(int, int)>[];
-    for (var t = 0; t < mjKinds; t++) {
-      if (counts[t] == 0) continue;
-      counts[t]--;
-      final s = shantenOf(counts, m);
-      var score = -s * 1000.0;
-      if (difficulty != Difficulty.easy) {
-        // Tiles that would bring it closer, by how many are left.
-        var ways = 0;
-        for (var x = 0; x < mjKinds; x++) {
-          final left = 4 - seen[x];
-          if (left <= 0) continue;
-          counts[x]++;
-          if (shantenOf(counts, m) < s) ways += left;
-          counts[x]--;
-        }
-        score += ways * 4;
-      }
-      // Keep pairs and better of tiles that score.
-      if (_valueHonour(g, p, t) && counts[t] >= 1) score -= 30;
-      // Lone honours and ends go first.
-      if (counts[t] == 0) {
-        if (isHonor(t)) score += _valueHonour(g, p, t) ? 4 : 12;
-        if (isTerminal(t)) score += 6;
-      }
-      // Hard leans into a flush (3 fan or more) when the hand's mostly one
-      // suit: other suits go first.
-      if (flush != null && isSuited(t) && suitOf(t) != flush) score += 70;
-      if (difficulty == Difficulty.hard && danger) {
-        // Safer: tiles already out (fewer left to wait on).
-        score += seen[t] * 25.0;
-      }
-      if (difficulty == Difficulty.easy) score += _rng.nextDouble() * 30;
-      counts[t]++;
-      options.add((t, s));
-      if (score > bestScore) {
-        bestScore = score;
-        bestTile = t;
-        bestShanten = s;
-      }
-    }
-    // Easy now and then throws something odd.
-    if (difficulty == Difficulty.easy && _rng.nextDouble() < 0.12 && options.length > 1) {
-      final pick = options[_rng.nextInt(options.length)];
-      return pick;
-    }
-    return (bestTile!, bestShanten);
-  }
+  return true;
 }
