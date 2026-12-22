@@ -179,7 +179,9 @@ For Luca, before 2.0 goes public:
     notification token): optional; App functionality, Fraud prevention
     and security (a suspension follows the device).
   - App activity > **App interactions** (parties, moves, results, what
-    you're doing for friends to see): optional; App functionality.
+    you're doing for friends to see; since 1.14 a new player's first steps,
+    for the daily totals on the Launch tab): optional; App functionality,
+    **Analytics**.
   - App activity > **Other user-generated content** (names typed into
     helpers; the face you built): optional; App functionality.
   - App info and performance > **Crash logs** and **Diagnostics** (error
@@ -195,7 +197,8 @@ For Luca, before 2.0 goes public:
 - [ ] **Play > UGC policy check:** terms accepted before play (first
   screen), report and block in the app, moderators with a desk: all in.
 - [ ] **App Store Connect > App Privacy.** Tracking: No. Purpose for all:
-  App Functionality (diagnostics: also Analytics).
+  App Functionality (diagnostics and, since 1.14, Product Interaction:
+  also Analytics).
   - Data linked to you: Contact Info > **Name** (the display name);
     Identifiers > **User ID**, **Device ID** (install ID, push token);
     User Content > **Gameplay Content**, **Other User Content** (names
@@ -210,6 +213,64 @@ For Luca, before 2.0 goes public:
 - [ ] **For 2.0:** decide the shared tables (Admin > Switches closes
   them), set `latestVersion` after each release, and `minVersion` only
   when old apps must stop.
+
+## 5. Hear about trouble first
+
+The code half is in (1.14): when one error passes 20 in an hour, the
+moderators' devices get a notification (once per error every six hours,
+three a day at most). Turn notifications on for Duel on your phone, or it
+can't reach you. The three below cover what the code can't say about
+itself: the server being down, slow or expensive. All are Luca's, at
+console.cloud.google.com with the project the referee runs in picked at
+the top. (Button names were written from memory in December 2026: if one
+has moved, look for the nearest match.)
+
+- [ ] **5.1 Where alerts go** (once). Menu > Monitoring > Alerting > **Edit
+  notification channels** > Email > **Add new** > your email address, name
+  "Luca" > Save. For a buzz on the phone too: install Google's "Google
+  Cloud" app, sign in with the same account, and it appears under Mobile
+  devices on the same page.
+- [ ] **5.2 Alert: server errors.** Monitoring > Alerting > **Create policy**.
+  1. **Select a metric** > untick "Active" if the list looks empty > Cloud
+     Run Revision > Request_count > **Request Count** > Apply.
+  2. **Add filter**: `service_name` = `duel-referee`. Add another filter:
+     `response_code_class` = `5xx`.
+  3. Transform data: Rolling window **5 min**, Rolling window function
+     **delta**. Under "Across time series": Time series aggregation **sum**.
+  4. Next. Condition type **Threshold**; Alert trigger **Any time series
+     violates**; Threshold position **Above threshold**; value **5**.
+     Condition name "Server errors".
+  5. Next. Notification channels: Luca (and the phone). Incident
+     autoclose duration: **1 hour**. Documentation: "Desk > Admin >
+     Errors says which; Desk > Usage > Server details has the routes."
+  6. Name "Duel: server errors" > **Create policy**.
+- [ ] **5.3 Alert: slow answers.** Create policy again.
+  1. Metric: Cloud Run Revision > Request_latencies > **Request Latency** >
+     Apply.
+  2. Filter `service_name` = `duel-referee`.
+  3. Rolling window **5 min**, Rolling window function **delta**; Time
+     series aggregation **95th percentile**.
+  4. Next. Threshold, Any time series violates, Above threshold, value
+     **3000** (milliseconds). Open **Advanced options** > Retest window
+     **10 min**, so one cold start in a quiet hour doesn't set it off.
+     Condition name "Slow answers".
+  5. Next. Same channels, autoclose 1 hour. Name "Duel: slow answers" >
+     **Create policy**.
+- [ ] **5.4 A second budget alert.** Menu > Billing > the account that pays >
+  **Budgets & alerts**. The AUD 10 one stays. **Create budget**:
+  1. Name "Duel: act now". Time range Monthly. Projects: only this one.
+     Services: all. Leave the credits boxes as they are. Next.
+  2. Budget type **Specified amount**, **AUD 50**. Next.
+  3. Thresholds: 50 % **Actual**, 100 % **Actual**, and 100 %
+     **Forecasted**. Tick **Email alerts to billing admins and users**. If
+     "Link Monitoring email notification channels" is offered, tick it and
+     pick Luca.
+  4. **Finish**.
+  - A budget only sends email: it doesn't stop anything or cap the bill,
+    and costs show up some hours late.
+- [ ] **5.5 See one arrive.** On 5.2, change the filter to
+  `response_code_class` = `2xx` and the value to **0**, play a game, wait
+  for the email (up to ten minutes), then put `5xx` and **5** back.
 
 ## Log
 

@@ -365,7 +365,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? r
 
   socialRoutes(r, referee, call);
   // CORS outermost, so even a 500 reaches the browser readable.
-  final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors(referee));
+  final pipeline = const Pipeline()
+      .addMiddleware(cors())
+      .addMiddleware(_errors(referee))
+      .addMiddleware(_numbers(referee));
   // Gzip innermost, so the dashboard's count of bytes sent is what went
   // out.
   return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware).addMiddleware(_sweeps(mod)))
@@ -419,6 +422,17 @@ Middleware _errors(Referee referee) =>
         unawaited(referee.oopsServer(e, st, '${req.method} ${req.url.path}'));
         return _json(500, {'error': 'Something went wrong'});
       }
+    };
+
+/// The daily counts are saved on the back of whichever call comes once
+/// they're due (at most every five minutes an instance: [Numbers]).
+/// Waited for, but not for long: Cloud Run stops the CPU once a call is
+/// answered.
+Middleware _numbers(Referee referee) =>
+    (inner) => (req) async {
+      final res = await inner(req);
+      await referee.saveNumbers().timeout(const Duration(seconds: 2), onTimeout: () {});
+      return res;
     };
 
 /// The hourly sweep rides on calls that already happen and aren't waited

@@ -45,6 +45,12 @@ friends. We keep:
 - the players you've **blocked** (their account IDs and the names they
   had then), so they can't join your party or add you. Only you see the
   list (Settings > Your data > Blocked players);
+- for a **new player's first two weeks, how far they got**: one small
+  number with your player that notes whether you've joined a party, come
+  by an invite, finished a game, and opened Duel again the next day and
+  the next week. It's only there so each of those is counted once (see
+  "Counting how Duel is doing"), and it's removed the first time you open
+  Duel after the two weeks, or when you delete your data;
 
 **The browser version** (duel.darkroomcamera.app) works the same way:
 it signs in anonymously and keeps the same anonymous player in the
@@ -129,6 +135,15 @@ The same error from many devices is one record with a count, deleted 14
 days after it was last seen. Turn it off in Settings > Your data > Send
 error reports. The fuller debug log stays on your device unless you copy
 it into a message to us yourself.
+
+**Counting how Duel is doing.** Our server adds up, for each day, how many
+people opened Duel, how many were new, how many of those reached a party,
+finished a game or came back, how many opened an invite link, and how
+often each game was played. These are plain totals, kept for 90 days: they
+don't say who, and there is no list of what you did. We count them
+ourselves on our own server; no analytics company or tracking kit is
+involved. Your party also notes which of its members have finished a game
+in it, until you leave or the party ends.
 
 **How long we keep it.** Your account is kept while you use it. Games are
 deleted a day after their last move and parties 30 days after they were

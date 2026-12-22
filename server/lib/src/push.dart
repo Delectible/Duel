@@ -214,6 +214,11 @@ class Outbox implements Store {
     if (push.onlyIfAway || push.noNote) q.lookUp(push.uid);
   }
 
+  /// Runs [then] once the transaction [tx] has committed (a try that's
+  /// thrown away runs nothing): what the referee keeps in memory about
+  /// something it has just saved ([Numbers]).
+  static void after(Tx tx, void Function() then) => _queues[tx]?.after.add(then);
+
   /// In the app this long after its last hello (the app says hello every
   /// two minutes while it's open; one that says it less often gets longer:
   /// [slackOf]), unless it said it went away.
@@ -295,6 +300,9 @@ class Outbox implements Store {
       queue = _queues[tx] = _Queue(inner);
       return body(tx);
     });
+    for (final then in queue.after) {
+      then();
+    }
     if (queue.pushes.isNotEmpty) {
       try {
         await deliver(queue.pushes, players: queue.players).timeout(const Duration(seconds: 5));
@@ -384,6 +392,7 @@ class _Queue {
 
   final Store _store;
   final pushes = <Push>[];
+  final after = <void Function()>[];
 
   /// `players/{uid}` being read meanwhile (a read that fails counts as
   /// nobody known: no notification, as for a player who never said hello).

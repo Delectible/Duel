@@ -22,8 +22,10 @@ extension PartyNight on Referee {
   Future<Doc> peekParty(Player p, String code) async {
     final clean = code.trim().toUpperCase();
     final c = clean.isEmpty ? null : await store.get('codes/$clean');
+    final party = c == null ? null : await store.get('parties/${c['party']}');
+    // (Counted: [Numbers].)
+    _linkOpened(p.uid, dead: party == null);
     if (c == null) throw const RefereeError(404, 'No party with that code');
-    final party = await store.get('parties/${c['party']}');
     if (party == null) throw const RefereeError(404, 'That party has ended');
     final host = party['host'];
     final members = (party['members'] as List?) ?? const [];

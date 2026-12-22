@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:duel_server/duel_server.dart';
@@ -51,6 +52,13 @@ Future<void> main() async {
     InternetAddress.anyIPv4,
     int.parse(env['PORT'] ?? '8080'),
   );
+  // Cloud Run says so ten seconds before it stops an instance: calls under
+  // way finish, and the daily counts still in memory are saved.
+  ProcessSignal.sigterm.watch().first.then((_) async {
+    await server.close().timeout(const Duration(seconds: 4), onTimeout: () {});
+    await referee.saveNumbers(force: true).timeout(const Duration(seconds: 4), onTimeout: () {});
+    exit(0);
+  }).ignore();
   stdout.writeln('Duel referee for $project on :${server.port}${emulator != null ? ' (emulator)' : ''}');
 }
 

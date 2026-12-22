@@ -27,6 +27,7 @@ class RefereeModApi implements ModApi {
 /// The dashboard's tabs, most used first. Each is a `/v1/mod/<name>` call.
 enum ModTab {
   overview('Overview'),
+  numbers('Launch'),
   reports('Reports'),
   parties('Parties'),
   players('Players'),

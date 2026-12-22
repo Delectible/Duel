@@ -161,6 +161,36 @@ class FakeModApi implements ModApi {
         {'at': now - 50 * min, 'route': '/v1/cash/kitchen/tick', 'status': 500, 'message': 'HTTP 500'},
       ],
     },
+    'numbers': {
+      'at': now,
+      'reads': 1,
+      'today': '2026-12-22',
+      'since': '2026-12-04',
+      'window': 14,
+      'days': [
+        for (var i = 0; i < 14; i++)
+          {
+            'day': '2026-12-${(i + 9).toString().padLeft(2, '0')}',
+            'active': 12 + i * 3,
+            'new': 1 + i % 5 * 2,
+          },
+      ],
+      'new': 58,
+      'party': 41,
+      'game': 33,
+      'invited': 24,
+      'invitedGame': 17,
+      'links': 31,
+      'linksDead': 3,
+      'day': {'of': 46, 'back': 19, 'from': '2026-12-06', 'to': '2026-12-19'},
+      'week': {'on': '2026-12-24'},
+      'games': [
+        {'game': 'holdem', 'started': 64, 'finished': 41},
+        {'game': 'blackjack', 'started': 22, 'finished': 20},
+        {'game': 'cash', 'started': 18, 'finished': 0},
+        {'game': 'connect4', 'started': 9, 'finished': 9},
+      ],
+    },
     'overview': {
       'at': now,
       'reads': 14,
@@ -755,7 +785,17 @@ void main() {
         }
         expect(
           api.calls.map((c) => c.$1).toSet(),
-          containsAll(['overview', 'reports', 'parties', 'players', 'tables', 'log', 'usage', 'admin']),
+          containsAll([
+            'overview',
+            'numbers',
+            'reports',
+            'parties',
+            'players',
+            'tables',
+            'log',
+            'usage',
+            'admin',
+          ]),
         );
         await tester.pumpWidget(const SizedBox());
       });
@@ -781,6 +821,54 @@ void main() {
     await tester.tapAt(tester.getTopLeft(chart) + const Offset(60, 80));
     await tester.pump();
     expect(find.textContaining('Dec 2:'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('launch: the invite number first, how far new players get, the games, what is left out', (
+    tester,
+  ) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final api = FakeModApi();
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    await open(tester, const Key('mod tab numbers'));
+    Color? headline() => tester.widget<ToonBox>(find.byKey(const Key('mod launch'))).color;
+    expect(find.text('17 of 24 people who came by an invite finished a game'), findsOneWidget);
+    expect(headline(), Toon.green);
+    expect(find.text('33 · 57%'), findsOneWidget);
+    expect(find.text('19 of 46 · 41%'), findsOneWidget);
+    expect(find.text('From Dec 24'), findsOneWidget, reason: 'too soon to say who came back next week');
+    final list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(find.byKey(const Key('mod game cash')), 200, scrollable: list);
+    expect(find.text('18 sat down'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Games against bots'), 200, scrollable: list);
+    expect(find.textContaining('never reach the referee'), findsOneWidget);
+
+    // Too few to judge: said so, and no colour either way.
+    api.answers['numbers'] = {...api.answers['numbers']!, 'invited': 4, 'invitedGame': 0};
+    await tester.tap(find.byKey(const Key('mod refresh')));
+    await settle(tester);
+    await tester.scrollUntilVisible(find.byKey(const Key('mod launch')), -300, scrollable: list);
+    expect(find.textContaining('Too few to say yet'), findsOneWidget);
+    expect(headline(), Toon.card);
+    // Enough, and poor.
+    api.answers['numbers'] = {...api.answers['numbers']!, 'invited': 10, 'invitedGame': 1};
+    await tester.tap(find.byKey(const Key('mod refresh')));
+    await settle(tester);
+    expect(headline(), Toon.red);
+    // The first day: nothing yet, and nothing breaks.
+    api.answers['numbers'] = {
+      'since': '2026-12-22',
+      'window': 14,
+      'days': <Doc>[],
+      'games': <Doc>[],
+      'day': {'on': '2026-12-25'},
+      'week': {'on': '2027-01-06'},
+    };
+    await tester.tap(find.byKey(const Key('mod refresh')));
+    await settle(tester);
+    expect(find.text('Nobody new has come by an invite yet'), findsOneWidget);
+    expect(find.text('From Jan 6'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

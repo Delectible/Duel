@@ -181,6 +181,7 @@ extension CashTables on Referee {
       avatar: p.avatar,
       waiting: _handLive(doc),
     );
+    _countAfter(tx, 'started:cash');
     _setWallet(tx, p.uid, {...w, 'balance': balance - buyIn});
     // Here from now (an app that checks in); an older app is never judged
     // by an earlier visit's check-ins.

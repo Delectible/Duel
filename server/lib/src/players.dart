@@ -17,6 +17,8 @@ part of 'referee.dart';
 ///   hello answers `owner: false`). Before devices there was one install
 ///   (`installId`, `fcm`, `restoreHash` at the top): the next hello turns
 ///   them into a device;
+/// - `steps`: a new player's first two weeks, as one small number
+///   ([Numbers]);
 /// - `created` (ms), `moveCode` (a 1.7 move in progress), `linkCode`.
 ///
 /// Linking a device: a signed-in device asks for a code (`links/{CODE}`,
@@ -135,6 +137,7 @@ extension Players on Referee {
     final next = <String, Object?>{...?old};
     if (old == null) {
       next['created'] = _now;
+      if (Numbers.on) next['steps'] = 0;
       next['friendCode'] = await _newCode(tx, 'friendCodes', 7, {'uid': p.uid});
     }
     next['name'] = Referee.cleanName(b['name'] is String ? b['name']! as String : p.name);
@@ -148,14 +151,19 @@ extension Players on Referee {
     next['doing'] = _doing(b['doing']);
     // The party this player is in, if it's still on (their other devices
     // join it too). A party that's over is forgotten.
-    var party = old?['party'] as String?;
+    // (A new player off an invite can be in it before this first hello.)
+    var party = old == null ? _earlyParty(p.uid, b['doing']) : old['party'] as String?;
+    Doc? theirs;
     if (party != null) {
-      final doc = await tx.get('parties/$party');
-      if (!((doc?['members'] as List?) ?? const []).contains(p.uid)) {
+      theirs = await tx.get('parties/$party');
+      if (((theirs?['members'] as List?) ?? const []).contains(p.uid)) {
+        next['party'] = party;
+      } else {
         next.remove('party');
-        party = null;
+        party = theirs = null;
       }
     }
+    _follow(tx, p.uid, next, party: theirs, joined: old == null, open: b['away'] != true);
     final device = <String, Object?>{
       ...?was,
       'platform': platform,
@@ -202,6 +210,13 @@ extension Players on Referee {
       device['seen'] = _now;
       updated['seen'] = _now;
       tx.set(path, updated);
+      // The day's counts ([Numbers]): new here, or here for the first time
+      // today.
+      if (old == null) _countAfter(tx, 'new');
+      final last = old?['seen'];
+      if (last is! int || pacificDay(DateTime.fromMillisecondsSinceEpoch(last)) != pacificDay(_clock())) {
+        _countAfter(tx, 'active');
+      }
     }
     // (`beats`: this referee understands a hello's `beat`.)
     return {'owner': true, 'friendCode': updated['friendCode'], 'party': ?party, 'beats': 1};
