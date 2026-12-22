@@ -409,7 +409,7 @@ class _Fly extends StatelessWidget {
     builder: (context, t, child) => _At(
       Offset.lerp(from, to, t)!,
       child: Opacity(
-        opacity: t < 0.85 ? 1 : (1 - t) / 0.15,
+        opacity: ((1 - t) / 0.15).clamp(0.0, 1.0),
         child: Transform.rotate(angle: t * 0.6, child: child),
       ),
     ),
@@ -584,7 +584,7 @@ class _SuitBurst extends StatelessWidget {
     builder: (context, t, _) {
       if (t >= 1) return const SizedBox.shrink();
       final grow = Curves.elasticOut.transform((t / 0.5).clamp(0, 1));
-      final fade = t < 0.7 ? 1.0 : (1 - t) / 0.3;
+      final fade = ((1 - t) / 0.3).clamp(0.0, 1.0);
       return Center(
         child: Opacity(
           opacity: fade,

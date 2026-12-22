@@ -105,7 +105,12 @@ class FishController extends ChangeNotifier implements Resumable {
 
   int get players => game.players;
 
-  bool get yourTurn => phase == FishPhase.playing && isYou(game.turn) && asking == null && !game.isOver;
+  bool get yourTurn =>
+      phase == FishPhase.playing && isYou(game.turn) && asking == null && !fishing && !game.isOver;
+
+  /// Online: you've tapped the pond and the card is on its way (only the
+  /// referee knows it).
+  bool fishing = false;
 
   bool get youMustFish => yourTurn && game.mustFish;
 
@@ -156,11 +161,11 @@ class FishController extends ChangeNotifier implements Resumable {
     final link = this.link;
     if (link != null) {
       personas = link.personas(you);
-      game = GoFish(players: link.n, rng: link.rng, dealer: link.localDealer);
+      game = GoFish(players: link.n, rng: link.rng, dealer: link.localDealer, veil: link.newVeil());
       _bots = List.filled(link.n, null);
       // Coming back to it: everything so far, at once.
       for (var m = link.next(); m != null; m = link.next()) {
-        link.cursor++;
+        link.took(m);
         final p = m['p']! as int;
         if (m['kind'] == 'ask') {
           game.ask(p, link.local(m['target']! as int), m['rank']! as int);
@@ -266,7 +271,7 @@ class FishController extends ChangeNotifier implements Resumable {
         return;
       }
       _after(isYou(p) ? 0 : 800, () {
-        link.cursor++;
+        link.took(m);
         if (m['kind'] == 'ask') {
           _ask(p, link.local(m['target']! as int), m['rank']! as int);
         } else {
@@ -292,8 +297,7 @@ class FishController extends ChangeNotifier implements Resumable {
     if (!yourTurn || game.mustFish || !game.askable(0).contains(rank)) return;
     final targets = game.targets(0);
     if (targets.length == 1) {
-      link?.send({'kind': 'ask', 'target': link!.pos(targets.single), 'rank': rank});
-      _ask(0, targets.single, rank);
+      _yourAsk(targets.single, rank);
       return;
     }
     selected = selected == rank ? null : rank;
@@ -305,40 +309,80 @@ class FishController extends ChangeNotifier implements Resumable {
     final r = selected;
     if (!yourTurn || r == null || !game.targets(0).contains(target)) return;
     selected = null;
-    link?.send({'kind': 'ask', 'target': link!.pos(target), 'rank': r});
-    _ask(0, target, r);
+    _yourAsk(target, r);
+  }
+
+  void _yourAsk(int target, int rank) {
+    final link = this.link;
+    final move = {'kind': 'ask', 'target': link?.pos(target) ?? target, 'rank': rank};
+    if (link?.veil == null) {
+      link?.send(move);
+      _ask(0, target, rank);
+      return;
+    }
+    // What they hold is the referee's to say: the question goes at once,
+    // the answer when it's here (and the question has had its beat).
+    link!.ask(move);
+    _question(0, target, rank);
+    void answer() {
+      final m = link.next();
+      if (m == null) {
+        link.waiting = answer;
+        return;
+      }
+      link.took(m);
+      _answer(0, link.local(m['target']! as int), m['rank']! as int);
+    }
+
+    _after(900, answer);
   }
 
   /// Tap the pond after a miss.
   void fish() {
     if (!youMustFish) return;
+    final link = this.link;
+    if (link?.veil != null) {
+      fishing = true;
+      link!
+        ..waiting = _step
+        ..ask({'kind': 'fish'});
+      _notify();
+      return;
+    }
     link?.send({'kind': 'fish'});
     _fish(0);
   }
 
   void _ask(int p, int target, int rank) {
+    _question(p, target, rank);
+    // A beat for the question, then the answer.
+    _after(900, () => _answer(p, target, rank));
+  }
+
+  void _question(int p, int target, int rank) {
     speech.clear();
     asking = (p, target, rank);
     _say(p, '${personas[target].name}, got any ${rankPlural(rank)}?');
     _notify();
-    // A beat for the question, then the answer.
-    _after(900, () {
-      asking = null;
-      final got = game.ask(p, target, rank);
-      if (link == null) _moves.add({'p': p, 'kind': 'ask', 'target': target, 'rank': rank});
-      if (got > 0) {
-        _say(target, got == 1 ? 'Here, one ${rankName(rank)}.' : 'Here, $got ${rankPlural(rank)}.');
-      } else {
-        _say(target, 'Go fish!');
-      }
-      _readEvents();
-      _notify();
-      _after(got > 0 ? 900 : 700, _step);
-    });
+  }
+
+  void _answer(int p, int target, int rank) {
+    asking = null;
+    final got = game.ask(p, target, rank);
+    if (link == null) _moves.add({'p': p, 'kind': 'ask', 'target': target, 'rank': rank});
+    if (got > 0) {
+      _say(target, got == 1 ? 'Here, one ${rankName(rank)}.' : 'Here, $got ${rankPlural(rank)}.');
+    } else {
+      _say(target, 'Go fish!');
+    }
+    _readEvents();
+    _notify();
+    _after(got > 0 ? 900 : 700, _step);
   }
 
   void _fish(int p) {
     game.fish(p);
+    fishing = false;
     if (link == null) _moves.add({'p': p, 'kind': 'fish'});
     _readEvents();
     _notify();
@@ -411,6 +455,7 @@ class FishController extends ChangeNotifier implements Resumable {
       return '${_name(asker)} ${isYou(asker) ? 'ask' : 'asks'} ${isYou(target) ? 'you' : _name(target)} for '
           '${rankPlural(rank)}…';
     }
+    if (fishing) return 'Fishing…';
     if (yourTurn) {
       if (g.mustFish) {
         final miss = g.events.whereType<Asked>().last;

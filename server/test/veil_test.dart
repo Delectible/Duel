@@ -18,6 +18,8 @@ void main() {
   for (final (game, people, bots, options) in [
     ('crazy8', 2, 0, const <String, Object?>{}),
     ('crazy8', 3, 1, const <String, Object?>{}),
+    ('gofish', 2, 0, const <String, Object?>{}),
+    ('gofish', 3, 2, const <String, Object?>{}),
   ]) {
     final name =
         '$game: $people people${bots > 0 ? ' and $bots bots' : ''}${options.isEmpty ? '' : ' $options'}';
@@ -124,7 +126,7 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
           );
         }
         for (final p in all) {
-          m = await ref.rejoin(p, id);
+          if (m['status'] == 'live') m = await ref.rejoin(p, id);
         }
         if (m['turn'] != seat || m['status'] != 'live') continue;
       }

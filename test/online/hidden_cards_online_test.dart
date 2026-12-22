@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:duel/core/online/online_link.dart';
 import 'package:duel/core/session/away.dart';
 import 'package:duel/games/crazy_eights/ui/eights_controller.dart';
+import 'package:duel/games/go_fish/ui/fish_controller.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/go_fish/go_fish.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,7 +21,7 @@ import 'stall_harness.dart';
 void main() {
   tearDown(() => Away.set(false));
 
-  final games = <String, _Table Function(OnlineLink)>{'crazy8': _Eights.new};
+  final games = <String, _Table Function(OnlineLink)>{'crazy8': _Eights.new, 'gofish': _Fish.new};
 
   /// Each phone with the game's real controller, dealt.
   Future<Map<String, _Table>> open(
@@ -191,7 +193,8 @@ abstract class _Table {
 }
 
 class _Eights extends _Table {
-  _Eights(super.link) : c = EightsController(bots: link.n - 1, difficulty: Difficulty.normal, link: link, pace: 0.05);
+  _Eights(super.link)
+    : c = EightsController(bots: link.n - 1, difficulty: Difficulty.normal, link: link, pace: 0.05);
   @override
   final EightsController c;
 
@@ -224,4 +227,42 @@ class _Eights extends _Table {
   Set<PlayingCard> get seen => const {};
   @override
   bool get moved => !c.drawing;
+}
+
+class _Fish extends _Table {
+  _Fish(super.link)
+    : c = FishController(bots: link.n - 1, difficulty: Difficulty.normal, link: link, pace: 0.05);
+  @override
+  final FishController c;
+
+  var _k = 0;
+
+  @override
+  bool get yours => c.yourTurn;
+  @override
+  bool get over => c.phase == FishPhase.over;
+  @override
+  bool get needsCard => true;
+  @override
+  void act() {
+    if (c.youMustFish) return c.fish();
+    final ranks = c.game.askable(0).toList();
+    c.pick(ranks[_k++ % ranks.length]);
+    final to = c.game.targets(0);
+    if (c.selected != null) c.askPlayer(to[_k % to.length]);
+  }
+
+  @override
+  String sees() => c.commentary();
+  @override
+  List<PlayingCard> get hand => c.game.hands[0];
+  @override
+  Iterable<PlayingCard> get others => c.game.hands.skip(1).expand((h) => h);
+  @override
+  Set<PlayingCard> get seen => {
+    for (final e in c.game.events)
+      if (e is Asked) ...e.cards else if (e is Fished && e.lucky) e.card,
+  };
+  @override
+  bool get moved => !c.fishing && c.asking == null;
 }

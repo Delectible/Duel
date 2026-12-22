@@ -260,6 +260,8 @@ class FishGame extends SeededCardGame<GoFish> {
   const FishGame();
 
   @override
+  bool get veils => true;
+  @override
   String get id => 'gofish';
   @override
   int get minPlayers => 2;
