@@ -9,8 +9,9 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
 - The **Development Method**, `docs/method/`, shared by all of Luca's
   projects, each with a whole copy: run `docs/method/catch_up.sh`, weigh
   and add what's missing; read `METHOD.md` and the matching topic in
-  `LESSONS.md`; tell the others what you learn (its README). This page
-  wins where they differ. `docs/dev/lessons.md`: Duel's own lessons.
+  `LESSONS.md`. The main copy is the hub's (DingoDigital/dingodigital-site,
+  which also looks after dingodigital.app): send what you learn there only
+  (its README). This page wins where they differ. `docs/dev/lessons.md`: Duel's own lessons.
 - `docs/VISION.md`: the user story (GamePigeon-easy: connect once into a
   party, move between games together). Let it guide design choices.
 
