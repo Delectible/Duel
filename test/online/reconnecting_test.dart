@@ -1,11 +1,18 @@
+import 'dart:async';
+
+import 'package:duel/core/account/account.dart';
+import 'package:duel/core/online/party.dart';
 import 'package:duel/core/online/reconnecting.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_server.dart';
+
 /// The shared connection chip: nothing for a hiccup, "Reconnecting…" for
 /// real trouble, "Back online" once, and nothing ticking while all is well.
 void main() {
+  menuTests();
   final on = ValueNotifier(false);
   setUp(() => on.value = false);
 
@@ -144,4 +151,81 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     // (The test fails by itself on a timer still pending at its end.)
   });
+}
+
+/// (Below: the chip over a menu, with a real party service behind it.)
+void menuTests() {
+  testWidgets('a menu (the party screen): trouble shows the chip, it asks again by itself, '
+      'and clears once an answer comes; nothing ticks while all is well', (tester) async {
+    final server = FakeServer();
+    final line = _Counting(server.player('luca'));
+    final party = PartyService(line, account: Account()..name = 'Luca');
+    Future<void> wait(int ms) async {
+      for (var i = 0; i < ms ~/ 100; i++) {
+        unawaited(server.publish());
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LineStatus(party: party, child: const SizedBox.expand()),
+        ),
+      ),
+    );
+    unawaited(party.create());
+    await wait(500);
+    expect(party.inParty, isTrue);
+    expect(party.trouble, isFalse);
+
+    server.offline = true;
+    String? said;
+    unawaited(party.setMode('vote').then((e) => said = e));
+    await wait(300);
+    expect(said, OnlineError.unreachable, reason: 'one wording for a call that never got through');
+    expect(party.trouble, isTrue);
+    await wait(1300);
+    expect(find.text('Reconnecting…'), findsOneWidget);
+
+    // Still offline after a probe or two: still there.
+    final calls = line.calls;
+    await wait(13000);
+    expect(find.text('Reconnecting…'), findsOneWidget);
+    expect(line.calls - calls, inInclusiveRange(1, 4), reason: 'it asks now and then, not in a loop');
+
+    server.offline = false;
+    await wait(7000);
+    expect(party.trouble, isFalse);
+    expect(find.text('Reconnecting…'), findsNothing);
+    await wait(2500);
+    expect(find.text('Back online'), findsNothing);
+
+    // Healthy: no probe timer left (the test would fail on one at its end,
+    // with the screen still up).
+    final quiet = line.calls;
+    await wait(20000);
+    expect(line.calls, quiet);
+    await tester.pumpWidget(const SizedBox());
+    party.dispose();
+  });
+}
+
+class _Counting implements OnlineBackend {
+  _Counting(this._inner);
+
+  final OnlineBackend _inner;
+  var calls = 0;
+
+  @override
+  Future<String> signIn() => _inner.signIn();
+
+  @override
+  Stream<Doc?> watch(String path) => _inner.watch(path);
+
+  @override
+  Future<Doc> call(String path, [Doc body = const {}]) {
+    calls++;
+    return _inner.call(path, body);
+  }
 }

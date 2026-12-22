@@ -107,6 +107,40 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `quiet`; `party.trouble` shows `ReconnectingBar`. Tests:
   `test/online/robust_test.dart` (`FakeServer.cut` / `stalled` /
   `loseAnswers`).
+- **The line and its chip** (one way for every online screen):
+  - `core/online/referee_http.dart` `RefereeHttp`: the HTTPS call itself
+    (20 s a try; `FirebaseBackend.call` adds the sign-in). A call that
+    fails **on the way** (dropped connection, a stale socket after a
+    network change, Cloud Run's 502 / 503 / 504) is sent again at once,
+    twice at most (200 ms, then 600 ms, each ±50 %), only within 5 s of
+    the first try and only if `RefereeHttp.repeatable(path)`: asking
+    (match get, lobbies, friends, devices, profile get), check-ins
+    (hello, party check, table ticks), what the referee guards (moves
+    carry their version, the wallet report its id), and timeout / rejoin /
+    away. Everything else goes once. **A new route is not repeated until
+    it's added to that list: add it only if twice does nothing twice.**
+    A time-out isn't repeated. Tests: `test/online/referee_http_test.dart`
+    (a fake `http.Client`).
+  - `PartyService.backend` wraps the real backend (`_Heard`): any call
+    from any screen or service that doesn't get through sets
+    `party.trouble`; the next answer (a refusal is an answer) or live
+    update clears it. Tables keep their own flag as well (`BjOnline`,
+    `OnlineCash`).
+  - `core/online/reconnecting.dart`: `Reconnecting(on:)` is the chip:
+    nothing for the first 0.9 s (most trouble mends itself), then
+    "Reconnecting…" with `ToonSpinner`, then "Back online" for 1.6 s. It
+    takes no taps and is out of the tree while all is well (the old one
+    kept a spinner turning unseen: a frame every 16 ms all game long).
+    `ReconnectingBar` places it under a game's top bar; `LineStatus`
+    floats it over a menu (party, friends). A new online screen uses one
+    of the two with `party.trouble`; never its own spinner or wording.
+  - A press whose call is on its way shows on the button that sent it:
+    `Pending(on:, child: label)` (`controls.dart`; party Start / Join /
+    Leave, friends Add); the other buttons just wait (`party.busy`).
+  - A call that never got through says `OnlineError.unreachable`
+    everywhere (tables say "Couldn't reach the table. Try again.").
+  - `LinkStats` counts calls, second tries, failures, answer times and
+    open live documents for the debug report.
 - One seat at a time (`core/session/seats.dart` `Seats` / `SeatHolder`,
   `features/party/party_call.dart`): a party game starting while you're at
   a table or a bot game rings `PartyCall` (Join gets up properly; Not now

@@ -217,6 +217,23 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   wrapped child (it rebuilds the subtree each time; `HoverLift` keeps
   its transforms); no per-second `setState` for something not shown.
   `?perf` in the browser's address logs each frame's build / raster.
+  **A screen at rest asks for no frames** (`test/idle_test.dart`: every
+  menu and bot game; `test/online/idle_online_test.dart`: an online
+  game); a screen meant to move while it waits is named in that test.
+  **Home goes quiet when covered:** `AccountScope`, `PartyScope` and
+  `PlaySetupScope` are `LiveScope`s (`core/session/live_scope.dart`: an
+  `InheritedNotifier` with an off switch); `QuietWhenCovered`
+  (`play_setup.dart`) round home's page turns them off under an opaque
+  route (it reads `TickerMode`) and home catches up in one rebuild when
+  it shows again (`test/quiet_home_test.dart`). So: inside
+  `_HomePage` only *draw* from the scopes; anything that must act while
+  hidden listens to the notifier itself (`_MatchWatcher` does) or sits
+  outside. The debug report (Copy report) also carries start-up step
+  times (`Startup.mark` / `timed`, one `startup:` line in the log when
+  the curtain lifts), a frame tally (`Frames`: drawn, over 16 ms, over
+  50 ms, worst; each frame over 50 ms gets a `slow frame` line in the
+  kept log) and the server line's counts (`LinkStats`). Audit:
+  `docs/dev/audit-app.md`.
 - `lib/core/theme/toon.dart`: the cartoon look (`Toon` colours, `ToonBox`,
   `ToonButton` with hold-to-repeat, `chips()` formatting).
   **Money words follow the player's currency** (`Account.money(n)` for
@@ -246,6 +263,7 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
     (wrapping tabs), `SettingsGroup` + `SettingsRow` (icon, label, one
     short note, control; `.toggle` / `.link`), `Fold`, `ToonField`
     (clear button, keyboard action), `ToonMeter`, `ToonSpinner`,
+    `Pending` (a button's label while its call is on its way),
     `EmptyState`, `CountDot`, `Tappable` (focus ring, Enter / Space).
   - Questions: `showToonDialog` (takes what `showDialog` takes) with a
     `ToonDialog` or `askToon`; sheets: `showToonSheet`; notices:

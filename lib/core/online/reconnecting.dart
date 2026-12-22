@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../session/away.dart';
 import '../theme/toon.dart';
 import 'party.dart';
+import 'social.dart';
 
 /// The one connection status every online screen shows the same way: a
 /// quiet chip while calls or live updates aren't getting through (offline,
@@ -179,24 +181,89 @@ class ReconnectingBar extends StatelessWidget {
 /// A menu screen that talks to the referee (the party, friends): [child]
 /// with the same chip floating over its top, following [party]'s line
 /// (nothing at all offline, where [party] is null).
-class LineStatus extends StatelessWidget {
-  const LineStatus({super.key, required this.party, required this.child, this.top = 6});
+///
+/// A game asks the referee something every few seconds anyway; a menu
+/// doesn't, so while the chip is up this asks ([probeEvery]: a hello,
+/// which the referee only writes down when something changed) until an
+/// answer comes: "Reconnecting…" is then true, and it clears by itself.
+class LineStatus extends StatefulWidget {
+  const LineStatus({
+    super.key,
+    required this.party,
+    required this.child,
+    this.top = 6,
+    this.probeEvery = const Duration(seconds: 6),
+  });
 
   final PartyService? party;
   final Widget child;
   final double top;
+  final Duration probeEvery;
+
+  @override
+  State<LineStatus> createState() => _LineStatusState();
+}
+
+class _LineStatusState extends State<LineStatus> {
+  Timer? _probe;
+  PartyService? _party;
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(LineStatus old) {
+    super.didUpdateWidget(old);
+    if (old.party != widget.party) _follow();
+  }
+
+  void _follow() {
+    _party?.removeListener(_changed);
+    _party = widget.party?..addListener(_changed);
+    _changed();
+  }
+
+  /// The timer runs only while there's trouble (none otherwise: nothing
+  /// ticks behind a healthy screen).
+  void _changed() {
+    final trouble = _party?.trouble ?? false;
+    if (!trouble) {
+      _probe?.cancel();
+      _probe = null;
+    } else {
+      _probe ??= awakeTimer(widget.probeEvery, (_) => _ask());
+    }
+  }
+
+  void _ask() {
+    final party = _party;
+    // Not from under another screen (that one asks for itself).
+    if (party == null || !mounted || !(ModalRoute.isCurrentOf(context) ?? true)) return;
+    final social = Social.of(party);
+    unawaited(social != null ? social.hello(force: true) : party.hello(force: true));
+  }
+
+  @override
+  void dispose() {
+    _party?.removeListener(_changed);
+    _probe?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final party = this.party;
-    if (party == null) return child;
+    final party = widget.party;
+    if (party == null) return widget.child;
     return Stack(
       children: [
-        child,
+        widget.child,
         // Its own listener: the screen under it isn't rebuilt for the chip.
         ListenableBuilder(
           listenable: party,
-          builder: (context, _) => ReconnectingBar(on: party.trouble, top: top),
+          builder: (context, _) => ReconnectingBar(on: party.trouble, top: widget.top),
         ),
       ],
     );
