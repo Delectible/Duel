@@ -770,7 +770,8 @@ class MahjongController extends ChangeNotifier implements Resumable {
   }
 
   /// The calls worth asking you about: Mahjong always; an exposure when it
-  /// fits a line you pinned, or leaves you about as close as you are.
+  /// fits a line you pinned, or leaves you no further from a line than you
+  /// are now.
   List<MjCall> _yourCalls() {
     final g = game;
     if (g.discarder == 0) return const [];
@@ -786,14 +787,15 @@ class MahjongController extends ChangeNotifier implements Resumable {
       final why = _callHelps(c.size);
       if (why == null) continue;
       out.add(c);
-      callWhy ??= why;
+      // A line you pinned is the better reason.
+      if (callWhy == null || why.$2) callWhy = why.$1;
     }
     return out;
   }
 
-  /// Why calling the discard for a group of [size] would help (null: it
-  /// wouldn't, much).
-  String? _callHelps(int size) {
+  /// Why calling the discard for a group of [size] would help, and whether
+  /// that's for a line you pinned (null: it wouldn't, much).
+  (String, bool)? _callHelps(int size) {
     final g = game;
     final t = g.discard!;
     final kind = kindOf(t);
@@ -812,7 +814,8 @@ class MahjongController extends ChangeNotifier implements Resumable {
     for (final id in pins) {
       final line = g.card.byId[id]!;
       final (i, d) = g.card.closest(line, counts, after);
-      if (d < mjNever && i.needOf(kind) == size) return 'It fits ${line.section.title}, which you pinned.';
+      if (d < mjNever && i.needOf(kind) == size)
+        return ('It fits ${line.section.title}, which you pinned.', true);
     }
     var best = mjNever;
     CardLine? line;
@@ -821,8 +824,8 @@ class MahjongController extends ChangeNotifier implements Resumable {
       final d = i.distance(counts, after);
       if (d < best) (best, line) = (d, i.line);
     }
-    if (line == null || best > now + 1) return null;
-    return 'It would leave you ${awayWords(best)} from a ${line.section.title} line.';
+    if (line == null || best > now) return null;
+    return ('It would leave you ${awayWords(best)} from a ${line.section.title} line.', false);
   }
 
   /// Settles the discard with [claims] (yours among them, or not).

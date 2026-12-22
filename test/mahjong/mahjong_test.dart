@@ -120,8 +120,9 @@ void main() {
           expect(l.value, lessThan(50), reason: l.id);
         }
         // A quint needs a joker: it pays for it.
-        if (l.groups.any((g) => g.same && g.size >= 5))
+        if (l.groups.any((g) => g.same && g.size >= 5)) {
           expect(l.value, greaterThanOrEqualTo(40), reason: l.id);
+        }
         expect(l.note.isNotEmpty || l.id == 'winds.1', isTrue, reason: l.id);
       }
     });

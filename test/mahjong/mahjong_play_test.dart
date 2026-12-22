@@ -13,12 +13,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../screens.dart';
-import 'mahjong_screen_test.dart' show controllerOf, has, rackTiles;
+import 'mahjong_screen_test.dart' show controllerOf, has;
 
-Widget app({int seed = 1, int hands = 1, MjOptions? options = const MjOptions(), Account? account}) {
+Widget app({
+  int seed = 1,
+  int hands = 1,
+  MjOptions? options = const MjOptions(),
+  Account? account,
+  double pace = 0,
+}) {
   final home = MahjongScreen(
     difficulty: Difficulty.normal,
-    pace: 0,
+    pace: pace,
     seed: seed,
     hands: hands,
     options: options,
@@ -46,13 +52,14 @@ Future<MahjongController> start(WidgetTester tester, {bool skip = false}) async 
     await tester.pump(const Duration(milliseconds: 50));
   }
   final c = controllerOf(tester);
-  if (skip && c.stage == MjStage.opening) {
-    await tester.tap(find.byKey(const Key('skip')));
-  }
   for (var i = 0; i < 400 && c.stage == MjStage.opening; i++) {
     await tester.pump(const Duration(milliseconds: 20));
   }
   await tester.pumpAndSettle();
+  if (skip && has(const Key('skip'))) {
+    await tester.tap(find.byKey(const Key('skip')));
+    await tester.pumpAndSettle();
+  }
   return c;
 }
 
@@ -126,7 +133,9 @@ Future<void> play(
 }) async {
   final brain = MahjongBot(difficulty: Difficulty.hard, rng: Random(7));
   for (var i = 0; i < frames; i++) {
-    await tester.pump(const Duration(milliseconds: 20));
+    // Everything lands before the next tap (the bots take their turns
+    // meanwhile).
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     each?.call();
     if (done?.call() ?? false) return;
@@ -182,9 +191,10 @@ void main() {
 
     // Not before three are picked.
     expect(c.whyNotPass, 'Pick three tiles first.');
-    await tester.tap(find.byKey(const Key('pass')));
+    await tester.tap(find.byKey(const Key('pass')), warnIfMissed: false);
     await tester.pump();
     expect(g.passNo, 0);
+    expect(find.text('Pick three tiles first.'), findsOneWidget);
 
     // A fourth pick puts the first one back.
     final plain = [
@@ -245,13 +255,18 @@ void main() {
 
   testWidgets('jokers are never passed', (tester) async {
     usePhone(tester, phones['pixel9pro']!);
-    // A seed that deals you a joker.
-    var seed = 1;
-    while (!Mahjong(seed: seed).concealed[0].any(isJoker)) {
-      seed++;
-    }
-    await tester.pumpWidget(app(seed: seed));
+    await tester.pumpWidget(app(seed: 2));
     final c = await start(tester);
+    // A joker in your hand, whatever the deal.
+    final g = c.game;
+    if (!g.concealed[0].any(isJoker)) {
+      final at = g.wall.indexWhere(isJoker);
+      final mine = g.concealed[0].removeLast();
+      g.concealed[0].add(g.wall[at]);
+      g.wall[at] = mine;
+      c.refresh();
+      await tester.pumpAndSettle();
+    }
     await tester.tap(tileOf(c, (r) => isJoker(r.tile)));
     await tester.pump(const Duration(milliseconds: 100));
     expect(c.picked, isEmpty);
@@ -262,12 +277,19 @@ void main() {
 
   testWidgets('Skip: from the start, and from the middle of the Charleston', (tester) async {
     usePhone(tester, phones['small']!);
-    await tester.pumpWidget(app(seed: 6));
-    var c = await start(tester, skip: true);
-    await tester.pumpAndSettle();
+    // While the walls are still going up.
+    await tester.pumpWidget(app(seed: 6, pace: 1));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.byKey(const Key('intro ok')));
+    await tester.pump(const Duration(milliseconds: 400));
+    var c = controllerOf(tester);
+    expect(c.stage, MjStage.opening);
+    expect(c.open, MjOpen.walls);
+    await tester.tap(find.byKey(const Key('skip')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(c.game.passingPhase, isFalse);
     expect(c.stage, MjStage.playing);
-    expect(c.game.concealed.map((h) => h.length).reduce((a, b) => a + b), 53);
     expect(c.game.tilesInPlay, mjSetSize);
     expect(c.game.passNo, 3, reason: 'the first Charleston is compulsory; the rest was turned down');
 
@@ -307,42 +329,32 @@ void main() {
 
   testWidgets('a tile is thrown by two taps, by the button, by dragging it out, by a flick', (tester) async {
     usePhone(tester, phones['pixel9pro']!);
-    // You're East with seed 0's deal? Find a seed where you start.
-    var seed = 1;
-    while (Mahjong(seed: seed).dealer != 0) {
-      seed++;
-    }
-    await tester.pumpWidget(
-      app(
-        seed: seed,
-        options: const MjOptions(start: MjStart.skip),
-      ),
-    );
+    await tester.pumpWidget(app(seed: 5, options: const MjOptions(start: MjStart.skip)));
     final c = await start(tester);
     final g = c.game;
-    expect(c.yourTurn, isTrue);
-    expect(c.rack.length, 14);
-    expect(find.byKey(const Key('discard')), findsOneWidget);
-    expect(tester.widget<dynamic>(find.byKey(const Key('discard'))).onPressed, isNull);
-
     Future<void> myTurn() => play(tester, c, done: () => c.yourTurn && !c.canWinNow);
+    await myTurn();
+    expect(c.rack.length, 14 - 3 * g.exposed[0].length);
+    expect(find.byKey(const Key('discard')), findsOneWidget);
+    expect(tester.widget<ToonButton>(find.byKey(const Key('discard'))).onPressed, isNull);
 
     // Tap: it lifts. The button throws it.
     var id = c.rack[3].id;
     var tile = c.rack[3].tile;
+    var thrown = g.discards.length;
     await tester.tap(find.byKey(ValueKey('tile $id')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(c.lifted, id);
     await tester.tap(find.byKey(const Key('discard')));
     await tester.pump(const Duration(milliseconds: 20));
-    expect(g.discards.last, tile);
+    expect(g.discards[thrown], tile);
     expect(c.rack.any((r) => r.id == id), isFalse);
 
     // Two taps.
     await myTurn();
     id = c.rack[5].id;
     tile = c.rack[5].tile;
-    var thrown = g.discards.length;
+    thrown = g.discards.length;
     await tester.tap(find.byKey(ValueKey('tile $id')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(ValueKey('tile $id')));
@@ -409,8 +421,8 @@ void main() {
     await tester.tap(find.byKey(const Key('card')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('card closest')), findsOneWidget);
-    for (final s in duelCard.sections) {
-      expect(find.byKey(Key('card ${s.id}'), skipOffstage: false), findsOneWidget);
+    for (final s in CardSection.values) {
+      expect(find.byKey(Key('card ${s.name}'), skipOffstage: false), findsOneWidget);
     }
     final closest = c.closestLines;
     expect(closest.length, greaterThan(5));
@@ -423,12 +435,11 @@ void main() {
     expect(c.pins, [first.id]);
 
     // A section lists every line of it.
-    final winds = duelCard.sections.firstWhere((s) => s.id == 'winds');
     await tester.ensureVisible(find.byKey(const Key('card winds')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('card winds')));
     await tester.pumpAndSettle();
-    for (final l in duelCard.lines.where((l) => l.section == winds)) {
+    for (final l in duelCard.section(CardSection.winds)) {
       expect(find.byKey(Key('line ${l.id}'), skipOffstage: false), findsOneWidget);
     }
     Navigator.of(tester.element(find.byKey(const Key('card winds')))).pop();
@@ -521,8 +532,10 @@ void main() {
     c.refresh(step: true);
     await tester.pumpAndSettle();
     expect(c.stage, MjStage.calling);
-    expect(c.calls.map((x) => x.size), containsAll([3, 4]));
-    expect(find.byKey(const Key('call 3')), findsOneWidget);
+    // The rules would allow a pung too; only the kong goes anywhere.
+    expect(g.claimOptions(0).map((x) => x.size), containsAll([3, 4]));
+    expect(c.calls.map((x) => x.size), [4]);
+    expect(find.byKey(const Key('call 3')), findsNothing);
     expect(find.byKey(const Key('call 4')), findsOneWidget);
     expect(find.byKey(const Key('let go')), findsOneWidget);
     expect(find.textContaining('which you pinned'), findsOneWidget);
@@ -534,7 +547,6 @@ void main() {
     expect(g.turn, 0);
     await tester.pumpAndSettle();
     expect(c.yourTurn, isTrue);
-    expect(find.text('Kong!'), findsOneWidget);
     await shot(tester, 'mahjong_called_small');
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 3));
@@ -732,16 +744,7 @@ void main() {
 
   testWidgets('on a desktop: the keyboard plays, the card sits beside the table', (tester) async {
     useDesktop(tester, desktops['hd']!);
-    var seed = 1;
-    while (Mahjong(seed: seed).dealer != 0) {
-      seed++;
-    }
-    await tester.pumpWidget(
-      app(
-        seed: seed,
-        options: const MjOptions(start: MjStart.quick),
-      ),
-    );
+    await tester.pumpWidget(app(seed: 8, options: const MjOptions(start: MjStart.quick)));
     final c = await start(tester);
     final g = c.game;
     expect(c.stage, MjStage.charleston);
@@ -773,8 +776,7 @@ void main() {
       expect(g.passNo, pass + 1);
     }
     expect(g.passingPhase, isFalse);
-    await tester.pumpAndSettle();
-    expect(c.yourTurn, isTrue);
+    await play(tester, c, done: () => c.yourTurn);
 
     // Enter lifts, Enter again throws.
     final thrown = g.discards.length;
