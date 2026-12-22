@@ -696,20 +696,84 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
-/// Folds open when it has a [child] and shut when it has none, easing its
-/// height (a volume under its switch, a note that comes and goes).
-class Fold extends StatelessWidget {
+/// Folds open when it has a [child] and shut when it has none (a volume
+/// under its switch, a note that comes and goes). What was in it stays while
+/// it shuts, fading as it goes, so there's never an empty box closing.
+class Fold extends StatefulWidget {
   const Fold({super.key, required this.child});
 
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => AnimatedSize(
-    duration: Motion.of(Motion.normal),
-    curve: Motion.ease,
-    alignment: Alignment.topCenter,
-    child: child ?? const SizedBox(width: double.infinity),
+  State<Fold> createState() => _FoldState();
+}
+
+class _FoldState extends State<Fold> with SingleTickerProviderStateMixin {
+  late final _open = AnimationController(
+    vsync: this,
+    duration: Motion.normal,
+    value: widget.child == null ? 0 : 1,
   );
+  late final _height = CurvedAnimation(parent: _open, curve: Motion.ease, reverseCurve: Motion.ease.flipped);
+  late final _fade = CurvedAnimation(parent: _open, curve: const Interval(0.4, 1));
+
+  /// What's in it, kept while it shuts.
+  late var _last = widget.child;
+
+  @override
+  void didUpdateWidget(Fold old) {
+    super.didUpdateWidget(old);
+    final open = widget.child != null;
+    if (open) _last = widget.child;
+    if (open == (old.child != null)) return;
+    if (Motion.reduce) {
+      _open.value = open ? 1 : 0;
+      if (!open) _last = null;
+    } else if (open) {
+      _open.forward();
+    } else {
+      _open.reverse().whenComplete(() {
+        if (mounted && widget.child == null) setState(() => _last = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _height.dispose();
+    _fade.dispose();
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shutting = widget.child == null;
+    if (_last == null) return const SizedBox(width: double.infinity);
+    return SizeTransition(
+      sizeFactor: _height,
+      alignment: Alignment.topCenter,
+      child: FadeTransition(
+        opacity: _fade,
+        child: IgnorePointer(
+          ignoring: shutting,
+          child: ExcludeFocus(
+            excluding: shutting,
+            child: ExcludeSemantics(
+              excluding: shutting,
+              // What's in it may grow or shrink while it's open.
+              child: AnimatedSize(
+                duration: Motion.of(Motion.normal),
+                curve: Motion.ease,
+                alignment: Alignment.topCenter,
+                child: _last,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// An icon on a small coloured tile (a settings row, a list's leading).

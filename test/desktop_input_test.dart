@@ -163,7 +163,9 @@ void main() {
     await _rightClick(tester, find.byKey(const Key('tile')));
     await tester.pumpAndSettle();
     expect(find.text('Invite'), findsOneWidget);
-    expect(tester.widget<PopupMenuItem<int>>(find.byKey(const Key('menu off'))).enabled, isFalse);
+    await tester.tap(find.byKey(const Key('menu off')));
+    await tester.pumpAndSettle();
+    expect(find.text('Invite'), findsOneWidget, reason: 'a greyed line does nothing');
     await tester.tap(find.byKey(const Key('menu invite')));
     await tester.pumpAndSettle();
     expect(picked, 'invite');

@@ -1,10 +1,11 @@
-import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
 import '../../core/sound/sound.dart';
 import '../../core/store/shop.dart';
+import '../../core/theme/context_menu.dart';
 import '../../core/theme/record.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/table/table_bits.dart';
@@ -159,60 +160,71 @@ Future<void> showSoundSheet(BuildContext context) {
 
 /// The music: a button showing what's on, opening the list of tracks. A
 /// track you don't own shows its price and opens the Store on it.
-class MusicPicker extends StatelessWidget {
+class MusicPicker extends StatefulWidget {
   const MusicPicker({super.key, required this.account});
 
   final Account account;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final now = account.music;
-      final screen = MediaQuery.sizeOf(context);
-      return MenuAnchor(
-        alignmentOffset: const Offset(0, 6),
-        style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(Toon.card),
-          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          elevation: const WidgetStatePropertyAll(6),
-          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
-          minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
-          maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, max(240, screen.height * 0.6))),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: Toon.ink, width: Toon.outline),
+  State<MusicPicker> createState() => _MusicPickerState();
+}
+
+class _MusicPickerState extends State<MusicPicker> {
+  var _open = false;
+
+  Account get account => widget.account;
+
+  Future<void> _choose(BuildContext button) async {
+    setState(() => _open = true);
+    await showMenuBy(button, matchWidth: true, [
+      for (final t in [null, ...Track.values]) _item(t),
+    ]);
+    if (mounted) setState(() => _open = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = account.music;
+    return Builder(
+      builder: (button) => ToonButton(
+        key: const Key('music menu'),
+        color: Toon.card,
+        padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+        onPressed: () => unawaited(_choose(button)),
+        child: Row(
+          children: [
+            _art(now, 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    now?.label ?? 'Off',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Toon.text(17),
+                  ),
+                  Text(
+                    now?.blurb ?? 'No music',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Toon.text(12, weight: FontWeight.w600, color: Toon.muted),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
-        menuChildren: [
-          _Unroll(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final t in [null, ...Track.values]) _item(context, t, box.maxWidth),
-              ],
+            AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: Motion.of(Motion.normal),
+              child: const Icon(Icons.arrow_drop_down_rounded, size: 32),
             ),
-          ),
-        ],
-        builder: (context, menu, _) => ToonButton(
-          key: const Key('music menu'),
-          color: Toon.card,
-          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-          child: Row(
-            children: [
-              _art(now, 34),
-              const SizedBox(width: 10),
-              Expanded(child: _words(now, now?.blurb ?? 'No music', 17)),
-              Icon(menu.isOpen ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded, size: 32),
-            ],
-          ),
+          ],
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 
   Widget _art(Track? t, double size) => t == null
       ? SizedBox.square(
@@ -221,45 +233,16 @@ class MusicPicker extends StatelessWidget {
         )
       : Record(color: Color(t.color), size: size);
 
-  Widget _words(Track? t, String line, double big, {Color? color}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        t?.label ?? 'Off',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Toon.text(big, color: color),
-      ),
-      Text(
-        line,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Toon.text(12, weight: FontWeight.w600, color: color ?? Toon.muted),
-      ),
-    ],
-  );
-
-  Widget _item(BuildContext context, Track? t, double width) {
+  ContextItem _item(Track? t) {
     final item = t == null ? null : ShopItem.ofTrack(t);
     final locked = item != null && !account.owns(item);
-    final on = account.music == t;
-    return MenuItemButton(
+    return ContextItem(
+      t?.label ?? 'Off',
       key: Key('music ${t?.name ?? 'off'}'),
-      style: ButtonStyle(
-        backgroundColor: WidgetStatePropertyAll(on ? Toon.yellow : Colors.transparent),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
-      ),
-      onPressed: locked
-          ? () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => StoreScreen(tab: StoreTab.music, item: item),
-              ),
-            )
-          : () => account.music = t,
-      leadingIcon: _art(t, 28),
-      trailingIcon: locked
+      note: t?.blurb ?? 'No music',
+      leading: _art(t, 28),
+      selected: locked ? null : account.music == t,
+      trailing: locked
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -271,52 +254,17 @@ class MusicPicker extends StatelessWidget {
                 Icon(Icons.lock_rounded, size: 16, color: Toon.muted),
               ],
             )
-          : on
-          ? Icon(Icons.check_rounded, color: Toon.on(Toon.yellow))
           : null,
-      child: SizedBox(
-        // Room for the record, the price and the lock.
-        width: max(60, width - (locked ? 180 : 110)),
-        child: _words(t, t?.blurb ?? 'No music', 15, color: on ? Toon.on(Toon.yellow) : null),
-      ),
+      onTap: locked
+          ? () {
+              if (!mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => StoreScreen(tab: StoreTab.music, item: item),
+                ),
+              );
+            }
+          : () => account.music = t,
     );
   }
-}
-
-/// Opens a drop-down the way the app's popup menus do (Tabletop's ⋮ menus):
-/// it fades in and unrolls down from the top, the box growing with it.
-class _Unroll extends StatefulWidget {
-  const _Unroll({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_Unroll> createState() => _UnrollState();
-}
-
-class _UnrollState extends State<_Unroll> with SingleTickerProviderStateMixin {
-  // Material's popup menu: 300 ms, fading in over the first third.
-  late final _open = AnimationController(vsync: this, duration: const Duration(milliseconds: 300))..forward();
-  late final _fade = CurvedAnimation(parent: _open, curve: const Interval(0, 1 / 3));
-  late final _height = CurvedAnimation(parent: _open, curve: Curves.easeOutCubic);
-
-  @override
-  void dispose() {
-    _fade.dispose();
-    _height.dispose();
-    _open.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: _fade,
-    child: AnimatedBuilder(
-      animation: _height,
-      builder: (context, child) => ClipRect(
-        child: Align(alignment: Alignment.topCenter, heightFactor: _height.value, child: child),
-      ),
-      child: widget.child,
-    ),
-  );
 }

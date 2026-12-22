@@ -435,44 +435,50 @@ class _PlayerSheetState extends State<_PlayerSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (sus.isNotEmpty)
-          strip(
-            Toon.red,
-            Icons.pause_circle_rounded,
-            'Suspended · ${left(sus['until'])}',
-            by(sus),
-            'Lift',
-            () => unawaited(
-              _act(
-                'Lift $name’s suspension?',
-                'They can play with other people again straight away.',
-                {'kind': 'unsuspend', 'uid': widget.uid},
-                'Suspension lifted',
-                go: 'Lift it',
-                icon: Icons.play_circle_rounded,
-              ),
-            ),
-            const Key('mod lift'),
-          ),
-        if (lock.isNotEmpty)
-          strip(
-            Toon.orange,
-            Icons.badge_rounded,
-            'Name reset · ${left(lock['until'])}',
-            '${lock['was'] != null ? 'was “${lock['was']}” · ' : ''}${by(lock)}',
-            'Give back',
-            () => unawaited(
-              _act(
-                'Give $name their name back?',
-                'Everyone sees the name their app sends again${lock['was'] != null ? ' (“${lock['was']}”)' : ''}.',
-                {'kind': 'unlockName', 'uid': widget.uid},
-                'Name given back',
-                go: 'Give it back',
-                icon: Icons.badge_rounded,
-              ),
-            ),
-            const Key('mod unlock name'),
-          ),
+        Fold(
+          child: sus.isEmpty
+              ? null
+              : strip(
+                  Toon.red,
+                  Icons.pause_circle_rounded,
+                  'Suspended · ${left(sus['until'])}',
+                  by(sus),
+                  'Lift',
+                  () => unawaited(
+                    _act(
+                      'Lift $name’s suspension?',
+                      'They can play with other people again straight away.',
+                      {'kind': 'unsuspend', 'uid': widget.uid},
+                      'Suspension lifted',
+                      go: 'Lift it',
+                      icon: Icons.play_circle_rounded,
+                    ),
+                  ),
+                  const Key('mod lift'),
+                ),
+        ),
+        Fold(
+          child: lock.isEmpty
+              ? null
+              : strip(
+                  Toon.orange,
+                  Icons.badge_rounded,
+                  'Name reset · ${left(lock['until'])}',
+                  '${lock['was'] != null ? 'was “${lock['was']}” · ' : ''}${by(lock)}',
+                  'Give back',
+                  () => unawaited(
+                    _act(
+                      'Give $name their name back?',
+                      'Everyone sees the name their app sends again${lock['was'] != null ? ' (“${lock['was']}”)' : ''}.',
+                      {'kind': 'unlockName', 'uid': widget.uid},
+                      'Name given back',
+                      go: 'Give it back',
+                      icon: Icons.badge_rounded,
+                    ),
+                  ),
+                  const Key('mod unlock name'),
+                ),
+        ),
       ],
     );
   }
@@ -577,12 +583,7 @@ class _PlayerSheetState extends State<_PlayerSheet> {
               ),
             ),
           const SizedBox(height: 12),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            child: _held(held, name),
-          ),
+          _held(held, name),
           Wrap(
             spacing: 8,
             runSpacing: 8,

@@ -2,6 +2,8 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2026-12-22, Duel, 5** Menus that jump while they open, boxes that close
+  empty, and testing an animation frame by frame (LESSONS).
 - **2026-12-22, Duel, 4** Simpler: one message per batch of entries, since
   `catch_up.sh` carries the text, and it now says when a copy is in step.
   Improving the method is a step of its own (README).

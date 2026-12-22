@@ -10,6 +10,7 @@ import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/theme/context_menu.dart';
 import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
@@ -750,34 +751,25 @@ class _ChipBankState extends State<ChipBank> {
               child: const Icon(Icons.undo_rounded),
             ),
           ),
-          PopupMenuButton<String>(
+          MoreButton(
             key: const Key('chip menu'),
-            tooltip: 'More',
-            icon: Icon(Icons.more_vert_rounded, color: Toon.fg),
-            color: Toon.paper,
-            onSelected: (v) {
-              switch (v) {
-                case 'new':
-                  setState(() => _setup = true);
-                case 'reset':
-                  _reset();
-                case 'add':
-                  _addPlayer();
-                case 'settle':
-                  _settle();
-                case 'face':
-                  setState(() => _remember('face', !_face));
-              }
-            },
-            itemBuilder: (_) => [
-              if (c.canSetup) const PopupMenuItem(value: 'new', child: Text('New game, chips and stacks')),
-              if (c.host) const PopupMenuItem(value: 'reset', child: Text('Everyone back to the start')),
-              if (c.host) const PopupMenuItem(value: 'add', child: Text('Add a player')),
-              const PopupMenuItem(value: 'settle', child: Text('Settle up')),
+            items: () => [
+              if (c.canSetup)
+                ContextItem(
+                  'New game, chips and stacks',
+                  icon: Icons.restart_alt_rounded,
+                  onTap: () => setState(() => _setup = true),
+                ),
+              if (c.host) ...[
+                ContextItem('Everyone back to the start', icon: Icons.replay_rounded, onTap: _reset),
+                ContextItem('Add a player', icon: Icons.person_add_rounded, onTap: _addPlayer),
+              ],
+              ContextItem('Settle up', icon: Icons.handshake_rounded, onTap: _settle),
               if (!c.shared)
-                PopupMenuItem(
-                  value: 'face',
-                  child: Text(_face ? 'Keep every seat upright' : 'Turn seats to face everyone'),
+                ContextItem(
+                  _face ? 'Keep every seat upright' : 'Turn seats to face everyone',
+                  icon: Icons.screen_rotation_alt_rounded,
+                  onTap: () => setState(() => _remember('face', !_face)),
                 ),
             ],
           ),

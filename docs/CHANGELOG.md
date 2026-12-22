@@ -899,6 +899,18 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 77. Menus that open cleanly (requested 2026-12-22)
+
+For 1.14.1. Luca: the music menu shifts as it opens, and on No music the
+old song's part shows for a moment before the box shrinks.
+
+- [~] **77.1 One menu for the whole app**, placed once and then uncovered:
+  the music picker, every ⋮ menu and right-click menus, with the same look,
+  speed and sound. It opens with what's on in view, on whichever side of
+  its button has room.
+- [~] **77.2 Boxes that fold never close empty**: what was inside fades as
+  the box shuts (volumes, notes, home's cards, the moderator's lists).
+
 ### 76. The Development Method, shared (requested 2026-12-22)
 
 - [x] **76.1 Every project carries the whole method** (2026-12-22, docs

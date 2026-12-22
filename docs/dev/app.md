@@ -209,8 +209,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `Track.color`) spinning on the felt; the first five are free, Duel's
   own 1,500. Listen (`_ListenButton`, or tap the record) plays it via
   `Music.preview` for `previewTime` (30 s; a picked track plays while
-  Listen is on). Settings' music is a drop-down (`_MusicPicker`, a
-  `MenuAnchor`, `Key('music menu')`, items `'music <name>'`); locked
+  Listen is on). Settings' music is a drop-down (`MusicPicker`,
+  `showMenuBy`, `Key('music menu')`, items `'music <name>'`); locked
   tracks open the Store.
 - `lib/core/sound/sound.dart`: `Sound.play(Sfx.x)` / `later` / `deal(n,
   gapMs)` (match the game's deal animation; each recording has a `_Pool`
@@ -321,6 +321,12 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
     (clear button, keyboard action), `ToonMeter`, `ToonSpinner`,
     `Pending` (a button's label while its call is on its way),
     `EmptyState`, `CountDot`, `Tappable` (focus ring, Enter / Space).
+  - Menus: always `core/theme/context_menu.dart` (`MoreButton` for a ⋮,
+    `showMenuBy` for a drop-down, `ContextMenuRegion` for a right click;
+    lines are `ContextItem`s), never `MenuAnchor`, `PopupMenuButton` or
+    `showMenu`: those are placed again on every frame they grow, so they
+    jump near an edge. What comes and goes under something: `Fold` (what
+    was in it stays, fading, while it shuts), not a bare `AnimatedSize`.
   - Questions: `showToonDialog` (takes what `showDialog` takes) with a
     `ToonDialog` or `askToon`; sheets: `showToonSheet`; notices:
     `toonSnack` (`duration:` for a quick one over the buttons it is about). `Toon.theme()` also dresses stock dialogs, text

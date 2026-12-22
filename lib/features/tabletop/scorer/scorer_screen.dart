@@ -10,6 +10,7 @@ import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/theme/context_menu.dart';
 import '../../../core/theme/desktop.dart' show Zoom, formMax;
 import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
@@ -966,26 +967,28 @@ class _ScorerScreenState extends State<ScorerScreen> {
                           onPressed: _settings,
                           icon: const Icon(Icons.tune_rounded),
                         ),
-                      PopupMenuButton<String>(
+                      MoreButton(
                         key: const Key('board menu'),
-                        tooltip: 'More',
-                        icon: Icon(Icons.more_vert_rounded, color: Toon.fg),
-                        color: Toon.paper,
-                        onSelected: (v) => switch (v) {
-                          'dice' => showDiceRoller(context, c),
-                          'timer' => showTurnTimer(context, c),
-                          'history' => showHistory(context, c),
-                          'sort' => setState(() => _sorted = !_sorted),
-                          _ => null,
-                        },
-                        itemBuilder: (_) => [
-                          _menuItem('dice', Icons.casino_rounded, 'Dice'),
-                          _menuItem('timer', Icons.timer_rounded, 'Timer'),
-                          _menuItem('history', Icons.history_rounded, 'History'),
-                          _menuItem(
-                            'sort',
-                            _sorted ? Icons.format_list_numbered_rounded : Icons.sort_rounded,
+                        items: () => [
+                          ContextItem(
+                            'Dice',
+                            icon: Icons.casino_rounded,
+                            onTap: () => showDiceRoller(context, c),
+                          ),
+                          ContextItem(
+                            'Timer',
+                            icon: Icons.timer_rounded,
+                            onTap: () => showTurnTimer(context, c),
+                          ),
+                          ContextItem(
+                            'History',
+                            icon: Icons.history_rounded,
+                            onTap: () => showHistory(context, c),
+                          ),
+                          ContextItem(
                             _sorted ? 'Seating order' : 'Sort by score',
+                            icon: _sorted ? Icons.format_list_numbered_rounded : Icons.sort_rounded,
+                            onTap: () => setState(() => _sorted = !_sorted),
                           ),
                         ],
                       ),
@@ -1008,17 +1011,6 @@ class _ScorerScreenState extends State<ScorerScreen> {
           },
         ),
       ),
-    ),
-  );
-
-  PopupMenuItem<String> _menuItem(String value, IconData icon, String label) => PopupMenuItem(
-    value: value,
-    child: Row(
-      children: [
-        Icon(icon, size: 20, color: Toon.fg),
-        const SizedBox(width: 12),
-        Text(label, style: Toon.text(15, weight: FontWeight.w600)),
-      ],
     ),
   );
 

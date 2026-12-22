@@ -215,7 +215,11 @@ class _ModMoreState extends State<ModMore> {
           ),
         ),
       ).clickable,
-      if (_open) ...widget.children,
+      Fold(
+        child: !_open
+            ? null
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children),
+      ),
     ],
   );
 }

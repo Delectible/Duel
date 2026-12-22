@@ -9,6 +9,7 @@ import '../../../core/online/screen_kind.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/theme/context_menu.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
 import '../scorer/presets.dart';
@@ -381,24 +382,50 @@ class _CardDealerState extends State<CardDealer> {
               child: const Icon(Icons.undo_rounded),
             ),
           ),
-        PopupMenuButton<String>(
+        MoreButton(
           key: const Key('dealer menu'),
-          icon: const Icon(Icons.more_vert_rounded),
-          color: Toon.paper,
-          onSelected: _dealer,
-          itemBuilder: (_) => [
+          items: () => [
             if (c.host && v.dealt) ...[
-              const PopupMenuItem(value: 'new', child: Text('New hand: gather, shuffle, deal')),
-              const PopupMenuItem(value: 'setup', child: Text('Change game, players or deck')),
-              const PopupMenuItem(value: 'collect', child: Text('Gather everything and shuffle')),
-              const PopupMenuItem(value: 'reshuffle', child: Text('Shuffle the pile back into the deck')),
-              const PopupMenuItem(value: 'shuffle', child: Text('Shuffle the deck')),
-              const PopupMenuItem(value: 'burn', child: Text('Burn a card (face down)')),
-              const PopupMenuItem(value: 'turn', child: Text('Turn a card into the middle')),
-              if (!c.shared) const PopupMenuItem(value: 'showAll', child: Text('Everyone shows their hand')),
+              ContextItem(
+                'New hand: gather, shuffle, deal',
+                icon: Icons.style_rounded,
+                onTap: () => _dealer('new'),
+              ),
+              ContextItem(
+                'Change game, players or deck',
+                icon: Icons.tune_rounded,
+                onTap: () => _dealer('setup'),
+              ),
+              ContextItem(
+                'Gather everything and shuffle',
+                icon: Icons.layers_rounded,
+                onTap: () => _dealer('collect'),
+              ),
+              ContextItem(
+                'Shuffle the pile back into the deck',
+                icon: Icons.recycling_rounded,
+                onTap: () => _dealer('reshuffle'),
+              ),
+              ContextItem('Shuffle the deck', icon: Icons.shuffle_rounded, onTap: () => _dealer('shuffle')),
+              ContextItem(
+                'Burn a card (face down)',
+                icon: Icons.local_fire_department_rounded,
+                onTap: () => _dealer('burn'),
+              ),
+              ContextItem(
+                'Turn a card into the middle',
+                icon: Icons.flip_rounded,
+                onTap: () => _dealer('turn'),
+              ),
+              if (!c.shared)
+                ContextItem(
+                  'Everyone shows their hand',
+                  icon: Icons.visibility_rounded,
+                  onTap: () => _dealer('showAll'),
+                ),
             ],
-            const PopupMenuItem(value: 'log', child: Text('What happened')),
-            const PopupMenuItem(value: 'guide', child: Text('How it works')),
+            ContextItem('What happened', icon: Icons.history_rounded, onTap: () => _dealer('log')),
+            ContextItem('How it works', icon: Icons.help_rounded, onTap: () => _dealer('guide')),
           ],
         ),
       ],

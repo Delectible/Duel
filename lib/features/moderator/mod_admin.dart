@@ -366,11 +366,9 @@ class _AdminTabState extends State<AdminTab> {
             ),
           ],
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          alignment: Alignment.topLeft,
+        Fold(
           child: tried == null
-              ? const SizedBox(width: double.infinity)
+              ? null
               : Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Row(
