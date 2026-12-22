@@ -115,7 +115,7 @@ class TourneyArt extends StatelessWidget {
 }
 
 void _tourney(Canvas canvas) {
-  const c = Offset(36, 32.6);
+  const c = Offset(36, 30.8);
   const r = 19.0;
   ground(canvas, const Offset(36, 61), 26);
   // The winner's step.
