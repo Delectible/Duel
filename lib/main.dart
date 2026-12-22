@@ -73,7 +73,9 @@ Future<void> main() async {
   final setup = PlaySetup();
   // The app shows straight away; online joins in when Firebase has started
   // (never waited for: a slow or stuck start mustn't hold up the app).
-  runApp(DuelApp(account: account, setup: setup, curtain: true));
+  // The whole launch animation the first time each day; its short cut after.
+  final cut = account.firstOpenToday(DateTime.now()) ? LaunchCut.full : LaunchCut.short;
+  runApp(DuelApp(account: account, setup: setup, curtain: true, cut: cut));
   // Markers in the phone's log (adb logcat) for checking a launch.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     Startup.mark('first frame');
@@ -131,6 +133,7 @@ class DuelApp extends StatefulWidget {
     Account? account,
     PartyService? party,
     this.curtain = false,
+    this.cut = LaunchCut.full,
     bool? welcome,
   }) : welcome = welcome ?? curtain,
        setup = setup ?? PlaySetup(party: party),
@@ -147,6 +150,9 @@ class DuelApp extends StatefulWidget {
 
   /// The launch curtain over the first moments (the real app; not tests).
   final bool curtain;
+
+  /// Which launch animation: the whole one, or its short cut.
+  final LaunchCut cut;
 
   /// The first open asks for a name (the real app; tests that ask for it).
   final bool welcome;
@@ -349,7 +355,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
                   builder: (context, elsewhere, app) => elsewhere ? const OtherTab() : app!,
                   child: titled,
                 );
-                return widget.curtain ? LaunchCurtain(child: page) : page;
+                return widget.curtain ? LaunchCurtain(cut: widget.cut, child: page) : page;
               },
               // What you're doing (for friends): follows the screens.
               navigatorObservers: [Doing.observer],
