@@ -126,6 +126,16 @@ void main() {
     expect((c['new'], c['invited']), (4, 2));
   });
 
+  test("joining later than an hour after arriving is a party, not coming by an invite", () async {
+    await hello('luca');
+    await hello('sam');
+    final party = await ref.createParty(who('luca'));
+    now = now.add(const Duration(minutes: 61));
+    await ref.joinParty(who('sam'), party['code']! as String);
+    final c = await counts();
+    expect((c['party'], c['invited']), (1, null));
+  });
+
   test('leaving straight after the game counts it; a game ended early or left does not', () async {
     for (final u in ['luca', 'sam', 'kim', 'ann']) {
       await hello(u);
