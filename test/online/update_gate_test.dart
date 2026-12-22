@@ -4,7 +4,6 @@ import 'package:duel/features/home/update_gate.dart';
 import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel_server/duel_server.dart' as server show Features;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../screens.dart';

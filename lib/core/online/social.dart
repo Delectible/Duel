@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../account/account.dart';
 import '../app_info.dart';
+import '../debug/oops.dart';
 import '../session/away.dart';
 import 'blocks.dart';
 import 'devices.dart';
@@ -170,6 +171,8 @@ class Social extends ChangeNotifier {
       await friends.refresh();
     }());
     profile.start();
+    // Errors nobody expected go to the referee (Settings turns it off).
+    unawaited(Oops.attach(party));
     // Another of your devices at the same game or table: you're there, so
     // this one doesn't ask "Are you still here?".
     IdleWatch.elsewhere = _sharedHere;

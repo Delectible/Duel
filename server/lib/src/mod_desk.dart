@@ -959,6 +959,13 @@ class ModDesk {
           ],
           'notice': await referee.notice(fresh: true),
           'features': {...await referee.features(fresh: true), ...await referee.featuresForApps()},
+          // Errors apps and the referee ran into, the newest thirty (1.13).
+          'oops': [
+            for (final f in await browser.list(
+              const DocQuery('oops', orderBy: 'last', descending: true, limit: 30),
+            ))
+              {'id': f.id, ...f.doc}..remove('expireAt'),
+          ],
           'words': config['words'] ?? const <Object?>[],
           'allow': config['allow'] ?? const <Object?>[],
           'held': [

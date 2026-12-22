@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
 
@@ -54,6 +55,7 @@ import 'store.dart';
 /// - POST /v1/bj/<table>/refill  (home tables)               -> table
 /// - POST /v1/report                {uid, reason, where: {kind, id}} -> {ok} (see [Reports])
 /// - POST /v1/block {uid, on}                                -> {blocked: [{uid, name, at}]} (see [Blocks])
+/// - POST /v1/oops {error, stack, version, build, platform, screen, log} -> {ok} (see [Oopses])
 /// - POST /v1/me/delete                                      -> {deleted} (see [Deletion])
 /// - POST /v1/mod/<what>                                     -> see [ModDesk]
 /// - POST /v1/sweep (no sign-in; also runs on its own hourly) -> see [ModDesk.sweep]
@@ -341,6 +343,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
       '/v1/block',
       (Request q) => call(q, (p, b) => referee.block(p, '${b['uid'] ?? ''}', on: b['on'] != false)),
     )
+    ..post('/v1/oops', (Request q) => call(q, referee.oops))
     ..post('/v1/me/delete', (Request q) => call(q, (p, _) => referee.deleteMe(p)))
     ..post(
       '/v1/matches/<id>/decide',
@@ -349,7 +352,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
 
   socialRoutes(r, referee, call);
   // CORS outermost, so even a 500 reaches the browser readable.
-  final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors);
+  final pipeline = const Pipeline().addMiddleware(cors()).addMiddleware(_errors(referee));
   // Gzip innermost, so the dashboard's count of bytes sent is what went
   // out.
   return (mod == null ? pipeline : pipeline.addMiddleware(mod.stats.middleware).addMiddleware(_sweeps(mod)))
@@ -391,16 +394,19 @@ Response _json(int status, Object? body) => Response(
 );
 
 /// Anything unexpected: log it, answer 500 without details.
-Handler _errors(Handler inner) => (req) async {
-  try {
-    return await inner(req);
-  } on Object catch (e, st) {
-    // Cloud Run collects stderr into Cloud Logging.
-    // ignore: avoid_print
-    print('ERROR ${req.method} ${req.url}: $e\n$st');
-    return _json(500, {'error': 'Something went wrong'});
-  }
-};
+/// (And counted with the apps' own reports, for the desk: [Oopses].)
+Middleware _errors(Referee referee) =>
+    (inner) => (req) async {
+      try {
+        return await inner(req);
+      } on Object catch (e, st) {
+        // Cloud Run collects stderr into Cloud Logging.
+        // ignore: avoid_print
+        print('ERROR ${req.method} ${req.url}: $e\n$st');
+        unawaited(referee.oopsServer(e, st, '${req.method} ${req.url.path}'));
+        return _json(500, {'error': 'Something went wrong'});
+      }
+    };
 
 /// The hourly sweep rides on calls that already happen and aren't waited
 /// on: a phone's background hello and the moderator's desk. No scheduler,

@@ -5,6 +5,7 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../debug/oops.dart';
 import '../account/account.dart';
 import '../account/stake.dart';
 import '../app_info.dart';
@@ -1406,9 +1407,11 @@ class _Heard implements OnlineBackend {
       } else if (status != 401) {
         _party._reached();
       }
+      Oops.callFailed(path, e);
       rethrow;
-    } on Object {
+    } on Object catch (e) {
       _party._troubled();
+      Oops.callFailed(path, e);
       rethrow;
     }
   }

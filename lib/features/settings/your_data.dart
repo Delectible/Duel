@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
 import '../../core/debug/diagnostics.dart';
+import '../../core/debug/oops.dart';
 import '../../core/online/party.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/online/social.dart';
@@ -23,6 +24,16 @@ class YourDataGroup extends StatelessWidget {
     title: 'Your data',
     children: [
       ...more,
+      SettingsRow.toggle(
+        key: const Key('send error reports'),
+        switchKey: const Key('send error reports switch'),
+        icon: Icons.bug_report_rounded,
+        tint: Toon.teal,
+        label: 'Send error reports',
+        note: 'When Duel trips up, it says what broke. Never who you are.',
+        value: Oops.enabled(AccountScope.of(context)),
+        onChanged: (v) => Oops.enable(AccountScope.read(context), on: v),
+      ),
       SettingsRow.link(
         key: const Key('delete my data'),
         icon: Icons.delete_forever_rounded,
@@ -93,7 +104,10 @@ class _DeleteDialogState extends State<_DeleteDialog> {
       _error = null;
     });
     final error = await social.deleteMe();
-    if (error == null) Diagnostics.clear();
+    if (error == null) {
+      Diagnostics.clear();
+      Oops.forget();
+    }
     if (!mounted) return;
     if (error != null) {
       setState(() {
