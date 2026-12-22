@@ -814,8 +814,9 @@ class MahjongController extends ChangeNotifier implements Resumable {
     for (final id in pins) {
       final line = g.card.byId[id]!;
       final (i, d) = g.card.closest(line, counts, after);
-      if (d < mjNever && i.needOf(kind) == size)
-        return ('It fits ${line.section.title}, which you pinned.', true);
+      if (d < mjNever && i.needOf(kind) == size) {
+        return ('It fits your pinned ${line.section.title} line.', true);
+      }
     }
     var best = mjNever;
     CardLine? line;
@@ -825,7 +826,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
       if (d < best) (best, line) = (d, i.line);
     }
     if (line == null || best > now) return null;
-    return ('It would leave you ${awayWords(best)} from a ${line.section.title} line.', false);
+    return ('That leaves you ${awayWords(best)} on a ${line.section.title} line.', false);
   }
 
   /// Settles the discard with [claims] (yours among them, or not).
@@ -1141,33 +1142,30 @@ class MahjongController extends ChangeNotifier implements Resumable {
       case MjStage.opening:
         final east = g.dealer == 0 ? 'You are' : '${name(g.dealer)} is';
         return switch (open) {
-          MjOpen.walls => '$handLabel. Four walls of tiles, two high.',
-          MjOpen.dice => '$east East this hand, and rolls to break the wall.',
-          MjOpen.breaking =>
-            '${g.dice[0]} and ${g.dice[1]}: East\'s wall is broken ${g.dice[0] + g.dice[1]} along.',
+          MjOpen.walls => '$handLabel. Four walls, two tiles high.',
+          MjOpen.dice => '$east East. The dice say where the wall breaks.',
+          MjOpen.breaking => '${g.dice[0]} and ${g.dice[1]}: the wall breaks ${g.dice[0] + g.dice[1]} along.',
           MjOpen.dealing => 'East takes 14 tiles, everyone else 13.',
         };
       case MjStage.charleston:
         if (_busy) return 'Passing…';
         switch (g.phase) {
           case MjPhase.voting:
-            return 'First Charleston done. Go round again (left, across, right)? Anyone can stop it.';
+            return 'One Charleston done. Once more round, the other way? Anyone can stop it.';
           case MjPhase.courtesy:
-            return 'Courtesy pass: swap up to three tiles with ${name(2)}, across. You both get the lower number.';
+            return 'Courtesy pass: swap up to three with ${name(2)}, across. The lower number goes.';
           case MjPhase.courtesyPass:
             final n = g.courtesyCount(0);
             return n == 0
                 ? 'The others swap their tiles.'
                 : 'Pick $n tile${n == 1 ? '' : 's'} to swap with ${name(2)}, across.';
           default:
-            final second = g.passNo >= 3;
-            final to = g.passTo(0);
-            final where = '${Mahjong.passNames[g.passNo]}, to ${name(to)}';
-            final head = '${second ? 'Second Charleston' : 'Charleston'}, pass ${g.passNo % 3 + 1} of 3';
-            final blind = g.blindAllowed
-                ? ' Last pass: pick fewer, and the rest go on unseen from what you\'re passed.'
-                : '';
-            return '$head: tap three tiles you don\'t want. They go $where.$blind';
+            final where = '${Mahjong.passNames[g.passNo]}, to ${name(g.passTo(0))}';
+            final head =
+                '${g.passNo >= 3 ? 'Second Charleston' : 'Charleston'}, pass ${g.passNo % 3 + 1} of 3';
+            return g.blindAllowed
+                ? '$head: pick up to three to go $where. The rest pass on unseen.'
+                : '$head: pick three tiles to go $where.';
         }
       case MjStage.handOver || MjStage.over:
         final r = g.lastResult;
@@ -1179,24 +1177,24 @@ class MahjongController extends ChangeNotifier implements Resumable {
       case MjStage.calling:
         final t = tileName(g.discard!);
         if (calls.contains(const MjCall.mahjong())) {
-          return '${name(g.discarder)} discarded $t: that\'s your Mahjong! Call it.';
+          return '${name(g.discarder)} discarded $t: that\'s your Mahjong!';
         }
         final words = [for (final c in calls) groupName(c.size).toLowerCase()];
         final why = hints == MjHints.off || callWhy == null ? '' : ' $callWhy';
-        return '${name(g.discarder)} discarded $t. You can call it for a ${_or(words)}: it goes face up.$why';
+        return '${name(g.discarder)} discarded $t. Call it for a ${_or(words)}? It goes face up.$why';
       case MjStage.playing:
         if (yourTurn) {
-          if (g.canDeclare(0)) return 'That makes a line on the card: tap Mahjong!';
-          final swap = swaps.isEmpty ? '' : ' You can swap a tile for a joker on the table.';
+          if (g.canDeclare(0)) return 'That makes a line on the card: call Mahjong!';
+          final swap = swaps.isEmpty ? '' : ' A joker on the table is yours to swap.';
           if (g.drawn == null) {
             return g.discards.isEmpty && g.exposed[0].isEmpty
-                ? 'You\'re East: discard a tile to start. Tap one to lift it, tap again (or drag it out) to throw it.'
-                : 'Now discard: tap a tile to lift it, tap again to throw it.$swap';
+                ? 'You\'re East: discard to start. Tap a tile to lift it, again to throw it.'
+                : 'Now discard: tap a tile to lift it, again to throw it.$swap';
           }
-          return 'You drew ${tileName(g.drawn!)}. Tap a tile to lift it, tap again (or drag it out) to throw it.$swap';
+          return 'You drew ${tileName(g.drawn!)}. Tap a tile to lift it, again to throw it.$swap';
         }
         if (g.phase == MjPhase.claims) return '${name(g.discarder)} discarded ${tileName(g.discard!)}.';
-        return '${name(g.turn)} ${g.turn == 0 ? 'go' : 'is thinking'}…';
+        return '${name(g.turn)} is thinking…';
     }
   }
 

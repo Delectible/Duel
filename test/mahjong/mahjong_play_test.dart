@@ -538,7 +538,7 @@ void main() {
     expect(find.byKey(const Key('call 3')), findsNothing);
     expect(find.byKey(const Key('call 4')), findsOneWidget);
     expect(find.byKey(const Key('let go')), findsOneWidget);
-    expect(find.textContaining('which you pinned'), findsOneWidget);
+    expect(find.textContaining('It fits your pinned Any Like Numbers line.'), findsOneWidget);
     await shot(tester, 'mahjong_call_small');
     await tester.tap(find.byKey(const Key('call 4')));
     await tester.pump(const Duration(milliseconds: 20));

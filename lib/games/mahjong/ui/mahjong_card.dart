@@ -682,10 +682,9 @@ const mahjongGuide = [
   GuideStage(
     'charleston',
     'The Charleston',
-    'Before play everyone passes three tiles they don\'t want: to the right, across, then left. On the last pass you '
-        'may pass fewer and send on the rest unseen from the tiles coming to you (a blind pass). Then, if nobody '
-        'stops it, a second round goes left, across, right; and last you may swap up to three with the player '
-        'across. Jokers are never passed.',
+    'Before play everyone passes three tiles they don\'t want: right, across, then left. On the last pass you may '
+        'pick fewer and pass the rest on unseen (a blind pass). If nobody stops it, a second round goes left, '
+        'across, right; then you may swap up to three with the player across. Jokers are never passed.',
     icon: Icons.swap_horiz_rounded,
     picture: _passPicture,
   ),

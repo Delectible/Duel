@@ -1150,11 +1150,23 @@ class _RackState extends State<_Rack> {
               ),
             ),
           if (nudge == r.id && !up)
-            const Positioned(
+            Positioned(
               left: 0,
               right: 0,
-              top: -13,
-              child: Icon(Icons.arrow_drop_up_rounded, key: Key('nudge'), size: 22, color: Toon.teal),
+              top: -9,
+              child: Center(
+                child: Container(
+                  key: const Key('nudge'),
+                  width: 17,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    color: Toon.teal,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Toon.inkLight, width: 1.5),
+                  ),
+                  child: const Icon(Icons.arrow_upward_rounded, size: 11, color: Toon.inkLight),
+                ),
+              ),
             ),
           if (c.fresh.contains(r.id) && c.stage != MjStage.opening)
             Positioned(
@@ -1712,10 +1724,6 @@ class _Results extends StatelessWidget {
               ],
             ),
           ),
-        if (g.results.any((r) => !r.wallGame)) ...[
-          const SizedBox(height: 2),
-          _Paid(c: c, payments: g.scores),
-        ],
       ],
     );
   }
