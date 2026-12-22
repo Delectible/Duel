@@ -907,7 +907,7 @@ lost (a browser keeps its player per address):
 
 - [~] **80.1 Both addresses work**: app links, the referee and the site
   accept duel.dingodigital.app beside duel.darkroomcamera.app. The address
-  must be live before the app ships.
+  must be live before the app ships (it is, since 2026-12-22).
 - [ ] **80.2 The new one is the one shared**, once most phones have 80.1:
   invites, legal pages and store listings; the old address stays up and
   offers browser players a one-tap move (a `/l/` link code). "Continue in the
