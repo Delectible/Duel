@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/liars/liars.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -201,7 +202,28 @@ class _LiarsScreenState extends State<LiarsScreen> {
                   ),
                   controls: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                    child: _Controls(c: _c),
+                    // A keyboard: 1–6 the face, ↑ ↓ how many, Enter bids,
+                    // L calls Liar, S Spot on.
+                    child: GameKeys(
+                      keys: {
+                        ...GameKeys.numbered([
+                          for (var f = 1; f <= 6; f++)
+                            _c.yourTurn && f >= _c.rulesNow.lowFace && _c.canFace(f)
+                                ? () => _c.setFace(f)
+                                : null,
+                        ]),
+                        LogicalKeyboardKey.arrowUp: _c.yourTurn && _c.pickCount < _c.game.totalDice
+                            ? () => _c.setCount(_c.pickCount + 1)
+                            : null,
+                        LogicalKeyboardKey.arrowDown: _c.yourTurn && _c.pickCount > 1
+                            ? () => _c.setCount(_c.pickCount - 1)
+                            : null,
+                        LogicalKeyboardKey.enter: _c.yourTurn && _c.pickOk ? _c.bid : null,
+                        LogicalKeyboardKey.keyL: _c.canCall ? _c.callLiar : null,
+                        LogicalKeyboardKey.keyS: _c.canSpotOn ? _c.callSpotOn : null,
+                      },
+                      child: _Controls(c: _c),
+                    ),
                   ),
                 ),
                 if (_c.phase == LiarsPhase.over) Positioned.fill(child: _over(context)),
@@ -1136,6 +1158,7 @@ class _Controls extends StatelessWidget {
             ToonButton(
               key: const Key('fewer'),
               color: Toon.card,
+              tooltip: Desktop.keyTip('One fewer', '↓') ?? 'One fewer',
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               onPressed: c.pickCount > 1 ? () => c.setCount(c.pickCount - 1) : null,
               child: const Icon(Icons.remove_rounded, size: 20),
@@ -1144,6 +1167,7 @@ class _Controls extends StatelessWidget {
             ToonButton(
               key: const Key('more'),
               color: Toon.card,
+              tooltip: Desktop.keyTip('One more', '↑') ?? 'One more',
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               onPressed: c.pickCount < g.totalDice ? () => c.setCount(c.pickCount + 1) : null,
               child: const Icon(Icons.add_rounded, size: 20),
@@ -1153,6 +1177,7 @@ class _Controls extends StatelessWidget {
               child: ToonButton(
                 key: const Key('bid'),
                 color: Toon.green,
+                tooltip: Desktop.keyTip(null, 'Enter; 1–6 the face, ↑ ↓ how many'),
                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                 onPressed: c.pickOk ? c.bid : null,
                 child: FittedBox(
@@ -1172,6 +1197,7 @@ class _Controls extends StatelessWidget {
               child: ToonButton(
                 key: const Key('liar'),
                 color: Toon.red,
+                tooltip: Desktop.keyTip(null, 'L'),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 onPressed: c.canCall ? c.callLiar : null,
                 child: FittedBox(
@@ -1185,6 +1211,7 @@ class _Controls extends StatelessWidget {
                 child: ToonButton(
                   key: const Key('spot on'),
                   color: Toon.yellow,
+                  tooltip: Desktop.keyTip(null, 'S'),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   onPressed: c.canSpotOn ? c.callSpotOn : null,
                   child: const FittedBox(child: Text('Spot on', maxLines: 1)),

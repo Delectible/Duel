@@ -3,6 +3,7 @@ import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -196,7 +197,11 @@ class _FishScreenState extends State<FishScreen> {
                       leading: ScorePill(value: _c.game.books[0].length, label: 'books', minWidth: 46),
                     ),
                     table: _Table(c: _c),
-                    controls: _Actions(c: _c),
+                    // A keyboard: F goes fishing.
+                    controls: GameKeys(
+                      keys: {LogicalKeyboardKey.keyF: _c.youMustFish ? _c.fish : null},
+                      child: _Actions(c: _c),
+                    ),
                   ),
                   if (_c.phase == FishPhase.over) Positioned.fill(child: _over(context)),
                 ],
@@ -729,6 +734,7 @@ class _Actions extends StatelessWidget {
       body = ToonButton(
         key: const Key('go fish'),
         color: Toon.blue,
+        tooltip: Desktop.keyTip(null, 'F'),
         onPressed: c.fish,
         child: const Row(
           mainAxisSize: MainAxisSize.min,

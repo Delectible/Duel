@@ -6,6 +6,7 @@ import 'package:duel_engine/bs/bs.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -207,7 +208,16 @@ class _BsScreenState extends State<BsScreen> {
                       ),
                     ),
                     table: _Table(c: _c),
-                    controls: _Controls(c: _c),
+                    // A keyboard: Enter plays the cards you picked; B calls
+                    // BS, L lets it go.
+                    controls: GameKeys(
+                      keys: {
+                        LogicalKeyboardKey.enter: _c.canPlaySelected ? _c.playSelected : null,
+                        LogicalKeyboardKey.keyB: _c.canAnswer ? _c.callBs : null,
+                        LogicalKeyboardKey.keyL: _c.canAnswer ? _c.believe : null,
+                      },
+                      child: _Controls(c: _c),
+                    ),
                     panelExtra: _ComingUp(c: _c),
                   ),
                   if (_c.intro != null && _c.stage != BsStage.over)
@@ -1406,6 +1416,7 @@ class _Controls extends StatelessWidget {
       body = ToonButton(
         key: const Key('play'),
         color: color,
+        tooltip: Desktop.keyTip(null, 'Enter'),
         onPressed: c.canPlaySelected ? c.playSelected : null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1444,6 +1455,7 @@ class _Controls extends StatelessWidget {
                       child: ToonButton(
                         key: const Key('believe'),
                         color: Toon.card,
+                        tooltip: Desktop.keyTip(null, 'L'),
                         onPressed: c.believe,
                         child: const FittedBox(child: Text('Let it go', maxLines: 1)),
                       ),
@@ -1481,6 +1493,7 @@ class _Controls extends StatelessWidget {
                 child: ToonButton(
                   key: const Key('call'),
                   color: Toon.red,
+                  tooltip: Desktop.keyTip(null, 'B'),
                   onPressed: c.callBs,
                   child: const FittedBox(child: Text('BS!', maxLines: 1)),
                 ),

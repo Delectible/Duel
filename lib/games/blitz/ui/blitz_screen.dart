@@ -7,6 +7,7 @@ import 'package:duel_engine/blitz/blitz.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/online/online_link.dart';
 import '../../../core/account/account.dart';
@@ -238,7 +239,23 @@ class _BlitzScreenState extends State<BlitzScreen> {
                       ),
                     ),
                     table: _Table(c: _c),
-                    controls: _Controls(c: _c),
+                    // A keyboard: P pairs, B blitzes (Esc: not yet), Enter
+                    // throws the picked card away or passes.
+                    controls: GameKeys(
+                      keys: {
+                        LogicalKeyboardKey.keyP: _c.yourTurn && _c.pairRank != null ? _c.pair : null,
+                        LogicalKeyboardKey.keyB: _c.yourTurn && _c.blitzRed != null ? _c.blitz : null,
+                        LogicalKeyboardKey.escape: _c.phase == BlitzPhase.blitzTarget ? _c.cancelBlitz : null,
+                        LogicalKeyboardKey.enter: !_c.yourTurn
+                            ? null
+                            : _c.mustDiscard && _c.selected != null
+                            ? _c.throwAway
+                            : _c.mustPass
+                            ? _c.pass
+                            : null,
+                      },
+                      child: _Controls(c: _c),
+                    ),
                   ),
                   if (_c.phase == BlitzPhase.over) Positioned.fill(child: _over(context)),
                 ],
@@ -1065,6 +1082,7 @@ class _Controls extends StatelessWidget {
         ToonButton(
           key: const Key('cancel blitz'),
           color: Toon.card,
+          tooltip: Desktop.keyTip(null, 'Esc'),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: c.cancelBlitz,
           child: Text('Not yet', style: Toon.text(15)),
@@ -1073,6 +1091,7 @@ class _Controls extends StatelessWidget {
         ToonButton(
           key: const Key('pair'),
           color: Toon.purple,
+          tooltip: Desktop.keyTip(null, 'P'),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: c.pair,
           child: Text('Pair of ${rankWord(pair)}s', style: Toon.text(15)),
@@ -1081,6 +1100,7 @@ class _Controls extends StatelessWidget {
         ToonButton(
           key: const Key('blitz'),
           color: Toon.yellow,
+          tooltip: Desktop.keyTip(null, 'B'),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: c.blitz,
           child: Row(
@@ -1095,6 +1115,7 @@ class _Controls extends StatelessWidget {
         ToonButton(
           key: const Key('discard'),
           color: Toon.card,
+          tooltip: Desktop.keyTip(null, 'Enter'),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: c.selected == null ? null : c.throwAway,
           child: Text(c.selected == null ? 'Pick a card to throw away' : 'Throw away', style: Toon.text(15)),
@@ -1103,6 +1124,7 @@ class _Controls extends StatelessWidget {
         ToonButton(
           key: const Key('pass'),
           color: Toon.card,
+          tooltip: Desktop.keyTip(null, 'Enter'),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: c.pass,
           child: Text('Pass', style: Toon.text(15)),

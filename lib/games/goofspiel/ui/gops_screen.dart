@@ -6,6 +6,7 @@ import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -192,7 +193,11 @@ class _GopsScreenState extends State<GopsScreen> {
                     leading: _Leaders(c: _c),
                   ),
                   table: _Table(c: _c),
-                  controls: _Actions(c: _c),
+                  // A keyboard: Enter bids the card you lifted.
+                  controls: GameKeys(
+                    keys: {LogicalKeyboardKey.enter: _c.canBid && _c.selected != null ? _c.bid : null},
+                    child: _Actions(c: _c),
+                  ),
                 ),
                 if (_c.phase == GopsPhase.over) Positioned.fill(child: _over(context)),
               ],
@@ -636,6 +641,7 @@ class _Actions extends StatelessWidget {
           ? ToonButton(
               key: const Key('bid'),
               color: Toon.green,
+              tooltip: Desktop.keyTip(null, 'Enter'),
               onPressed: c.bid,
               child: Text('Bid ${gopsLabel(s)} for ${c.game.potWorth}'),
             )

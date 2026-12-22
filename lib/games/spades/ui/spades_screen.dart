@@ -3,6 +3,7 @@ import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -204,7 +205,27 @@ class _SpadesScreenState extends State<SpadesScreen> {
                       leading: _Scores(c: _c),
                     ),
                     table: _Table(c: _c),
-                    controls: _Controls(c: _c),
+                    // A keyboard: 1–9 play that card of your hand (left to
+                    // right); bidding, ↑ ↓ and Enter; drawing, K keeps and P
+                    // passes.
+                    controls: GameKeys(
+                      keys: {
+                        ...GameKeys.numbered([
+                          for (final card in sortBySuit(_c.game.hands[0]))
+                            _c.yourPlayable.contains(card) ? () => _c.play(card) : null,
+                        ]),
+                        LogicalKeyboardKey.arrowUp: _c.yourBidTurn && _c.yourBid < 13
+                            ? () => _c.setBid(_c.yourBid + 1)
+                            : null,
+                        LogicalKeyboardKey.arrowDown: _c.yourBidTurn && _c.yourBid > 0
+                            ? () => _c.setBid(_c.yourBid - 1)
+                            : null,
+                        LogicalKeyboardKey.enter: _c.yourBidTurn ? _c.bid : null,
+                        LogicalKeyboardKey.keyK: _c.yourDraw ? () => _c.draw(keep: true) : null,
+                        LogicalKeyboardKey.keyP: _c.yourDraw ? () => _c.draw(keep: false) : null,
+                      },
+                      child: _Controls(c: _c),
+                    ),
                   ),
                   if (_c.stage == SpadesStage.handOver) Positioned.fill(child: _HandResult(c: _c)),
                   if (_c.stage == SpadesStage.over) Positioned.fill(child: _over(context)),
@@ -785,6 +806,7 @@ class _Controls extends StatelessWidget {
             child: ToonButton(
               key: const Key('draw pass'),
               color: Toon.card,
+              tooltip: Desktop.keyTip(null, 'P'),
               onPressed: () => c.draw(keep: false),
               child: const FittedBox(child: Text('Pass: take the next', maxLines: 1)),
             ),
@@ -794,6 +816,7 @@ class _Controls extends StatelessWidget {
             child: ToonButton(
               key: const Key('draw keep'),
               color: Toon.green,
+              tooltip: Desktop.keyTip(null, 'K'),
               onPressed: () => c.draw(keep: true),
               child: const Text('Keep it'),
             ),
@@ -818,7 +841,7 @@ class _Controls extends StatelessWidget {
                 color: Toon.card,
                 padding: const EdgeInsets.all(10),
                 repeat: true,
-                tooltip: 'Bid fewer',
+                tooltip: Desktop.keyTip('Bid fewer', '↓') ?? 'Bid fewer',
                 onPressed: c.yourBid > 0 ? () => c.setBid(c.yourBid - 1) : null,
                 child: const Icon(Icons.remove_rounded),
               ),
@@ -842,7 +865,7 @@ class _Controls extends StatelessWidget {
                 color: Toon.card,
                 padding: const EdgeInsets.all(10),
                 repeat: true,
-                tooltip: 'Bid more',
+                tooltip: Desktop.keyTip('Bid more', '↑') ?? 'Bid more',
                 onPressed: c.yourBid < 13 ? () => c.setBid(c.yourBid + 1) : null,
                 child: const Icon(Icons.add_rounded),
               ),
@@ -850,6 +873,7 @@ class _Controls extends StatelessWidget {
               ToonButton(
                 key: const Key('bid'),
                 color: Toon.green,
+                tooltip: Desktop.keyTip(null, 'Enter'),
                 onPressed: c.bid,
                 child: const Text('Bid'),
               ),

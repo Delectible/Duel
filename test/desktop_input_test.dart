@@ -6,7 +6,9 @@ import 'package:duel/core/theme/context_menu.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/core/web/desktop.dart';
 import 'package:duel/features/store/store_screen.dart';
+import 'package:duel/games/farkle/ui/farkle_screen.dart';
 import 'package:duel/games/four_in_a_row/ui/row_screen.dart';
+import 'package:duel/games/liars/ui/liars_screen.dart';
 import 'package:duel/games/poker/ui/poker_screen.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/gestures.dart';
@@ -161,6 +163,51 @@ void main() {
     await tester.pump();
     // Your disc is in: the bot's turn.
     expect(live(3), isFalse);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets("Liar's Dice: 1–6 pick the face, ↑ raises the count, Enter bids", (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    await tester.pumpWidget(
+      _app(const LiarsScreen(bots: 1, difficulty: Difficulty.easy, pace: 0.05, seed: 1)),
+    );
+    ToonButton bid() => tester.widget<ToonButton>(find.byKey(const Key('bid')));
+    bool yours() => find.byKey(const Key('bid')).evaluate().isNotEmpty && bid().onPressed != null;
+    for (var i = 0; i < 400 && !yours(); i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(yours(), isTrue);
+    String words() => tester
+        .widget<Text>(find.descendant(of: find.byKey(const Key('bid')), matching: find.byType(Text)))
+        .data!;
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit6);
+    await tester.pump();
+    expect(words(), contains('6'));
+    final before = words();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(words(), isNot(before));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    // Your bid is in: the bot's turn.
+    expect(yours(), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Farkle: Space rolls, A picks what scores', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    await tester.pumpWidget(
+      _app(const FarkleScreen(bots: 1, difficulty: Difficulty.easy, pace: 0.05, seed: 1)),
+    );
+    for (var i = 0; i < 400 && find.text('Your roll').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('Your roll'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.text('Your roll'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 

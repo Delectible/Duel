@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/farkle/farkle.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -192,7 +193,28 @@ class _FarkleScreenState extends State<FarkleScreen> {
                     leading: ScorePill(value: _c.game.scores[0], label: 'score', format: chips, minWidth: 54),
                   ),
                   table: _Table(c: _c),
-                  controls: _Controls(c: _c),
+                  // A keyboard: Space rolls (or keeps and rolls), 1–6 pick a
+                  // die, A picks all that score, B banks.
+                  controls: GameKeys(
+                    keys: {
+                      ...GameKeys.numbered([
+                        for (var i = 0; i < _c.game.rolled.length; i++)
+                          _c.canPick ? () => _c.tapDie(i) : null,
+                      ]),
+                      LogicalKeyboardKey.space: _c.canRoll
+                          ? _c.roll
+                          : _c.canKeepAndRoll
+                          ? _c.keepAndRoll
+                          : null,
+                      LogicalKeyboardKey.keyA: _c.canPick ? _c.pickBest : null,
+                      LogicalKeyboardKey.keyB: _c.canKeepAndBank
+                          ? _c.keepAndBank
+                          : _c.canBankNow
+                          ? _c.bankNow
+                          : null,
+                    },
+                    child: _Controls(c: _c),
+                  ),
                 ),
                 if (_c.phase == FarklePhase.over) Positioned.fill(child: _over(context)),
               ],
@@ -524,7 +546,7 @@ class _Controls extends StatelessWidget {
             key: const Key('best'),
             color: Toon.card,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            tooltip: 'Pick every scoring die',
+            tooltip: Desktop.keyTip('Pick every scoring die', 'A') ?? 'Pick every scoring die',
             onPressed: c.pickBest,
             child: const Icon(Icons.auto_awesome_rounded, size: 20),
           ),
@@ -533,6 +555,7 @@ class _Controls extends StatelessWidget {
             child: ToonButton(
               key: const Key('keep roll'),
               color: Toon.green,
+              tooltip: Desktop.keyTip(null, 'Space; 1–6 pick a die'),
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
               onPressed: c.canKeepAndRoll ? c.keepAndRoll : null,
               child: FittedBox(
@@ -545,6 +568,7 @@ class _Controls extends StatelessWidget {
             child: ToonButton(
               key: const Key('keep bank'),
               color: Tray.gold,
+              tooltip: Desktop.keyTip(null, 'B'),
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
               onPressed: c.canKeepAndBank ? c.keepAndBank : null,
               child: FittedBox(
@@ -576,6 +600,7 @@ class _Controls extends StatelessWidget {
           ToonButton(
             key: const Key('bank'),
             color: Tray.gold,
+            tooltip: Desktop.keyTip(null, 'B'),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 18),
             onPressed: c.bankNow,
             child: Text('Bank ${g.turnPoints}'),

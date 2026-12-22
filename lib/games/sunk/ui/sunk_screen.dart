@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/sunk/sunk.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -11,6 +12,7 @@ import '../../../core/online/online_link.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
+import '../../../core/web/desktop.dart';
 import '../../../core/theme/slow_ticker.dart';
 import '../../../core/theme/toon.dart';
 import 'sunk_art.dart';
@@ -208,7 +210,20 @@ class _SunkScreenState extends State<SunkScreen> with SlowTickerProviderStateMix
                   ),
                   controls: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                    child: _Controls(c: _c),
+                    // A keyboard: D (or Space) dives, S surfaces; choosing, 1
+                    // keeps the drift card and 2 the new one.
+                    child: GameKeys(
+                      keys: {
+                        LogicalKeyboardKey.keyD: _c.canDive ? _c.dive : null,
+                        LogicalKeyboardKey.space: _c.canDive ? _c.dive : null,
+                        LogicalKeyboardKey.keyS: _c.canDive && _c.game.worth(0) > 0 ? _c.surface : null,
+                        ...GameKeys.numbered([
+                          _c.choosing ? () => _c.keep(drift: true) : null,
+                          _c.choosing ? () => _c.keep(drift: false) : null,
+                        ]),
+                      },
+                      child: _Controls(c: _c),
+                    ),
                   ),
                 ),
                 if (_c.intro && !_c.game.isOver) Positioned.fill(child: SunkIntro(onDone: _introRead)),
@@ -874,6 +889,7 @@ class _Controls extends StatelessWidget {
           child: ToonButton(
             key: Key(fromDrift ? 'keep drift' : 'keep new'),
             color: Toon.green,
+            tooltip: Desktop.keyTip(null, fromDrift ? '1' : '2'),
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
             onPressed: () => c.keep(drift: fromDrift),
             child: Row(
@@ -927,6 +943,7 @@ class _Controls extends StatelessWidget {
           child: ToonButton(
             key: const Key('surface'),
             color: Deep.gold,
+            tooltip: Desktop.keyTip(null, 'S'),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
             onPressed: canDive && worth > 0 ? c.surface : null,
             child: _Two(worth > 0 ? 'Surface' : 'Surface', worth > 0 ? 'bank +$worth' : 'bag empty'),
@@ -937,6 +954,7 @@ class _Controls extends StatelessWidget {
           flex: 3,
           child: ToonButton(
             key: const Key('dive'),
+            tooltip: Desktop.keyTip(null, 'D'),
             color: safe ? Deep.shallow : Color.lerp(Deep.shallow, Toon.red, min(1, risk * 1.6))!,
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
             onPressed: canDive ? c.dive : null,
