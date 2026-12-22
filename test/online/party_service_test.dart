@@ -120,13 +120,17 @@ void main() {
 
   test('a turn that runs out: the other phone claims it, the referee moves', () async {
     var now = DateTime(2026);
+    luca.dispose();
+    sam.dispose();
+    luca = PartyService(server.player('luca'), account: Account()..name = 'Luca', clock: () => now);
+    sam = PartyService(server.player('sam'), account: Account()..name = 'Sam', clock: () => now);
     await luca.create();
     await sam.join(luca.code!);
     await luca.start('connect4');
     await settle();
     final idle = luca.match!['turn'] == luca.seat ? luca : sam;
     final watcher = idle == luca ? sam : luca;
-    final table = OnlineRowController(watcher, you: const Persona.you(), clock: () => now);
+    final table = OnlineRowController(watcher, you: const Persona.you());
     expect(table.thinking, isTrue);
     expect(table.secondsLeft, 45);
     now = now.add(const Duration(seconds: 30));

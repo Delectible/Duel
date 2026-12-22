@@ -776,7 +776,7 @@ class _HomeCard extends StatelessWidget {
                           style: Toon.text(19, weight: FontWeight.w700, color: Kitchen.cream),
                         ),
                         Text(
-                          'Play chips · nothing touches your pips',
+                          'Play chips · your balance sits this out',
                           key: const Key('home chips note'),
                           style: Toon.text(12, weight: FontWeight.w600, color: Toon.yellow),
                         ),
@@ -912,9 +912,9 @@ class _HomeSetupSheetState extends State<_HomeSetupSheet> {
                   help(
                     widget.party
                         ? 'Your party plays here with play chips: everyone starts with the same stack and can top '
-                              'up to it between hands. Nothing touches anyone\'s pips.'
-                        : 'Play chips against the bots: start with a stack, top up whenever you like. Nothing '
-                              'touches your pips.',
+                              'up to it between hands. Nobody\'s balance is touched.'
+                        : 'Play chips against the bots: start with a stack, top up whenever you like. Your '
+                              'balance isn\'t touched.',
                   ),
                   const SizedBox(height: 14),
                   title('Everyone starts with'),

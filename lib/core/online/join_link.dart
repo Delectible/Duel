@@ -14,7 +14,7 @@ abstract final class JoinLink {
   static String url(String code) => '$site/j/$code';
 
   /// What Share sends.
-  static String message(String code) => 'Play Duel with me! Tap to join my party: ${url(code)}  (code $code)';
+  static String message(String code) => "I'm dealing. Join my party on Duel: ${url(code)}  (code $code)";
 
   /// The party code in [link] (`/j/CODE`, or the whole address), or null.
   static String? codeIn(String? link) {
@@ -63,8 +63,7 @@ abstract final class FriendLink {
   static String url(String code) => '${JoinLink.site}/f/$code';
 
   /// What Share and Copy send.
-  static String message(String code) =>
-      'Add me on Duel! Tap to be friends: ${url(code)}  (friend code $code)';
+  static String message(String code) => 'Add me on Duel: ${url(code)}  (friend code $code)';
 
   /// The friend code in [link] (`/f/CODE`, or the whole address), or null.
   static String? codeIn(String? link) {

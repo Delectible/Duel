@@ -75,7 +75,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
       const SizedBox(height: 4),
       Text(
-        'Card and table games with friends, or against bots.',
+        'Cards, dice and someone to beat.',
         textAlign: TextAlign.center,
         style: Toon.text(16, weight: FontWeight.w500, color: Toon.muted),
       ),
@@ -121,7 +121,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             Expanded(
               child: Text(
                 online
-                    ? 'Already play on another device? Link this one: same pips, friends and progress.'
+                    ? 'Already play on another device? Link this one: same balance, friends and progress.'
                     : 'Already play on another device? Connect to the internet to link this one.',
                 style: Toon.text(14, weight: FontWeight.w500),
               ),
@@ -140,7 +140,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
       const SizedBox(height: 18),
       Text(
-        'No sign-up needed. Your name and face are shown to people you play online. '
+        'No sign-up. People you play online see your name and face. '
         'Pips are play money: they can\'t be bought, sold or cashed out.',
         textAlign: TextAlign.center,
         style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),

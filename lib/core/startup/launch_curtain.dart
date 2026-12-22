@@ -125,17 +125,13 @@ class LaunchCurtain extends StatefulWidget {
   static const lines = [
     'Shuffling the deck',
     'Teaching the bots to bluff',
-    'Counting the chips (twice)',
+    'Counting the chips twice',
     'Dusting off the felt',
-    'Finding the missing ace',
     'Waking up the dealer',
     'Hiding the jokers',
     'Polishing the poker face',
     'Stacking the castles',
     'Warming up the lucky dice',
-    'Asking the fish to go fish',
-    'Ironing the tablecloth',
-    'Untangling the card sleeves',
     'Practising the riffle',
     'Letting the bots stretch',
   ];

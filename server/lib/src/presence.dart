@@ -29,6 +29,59 @@ extension Presence on Referee {
   /// then never more than [saveEvery] + [beatEvery] behind.
   static const saveEvery = Duration(seconds: 9);
 
+  /// --- Apps that say how often they check in (`beat`, since 2.0) ---
+  ///
+  /// Checking in every few seconds was most of a table's calls and writes,
+  /// to answer a question that only matters at one moment: is the person
+  /// the table is waiting on still there? So a newer app checks in every
+  /// [slowBeat], says so (`beat`, seconds, with each check-in), and shows
+  /// up five seconds into any wait on it (its turn, a bet to place) that
+  /// the person hasn't answered yet. The referee keeps `uid+` in `here/`
+  /// (how long that person may stay quiet, ms) and judges them by [_gone]:
+  /// quiet for longer than that, or waited on for [showUp] without a word
+  /// since the wait began. That finds a phone that has gone about as soon
+  /// as before (15 s into its turn; it was up to 20 s after its last
+  /// check-in), for a fraction of the calls. A check-in without a `beat`
+  /// puts that person back on the rules above: an older app (1.12), or a
+  /// newer one whose listener has gone deaf and must poll. Both sit at
+  /// one table.
+  static const slowBeat = Duration(seconds: 20);
+
+  /// A check-in from an app that says its `beat` is saved once the last
+  /// one saved is this old (or older than the wait it answers).
+  static const saveSlow = Duration(seconds: 45);
+
+  /// Waited on this long with no check-in since the wait began: gone.
+  static const showUp = Duration(seconds: 15);
+
+  /// How long a person whose app checks in every [beat] seconds may stay
+  /// quiet: the oldest a saved check-in gets, and two more lost on the way.
+  static int allowance(int beat) => saveSlow.inMilliseconds + 3 * beat.clamp(5, 60) * 1000;
+
+  /// The `beat` an app sent, if it's one (seconds).
+  static int? beatOf(Object? b) => b is int && b > 0 ? b.clamp(5, 60) : null;
+
+  /// How long [uid] may stay quiet at this table: [goneAfter], or what
+  /// their app's `beat` allows.
+  int _allowed(Doc here, String uid) {
+    final a = here['$uid+'];
+    return a is int && a > goneAfter.inMilliseconds ? a : goneAfter.inMilliseconds;
+  }
+
+  /// [uid]'s phone has gone: quiet for longer than it may be ([_allowed]),
+  /// or, for an app that says its `beat`, [waitedSince] (the table began
+  /// waiting on them then) is [showUp] ago and they haven't checked in
+  /// since. Never for someone who has never checked in.
+  bool _gone(Doc here, String uid, {int? waitedSince}) {
+    final t = here[uid];
+    if (t is! int) return false;
+    if (_now - t > _allowed(here, uid)) return true;
+    return here['$uid+'] is int &&
+        waitedSince != null &&
+        t < waitedSince &&
+        _now - waitedSince > showUp.inMilliseconds;
+  }
+
   /// Gone this long and they're stood up (chips back).
   static const goneForGood = Duration(minutes: 5);
 
@@ -53,15 +106,65 @@ extension Presence on Referee {
   /// Devices' entries are forgotten after a day; a person's own after
   /// [idleFor] (one still seated must stay judged by it).
   /// Saved only when the last one saved is [saveEvery] old ([always]:
-  /// whatever its age, as on sitting down).
-  void _checkIn(Tx tx, String table, Doc here, String uid, {String? device, bool always = false}) {
-    bool fresh(Object? t) => t is int && t <= _now && _now - t < saveEvery.inMilliseconds;
-    if (!always && fresh(here[uid]) && (device == null || fresh(here['$uid:$device']))) return;
+  /// whatever its age, as on sitting down; it keeps no `beat`: the first
+  /// check-in says). [keepBeat]: as they last said. [beat]: the app says how
+  /// often it checks in (seconds): saved once the last is [saveSlow] old,
+  /// or older than [waitedSince] (the table began waiting on them then:
+  /// this is them showing up).
+  void _checkIn(
+    Tx tx,
+    String table,
+    Doc here,
+    String uid, {
+    String? device,
+    bool always = false,
+    int? beat,
+    int? waitedSince,
+    bool keepBeat = false,
+  }) {
+    // One player, two devices here, one of them an app that says no
+    // `beat`: the other's still counts while it's here (else the two
+    // would swap the rules, and write, at every check-in).
+    final others = here.entries.any((e) {
+      final k = e.key;
+      if (!k.startsWith('$uid:') || !k.endsWith('+') || k == '$uid:$device+') return false;
+      final at = here[k.substring(0, k.length - 1)];
+      return at is int && e.value is int && _now - at <= (e.value! as int);
+    });
+    final allow = keepBeat || (beat == null && others)
+        ? here['$uid+']
+        : (beat == null ? null : allowance(beat));
+    final every = allow == null ? saveEvery : saveSlow;
+    bool fresh(Object? t) => t is int && t <= _now && _now - t < every.inMilliseconds;
+    final last = here[uid];
+    // (Only those judged by showing up: an app without a `beat` isn't.)
+    final showsUp = allow != null && waitedSince != null && last is int && last < waitedSince;
+    final sameBeat =
+        here['$uid+'] == allow &&
+        (keepBeat || device == null || (here['$uid:$device+'] != null) == (beat != null));
+    if (!always && !showsUp && sameBeat && fresh(last) && (device == null || fresh(here['$uid:$device']))) {
+      return;
+    }
     here.removeWhere(
-      (k, t) => t is! int || _now - t > (k.contains(':') ? const Duration(days: 1) : idleFor).inMilliseconds,
+      (k, t) =>
+          !k.endsWith('+') &&
+          (t is! int || _now - t > (k.contains(':') ? const Duration(days: 1) : idleFor).inMilliseconds),
     );
+    here.removeWhere((k, _) => k.endsWith('+') && !here.containsKey(k.substring(0, k.length - 1)));
+    if (allow != null) {
+      here['$uid+'] = allow;
+    } else {
+      here.remove('$uid+');
+    }
     here[uid] = _now;
-    if (device != null) here['$uid:$device'] = _now;
+    if (device != null) {
+      here['$uid:$device'] = _now;
+      if (beat != null) {
+        here['$uid:$device+'] = allowance(beat);
+      } else if (!keepBeat) {
+        here.remove('$uid:$device+');
+      }
+    }
     _putHere(tx, table, here);
   }
 
@@ -73,21 +176,24 @@ extension Presence on Referee {
   /// checked in lately is still here: then nothing changes but this
   /// device's own entry (the two never fight over the seat).
   void _stepAway(Tx tx, String table, Doc here, String uid, {String? device}) {
-    if (!here.containsKey(uid) || _quiet(here, uid)) return;
+    if (!here.containsKey(uid) || _gone(here, uid)) return;
     if (device != null) {
-      here.remove('$uid:$device');
+      here
+        ..remove('$uid:$device')
+        ..remove('$uid:$device+');
       final others = here.entries.any(
         (e) =>
             e.key.startsWith('$uid:') &&
+            !e.key.endsWith('+') &&
             e.value is int &&
-            _now - (e.value! as int) <= goneAfter.inMilliseconds,
+            _now - (e.value! as int) <= _allowed(here, uid),
       );
       if (others) {
         _putHere(tx, table, here);
         return;
       }
     }
-    here[uid] = _now - goneAfter.inMilliseconds - 1;
+    here[uid] = _now - _allowed(here, uid) - 1;
     _putHere(tx, table, here);
   }
 
@@ -98,7 +204,7 @@ extension Presence on Referee {
   Future<bool> _sawAt(Tx tx, String table, String uid) async {
     final here = await _hereAt(tx, table);
     if (_quiet(here, uid, after: goneForGood)) return false;
-    if (here.containsKey(uid)) _checkIn(tx, table, here, uid);
+    if (here.containsKey(uid)) _checkIn(tx, table, here, uid, keepBeat: true);
     return true;
   }
 

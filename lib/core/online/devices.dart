@@ -179,7 +179,10 @@ class MyDevices extends ChangeNotifier {
       for (final MapEntry(:key, :value) in devices.entries) {
         if (key == installId || value is! Map || value['away'] == true) continue;
         final seen = value['seen'];
-        if (seen is! int || now - seen > presentFor.inMilliseconds) continue;
+        // (A device that says hello less often says how often: `beat`.)
+        final beat = value['beat'];
+        final slack = beat is int && beat > 120 ? (beat.clamp(120, 900) - 120) * 1000 : 0;
+        if (seen is! int || now - seen > presentFor.inMilliseconds + slack) continue;
         final d = value['doing'];
         final platform = value['platform'] is String ? value['platform']! as String : 'android';
         list.add((

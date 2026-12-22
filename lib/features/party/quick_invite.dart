@@ -12,7 +12,7 @@ import '../../core/session/places.dart';
 import '../../core/theme/toon.dart';
 import '../friends/friends_screen.dart';
 
-/// "Quick Invite" on the party screen: the friends you invite most (this
+/// "Quick invite" on the party screen: the friends you invite most (this
 /// phone counts), then whoever's in the app, then whoever was here last,
 /// one tap each; as many as fit on a row, then Others (the rest, on the
 /// Friends screen) or, with room to spare, Friends. Not in a party yet:

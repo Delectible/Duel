@@ -89,10 +89,10 @@ class _StreakCard extends StatelessWidget {
             const Icon(Icons.local_fire_department_rounded, color: Toon.orange, size: 48),
             Text(
               days > 1
-                  ? '$days days in a row!'
+                  ? '$days days in a row'
                   : account.notebook.isEmpty
-                  ? 'Welcome to Duel!'
-                  : 'Welcome back!',
+                  ? 'Day one'
+                  : 'Welcome back',
               textAlign: TextAlign.center,
               style: Toon.text(24, weight: FontWeight.w800),
             ),

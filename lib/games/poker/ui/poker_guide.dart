@@ -86,8 +86,8 @@ List<GuideStage> cashGuide({int toPlay = 0}) => [
       const GuideStage(
         'end',
         'Cashing out',
-        'Your chips are your pips. Top up between hands, buy back in if you run out, and cash out whenever '
-            'you like: whatever is in front of you goes back to your balance.',
+        'Your chips come from your balance. Top up between hands, buy back in if you run out, and cash out '
+            'whenever you like: whatever is in front of you goes back to it.',
         icon: Icons.paid_rounded,
       )
     else

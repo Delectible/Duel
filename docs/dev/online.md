@@ -12,7 +12,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `OnlineBackend` (`firebase_backend.dart`; tests: `test/online/
   fake_server.dart` = the real referee + routes in memory, run on the
   test clock, never in `runAsync`).
-- Friend mode: `features/party/party_screen.dart` (start; "Join a Party"
+- Friend mode: `features/party/party_screen.dart` (start; "Join a party"
   by code; members, crown on the host; "Who picks the games?"). Quick
   Invite (`quick_invite.dart`, on the party screen with or without a
   party): friends as faces, most invited first (`Account.invitedCount` /
@@ -100,7 +100,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   next move / `rejoin`. Listeners: cache-only "missing" ignored, errors
   re-listen after 3 s and fetch (`/v1/matches/<id>/get`); the watchdog
   runs each second while a party game is on screen (`showing`; refetch
-  when overdue, rejoin an away seat; a finished game whose party has gone
+  when overdue or quiet, claim what's due, rejoin an away seat: "Waits
+  and who moves them along" below; a finished game whose party has gone
   quiet asks the party, which follows its next game); moves resent on
   network drops (~90 s) while the version stands; a left seat can't move
   (your other device shows `LeftCard`: Rejoin); background calls are
@@ -380,7 +381,9 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   label, doing, away, installId, fcm, restoreKey once) updates this
   install's entry in `players/{uid}.devices` (writes only on a change or
   when its `seen` is ≥ 100 s old; present = any device not away and seen
-  < 4 min: `Outbox.present`), answers `friendCode` and `owner` (false:
+  < 4 min: `Outbox.present`; a device that sends `beat` (seconds between
+  its heartbeats, 2.0: 600) gets that much longer in every "seen
+  lately" window, `Outbox.slackOf`: 12 min here), answers `beats: 1`, `friendCode` and `owner` (false:
   this install was removed). `/v1/restore` (saved uid + any device's key
   → custom token, `TokenMinter`: `IamTokenMinter` signs with the
   referee's own SA, tests `FakeMinter`), `/v1/transfer/start|claim`
@@ -404,7 +407,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   (`IdentityBackend`: restore on a changed uid, `PrefsIdentityStore`;
   Android Auto Backup keeps `FlutterSharedPreferences.xml`), `social.dart`
   (`Social.of(party)`: hello on launch / away / `Doing` changes /
-  2 min heartbeat, `linkOut` / `linkIn` / `devices` / `removeDevice`,
+  heartbeat (every 10 min, `slowBeats`; every 2 if the referee's hello
+  doesn't answer `beats`; never while away), `linkOut` / `linkIn` / `devices` / `removeDevice`,
   removed notice, `profile`),
   `doing.dart` (`DoingMark` per screen, `Doing.observer`), `push.dart`
   (`FcmPush`, `NoPush`), `friends_service.dart`; UI in
@@ -443,7 +447,9 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   = the installId; `here/{table}` keeps `uid:device` too; a check-in is
   saved only when the one kept is `Presence.saveEvery` = 9 s old, sitting
   down and stepping away always, and a phone counts as gone after
-  `goneAfter` = 20 s: 9 + 5 + 5 leaves room for two lost check-ins), so one device
+  `goneAfter` = 20 s: 9 + 5 + 5 leaves room for two lost check-ins; apps
+  that say their `beat` check in every 20 s instead: "Check-ins at shared
+  tables" below), so one device
   stepping away (`tick {away}`, `/away {idle, device}`) never sits you out
   or brings in a bot while another is still there. The referee notes
   where you sit on `players/{uid}.at` {kind: cash|bj, id, name}, only when
@@ -451,7 +457,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `leaving` counts as gone, and doesn't block sitting elsewhere), and
   clears `players/{uid}.party` on leaving the party. App: `MyDevices`
   (`core/online/devices.dart`, `Social.mine`: follows `players/{uid}`;
-  `others` = your other devices in the app (seen < 4 min, not away) with
+  `others` = your other devices in the app (seen < 4 min, or what their
+  `beat` allows; not away) with
   their `doing`; `at`; adopts a new `party` at once), `DeviceFollower`
   (`features/home/device_follow.dart`, around home: `at` set → the table
   opens here via `openSharedTable` (also `_backToTable`'s; never twice:
@@ -591,6 +598,79 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   deploys the rules and the referee (Cloud Run, us-east4) if
   secret `GCP_DEPLOY_KEY` and variable `FIREBASE_PROJECT` exist (made by
   `tool/online/setup_gcp.sh`). Server-only changes don't build the app.
+
+## Waits and who moves them along
+
+The referee has no scheduler, so everything timed happens when a phone
+asks. `test/online/stall_harness.dart` plays whole games on the test
+clock with slow calls (0.8 s there and back), late live documents
+(0.3 s), dead listeners and a sleeping referee; `stall_test.dart` holds
+the ceilings (`--dart-define=STALL_REPORT=true` prints the numbers).
+"Late" is from the moment something is due to the referee having done it;
+every phone then shows it one live document later (0.3 s in the tests).
+
+| Wait | Who asks, and when | Late, before | Now | Ceiling (test) |
+|---|---|---|---|---|
+| A person's turn clock (45 s; poker, card games, Four in a Row) | `PartyService._claimIfDue`: a timer for 1.5 s past the clock (`claimGrace`: a move sent in the last second wins), each person further round the table 0.7 s later (`claimStep`, `claimRank`); again every 4 s if nothing came of it | 2.3-7.8 s | 2.3 s | 3 s ("never moves") |
+| The same, table rebuilt or app reopened mid-turn | the turn's clock is the party's (`turnMsLeft`, from when the phone first heard of the turn, or the referee's `now` on a fetch), not each table's | up to a whole turn (22.5 s measured) | 3 s | 4.5 s ("mid-turn") |
+| A bot's roll in Bank! (`botWait`) | the same claim, 0.15 s past the wait (`botGrace`) | 3.8 s | 0.95 s | 1.5 s ("Bank!") |
+| Bots in other turn games | nobody: played in the mover's own call | 0 | 0 | |
+| Tournament: deals, bots, clocks, blinds | `TourneyLink`: a timer 0.1 s past `deadline`, 0.7 s more per person down the seats; its clock is the party's too | 0.8 s (2.9 s for a table opened late) | 0.8-1.1 s | 1.5 s ("tournament") |
+| Host deciding about a leaver (30 s) | `PausedCard`: any phone asks for the bot 1.5 s past it, every 4 s | 1.5-2.5 s | same | `lobby_test` |
+| Blackjack table: bets close (15 s), insurance (12 s), a turn (25 s), next round (4 s after the last) | `OnlineBjController._armDue`: a timer 0.15 s past it, 0.7 s more per person round the table; asked again every 3 s while it's overdue (`_beatNow`) | 2.7 s (up to 3 s) | 0.85 s | 1.5 s ("blackjack table") |
+| Cash table: a turn (30 s), next hand (2 s after this phone showed the last) | `OnlineCashController._second`, each second: the first person round the table asks, each next one a second later (`_rank`); again every 5 s while it's due | 1.5-2.5 s | same (1.3-1.7 s measured for the next hand) | 6 s ("cash table") |
+| A phone that has gone from a shared table (battery, no signal) | the referee, on anyone's call: no word from it 15 s into a wait on it (`Presence.showUp`; apps without `beat`: 20 s after its last check-in) and its turn is played, it's sat out | 0-20 s | 15 s | "a phone that dies", `server/test/beat_test.dart` |
+| A move by someone else | the match's listener; the mover's own phone takes the call's answer | 0.3 s | same | 0.7 s |
+| The same, listener dead without a word (browsers) | the watchdog fetches after 4 s quiet, then at most 10 s apart (`quietMost`); once a fetch finds what the listener never brought (`listenerDead`) it fetches every 2.5 s while it isn't your turn and listens afresh every 30 s, until the listener brings something first | 16.8 s | 3.4 s | 5 s ("listener has died") |
+| A call that gets no answer (a connection gone stale) | `RefereeHttp.patience`: a repeatable call is asked again beside the first after 8 s; first answer counts | 20 s, then the resend | 8 s | `referee_http_test` |
+| The referee asleep (Cloud Run cold start) | calls wait for it; claims repeat every 4 s and the extra ones are told "there is still time" | the wake | the wake + 1.5 s | 10 s for a 6 s wake ("asleep") |
+| Waiting on a person, anything over 10 s | `WaitingOn` (in `OnlineGameFrame`): "Waiting for Sam… 23", then "Sam’s time is up…" | no word | the chip | "says whose" |
+
+Costs: a claim that loses the race is told "there is still time" and
+fetches the match (2 reads), which the stagger mostly avoids (Bank!, two
+phones, two minutes: 20 fetches before, 6 after). A dead listener costs
+one fetch (2 reads) every 2.5 s while it lasts and it isn't your turn. A
+long wait on a person costs one fetch more than before (5, 10, 20, 30,
+40 s instead of 5, 10, 20, 40 s).
+
+## Check-ins at shared tables, and the heartbeat (2.0)
+
+Presence used to be most of the calls and writes: a check-in every 5 s
+(cash) or 3 s (Blackjack) from each phone, a hello every 2 min from each
+open app. All the referee needs is whether the phone it's waiting on is
+there. So:
+
+- **Tables** (`Presence`, `core/online/table_beat.dart`): a phone checks
+  in every 20 s (`TableBeat.slow`) and says so (`beat` on the tick). The
+  referee keeps `uid+` in `here/{table}` (how long that person may stay
+  quiet: 105 s) and saves a check-in only every 45 s (`saveSlow`).
+  Instead it asks the phone to show up: 15 s into a wait on someone
+  (their turn, their bet) with no check-in since the wait began, they're
+  gone (`_gone`, `showUp`). The phone ticks 5 s into such a wait if the
+  person hasn't moved yet (`TableBeat.showUp`; a move counts). What's due
+  is asked for when it's due, as before, and again every few seconds
+  until it happens.
+- **Old and new together**: a tick without `beat` (1.12) is judged the
+  old way, per person, at the same table. One player on an old and a new
+  device at one table keeps the new device's `beat` while it's there
+  (`uid:device+`). The tick's answer says `beats: 1` (not saved on the
+  table); without it (an older referee) the app keeps the old cadence.
+- **A deaf listener** (`TableBeat.deaf`: two ticks running brought news
+  the listener hadn't): back to every 5 s / 3 s without `beat`, until the
+  listener brings something again.
+- **Hello**: every 10 min, with `beat: 600` on the hello; the referee
+  keeps it on the device and adds the difference to every "seen lately"
+  window (`Outbox.slackOf`: friends' online, turn pushes, "playing on
+  your other device", the mod desk's online list and the sweep's "in
+  use"). Going away and coming back are still said at once, so only an
+  app that dies without a word looks online for longer (12 min, was 4).
+  A 1.12 app watching its own other device (`MyDevices`) still uses
+  4 min: it may think a 2.0 device has left when it has only been idle.
+
+Measured (`stall_test`, two people at a table, three minutes, ticks from
+both phones): Blackjack 131 → 41; cash, people taking 6 s a turn, 77 →
+31; steps as on time as before. Ceilings: `server/test/cost_test.dart`
+("the slow way"), `server/test/beat_test.dart`, `test/online/beat_test.dart`.
 
 ## Leaving a party game
 

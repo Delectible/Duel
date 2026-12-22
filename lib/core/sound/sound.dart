@@ -19,6 +19,9 @@ enum Sfx {
   shuffle('shuffle'),
   deal('deal', 3),
   place('place', 3),
+
+  /// A Mahjong tile set down (tool/sounds/synth_tiles.py).
+  tile('tile', 3),
   chips('chips', 3),
   collect('collect'),
   pot('pot'),
@@ -86,7 +89,7 @@ abstract final class Sound {
       // Load every sound now, quietly, rather than on its first play
       // (slow storage). Ones that come in quick runs get more players.
       for (final s in Sfx.values) {
-        final busy = s == Sfx.deal || s == Sfx.place || s == Sfx.chips || s == Sfx.tap;
+        final busy = s == Sfx.deal || s == Sfx.place || s == Sfx.tile || s == Sfx.chips || s == Sfx.tap;
         for (final f in _files(s)) {
           _pools[f] = _Pool(f, busy ? 3 : 2);
         }

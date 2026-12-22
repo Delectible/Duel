@@ -467,7 +467,7 @@ class _LoungeTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         Text(
-          party ? 'Sit & Go or a tournament' : "Hold'em, every way",
+          party ? 'Table or tournament' : "Hold'em, every way",
           style: Toon.text(13, weight: FontWeight.w500, color: const Color(0xFFF7F1E3)),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

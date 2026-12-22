@@ -163,7 +163,7 @@ void main() {
     tester,
   ) async {
     final (_, _, setup) = await twoPhones(tester, host: true);
-    expect(find.text('Sit & Go or a tournament'), findsOneWidget);
+    expect(find.text('Table or tournament'), findsOneWidget);
     await tester.tap(find.byKey(const Key('poker lounge')));
     await wait(600);
     expect(find.byKey(const Key('party poker')), findsOneWidget);

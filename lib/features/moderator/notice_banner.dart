@@ -156,7 +156,7 @@ class _NoticeBannerState extends State<NoticeBanner> {
             Toon.card,
             Icons.pause_circle_rounded,
             'Games with other people are paused ${NoticeBanner.forHowLong(play, now)}',
-            'A moderator paused them. You can still play the bots, and your pips are safe.',
+            'A moderator paused them. You can still play the bots, and your balance is safe.',
           ),
         if (showName)
           _box(

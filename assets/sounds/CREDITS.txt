@@ -6,3 +6,5 @@ Sounds in this folder:
   lose_medium, lose_big, tension (felt & taps), clash (warm keys),
   your_turn (chip taps): made for Duel with tool/sounds/synth_round2.py
   and synth_round1.py (numpy + ffmpeg). Ours, free to use.
+- tile (a Mahjong tile set down): made for Duel with
+  tool/sounds/synth_tiles.py (numpy + ffmpeg). Ours, free to use.

@@ -48,7 +48,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                 children: [
                   const PageHeader(
                     'Tabletop',
-                    subtitle: 'For playing at a real table.',
+                    subtitle: 'For when the cards are real.',
                     trailing: PartyButton(),
                   ),
                   const SizedBox(height: 12),
@@ -77,7 +77,7 @@ class _TabletopScreenState extends State<TabletopScreen> {
                       color: scorer.color,
                       art: scorer.art,
                       title: scorer.title,
-                      body: 'Any game, with presets for the classics.',
+                      body: 'So nobody has to do the maths.',
                       onTap: () => openHelper(context, scorer.id),
                     ),
                   ],

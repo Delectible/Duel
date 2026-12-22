@@ -265,7 +265,7 @@ void main() {
   }
 
   for (final MapEntry(key: phone, value: size) in phones.entries) {
-    testWidgets('$phone: Your party with no party: Quick Invite, Join a Party', (tester) async {
+    testWidgets('$phone: Your party with no party: Quick invite, Join a party', (tester) async {
       await open(tester, size);
       // More friends than fit on a row; Luca invites Fay most (else last,
       // by name).
@@ -288,7 +288,7 @@ void main() {
       await wait(600);
       Future<void> see(Finder f) =>
           tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
-      await see(find.text('Quick Invite'));
+      await see(find.text('Quick invite'));
       await tester.pump();
       await shot(tester, 'party_none_$phone');
       final tiles = find.descendant(of: find.byKey(const Key('quick invite')), matching: find.byType(Text));
@@ -297,7 +297,7 @@ void main() {
       expect(names.last, 'Others', reason: '7 friends: not all fit');
       expect(names.length, lessThan(8));
       await see(find.text('Got a code?'));
-      expect(find.text('Join a Party'), findsOneWidget);
+      expect(find.text('Join a party'), findsOneWidget);
       await shot(tester, 'party_none_join_$phone');
 
       // Inviting from here starts a party that picks games the chosen way.
@@ -313,7 +313,7 @@ void main() {
       expect(find.textContaining('Invited Fay'), findsOneWidget);
       await wait(6000); // the note goes
       // In the party: the friends still to come, Others opens the rest.
-      expect(find.text('Quick Invite'), findsOneWidget);
+      expect(find.text('Quick invite'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('party friends')));
       await tester.tap(find.byKey(const Key('party friends')));
       await wait(600);

@@ -179,7 +179,7 @@ class _PartyScreenState extends State<PartyScreen> {
     final social = Social.of(party);
     if (social == null) return const [];
     return [
-      Text('Quick Invite', style: Toon.text(18, weight: FontWeight.w700)),
+      Text('Quick invite', style: Toon.text(18, weight: FontWeight.w700)),
       const SizedBox(height: 8),
       QuickInvite(key: const Key('quick invite'), social: social, mode: _mode),
       const SizedBox(height: 16),
@@ -248,8 +248,8 @@ class _PartyScreenState extends State<PartyScreen> {
 
   List<Widget> _start(PartyService party) => [
     Text(
-      'Play with a friend on their own phone or computer. Start a party and send them the code, '
-      'or type in the code they sent you.',
+      'A party stays together from game to game. Start one and send the code, '
+      'or type in the one you were sent.',
       style: Toon.text(16, weight: FontWeight.w500),
     ),
     const SizedBox(height: 16),
@@ -313,7 +313,7 @@ class _PartyScreenState extends State<PartyScreen> {
   ];
 
   List<Widget> _join(PartyService party) => [
-    Text('Join a Party', style: Toon.text(18, weight: FontWeight.w700)),
+    Text('Join a party', style: Toon.text(18, weight: FontWeight.w700)),
     const SizedBox(height: 8),
     ToonBox(
       child: Column(

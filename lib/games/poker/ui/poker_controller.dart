@@ -20,6 +20,7 @@ import '../../../core/account/achievements.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/table_beat.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart' show readMs;

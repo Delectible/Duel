@@ -6,12 +6,22 @@ import '../web/desktop.dart';
 
 /// One stage of a game, for the mid-game "How to play" sheet.
 class GuideStage {
-  const GuideStage(this.id, this.title, this.body, {this.icon = Icons.lightbulb_outline_rounded});
+  const GuideStage(
+    this.id,
+    this.title,
+    this.body, {
+    this.icon = Icons.lightbulb_outline_rounded,
+    this.picture,
+  });
 
   final String id;
   final String title;
   final String body;
   final IconData icon;
+
+  /// A small drawing under the words, where words alone are hard going
+  /// (Mahjong's tiles and the lines of its card). Scaled down to fit.
+  final Widget Function(BuildContext)? picture;
 }
 
 /// The ? button every game has in its top bar.
@@ -153,6 +163,15 @@ class _Stage extends StatelessWidget {
                 Text('$number. ${stage.title}', style: Toon.text(17, weight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(Desktop.words(stage.body), style: Toon.text(15, weight: FontWeight.w500)),
+                if (stage.picture != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: stage.picture!(context),
+                    ),
+                  ),
               ],
             ),
           ),

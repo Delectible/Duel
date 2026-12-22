@@ -162,6 +162,59 @@ void main() {
     expect(r.seen, hasLength(1));
   });
 
+  test('no answer for a while: asked again beside the first, and the first answer counts', () async {
+    // The first request sits on a dead connection; the second gets through.
+    var n = 0;
+    final stats = LinkStats();
+    final dead = Completer<http.Response>();
+    final wire = RefereeHttp(
+      'https://referee.test',
+      client: MockClient((q) => n++ == 0 ? dead.future : Future.value(http.Response('{"n":2}', 200))),
+      timeout: const Duration(milliseconds: 400),
+      patience: const Duration(milliseconds: 40),
+      stats: stats,
+    );
+    final t = Stopwatch()..start();
+    expect(await wire.post('/v1/matches/m1/move', const {}, token: 't'), {'n': 2});
+    expect(t.elapsedMilliseconds, lessThan(300), reason: 'not the whole time-out');
+    expect(n, 2);
+    expect(stats.retried, 1);
+
+    // Slow, not dead: the first answers after the second was sent, and counts.
+    n = 0;
+    final slow = Completer<http.Response>();
+    final wire2 = RefereeHttp(
+      'https://referee.test',
+      client: MockClient((q) => n++ == 0 ? slow.future : Completer<http.Response>().future),
+      timeout: const Duration(milliseconds: 400),
+      patience: const Duration(milliseconds: 40),
+      stats: LinkStats(),
+    );
+    final answer = wire2.post('/v1/hello', const {}, token: 't');
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    slow.complete(http.Response('{"n":1}', 200));
+    expect(await answer, {'n': 1});
+    expect(n, 2);
+
+    // What acts is never asked twice, however slow.
+    n = 0;
+    final wire3 = RefereeHttp(
+      'https://referee.test',
+      client: MockClient((q) {
+        n++;
+        return Completer<http.Response>().future;
+      }),
+      timeout: const Duration(milliseconds: 150),
+      patience: const Duration(milliseconds: 40),
+      stats: LinkStats(),
+    );
+    await expectLater(
+      wire3.post('/v1/parties/p1/start', const {}, token: 't'),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(n, 1);
+  });
+
   test('the sign-in goes with every try, as JSON', () async {
     final heads = <Map<String, String>>[];
     final wire = RefereeHttp(

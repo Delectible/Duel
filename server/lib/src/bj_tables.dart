@@ -365,35 +365,62 @@ extension BjTables on Referee {
   /// gone quiet are stood up at once ([Presence]), so nobody waits on them.
   /// [away]: the person has stepped away ([Presence]'s `_stepAway`).
   /// [device]: which of their devices is checking in.
-  Future<Doc> bjTick(Player p, String tableId, {bool here = false, bool away = false, String? device}) =>
-      store.transaction((tx) async {
-        await Referee._warm(tx, ['bj/$tableId', 'here/bj.$tableId']);
-        final table = await _bjTableIn(tx, tableId);
-        final doc = await _bjTable(tx, table);
-        if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
-        final checkIns = await _hereAt(tx, 'bj.${table.id}');
-        var changed = false;
-        // Back after too long ([Presence.goneForGood]): not checked in;
-        // stood up below.
-        final tooLate = _quiet(checkIns, p.uid, after: Presence.goneForGood);
-        if (away) {
-          _stepAway(tx, 'bj.${table.id}', checkIns, p.uid, device: device);
-        } else if (here && !tooLate) {
-          _checkIn(tx, 'bj.${table.id}', checkIns, p.uid, device: device);
-          // Back from a quiet spell: dealt in again from the next round.
-          changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
-        }
-        // Most check-ins find nothing to do: the shoe (the table's secret)
-        // is read only when something is.
-        if (!changed && !_bjAnyQuiet(doc, checkIns) && !_bjDue(doc)) return doc;
-        final secret = await _bjSecret(tx, table);
-        if (await _bjDropQuiet(tx, table, doc, secret, checkIns)) changed = true;
-        if (await _bjStep(tx, table, doc, secret)) changed = true;
-        if (!changed) return doc;
-        _bump(doc);
-        await _bjPut(tx, table, doc, secret);
-        return doc;
-      });
+  Future<Doc> bjTick(
+    Player p,
+    String tableId, {
+    bool here = false,
+    bool away = false,
+    String? device,
+    int? beat,
+  }) async => {
+    ...await _bjTick(p, tableId, here: here, away: away, device: device, beat: beat),
+    // This referee understands a check-in's `beat` ([Presence]).
+    'beats': 1,
+  };
+
+  Future<Doc> _bjTick(
+    Player p,
+    String tableId, {
+    required bool here,
+    required bool away,
+    String? device,
+    int? beat,
+  }) => store.transaction((tx) async {
+    await Referee._warm(tx, ['bj/$tableId', 'here/bj.$tableId']);
+    final table = await _bjTableIn(tx, tableId);
+    final doc = await _bjTable(tx, table);
+    if (!_bjPeople(doc).any((s) => s['id'] == p.uid)) return doc;
+    final checkIns = await _hereAt(tx, 'bj.${table.id}');
+    var changed = false;
+    // Back after too long ([Presence.goneForGood]): not checked in;
+    // stood up below.
+    final tooLate = _quiet(checkIns, p.uid, after: Presence.goneForGood);
+    if (away) {
+      _stepAway(tx, 'bj.${table.id}', checkIns, p.uid, device: device);
+    } else if (here && !tooLate) {
+      _checkIn(
+        tx,
+        'bj.${table.id}',
+        checkIns,
+        p.uid,
+        device: device,
+        beat: beat,
+        waitedSince: _bjWaitsOn(doc, _bjSeatOf(doc, p.uid)),
+      );
+      // Back from a quiet spell: dealt in again from the next round.
+      changed = _bjBack(doc, _bjSeatOf(doc, p.uid));
+    }
+    // Most check-ins find nothing to do: the shoe (the table's secret)
+    // is read only when something is.
+    if (!changed && !_bjAnyQuiet(doc, checkIns) && !_bjDue(doc)) return doc;
+    final secret = await _bjSecret(tx, table);
+    if (await _bjDropQuiet(tx, table, doc, secret, checkIns)) changed = true;
+    if (await _bjStep(tx, table, doc, secret)) changed = true;
+    if (!changed) return doc;
+    _bump(doc);
+    await _bjPut(tx, table, doc, secret);
+    return doc;
+  });
 
   /// People whose phones have gone quiet are sat out (`away`: no bet,
   /// the dealer stands for them, insurance declined) so nobody waits on
@@ -401,18 +428,33 @@ extension BjTables on Referee {
   /// for [Presence.goneForGood]. Then, if everyone still here has bet, the
   /// cards go out.
   /// Whether [_bjDropQuiet] has anyone to sit out or stand up.
-  bool _bjAnyQuiet(Doc doc, Doc here) => _bjSeats(doc).any((seat) {
+  bool _bjAnyQuiet(Doc doc, Doc here) => _bjSeats(doc).indexed.any((e) {
+    final (s, seat) = e;
     final id = seat?['id'] as String?;
-    if (id == null || !_quiet(here, id)) return false;
+    if (id == null || !_gone(here, id, waitedSince: _bjWaitsOn(doc, s))) return false;
     return _quiet(here, id, after: Presence.goneForGood) || seat!['away'] != true;
   });
+
+  /// Since when the table has been waiting on seat [s] (its turn, its bet,
+  /// its answer to insurance), or null when it isn't.
+  int? _bjWaitsOn(Doc doc, int s) {
+    final seat = s < 0 ? null : _bjSeats(doc)[s];
+    if (seat == null || seat['id'] == null || seat['away'] == true) return null;
+    final waits = switch (doc['phase']) {
+      'playing' => doc['turn'] == s,
+      'betting' => !_bjMap(doc['wants']).containsKey('$s'),
+      'insurance' => _bjBet(doc, s) != null && !_bjMap(doc['answers']).containsKey('$s'),
+      _ => false,
+    };
+    return waits ? doc['turnAt'] as int? : null;
+  }
 
   Future<bool> _bjDropQuiet(Tx tx, BjTable table, Doc doc, Doc secret, Doc here) async {
     var changed = false;
     for (var s = 0; s < bjSeatCount; s++) {
       final seat = _bjSeats(doc)[s];
       final id = seat?['id'] as String?;
-      if (id == null || !_quiet(here, id)) continue;
+      if (id == null || !_gone(here, id, waitedSince: _bjWaitsOn(doc, s))) continue;
       if (_quiet(here, id, after: Presence.goneForGood)) {
         _noteIdle(doc, id);
         await _bjStandUp(tx, table, doc, secret, s);

@@ -865,7 +865,7 @@ class _Sets extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        'Collect every piece of a set for a prize and its badge on your profile.',
+        'Finish a set for its prize, and a badge on your profile.',
         style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
       ),
       const SizedBox(height: 10),

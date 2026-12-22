@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:duel_engine/mahjong/tiles.dart';
 import 'package:flutter/material.dart';
@@ -7,9 +8,11 @@ import '../../../core/theme/toon.dart';
 import 'mahjong_glyphs.dart';
 
 /// Mahjong tiles in Duel's look: chunky ivory faces on a jade back, the
-/// ink outline every piece has, the traditional faces (dots, bamboo with
-/// its bird, characters under 萬, winds and dragons, flowers and seasons)
-/// and a Fredoka number in the corner to read them at a glance.
+/// ink outline every piece has, the traditional faces (Dots, Bams with
+/// the bird, Craks under 萬, winds and dragons, eight flowers, the Joker)
+/// and a Fredoka number or letter in the corner, as American sets have,
+/// to read them at a glance. Suits differ by shape, not just colour:
+/// rings, sticks, the 萬 character.
 abstract final class MjColors {
   static const ivory = Color(0xFFFFF8E6);
   static const ivoryShade = Color(0xFFEADBB8);
@@ -22,6 +25,11 @@ abstract final class MjColors {
   static const navy = Color(0xFF1D2550);
   static const gold = Color(0xFFF2B33D);
   static const pink = Color(0xFFF07AA2);
+  static const violet = Color(0xFF8B5CF6);
+
+  /// The wood of a rack.
+  static const rack = Color(0xFFC98A4B);
+  static const rackDark = Color(0xFF9A6230);
 
   /// The table's felt (a deep jade cloth).
   static const felt = Color(0xFF1F7A62);
@@ -172,16 +180,18 @@ void _face(Canvas canvas, double w, double faceH, int t) {
   final suit = suitOf(t);
   final small = w < _compact;
   final index = switch (suit) {
-    MjSuit.dots || MjSuit.bamboo || MjSuit.characters => '${rankOf(t)}',
+    MjSuit.dots || MjSuit.bams || MjSuit.craks => '${rankOf(t)}',
     MjSuit.wind => 'ESWN'[rankOf(t) - 1],
-    MjSuit.flower || MjSuit.season => '${rankOf(t)}',
+    MjSuit.flower => 'F',
+    MjSuit.joker => 'J',
     MjSuit.dragon => null,
   };
   final indexColor = switch (suit) {
     MjSuit.dots => MjColors.blue,
-    MjSuit.bamboo => MjColors.green,
-    MjSuit.characters => MjColors.red,
-    MjSuit.flower || MjSuit.season => MjColors.gold,
+    MjSuit.bams => MjColors.green,
+    MjSuit.craks => MjColors.red,
+    MjSuit.flower => MjColors.pink,
+    MjSuit.joker => MjColors.violet,
     _ => MjColors.navy,
   };
   // Room for the art: below and right of the corner number.
@@ -193,9 +203,9 @@ void _face(Canvas canvas, double w, double faceH, int t) {
   switch (suit) {
     case MjSuit.dots:
       _dots(canvas, art, rankOf(t), small);
-    case MjSuit.bamboo:
+    case MjSuit.bams:
       _bamboo(canvas, art, rankOf(t), small);
-    case MjSuit.characters:
+    case MjSuit.craks:
       if (small) {
         _glyph(
           canvas,
@@ -224,8 +234,10 @@ void _face(Canvas canvas, double w, double faceH, int t) {
         default:
           _whiteDragon(canvas, art);
       }
-    case MjSuit.flower || MjSuit.season:
+    case MjSuit.flower:
       _bonus(canvas, art, t, small);
+    case MjSuit.joker:
+      _joker(canvas, art, small);
   }
   if (index != null) {
     final size = small ? w * 0.5 : w * 0.3;
@@ -569,11 +581,54 @@ void _whiteDragon(Canvas canvas, Rect art) {
   );
 }
 
-/// Flowers (plum, orchid, chrysanthemum, bamboo) and seasons (spring,
-/// summer, autumn, winter): a little emblem and the character.
+/// The Joker: a jester's star in violet and gold, "JOKER" under it on big
+/// tiles.
+void _joker(Canvas canvas, Rect art, bool small) {
+  final emblem = small ? art : _part(art, 0.06, 0.74);
+  final c = emblem.center;
+  final r = min(emblem.width, emblem.height) * 0.5;
+  // An eight-pointed star: four long points and four short.
+  final star = Path();
+  for (var k = 0; k < 16; k++) {
+    final a = k * pi / 8 - pi / 2;
+    final rr = k.isOdd ? r * 0.36 : (k % 4 == 0 ? r : r * 0.66);
+    final p = c + Offset(cos(a), sin(a)) * rr;
+    k == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+  }
+  star.close();
+  canvas.drawPath(star, Paint()..color = MjColors.violet);
+  canvas.drawCircle(c, r * 0.3, Paint()..color = MjColors.gold);
+  if (!small) {
+    canvas.drawCircle(c, r * 0.12, Paint()..color = MjColors.red);
+    // The jester's three bells.
+    for (final a in [-pi / 2, pi / 6, 5 * pi / 6]) {
+      canvas.drawCircle(c + Offset(cos(a), sin(a)) * r * 1.02, r * 0.11, Paint()..color = MjColors.gold);
+    }
+    final tp = TextPainter(
+      text: TextSpan(
+        text: 'JOKER',
+        style: TextStyle(
+          fontFamily: Toon.font,
+          fontSize: art.width * 0.27,
+          fontWeight: FontWeight.w700,
+          color: MjColors.violet,
+          height: 1,
+          letterSpacing: art.width * 0.01,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(art.center.dx - tp.width / 2, art.bottom - tp.height * 0.92));
+    tp.dispose();
+  }
+}
+
+/// The eight flowers (plum, orchid, chrysanthemum, bamboo; spring, summer,
+/// autumn, winter): a little emblem and the character. All one tile in
+/// play: every one carries an F.
 void _bonus(Canvas canvas, Rect art, int t, bool small) {
-  final i = rankOf(t) - 1;
-  final flower = suitOf(t) == MjSuit.flower;
+  final i = (rankOf(t) - 1) % 4;
+  final flower = rankOf(t) <= 4;
   final emblem = small ? art : _part(art, 0, 0.62);
   final c = emblem.center;
   final r = min(emblem.width, emblem.height) * 0.46;
@@ -641,4 +696,258 @@ void _bonus(Canvas canvas, Rect art, int t, bool small) {
     }
   }
   if (!small) _glyph(canvas, (flower ? '梅蘭菊竹' : '春夏秋冬')[i], _part(art, 0.66, 1), MjColors.navy);
+}
+
+// --- Tiles kept as pictures ------------------------------------------------------
+
+/// Tiles drawn once per size and replayed: the discard pool and the hand
+/// laid down at the end draw dozens of tiles in one painter.
+abstract final class MjPictures {
+  static final _kept = <(int?, int, int), ui.Picture>{};
+
+  static ui.Picture of(int? tile, double w, Color ink) {
+    final key = (tile, (w * 8).round(), ink.toARGB32());
+    final had = _kept[key];
+    if (had != null) return had;
+    if (_kept.length > 500) {
+      for (final p in _kept.values) {
+        p.dispose();
+      }
+      _kept.clear();
+    }
+    final recorder = ui.PictureRecorder();
+    paintTile(Canvas(recorder), w, tile, ink: ink);
+    return _kept[key] = recorder.endRecording();
+  }
+
+  /// [tile] (null: its back) [w] wide with its top left at [at].
+  static void draw(Canvas canvas, Offset at, double w, int? tile, Color ink) {
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.drawPicture(of(tile, w, ink));
+    canvas.restore();
+  }
+}
+
+// --- The card's little tiles ----------------------------------------------------
+
+/// How a little tile on the card is drawn: as printed; one you hold; one a
+/// joker of yours would stand in for; one still missing.
+enum MiniLook { plain, have, joker, want }
+
+/// Height of a card tile [w] wide.
+double miniHeight(double w) => w * 1.34;
+
+final _miniText = <(String, int, int), TextPainter>{};
+
+TextPainter _miniGlyph(String s, double size, Color color) {
+  if (_miniText.length > 600) _miniText.clear();
+  return _miniText[(s, (size * 4).round(), color.toARGB32())] ??= TextPainter(
+    text: TextSpan(
+      text: s,
+      style: TextStyle(
+        fontFamily: Toon.font,
+        fontSize: size,
+        fontWeight: FontWeight.w700,
+        color: color,
+        height: 1,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+}
+
+/// The colour a kind is printed in: Dots blue, Bams green, Craks red (and
+/// each suit's own dragon with it), winds navy, flowers pink, jokers violet.
+Color kindColor(int kind) {
+  if (kind < 27) return const [MjColors.blue, MjColors.green, MjColors.red][kind ~/ 9];
+  if (kind == mjRed) return MjColors.red;
+  if (kind == mjGreen) return MjColors.green;
+  if (kind == mjSoap) return MjColors.blue;
+  if (kind == mjFlower) return MjColors.pink;
+  if (kind == mjJoker) return MjColors.violet;
+  return MjColors.navy;
+}
+
+/// The suit a kind goes with on the card (a dragon: the suit it belongs
+/// to), or null for winds, flowers and jokers.
+int? _miniSuit(int kind) => kind < 27
+    ? kind ~/ 9
+    : kind == mjSoap
+    ? 0
+    : kind == mjGreen
+    ? 1
+    : kind == mjRed
+    ? 2
+    : null;
+
+/// The mark that says a suit without colour: a ring for Dots, a stick for
+/// Bams, a diamond for Craks.
+void paintSuitMark(Canvas canvas, Offset c, double r, int suit, Color color) {
+  final fill = Paint()..color = color;
+  switch (suit) {
+    case 0:
+      canvas.drawCircle(
+        c,
+        r * 0.78,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(1, r * 0.5),
+      );
+    case 1:
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: c, width: r * 0.9, height: r * 2.2),
+          Radius.circular(r * 0.4),
+        ),
+        fill,
+      );
+    default:
+      canvas.drawPath(
+        Path()
+          ..moveTo(c.dx, c.dy - r * 1.1)
+          ..lineTo(c.dx + r * 1.1, c.dy)
+          ..lineTo(c.dx, c.dy + r * 1.1)
+          ..lineTo(c.dx - r * 1.1, c.dy)
+          ..close(),
+        fill,
+      );
+  }
+}
+
+/// A tile as the card prints it, in [r]: flat, its number or letter in its
+/// suit's colour over the suit's mark. [kind] is a kind (0–35), not a tile.
+void paintMini(Canvas canvas, Rect r, int kind, {MiniLook look = MiniLook.plain, required Color ink}) {
+  final w = r.width;
+  final missing = look == MiniLook.want;
+  final rr = RRect.fromRectAndRadius(r, Radius.circular(w * 0.2));
+  canvas.drawRRect(
+    rr,
+    Paint()
+      ..color = missing
+          ? MjColors.ivory.withValues(alpha: 0.3)
+          : look == MiniLook.joker
+          ? const Color(0xFFE9DDFF)
+          : MjColors.ivory,
+  );
+  canvas.drawRRect(
+    rr,
+    Paint()
+      ..color = ink.withValues(alpha: missing ? 0.3 : 1)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = look == MiniLook.have || look == MiniLook.joker ? 1.4 : 1,
+  );
+  final base = kindColor(kind);
+  final color = missing ? base.withValues(alpha: 0.62) : base;
+  final suit = _miniSuit(kind);
+  final String glyph;
+  if (kind < 27) {
+    glyph = '${kind % 9 + 1}';
+  } else if (kind == mjSoap) {
+    glyph = '';
+  } else if (kind == mjRed || kind == mjGreen) {
+    glyph = 'D';
+  } else if (kind == mjFlower) {
+    glyph = 'F';
+  } else if (kind == mjJoker) {
+    glyph = 'J';
+  } else {
+    glyph = 'ESWN'[kind - mjEast];
+  }
+  final marked = suit != null;
+  final markY = r.bottom - w * 0.26;
+  if (kind == mjSoap) {
+    // Soap: the white dragon's empty frame (it's the zero in a year, too).
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(r.left + w * 0.24, r.top + w * 0.2, r.right - w * 0.24, markY - w * 0.26),
+        Radius.circular(w * 0.1),
+      ),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(1.2, w * 0.11),
+    );
+  } else {
+    final tp = _miniGlyph(glyph, w * (marked ? 0.78 : 0.86), color);
+    final top = marked ? r.top + w * 0.08 : r.center.dy - tp.height / 2;
+    tp.paint(canvas, Offset(r.center.dx - tp.width / 2, top));
+  }
+  if (marked) paintSuitMark(canvas, Offset(r.center.dx, markY), w * 0.13, suit, color);
+  if (look == MiniLook.joker) {
+    canvas.drawCircle(Offset(r.right - w * 0.2, r.top + w * 0.2), w * 0.13, Paint()..color = MjColors.violet);
+  }
+}
+
+/// A line of the card as little tiles, a gap between its groups.
+/// [groups]: kinds, group by group; [looks]: one for each tile in order
+/// (none: as printed).
+class MjLineView extends StatelessWidget {
+  const MjLineView({super.key, required this.groups, this.looks, this.width = 15});
+
+  final List<List<int>> groups;
+  final List<MiniLook>? looks;
+  final double width;
+
+  static const _gap = 0.42, _between = 1.0;
+
+  /// How wide a line of [groups] is with tiles [w] wide.
+  static double widthOf(List<List<int>> groups, double w) {
+    final n = groups.fold(0, (a, g) => a + g.length);
+    return n * w + (n - groups.length) * _between + (groups.length - 1) * w * _gap;
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(widthOf(groups, width), miniHeight(width)),
+    painter: _LinePainter(groups, looks, width, Toon.dark ? Toon.ink : Toon.inkLight),
+  );
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.groups, this.looks, this.w, this.ink);
+
+  final List<List<int>> groups;
+  final List<MiniLook>? looks;
+  final double w;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    var x = 0.0, i = 0;
+    final h = miniHeight(w);
+    for (final g in groups) {
+      for (final k in g) {
+        paintMini(canvas, Rect.fromLTWH(x, 0, w, h), k, look: looks?[i] ?? MiniLook.plain, ink: ink);
+        x += w + MjLineView._between;
+        i++;
+      }
+      x += w * MjLineView._gap - MjLineView._between;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) =>
+      old.w != w || old.ink != ink || !_same(old.groups, groups) || !_sameLooks(old.looks, looks);
+
+  static bool _same(List<List<int>> a, List<List<int>> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].length != b[i].length) return false;
+      for (var j = 0; j < a[i].length; j++) {
+        if (a[i][j] != b[i][j]) return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameLooks(List<MiniLook>? a, List<MiniLook>? b) {
+    if (a == null || b == null) return a == b;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
