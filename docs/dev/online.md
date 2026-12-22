@@ -645,7 +645,7 @@ a call): `test/online/instant_test.dart` (`STALL_REPORT` prints it).
 | Surface | Tap to reaction, before | Now | How |
 |---|---|---|---|
 | Card games: Crazy Eights, Spades (bid, play, keep), Blitz (when nothing turns up); Goofspiel's bid; Liar's Dice bid | 0 | 0 | `OnlineLink.send`: counted as shown (`cursor++`), the controller plays it through the engine; refused → `onReset` rebuilds the table from the referee's state |
-| A card only the referee knows (1.14): Crazy Eights' draw; Go Fish's ask and fish; Spades' pass on a card; Blitz's strike, scout, pair, BLITZ, or any move that draws | 0 | 0: "Drawing…", the question, "Scouting…"; the card comes with the answer (round trip) | `OnlineLink.ask`; the controllers' `drawing`, `fishing`, `passing`, `sent` |
+| A card only the referee knows (1.14): Crazy Eights' draw; Go Fish's ask and fish; Spades' pass on a card; Blitz's scout, fortify, pair, BLITZ, or a strike that turns a card up | 0 | 0: "Drawing…", the question, "Scouting…"; the card comes with the answer (round trip) | `OnlineLink.ask`; the controllers' `drawing`, `fishing`, `passing`, `sent` |
 | Four in a Row | 0 | 0 | `_pending` disc; refused → taken out quietly |
 | Hold'em (party Sit & Go), the tournament | 0 | 0 | the move is played on the table, then sent; refused → `onReset` |
 | Cash table: a move | 0, but a refusal showed "Reconnecting…" and left the wrong move up until the next hand | 0; refused → the hand again as the referee has it, within one call | `OnlineCashController.act` checks the answer's log (`_tookMove`), `_redo` |
