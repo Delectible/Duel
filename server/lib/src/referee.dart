@@ -36,6 +36,7 @@ part 'wallet_caps.dart';
 part 'party_helper.dart';
 part 'cash_tables.dart';
 part 'blocks.dart';
+part 'device_hold.dart';
 part 'features.dart';
 part 'me_delete.dart';
 part 'moderation.dart';

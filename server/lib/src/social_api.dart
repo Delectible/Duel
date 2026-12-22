@@ -34,6 +34,7 @@ void socialRoutes(
       '/v1/hello',
       (Request q) => call(q, (p, b) async {
         final r = await referee.hello(p, b);
+        if (r['owner'] == true) await referee.deviceHello(p, b);
         return r['owner'] == true ? {...r, 'features': await referee.featuresForApps()} : r;
       }),
     )

@@ -191,6 +191,8 @@ extension Sanctions on Referee {
         'byName': byName,
         'reason': ?reason,
         'who': ?player?['name'],
+        // Their installs: a new player from one of them is held too.
+        if (_installsOf(player) case final ids when ids.isNotEmpty) 'devices': ids,
       };
     });
     return {
@@ -231,8 +233,13 @@ extension Sanctions on Referee {
   Future<Doc> modUnsuspend(String uid) async {
     await modConfig(fresh: true);
     if (heldAgainst(uid)['sus'] == null) throw const RefereeError(404, "They're not suspended");
+    // (And whoever shares it through a device: [DeviceHold].)
+    final family = _family(uid);
     final r = await _hold(uid, (entry, _) => entry.remove('sus'));
-    return {'uid': uid, 'name': r.player?['name']};
+    for (final other in family) {
+      await _hold(other, (entry, _) => entry.remove('sus'));
+    }
+    return {'uid': uid, 'name': r.player?['name'], if (family.isNotEmpty) 'also': family};
   }
 
   /// Resets [uid]'s name: everyone sees a neutral one for [days] (0: until
