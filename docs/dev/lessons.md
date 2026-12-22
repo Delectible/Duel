@@ -1,7 +1,7 @@
 # Duel lessons
 
 Things learned the hard way on this repo. Generic habits (shared with
-Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
+Darkroom) are in `docs/method/LESSONS.md`.
 
 ## Working with Luca
 - He judges sound by ear and says so bluntly ("washing machine", "car
@@ -14,8 +14,8 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
   both): anything online gets tried on two devices.
 
 - The Darkroom session: find it with `list_sessions` (title starts
-  "Darkroom"); share new generic strategies with it there
-  (`send_message`), as `STRATEGIES.md` says.
+  "Darkroom"); tell it there (`send_message`) about new entries in
+  `docs/method/CHANGES.md`.
 
 ## CI and tests
 - Before a main push run `test/sweep_test.dart` and `test/desktop_test.dart`
@@ -126,12 +126,3 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
   Settle first (`openFromHome` does). And an `AnimatedSwitcher`'s old
   child rebuilds while it leaves: its builders must not read live state
   (profile's part grid threw a type error) (72).
-- **Late frames hide in packages** (75): audioplayers asked Android for
-  every used player's position on every frame, for good (low-latency mode
-  never says a sound ended). Count what crosses to the phone while a
-  screen rests, not only rebuilds.
-- Measuring the browser build (75): serve it locally with every other
-  host but gstatic blocked, or each run makes a player on the live
-  server. Frame times arrive in late batches: match them by frame
-  number, not by when they come. No graphics chip here: compare old with
-  new, never read the milliseconds as a phone's.

@@ -1,10 +1,7 @@
-# Shared strategies (Duel and Darkroom)
+# Lessons
 
-Generic habits that work for Luca's apps. The same file lives in both
-repos (Duel: `docs/dev/STRATEGIES.md`); when either session learns a new
-generic one, it adds it here and sends it to the other session
-(`send_message`), which copies it in. App-specific lessons stay in each
-repo's own lessons file.
+By topic. True for more than one project; app-specific ones stay in each
+project's notes. How they travel: `README.md`.
 
 ## Working with Luca
 - Short, plain replies. Ask clarifying questions before big revisions as
@@ -18,38 +15,10 @@ repo's own lessons file.
 - Keep his photos and personal data out of the public repos; renders go to
   scratch or sent files only.
 
-## The Development Method: ideas live on the roadmap (Luca, 2026-12-22)
-Each app has a roadmap artifact that Luca edits and Claude reads. Keeping
-it is part of every task, not a separate job. Claude's side:
-- **Capture.** Any idea, wish or loose end that comes up (his, yours, an
-  agent's report, something noticed in the code) becomes an item the same
-  turn, or a line on an existing one. Search first; merge duplicates.
-- **Log bugs.** Any problem seen (by him, a test, a screenshot, reading the
-  code) goes in the Bugs tab the same turn: severity, nature, where it was
-  seen, steps, cause, suggested fix. Say when a cause is a guess. Offer the
-  worst open ones with each batch.
-- **Develop.** An item holds enough to build from cold: what it is, how to
-  do it, limits, what to weigh, when it's done, and a good moment for it.
-  Sharpen older items when you learn something that changes them.
-- **Suggest.** Be proactive: with each batch, offer 1-3 new ideas that grew
-  out of the work, with a recommendation.
-- **Lump in.** Before starting a batch, scan for items that touch the same
-  screens, code or version gate. Name them and what each adds; include the
-  small ones he has already approved.
-- **Remind.** When an item's "good moment" arrives, say so in the report
-  (one or two lines, not a list). Bring old ideas back; don't let them rot.
-- **Keep it true.** Update statuses as work starts, lands and is tried, in
-  the same turn. End a batch by checking the whole list.
-- **His edits win.** Read `notes`, `answer` and `edited` before building;
-  never overwrite his words without telling him.
-- "Carry out the roadmap" = everything marked Go ahead. If nothing is, take
-  the planned items that are Claude's, soonest first, and say which. Ideas
-  wait for his yes.
-
 ## Builds: fewer, and never wasted
 - Work collects on the session's work branch (pushed as a backup:
-  containers are ephemeral). Only Luca's push word (Duel: "push to
-  main"; Darkroom: "push") pushes `main`, which makes one build per batch.
+  containers are ephemeral). Only Luca's push word (Duel: "push to main";
+  Darkroom: "push") pushes `main`, which makes one build per batch.
 - The build workflow ignores docs, `*.md` and server-only paths, so
   changelog, lessons and doc commits never build: push those to `main`
   freely. Know which paths trigger which workflow before pushing.
@@ -68,11 +37,19 @@ it is part of every task, not a separate job. Claude's side:
   code path on the phone), data the app fetches from a branch (Darkroom's
   `speed-plan` branch). When a phone report can't pinpoint a problem,
   ship instrumentation that will with the next real change.
+- A slow frame the phone report can't explain: make the report name what
+  ran during each worst frame (a span per step, then frames over ~50 ms
+  with the steps they overlapped). One build of that beats several of
+  guessing.
 - Risky new paths go behind a Debug switch, default off, with a
   self-check and fallback: a failed experiment then costs no extra build.
 - A CI job cancelled for want of a runner: rerun only the failed jobs
   (`POST actions/runs/<id>/rerun-failed-jobs`), don't re-push.
 - Fast-forward `main` only (check `git merge-base --is-ancestor`).
+- A new test for a fix: break the fix once and run it; it must fail (new
+  tests have passed with and without the fix). In widget tests
+  `DateTime.now` doesn't advance with `pump()`: key rules on state, not
+  wall-clock time, where you can.
 - While iterating: analyze + the tests for what changed. Right before a
   main push, more (see below): most red builds came from a new overlay or
   a layout breaking on one screen size, not from logic.
@@ -93,15 +70,22 @@ it is part of every task, not a separate job. Claude's side:
   files NOT to touch, tests to run, commit on its branch, report back.
   Merge with `git merge --no-edit`; changelog conflicts are resolved by
   hand. Look at an agent's screenshots before trusting "fixed".
+- Parallel agents: give each its own files. Merge conflicts land in
+  shared lists (route tables, CI config lines, the docs index): keep both
+  sides, then rerun version-gated tests (a new feature gate usually needs
+  the version bump first).
 - Visual bugs: reproduce by simulation, not guessing. Widget tests at
   several phone (upright and sideways) and desktop sizes, PNGs every few
   hundred ms, plus a per-frame programmatic check (e.g. overlapping
   rects); then read the images.
 - Scripted edits to big files: replace an exact, asserted-unique string;
-  when slicing (`s[:a] + s[b:]`), find the end marker from the start
-  (`s.index(end, a)`) and assert `a < b`. Check `git diff --stat` before
-  committing: a marker that also appeared earlier once duplicated ~200
-  lines.
+  when slicing, `s.index(end, a)` and assert `a < b`; check
+  `git diff --stat` before committing.
+- Layout clashes (bubbles, chips, lifted pieces) can pass every test and
+  only show in screenshots: for any layout change, read the smallest
+  upright and sideways PNGs at the busiest moment, and give anything that
+  pops up its own room (a fixed slot smaller than its content spills under
+  the next widget).
 - Browser bugs: Playwright on a local release build (served with the
   site's real headers), screenshots after each step.
 - Keep a persistent debug log in the app (kept over restarts, flushed on
@@ -118,6 +102,24 @@ it is part of every task, not a separate job. Claude's side:
 - Flutter web (skwasm): text can be mis-measured after a window / DPR
   change; a debounced `reassembleApplication()` after `didChangeMetrics`
   fixes it.
+- Agent worktrees start from main, not the work branch: tell each agent
+  to merge the work branch first when it builds on unreleased work. Run
+  analyze right after every agent merge (two agents each added a widget
+  of the same name: the merge was "clean" and didn't compile).
+- Late frames can come from a package: count the calls that cross to the
+  phone while a screen is at rest, not only rebuilds. (Duel: audioplayers in
+  low-latency mode asked Android for every used player's position on every
+  frame, for good, since it never hears a sound end. Its
+  `positionUpdater = null` stops it.)
+- Start-up animations wait only for what the first screen needs, with a
+  short cap. (Duel's intro stood still while every sound loaded.)
+- Measuring a local web build: block every host but localhost and the
+  engine's own (gstatic), or each run makes a user on the live server.
+  Without a graphics chip compare old with new; the milliseconds mean
+  nothing for a phone.
+- Lock audit gains in with ceiling tests (reads/writes per server call,
+  no frames requested at rest per screen, widgets rebuilt per change), so
+  a regression fails the build.
 
 ## Flutter gotchas
 - Flutter `Image` resets its frame state on a provider change even with
@@ -129,16 +131,25 @@ it is part of every task, not a separate job. Claude's side:
   Skia test backend rejects some constructs (uniform arrays with a
   computed index): use plain uniforms. What passes only under lavapipe
   stays Debug-only until a phone confirms it.
-- Slow frames on a phone with no cause in sight (from Darkroom): ship a
-  debug report that times each step and lists the frames over 50 ms with
-  the steps they overlapped, before guessing at fixes.
-- Dart AOT (from Darkroom): a hot loop inside a big function with many
-  live values ran ~3x slower (they spill to the stack). Give each hot
-  inner loop its own small function (`@pragma('vm:never-inline')`), and
-  keep one kind of typed list per loop (mixing lists and views cost
-  30-50%).
+- Flutter 3.47+ Android page transitions: the default (predictive back,
+  FadeForwards fallback) takes 450 ms and slides the previous screen under
+  the finger, so taps feel ignored. A PredictiveBackPageTransitionsBuilder
+  subclass at ~280 ms forward / 220 ms back fixes it; keep
+  `android:enableOnBackInvokedCallback="true"` for the back peek.
+- A `RepaintBoundary` saves recording a picture, not drawing it: Impeller
+  and the browser work every path and clip out again each frame. Keep
+  detailed art that doesn't change as an image (`Picture.toImageSync`),
+  redrawn after the app returns from the background.
+- Frame times arrive late, in batches: match them to what was on screen by
+  `frameNumber`, and call a frame late by the screen's own rate (8.3 ms at
+  120 Hz), not 16 ms.
 - AnimatedSwitcher's default layoutBuilder is a loose Stack: children can
   take their intrinsic size; give it a tight one when size must hold.
+- A hidden spinner at opacity 0 still ticks: take it out of the tree.
+- Dart AOT: a hot loop inside a big function with many live values runs
+  ~3x slower (values spill to the stack); give each hot loop a small
+  function of its own (`@pragma('vm:never-inline')`), and keep typed lists
+  of one kind per loop (plain lists, not a mix with views).
 
 ## Docs as memory
 - Keep CLAUDE.md and the lessons current and lean as you go, not at the

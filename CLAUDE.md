@@ -6,8 +6,11 @@ plus a Dart referee on Cloud Run over Firestore. Same build and release
 pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
 
 ## Read first, every session
-- `docs/dev/STRATEGIES.md`: habits shared with Darkroom (builds, testing,
-  agents, Luca). `docs/dev/lessons.md`: Duel's own hard-won lessons.
+- The **Development Method**, `docs/method/`, shared by all of Luca's
+  projects, each with a whole copy: run `docs/method/catch_up.sh`, weigh
+  and add what's missing; read `METHOD.md` and the matching topic in
+  `LESSONS.md`; tell the others what you learn (its README). This page
+  wins where they differ. `docs/dev/lessons.md`: Duel's own lessons.
 - `docs/VISION.md`: the user story (GamePigeon-easy: connect once into a
   party, move between games together). Let it guide design choices.
 
@@ -52,8 +55,8 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
   docs-only "Changelog: x.y.z" commit after the release).
 - **Roadmap artifact** (Luca edits it; you read it):
   https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1, db collection `items`
-  (fields: `docs/dev/roadmap.md`). Part of every task (the Development
-  Method, `docs/dev/STRATEGIES.md`): add ideas and loose ends as they
+  (fields: `docs/dev/roadmap.md`). Part of every task (it's the
+  Method's "planner" here): add ideas and loose ends as they
   come up, keep statuses true in the same turn, suggest what to lump in
   and say when an older idea's good moment has come. "Carry out the
   roadmap" = build what's marked `go` (none: Claude's `planned` ones).
