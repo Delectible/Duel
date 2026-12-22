@@ -310,6 +310,31 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   - Device-only menu memory lives in `Account` under `'ui'`: `haptics`,
     `reduceMotion`, `pinned` (home tiles held to the front),
     `recentGames` ("Jump back in"), `lastTab(screen)`.
+- **Voice** (every word a player reads; keep new text to it):
+  - Confident, dry, a little sly: the wit of someone clever who doesn't
+    need you to notice. Say the feeling or the tension of the thing, not
+    its parts list. Concrete nouns, strong verbs, understatement. Never
+    explain the joke; after the line you still know what you'd be doing.
+  - Do: "A bid is a promise." (Spades) · "Greed pays. Until a seven."
+    (Bank!) · "Deals. Never peeks." (card dealer) · "So nobody has to do
+    the maths." (score counter) · "Free game: nothing to lose, nothing to win."
+  - Don't: "Bid your tricks, spades trump" (a parts list) · "Asking the
+    fish to go fish" (a pun) · "Epic dice fun for everyone!" (hype) ·
+    "Simply tap to roll" · "You've got this!" (cheerleading). No emoji, no
+    alliteration for its own sake, no exclamation mark as personality (a
+    win earns one: "You won!").
+  - Plain where plain is kind: errors, money, privacy, moderation and
+    anything read under stress stay direct and calm. Trim them, don't
+    decorate them. Rules, guides and "Play at home" stay literal.
+  - A tagline that is a sentence ends with a full stop; a bare label
+    ("Hold'em, every way") doesn't. Sentence case ("Join a party").
+  - Lengths (360-wide phone, measured): a tile's line under the name fits
+    about 21 characters at 13 px (132 px); a lounge card's tagline about 45
+    over two lines; a blurb is one sentence, two at most. If the picture
+    or the control already says it, cut the line.
+  - Device, touch and money words are computed, never typed
+    (`ScreenKind.here.noun`, `Desktop.words`, `Account.money`,
+    `CurrencyChoice.noun`); "balance" needs no helper. Australian spelling.
 - `lib/core/cards/` (+ `duel_engine/cards.dart`): `PlayingCard` / `Deck` and `CardView` (suits are drawn
   paths; Fredoka has no suit glyphs; under 44 px wide, one suit only). Shared by every card game.
   **Hands always show suits alternating colour** (spades first, then red /
