@@ -27,8 +27,12 @@ class MahjongPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bots = Persona.bots(3, Random(11));
-    final line = duelCard.byId['runs.2']!.instances[10];
-    final groups = [parseTiles('12f'), parseTiles('2220c'), parseTiles('3333c'), parseTiles('44c 0j')];
+    // Two flowers and three kongs in a row, in Craks; the 4 Crak just
+    // thrown finishes the last of them.
+    final line = duelCard
+        .closest(duelCard.byId['runs.2']!, countsOf(parseTiles('12f 2222c 3333c 4444c')), const [])
+        .$1;
+    final groups = [parseTiles('12f'), parseTiles('222c 0j'), parseTiles('3333c'), parseTiles('44c 0j')];
     final pool = parseTiles('9d 1z 7z 4b 2d 6z 3b 4c');
     var at = 0;
     final kinds = [for (final g in line.line.groups) line.shown.sublist(at, at += g.size)];

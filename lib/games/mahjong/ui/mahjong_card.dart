@@ -326,8 +326,9 @@ class CardLegend extends StatelessWidget {
         ),
         const SizedBox(height: 3),
         Text(
-          'Jokers stand in for any tile in a group of three or more, never in a pair or a single. '
-          'A line pays double from the discarder, double from everyone if you drew it, and double again without jokers.',
+          'Each line is drawn one way it can be made: the words under it say which suits and numbers may change. '
+          'Jokers fill in for any tile in a group of three or more, never in a pair or a single. '
+          'The discarder pays double; draw it yourself and everyone does; no jokers doubles it again.',
           style: Toon.note,
         ),
       ],
@@ -416,7 +417,7 @@ class MjPins extends StatelessWidget {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        'Pin the lines you\'re going for, from the Card.',
+                        'Pin a line to go for, from the Card.',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted),

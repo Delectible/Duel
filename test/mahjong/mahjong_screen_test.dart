@@ -113,6 +113,8 @@ void main() {
         await shot(tester, 'mahjong_dice_$tag');
         await tester.pump(const Duration(milliseconds: 1700));
         await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 250));
         await shot(tester, 'mahjong_deal_$tag');
         await tester.pump(const Duration(seconds: 2));
         await tester.pump(const Duration(seconds: 2));
@@ -151,6 +153,22 @@ void main() {
         await shot(tester, 'mahjong_card_runs_$tag');
         expect(tester.takeException(), isNull);
         Navigator.of(tester.element(find.byKey(const Key('card runs')))).pop();
+        await tester.pumpAndSettle();
+
+        // The options, and the guide with its pictures.
+        await tester.tap(find.byKey(const Key('options')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('start quick')), findsOneWidget);
+        expect(find.byKey(const Key('hints off')), findsOneWidget);
+        await shot(tester, 'mahjong_options_$tag');
+        Navigator.of(tester.element(find.byKey(const Key('start quick')))).pop();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('guide')));
+        await tester.pumpAndSettle();
+        expect(find.text('You are here'), findsOneWidget);
+        await shot(tester, 'mahjong_guide_$tag');
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(find.text('You are here'))).pop();
         await tester.pumpAndSettle();
 
         // Mid-game, three groups up at every seat.

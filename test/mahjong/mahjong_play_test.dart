@@ -416,7 +416,7 @@ void main() {
     expect(c.suggestion, isNull);
     expect(c.nudge, isNull);
     expect(find.byKey(const Key('try')), findsNothing);
-    expect(find.textContaining('Pin the lines'), findsOneWidget);
+    expect(find.textContaining('Pin a line'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('card')));
     await tester.pumpAndSettle();

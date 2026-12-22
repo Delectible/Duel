@@ -1,4 +1,5 @@
 import 'package:duel/core/theme/toon.dart';
+import 'package:duel/games/mahjong/ui/mahjong_art.dart';
 import 'package:duel/games/mahjong/ui/mahjong_card.dart';
 import 'package:duel/games/mahjong/ui/mahjong_controller.dart';
 import 'package:duel/games/mahjong/ui/mahjong_glyphs.dart';
@@ -72,7 +73,7 @@ void main() {
     testWidgets('the whole card in little tiles (${dark ? 'dark' : 'light'})', (tester) async {
       Toon.dark = dark;
       addTearDown(() => Toon.dark = false);
-      useDesktop(tester, const Size(1460, 820));
+      useDesktop(tester, const Size(1460, 860));
       const looks = [
         MiniLook.have,
         MiniLook.have,
@@ -137,6 +138,34 @@ void main() {
       await shot(tester, 'mahjong_card_lines${dark ? '_dark' : ''}');
     });
   }
+
+  testWidgets('the preview on the game\'s page', (tester) async {
+    usePhone(tester, phones['small']!);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: Toon.theme(),
+        home: const Scaffold(
+          body: Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(width: 84, height: 64, child: MahjongArt()),
+                  SizedBox(height: 16),
+                  SizedBox(height: 260, child: MahjongPreview()),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(MjLineView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await shot(tester, 'mahjong_preview');
+  });
 
   test('a line splits into its groups, fourteen tiles in all', () {
     for (final l in duelCard.lines) {
