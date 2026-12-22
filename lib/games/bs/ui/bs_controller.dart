@@ -628,6 +628,11 @@ class BsController extends ChangeNotifier implements Resumable {
       final won = e.whereType<BsWon>().isNotEmpty;
       if (won) {
         _say(r.play.player, r.play.player == 0 ? 'I\'m out!' : 'And that\'s me out!');
+        // Won from under a pile everyone saw you pick up.
+        final most = game.biggestPickup[0];
+        if (!online && r.play.player == 0 && most >= 10) {
+          _say(1 + _calls % (players - 1), 'You picked up $most cards. And still.');
+        }
         _notify();
         return _after(1400, _finish);
       }
@@ -708,7 +713,15 @@ class BsController extends ChangeNotifier implements Resumable {
         _say(player, pick(['Worth a try!', 'Caught.', 'Oops.', 'Fine, fine.', 'How did you know?']));
       }
       if (isBot(caller) && rng.nextDouble() < 0.6) {
-        _say(caller, pick(['Knew it!', 'Pick \'em up!', 'Nice try.', 'Ha! Called it.']));
+        _say(
+          caller,
+          pick(
+            // Three or four at once, and not true.
+            r.play.count >= 3
+                ? const ['Greedy.', 'You had me at two.']
+                : const ['Knew it!', 'Pick \'em up!', 'Nice try.', 'Ha! Called it.'],
+          ),
+        );
       }
     } else {
       if (isBot(player) && rng.nextDouble() < 0.75) {

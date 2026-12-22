@@ -11,6 +11,7 @@ import 'package:duel_engine/poker/reads.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/recap/recap_view.dart';
+import '../../../core/recap/streak.dart';
 import '../../../core/theme/toon.dart';
 import '../poker_notes.dart';
 import '../../../core/table/table_bits.dart';
@@ -908,6 +909,7 @@ class GameSummary extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
+        if (c.recap case final r?) RunLine(r),
         RecordGame(
           c.recap,
           child: Wrap(

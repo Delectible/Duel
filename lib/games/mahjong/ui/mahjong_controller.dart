@@ -13,6 +13,8 @@ import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/haptics.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/table/banter.dart';
+import '../mahjong_banter.dart';
 import '../mahjong_notes.dart';
 import 'mahjong_tiles.dart';
 
@@ -276,6 +278,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
     );
     _bots = [for (var p = 0; p < 4; p++) p == 0 ? null : MahjongBot(difficulty: difficulty, rng: _rng)];
     _helper = MahjongBot(difficulty: Difficulty.normal, rng: Random(_seed));
+    _banter = Banter(Random(_seed ^ 73), gap: 12);
     speech.clear();
     picked.clear();
     pins.clear();
@@ -474,7 +477,24 @@ class MahjongController extends ChangeNotifier implements Resumable {
     if (!_disposed) notifyListeners();
   }
 
-  void _say(int p, String text) {
+  /// What the bots remark on.
+  late Banter _banter;
+
+  void _remark(MjEvent e) {
+    final m = mahjongMoment(e, scores: game.scores);
+    final seat = m?.seat;
+    if (seat == null || speech.containsKey(seat)) return;
+    // Counted in tiles discarded.
+    final line = _banter.word(game.events.whereType<Discarded>().length, m!.lines);
+    if (line != null) _say(seat, line, aside: true);
+  }
+
+  /// Seats whose last words were only a remark: left out on a table with no
+  /// clear room for them, where the game's own lines always show.
+  final Set<int> asides = {};
+
+  void _say(int p, String text, {bool aside = false}) {
+    aside ? asides.add(p) : asides.remove(p);
     speech[p] = text;
     speechId++;
     _quiet?.cancel();
@@ -879,6 +899,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
         case HandDealt() || Passed() || Voted():
           break;
       }
+      _remark(e);
     }
     lifted = null;
     _syncRack();

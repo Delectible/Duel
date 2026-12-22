@@ -14,6 +14,8 @@ import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/web/desktop.dart';
+import '../../../core/table/banter.dart';
+import '../fish_banter.dart';
 import '../fish_notes.dart';
 
 enum FishPhase { dealing, playing, over }
@@ -183,6 +185,7 @@ class FishController extends ChangeNotifier implements Resumable {
     personas = saved == null ? [you, ...Persona.bots(bots, _rng)] : personasFromJson(saved['personas'], you);
     _seed = saved?['seed'] as int? ?? newSeed(_rng);
     game = GoFish(players: personas.length, rng: Random(_seed));
+    _banter = Banter(Random(_seed ^ 73), gap: 8);
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0 ? null : FishBot(me: p, difficulty: difficulty, rng: _rng),
@@ -232,7 +235,12 @@ class FishController extends ChangeNotifier implements Resumable {
     if (!_disposed) notifyListeners();
   }
 
-  void _say(int seat, String text) {
+  /// Seats whose last words were only a remark: left out on a table with no
+  /// clear room for them, where the game's own lines always show.
+  final Set<int> asides = {};
+
+  void _say(int seat, String text, {bool aside = false}) {
+    aside ? asides.add(seat) : asides.remove(seat);
     speech[seat] = text;
     speechId++;
   }
@@ -339,6 +347,23 @@ class FishController extends ChangeNotifier implements Resumable {
 
   var _seenEvents = 0;
 
+  /// What the bots remark on (null online).
+  Banter? _banter;
+
+  /// A bot with nothing else to say has a word about what just happened.
+  void _remark(int seen) {
+    final banter = _banter;
+    final m = banter == null || game.isOver ? null : fishMoment(game.events, seen, players: players);
+    if (m == null) return;
+    final free = [
+      for (var p = 1; p < players; p++)
+        if (!speech.containsKey(p)) p,
+    ];
+    if (free.isEmpty) return;
+    final line = banter!.word(_moves.length, m.lines);
+    if (line != null) _say(free[_moves.length % free.length], line, aside: true);
+  }
+
   /// Turns new events into flights and the book pop.
   void _readEvents() {
     for (final e in game.events.skip(_seenEvents)) {
@@ -359,6 +384,7 @@ class FishController extends ChangeNotifier implements Resumable {
           break;
       }
     }
+    _remark(_seenEvents);
     _seenEvents = game.events.length;
     if (flights.length > 8) flights.removeRange(0, flights.length - 8);
   }

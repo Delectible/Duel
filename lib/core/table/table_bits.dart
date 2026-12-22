@@ -13,6 +13,7 @@ import '../help/game_guide.dart';
 import '../../features/friends/other_devices.dart';
 import '../../features/settings/sound_controls.dart';
 import '../online/watching.dart';
+import '../theme/poke.dart';
 import '../theme/toon.dart';
 import '../web/desktop.dart';
 
@@ -711,7 +712,7 @@ class _GameOverCardState extends State<GameOverCard> {
               recap: recap,
               split: extra != null ? 6 : 5,
               main: [
-                Face(face, size: 72),
+                Poke.child(child: Face(face, size: 72)),
                 const SizedBox(height: 10),
                 Text(
                   title,

@@ -22,6 +22,7 @@ import '../friends/link_device.dart' show QrPicture;
 import '../tabletop/helpers.dart';
 import 'lobby.dart';
 import 'quick_invite.dart';
+import '../../core/table/arrival.dart';
 import '../../core/table/table_bits.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -40,6 +41,9 @@ class PartyScreen extends StatefulWidget {
 
 class _PartyScreenState extends State<PartyScreen> {
   final _code = TextEditingController();
+
+  /// Who walks in while you're looking (their face drops into place).
+  final _arrivals = Arrivals();
 
   /// How the new party will pick its games.
   var _mode = 'host';
@@ -519,7 +523,11 @@ class _PartyScreenState extends State<PartyScreen> {
                   opacity: m.away ? 0.5 : 1,
                   child: Row(
                     children: [
-                      _HostFace(member: m),
+                      Arrives(
+                        _arrivals..saw(party.partyId, party.members.map((m) => m.uid)),
+                        m.uid,
+                        child: _HostFace(member: m),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(m.persona.name, style: Toon.text(18))),
                       if (m.away)

@@ -527,6 +527,11 @@ class PokerController extends ChangeNotifier {
       if (!_comebackNoted && _lowBlinds <= 3 && blinds >= 15) {
         _comebackNoted = true;
         events.add(Comeback(_lowBlinds));
+        final left = [
+          for (final p in game.players)
+            if (p.seat != 0 && p.place == null) p.seat,
+        ];
+        if (!finale && left.isNotEmpty) _say(left[_rng.nextInt(left.length)], Talk.comeback);
       }
     }
     _trim(events, keepEvents);
@@ -1237,6 +1242,12 @@ class PokerController extends ChangeNotifier {
       } else {
         _say(w, big ? Talk.winBig : Talk.winSmall, chance: big ? 0.7 : 0.3);
       }
+    }
+    // A bot's bluff, called and turned over.
+    final bluffer = reads.aggressor;
+    for (final i in r.shown.keys) {
+      if (game.handSeats[i] != bluffer || bluffer == 0 || main.winners.contains(i)) continue;
+      if (_weak(h.players[i].hole, h.board)) return _say(bluffer!, Talk.caught, chance: 0.8);
     }
     final losers = [
       for (final i in r.shown.keys)

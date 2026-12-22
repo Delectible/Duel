@@ -14,7 +14,7 @@ import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/startup/launch_curtain.dart';
 import '../../core/theme/desktop.dart' show roomy;
-import '../../core/theme/ghost_mark.dart';
+import '../../core/theme/poke.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
@@ -590,6 +590,7 @@ class GameTile extends StatelessWidget {
     // Held (or right-clicked): pinned to the front of home, or let go.
     void pin() {
       Haptics.thud();
+      Sound.play(Sfx.pin, gain: pinned ? 0.4 : 0.7);
       account.togglePin(game.id);
       toonSnack(
         context,
@@ -791,7 +792,7 @@ void showAboutSheet(BuildContext context) {
         children: [
           Row(
             children: [
-              const GhostMark(size: 44),
+              const PokeGhost(size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

@@ -90,6 +90,15 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `Notebook.checkIn` / `Account.dailyCheckIn`, `features/home/daily_streak.dart`
   (real app only). Hold'em records from `GameSummary` (`RecordGame`,
   `poker_notes.dart` maps `PlayerReads` to traits).
+- **Small touches:** `core/recap/streak.dart` (`RunLine` at the top of a
+  recap: 3 / 5 / 10 wins in a row, from `Notebook`; one kind line at four
+  and seven losses; the hour after midnight), `core/table/arrival.dart`
+  (`Arrivals` + `Arrives`: a friend drops into the party list),
+  `core/theme/poke.dart` (`Poke`, `PokeGhost`, `Ripples`),
+  `core/table/banter.dart` (`Banter`: a bot's remark at most once every
+  `gap` turns, no line twice; each game's `<game>_banter.dart` picks the
+  moment from public events only, and the screen leaves it unsaid if it
+  can't keep off the cards). Bot games only. Tests: `test/fun/`.
 - **Resume (bot games):** a bot game opened by the preview's Play! sits
   under a `BotGameScope` (`games/bot_game_route.dart` `botGameScreen`);
   its screen takes the slot (`BotGameSlot.of`, `take()` = the save to
@@ -209,7 +218,7 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   hear a sound end)
   (audioplayers, SPM on iOS; mp3s in `assets/sounds/`: Kenney CC0 plus
   our own synthesized wins / losses / turn / tension / clash, made by
-  `tool/sounds/synth_round*.py`, see `CREDITS.txt`). Silent
+  `tool/sounds/synth_round*.py` and `synth_motion.py`, see `CREDITS.txt`). Silent
   until `Sound.start()` in main(), so tests stay quiet; Android: game
   usage on the media volume, no audio focus (mixes with Spotify); iOS:
   ambient (mixes, silent switch); `Account.sound` /

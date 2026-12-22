@@ -43,6 +43,12 @@ enum Talk {
   /// You showed the bluff it just caught.
   caughtBluff,
 
+  /// Its own bluff was called, and the cards are on the table.
+  caught,
+
+  /// You were down to your last few blinds, and look at you now.
+  comeback,
+
   // A tournament's moments (the live tables):
 
   /// It just knocked someone out.
@@ -358,7 +364,63 @@ const _tourneyLines = <BotStyle, Map<Talk, List<String>>>{
   },
 };
 
+/// The rarer moments, in each voice.
+const _rareLines = <BotStyle, Map<Talk, List<String>>>{
+  BotStyle.rookie: {
+    Talk.caught: ['I panicked.', 'Was it that obvious?'],
+    Talk.comeback: ['You were nearly out! How?', 'Can you show me how you did that?'],
+  },
+  BotStyle.rock: {
+    Talk.caught: ['Hm. Once.', 'Never again.'],
+    Talk.comeback: ['Noted.', 'You waited. Good.'],
+  },
+  BotStyle.shark: {
+    Talk.caught: ['An investment.', 'You were meant to fold.'],
+    Talk.comeback: ['I should have finished you.', 'So you do have teeth.'],
+  },
+  BotStyle.maniac: {
+    Talk.caught: ['Worth it!', 'And I would do it again!'],
+    Talk.comeback: ['Back from the dead! I love it!', 'You were GONE!'],
+  },
+  BotStyle.grinder: {
+    Talk.caught: ['It works often enough.', 'Right play. Wrong caller.'],
+    Talk.comeback: ['That was a long way back.', 'Three blinds to this. Tidy.'],
+  },
+  BotStyle.fish: {
+    Talk.caught: ['I thought I had something!', 'It looked better a minute ago.'],
+    Talk.comeback: ['See? Never fold!', 'Told you chips come back.'],
+  },
+  BotStyle.trapper: {
+    Talk.caught: ['Well. You weren’t meant to see those.', 'How embarrassing.'],
+    Talk.comeback: ['I did wonder where you’d gone.', 'Playing dead, were we?'],
+  },
+  BotStyle.bully: {
+    Talk.caught: ['You called THAT?', 'Nobody calls that.'],
+    Talk.comeback: ['I had you.', 'Don’t get used to it.'],
+  },
+  BotStyle.sheriff: {
+    Talk.caught: ['Undercover work.', 'Tell no one.'],
+    Talk.comeback: ['Where did those chips come from?', 'I’ll need to see some paperwork.'],
+  },
+  BotStyle.nit: {
+    Talk.caught: ['This is why I don’t.', 'One time. One.'],
+    Talk.comeback: ['I’d have given up.', 'Patience does work, then.'],
+  },
+  BotStyle.gambler: {
+    Talk.caught: ['Can’t win them all.', 'It was a good price.'],
+    Talk.comeback: ['I’d have paid good odds on that.', 'Now that is a heater.'],
+  },
+  BotStyle.copycat: {
+    Talk.caught: ['It works when you do it.', 'I had a good teacher.'],
+    Talk.comeback: ['I’ll be needing the recipe.', 'My turn to do that next.'],
+  },
+  BotStyle.wildcard: {
+    Talk.caught: ['I forgot what I had.', 'That was a guess.'],
+    Talk.comeback: ['Even I didn’t see that coming.', 'You were out, surely?'],
+  },
+};
+
 String talkLine(BotStyle style, Talk talk, Random rng) {
-  final options = _lines[style]?[talk] ?? _tourneyLines[style]![talk]!;
+  final options = _lines[style]?[talk] ?? _rareLines[style]?[talk] ?? _tourneyLines[style]![talk]!;
   return options[rng.nextInt(options.length)];
 }
