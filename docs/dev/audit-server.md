@@ -157,6 +157,24 @@ before, at the same table and in the same party.
 minutes are mostly the hands the bots played in it, which cost the same
 either way.)
 
+## Daily counts and the error alert (1.14)
+
+| Call (`cost_test`) | Reads / writes / trips |
+|---|---|
+| Hello, a brand-new player | 3 / 2 / 4 |
+| Join a party (new player) | 5 / 2 / 5 |
+| Hello, back the next day, in a party | 2 / 1 / 3 |
+| Saving the counts (at most every 5 min an instance) | 1 / 1 / 2 |
+| An error report | 1 / 1 / 2 |
+| … the one that tells one moderator (+ the mods list) | 3 / 3 / 5 |
+
+The marker and the party's note ride on existing writes, so moves, hellos
+and joins cost what they did. Saving: at most 288 writes a day an
+instance, 1,152 with all four busy round the clock (6% of the free
+writes); in practice a few dozen. The referee's own errors: up to 40
+writes an hour an instance (was 6), but one repeated error is about ten
+however often it happens.
+
 ## Left, and why
 
 - ~~Hello every 2 min writes `players/{uid}`~~ and ~~table check-ins

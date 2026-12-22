@@ -342,7 +342,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `_modGate` refuse new matches and seats; `minutes` stamps `until` and
   it clears itself, lazily in `notice()`, and the banner stops at `until`).
   App: `ModController` over a `ModApi` (tests: a fake), refresh every 30 s
-  while open; tabs overview, reports, parties, players, tables, log,
+  while open; tabs overview, numbers ("Launch"), reports, parties, players, tables, log,
   usage, admin. `mod_bits.dart`: `askAction` / `confirmAction` (the Toon
   dialog: choices, tick, reason), `runAction` (a toast over everything,
   with Undo: undo is the reverse action sent from the app).
@@ -923,8 +923,34 @@ has a switch; the ones in `config/features` flip from the moderator desk
 | Call speed: 240 at once, 4 a second a player, per instance; over: 429 | `rate_limit.dart` (`api(rate:)`) | `RateLimit.on` | none |
 | Helper text past the name screen (score names, notes, spinner choices, teams) | `text_screen.dart` | `TextScreen.on` | none |
 | A new report notifies moderators' devices (once per 10 min an instance) | `mod_ping.dart` | `ModPing.on` | mods list: 1 query per 10 min at most; an inbox write a moderator |
+| One error past 20 in an hour (1.14) notifies moderators' devices: once per error per 6 h, 3 a day (`oops/{hash}.recent` / `told`, `sweeps/oops`); the referee's own errors are all counted, written at the 1st, 2nd, 4th, 8th… | `ErrorPing` in `mod_ping.dart`, `Oopses._ownDue` | `ErrorPing.on` | none until it passes; the one that tells: 2 reads, 2 writes more + mods list + an inbox write a moderator |
 | `POST /v1/sweep` needs a sign-in; the client-writable `users/{uid}` rule is gone | `api.dart`, `firestore.rules` | | |
 | "Enjoying Duel?" once, after a win with friends (5th game on); never on web | `account/rate_moment.dart`, `home/rate_card.dart` | `RateMoment.on` | none |
+
+### How launch is going (1.14)
+
+The desk's Launch tab (`features/moderator/mod_numbers.dart`; `POST
+/v1/mod/numbers`) over `numbers/days`: plain daily counts, 90 days in one
+document, no ids. `server/lib/src/numbers.dart` defines every count.
+
+- A new player's `players/{uid}.steps` (a bit per step, two weeks) makes
+  each step count once, on the day they were new. It only changes in
+  writes that happen anyway: `hello`, `_inParty`, `leaveParty`, `endParty`
+  (all through `_follow`).
+- A finished game reaches the marker through `parties/{id}.finished`
+  (written with the tally when a game ends, read by the next hello), so a
+  game's end never touches `players/`. An app that dies between the game
+  and its next hello, with the party closed meanwhile, is missed.
+- An invited newcomer joins **before** their first hello: that hello finds
+  the party from this instance's memory (`_joinedEarly`) or its own
+  `doing`.
+- Counts are added after the commit (`Outbox.after`; without an `Outbox`
+  nothing is counted), wait in memory and are saved on the first call
+  after 5 minutes (`saveNumbers`, 1 read + 1 write), on SIGTERM
+  (`bin/server.dart`), and before the desk reads them. A crash loses what
+  was waiting.
+- The deploy's live check plays one Four in a Row, which is counted as a
+  game (its players never say hello, so not as people).
 
 **Not built: seed-dealt hands.** Crazy Eights, Go Fish, Spades and Blitz
 keep `state.seed` in the public match doc, which every seat (and party
