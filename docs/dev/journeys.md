@@ -15,8 +15,8 @@ Status marks: **[built]** in this batch · **[was fine]** · **[next]**.
 | 1. Link → at the lobby, first time, phone browser | 3 taps + a name, no word of whose party it is | 3 taps + a name; the first screen says whose party and what's on; lands with "You're in Sam's party" |
 | 1b. Same, game already running | 4 taps (Watch) | 3 taps: straight to the table, watching; dealt into the next |
 | 3. Link, app installed, named | 1 tap | 1 tap (same) |
-| 4. Browser → app, same player | ~9 taps over two devices' settings, 8 characters typed | 2 taps (Android: Continue in the app → the app opens as you, in the party); iPhone 2 taps once Universal Links are live; a QR from a laptop |
-| 6. Same people again, later | 1 + N taps (party, then each face) and only friends | 1 tap: the crew row |
+| 4. Browser → app, same player | ~9 taps over two devices' settings, 8 characters typed | Android browser: 2 taps (Continue → Open Duel; the app opens as you, in the party). Laptop → phone: 2 clicks and the camera. iPhone: Copy in the browser, Link it → Paste in the app, until Universal Links are on |
+| 6. Same people again, later | 1 + N taps (party, then each face) and only friends | 1 tap: the crew row on home (friends are notified; the rest need the link, which is on the screen it opens) |
 | 6. Rematch | 1 tap each | 1 tap each (same) |
 
 ## 1. Invited to Goofspiel, no app, on a phone
@@ -28,7 +28,7 @@ Status marks: **[built]** in this batch · **[was fine]** · **[next]**.
 | Who am I? | "Welcome to Duel", an empty name box, a greyed button | One step. To see that Sam is waiting | No mention of the invite; I must invent a name before anything happens | **[built]** `InviteHello` on the welcome screen: the host's face, "Sam dealt you in", what's on. **[next]** a suggested name and face pre-filled (N2: the first-run screen is being rebuilt by the age / terms work) |
 | Let's play | The party screen: a huge party code, Copy, Share, then one line "Sam picks the game" | "You're in. Here's what happens next." | The screen is the host's (code first); nothing says I arrived | **[built]** `ArrivalCard` first for a guest who just came in: "You're in Sam's party", who else is here, what happens next. The code card drops below it |
 | Game already on | The same screen with "Now playing: Goofspiel" and a Watch button | To be at the table | One more tap, and it reads like a menu | **[built]** straight to the table, watching (`WatchingLine` says so); games that can't be watched show their live card |
-| Host starts Goofspiel | The table opens by itself | Rules, if I've never played, without holding anyone up | The guide is a small "?" I don't know is there | **[built]** `FirstGameHint`: a slim line for a first game of that kind, "New to Goofspiel? The rules are under ?", gone in 8 s or on a tap; never blocks |
+| Host starts Goofspiel | The table opens by itself | Rules, if I've never played, without holding anyone up | The guide is a small "?" I don't know is there | **[built]** `firstGameHint`: "New to Goofspiel? Rules ↗" hangs under the ? for six seconds, once per game, never for a game I've played; it takes no taps and holds nobody up |
 | Game ends | Recap, Rematch, Back to party | One tap to go again; to see how the night stands | Nothing carries from game to game | **[built]** the night's tally (journey 6) |
 | I'm done | Back to party → Leave party | To leave without ceremony, and be findable later | None | **[was fine]**; the crew is remembered (journey 6) |
 
@@ -40,9 +40,9 @@ play). With N2 (a suggested name) it is 2.
 | Step | What I see | Friction | Fix |
 |---|---|---|---|
 | Laptop: link from a chat | The same path as the phone; first-run splits in two columns, the party screen too | None new. The share card matters more here (desktop chat apps show it big) | **[built]** the card. Checked at `laptop` (1366×768) |
-| Laptop: I'd rather play on my phone | Nothing offers it | Typing an 8-character code found in Settings | **[built]** "Continue on your phone" on home and the party screen: a QR the phone's camera opens (journey 4) |
+| Laptop: I'd rather play on my phone | Nothing offers it | Typing an 8-character code found in Settings | **[built]** "Take this player to your phone" on home: a QR the phone's camera opens (journey 4). **[next]** the same line on the party screen |
 | iPhone, no app | Safari, as Android | "Get the app" says "iPhone soon" and offers Add to Home Screen | **[was fine]** until the App Store listing exists; then `apple-itunes-app` (N3) |
-| iPhone, app installed | The link opens Safari: a second, different player | The worst case in the whole app: my friends, pips and name are in the app | **[built]** `apple-app-site-association` (Team ID placeholder, filled by CI from `APPLE_TEAM_ID`), the entitlement prepared and tried first by CI with the old signing as fallback; the app side is the same code as Android's. Luca: tick Associated Domains on the App ID |
+| iPhone, app installed | The link opens Safari: a second, different player | The worst case in the whole app: my friends, pips and name are in the app | **[built, off]** `web/.well-known/apple-app-site-association` (Team ID placeholder, filled by CI from `APPLE_TEAM_ID`; harmless until the app claims the domain) and `ios/Runner/RunnerLinks.entitlements`, which nothing signs with yet. The app side is the same code as Android's. Turning it on: "iPhone links" below |
 
 ## 3. App already installed (Android)
 
@@ -58,11 +58,11 @@ play). With N2 (a suggested name) it is 2.
 
 | Step | Before | Friction | Fix |
 |---|---|---|---|
-| Finding out the app exists | A line on home: "Duel is an app too" → Google Play | It installs a stranger: new name, no pips, not in my party | **[built]** the line reads "Continue in the app" and carries me over |
-| Becoming the same player | Browser: Settings → Your devices → Show a code. App: first open → Link it → type 8 characters → Link this device | ~9 taps, two devices' menus, a code typed; nobody finds it | **[built]** `/l/CODE` handoff links (`HandoffLink`, `HandoffWatcher`). Android browser: one button; it opens the app as me, or the Play Store if it isn't there. After installing, the same button again. A laptop shows the link as a QR. The code is the referee's link code: one use, ten minutes |
+| Finding out the app exists | A line on home: "Duel is an app too" → Google Play | It installs a stranger: new name, no pips, not in my party | **[built]** the line reads "Take this player to the app." · Continue, and carries me over |
+| Becoming the same player | Browser: Settings → Your devices → Show a code. App: first open → Link it → type 8 characters → Link this device | ~9 taps, two devices' menus, a code typed; nobody finds it | **[built]** `/l/CODE` handoff links (`HandoffLink`, `HandoffWatcher`). Android browser: Continue → Open Duel opens the app as me, or the Play Store if it isn't there (after installing, the same button again). A laptop shows the link as a QR. A device that already has a named player asks first ("Carry on here?"). The code is the referee's link code: one use, ten minutes |
 | App opened from the store, not the link | Welcome screen | I don't know to go back to the tab | **[built]** the welcome's link line names the browser; Link it takes a pasted handoff link as well as a typed code |
 | Where I land | Home, as a member of nothing until the next hello | I was in a party | **[built]** the app adopts the party from the first hello and opens the party screen (or the game, through the usual watcher) |
-| The browser tab | Keeps playing | Two screens, one seat: already safe (`MyDevices`, moves from either count) | **[built]** the tab shows "You're in the app now" with a way back; nothing is lost if both stay open |
+| The browser tab | Keeps playing | Two screens, one seat: already safe (`MyDevices`, moves from either count) | **[was fine]** nothing is lost if both stay open. **[next]** the tab could say "You're in the app now" |
 
 ## 5. The host's side
 
@@ -70,7 +70,7 @@ play). With N2 (a suggested name) it is 2.
 |---|---|---|---|
 | Make a party | Friends → Start a party (2 taps), mode picker first | Fine | **[was fine]** |
 | Invite | Copy invite, Share, a QR while alone, Quick Invite faces | The message was "Play Duel with me! Tap to join…": now "I'm dealing. Join my party on Duel: …" (the wording pass) | **[was fine]** |
-| A friend in the same room arrives second | The QR vanished when the first friend joined | The third person has to be sent a link | **[built]** "Show QR" stays available with 2+ in the party |
+| A friend in the same room arrives second | The QR vanished when the first friend joined | The third person has to be sent a link | **[built]** a QR button beside Copy and Share once there's company |
 | Who's arriving | Members pop in | Good | **[was fine]** |
 | Friend with the app | A push, or a banner with Join if the app is open; waits 5 min in Friends | Good | **[was fine]** |
 | Friend without it | The link | The preview card | **[built]** |
@@ -81,10 +81,10 @@ play). With N2 (a suggested name) it is 2.
 |---|---|---|---|
 | Rematch | Each presses Rematch; starts when all have | One tap each: right | **[was fine]** (checked: guests too; an early end asks the host) |
 | Next game | Host picks from home; or a vote; or first come | Good; a guest can't nudge the host | **[next]** N4 suggest a game |
-| The night's score | Nothing across games | "Who's winning tonight?" is the point of a party | **[built]** `tally` on the party doc, written with the end-of-game write it already made (no new write): wins per person and bots, games played; a trophy line in the lobby, on home's party line and under the end card |
+| The night's score | Nothing across games | "Who's winning tonight?" is the point of a party | **[built]** `tally` on the party doc, written with the end-of-game write it already made (no new write, no new read): wins per person, bots as one line, games played; "Tonight: You 2 · Sam 1" (`TallyLine`) in the lobby, on home while in the party and under every end card. A new night after 8 quiet hours. 1.12 apps ignore the field |
 | Someone joins mid-evening | Watches, then is dealt in | Good | **[was fine]** |
 | Host leaves | The crown passes to the next member; a live game asks the new host | Good | **[was fine]** |
-| Same people, another day | Party → each friend's face; non-friends need the link again | N + 1 taps, and the group isn't remembered | **[built]** the crew row on home: "Sam, Mia and Jo" + Deal them in: one tap makes the party, invites every friend in it, and opens the party with the link ready for the rest |
+| Same people, another day | Party → each friend's face; non-friends need the link again | N + 1 taps, and the group isn't remembered | **[built]** the crew row on home (`CrewRow`, `Account.crew`, this device only): "Last table · Kit and Sam" + Deal them in. One tap makes the party, invites every friend in it (`/v1/invite`, friends only, as before) and opens the party screen with the link for the rest; ✕ forgets them |
 
 ## 7. Coming back tomorrow
 
@@ -99,7 +99,7 @@ play). With N2 (a suggested name) it is 2.
 
 | Case | What it says | Verdict |
 |---|---|---|
-| Old link, party over | "That party has ended" / "No party with that code" on home | Plain. **[built]** the first-run hello says it before the name, with "Play anyway" as the same button |
+| Old link, party over | "That party has ended" / "No party with that code" on home | Plain. **[built]** the first-run hello says it before the name ("That invite has run out"); the name button carries on into Duel |
 | Party full | "That party is full" | Plain. **[was fine]** |
 | Game needs fewer players | The tile is greyed for the host | **[was fine]** |
 | App too old | "Update Duel?" notice; `start` names who must update | **[was fine]** |
@@ -112,12 +112,48 @@ play). With N2 (a suggested name) it is 2.
 
 **A. Two friends on one sofa, one phone has the app.** The host holds up
 the QR (party screen); the other scans with the camera → browser → name →
-in. Works; the QR used to vanish after the first guest (**[built]**, above).
+in. Works; the QR used to vanish after the first guest (now a button, above).
 
 **B. I closed the tab mid-game and reopened the link from the chat.** The
 address is `/j/CODE` again: joining twice is fine (`joinParty`), the
 watcher reopens the game with my seat (a bot kept it). No taps beyond the
 link. **[was fine]**
+
+## iPhone links (prepared, switched off in 1.13)
+
+Until this is on, an invite tapped on an iPhone opens Safari even with the
+app installed. Everything app-side is shared with Android and tested there.
+
+1. developer.apple.com → Identifiers → `com.dingo.duel` → tick **Associated
+   Domains** (the App Store profile regenerates itself with automatic
+   signing).
+2. In `build-apk.yml`'s "Sign and upload to TestFlight", sign with
+   `ios/Runner/RunnerLinks.entitlements` instead of `Runner.entitlements`
+   (it is that file plus `applinks:duel.darkroomcamera.app`). Do it as its
+   own change and watch the export: a profile without the capability fails
+   there, not later.
+3. The site already serves `/.well-known/apple-app-site-association` (as
+   JSON, no redirect; CI writes the Team ID in). Check it at
+   `https://app-site-association.cdn-apple.com/a/v1/duel.darkroomcamera.app`
+   a day after the first deploy.
+4. Safari never hands a link to the app from a page on the same site, so
+   the browser's handoff on iPhone stays Copy → app → Link it → Paste;
+   links from Messages, WhatsApp and Mail open the app.
+
+## What this batch added, for whoever touches it next
+
+- Referee: `party_night.dart` (`tally` on the party doc inside `_save`'s
+  existing party write; `POST /v1/parties/peek {code}` → host, face, size,
+  full, game: 2 reads, no writes, ceiling in `cost_test.dart`).
+- App: `features/party/arrival.dart` (the hello before the name, the
+  arrival card, the first-game hint), `features/party/crew.dart`,
+  `core/table/tally_line.dart`, `core/online/handoff_link.dart`,
+  `features/friends/handoff.dart` (`HandoffWatcher` sits above
+  `FirstRun`, so a handoff link skips the welcome screen).
+- Site: `share.png` (drawn by `SHARE_IMAGE=1 flutter test
+  test/share_image_test.dart`; rerun when the art changes), Open Graph and
+  Twitter tags, `/l/*` in `_redirects`, the association file.
+- Android: `/l/` beside `/j/` and `/f/` in the manifest's verified links.
 
 ## Next (designed, not built)
 
