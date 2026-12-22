@@ -486,10 +486,15 @@ class MahjongController extends ChangeNotifier implements Resumable {
     if (seat == null || speech.containsKey(seat)) return;
     // Counted in tiles discarded.
     final line = _banter.word(game.events.whereType<Discarded>().length, m!.lines);
-    if (line != null) _say(seat, line);
+    if (line != null) _say(seat, line, aside: true);
   }
 
-  void _say(int p, String text) {
+  /// Seats whose last words were only a remark: left out on a table with no
+  /// clear room for them, where the game's own lines always show.
+  final Set<int> asides = {};
+
+  void _say(int p, String text, {bool aside = false}) {
+    aside ? asides.add(p) : asides.remove(p);
     speech[p] = text;
     speechId++;
     _quiet?.cancel();

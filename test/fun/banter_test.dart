@@ -120,8 +120,8 @@ void main() {
           final s = _spades(bots);
           await t.pumpWidget(s.$1);
           final ctl = s.$2(t);
-          var shown = 0, checked = 0;
-          for (var i = 0; i < 4000 && checked < 26; i++) {
+          var shown = 0, checked = 0, cards = 0;
+          for (var i = 0; i < 9000 && checked < 26; i++) {
             await t.pump(const Duration(milliseconds: 40));
             if (ctl.yourDraw) ctl.draw(keep: true);
             if (ctl.yourBidTurn) ctl.bid();
@@ -131,9 +131,16 @@ void main() {
             for (var p = 1; p <= bots; p++) {
               ctl.say(p, 'That one was meant to lose.');
               await t.pump();
-              await t.pump(const Duration(milliseconds: 500));
+              expect(ctl.stage, SpadesStage.trickDone);
+              cards = max(
+                cards,
+                find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Flying').evaluate().length,
+              );
               if (find.byType(SpeechBubble).evaluate().isEmpty) continue;
-              if (shown++ == 0) await shot(t, 'spades_word_${bots}_$phone');
+              if (shown++ == 0) {
+                await t.pump(const Duration(milliseconds: 450));
+                await shot(t, 'spades_word_${bots}_$phone');
+              }
               final bubble = t.getRect(find.byType(SpeechBubble)).deflate(2);
               for (final w in find.byKey(const Key('your tag')).evaluate()) {
                 expect(bubble.overlaps(_rect(w)), isFalse);
@@ -147,6 +154,7 @@ void main() {
               }
             }
           }
+          expect(cards, bots + 1, reason: 'the trick was on the table');
           expect(checked, greaterThan(3));
           expect(shown, greaterThan(0), reason: 'there is room for it');
         });
@@ -226,7 +234,7 @@ void main() {
   MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: Toon.theme(),
-    home: SpadesScreen(bots: bots, difficulty: Difficulty.normal, pace: 0.3, seed: 5),
+    home: SpadesScreen(bots: bots, difficulty: Difficulty.normal, seed: 5),
   ),
   // ignore: avoid_dynamic_calls
   (t) => (t.state(find.byType(SpadesScreen)) as dynamic).controller as SpadesController,

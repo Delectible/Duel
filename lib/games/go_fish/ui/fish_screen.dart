@@ -382,8 +382,8 @@ class _Table extends StatelessWidget {
                 ? [BubbleSide.below, inwards, outwards]
                 : [BubbleSide.above, inwards, BubbleSide.below],
             hard: hard,
-            // What they say is the game: never left out.
-            always: true,
+            // What they say is the game: never left out (a remark can be).
+            always: !c.asides.contains(p),
           );
           if (spot == null) continue;
           hard.add(spot);

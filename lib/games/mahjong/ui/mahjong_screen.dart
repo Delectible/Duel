@@ -450,21 +450,45 @@ class _Table extends StatelessWidget {
       geo.rack,
       for (final p in [1, 2, 3]) geo.seats[p]!,
     ];
+    // The discards so far, which a remark keeps off.
+    final n = c.game.discards.length;
+    final (cols, tw) = _PoolPainter.fit(geo.pool.size, n);
+    final thrown = Rect.fromLTWH(
+      geo.pool.center.dx - cols * tw / 2,
+      geo.pool.top,
+      cols * tw,
+      (n / cols).ceil() * tw * _PoolPainter.pitch,
+    );
     for (final p in [0, 1, 2, 3]) {
-      final said = c.speech[p];
+      var said = c.speech[p];
       if (said == null || c.stage == MjStage.over) continue;
       final seat = p == 0 ? geo.rack : geo.seats[p]!;
-      final spot = bubbleSpot(
+      final aside = c.asides.contains(p);
+      var spot = bubbleSpot(
         text: said,
         context: context,
         seat: seat,
         area: geo.size,
         sides: p == 0 ? const [BubbleSide.above] : const [BubbleSide.below],
-        hard: hard,
+        hard: [...hard, if (aside) thrown],
         gap: 4,
-        always: true,
+        always: !aside,
       );
-      if (spot == null) continue;
+      if (spot == null) {
+        // No room by them: on the bare felt under the discards, by name.
+        said = '${c.name(p)}: $said';
+        final Size(:width, :height) = SpeechBubble.sizeOf(said, context);
+        final room = geo.pool.right - geo.pool.left - width;
+        if (room < 0) continue;
+        spot = Rect.fromLTWH(
+          (seat.center.dx - width / 2).clamp(geo.pool.left, geo.pool.left + room),
+          thrown.bottom + 6,
+          width,
+          height,
+        );
+        // Above the count of what's left in the wall, or not said at all.
+        if (spot.bottom > geo.pool.bottom - 18 || hard.any(spot.overlaps)) continue;
+      }
       hard.add(spot);
       children.add(
         BubbleAt(

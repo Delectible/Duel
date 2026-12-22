@@ -235,7 +235,12 @@ class FishController extends ChangeNotifier implements Resumable {
     if (!_disposed) notifyListeners();
   }
 
-  void _say(int seat, String text) {
+  /// Seats whose last words were only a remark: left out on a table with no
+  /// clear room for them, where the game's own lines always show.
+  final Set<int> asides = {};
+
+  void _say(int seat, String text, {bool aside = false}) {
+    aside ? asides.add(seat) : asides.remove(seat);
     speech[seat] = text;
     speechId++;
   }
@@ -356,7 +361,7 @@ class FishController extends ChangeNotifier implements Resumable {
     ];
     if (free.isEmpty) return;
     final line = banter!.word(_moves.length, m.lines);
-    if (line != null) _say(free[_moves.length % free.length], line);
+    if (line != null) _say(free[_moves.length % free.length], line, aside: true);
   }
 
   /// Turns new events into flights and the book pop.

@@ -509,7 +509,11 @@ class _Table extends StatelessWidget {
               if (c.stage == SpadesStage.drawing)
                 at(center, card * 4, card * 2.2)
               else
-                for (var q = 0; q < g.players; q++) at(slot(q), trickCard, trickCard * 1.4),
+                for (var q = 0; q < g.players; q++) ...[
+                  at(slot(q), trickCard, trickCard * 1.4),
+                  // The way there: a card may still be on it.
+                  Rect.fromPoints(seat(q), slot(q)).inflate(trickCard * 0.6),
+                ],
               Rect.fromLTRB(0, size.height - handHeight - 26, size.width, size.height),
             ],
           );

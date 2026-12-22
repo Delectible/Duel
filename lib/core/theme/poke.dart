@@ -105,6 +105,7 @@ class _RipplesState extends State<Ripples> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
     onTapDown: (d) => _at = d.localPosition,
     onTap: () {
       if (widget.onTap case final go?) return go();

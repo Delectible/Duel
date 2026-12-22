@@ -78,11 +78,11 @@ void main() {
     await t.pumpWidget(list(a, ['me']));
     await t.pumpWidget(list(a, ['me', 'a']));
     expect(t.binding.transientCallbackCount, 0);
-    expect((Sound.debugLog, Haptics.debugLog), (hasLength(1), hasLength(1)));
+    expect((Sound.debugLog!.length, Haptics.debugLog!.length), (1, 1));
     Sound.on = false;
     Haptics.on = false;
     await t.pumpWidget(list(a, ['me', 'a', 'b']));
-    expect((Sound.debugLog, Haptics.debugLog), (hasLength(1), hasLength(1)));
+    expect((Sound.debugLog!.length, Haptics.debugLog!.length), (1, 1));
   });
 
   testWidgets('a poke hops once and is still again; the pond ripples only when it is just water', (t) async {

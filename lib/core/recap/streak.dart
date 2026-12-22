@@ -133,7 +133,14 @@ class RunLine extends StatelessWidget {
                 for (var i = 0; i < pips; i++)
                   Padding(
                     padding: const EdgeInsets.only(right: 2),
-                    child: pop(i, SuitIcon(Suit.values[i % 4], size: 13, color: gold ? Toon.inkLight : null)),
+                    child: pop(
+                      i,
+                      SuitIcon(
+                        const [Suit.spades, Suit.hearts, Suit.clubs, Suit.diamonds][i % 4],
+                        size: 13,
+                        color: gold ? Toon.inkLight : null,
+                      ),
+                    ),
                   ),
                 if (n.level >= 3)
                   pop(pips, const Icon(Icons.workspace_premium_rounded, size: 18, color: Toon.inkLight)),
