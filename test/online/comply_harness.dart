@@ -74,10 +74,17 @@ class Comply {
 
   /// Luca's app, online, as the real app runs (a player with no name gets
   /// the first-run screens). [welcome]: a first open (no name yet).
-  Future<void> open({bool dark = false, bool welcome = false, FakeServer? server}) async {
+  /// [stepped]: the step before the name (18 or over) is behind them.
+  Future<void> open({
+    bool dark = false,
+    bool welcome = false,
+    bool stepped = true,
+    FakeServer? server,
+  }) async {
     srv = server ?? socialServer();
     final account = Account()..theme = dark ? ThemeChoice.dark : ThemeChoice.light;
     if (!welcome) account.name = 'Luca';
+    if (stepped) account.setDeviceNote('age', 'yes');
     luca = Phone(srv, account: account);
     luca.social.start();
     if (!welcome) await run(() => luca.social.hello(force: true));

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/account/account.dart';
+import '../../core/legal.dart';
 import '../../core/online/party.dart';
 import '../../core/online/social.dart';
 import '../../core/theme/ghost_mark.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../friends/link_device.dart';
+import 'first_step.dart';
 
 /// The first open (the real app): your name, or link this device to the
 /// player you already are on another. Shown in place of [child] until a
@@ -28,6 +29,8 @@ class FirstRun extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
     if (!on || !needed(account)) return child;
+    // Once on each device, before the name: 18 or over, and the Terms.
+    if (FirstStep.needed(account)) return const FirstStepScreen();
     return const WelcomeScreen();
   }
 }
@@ -35,7 +38,7 @@ class FirstRun extends StatelessWidget {
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
-  static final privacy = Uri.parse('https://github.com/Delectible/Duel/blob/main/docs/PRIVACY.md');
+  static final privacy = Uri.parse(Legal.privacyUrl);
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -53,6 +56,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   void _go(Account account) {
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    // "Let's play" with the Terms line under it is the agreeing.
+    FirstStep.agreed(account);
     account
       ..name = name
       // The home banner asks the same; this screen has.
@@ -145,11 +150,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         textAlign: TextAlign.center,
         style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
       ),
-      TextButton(
-        key: const Key('welcome privacy'),
-        onPressed: () => launchUrl(WelcomeScreen.privacy, mode: LaunchMode.externalApplication),
-        child: Text('Privacy policy', style: Toon.text(13, color: Toon.muted)),
-      ),
+      const SizedBox(height: 8),
+      const LegalLine(key: Key('welcome privacy')),
     ];
     Widget column(List<Widget> children) => Center(
       child: SingleChildScrollView(

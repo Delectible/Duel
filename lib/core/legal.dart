@@ -42,11 +42,11 @@ abstract final class Legal {
 
   /// The first-run question "Are you 18 or over?" (off: straight to the
   /// name screen; the Terms line stays there).
-  static const askAge = true;
+  static bool askAge = true;
 
   /// Someone who answered "under 18" may say it was a slip and be asked
   /// again (off: the answer stands on this device).
-  static const ageRetry = true;
+  static bool ageRetry = true;
 
   /// Bump when the Terms change in a way people must see again.
   static const termsVersion = '1';

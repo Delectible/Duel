@@ -45,7 +45,8 @@ void main() {
       // This device: a new player on the welcome screen, nothing remembered.
       expect(find.byKey(const Key('delete dialog')), findsNothing);
       expect(find.byType(SettingsScreen), findsNothing);
-      expect(find.text('Welcome to Duel'), findsOneWidget);
+      // A first open again, from its first step (nothing remembered, the age answer included).
+      expect(find.byKey(const Key('age ask')), findsOneWidget);
       expect(c.luca.account.newPlayer, isTrue);
       expect(c.luca.account.lastTab('store'), isNull);
       expect(c.luca.party.uid, isNot(uid));

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -5,6 +7,7 @@ import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
 import '../../core/app_info.dart';
 import '../../core/debug/perf.dart';
+import '../../core/legal.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -142,6 +145,27 @@ class SettingsScreen extends StatelessWidget {
                 tint: Toon.yellow,
                 label: 'How ${account.currency.noun == 'pips' ? 'pips work' : 'money works'}',
                 onTap: () => showStakeRules(context),
+              ),
+              SettingsRow.link(
+                key: const Key('terms'),
+                icon: Icons.gavel_rounded,
+                tint: Toon.purple,
+                label: 'Terms of use',
+                onTap: () => unawaited(Legal.open(Legal.termsUrl)),
+              ),
+              SettingsRow.link(
+                key: const Key('privacy'),
+                icon: Icons.shield_rounded,
+                tint: Toon.green,
+                label: 'Privacy policy',
+                onTap: () => unawaited(Legal.open(Legal.privacyUrl)),
+              ),
+              SettingsRow.link(
+                key: const Key('contact support'),
+                icon: Icons.mail_rounded,
+                tint: Toon.blue,
+                label: 'Contact support',
+                onTap: () => unawaited(Legal.contact()),
               ),
               // Hidden: the debug menu (and the moderator's desk): hold
               // About 5 s, or right-click it twice.
