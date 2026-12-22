@@ -24,6 +24,7 @@ class RefereeHttp {
     this.base, {
     http.Client? client,
     this.timeout = const Duration(seconds: 20),
+    this.patience = const Duration(seconds: 8),
     Future<void> Function(Duration)? pause,
     Random? random,
     LinkStats? stats,
@@ -37,6 +38,14 @@ class RefereeHttp {
 
   /// How long one try may take.
   final Duration timeout;
+
+  /// A [repeatable] call still unanswered after this long is asked a
+  /// second time **alongside** the first (which isn't given up: slow isn't
+  /// dropped), and whichever answers first is the answer. A request can
+  /// sit on a connection that died without a word (the phone changed
+  /// network a moment ago): the second goes out on a fresh one, so a move
+  /// waits these seconds, not the full [timeout] and then its resend.
+  final Duration patience;
 
   final http.Client _http;
   final Future<void> Function(Duration) _pause;
@@ -79,6 +88,36 @@ class RefereeHttp {
       RegExp('^$p\$'),
   ];
 
+  /// [send]'s answer within [timeout]; past [patience] with none, a second
+  /// [send] runs beside the first and the first answer of the two counts.
+  /// A failure counts only once neither can answer any more.
+  Future<http.Response> _patiently(Future<http.Response> Function() send) {
+    final out = Completer<http.Response>();
+    var open = 1;
+    void follow(Future<http.Response> f) {
+      f.then(
+        (r) {
+          if (!out.isCompleted) out.complete(r);
+        },
+        onError: (Object e, StackTrace s) {
+          if (--open == 0 && !out.isCompleted) out.completeError(e, s);
+        },
+      );
+    }
+
+    follow(send());
+    final second = Timer(patience, () {
+      if (out.isCompleted) return;
+      // (Counted even if the first has failed meanwhile and is on its way
+      // to the caller: then this one is never sent.)
+      if (open == 0) return;
+      open++;
+      stats.retried++;
+      follow(send());
+    });
+    return out.future.timeout(timeout).whenComplete(second.cancel);
+  }
+
   /// POSTs [body] to [path] as whoever [token] says; the referee's answer,
   /// or an [OnlineError] with its words and status. A failure on the way
   /// (after the tries above) is thrown as it came.
@@ -91,13 +130,12 @@ class RefereeHttp {
       Object? failure;
       StackTrace? trace;
       try {
-        res = await _http
-            .post(
-              Uri.parse('$base$path'),
-              headers: {'authorization': 'Bearer $token', 'content-type': 'application/json'},
-              body: jsonEncode(body),
-            )
-            .timeout(timeout);
+        Future<http.Response> send() => _http.post(
+          Uri.parse('$base$path'),
+          headers: {'authorization': 'Bearer $token', 'content-type': 'application/json'},
+          body: jsonEncode(body),
+        );
+        res = again > 0 && patience < timeout ? await _patiently(send) : await send().timeout(timeout);
       } on TimeoutException {
         // Slow isn't dropped: twenty seconds is long enough to have waited.
         stats.failed++;

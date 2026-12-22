@@ -72,16 +72,18 @@ extension PartyPresence on Referee {
   /// The match [p] is seated in, or watches (a member of its party who
   /// isn't seated: joined after it started), as the phones see it: {match,
   /// mine} (their own part, or null; never for a watcher). Only for a phone
-  /// whose live documents went quiet; it writes nothing.
+  /// whose live documents went quiet; it writes nothing. `now` is the
+  /// referee's time: a phone that opens the game mid-turn works out how
+  /// much of the turn (`turnAt` to `deadline`) is left.
   Future<Doc> getMatch(Player p, String id) => store.transaction((tx) async {
     await Referee._warm(tx, ['matches/$id', 'matches/$id/hands/${p.uid}']);
     final match = await _match(tx, id);
     if (!(match['seats']! as List).contains(p.uid)) {
       final party = await tx.get('parties/${match['party']}');
       if (!((party?['members'] as List?) ?? const []).contains(p.uid)) _seat(match, p);
-      return {'match': match, 'mine': null};
+      return {'match': match, 'mine': null, 'now': _now};
     }
-    return {'match': match, 'mine': await tx.get('matches/$id/hands/${p.uid}')};
+    return {'match': match, 'mine': await tx.get('matches/$id/hands/${p.uid}'), 'now': _now};
   });
 
   /// [p] isn't coming to the table just now (busy elsewhere in the app): a

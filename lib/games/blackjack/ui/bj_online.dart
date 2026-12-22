@@ -187,6 +187,7 @@ class OnlineBjController extends BjController {
   void _apply(Doc d, {bool first = false}) {
     if (!first && (d['version'] as int? ?? 0) < _version) return;
     trouble = false;
+    _armDue(d);
     // Still playing back the last round (or showing how it went): a newer
     // round waits for it.
     final later = (d['no'] as int? ?? 0) > _roundNo && round != null;
@@ -461,6 +462,54 @@ class OnlineBjController extends BjController {
     unawaited(go(0));
   }
 
+  /// The referee's rest between a round's end and the next bets
+  /// (`Referee.bjPause`).
+  static const _donePause = 4000;
+
+  /// Asked this long after a step falls due, and each person further
+  /// round the table that much later again: one phone asks, the others see
+  /// the table move (they all ask only if the first ones have gone).
+  static const _dueGrace = 150, _dueStep = 700;
+
+  Timer? _due;
+  Object? _dueFor;
+
+  /// The referee has no clock of its own: the table moves on when a phone
+  /// asks. So the next step (betting closes, a turn runs out, the next
+  /// round opens) is asked for when it falls due, not at the next
+  /// check-in, which could be three seconds later. Counted from when this
+  /// phone heard [d], so never early.
+  void _armDue(Doc d) {
+    final key = d['version'];
+    if (key == _dueFor && _due != null) return;
+    _dueFor = key;
+    _due?.cancel();
+    _due = null;
+    final at = d['turnAt'], deadline = d['deadline'];
+    final wait = switch (d['phase']) {
+      'done' => _donePause,
+      'betting' || 'insurance' || 'playing' => at is int && deadline is int ? deadline - at : null,
+      _ => null,
+    };
+    final seats = [for (final s in (d['seats'] as List?) ?? const []) s as Map?];
+    final me = seats.indexWhere((s) => s?['id'] == service.uid);
+    if (wait == null || me < 0) return;
+    // This phone's place among the people here, counted from whoever the
+    // table waits on.
+    final turn = d['turn'] is int ? d['turn']! as int : -1;
+    var rank = 0;
+    for (var k = 1; k <= seats.length; k++) {
+      final i = (turn + k) % seats.length;
+      if (i == me) break;
+      final s = seats[i];
+      if (s != null && s['bot'] != true && s['away'] != true) rank++;
+    }
+    _due = Timer(Duration(milliseconds: max(0, wait) + _dueGrace + rank * _dueStep), () {
+      _due = null;
+      if (!Away.now && (_pending ?? _doc)['version'] == key) _tick();
+    });
+  }
+
   void _tick() {
     if (_disposed) return;
     service.tick(table.id).then((d) {
@@ -506,6 +555,7 @@ class OnlineBjController extends BjController {
     _sub?.cancel();
     _relisten?.cancel();
     _ticker?.cancel();
+    _due?.cancel();
     Absent.notifier.removeListener(_tick);
     removeListener(_expect);
     IdleWatch.expect(this, false);

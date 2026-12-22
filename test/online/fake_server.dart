@@ -20,7 +20,47 @@ class FakeServer {
   final pusher = server.FakePusher();
   late final server.Referee referee;
   late final shelf.Handler handler;
-  DateTime now = DateTime.utc(2026, 10, 16, 12);
+
+  /// The referee's time: set by hand, or (with [ticking]) a running clock.
+  DateTime get now => ticking?.call() ?? _now;
+  set now(DateTime v) => _now = v;
+  DateTime _now = DateTime.utc(2026, 10, 16, 12);
+
+  /// A clock the referee's time follows instead (the test's fake clock).
+  DateTime Function()? ticking;
+
+  /// How long a call takes to reach the referee, and its answer to come
+  /// back, for each phone (by uid; [lagAll] for the rest).
+  final lag = <String, Duration>{};
+  Duration lagAll = Duration.zero;
+
+  /// How long a live document takes to reach each phone (by uid;
+  /// [listenLagAll] for the rest).
+  final listenLag = <String, Duration>{};
+  Duration listenLagAll = Duration.zero;
+
+  /// Calls from these phones (by uid) never answer: a socket gone stale.
+  /// The phone gives up after [hangFor] (the app's own time-out).
+  final hung = <String>{};
+  Duration hangFor = const Duration(seconds: 20);
+
+  /// The referee has gone to sleep: the next call (and any that arrive
+  /// while it wakes) waits this long first. Set by [sleep].
+  Duration cold = Duration.zero;
+  Future<void>? _waking;
+  bool _asleep = false;
+  void sleep() => _asleep = true;
+
+  Future<void> _wake() {
+    if (_asleep) {
+      _asleep = false;
+      _waking = Future<void>.delayed(cold).then((_) => _waking = null);
+    }
+    return _waking ?? Future<void>.value();
+  }
+
+  /// Every call made, in order: (uid, path, when it reached the referee).
+  final calls = <({String uid, String path, DateTime at})>[];
 
   final _watchers = <_Watcher>[];
 
@@ -107,7 +147,18 @@ class FakeServer {
       final json = visible ? jsonEncode(doc) : null;
       if (json == w.last || w.out.isClosed) continue;
       w.last = json;
-      w.out.add(visible ? (jsonDecode(json!) as Map).cast<String, Object?>() : null);
+      final doc2 = visible ? (jsonDecode(json!) as Map).cast<String, Object?>() : null;
+      final late = listenLag[w.uid] ?? listenLagAll;
+      if (late == Duration.zero) {
+        w.out.add(doc2);
+      } else {
+        // In order: every document to this phone is as late as the last.
+        unawaited(
+          Future<void>.delayed(late).then((_) {
+            if (!w.out.isClosed && !cut.contains(w.uid) && !stalled.contains(w.uid)) w.out.add(doc2);
+          }),
+        );
+      }
     }
   }
 
@@ -152,6 +203,14 @@ class FakeBackend implements OnlineBackend {
       server.dropCalls--;
       throw StateError('dropped');
     }
+    if (server.hung.contains(uid)) {
+      await Future<void>.delayed(server.hangFor);
+      throw TimeoutException('no answer');
+    }
+    final each = server.lag[uid] ?? server.lagAll;
+    if (each > Duration.zero) await Future<void>.delayed(each);
+    await server._wake();
+    server.calls.add((uid: uid, path: path, at: server.now));
     final res = await server.handler(
       shelf.Request(
         'POST',
@@ -163,6 +222,7 @@ class FakeBackend implements OnlineBackend {
     final json = (jsonDecode(await res.readAsString()) as Map).cast<String, Object?>();
     await server.publish();
     if (server.slowAnswers[uid] case final late?) await Future<void>.delayed(late);
+    if (each > Duration.zero) await Future<void>.delayed(each);
     if (server.loseAnswers > 0) {
       server.loseAnswers--;
       throw StateError('answer lost');
