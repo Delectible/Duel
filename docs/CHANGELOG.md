@@ -931,6 +931,8 @@ as possible, then ask thoroughly where direction is needed.
   light hints, a short start you can skip, tiles that feel physical.
 - [~] **73.14 Release list**: ten new game ideas; what to tighten for
   the stores; ideas from other apps, most important first.
+- [~] **73.15 Words**: every tagline and blurb checked: makes sense, is
+  needed, is short, and has some style (dry and clever, no puns).
 
 ### 72. Studio polish: server, moderation, design (requested 2026-12-21)
 
