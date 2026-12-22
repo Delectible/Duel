@@ -184,6 +184,33 @@ void main() {
       return ref.bjTick(sam, 'corner', here: true, device: 'phone-sam');
     });
   });
+
+  // Since 2.0 an app checks in every 20 s and says so (`beat`), and
+  // says hello every ten minutes: see `Presence` and `Outbox.slackOf`.
+  test('the shared tables and an open app, checking in the slow way (2.0)', () async {
+    await ref.cashSit(luca, 'kitchen', 1000, checksIn: true);
+    await most('cash: a minute of check-ins, 2.0 (3)', 8, 5, 8, times: 3, () {
+      now = now.add(const Duration(seconds: 20));
+      return ref.cashTick(luca, 'kitchen', here: true, device: 'phone-luca', beat: 20);
+    });
+    await ref.bjSit(sam, 'corner', checksIn: true);
+    await ref.bjBet(sam, 'corner', 10);
+    await most('blackjack: a minute of check-ins, 2.0 (3)', 9, 6, 9, times: 3, () {
+      now = now.add(const Duration(seconds: 20));
+      return ref.bjTick(sam, 'corner', here: true, device: 'phone-sam', beat: 20);
+    });
+    final old = {'installId': 'phone-kim', 'name': 'Kim', 'version': '1.12.0'};
+    await most('an open app, an hour of hellos, 1.12 (30)', 30, 30, 60, times: 30, () {
+      now = now.add(const Duration(minutes: 2));
+      return ref.hello(kim, old);
+    });
+    final slow = {'installId': 'phone-ann', 'name': 'Ann', 'version': '2.0.0', 'beat': 600};
+    await ref.hello(ann, slow);
+    await most('an open app, an hour of hellos, 2.0 (6)', 6, 6, 12, times: 6, () {
+      now = now.add(const Duration(minutes: 10));
+      return ref.hello(ann, slow);
+    });
+  });
 }
 
 class Cost {

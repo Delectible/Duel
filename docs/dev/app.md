@@ -318,9 +318,22 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `duel_engine/cards.dart`, in every game, new ones too.
 - **Launch:** `core/startup/launch_curtain.dart` (`LaunchCurtain` over the
   app from `DuelApp(curtain: true)` in main; `Startup.track` the start-up
-  work it waits for; a deck riffles, the icon's ghost peeks out, then swooshes off leaving a fan of cards:
-  `GhostMark` in `core/theme/ghost_mark.dart`, same grid as
-  `tool/icon/make_icons.py`). Native launch screens are Duel's yellow
+  work it waits for). The ghost (`GhostMark` in `core/theme/ghost_mark.dart`,
+  same grid as `tool/icon/make_icons.py`) starts where the native launch
+  screen shows the icon, jumps, a fan of cards opens behind him, his landing
+  pops "Duel" up, then he takes off and pulls the curtain up over home
+  (`Appear(wait: LaunchCurtain.covering)` tiles arrive under its hem).
+  All of the motion is `core/startup/launch_sim.dart` (`LaunchSim`, pure
+  Dart: bodies stepped 240 times a second, blended to the frame's time; no
+  easing curves), so change the motion there and keep `test/launch_sim_test.dart`
+  green (no teleports, bounces decay, staggered, same at any frame rate).
+  The curtain only places pictures built once (a `Flow`): no fades, clips
+  or blurs. Two cuts, `LaunchCut.full` (first launch of the day,
+  `Account.firstOpenToday`) and `.short`; each stays up its own `length`
+  at least and `maximum` at most while start-up finishes. Reduce motion:
+  the finished picture, then a 300 ms cross-fade. Debug menu, "Intro":
+  play either again. To look at it frame by frame:
+  `FRAMES=<dir> flutter test test/launch_frames_test.dart` (`FRAMES_DARK=1`). Native launch screens are Duel's yellow
   (`android/.../res/values*/styles.xml`, `launch_colors.xml`,
   `drawable*/launch_background.xml`; `ios/Runner/Base.lproj/LaunchScreen.storyboard`).
 - **Cash games**: engine `duel_engine/poker/cash.dart` (`CashStake`
@@ -420,8 +433,9 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   in `games` (party lookups, online) but isn't on home's grid. Tests open
   games with `openFromHome` (`test/screens.dart`).
 - `lib/games/catalog.dart`: the game picker's list (`GameInfo`: player
-  range, tile art (`tile_art.dart`: a small painted scene per game, about
-  84 x 64, scaled to the tile), sample `board` (`previews.dart`), `rules`, `minutes`
+  range, tile art (`tile_art.dart`: one painted character per game, 72 x 64,
+  scaled to the tile; the family's rules and drawing kit are `art_kit.dart`, its
+  contact sheets `test/icon_sheets/sheets.dart`), sample `board` (`previews.dart`), `rules`, `minutes`
   per player count, `open`; null `open` = "Soon"; `blocked(setup)` says
   why Play! is off; `partyGameOn` / `playingBadge`: the party's game
   keeps its tile lit, home's `PartyGameCard` names it). Adding a game: its folder in `lib/games/` plus one

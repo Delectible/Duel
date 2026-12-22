@@ -123,7 +123,9 @@ class TourneyLink {
     if (at == _turnAt || at is! int) return;
     _turnAt = at;
     _serverAt = at;
-    _heardAt = party.clockNow;
+    // When the party heard of it (this table may have opened later: the
+    // clock mustn't start again from here).
+    _heardAt = (party.match?['id'] == matchId ? party.turnHeard : null) ?? party.clockNow;
   }
 
   // --- Following the match ----------------------------------------------------
@@ -177,6 +179,11 @@ class TourneyLink {
   /// Claimed once the referee's clock says it's due, give or take this.
   static const claimMargin = 100;
 
+  /// This phone's wait: each person further down the seats a little later
+  /// ([PartyService.claimStep]), so one phone asks and the others see the
+  /// tables move (all ask only if the first ones' phones have gone).
+  int get _margin => claimMargin + party.claimRank(-1) * PartyService.claimStep;
+
   /// The next thing due, claimed on the dot (not on the next tick).
   Timer? _due;
   Object? _dueFor;
@@ -189,7 +196,7 @@ class TourneyLink {
     _dueFor = key;
     _due?.cancel();
     if (due is! int || !live) return;
-    _due = Timer(Duration(milliseconds: max(0, due + claimMargin - serverNow())), _claimIfDue);
+    _due = Timer(Duration(milliseconds: max(0, due + _margin - serverNow())), _claimIfDue);
   }
 
   /// Every second: the board's clock ticks, and anything due is claimed
@@ -208,7 +215,7 @@ class TourneyLink {
     final m = match;
     if (m == null || !live) return;
     final due = m['deadline'] as int?;
-    if (due == null || serverNow() < due + claimMargin) return;
+    if (due == null || serverNow() < due + _margin) return;
     final now = party.clockNow;
     final v = m['version'] as int?;
     if (_claimed == v && now.difference(_claimedAt).inMilliseconds < 1500) return;

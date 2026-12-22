@@ -455,7 +455,7 @@ class _LoungeTile extends StatelessWidget {
             ),
             child: const Padding(
               padding: EdgeInsets.all(10),
-              child: FittedBox(child: HoldemArt()),
+              child: FittedBox(child: LoungeArt()),
             ),
           ),
         ),

@@ -150,18 +150,13 @@ class OnlineLink {
 
   VoidCallback? onReset;
 
-  /// Seconds left on whoever's turn it is (the server's clock).
+  /// Seconds left on whoever's turn it is (the referee's allowance, counted
+  /// by the party from when this phone heard of the turn: a table rebuilt
+  /// mid-turn carries on the same clock).
   int get secondsLeft {
-    final m = _match;
-    final d = m?['deadline'] as int?, at = m?['turnAt'] as int?;
-    if (d == null || at == null || !live) return 0;
-    return (((d - at) - DateTime.now().difference(_heard).inMilliseconds) / 1000).ceil().clamp(0, 999);
+    final left = _match?['id'] == party.match?['id'] && live ? party.turnMsLeft : null;
+    return left == null ? 0 : (left / 1000).ceil().clamp(0, 999);
   }
-
-  DateTime _heard = DateTime.now();
-  Object? _turnAt;
-  int? _claimed;
-  DateTime _claimedAt = DateTime.now();
 
   // --- Coming back to the app -------------------------------------------------
 
@@ -188,14 +183,14 @@ class OnlineLink {
     if (!_wasAway) return;
     _wasAway = false;
     // What happened meanwhile may still be on its way: watch a few seconds.
-    _backAt = DateTime.now();
+    _backAt = party.clockNow;
     _jumpIfBehind();
   }
 
   void _jumpIfBehind() {
     final back = _backAt;
     if (back == null) return;
-    if (DateTime.now().difference(back) > const Duration(seconds: 6) || !live) {
+    if (party.clockNow.difference(back) > const Duration(seconds: 6) || !live) {
       _backAt = null;
       return;
     }
@@ -209,11 +204,6 @@ class OnlineLink {
     if (_disposed) return;
     _jumpIfBehind();
     if (_disposed) return;
-    final m = _match;
-    if (m?['turnAt'] != _turnAt) {
-      _turnAt = m?['turnAt'];
-      _heard = DateTime.now();
-    }
     final w = waiting;
     if (w != null && next() != null) {
       waiting = null;
@@ -221,26 +211,12 @@ class OnlineLink {
     }
   }
 
-  /// A person ran out of time: claim it (the referee moves for them). Once
-  /// per version, and again every few seconds if nothing came of it (a
-  /// lost call: Bank!'s bots wait on these claims). The party's watchdog
-  /// fetches the match if it has gone quiet.
+  /// Every second: the party's watchdog fetches the match if it has gone
+  /// quiet and claims a turn that ran out (a person's clock, or the wait
+  /// before a bot's move in Bank!).
   void _second() {
     if (_disposed || _match?['id'] != party.match?['id']) return;
     party.watchdog();
-    // Only the players claim (the referee refuses anyone else).
-    if (watching) return;
-    final m = _match;
-    if (m == null || !live || m['paused'] != null) return;
-    final d = m['deadline'] as int?, at = m['turnAt'] as int?;
-    if (d == null || at == null) return;
-    final now = DateTime.now();
-    final left = (d - at) - now.difference(_heard).inMilliseconds;
-    if (left < -1500 && (_claimed != m['version'] || now.difference(_claimedAt).inSeconds >= 4)) {
-      _claimed = m['version'] as int?;
-      _claimedAt = now;
-      unawaited(party.claimTimeout());
-    }
   }
 
   /// Leaving mid-game: say what happens, forfeit, back to the party.
@@ -401,6 +377,8 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
         children: [
           KeyedSubtree(key: ValueKey('$_matchId-$_resets'), child: widget.builder(link, ticket)),
           ReconnectingBar(on: party.trouble),
+          // A long wait on someone else says whose, and for how much longer.
+          if (m?['id'] == _matchId && party.inGame && !left) WaitingOn(party: party),
           // Left on another device (or timed out for good): not yours to play.
           if (left)
             Positioned.fill(

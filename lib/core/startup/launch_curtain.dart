@@ -3,10 +3,14 @@ import 'dart:math';
 
 import 'package:duel_engine/cards.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../cards/card_view.dart';
 import '../theme/ghost_mark.dart';
 import '../theme/toon.dart';
+import 'launch_sim.dart';
+
+export 'launch_sim.dart' show LaunchCut;
 
 /// What start-up is still doing: the curtain stays up until it's done (so
 /// the first taps aren't swallowed by a busy app).
@@ -53,28 +57,70 @@ abstract final class Startup {
   static bool get tracking => _started;
 }
 
-/// The launch screen carried on into the app (as Darkroom does): on Duel's
-/// yellow, a deck riffles, Duel's ghost (the app icon's: scanlines, RGB
-/// split) peeks out from behind it, looks about, then winds up and swooshes
-/// out in front, gathering speed as he loops round, cards
-/// spilling from under him into a gently bobbing fan as he flies off,
-/// then "Duel" bounces in,
-/// and a line of table chatter shows, until start-up is done; then it all
-/// fades away. Up at least [minimum], at most [maximum].
+/// The launch screen carried on into the app: on Duel's yellow, where the
+/// phone's own launch screen showed the icon, its ghost stands. The whole
+/// cut ([LaunchCut.full], the first launch of the day): he looks about,
+/// ducks, jumps; at the top a fan of cards flicks open behind him; he
+/// lands, and the landing pops "Duel" up out of the ground letter by
+/// letter; a line of table chatter. The short cut (every other launch): a
+/// duck, a hop with the fan, the landing and "Duel". Then, once start-up
+/// is done, the hand-off: he takes off and pulls the curtain up after
+/// him, home's tiles arriving as its hem passes.
+///
+/// All of it is [LaunchSim]'s physics, not easing curves; this widget only
+/// draws what the simulation says, steps it by the time that has passed
+/// (so it's the same at any frame rate), and waits for [Startup]. Up at
+/// least the cut's own length, at most [maximum]. With motion reduced: the
+/// finished picture, then a short cross-fade.
 class LaunchCurtain extends StatefulWidget {
   const LaunchCurtain({
     super.key,
     required this.child,
-    this.minimum = const Duration(milliseconds: 2600),
+    this.cut = LaunchCut.full,
     this.maximum = const Duration(seconds: 5),
+    this.line,
+    this.replay = false,
+    this.onDone,
   });
 
   final Widget child;
-  final Duration minimum, maximum;
+  final LaunchCut cut;
+  final Duration maximum;
+
+  /// The line of chatter (one of [lines], picked for you).
+  final String? line;
+
+  /// Played again from the debug menu: nothing waits for it, and it's not
+  /// the launch in the start-up times.
+  final bool replay;
+
+  /// The curtain has gone.
+  final VoidCallback? onDone;
 
   /// The curtain is still over the app (what arrives with a flourish
   /// waits for it to lift, so it's seen).
   static final covering = ValueNotifier<bool>(false);
+
+  /// With motion reduced: how long the still picture shows at least, and
+  /// its cross-fade.
+  static const calmHold = Duration(milliseconds: 400), calmFade = Duration(milliseconds: 300);
+
+  /// Plays [cut] again over the whole app (the debug menu).
+  static void replayOver(BuildContext context, LaunchCut cut) {
+    final overlay = Navigator.of(context, rootNavigator: true).overlay!;
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => LaunchCurtain(
+        cut: cut,
+        replay: true,
+        onDone: () => entry
+          ..remove()
+          ..dispose(),
+        child: const SizedBox.expand(),
+      ),
+    );
+    overlay.insert(entry);
+  }
 
   static const lines = [
     'Shuffling the deck',
@@ -99,280 +145,414 @@ class LaunchCurtain extends StatefulWidget {
 }
 
 class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateMixin {
-  late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 2500))
-    ..forward();
-  late final _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
-  // The ghost bobs and glitches while start-up finishes.
-  late final _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
-  final String _line = LaunchCurtain.lines[Random().nextInt(LaunchCurtain.lines.length)];
-  Timer? _poll;
-  var _polls = 0;
-  var _up = true;
+  late final _scene = _Scene(
+    LaunchSim(widget.cut),
+    widget.line ?? LaunchCurtain.lines[Random().nextInt(LaunchCurtain.lines.length)],
+  );
+  late final Ticker _ticker = createTicker(_tick);
 
-  static const _tick = Duration(milliseconds: 50);
+  /// Motion reduced: no animation, the finished picture and a cross-fade.
+  late final bool _calm = Motion.reduce;
+  AnimationController? _fade;
+  var _up = true;
+  var _ready = false, _leaving = false;
 
   @override
   void initState() {
     super.initState();
-    LaunchCurtain.covering.value = true;
-    _poll = Timer.periodic(_tick, (_) => _check());
+    if (!widget.replay) LaunchCurtain.covering.value = true;
+    if (_calm) {
+      // The picture the whole cut ends on.
+      _scene.sim.advanceTo(LaunchCut.full.length);
+      _fade = AnimationController(vsync: this, duration: LaunchCurtain.calmFade);
+    }
+    _ticker.start();
   }
 
-  void _check() {
-    final waited = _tick * ++_polls;
-    if (waited < widget.minimum) return;
-    if (waited < widget.maximum && !Startup.ready) return;
-    _poll?.cancel();
-    LaunchCurtain.covering.value = false;
-    // One line in the log: where the launch's time went on this device.
+  void _tick(Duration elapsed) {
+    final t = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    final sim = _scene.sim;
+    final least = _calm ? LaunchCurtain.calmHold.inMicroseconds / 1e6 : widget.cut.length;
+    final most = max(least, widget.maximum.inMicroseconds / 1e6);
+    // The hand-off begins once start-up is done: never before the cut
+    // has played, never after the maximum.
+    if (!_ready) {
+      if (widget.replay || Startup.ready) {
+        _ready = true;
+        sim.exitAt = t.clamp(least, most);
+      } else {
+        sim.exitAt = most;
+      }
+    }
+    if (_calm) {
+      if (t >= sim.exitAt && !_leaving) {
+        _lifts();
+        _uncover();
+        unawaited(_fade!.forward().whenComplete(_gone));
+      }
+      return;
+    }
+    final heard = sim.contacts.length;
+    sim.advanceTo(t);
+    // One soft tick as he lands (the first landing: the big one).
+    if (heard == 0 && sim.contacts.isNotEmpty) Haptics.tick();
+    if (sim.leaving && !_leaving) _lifts();
+    // Home's tiles start as the hem leaves the ground, so they're still
+    // arriving as it passes them.
+    if (sim.lift > 0) _uncover();
+    if (sim.done) {
+      _gone();
+    } else {
+      _scene.changed();
+    }
+  }
+
+  /// The hand-off begins: one line in the log, where the launch's time
+  /// went on this device.
+  void _lifts() {
+    _leaving = true;
+    if (widget.replay) return;
     Startup.mark('curtain lifts');
     if (Startup.times.isNotEmpty) debugPrint('startup: ${Startup.times}');
-    _fade.forward().whenComplete(() {
-      _loop.stop();
-      if (mounted) setState(() => _up = false);
-    });
+  }
+
+  void _uncover() {
+    if (!widget.replay) LaunchCurtain.covering.value = false;
+  }
+
+  void _gone() {
+    _ticker.stop();
+    _uncover();
+    if (!mounted || !_up) return;
+    setState(() => _up = false);
+    widget.onDone?.call();
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
-    LaunchCurtain.covering.value = false;
-    _intro.dispose();
-    _loop.dispose();
-    _fade.dispose();
+    _ticker.dispose();
+    _fade?.dispose();
+    _scene.dispose();
+    _uncover();
     super.dispose();
   }
 
-  static final _back = PlayingCard.parse('As');
-
-  // Red and black take turns, as in every hand in Duel.
-  static final _fan = [
-    for (final c in ['As', 'Kh', 'Qc', 'Jd', '10s']) PlayingCard.parse(c),
+  // Red and black take turns, as in every hand in Duel. Built once: the
+  // simulation only moves them.
+  late final _children = <Widget>[
+    const CustomPaint(key: Key('launch curtain'), painter: _CurtainPainter()),
+    CustomPaint(painter: _GroundPainter(_scene)),
+    for (final c in ['As', 'Kh', 'Qc', 'Jd', '10s'])
+      CardView(card: PlayingCard.parse(c), width: _Scene.cardWidth),
+    ValueListenableBuilder<(double, double, double, double)>(
+      valueListenable: _scene.face,
+      builder: (context, face, _) => GhostMark(
+        key: const Key('launch ghost'),
+        size: _Scene.ghostSize,
+        split: face.$1,
+        look: Offset(face.$2, face.$3),
+        open: face.$4,
+      ),
+    ),
+    CustomPaint(key: const Key('launch line'), painter: _WordsPainter(_scene)),
   ];
 
-  /// The ghost's RGB split: the icon's 5, with a jolt now and then.
-  static double _split(double loop) {
-    final jolt = (loop > 0.62 && loop < 0.68) || (loop > 0.71 && loop < 0.74);
-    return jolt ? 11 : 5 + sin(loop * 2 * pi) * 1.2;
-  }
-
-  static Offset _bez(Offset a, Offset b, Offset c, Offset d, double u) {
-    final v = 1 - u;
-    return a * (v * v * v) + b * (3 * v * v * u) + c * (3 * v * u * u) + d * (u * u * u);
-  }
-
-  // Positions from the middle of the scene (deck at (0, 75)).
-  static const _start = Offset(0, 40);
-  static const _peek = Offset(0, 4);
-  static const _risen = Offset(0, -45);
-  static const _wide = Offset(-125, 30);
-  static const _riseShare = 0.1;
-
-  /// The flight, [g] 0..1, from the peek: up clear of the deck, round to
-  /// the left, down in front of the deck (scooping it up), low across the
-  /// table and off to the top right.
-  static Offset _path(double g) {
-    if (g < _riseShare) return Offset.lerp(_peek, _risen, g / _riseShare)!;
-    final s = (g - _riseShare) / (1 - _riseShare);
-    return s < 0.38
-        ? _bez(_risen, const Offset(0, -150), const Offset(-210, -70), _wide, s / 0.38)
-        : _bez(
-            _wide,
-            const Offset(-60, 140),
-            const Offset(170, 140),
-            const Offset(540, -420),
-            (s - 0.38) / 0.62,
-          );
-  }
-
-  static double _flightSize(double g) => 0.85 + 0.6 * sin(min(g, 0.5) / 0.5 * pi / 2);
-
-  static Offset _fanAt(int i) => Offset((i - 2) * 30.0, 55 - (2 - (i - 2).abs()) * 8.0);
-
-  /// When (flight 0..1) he covers the deck and scoops it up.
-  static final double _scoop = () {
-    for (var k = 30; k <= 100; k++) {
-      if (_path(k / 100).dx >= -25 && _path(k / 100).dy > 40) return k / 100;
+  @override
+  Widget build(BuildContext context) {
+    if (!_up) return widget.child;
+    Widget curtain = LayoutBuilder(
+      builder: (context, box) {
+        _scene.fit(box.biggest);
+        return Flow(delegate: _Stage(_scene), clipBehavior: Clip.none, children: _children);
+      },
+    );
+    if (_fade case final fade?) {
+      curtain = FadeTransition(opacity: ReverseAnimation(fade), child: curtain);
     }
-    return 0.7;
-  }();
-
-  // The beats (of the intro's 2.5 s), timed like a character, not a
-  // machine: rise to a peek, look about, a beat of crouch to wind up, then
-  // spring off it into a quick swoosh that keeps gathering speed; title.
-  static const _rise = (0.03, 0.22), _look = (0.22, 0.46), _windUp = (0.46, 0.55), _fly = (0.55, 0.77);
-
-  static double _phase((double, double) p, double t) => ((t - p.$1) / (p.$2 - p.$1)).clamp(0.0, 1.0);
-
-  /// Flight progress for time [t]: slow off the mark, faster and faster.
-  static double _flight(double t) => Curves.easeInQuad.transform(_phase(_fly, t));
-
-  /// The time the flight reaches [g] (for dropping cards on cue).
-  static double _timeAt(double g) => _fly.$1 + sqrt(g) * (_fly.$2 - _fly.$1);
-
-  Widget _scene(double t, double loop) {
-    final riffle = t < 0.12 ? sin(t / 0.12 * pi * 3) : 0.0;
-    final flying = t >= _fly.$1;
-    final g = _flight(t);
-    final gone = g >= 1;
-    Offset at;
-    double size, lean = 0, sx = 1, sy = 1;
-    if (!flying) {
-      // Up from behind the deck, settling with a little bounce; a look
-      // left and right; then a dip to wind up.
-      final up = const Cubic(0.3, 1.35, 0.6, 1).transform(_phase(_rise, t));
-      final look = _phase(_look, t);
-      // The crouch eases in and holds a moment at the bottom.
-      final dip = Curves.easeOutCubic.transform(_phase(_windUp, t));
-      at = Offset.lerp(_start, _peek, up)! + Offset(0, sin(look * pi * 2) * 2 + dip * 11);
-      size = 0.35 + 0.5 * up;
-      // A glance left, then right, then leaning back the way he'll go.
-      lean = sin(look * pi * 2) * 0.14 - dip * 0.12;
-      // Squash as he crouches.
-      sx = 1 + dip * 0.12;
-      sy = 1 - dip * 0.14;
-    } else {
-      at = _path(g);
-      size = _flightSize(g);
-      final ahead = _path(min(1, g + 0.02)) - at;
-      lean = ahead.dx.sign * 0.28 * min(1, ahead.distance / 8);
-      // Springs out of the crouch (a quick stretch), then stretched by
-      // speed.
-      final spring = sin(min(1.0, g / 0.12) * pi) * 0.18;
-      final speed = min(1.0, ahead.distance / 25);
-      sx = 1 - speed * 0.08 - spring * 0.5;
-      sy = 1 + speed * 0.1 + spring;
-    }
-    final inFront = flying && g >= _riseShare;
-    final split = _split(loop) + (flying && !gone ? 3 + 6 * g : 0);
-    final ghost = gone
-        ? const SizedBox.shrink()
-        : Transform.translate(
-            offset: at,
-            child: Transform.rotate(
-              angle: lean,
-              child: Transform(
-                alignment: Alignment.bottomCenter,
-                transform: Matrix4.diagonal3Values(size * sx, size * sy, 1),
-                child: GhostMark(key: const Key('launch ghost'), size: 128, split: split),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        AbsorbPointer(
+          child: ExcludeSemantics(
+            child: RepaintBoundary(
+              // Text in the cards has no page under it to take its style from.
+              child: DefaultTextStyle(
+                style: Toon.text(16, color: Toon.inkLight),
+                child: curtain,
               ),
-            ),
-          );
-
-    final cards = <Widget>[];
-    for (var i = 0; i < 5; i++) {
-      final drop = _scoop + 0.025 + i * 0.045;
-      final dropT = _timeAt(min(1, drop));
-      final u = ((t - dropT) / 0.24).clamp(0.0, 1.0);
-      if (u <= 0) continue;
-      final from = _path(drop) + const Offset(0, 45);
-      final land = Curves.easeOutBack.transform(u);
-      // The turn over: through the middle of its flight.
-      final flip = Curves.easeInOut.transform(((u - 0.2) / 0.7).clamp(0.0, 1.0));
-      final bob = sin(loop * 2 * pi + i * 0.9) * 3 * u;
-      final at = Offset.lerp(from, _fanAt(i), land)! + Offset(0, bob);
-      cards.add(
-        Transform.translate(
-          offset: at,
-          child: Transform.rotate(
-            angle: (i - 2) * 0.22 * land + (1 - u) * (i.isEven ? 1.2 : -1.2),
-            // It turns over as it flies: about its upright axis, with a
-            // little perspective, back first, face once it's past side on.
-            child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0015)
-                ..rotateY(pi * flip),
-              child: flip < 0.5
-                  ? CardView(card: _fan[i], width: 64, faceUp: false)
-                  : Transform(
-                      // The far side, turned back the right way round.
-                      alignment: Alignment.center,
-                      transform: Matrix4.rotationY(pi),
-                      child: CardView(card: _fan[i], width: 64),
-                    ),
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// What the painters share: the simulation, and how it sits on this
+/// screen. It tells them when a new frame's worth has been stepped.
+class _Scene extends ChangeNotifier {
+  _Scene(this.sim, String line)
+    : word = [
+        for (final letter in 'Duel'.split(''))
+          TextPainter(
+            text: TextSpan(
+              text: letter,
+              style: Toon.text(56, weight: FontWeight.w700, color: Toon.inkLight),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout(),
+      ],
+      line = TextPainter(
+        text: TextSpan(
+          text: '$line…',
+          style: Toon.text(16, weight: FontWeight.w600, color: Toon.inkLight),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout() {
+    // Each letter's place: side by side as the word is written.
+    var x = -word.fold(0.0, (w, p) => w + p.width) / 2;
+    for (final p in word) {
+      places.add(x + p.width / 2);
+      x += p.width;
+    }
+  }
+
+  static const ghostSize = 128.0, cardWidth = 56.0, cardHeight = cardWidth * 1.4;
+
+  final LaunchSim sim;
+  final List<TextPainter> word;
+  final places = <double>[];
+  final TextPainter line;
+
+  /// The ghost's split, where his eyes look and how open they are, in
+  /// quarter steps (his picture is only redrawn when it would show).
+  final face = ValueNotifier<(double, double, double, double)>((5, 0, 0, 1));
+
+  /// Screen px per scene unit, and the middle of the screen.
+  double k = 1;
+  Offset middle = Offset.zero;
+  Size size = Size.zero;
+
+  /// The jump and the fan need [headroom] above the middle; the fan and
+  /// the word about 165 each side.
+  static double scale(Size screen) => min(
+    screen.width / (2 * LaunchSim.elbowRoom),
+    (screen.height / 2 - 8) / LaunchSim.headroom,
+  ).clamp(0.4, 1.7);
+
+  void fit(Size screen) {
+    size = screen;
+    middle = screen.center(Offset.zero);
+    k = scale(screen);
+    sim
+      ..top = screen.height / 2 / k + LaunchSim.ground
+      ..height = screen.height / k;
+  }
+
+  void changed() {
+    double fine(double v, double steps) => (v * steps).roundToDouble() / steps;
+    face.value = (
+      fine(sim.ghostSplit, 4),
+      fine(sim.eyeAside, 4),
+      fine(sim.eyeDown, 4),
+      fine(sim.eyeOpen, 50),
+    );
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    for (final p in word) {
+      p.dispose();
+    }
+    line.dispose();
+    face.dispose();
+    super.dispose();
+  }
+
+  /// The ground under the ghost, on the screen (it lifts with the curtain).
+  Offset get ground => middle + Offset(0, (LaunchSim.ground - sim.lift) * k);
+}
+
+/// Moved to ([x], [y]), turned by [angle], scaled, with ([ax], [ay]) of
+/// the child at that point.
+Matrix4 _placed(double x, double y, double angle, double sx, double sy, double ax, double ay) {
+  final c = cos(angle), s = sin(angle);
+  final a = c * sx, b = s * sx, e = -s * sy, d = c * sy;
+  return Matrix4(a, b, 0, 0, e, d, 0, 0, 0, 0, 1, 0, x - a * ax - e * ay, y - b * ax - d * ay, 0, 1);
+}
+
+/// Puts each piece where the simulation has it. Only this is done each
+/// frame: nothing is rebuilt or laid out, and the cards and the curtain
+/// keep their pictures.
+class _Stage extends FlowDelegate {
+  _Stage(this.scene) : super(repaint: scene);
+
+  final _Scene scene;
+
+  @override
+  Size getSize(BoxConstraints constraints) => constraints.biggest;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      i < 2 || i == 8 ? BoxConstraints.tight(constraints.biggest) : constraints.loosen();
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final sim = scene.sim, k = scene.k;
+    final up = Matrix4.translationValues(0, -sim.lift * k, 0);
+    // The curtain and the ground's shadow.
+    context.paintChild(0, transform: up);
+    context.paintChild(1);
+    // The ghost stands on his base and leans about it; the fan's pivot
+    // rides his body.
+    final tall = exp(sim.ghostSquash), lean = sim.ghostLean;
+    final base = scene.middle + Offset(0, (LaunchSim.ground - sim.ghostHeight) * k);
+    final reach = LaunchSim.pivot * tall * k;
+    final pivot = base + Offset(sin(lean), -cos(lean)) * reach;
+    for (var i = 0; i < LaunchSim.cards; i++) {
+      final angle = lean + sim.cardAngle(i);
+      final at = pivot + Offset(sin(angle), -cos(angle)) * (sim.cardRadius(i) * k);
+      context.paintChild(
+        2 + i,
+        transform: _placed(at.dx, at.dy, angle, k, k, _Scene.cardWidth / 2, _Scene.cardHeight / 2),
       );
     }
-
-    return SizedBox(
-      width: 260,
-      height: 236,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          // Behind the deck while he rises out of it.
-          if (!inFront) ghost,
-          // The deck, until he passes in front and scoops it up.
-          if (!flying || g < _scoop)
-            for (var i = 0; i < 4; i++)
-              Transform.translate(
-                offset: Offset(riffle * (i.isEven ? 7 : -7), 75 - i * 2.0),
-                child: Transform.rotate(
-                  angle: (i - 1.5) * 0.03 + riffle * (i.isEven ? 0.06 : -0.06),
-                  child: CardView(card: _back, width: 64, faceUp: false),
-                ),
-              ),
-          ...cards,
-          if (inFront) ghost,
-        ],
+    context.paintChild(
+      7,
+      transform: _placed(
+        base.dx,
+        base.dy,
+        lean,
+        k / tall,
+        k * tall,
+        _Scene.ghostSize / 2,
+        _Scene.ghostSize * (131 / 132),
       ),
+    );
+    context.paintChild(8);
+  }
+
+  @override
+  bool shouldRepaint(_Stage old) => old.scene != scene;
+}
+
+/// The curtain: Duel's yellow, with a scalloped hem (the ghost's own) that
+/// only shows once it lifts, and the hem's shadow on what's under it.
+class _CurtainPainter extends CustomPainter {
+  const _CurtainPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = _Scene.scale(size);
+    final hem = LaunchSim.hem * k, shade = LaunchSim.hemShadow * k;
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height, size.width, hem + shade),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Toon.inkLight.withValues(alpha: 0.22), Toon.inkLight.withValues(alpha: 0)],
+          stops: const [0.35, 1],
+        ).createShader(Rect.fromLTWH(0, size.height, size.width, hem + shade)),
+    );
+    final yellow = Paint()..color = Toon.yellow;
+    // A little over the top, so nothing shows above it as it starts up.
+    canvas.drawRect(Rect.fromLTRB(0, -4, size.width, size.height + 0.5), yellow);
+    final scallops = max(3, (size.width / (hem * 2.6)).round());
+    final w = size.width / scallops;
+    for (var i = 0; i < scallops; i++) {
+      canvas.drawOval(Rect.fromLTWH(i * w, size.height - hem, w, hem * 2), yellow);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CurtainPainter old) => false;
+}
+
+/// The ghost's shadow on the ground: wide and faint while he's up, tight
+/// and dark as he comes down.
+class _GroundPainter extends CustomPainter {
+  _GroundPainter(this.scene) : super(repaint: scene);
+
+  final _Scene scene;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sim = scene.sim, k = scene.k;
+    final dark = sim.shadowDark;
+    if (dark < 0.02) return;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: scene.ground + Offset(0, 1.5 * k),
+        width: 104 * k * sim.shadowWidth,
+        height: 15 * k,
+      ),
+      Paint()..color = Toon.inkLight.withValues(alpha: 0.26 * dark),
     );
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      widget.child,
-      if (_up)
-        AbsorbPointer(
-          child: FadeTransition(
-            opacity: ReverseAnimation(CurvedAnimation(parent: _fade, curve: Curves.easeInOut)),
-            // Material: it sits above the app's own (no underlined text).
-            child: Material(
-              key: const Key('launch curtain'),
-              color: Toon.yellow,
-              child: RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([_intro, _loop]),
-                  builder: (context, _) {
-                    final t = _intro.value, loop = _loop.value;
-                    final title = Curves.elasticOut.transform(((t - 0.7) / 0.3).clamp(0.0, 1.0));
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _scene(t, loop),
-                          const SizedBox(height: 18),
-                          Transform.scale(
-                            scale: title,
-                            child: Text(
-                              'Duel',
-                              style: Toon.text(56, weight: FontWeight.w700, color: Toon.inkLight),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Opacity(
-                            opacity: ((t - 0.8) / 0.2).clamp(0.0, 1.0),
-                            child: Text(
-                              '$_line…',
-                              key: const Key('launch line'),
-                              style: Toon.text(16, weight: FontWeight.w600, color: Toon.inkLight),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        ),
-    ],
-  );
+  bool shouldRepaint(_GroundPainter old) => old.scene != scene;
+}
+
+/// "Duel", letter by letter as the landing throws them up, and the line
+/// of chatter under it.
+class _WordsPainter extends CustomPainter {
+  _WordsPainter(this.scene) : super(repaint: scene);
+
+  final _Scene scene;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sim = scene.sim, k = scene.k;
+    final ground = scene.ground;
+    for (var j = 0; j < LaunchSim.letters; j++) {
+      final grown = sim.letterGrown(j);
+      if (grown <= 0.001) continue;
+      final p = scene.word[j];
+      final tall = exp(sim.letterSquash(j));
+      final foot = p.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+      canvas
+        ..save()
+        ..transform(
+          _placed(
+            ground.dx + (scene.places[j] + sim.letterAside(j)) * k,
+            ground.dy + (LaunchSim.baseline - sim.letterHeight(j)) * k,
+            sim.letterTurn(j),
+            k * grown / tall,
+            k * grown * tall,
+            p.width / 2,
+            foot,
+          ).storage,
+        );
+      p.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+    final grown = sim.lineGrown;
+    if (grown > 0.001) {
+      final p = scene.line;
+      // Never wider than the screen.
+      final fits = min(1.0, (size.width - 24) / (p.width * k));
+      canvas
+        ..save()
+        ..transform(
+          _placed(
+            ground.dx,
+            ground.dy + (LaunchSim.baseline + 26) * k,
+            0,
+            k * grown * fits,
+            k * grown * fits,
+            p.width / 2,
+            p.height / 2,
+          ).storage,
+        );
+      p.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WordsPainter old) => old.scene != scene;
 }

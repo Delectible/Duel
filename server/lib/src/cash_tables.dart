@@ -242,6 +242,31 @@ extension CashTables on Referee {
     bool away = false,
     String? device,
     int rules = cashRules,
+    int? beat,
+  }) async => {
+    ...await _cashTick(
+      p,
+      stakeName,
+      here: here,
+      deal: deal,
+      away: away,
+      device: device,
+      rules: rules,
+      beat: beat,
+    ),
+    // This referee understands a check-in's `beat` ([Presence]).
+    'beats': 1,
+  };
+
+  Future<Doc> _cashTick(
+    Player p,
+    String stakeName, {
+    required bool here,
+    required bool deal,
+    required bool away,
+    String? device,
+    required int rules,
+    int? beat,
   }) => store.transaction((tx) async {
     final stake = _stake(stakeName);
     await Referee._warm(tx, ['cash/${stake.name}', 'here/${_cashHere(stake)}']);
@@ -261,7 +286,18 @@ extension CashTables on Referee {
     if (away) {
       _stepAway(tx, _cashHere(stake), checkIns, p.uid, device: device);
     } else if (here && !tooLate) {
-      _checkIn(tx, _cashHere(stake), checkIns, p.uid, device: device);
+      // (Their turn: this is them showing up for it.)
+      final turn = doc['turn'];
+      final mine = turn is int && t.seats[turn]?.id == p.uid;
+      _checkIn(
+        tx,
+        _cashHere(stake),
+        checkIns,
+        p.uid,
+        device: device,
+        beat: beat,
+        waitedSince: mine ? doc['turnAt'] as int? : null,
+      );
       if (me.away) {
         me
           ..away = false
@@ -360,7 +396,7 @@ extension CashTables on Referee {
     if (deadline == null || turn == null) return false;
     final s = t.seats[turn]!;
     // Their phone's gone quiet: no waiting out their clock.
-    final gone = !s.bot && _quiet(here, s.id);
+    final gone = !s.bot && _gone(here, s.id, waitedSince: doc['turnAt'] as int?);
     if (!gone && _now < deadline + grace.inMilliseconds) return false;
     final secret = await tx.get('cashSecrets/${stake.name}');
     final (_, h) = _replay(stake, doc, secret!['seed']! as int);
@@ -740,7 +776,7 @@ extension CashTables on Referee {
         s.topUp = 0;
         s.waiting = false;
         // Their phone's gone quiet: dealt out until it checks in again.
-        if (!s.sittingOut && _quiet(here, s.id)) {
+        if (!s.sittingOut && _gone(here, s.id)) {
           s
             ..outSince = _now
             ..away = true;

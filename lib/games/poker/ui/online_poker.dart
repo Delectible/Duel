@@ -99,10 +99,6 @@ class OnlinePokerController extends PokerController {
   int get _handIdx => game.handsPlayed;
 
   Timer? _tick;
-  DateTime _heard = DateTime.now();
-  Object? _turnAt;
-  int? _claimed;
-  DateTime _claimedAt = DateTime.now();
 
   int _local(int server) => (server - mySeat) % serverSeats;
   int _server(int local) => (local + mySeat) % serverSeats;
@@ -337,10 +333,6 @@ class OnlinePokerController extends PokerController {
     if (_disposed) return;
     final m = _match;
     if (m == null) return;
-    if (m['turnAt'] != _turnAt) {
-      _turnAt = m['turnAt'];
-      _heard = _clock();
-    }
     if (phase == TablePhase.payout) _refreshShows();
     _lateShow();
     _jumpIfBehind();
@@ -502,13 +494,9 @@ class OnlinePokerController extends PokerController {
 
   // --- The turn clock --------------------------------------------------------
 
-  int get _msLeft {
-    final m = _match;
-    final d = m?['deadline'] as int?;
-    final at = m?['turnAt'] as int?;
-    if (d == null || at == null || m?['status'] != 'live') return 0;
-    return (d - at) - _clock().difference(_heard).inMilliseconds;
-  }
+  /// As the party counts it: from when this phone heard of the turn (a
+  /// table rebuilt mid-turn carries on the same clock).
+  int get _msLeft => (_match?['id'] == party.match?['id'] ? party.turnMsLeft : null) ?? 0;
 
   @override
   int get turnSeconds => 45;
@@ -523,21 +511,14 @@ class OnlinePokerController extends PokerController {
     return (_msLeft / 1000).ceil().clamp(0, 45);
   }
 
-  /// A person ran out of time: claim it (the referee moves for them).
+  /// The clock ticks; the party's watchdog claims a turn that ran out
+  /// (the referee moves for them).
   void _second() {
     if (_disposed) return;
     final m = _match;
     if (m == null || m['status'] != 'live') return;
     _notify();
     party.watchdog();
-    final v = m['version'] as int?;
-    // Once per version; again every few seconds if nothing came of it.
-    final now = _clock();
-    if (_msLeft < -1500 && (_claimed != v || now.difference(_claimedAt).inSeconds >= 5)) {
-      _claimed = v;
-      _claimedAt = now;
-      unawaited(party.claimTimeout());
-    }
   }
 
   @override

@@ -6,39 +6,17 @@ import 'package:flutter/material.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
+import '../../art_kit.dart';
+import '../../tile_art.dart';
 import 'mahjong_tiles.dart';
 
-/// Home's tile for Mahjong (about 84 x 64, like the others): a Red
-/// Dragon, the Bam bird and five Dots fanned out, a jade back behind.
+/// Home's tile for Mahjong, one of the family in `tile_art.dart`: the
+/// joker, grinning, up out of its row on the rack.
 class MahjongArt extends StatelessWidget {
   const MahjongArt({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    Widget tile(int? t, double angle, Offset at) => Transform.translate(
-      offset: at,
-      child: Transform.rotate(
-        angle: angle,
-        child: MjTileView(tile: t, width: 25, faceUp: t != null),
-      ),
-    );
-    return RepaintBoundary(
-      child: SizedBox(
-        width: 84,
-        height: 64,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            tile(null, 0.32, const Offset(27, 2)),
-            tile(parseTiles('1b').single, -0.26, const Offset(-22, 3)),
-            tile(parseTiles('5d').single, 0.2, const Offset(18, 0)),
-            tile(mjRed, -0.04, const Offset(-2, -3)),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => icon(mahjongIcon);
 }
 
 /// The preview's sample: a hand going for a line of the card, the line

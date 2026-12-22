@@ -80,7 +80,9 @@ class OnlineCashController extends PokerController {
           .watch(stake)
           .listen(
             (d) {
-              if (d != null) _onDoc(d);
+              if (d == null) return;
+              _beat.live();
+              _onDoc(d);
             },
             onError: again,
             onDone: () => again(null),
@@ -568,6 +570,43 @@ class OnlineCashController extends PokerController {
   DateTime _fetchedAt = DateTime.now();
   DateTime? _relistenedAt;
 
+  /// How often this phone checks in ([TableBeat]).
+  final _beat = TableBeat();
+
+  /// This phone's place among the people at the table who are here (0:
+  /// the first to ask for what's due).
+  int get _rank {
+    final seats = (_doc['seats'] as List?) ?? const [];
+    var n = 0;
+    for (var i = 0; i < seats.length && i < _mySeat; i++) {
+      final s = seats[i];
+      if (s is Map && s['away'] != true && s['out'] == null && !'${s['id']}'.startsWith('bot:')) n++;
+    }
+    return n;
+  }
+
+  /// The table version this phone has shown up for (its turn).
+  int? _shownUp;
+
+  /// Asks the referee to move the table on, and says this phone's here.
+  void _ask({bool deal = true}) {
+    unawaited(
+      service
+          .tick(stake, deal: deal, beat: _beat.beat)
+          .then(
+            (d) {
+              _beat.answered(d, news: (d['version'] as int? ?? 0) > (_doc['version'] as int? ?? 0));
+              _onDoc(d);
+            },
+            onError: (Object _) {
+              // (It never arrived: this phone hasn't shown up yet.)
+              _shownUp = null;
+              _troubled();
+            },
+          ),
+    );
+  }
+
   void _onDoc(Doc d) {
     if (_disposed) return;
     if ((d['version'] as int? ?? 0) < (_doc['version'] as int? ?? 0)) return;
@@ -620,7 +659,7 @@ class OnlineCashController extends PokerController {
     if (_disposed) return;
     IdleWatch.expect(this, false);
     _askedAt = _clock();
-    unawaited(service.tick(stake, deal: false).then((d) => _onDoc(d), onError: (Object _) => _troubled()));
+    _ask(deal: false);
   }
 
   /// Asks the server to move on: deal the next hand once the last has been
@@ -635,30 +674,44 @@ class OnlineCashController extends PokerController {
     } else if (_handOver) {
       // The next hand once this phone has shown this one (the server
       // waits its two seconds), or after a while whatever this phone's up to.
-      final since = now.difference(_endedHeard).inMilliseconds;
+      // One phone asks; the others see the table move (each a second
+      // later than the one before, if it hasn't).
+      final since = now.difference(_endedHeard).inMilliseconds - _rank * 1000;
       due = (_finishedNo == _handNo && since > 2000) || since > 15000;
       // Asked a little early: again next second, not in five.
       if (due && _asked == v && now.difference(_askedAt).inMilliseconds >= 1000) _asked = null;
     } else {
       final d = _doc['deadline'] as int?, at = _doc['turnAt'] as int?;
-      if (d != null && at != null) due = (d - at) - now.difference(_heard).inMilliseconds < -1500;
+      if (d != null && at != null) {
+        due = (d - at) - now.difference(_heard).inMilliseconds < -1500 - _rank * 1000;
+      }
     }
     _watchdog(now);
     // "Are you still here?" counts while the table waits on you.
     IdleWatch.expect(this, yourTurn && !Absent.now);
     _notify();
     // Asked once per table version; again every few seconds if nothing came
-    // of it (a lost call, or the server not ready yet). Every few seconds
-    // regardless: it tells the referee this phone's still here, and moves on
-    // anyone else whose phone has gone.
-    final checkIn = now.difference(_askedAt).inSeconds >= 5;
-    if ((due && _asked != v) || checkIn) {
+    // of it (a lost call, or the server not ready yet). Now and then
+    // regardless ([TableBeat]): it tells the referee this phone's still
+    // here, and moves on anyone else whose phone has gone.
+    final since = now.difference(_askedAt);
+    final checkIn = since.inSeconds >= _beat.every;
+    final again = due && since.inSeconds >= TableBeat.fast;
+    // The table's waiting on you and you haven't moved yet: still here.
+    final showUp =
+        _beat.slowNow &&
+        !_handOver &&
+        _doc['turn'] == _mySeat &&
+        _doc['deadline'] != null &&
+        _shownUp != v &&
+        now.difference(_heard).inMilliseconds >= TableBeat.showUp;
+    if ((due && _asked != v) || again || checkIn || showUp) {
       _asked = v;
       _askedAt = now;
       _fetchedAt = now;
+      if (_doc['turn'] == _mySeat) _shownUp = v;
       // Between hands, only once this phone has shown the last one.
-      final deal = due || !_handOver;
-      unawaited(service.tick(stake, deal: deal).then((d) => _onDoc(d), onError: (Object _) => _troubled()));
+      _ask(deal: due || !_handOver);
     }
   }
 
@@ -679,9 +732,13 @@ class OnlineCashController extends PokerController {
       _relistenedAt = now;
       _listen();
     }
-    if (now.difference(since).inSeconds < 10 || now.difference(_fetchedAt).inSeconds < 5) return;
+    // (Every ten seconds while the listener seems fine; it counts as a
+    // check-in too.)
+    final every = _beat.slowNow ? 2 * TableBeat.fast : TableBeat.fast;
+    if (now.difference(since).inSeconds < 10 || now.difference(_fetchedAt).inSeconds < every) return;
     _fetchedAt = now;
-    unawaited(service.tick(stake).then((d) => _onDoc(d), onError: (Object _) => _troubled()));
+    _askedAt = now;
+    _ask();
   }
 
   /// Seconds left for whoever is to act: people only, once this phone has

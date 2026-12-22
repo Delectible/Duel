@@ -179,6 +179,7 @@ class PartyService extends ChangeNotifier {
     screenGame = game;
     _opening = false;
     _expect();
+    _scheduleClaim();
     // While a game is on screen (live or finished), the watchdog runs
     // every second whatever the screen itself does.
     _screenTick ??= awakeTimer(const Duration(seconds: 1), (_) => watchdog());
@@ -194,6 +195,7 @@ class PartyService extends ChangeNotifier {
     screenGame = null;
     _screenTick?.cancel();
     _screenTick = null;
+    _claimTimer?.cancel();
     _expect();
   }
 
@@ -682,11 +684,15 @@ class PartyService extends ChangeNotifier {
 
   void _watchMatch(String id, {bool again = false}) {
     _matchId = id;
-    if (!again) _matchHeard = _clock();
+    if (!again) {
+      _matchHeard = _clock();
+      _pollWon = 0;
+      _relistenedAt = null;
+    }
     unawaited(_matchSub?.cancel());
     _matchSub = backend.watch('matches/$id').listen(
       (m) {
-        if (m != null && m['id'] == _matchId) _take(m);
+        if (m != null && m['id'] == _matchId) _take(m, live: true);
       },
       // Broke: fetch it now, and listen again in a moment.
       onError: (Object _) => _matchBroke(id),
@@ -701,8 +707,9 @@ class PartyService extends ChangeNotifier {
   }
 
   /// Keeps the newest version of the current match ([adopt]: a new one).
-  /// True if [m] is now the match.
-  bool _take(Doc m, {bool adopt = false}) {
+  /// True if [m] is now the match. [live]: it came from the listener (not
+  /// a call's answer). [serverNow]: the referee's time as it answered.
+  bool _take(Doc m, {bool adopt = false, bool live = false, int? serverNow}) {
     final id = m['id'] as String?;
     if (id == null) return false;
     if (id != _matchId) {
@@ -713,11 +720,132 @@ class PartyService extends ChangeNotifier {
         (match!['version'] as int? ?? 0) > (m['version'] as int? ?? 0)) {
       return false;
     }
-    if (match?['version'] != m['version'] || match?['id'] != id) _matchHeard = _clock();
+    final news = match?['version'] != m['version'] || match?['id'] != id;
+    if (news) _matchHeard = _clock();
+    // The listener brought it first: it's alive.
+    if (live && news) _pollWon = 0;
     match = m;
+    _turnClock(m, serverNow);
     trouble = false;
+    _scheduleClaim();
     _notify();
     return true;
+  }
+
+  // --- The turn clock, and claiming what's due -----------------------------------
+
+  /// When (this phone's clock) the turn on the table began, as near as
+  /// this phone can tell: when it first heard of it, or earlier when the
+  /// referee said how far in it was (a game opened or fetched mid-turn).
+  /// Kept here, not by each table: a table rebuilt mid-turn (back from
+  /// the background, a refused move) must not start the clock again.
+  DateTime? _turnHeard;
+  Object? _turnKey;
+
+  void _turnClock(Doc m, int? serverNow) {
+    final at = m['turnAt'];
+    final key = '${m['id']}|$at';
+    final now = _clock();
+    var heard = now;
+    if (serverNow != null && at is int && serverNow > at) {
+      heard = now.subtract(Duration(milliseconds: serverNow - at));
+    }
+    if (key != _turnKey) {
+      _turnKey = key;
+      _turnHeard = heard;
+    } else if (_turnHeard == null || heard.isBefore(_turnHeard!)) {
+      _turnHeard = heard;
+    }
+  }
+
+  /// When this phone heard of the turn (or step) the live game is on.
+  DateTime? get turnHeard => _turnHeard;
+
+  /// This phone's place among the people playing (not bots, not left),
+  /// counted from the seat after [from]: phones claim what's due in that
+  /// order, [claimStep] apart.
+  int claimRank(int from) {
+    final m = match;
+    final s = seat;
+    if (m == null || s < 0) return 0;
+    final n = ((m['seats'] as List?) ?? const []).length;
+    final bots = (m['bots'] as List?) ?? const [];
+    var rank = 0;
+    for (var k = 1; k <= n; k++) {
+      final i = (from + k) % n;
+      if (i == s) break;
+      if ((i >= bots.length || bots[i] == null) && !standIn(i) && !leftSeats.contains(i)) rank++;
+    }
+    return rank;
+  }
+
+  /// Milliseconds left on the turn (or the bots' wait) of the live game:
+  /// the referee's allowance counted from when this phone heard of it, so
+  /// never early. Negative once it has run out. Null: no clock running.
+  int? get turnMsLeft {
+    final m = match;
+    final d = m?['deadline'], at = m?['turnAt'], heard = _turnHeard;
+    if (m == null || d is! int || at is! int || heard == null || m['status'] != 'live') return null;
+    return (d - at) - _clock().difference(heard).inMilliseconds;
+  }
+
+  /// How long after a person's clock runs out it's claimed: their own
+  /// move, sent in the last second, gets there first.
+  static const claimGrace = 1500;
+
+  /// How long after a bot's wait is up it's claimed (Bank!'s bots roll
+  /// when a phone asks): at once, give or take.
+  static const botGrace = 150;
+
+  /// Each phone further down the table waits this much longer before it
+  /// claims, so one phone asks and the rest see the answer (they all ask
+  /// only if the first ones' phones have gone).
+  static const claimStep = 700;
+
+  int? _claimedVersion;
+  DateTime? _claimedAt;
+  Timer? _claimTimer;
+
+  /// Milliseconds until this phone should claim what's due at the table,
+  /// or null when there's nothing for it to claim.
+  int? get _claimIn {
+    final m = match;
+    final left = turnMsLeft;
+    if (m == null || left == null || _disposed) return null;
+    if (m['paused'] != null) return null;
+    final turn = m['turn'];
+    final s = seat;
+    // Only the players claim; a game on its own clock (the tournament)
+    // has no turn and claims for itself.
+    if (turn is! int || s < 0 || leftSeats.contains(s)) return null;
+    final bots = (m['bots'] as List?) ?? const [];
+    final gone = (m['gone'] as List?) ?? const [];
+    bool person(int i) => (i >= bots.length || bots[i] == null) && !standIn(i) && !leftSeats.contains(i);
+    final waited = !person(turn) || gone.contains(turn);
+    return left + (waited ? botGrace : claimGrace) + claimRank(turn) * claimStep;
+  }
+
+  /// A timer for the moment the claim falls due (the watchdog's tick is
+  /// the fallback, and asks again if nothing came of it).
+  void _scheduleClaim() {
+    _claimTimer?.cancel();
+    _claimTimer = null;
+    final wait = _claimIn;
+    if (wait == null || _screen == null) return;
+    _claimTimer = Timer(Duration(milliseconds: max(0, wait)), _claimIfDue);
+  }
+
+  void _claimIfDue() {
+    final wait = _claimIn;
+    if (wait == null || wait > 0 || Away.now) return;
+    final v = match?['version'] as int?;
+    final now = _clock(), last = _claimedAt;
+    // Once per version; again every few seconds if nothing came of it (a
+    // lost call).
+    if (_claimedVersion == v && last != null && now.difference(last).inSeconds < 4) return;
+    _claimedVersion = v;
+    _claimedAt = now;
+    unawaited(claimTimeout());
   }
 
   void _clear() {
@@ -963,7 +1091,13 @@ class PartyService extends ChangeNotifier {
     try {
       final r = await backend.call('/v1/matches/$id/get');
       final got = (r['match'] as Map?)?.cast<String, Object?>();
-      if (got != null && _take(got)) {
+      // (As it stands now: the listener may have brought it meanwhile.)
+      final has = match;
+      final had = has != null && has['id'] == got?['id'] ? has['version'] as int? : null;
+      final now = r['now'];
+      if (got != null && _take(got, serverNow: now is int ? now : null)) {
+        // News the listener should have brought: it may have died.
+        if (had != null && (got['version'] as int? ?? 0) > had) _pollWon++;
         mine = (r['mine'] as Map?)?.cast<String, Object?>() ?? mine;
         _notify();
       }
@@ -1002,8 +1136,20 @@ class PartyService extends ChangeNotifier {
     // nothing comes, the match is fetched after a few quiet seconds, then
     // less and less often (every half the quiet time, at most 20 s apart).
     final stalled =
-        quiet > quietFetch.inMilliseconds && since > (quiet ~/ 2).clamp(quietFetch.inMilliseconds, 20000);
-    if ((overdue || trouble) && since > 5000 || stalled) unawaited(refresh());
+        quiet > quietFetch.inMilliseconds &&
+        since > (quiet ~/ 2).clamp(quietFetch.inMilliseconds, quietMost.inMilliseconds);
+    // The listener has died (fetching found what it never brought): the
+    // game is followed by asking, and the listener started afresh now and
+    // then, until it brings something first again. Not on your own turn:
+    // nothing moves then but you.
+    final deaf = listenerDead && !waitingOnYou && since > deafFetch.inMilliseconds;
+    if (listenerDead && (_relistenedAt == null || now.difference(_relistenedAt!) > deafRelisten)) {
+      _relistenedAt = now;
+      final id = _matchId;
+      if (id != null) _watchMatch(id, again: true);
+    }
+    if ((overdue || trouble) && since > 5000 || stalled || deaf) unawaited(refresh());
+    _claimIfDue();
     // Away from the table: the bot keeps playing for you.
     if (_absent.value) return _standAsideIdle();
     final s = seat;
@@ -1019,6 +1165,20 @@ class PartyService extends ChangeNotifier {
 
   /// Quiet this long in a live match: fetch it, in case the listener stalled.
   static const quietFetch = Duration(seconds: 4);
+
+  /// The longest between those fetches while it stays quiet.
+  static const quietMost = Duration(seconds: 10);
+
+  /// News that came by fetching before the listener brought it, in a row
+  /// (the listener bringing something first clears it).
+  var _pollWon = 0;
+
+  /// The match's listener isn't delivering: the watchdog follows the game
+  /// by fetching every [deafFetch] and listens afresh every [deafRelisten].
+  bool get listenerDead => _pollWon > 0;
+  static const deafFetch = Duration(milliseconds: 2500);
+  static const deafRelisten = Duration(seconds: 30);
+  DateTime? _relistenedAt;
 
   /// On a finished game, the party is asked at most this often (and only
   /// while its listener has been quiet this long).
@@ -1201,6 +1361,7 @@ class PartyService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _claimTimer?.cancel();
     _screenTick?.cancel();
     IdleWatch.expect(this, false);
     _absent.removeListener(_absentChanged);

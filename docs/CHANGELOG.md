@@ -899,6 +899,41 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 73. Road to 2.0, the public release (requested 2026-12-22)
+
+Duel 2.0 goes live on the App Store and Google Play. Luca: do as much
+as possible, then ask thoroughly where direction is needed.
+
+- [~] **73.1 A phone's performance read**: needs a Copy report from
+  Luca's phone (the report records start-up steps and slow frames).
+- [~] **73.2 Intro animation remade**: real physics, studio standards;
+  the full cut on the first launch of the day, a short cut after.
+- [~] **73.3 Moves show at once everywhere**, shared tables and Bank!
+  included.
+- [~] **73.4 The server is awake before your first move** (woken when
+  you open the party or a lobby).
+- [~] **73.5 "Your turn" reaches people**: pushes arrive fast and open
+  the table on Android, iOS and the browser.
+- [~] **73.6 Sounds for the new motion** (A/B clips for Luca's ear).
+- [~] **73.7 First-time experience**: a new player joining by link,
+  cut to the fewest steps.
+- [~] **73.8 Fun touches**: streaks, a friend joining, bots reacting,
+  one-tap play again with the same people.
+- [~] **73.9 Ban evasion and cheating**: a device-level hold; hands
+  that a changed app can't work out.
+- [~] **73.10 Errors we hear about**: a private report when something
+  breaks.
+- [~] **73.11 Online journeys**: walk real scenarios as a player
+  (invited without the app, browser first then install, what next after
+  a game) and smooth each one.
+- [~] **73.12 Game icons redrawn** as one family with ideas of their own.
+- [~] **73.13 American Mahjong**: the card of hands easy to browse,
+  light hints, a short start you can skip, tiles that feel physical.
+- [~] **73.14 Release list**: ten new game ideas; what to tighten for
+  the stores; ideas from other apps, most important first.
+- [~] **73.15 Words**: every tagline and blurb checked: makes sense, is
+  needed, is short, and has some style (dry and clever, no puns).
+
 ### 72. Studio polish: server, moderation, design (requested 2026-12-21)
 
 Luca gave wide creative liberty: audit the server and its link to the
