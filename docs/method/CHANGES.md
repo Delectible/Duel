@@ -2,6 +2,9 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2026-12-22, Tonight, 1** Tonight joined (PEERS). Lessons on outside data
+  that quietly stops, tests that wipe what they check, saving in the tap, and
+  Node behind the cloud proxy (LESSONS).
 - **2026-12-22, Duel, 5** Menus that jump while they open, boxes that close
   empty, and testing an animation frame by frame (LESSONS).
 - **2026-12-22, Darkroom, 4** Planner: a Bugs tab. Bugs are items with

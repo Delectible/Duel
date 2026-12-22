@@ -121,6 +121,21 @@ project's notes. How they travel: `README.md`.
   no frames requested at rest per screen, widgets rebuilt per change), so
   a regression fails the build.
 
+## Web and outside data
+- A free lookup can go empty without an error. (Tonight: Apple's iTunes search
+  stopped returning movies; seven versions "fixed" covers in the page.) First
+  ask the source directly and count what really loads, title by title.
+- Match pictures and facts by id at build time, not by name while running.
+- "The image loaded" isn't "it looks right": two logos loaded and were cut
+  off. Check the edges against the frame, and look at the screenshot.
+- Write to storage in the tap, not in an effect after the redraw.
+- A form reads its box on submit, not a state that may be one redraw behind.
+- Playwright's `addInitScript` runs on every reload and can overwrite what the
+  app saved. Set test data once, then reload.
+- A test that fails now and then is a finding: two of three were real bugs.
+- In Claude's cloud, Node's `fetch` skips the proxy that adds saved keys unless
+  `NODE_USE_ENV_PROXY=1` is set (curl doesn't need it).
+
 ## Flutter gotchas
 - Flutter `Image` resets its frame state on a provider change even with
   `gaplessPlayback`: placeholder / frameBuilder logic must track "already
