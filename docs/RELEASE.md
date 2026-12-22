@@ -272,6 +272,64 @@ has moved, look for the nearest match.)
   `response_code_class` = `2xx` and the value to **0**, play a game, wait
   for the email (up to ten minutes), then put `5xx` and **5** back.
 
+## 6. Play Games and Game Center
+
+Everything is built and stays hidden until these are done (backing up a
+player, achievements, friends from Play Games). Best on a computer. Android
+and iPhone don't depend on each other: do 6.1 to 6.6 for Android, 6.7 for
+iPhone.
+
+**Android (Google Play Games)**
+
+- [ ] **6.1 Make the project** (L). Play Console > Duel > Grow users > Play
+  Games Services > Setup and management > Configuration > "Yes, my game
+  already uses Google APIs" > pick Duel's Firebase project > Use. If it asks
+  to enable the Google Play Game Services API, do. The number under the
+  game's name is the **Project ID**.
+- [ ] **6.2 Consent screen** (L), if it says one is needed: Configure > open
+  Google Cloud > app name Duel, your email twice, External > add the scopes
+  `games` and `games_lite` > **Publish app** (no Google review for these).
+- [ ] **6.3 Two credentials** (L), on the same Configuration page:
+  - Add credential > **Android** > Create OAuth client > Android, package
+    `com.dingo.duel`, SHA-1 from Play Console > Test and release > App
+    integrity > App signing > **App signing key** certificate (not the
+    upload key's) > Create > Done > pick it > Save.
+  - Add credential > **Game server** > Create OAuth client > **Web
+    application**, name "Duel referee" > Create. Keep the **client ID** and
+    **client secret** it shows > Done > pick it > Save.
+- [ ] **6.4 Give them to the referee** (L). GitHub > Delectible/Duel >
+  Settings > Secrets and variables > Actions:
+  - Secrets > New: `PLAY_GAMES_CLIENT_SECRET` = the client secret. **Only
+    there**, never in chat or the repo.
+  - Variables > New: `PLAY_GAMES_CLIENT_ID` = the client ID;
+    `PLAY_GAMES_APP_ID` = the Project ID.
+- [ ] **6.5 Achievements and testers** (L). Play Games Services > Setup and
+  management > Achievements > Import > `duel-achievements.zip` (Claude makes
+  it: `tool/games/play_zip.sh`). Then Testers > Release tracks > Add tracks >
+  Internal and Closed testing, and add your own Google account under
+  Testers.
+- [ ] **6.6 Tell Claude** (L): the Project ID, the client ID, and the text
+  from Achievements > **Get resources** (all fine to paste in chat). Claude
+  then fills in `GamesConfig` and `res/values/games.xml`, bumps the version
+  and builds. After you've tried it: Play Games Services > Publishing >
+  publish. It must be published before the public release.
+
+**iPhone (Game Center)**
+
+- [ ] **6.7 Switch it on** (L). developer.apple.com > Identifiers >
+  `com.dingo.duel` > tick **Game Center** (it may be on already) > Save. App
+  Store Connect > Duel > the app version's page > Game Center: on. GitHub
+  variable `GAME_CENTER` = `on`. Then tell Claude, who turns on
+  `GamesConfig.gameCenterOn`, adds `com.apple.developer.game-center` to
+  `Runner.entitlements`, and works out the quickest way to get the
+  achievements in (ids `duel.<id>`).
+
+**The store forms, when it goes live** (L):
+
+- Play > Data safety: add **Contacts** (the Play Games friends list): optional,
+  processed ephemerally, App functionality. The rest is covered by section 4.
+- App Store Connect > App Privacy: nothing new.
+
 ## Log
 
 - 2026-10-10: repo, placeholder app and pipeline set up (build 1).

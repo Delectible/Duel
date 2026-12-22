@@ -28,6 +28,8 @@ import 'core/debug/perf.dart';
 import 'core/online/firebase_backend.dart';
 import 'core/online/doing.dart';
 import 'core/online/firebase_config.dart';
+import 'core/games/gamer_link.dart';
+import 'core/games/make_hub.dart';
 import 'core/online/identity.dart';
 import 'core/online/handoff_link.dart';
 import 'core/online/join_link.dart';
@@ -154,7 +156,14 @@ Future<void> _goOnline(Account account, PlaySetup setup) async {
   final party = PartyService(backend, account: account);
   // Hello, friends, notifications (before the party shows, so home finds it).
   // (None in the browser: web push needs a service worker; phones only.)
-  Social(party: party, identity: backend, push: FcmPush()).start();
+  Social(
+    party: party,
+    identity: backend,
+    push: FcmPush(),
+    // Play Games or Game Center (off until they're set up).
+    games: makeHub(),
+    gamerMemory: await _gamerMemory(),
+  ).start();
   setup.party = party;
 }
 
@@ -163,6 +172,14 @@ Future<IdentityStore> _identityStore() async {
     return PrefsIdentityStore(await SharedPreferences.getInstance().timeout(const Duration(seconds: 5)));
   } catch (e) {
     return MemoryIdentityStore();
+  }
+}
+
+Future<GamerMemory> _gamerMemory() async {
+  try {
+    return PrefsGamerMemory(await SharedPreferences.getInstance().timeout(const Duration(seconds: 5)));
+  } catch (e) {
+    return LocalGamerMemory();
   }
 }
 

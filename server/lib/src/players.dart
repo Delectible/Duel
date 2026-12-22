@@ -19,6 +19,7 @@ part of 'referee.dart';
 ///   them into a device;
 /// - `steps`: a new player's first two weeks, as one small number
 ///   ([Numbers]);
+/// - `games`: service -> link, when they're backed up ([Backups]);
 /// - `created` (ms), `moveCode` (a 1.7 move in progress), `linkCode`.
 ///
 /// Linking a device: a signed-in device asks for a code (`links/{CODE}`,
@@ -316,22 +317,35 @@ extension Players on Referee {
       if (await tx.get('links/$c') == null) throw const RefereeError(409, 'That code was just used');
       tx.delete('links/$c');
       final player = await tx.get('players/$uid') ?? {};
-      final devices = devicesOf(player);
-      final former = _formerOf(player)..remove(install);
-      final kind = platforms.contains(platform) ? platform! : devices[install]?['platform'] ?? 'android';
-      devices[install] = {
-        ...?devices[install],
-        'platform': kind,
-        if (_text(label, 30) case final l?) 'label': l,
-        if (restoreKey != null && restoreKey.length >= 16) 'restoreHash': hashKey(restoreKey),
-        'added': _now,
-        'seen': _now,
-        'away': false,
-      };
-      _trim(devices, former, install);
-      tx.set('players/$uid', _withDevices(player, devices, former)..remove('linkCode'));
+      _addDevice(tx, uid, player, install, restoreKey: restoreKey, label: label, platform: platform);
     });
     return {'uid': uid, 'token': token};
+  }
+
+  /// [install] joins [uid]'s devices ([linkClaim], [Backups.gamesClaim]).
+  void _addDevice(
+    Tx tx,
+    String uid,
+    Doc player,
+    String install, {
+    String? restoreKey,
+    String? label,
+    String? platform,
+  }) {
+    final devices = devicesOf(player);
+    final former = _formerOf(player)..remove(install);
+    final kind = platforms.contains(platform) ? platform! : devices[install]?['platform'] ?? 'android';
+    devices[install] = {
+      ...?devices[install],
+      'platform': kind,
+      if (_text(label, 30) case final l?) 'label': l,
+      if (restoreKey != null && restoreKey.length >= 16) 'restoreHash': hashKey(restoreKey),
+      'added': _now,
+      'seen': _now,
+      'away': false,
+    };
+    _trim(devices, former, install);
+    tx.set('players/$uid', _withDevices(player, devices, former)..remove('linkCode'));
   }
 
   /// Your devices, the one asking ([installId]) marked `you`, latest seen

@@ -3,7 +3,7 @@ description: >-
   Card games, head to head: play against another player online or against
   a bot.
 publish_to: none
-version: 1.14.1+70
+version: 1.14.2+71
 
 environment:
   sdk: ^3.12.0
@@ -41,6 +41,9 @@ dependencies:
   # Keeps the screen on in live online games (core/session/screen_awake.dart;
   # Swift Package on iOS).
   wakelock_plus: ^1.8.2
+  # Google Play Games (Android) and Game Center (iPhone): backing up your
+  # player, achievements, friends (lib/core/games/; Swift Package on iOS).
+  games_services: ^5.4.2
 
 dev_dependencies:
   flutter_test:

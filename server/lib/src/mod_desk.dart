@@ -1223,7 +1223,10 @@ class ModDesk {
       final doing = (p['doing'] as Map?)?['kind'];
       final busy = seen is int && now - seen < unnamedQuiet.inMilliseconds;
       final friends = ((await store.get('friends/${f.id}'))?['list'] as Map?)?.isNotEmpty ?? false;
-      if (busy || friends || const {'party', 'match', 'cash', 'bj'}.contains(doing)) {
+      if (busy ||
+          friends ||
+          Backups.linksOf(p).isNotEmpty ||
+          const {'party', 'match', 'cash', 'bj'}.contains(doing)) {
         kept++;
         continue;
       }
@@ -1269,6 +1272,8 @@ class ModDesk {
       final first = added.reduce((a, b) => a < b ? a : b);
       if (seen - first >= oneVisit.inMilliseconds) continue;
       if (p['party'] != null || p['at'] != null || p['mod'] == true) continue;
+      // Backed up: they mean to come back.
+      if (Backups.linksOf(p).isNotEmpty) continue;
       if (await store.get('mods/${f.id}') != null) continue;
       final friends = ((await store.get('friends/${f.id}'))?['list'] as Map?)?.isNotEmpty ?? false;
       if (friends) continue;
@@ -1287,6 +1292,7 @@ class ModDesk {
     final others = ((friends?['list'] as Map?) ?? const {}).keys.map((k) => '$k').toList();
     await store.transaction((tx) async {
       final theirs = {for (final o in others) o: await tx.get('friends/$o')};
+      await Backups.dropLinks(tx, uid, Backups.linksOf(p).values);
       tx.delete('players/$uid');
       tx.delete('wallets/$uid');
       tx.delete('profiles/$uid');

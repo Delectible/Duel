@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import '../account/account.dart';
 import '../app_info.dart';
 import '../debug/oops.dart';
+import '../games/gamer_link.dart';
+import '../games/games_hub.dart';
 import '../session/away.dart';
 import 'blocks.dart';
 import 'devices.dart';
@@ -27,6 +29,8 @@ class Social extends ChangeNotifier {
     required this.party,
     required this.identity,
     this.push = const NoPush(),
+    GamesHub games = const NoHub(),
+    GamerMemory? gamerMemory,
     String? platform,
     String? label,
     @visibleForTesting this.heartbeat = const Duration(minutes: 2),
@@ -41,6 +45,7 @@ class Social extends ChangeNotifier {
     profile = ProfileSync(party, settle: profileSettle);
     party.device = identity.store.installId;
     mine = MyDevices(party, installId: identity.store.installId);
+    gamer = GamerLink(this, games, gamerMemory ?? LocalGamerMemory(), settle: settle * 2);
   }
 
   static final _of = Expando<Social>();
@@ -71,6 +76,9 @@ class Social extends ChangeNotifier {
   /// Your other devices: what each is doing, where you sit (they follow
   /// each other into online games and tables).
   late final MyDevices mine;
+
+  /// Your player in Play Games or Game Center: the backup, achievements.
+  late final GamerLink gamer;
 
   Account get account => party.account;
   IdentityStore get _ids => identity.store;
@@ -394,38 +402,45 @@ class Social extends ChangeNotifier {
     try {
       final c = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
       if (c.length != 8) throw const OnlineError('Codes are 8 letters and numbers.');
-      await party.signedIn();
-      final key = randomKey();
-      final r = await party.backend.call('/v1/link/claim', {
-        'code': c,
-        'installId': _ids.installId,
-        'restoreKey': key,
-        'label': label,
-        'platform': platform,
-      });
-      await identity.become('${r['token']}', key: key);
-      if (r['moved'] == true) {
-        // A 1.7 phone moving here: its account came with the code.
-        final data = jsonDecode('${r['data']}');
-        account.moveIn(data is Map ? data.cast<String, Object?>() : null);
-      } else {
-        Map<String, Object?>? data;
-        try {
-          final p = await party.backend.call('/v1/profile/get');
-          final d = p['data'] is String ? jsonDecode(p['data']! as String) : null;
-          data = d is Map ? d.cast<String, Object?>() : null;
-        } on Object {
-          // It arrives with the profile's listener.
-        }
-        account.linkedIn(data);
-      }
-      await _restart();
+      await become('/v1/link/claim', {'code': c});
       return null;
     } on OnlineError catch (e) {
       return e.message;
     } on Object {
       return OnlineError.unreachable;
     }
+  }
+
+  /// This device joins another player's: the referee's [path] ([body] says
+  /// which) answers with the token to sign in as them, and their account
+  /// comes down. This device's own is left behind.
+  Future<void> become(String path, Map<String, Object?> body) async {
+    await party.signedIn();
+    final key = randomKey();
+    final r = await party.backend.call(path, {
+      ...body,
+      'installId': _ids.installId,
+      'restoreKey': key,
+      'label': label,
+      'platform': platform,
+    });
+    await identity.become('${r['token']}', key: key);
+    if (r['moved'] == true) {
+      // A 1.7 phone moving here: its account came with the code.
+      final data = jsonDecode('${r['data']}');
+      account.moveIn(data is Map ? data.cast<String, Object?>() : null);
+    } else {
+      Map<String, Object?>? data;
+      try {
+        final p = await party.backend.call('/v1/profile/get');
+        final d = p['data'] is String ? jsonDecode(p['data']! as String) : null;
+        data = d is Map ? d.cast<String, Object?>() : null;
+      } on Object {
+        // It arrives with the profile's listener.
+      }
+      account.linkedIn(data);
+    }
+    await _restart();
   }
 
   /// Your devices, this one marked, latest seen first.
@@ -510,6 +525,7 @@ class Social extends ChangeNotifier {
 
   Future<void> _restart() async {
     _lastSent = null;
+    gamer.forget();
     friends
       ..list = const []
       ..code = null
@@ -541,6 +557,7 @@ class Social extends ChangeNotifier {
     account.removeListener(_accountChanged);
     friends.dispose();
     profile.dispose();
+    gamer.dispose();
     mine.dispose();
     if (IdleWatch.elsewhere == _sharedHere) IdleWatch.elsewhere = null;
     unawaited(_received.close());

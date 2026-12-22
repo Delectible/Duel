@@ -62,9 +62,17 @@ extension Friends on Referee {
   }
 
   /// Adds a friend: by their friend [code], or by [uid] if you're both in
-  /// [party] (or both played in [match]). Both lists change; they hear
+  /// [party] (or both played in [match]), or Play Games found them (its
+  /// [ticket], see [Backups.gamesFriends]). Both lists change; they hear
   /// about it.
-  Future<Doc> addFriend(Player p, {String? code, String? uid, String? party, String? match}) async {
+  Future<Doc> addFriend(
+    Player p, {
+    String? code,
+    String? uid,
+    String? party,
+    String? match,
+    String? ticket,
+  }) async {
     String target;
     if (code != null) {
       final c = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
@@ -83,7 +91,8 @@ extension Friends on Referee {
 
       final together =
           (party != null && both(await store.get('parties/$party'), 'members')) ||
-          (match != null && both(await store.get('matches/$match'), 'seats'));
+          (match != null && both(await store.get('matches/$match'), 'seats')) ||
+          (ticket != null && await _wasFound(p, uid, ticket));
       if (!together) throw const RefereeError(403, "You can add people you're playing with in a party");
       target = uid;
     } else {

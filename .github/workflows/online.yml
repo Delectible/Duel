@@ -78,7 +78,7 @@ jobs:
           echo "Rules live: $RULESET" >> "$GITHUB_STEP_SUMMARY"
       # Firestore deletes documents once their expireAt has passed (games a
       # day after the last move, parties, scoreboards, chip banks and decks after 30
-      # days, move codes after 10 minutes, wrong-code counts after a day,
+      # days, move codes and Play Games tickets after 10 minutes, wrong-code counts after a day,
       # the moderators' log after 90 days, players' reports after 30, home Blackjack tables a day after
       # their last change (the casino tables have no expireAt: they stay),
       # a table's check-ins 30 days after the last one;
@@ -89,7 +89,7 @@ jobs:
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT }}
         run: |
-          for group in matches secrets hands parties codes transfers links limits boards chips tools deck deckSecrets modlog reports inbox invites bj bjSecrets here deleted oops; do
+          for group in matches secrets hands parties codes transfers links tickets limits boards chips tools deck deckSecrets modlog reports inbox invites bj bjSecrets here deleted oops; do
             gcloud firestore fields ttls update expireAt --collection-group="$group" \
               --enable-ttl --async --quiet --project "$PROJECT" ||
               echo "::warning::Couldn't turn on auto-delete for $group"
@@ -98,7 +98,17 @@ jobs:
         if: steps.secrets.outputs.ok
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT }}
+          # Backing up a player with Play Games or Game Center (off without
+          # these: docs/RELEASE.md, "Play Games and Game Center").
+          PLAY_GAMES_APP_ID: ${{ vars.PLAY_GAMES_APP_ID }}
+          PLAY_GAMES_CLIENT_ID: ${{ vars.PLAY_GAMES_CLIENT_ID }}
+          PLAY_GAMES_CLIENT_SECRET: ${{ secrets.PLAY_GAMES_CLIENT_SECRET }}
+          GAME_CENTER: ${{ vars.GAME_CENTER }}
         run: |
+          VARS="FIREBASE_PROJECT=$PROJECT"
+          for v in PLAY_GAMES_APP_ID PLAY_GAMES_CLIENT_ID PLAY_GAMES_CLIENT_SECRET GAME_CENTER; do
+            if [ -n "${!v}" ]; then VARS="$VARS,$v=${!v}"; fi
+          done
           IMAGE="$REGION-docker.pkg.dev/$PROJECT/duel/referee:${GITHUB_SHA::12}"
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker build -f server/Dockerfile -t "$IMAGE" .
@@ -111,7 +121,7 @@ jobs:
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE" --allow-unauthenticated \
             --service-account "duel-referee@$PROJECT.iam.gserviceaccount.com" \
-            --set-env-vars "FIREBASE_PROJECT=$PROJECT" \
+            --set-env-vars "$VARS" \
             --cpu 1 --memory 512Mi --concurrency 80 --min-instances 0 --max-instances 4 --quiet
           URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
           curl -fsS "$URL/health" > /dev/null

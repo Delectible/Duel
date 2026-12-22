@@ -22,6 +22,7 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
 | Tabletop helpers (score counter, dice, chip bank, Bank! at the table…): party sessions, adding one | `docs/dev/helpers.md` |
 | The browser version and desktop input | `docs/dev/browser.md` (decisions: `docs/WEB.md`) |
 | CI, signing, Play / TestFlight, store listing | `docs/dev/pipeline.md` |
+| Play Games and Game Center (backup, achievements, friends) | end of `docs/dev/online.md`; switching on: `docs/RELEASE.md` section 6 |
 | First-guess numbers and loose ends | `docs/dev/open-threads.md` |
 | Road to the public release | `docs/RELEASE.md` |
 | Privacy policy (update with Play's Data safety form when data changes) | `docs/PRIVACY.md` |

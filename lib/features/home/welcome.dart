@@ -7,6 +7,7 @@ import '../../core/online/social.dart';
 import '../../core/theme/ghost_mark.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
+import '../friends/backup.dart';
 import '../friends/link_device.dart';
 import '../party/arrival.dart';
 import 'first_step.dart';
@@ -91,6 +92,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final form = [
       // Opened by an invite link: whose party it leads to.
       const InviteHello(),
+      // Backed up with Play Games or Game Center: "Welcome back, Luca?"
+      const WelcomeBack(),
       Text('What should we call you?', style: Toon.text(17)),
       const SizedBox(height: 6),
       ToonBox(

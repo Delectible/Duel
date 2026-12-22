@@ -19,16 +19,43 @@ import 'store.dart';
 /// - POST /v1/transfer/start {data}                      -> {code, until} (1.7)
 /// - POST /v1/transfer/claim {code, installId, restoreKey} -> {uid, token, data} (1.7)
 /// - GET or POST /v1/friends                             -> {code, friends}
-/// - POST /v1/friends/add    {code} | {uid, party?, match?} -> {friend}
+/// - POST /v1/friends/add    {code} | {uid, party?, match?, ticket?} -> {friend}
 /// - POST /v1/friends/remove {uid}                       -> {}
 /// - POST /v1/invite         {to, party?, mode?, name, avatar} -> {party}
+/// - POST /v1/games/look    {proof}                      -> {ticket, service, player?} (see [Backups])
+/// - POST /v1/games/keep    {ticket}                     -> {service, link}
+/// - POST /v1/games/claim   {ticket, installId, restoreKey, label, platform}
+///                                                       -> {uid, token, service, link}
+/// - POST /v1/games/off                                  -> {}
+/// - POST /v1/games/friends {proof}                      -> {ticket, friends}
 void socialRoutes(
   Router r,
   Referee referee,
   Future<Response> Function(Request req, Future<Object?> Function(Player p, Doc body) body) call,
 ) {
   String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+  Doc proof(Doc b) => b['proof'] is Map
+      ? (b['proof']! as Map).cast<String, Object?>()
+      : throw const RefereeError(400, 'Send {proof}');
   r
+    ..post('/v1/games/look', (Request q) => call(q, (p, b) => referee.gamesLook(p, proof(b))))
+    ..post('/v1/games/keep', (Request q) => call(q, (p, b) => referee.gamesKeep(p, '${b['ticket'] ?? ''}')))
+    ..post(
+      '/v1/games/claim',
+      (Request q) => call(
+        q,
+        (p, b) => referee.gamesClaim(
+          p,
+          '${b['ticket'] ?? ''}',
+          installId: text(b['installId']),
+          restoreKey: text(b['restoreKey']),
+          label: text(b['label']),
+          platform: text(b['platform']),
+        ),
+      ),
+    )
+    ..post('/v1/games/off', (Request q) => call(q, (p, _) => referee.gamesOff(p)))
+    ..post('/v1/games/friends', (Request q) => call(q, (p, b) => referee.gamesFriends(p, proof(b))))
     // (`features`: the moderators' switches, from this instance's copy.)
     ..post(
       '/v1/hello',
@@ -100,6 +127,7 @@ void socialRoutes(
           uid: text(b['uid']),
           party: text(b['party']),
           match: text(b['match']),
+          ticket: text(b['ticket']),
         ),
       ),
     )

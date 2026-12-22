@@ -899,6 +899,23 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 78. Play Games and Game Center (requested 2026-12-22)
+
+Luca: "can we incorporate into Google play games?", then "yes start building
+backup and achievements, then friends". Hidden until both services are
+switched on (docs/RELEASE.md section 6).
+
+- [~] **78.1 Back up my player**: a switch in Settings (and one offer on home
+  after five games) ties your player to Play Games or Game Center. A new phone
+  says "Welcome back, Luca?" and one tap brings back balance, friends and
+  progress. If there are two players, you pick one; pips are never added up.
+- [~] **78.2 Achievements** in your Play Games / Game Center profile: 33 of
+  them, from every game, several within the first hour. Earlier ones count.
+- [~] **78.3 Find friends from Play Games** (Android): one tap shows the ones
+  who play Duel too.
+- [~] **78.4 Switching it on**: Luca's steps, the achievements file for Play,
+  the privacy policy.
+
 ### 77. Menus that open cleanly (requested 2026-12-22)
 
 For 1.14.1. Luca: the music menu shifts as it opens, and on No music the

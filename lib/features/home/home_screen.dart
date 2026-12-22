@@ -25,6 +25,7 @@ import '../../games/catalog.dart';
 import '../../games/poker/lounge/lounge_modes.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
 import '../../games/poker/ui/tourney_party.dart';
+import '../friends/backup.dart';
 import '../friends/link_device.dart';
 import '../friends/other_devices.dart';
 import '../tabletop/helpers.dart';
@@ -112,6 +113,8 @@ class _HomePage extends StatelessWidget {
       const UpdateNudge(),
       // Once ever, after a win with friends: "Enjoying Duel?"
       const RateCard(),
+      // Once, after a few games: back this player up.
+      const BackupOffer(),
       // Your other devices in the app (a phone, a browser): what each is up to.
       const OtherDevicesBanner(),
       // The party's Tabletop helper, open and not on screen: back into it.
