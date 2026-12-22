@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../web/web_page.dart';
+import 'frames.dart';
 
 /// Where the log lives between runs (tests: a map).
 abstract class LogStore {
@@ -108,13 +109,16 @@ abstract final class Diagnostics {
     };
   }
 
-  static void add(String line) {
+  /// [save]: false when it can wait for the next save (it's still kept).
+  static void add(String line, {bool save = true}) {
     lines.addLast('${_time(DateTime.now())} $line');
     while (lines.length > keep) {
       lines.removeFirst();
     }
-    // Saved a few seconds later, a batch at a time.
-    if (_store != null) _saving ??= Timer(const Duration(seconds: 3), flush);
+    // Saved half a minute later, a batch at a time: each save writes the
+    // whole log, which is a frame's work or more on a phone. (Errors, and
+    // going to the background, save at once.)
+    if (save && _store != null) _saving ??= Timer(const Duration(seconds: 30), flush);
   }
 
   /// Told of every error (the error beacon: `Oops`).
@@ -140,73 +144,8 @@ abstract final class Diagnostics {
     SchedulerBinding.instance.addTimingsCallback((timings) {
       // ignore: avoid_print
       print(
-        'PERF ${timings.map((t) => '${t.buildDuration.inMicroseconds},${t.rasterDuration.inMicroseconds}').join(';')}',
+        'PERF ${[for (final t in timings) '${t.buildDuration.inMicroseconds},${t.rasterDuration.inMicroseconds},${Frames.placeOf(t.frameNumber)}'].join(';')}',
       );
     });
-  }
-}
-
-/// How smooth this run has been, kept all along (the engine hands frame
-/// times over about once a second while frames are drawn, so this costs
-/// next to nothing): how many frames, how many were late, the worst. The
-/// debug report shows it, and a frame over [bad] gets a line in the log
-/// (with the "screen:" lines round it saying where), so a stutter on a
-/// real phone can be found afterwards.
-abstract final class Frames {
-  /// A frame at 60 a second has this long.
-  static const budget = Duration(microseconds: 16667);
-
-  /// Long enough to see: logged.
-  static const bad = Duration(milliseconds: 50);
-
-  static var drawn = 0, late = 0, veryLate = 0;
-  static var worstBuild = Duration.zero, worstDraw = Duration.zero;
-  static DateTime? _logged;
-  static var _on = false;
-
-  static void start() {
-    if (_on) return;
-    _on = true;
-    SchedulerBinding.instance.addTimingsCallback(heard);
-  }
-
-  /// A batch of frame times from the engine (tests call it directly).
-  static void heard(List<FrameTiming> timings) {
-    var batchBad = 0;
-    var build = Duration.zero, draw = Duration.zero;
-    for (final t in timings) {
-      drawn++;
-      final b = t.buildDuration, r = t.rasterDuration;
-      if (b > worstBuild) worstBuild = b;
-      if (r > worstDraw) worstDraw = r;
-      if (b > budget || r > budget) late++;
-      if (b > bad || r > bad) {
-        veryLate++;
-        batchBad++;
-        if (b + r > build + draw) (build, draw) = (b, r);
-      }
-    }
-    if (batchBad == 0) return;
-    // At most a line every two seconds, however rough things get.
-    final now = DateTime.now(), last = _logged;
-    if (last != null && now.difference(last) < const Duration(seconds: 2)) return;
-    _logged = now;
-    Diagnostics.add(
-      'slow frame${batchBad > 1 ? 's ($batchBad)' : ''}: '
-      'build ${build.inMilliseconds} ms, draw ${draw.inMilliseconds} ms',
-    );
-  }
-
-  /// One line for the report.
-  static String get summary => drawn == 0
-      ? 'none drawn yet'
-      : '$drawn drawn, $late over ${budget.inMilliseconds} ms, $veryLate over ${bad.inMilliseconds} ms '
-            '(worst: build ${worstBuild.inMilliseconds} ms, draw ${worstDraw.inMilliseconds} ms)';
-
-  @visibleForTesting
-  static void reset() {
-    drawn = late = veryLate = 0;
-    worstBuild = worstDraw = Duration.zero;
-    _logged = null;
   }
 }

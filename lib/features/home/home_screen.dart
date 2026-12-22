@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
@@ -209,7 +210,8 @@ class _HomePage extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: CustomScrollView(
+                    child: _Ahead(
+                      on: dailyStreak,
                       slivers: [
                         grid(
                           box.maxWidth - side - m,
@@ -223,7 +225,8 @@ class _HomePage extends StatelessWidget {
                 ],
               );
             }
-            return CustomScrollView(
+            return _Ahead(
+              on: dailyStreak,
               slivers: [
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(16 + m, 12, 16 + m, 0),
@@ -238,6 +241,52 @@ class _HomePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Home's scrolling page, which gets its games ready before you scroll to
+/// them: a row at a time once the launch is over, so the first scroll has
+/// nothing left to build (it used to stop for a moment at each new row).
+class _Ahead extends StatefulWidget {
+  const _Ahead({required this.on, required this.slivers});
+
+  /// The real app (tests build what's on screen).
+  final bool on;
+  final List<Widget> slivers;
+
+  @override
+  State<_Ahead> createState() => _AheadState();
+}
+
+class _AheadState extends State<_Ahead> {
+  static const _step = 250.0, _most = 3500.0;
+
+  /// How far past the screen's edge is built (kept while the app runs).
+  static var _far = _step;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.on || _far >= _most) return;
+    _timer = Timer.periodic(const Duration(milliseconds: 150), (_) {
+      // Not under the launch animation, nor behind another screen.
+      if (LaunchCurtain.covering.value || !TickerMode.getValuesNotifier(context).value.enabled) return;
+      setState(() => _far += _step);
+      if (_far >= _most) _timer?.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    scrollCacheExtent: ScrollCacheExtent.pixels(widget.on ? _far : _step),
+    slivers: widget.slivers,
+  );
 }
 
 /// Your profile (face, name, money) and the settings gear.

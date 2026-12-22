@@ -17,7 +17,9 @@ import '../online/party.dart';
 import '../online/social.dart';
 import '../sound/web_sfx.dart';
 import '../startup/launch_curtain.dart';
+import 'developer.dart';
 import 'diagnostics.dart';
+import 'frames.dart';
 import 'web_info.dart';
 import '../theme/toon.dart';
 
@@ -201,25 +203,26 @@ class _FpsBadgeState extends State<_FpsBadge> {
   );
 }
 
-/// The way into the debug menu, round Settings' About: held still for
-/// [hold] (touch: a phone, a phone's browser), or right-clicked twice in a
-/// row within [twice] (a mouse). Nothing shows while holding; letting go
-/// sooner, or a single right click, does nothing. [held] tells About's own
-/// tap (which comes when the finger lifts) not to open About as well.
-class DebugDoor extends StatefulWidget {
-  const DebugDoor({super.key, required this.onOpen, required this.child});
+/// The way into Developer, round Settings' About, like Android's Build
+/// number: held still for [hold] (a finger; from [hint] on it says how long
+/// is left), or right-clicked twice in a row within [twice] (a mouse).
+/// Letting go sooner, or a single right click, does nothing. [held] tells
+/// About's own tap (which comes when the finger lifts) not to open About.
+class DeveloperDoor extends StatefulWidget {
+  const DeveloperDoor({super.key, required this.onOpen, required this.child});
 
-  final VoidCallback onOpen;
+  /// Unlocked: told with the door's own place on the page.
+  final void Function(BuildContext door) onOpen;
   final Widget child;
 
-  static const hold = Duration(seconds: 3);
+  static const hold = Duration(seconds: 5), hint = Duration(seconds: 2);
   static const twice = Duration(seconds: 1);
 
   @override
-  State<DebugDoor> createState() => DebugDoorState();
+  State<DeveloperDoor> createState() => DeveloperDoorState();
 }
 
-class DebugDoorState extends State<DebugDoor> {
+class DeveloperDoorState extends State<DeveloperDoor> {
   Timer? _timer;
   Offset? _from;
   int? _pointer;
@@ -227,7 +230,7 @@ class DebugDoorState extends State<DebugDoor> {
   /// Running for a second after a first right click.
   Timer? _firstRight;
 
-  /// The hold opened the menu: the tap that ends it isn't a tap.
+  /// Held long enough to be told so: the lift that ends it isn't a tap.
   var held = false;
 
   void _down(PointerDownEvent e) {
@@ -235,9 +238,9 @@ class DebugDoorState extends State<DebugDoor> {
       if (e.buttons == kSecondaryMouseButton) {
         if (_firstRight?.isActive ?? false) {
           _firstRight!.cancel();
-          widget.onOpen();
+          widget.onOpen(context);
         } else {
-          _firstRight = Timer(DebugDoor.twice, () {});
+          _firstRight = Timer(DeveloperDoor.twice, () {});
         }
       } else {
         // Anything else in between starts the count again.
@@ -249,10 +252,28 @@ class DebugDoorState extends State<DebugDoor> {
     held = false;
     _pointer = e.pointer;
     _from = e.position;
-    _timer = Timer(DebugDoor.hold, () {
-      _cancel();
+    _wait(DeveloperDoor.hint);
+  }
+
+  /// [so] far held: a word a second until it's done.
+  void _wait(Duration so) {
+    final first = so == DeveloperDoor.hint;
+    _timer = Timer(first ? so : const Duration(seconds: 1), () {
       held = true;
-      widget.onOpen();
+      if (so >= DeveloperDoor.hold) {
+        _cancel();
+        widget.onOpen(context);
+        return;
+      }
+      if (!Developer.unlocked.value) {
+        final left = (DeveloperDoor.hold - so).inSeconds;
+        toonSnack(
+          context,
+          'Keep holding: $left more ${left == 1 ? 'second' : 'seconds'} to unlock Developer.',
+          duration: const Duration(milliseconds: 1500),
+        );
+      }
+      _wait(so + const Duration(seconds: 1));
     });
   }
 
@@ -288,8 +309,8 @@ class DebugDoorState extends State<DebugDoor> {
   );
 }
 
-/// The debug menu: performance switches, what the screen is doing, and a
-/// smoothness test.
+/// The debug menu: this device, its log and report, the launch animation,
+/// money. (Smoothness has a page of its own: [PerformanceScreen].)
 Future<void> showDebugSheet(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -306,44 +327,8 @@ class _DebugSheet extends StatefulWidget {
 }
 
 class _DebugSheetState extends State<_DebugSheet> {
-  Map<String, Object?>? _display;
-  var _asked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(
-      displayInfo().then((d) {
-        if (mounted) setState(() => (_display = d, _asked = true));
-      }),
-    );
-  }
-
-  String get _screen {
-    final views = PlatformDispatcher.instance.views;
-    final flutter = views.isEmpty ? null : views.first.display.refreshRate.round();
-    final d = _display;
-    if (d == null) return _asked ? 'Flutter sees ${flutter ?? '?'} Hz.' : 'Asking the phone…';
-    String hz(Object? v) => v is num ? '${v.round()} Hz' : '?';
-    final modes = ((d['modes'] as List?) ?? const []).map(hz).toSet().join(', ');
-    return 'Running at ${hz(d['current'])} (offers $modes). '
-        'Duel asked for ${hz(d['asked'])}. Flutter sees ${flutter ?? '?'} Hz.'
-        '${d['powerSaver'] == true ? ' Battery saver is on: phones cap the screen at 60 Hz.' : ''}';
-  }
-
-  Widget _switch(String key, String title, String text, bool value, ValueChanged<bool> onChanged) =>
-      SwitchListTile(
-        key: Key(key),
-        contentPadding: EdgeInsets.zero,
-        title: Text(title, style: Toon.text(17, weight: FontWeight.w600)),
-        subtitle: Text(text, style: Toon.text(13, color: Toon.muted)),
-        value: value,
-        onChanged: (v) => setState(() => onChanged(v)),
-      );
-
   @override
   Widget build(BuildContext context) {
-    final perf = Perf.instance;
     return SingleChildScrollView(
       key: const Key('debug sheet'),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -371,37 +356,7 @@ class _DebugSheetState extends State<_DebugSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text('Performance', style: Toon.text(18, weight: FontWeight.w700)),
-          _switch(
-            'debug fps',
-            'Frame rate',
-            'Frames drawn each second, and the slowest frame. A still screen draws none.',
-            perf.fps,
-            (v) => perf.fps = v,
-          ),
-          _switch(
-            'debug graphs',
-            'Frame graphs',
-            "Flutter's graphs: top is the GPU, bottom is the app. Red bars are slow frames.",
-            perf.graphs,
-            (v) => perf.graphs = v,
-          ),
-          _switch(
-            'debug layers',
-            'Show extra layers',
-            'Checkerboards what is drawn in a layer of its own (fades, see-through boxes): '
-                'each one costs time on older phones.',
-            perf.layers,
-            (v) => perf.layers = v,
-          ),
           const SizedBox(height: 12),
-          Text('Screen', style: Toon.text(18, weight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(_screen, key: const Key('debug screen'), style: Toon.text(15)),
-          const SizedBox(height: 16),
-          const _SmoothnessTest(),
-          const SizedBox(height: 18),
           const _Intro(),
           const SizedBox(height: 18),
           const _DeviceInfo(),
@@ -468,96 +423,6 @@ class _Intro extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Spins a card for five seconds and counts the frames: the best this
-/// phone does with Duel's drawing, against the screen's rate.
-class _SmoothnessTest extends StatefulWidget {
-  const _SmoothnessTest();
-
-  @override
-  State<_SmoothnessTest> createState() => _SmoothnessTestState();
-}
-
-class _SmoothnessTestState extends State<_SmoothnessTest> with SingleTickerProviderStateMixin {
-  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 1));
-  String? _result;
-  var _running = false;
-
-  Future<void> _run() async {
-    setState(() => (_running = true, _result = null));
-    final frames = <FrameTiming>[];
-    void collect(List<FrameTiming> t) => frames.addAll(t);
-    SchedulerBinding.instance.addTimingsCallback(collect);
-    final watch = Stopwatch()..start();
-    unawaited(_spin.repeat());
-    await Future<void>.delayed(const Duration(seconds: 5));
-    _spin.stop();
-    // Timings arrive in batches: give the last one a moment.
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    SchedulerBinding.instance.removeTimingsCallback(collect);
-    if (!mounted) return;
-    final seconds = watch.elapsedMilliseconds / 1000;
-    final views = PlatformDispatcher.instance.views;
-    final hz = views.isEmpty ? 60.0 : views.first.display.refreshRate;
-    final budget = 1000000 / hz;
-    final slow = frames
-        .where((f) => f.buildDuration.inMicroseconds > budget || f.rasterDuration.inMicroseconds > budget)
-        .length;
-    final fps = frames.length / seconds;
-    setState(() {
-      _running = false;
-      _result =
-          '${fps.round()} fps on a ${hz.round()} Hz screen, $slow slow frames.'
-          '${fps < hz * 0.8 && slow < frames.length / 10 ? ' Frames are quick but fewer than the screen allows: '
-                    'the phone is holding the app to a lower rate.' : ''}';
-    });
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      RepaintBoundary(
-        child: RotationTransition(
-          turns: _spin,
-          child: Container(
-            width: 36,
-            height: 50,
-            decoration: Toon.box(Toon.cardFace, radius: 6, shadow: 2),
-            alignment: Alignment.center,
-            child: Text(
-              'A',
-              style: Toon.text(20, weight: FontWeight.w700, color: Toon.red),
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ToonButton(
-              key: const Key('debug test'),
-              color: Toon.yellow,
-              onPressed: _running ? null : () => unawaited(_run()),
-              child: Text(_running ? 'Testing…' : 'Smoothness test (5 s)'),
-            ),
-            if (_result != null) ...[
-              const SizedBox(height: 6),
-              Text(_result!, key: const Key('debug result'), style: Toon.text(14)),
-            ],
-          ],
-        ),
-      ),
-    ],
-  );
 }
 
 /// Sets your balance to any amount (testing stakes and cash tables).
@@ -707,6 +572,9 @@ class _DeviceInfoState extends State<_DeviceInfo> {
     for (final (k, v) in _facts(context)) '$k: $v',
     if (WebInfo.address case final a?) 'Address: $a',
     if (_ping != null) 'Ping: $_ping',
+    '',
+    'Smoothness by screen (most late frames first):',
+    ...Frames.byScreen(),
     '',
     'Log:',
     ...Diagnostics.lines,

@@ -28,6 +28,15 @@ abstract final class Startup {
 
   static bool get ready => _pending == 0;
 
+  static final _lifted = Completer<void>();
+
+  /// The launch animation is over (work that can wait for it does).
+  static Future<void> get lifted => _lifted.future;
+
+  static void lift() {
+    if (!_lifted.isCompleted) _lifted.complete();
+  }
+
   // --- How long it took (the debug menu's report) -----------------------------
 
   static final _clock = Stopwatch();
@@ -77,14 +86,19 @@ class LaunchCurtain extends StatefulWidget {
     super.key,
     required this.child,
     this.cut = LaunchCut.full,
-    this.maximum = const Duration(seconds: 5),
+    Duration? maximum,
     this.line,
     this.replay = false,
     this.onDone,
-  });
+  }) : maximum =
+           maximum ??
+           (cut == LaunchCut.short ? const Duration(milliseconds: 900) : const Duration(seconds: 3));
 
   final Widget child;
   final LaunchCut cut;
+
+  /// The longest it stays before the hand-off, start-up done or not: going
+  /// online finishes behind the app (it shows its own state).
   final Duration maximum;
 
   /// The line of chatter (one of [lines], picked for you).
@@ -221,6 +235,7 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
     _uncover();
     if (!mounted || !_up) return;
     setState(() => _up = false);
+    if (!widget.replay) Startup.lift();
     widget.onDone?.call();
   }
 

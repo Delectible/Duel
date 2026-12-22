@@ -10,6 +10,20 @@ import 'core/account/account.dart';
 import 'core/account/prefs_store.dart';
 import 'core/app_info.dart';
 import 'core/debug/diagnostics.dart';
+import 'core/debug/developer.dart';
+import 'core/debug/frames.dart';
+import 'core/debug/performance_screen.dart';
+import 'features/friends/friends_screen.dart';
+import 'features/party/party_screen.dart';
+import 'features/preview/game_preview_screen.dart';
+import 'features/profile/profile_screen.dart';
+import 'features/settings/settings_screen.dart';
+import 'features/store/store_screen.dart';
+import 'features/tabletop/scorer/scorer_screen.dart';
+import 'features/tabletop/tabletop_screen.dart';
+import 'games/blackjack/ui/bj_lobby.dart';
+import 'games/poker/lounge/cash_lobby.dart';
+import 'games/poker/lounge/lounge_screen.dart';
 import 'core/debug/perf.dart';
 import 'core/online/firebase_backend.dart';
 import 'core/online/doing.dart';
@@ -55,12 +69,27 @@ Future<void> main() async {
           '${AppInfo.version} · ${kIsWeb ? 'browser' : defaultTargetPlatform.name} · ${Diagnostics.engine}',
     ),
   );
+  Frames.names.addAll(const {
+    SettingsScreen: 'settings',
+    PerformanceScreen: 'performance',
+    StoreScreen: 'store',
+    TabletopScreen: 'tabletop',
+    ProfileScreen: 'profile',
+    GamePreviewScreen: "a game's page",
+    LoungeScreen: 'poker lounge',
+    FriendsScreen: 'friends',
+    PartyScreen: 'party',
+    CashLobbyScreen: 'cash lobby',
+    BjLobby: 'blackjack lobby',
+    ScorerHome: 'scorer',
+  });
   // Which screen, in the log (menus aren't worth a line).
   Doing.notifier.addListener(() {
     final d = Doing.now;
     if (d.kind == 'menu') return;
     debugPrint('screen: ${d.kind}${d.game == null ? '' : ' ${d.game}'}${d.id == null ? '' : ' ${d.id}'}');
   });
+  unawaited(Developer.load());
   // Opened by a join link (/j/CODE): that party, once you've a name.
   JoinLink.fromLaunch();
   FriendLink.fromLaunch();
@@ -89,8 +118,9 @@ Future<void> main() async {
   });
   // The launch curtain stays up while these settle (at most a few seconds).
   Startup.track(Startup.timed('online', _goOnline(account, setup)));
-  // Never waited for either: no audio just means no sounds.
-  Startup.track(Startup.timed('sounds', Sound.start()));
+  // Not waited for (the curtain used to stand there until every sound had
+  // loaded): no audio just means no sounds.
+  unawaited(Startup.timed('sounds', Sound.start(calm: Startup.lifted)));
   LateNight.on = true;
   // Live online games keep the screen on (tests never start it).
   ScreenAwake.start();
@@ -353,15 +383,18 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
               checkerboardOffscreenLayers: Perf.instance.layers,
               builder: (context, child) {
                 final app = PerfOverlay(
-                  child: SystemBars(
-                    child: RotationFade(
-                      child: Focus(
-                        canRequestFocus: false,
-                        skipTraversal: true,
-                        onKeyEvent: _escape,
-                        // Big browser windows: drawn larger, SnackBars
-                        // not a strip across them.
-                        child: Zoom.app(child: SnackWidth(child: child!)),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: Frames.scrolled,
+                    child: SystemBars(
+                      child: RotationFade(
+                        child: Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          onKeyEvent: _escape,
+                          // Big browser windows: drawn larger, SnackBars
+                          // not a strip across them.
+                          child: Zoom.app(child: SnackWidth(child: child!)),
+                        ),
                       ),
                     ),
                   ),
@@ -419,6 +452,9 @@ class _TabTitleState extends State<_TabTitle> {
   }
 
   void _changed() {
+    // Phones: the name never changes there, and each build of [Title] is a
+    // call to the system, in the middle of a screen's opening.
+    if (!kIsWeb) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });

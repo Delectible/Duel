@@ -1,3 +1,4 @@
+import 'package:duel/core/debug/performance_screen.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel/core/session/play_setup.dart';
@@ -55,6 +56,7 @@ void main() {
           ('home', const HomeScreen()),
           ('profile', const ProfileScreen()),
           ('settings', const SettingsScreen()),
+          ('performance', const PerformanceScreen()),
           ('store', const StoreScreen(tab: StoreTab.face)),
           ('lounge', const LoungeScreen()),
           ('cash_lobby', CashLobbyScreen(now: () => 0)),

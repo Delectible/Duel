@@ -1,6 +1,8 @@
 import 'dart:ui';
 
 import 'package:duel/core/debug/diagnostics.dart';
+import 'package:duel/core/debug/frames.dart';
+import 'package:duel/core/online/doing.dart';
 import 'package:duel/core/online/link_stats.dart';
 import 'package:duel/core/startup/launch_curtain.dart';
 import 'package:duel/core/theme/toon.dart';
@@ -9,17 +11,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// What the debug report says about a run: frames, start-up, the line.
 void main() {
-  FrameTiming frame({int build = 4, int draw = 4}) => FrameTiming(
+  FrameTiming frame({int build = 4, int draw = 4, int wait = 0}) => FrameTiming(
     vsyncStart: 0,
-    buildStart: 0,
-    buildFinish: build * 1000,
-    rasterStart: build * 1000,
-    rasterFinish: (build + draw) * 1000,
-    rasterFinishWallTime: (build + draw) * 1000,
+    buildStart: wait * 1000,
+    buildFinish: (wait + build) * 1000,
+    rasterStart: (wait + build) * 1000,
+    rasterFinish: (wait + build + draw) * 1000,
+    rasterFinishWallTime: (wait + build + draw) * 1000,
   );
 
   setUp(() {
     Frames.reset();
+    Frames.debugHz = 60;
+    Frames.onScreen('home');
     Diagnostics.lines.clear();
   });
 
@@ -28,8 +32,51 @@ void main() {
     expect(Frames.drawn, 60);
     expect(Frames.late, 2);
     expect(Frames.veryLate, 1);
-    expect(Frames.summary, '60 drawn, 2 over 16 ms, 1 over 50 ms (worst: build 84 ms, draw 12 ms)');
-    expect(Diagnostics.lines.single, endsWith('slow frame: build 84 ms, draw 12 ms'));
+    expect(
+      Frames.summary,
+      '60 drawn at 60 Hz, 2 late (over 16.7 ms), 2 over 16 ms, 1 over 50 ms '
+      '(worst: build 84 ms, draw 12 ms, waiting 0 ms)',
+    );
+    expect(Diagnostics.lines.single, endsWith('slow frame: build 84 ms, draw 12 ms · home, opening'));
+  });
+
+  test('late goes by the screen: 10 ms is fine at 60 Hz, late at 120', () {
+    Frames.heard([frame(build: 10)]);
+    expect(Frames.late, 0);
+    Frames.debugHz = 120;
+    Frames.heard([frame(build: 10), frame(draw: 9), frame(wait: 30), frame()]);
+    expect(Frames.late, 3);
+    expect(Frames.veryLate, 0);
+    expect(Frames.byScreen(), [
+      'home, opening: 5 frames, 3 late (build 1, draw 1, waiting 1); '
+          '95 in 100 under: build 10.5 draw 9.5 ms; worst: build 10.0 draw 9.0 waiting 30.0 ms',
+    ]);
+  });
+
+  test("the browser's rate, from the gaps between frames (missed ones and all)", () {
+    expect(Frames.rateFrom([for (var i = 0; i < 20; i++) 8333]), isNull, reason: 'too few to say');
+    expect(Frames.rateFrom([for (var i = 0; i < 100; i++) i % 3 == 0 ? 16700 : 8333]), 120);
+    expect(Frames.rateFrom([for (var i = 0; i < 100; i++) 16600 + i]), 60);
+  });
+
+  testWidgets('each screen has a tally of its own, named after it', (tester) async {
+    addTearDown(() => Doing.observer.onTop = null);
+    Frames.start();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [Doing.observer],
+        home: const Scaffold(body: Text('a')),
+      ),
+    );
+    await tester.pump();
+    expect(Frames.now.$1, 'home');
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push(MaterialPageRoute<void>(builder: (_) => const TryScreen())).ignore();
+    await tester.pumpAndSettle();
+    expect(Frames.now, ('TryScreen', Phase.opening));
+    nav.pop();
+    await tester.pumpAndSettle();
+    expect(Frames.now.$1, 'home');
   });
 
   test('a rough patch writes one line, not hundreds', () {
@@ -97,4 +144,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pending')), findsNothing);
   });
+}
+
+class TryScreen extends StatelessWidget {
+  const TryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: Text('b'));
 }

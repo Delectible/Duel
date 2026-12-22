@@ -102,9 +102,14 @@ class _DoingMarkState extends State<DoingMark> {
 class DoingObserver extends NavigatorObserver {
   final _pages = <Route<Object?>>[];
 
+  /// Told when another screen comes to the top (the smoothness report).
+  void Function(Route<Object?>? top)? onTop;
+
   void _set(VoidCallback change) {
+    final before = _pages.lastOrNull;
     change();
     Doing._update();
+    if (_pages.lastOrNull != before) onTop?.call(_pages.lastOrNull);
   }
 
   @override

@@ -248,13 +248,15 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   frame. `MainActivity.kt` asks Android for the fastest refresh rate
   (mode id + rate, on create and resume; opts out of Android 15's
   power-saving rate cap) and answers `duel/display` `info`; iOS opts in
-  via `CADisableMinimumFrameDurationOnPhone`. Debug menu: hold About in
-  Settings 5 s, or right-click it twice on desktop (`core/debug/perf.dart`:
-  `DebugDoor`, `Perf` switches, `PerfOverlay`
-  frame-rate badge, frame graphs, offscreen-layer checkerboard, screen
-  info, smoothness test; device info, Ping server, Log and Copy report
-  from `core/debug/diagnostics.dart` (`Diagnostics`: recent debugPrint
-  lines and errors, started in main)). Every frame redraws the whole
+  via `CADisableMinimumFrameDurationOnPhone`. **Developer** (Settings,
+  under About): hold About 5 s, or right-click it twice, unlocks it on
+  this device for good (`core/debug/developer.dart`; Android keeps it in
+  `duel_device` prefs, outside the backup; not in the account).
+  Moderation (moderators only), Performance (`performance_screen.dart`:
+  on-time share, late frames by screen, screen info, smoothness test,
+  frame-rate badge, graphs, layer checkerboard) and Debug
+  (`core/debug/perf.dart`: launch animation, device info, Ping server, Log
+  and Copy report from `Diagnostics`, money). Every frame redraws the whole
   screen in the browser (no raster cache), so: loops that run for
   minutes use `SlowTickerProviderStateMixin` (`core/theme/slow_ticker.dart`,
   30 ticks a second); a builder never switches between `child` and a
@@ -274,10 +276,20 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   hidden listens to the notifier itself (`_MatchWatcher` does) or sits
   outside. The debug report (Copy report) also carries start-up step
   times (`Startup.mark` / `timed`, one `startup:` line in the log when
-  the curtain lifts), a frame tally (`Frames`: drawn, over 16 ms, over
-  50 ms, worst; each frame over 50 ms gets a `slow frame` line in the
-  kept log) and the server line's counts (`LinkStats`). Audit:
+  the curtain lifts), the smoothness report (`core/debug/frames.dart`,
+  `Frames`: late frames by the screen's own rate (8.3 ms at 120 Hz), per
+  screen and per moment (opening / scrolling / other), split into build,
+  draw and waiting for the phone; each frame over 50 ms gets a
+  `slow frame` line in the kept log; a new menu gets its name in
+  `Frames.names`, main.dart; `?perf` prints the same places) and the server line's counts (`LinkStats`). Audit:
   `docs/dev/audit-app.md`.
+- **Game pictures are images** (`lib/games/still_art.dart`, `icon()` in
+  `art_kit.dart`): drawn once per size, kept (32 MB at most), drawn afresh
+  after the background. The engine works a vector picture out again every
+  frame, even behind a `RepaintBoundary`. Home builds its tiles ahead
+  (`_Ahead`), a row at a time once the launch is over. Sound effects'
+  players have no position updater (`test/sound_idle_test.dart`): with
+  one, every player used calls the phone on every frame for good.
 - `lib/core/theme/toon.dart`: the cartoon look (`Toon` colours, `ToonBox`,
   `ToonButton` with hold-to-repeat, `chips()` formatting).
   **Money words follow the player's currency** (`Account.money(n)` for
@@ -352,7 +364,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `duel_engine/cards.dart`, in every game, new ones too.
 - **Launch:** `core/startup/launch_curtain.dart` (`LaunchCurtain` over the
   app from `DuelApp(curtain: true)` in main; `Startup.track` the start-up
-  work it waits for). The ghost (`GhostMark` in `core/theme/ghost_mark.dart`,
+  work it waits for: going online, 0.9 s at most in the short cut, 3 s in
+  the whole one; sounds load after it, `Startup.lifted`). The ghost (`GhostMark` in `core/theme/ghost_mark.dart`,
   same grid as `tool/icon/make_icons.py`) starts where the native launch
   screen shows the icon, jumps, a fan of cards opens behind him, his landing
   pops "Duel" up, then he takes off and pulls the curtain up over home

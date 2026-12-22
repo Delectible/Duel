@@ -72,7 +72,19 @@ class MainActivity : FlutterActivity() {
         // a robot taps through the app on test phones. It mustn't sit down
         // at the shared tables, where real people would wait on it.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "duel/device").setMethodCallHandler { call, result ->
-            if (call.method != "testLab") return@setMethodCallHandler result.notImplemented()
+            // Settings > Developer, unlocked on this phone: a file of its own,
+            // which the backup rules leave out, so it never follows the
+            // player to another phone. Clearing the app's data locks it.
+            val device = getSharedPreferences("duel_device", Context.MODE_PRIVATE)
+            when (call.method) {
+                "developer" -> return@setMethodCallHandler result.success(device.getBoolean("developer", false))
+                "unlockDeveloper" -> {
+                    device.edit().putBoolean("developer", true).apply()
+                    return@setMethodCallHandler result.success(null)
+                }
+                "testLab" -> {}
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
             val flag = try {
                 Settings.System.getString(contentResolver, "firebase.test.lab")
             } catch (e: Exception) {

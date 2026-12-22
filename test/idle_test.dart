@@ -1,3 +1,4 @@
+import 'package:duel/core/debug/performance_screen.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
@@ -57,6 +58,7 @@ void main() {
     ('home', const HomeScreen()),
     ('profile', const ProfileScreen()),
     ('settings', const SettingsScreen()),
+    ('performance', const PerformanceScreen()),
     ('store', const StoreScreen(tab: StoreTab.face)),
     ('store music', const StoreScreen(tab: StoreTab.music)),
     ('lounge', const LoungeScreen()),

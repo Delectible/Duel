@@ -899,6 +899,26 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 75. Smooth at 120 Hz (requested 2026-12-22)
+
+For 1.14.1. Luca: the Pixel runs at 120 Hz but stutters a bit, even in
+the menus; and the short intro sits on the ghost for about a second.
+
+- [~] **75.1 A smoothness report**, app and browser: late frames by the
+  screen's own rate, per screen and moment, and whether it was building,
+  drawing or waiting. In the debug menu and Copy report.
+- [~] **75.2 Sounds no longer keep the phone busy**: every sound player
+  used went on calling Android on every frame for good.
+- [~] **75.3 Home and menus draw less**: the games' pictures are kept as
+  images, home's tiles are built before you scroll to them, and the log
+  is saved less often.
+- [~] **75.4 The short intro doesn't wait for sounds** to load, and waits
+  0.9 s at most for anything else.
+- [~] **75.5 Developer in Settings**, under About: Moderation (for a
+  moderator), Performance (a page of its own) and Debug.
+- [~] **75.6 Hold About 5 s to unlock Developer**, for good on this device
+  only, like Android's Build number; clearing the app's data locks it.
+
 ### 74. Carry out the roadmap (requested 2026-12-22)
 
 For 1.14.0, from the roadmap's planned items.

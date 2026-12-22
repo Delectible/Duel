@@ -74,8 +74,10 @@ abstract final class Sound {
     if (s.variants == 0) s.file else for (var v = 1; v <= s.variants; v++) '${s.file}$v',
   ];
 
-  /// Called once from main().
-  static Future<void> start() async {
+  /// Called once from main(). The tap comes first; the rest load after
+  /// [calm] (the launch animation: loading them is a few hundred calls to
+  /// the phone, which would make it stutter).
+  static Future<void> start({Future<void>? calm}) async {
     // The music's fade-in counts from launch.
     Music._appStart;
     if (kIsWeb) return _startWeb();
@@ -103,8 +105,18 @@ abstract final class Sound {
           _pools[f] = _Pool(f, busy ? 3 : 2);
         }
       }
+      for (final f in _files(Sfx.tap)) {
+        await _pools[f]!.load();
+      }
+      if (calm != null) {
+        // (Home's tiles are still arriving as the curtain goes.)
+        await calm;
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+      }
       for (final pool in _pools.values) {
         await pool.load();
+        // A few frames' rest after each: never a pile of work in one.
+        await Future<void>.delayed(const Duration(milliseconds: 25));
       }
     } on Object {
       // No audio on this device: stay silent.
@@ -163,6 +175,17 @@ abstract final class Sound {
     }
   }
 
+  /// Tests: loads [file]'s players as [start] does and plays it.
+  @visibleForTesting
+  static Future<void> debugPlayer(String file, {int times = 1}) async {
+    final pool = _Pool(file, 2);
+    await pool.load();
+    for (var i = 0; i < times; i++) {
+      pool.play(0.5);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
   /// [s] after [ms] (a deal: one card after another).
   static void later(Sfx s, int ms, {double gain = 1}) {
     if (!_started || !on) return;
@@ -180,9 +203,18 @@ class _Pool {
   final _volumes = <AudioPlayer, double>{};
   var _next = 0;
 
-  Future<void> load() async {
+  Future<void>? _loading;
+
+  /// Once, however often it's asked.
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
     for (var i = 0; i < size; i++) {
-      final p = AudioPlayer();
+      // No position updater: audioplayers asks the phone where each playing
+      // sound has got to on every frame, and in low-latency mode it never
+      // hears that one has ended. Every player used stayed at it for good:
+      // no screen ever came to rest, and each frame paid for all of them.
+      final p = AudioPlayer()..positionUpdater = null;
       await p.setReleaseMode(ReleaseMode.stop);
       await p.setPlayerMode(PlayerMode.lowLatency);
       await p.setSource(AssetSource('sounds/$file.mp3'));
@@ -191,7 +223,11 @@ class _Pool {
   }
 
   void play(double volume) {
-    if (_players.isEmpty) return;
+    if (_players.isEmpty) {
+      // Wanted before its turn to load: next, so it's there next time.
+      unawaited(load().catchError((Object _) {}));
+      return;
+    }
     final p = _players[_next++ % _players.length];
     unawaited(
       () async {

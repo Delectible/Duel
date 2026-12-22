@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
 import '../../core/app_info.dart';
+import '../../core/debug/developer.dart';
 import '../../core/debug/perf.dart';
+import '../../core/debug/performance_screen.dart';
 import '../../core/online/party.dart';
 import '../../core/legal.dart';
 import '../../core/online/screen_kind.dart';
@@ -15,6 +17,7 @@ import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';
 import '../friends/link_device.dart';
 import '../home/home_screen.dart';
+import '../moderator/moderator.dart';
 import 'blocked_players.dart';
 import 'sound_controls.dart';
 import 'your_data.dart';
@@ -180,11 +183,10 @@ class SettingsScreen extends StatelessWidget {
                 label: 'Contact support',
                 onTap: () => unawaited(Legal.contact()),
               ),
-              // Hidden: the debug menu (and the moderator's desk): hold
-              // About 3 s, or right-click it twice.
-              DebugDoor(
+              // Hidden: Developer. Hold About 5 s, or right-click it twice.
+              DeveloperDoor(
                 key: const Key('debug door'),
-                onOpen: () => showDebugSheet(context),
+                onOpen: (door) => unawaited(_unlock(door)),
                 child: Builder(
                   builder: (context) => SettingsRow.link(
                     key: const Key('about'),
@@ -193,7 +195,7 @@ class SettingsScreen extends StatelessWidget {
                     label: 'About ${AppInfo.name}',
                     value: AppInfo.version,
                     onTap: () {
-                      final door = context.findAncestorStateOfType<DebugDoorState>();
+                      final door = context.findAncestorStateOfType<DeveloperDoorState>();
                       if (door != null && door.held) {
                         door.held = false;
                         return;
@@ -205,9 +207,76 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
+          _DeveloperGroup(moderator: account.moderator),
           const SizedBox(height: Toon.gap8),
         ],
       ),
     );
   }
+
+  static Future<void> _unlock(BuildContext context) async {
+    final already = Developer.unlocked.value;
+    Haptics.confirm();
+    toonSnack(
+      context,
+      already ? 'Developer is already unlocked, below.' : 'Developer is unlocked, below.',
+      icon: Icons.code_rounded,
+    );
+    unawaited(Developer.unlock());
+    // Into view, once it's there: it's right under About.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!context.mounted) return;
+    await Scrollable.ensureVisible(
+      context,
+      alignment: 0.5,
+      duration: Motion.of(Motion.normal),
+      curve: Motion.ease,
+    );
+  }
+}
+
+/// Under About: the moderators' desk for a moderator, and Debug and
+/// Performance once this device is unlocked ([Developer]).
+class _DeveloperGroup extends StatelessWidget {
+  const _DeveloperGroup({required this.moderator});
+
+  final bool moderator;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: Developer.unlocked,
+    builder: (context, unlocked, _) => !unlocked && !moderator
+        ? const SizedBox.shrink()
+        : SettingsGroup(
+            title: 'Developer',
+            children: [
+              if (moderator)
+                SettingsRow.link(
+                  key: const Key('developer moderation'),
+                  icon: Icons.shield_rounded,
+                  tint: Toon.purple,
+                  label: 'Moderation',
+                  onTap: () => unawaited(openModerator(context)),
+                ),
+              if (unlocked) ...[
+                SettingsRow.link(
+                  key: const Key('developer performance'),
+                  icon: Icons.speed_rounded,
+                  tint: Toon.green,
+                  label: 'Performance',
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute<void>(builder: (_) => const PerformanceScreen())),
+                ),
+                SettingsRow.link(
+                  key: const Key('developer debug'),
+                  icon: Icons.bug_report_rounded,
+                  tint: Toon.orange,
+                  label: 'Debug',
+                  onTap: () => unawaited(showDebugSheet(context)),
+                ),
+              ],
+            ],
+          ),
+  );
 }

@@ -49,6 +49,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/theme/toon.dart';
+import 'still_art.dart';
 
 const iconW = 72.0, iconH = 64.0;
 
@@ -334,21 +335,8 @@ void chip(Canvas canvas, Offset c, double r, Color color) {
   glint(canvas, c + Offset(-r * 0.56, -r * 0.27), c + Offset(-r * 0.42, -r * 0.5));
 }
 
-/// The icon's widget: one painter on its own layer.
-Widget icon(void Function(Canvas canvas) draw) => RepaintBoundary(
-  child: CustomPaint(size: const Size(iconW, iconH), painter: _Icon(draw)),
-);
-
-class _Icon extends CustomPainter {
-  _Icon(this.draw);
-  final void Function(Canvas canvas) draw;
-
-  @override
-  void paint(Canvas canvas, Size size) => draw(canvas);
-
-  @override
-  bool shouldRepaint(_Icon old) => false;
-}
+/// The icon's widget: drawn once, then an image ([StillArt]).
+Widget icon(void Function(Canvas canvas) draw) => StillPicture(draw, size: const Size(iconW, iconH));
 
 /// Degrees to radians.
 double deg(double d) => d * pi / 180;

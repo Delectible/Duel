@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:duel/core/debug/performance_screen.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/account/stake.dart';
 import 'package:duel/core/avatars/faces.dart';
@@ -134,6 +135,7 @@ void main() {
           ('home', const HomeScreen()),
           ('profile', const ProfileScreen()),
           ('settings', const SettingsScreen()),
+          ('performance', const PerformanceScreen()),
           ('store', const StoreScreen(tab: StoreTab.face)),
           ('store_music', const StoreScreen(tab: StoreTab.music)),
           ('lounge', const LoungeScreen()),

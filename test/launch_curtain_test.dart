@@ -236,7 +236,9 @@ void main() {
         )
         .opacity
         .value;
-    await tester.pumpWidget(_app(LaunchCurtain(cut: LaunchCut.short, child: home)));
+    await tester.pumpWidget(
+      _app(LaunchCurtain(cut: LaunchCut.short, maximum: const Duration(seconds: 5), child: home)),
+    );
     // Long past the short cut's own length: still up, the ghost waiting on
     // the ground, breathing.
     for (var f = 0; f < 150; f++) {
