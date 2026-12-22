@@ -200,8 +200,16 @@ class _SunkScreenState extends State<SunkScreen> with SlowTickerProviderStateMix
                     yourMove: _c.yourTurn,
                     leading: ScorePill(value: _c.view.scores[0], label: 'score'),
                   ),
-                  table: _Table(c: _c, sea: _sea),
-                  controls: _Controls(c: _c),
+                  // Margins as at every table (the sea ran to the screen's
+                  // edges, and so did the buttons).
+                  table: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                    child: _Table(c: _c, sea: _sea),
+                  ),
+                  controls: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                    child: _Controls(c: _c),
+                  ),
                 ),
                 if (_c.intro && !_c.game.isOver) Positioned.fill(child: SunkIntro(onDone: _introRead)),
                 if (_c.game.isOver && _c.showing == null) Positioned.fill(child: _over(context)),

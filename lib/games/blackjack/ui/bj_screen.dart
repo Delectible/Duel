@@ -759,19 +759,53 @@ class _Table extends StatelessWidget {
           ),
         );
       }
+      // The bots' beside their own seat, clear of every card, face, name
+      // and pile of chips: above the seats up the table, under the ones
+      // near you, else to the side.
+      Rect seatBox(int i) => Rect.fromCenter(center: seats[i], width: 128, height: small * 1.4 + 72);
+      final hard = <Rect>[
+        for (var i = 0; i < c.seats.length; i++)
+          if (i != c.youSeat && !c.seats[i].open) seatBox(i),
+        dealerBox.inflate(4),
+        // Dot and the name beside.
+        Rect.fromCenter(center: faceAt.translate(40, 4), width: 170, height: 60),
+        // The shoe and its count.
+        Rect.fromLTRB(size.width - 92, 16, size.width - 16, 112),
+        // Your cards, the total under them, your bet.
+        Rect.fromCenter(center: youAt, width: big * 2.7 - 20, height: big * 1.4 + 8),
+        Rect.fromCenter(center: youAt.translate(0, big * 0.7 + 18), width: 120, height: 30),
+        Rect.fromCenter(center: betSpot, width: 110, height: 44),
+        // Everyone's chips.
+        for (var i = 0; i < c.seats.length; i++)
+          if (i != c.youSeat && !c.seats[i].open) Rect.fromCenter(center: spots[i], width: 76, height: 38),
+        if (said != null) Rect.fromLTRB(10, 6, size.width / 2 - 66, 60),
+      ];
       for (var i = 0; i < c.seats.length; i++) {
-        if (i == c.youSeat) continue;
+        if (i == c.youSeat || c.seats[i].open) continue;
         final at = seats[i];
         final line = c.speech[i];
         if (line == null) continue;
-        final leftSide = at.dx < size.width / 2;
+        final inwards = at.dx < size.width / 2 ? BubbleSide.right : BubbleSide.left;
+        final near = at.dy > size.height * 0.55;
+        final spot = bubbleSpot(
+          text: line,
+          context: context,
+          seat: seatBox(i),
+          area: size,
+          sides: near
+              ? [BubbleSide.below, BubbleSide.above, inwards]
+              : [BubbleSide.above, inwards, BubbleSide.below],
+          hard: hard,
+        );
+        // Nowhere clear (a small phone, everyone in): better unsaid than
+        // over somebody's cards.
+        if (spot == null) continue;
+        hard.add(spot);
         children.add(
-          Positioned(
+          BubbleAt(
+            spot,
             key: ValueKey('says $i'),
-            top: max(4, at.dy - 70),
-            left: leftSide ? max(14, at.dx - 40) : null,
-            right: leftSide ? null : max(14, size.width - at.dx - 40),
-            child: SpeechBubble(line, key: ValueKey('say$i-${c.speechId}')),
+            bubble: SpeechBubble(line, key: ValueKey('say$i-${c.speechId}')),
           ),
         );
       }

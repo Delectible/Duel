@@ -193,8 +193,16 @@ class _LiarsScreenState extends State<LiarsScreen> {
                     yourMove: _c.yourTurn,
                     leading: ScorePill(value: _c.game.totalDice, label: 'dice', plain: true, minWidth: 52),
                   ),
-                  table: _Table(c: _c),
-                  controls: _Controls(c: _c),
+                  // Margins as at every table (the cloth ran to the screen's
+                  // edges, and so did the buttons).
+                  table: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                    child: _Table(c: _c),
+                  ),
+                  controls: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                    child: _Controls(c: _c),
+                  ),
                 ),
                 if (_c.phase == LiarsPhase.over) Positioned.fill(child: _over(context)),
               ],
@@ -254,25 +262,34 @@ class _Table extends StatelessWidget {
       final others = [for (var p = 1; p < c.players; p++) p];
       // The others round the top of the table, you at the bottom.
       final n = others.length;
-      // Four or more: two staggered rows, so neighbours never overlap
-      // (on its side too: one arc can't fit five seats).
-      final zigzag = n >= 4;
+      // Four or more, upright: two staggered rows, so neighbours never
+      // overlap. On its side the table is wide and short: they sit in one
+      // straight row instead (an arc or two rows ran the count into your
+      // dice, and the top row's names sat on the cups below).
+      final zigzag = n >= 4 && !wide;
+      final row = n >= 2 && wide;
       final cupW =
           (zigzag
                   ? min(size.width * 2 / n / 1.95, size.height * 0.15)
+                  : row
+                  ? min(size.width / n / 1.95, size.height * 0.15)
                   : min(size.width / max(3, n + 0.6), size.height * 0.2))
-              .clamp(40.0, 78.0);
+              .clamp(row ? 36.0 : 40.0, 78.0);
       final seatH = cupW * 0.98 + 66;
       // Staggered seats only share a row with every other one, so names get
-      // the room between.
-      // Upright, the lower row starts under the top row's names.
-      final stagger = wide ? seatH * 0.62 : cupW * 0.98 + 40;
-      final seatW = zigzag ? max(cupW * 1.9, min(size.width * 2 / n - 10, 140.0)) : cupW * 1.9;
+      // the room between: the lower row starts under the top row's names.
+      final stagger = cupW * 0.98 + 40;
+      final seatW = zigzag
+          ? max(cupW * 1.9, min(size.width * 2 / n - 10, 140.0))
+          : row
+          ? min(size.width / n - 4, 150.0)
+          : cupW * 1.9;
       Offset seatAt(int i) {
+        // Room above for the cup lifting in a reveal.
+        final top = cupW * 0.95 + cupW * 0.5 + 6;
+        if (row) return Offset(size.width * (i + 0.5) / n, top);
         if (zigzag) {
           final x = size.width * (i + 0.5) / n;
-          // Room above for the cup lifting in a reveal.
-          final top = cupW * 0.95 + cupW * 0.5 + 6;
           return Offset(x, i.isOdd ? top : top + stagger);
         }
         final t = n == 1 ? 0.5 : i / (n - 1);
@@ -284,7 +301,10 @@ class _Table extends StatelessWidget {
         return Offset(size.width / 2 + cos(a) * rx, cy - sin(a) * ry);
       }
 
-      final plaqueTop = zigzag
+      final plaqueTop = row
+          // Below the row and its speech bubbles.
+          ? cupW * 0.5 + 6 + seatH + 14
+          : zigzag
           // Below the lower row, with room for its speech bubbles.
           ? cupW * 0.5 + 6 + stagger + seatH + 12
           // Clear of the seats near the middle, speech included.
@@ -311,7 +331,7 @@ class _Table extends StatelessWidget {
               left: (seatAt(i).dx - seatW / 2).clamp(0.0, max(0.0, size.width - seatW)),
               top: seatAt(i).dy - cupW * 0.95,
               width: seatW,
-              child: _Seat(c: c, p: p, cup: cupW),
+              child: _Seat(c: c, p: p, cup: cupW, tight: row && seatW < 112),
             ),
           Positioned(
             left: 0,
@@ -413,11 +433,14 @@ Set<(int, int)> _lit(LiarsController c) {
 /// Someone else at the table: their face, their cup (how many dice under
 /// it), what they said; in a reveal, the cup's up and their dice show.
 class _Seat extends StatelessWidget {
-  const _Seat({required this.c, required this.p, required this.cup});
+  const _Seat({required this.c, required this.p, required this.cup, this.tight = false});
 
   final LiarsController c;
   final int p;
   final double cup;
+
+  /// Little room across (six players on a small phone's side): a smaller face.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -467,9 +490,16 @@ class _Seat extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FaceRing(c.personas[p], size: 30, color: turn ? Tavern.candle : null),
-              const SizedBox(width: 4),
-              Flexible(child: NamePlate(c.personas[p].name, line: _pips(g.counts[p]), maxWidth: 110)),
+              FaceRing(c.personas[p], size: tight ? 24 : 30, color: turn ? Tavern.candle : null),
+              SizedBox(width: tight ? 3 : 4),
+              Flexible(
+                // Six at the table on a small phone's side: a long name is
+                // set a little smaller rather than cut short.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: NamePlate(c.personas[p].name, line: _pips(g.counts[p]), maxWidth: 110),
+                ),
+              ),
             ],
           ),
           SizedBox(
@@ -883,30 +913,34 @@ class _BidPlaque extends StatelessWidget {
         else if (history.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (p, h) in history)
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.28),
-                      borderRadius: BorderRadius.circular(8),
+            // Four bids across can be wider than a small phone's table.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (p, h) in history)
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${c.isYou(p) ? 'You' : c.personas[p].name.split(' ').first} ${h.count}×',
+                            style: Toon.text(11, weight: FontWeight.w600, color: Colors.white70),
+                          ),
+                          const SizedBox(width: 2),
+                          FlatDie(h.face, size: 14),
+                        ],
+                      ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${c.isYou(p) ? 'You' : c.personas[p].name.split(' ').first} ${h.count}×',
-                          style: Toon.text(11, weight: FontWeight.w600, color: Colors.white70),
-                        ),
-                        const SizedBox(width: 2),
-                        FlatDie(h.face, size: 14),
-                      ],
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
       ],
