@@ -15,6 +15,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/online/bj_service.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/table_beat.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/left_table.dart';

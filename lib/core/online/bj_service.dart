@@ -61,8 +61,10 @@ class BjService {
   /// Moves the table on if something's due, and says this phone's still
   /// here (the referee stands up people whose phones go quiet). Stepped
   /// away ([Absent]): says so instead (sat out at once).
-  Future<Doc> tick(String table) => backend.call('/v1/bj/$table/tick', {
+  /// [beat]: this phone checks in only that often (seconds: [TableBeat]).
+  Future<Doc> tick(String table, {int? beat}) => backend.call('/v1/bj/$table/tick', {
     if (Absent.now) 'away': true else 'here': true,
+    'beat': ?beat,
     'device': ?party.device,
   });
 

@@ -14,15 +14,13 @@ import '../../../core/web/desktop.dart';
 /// Whoever you are on the server, here you're red (player 0). Your drop
 /// shows at once and is confirmed (or undone) by the referee.
 class OnlineRowController extends ChangeNotifier implements RowTable {
-  OnlineRowController(this.party, {required this._you, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now {
+  OnlineRowController(this.party, {required this._you}) {
     party.addListener(_changed);
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
     _changed();
   }
 
   final PartyService party;
-  final DateTime Function() _clock;
 
   final Persona _you;
 
@@ -43,14 +41,6 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
 
   /// Your drop on its way to the referee.
   int? _pending;
-
-  /// Last time-out claim (per version), so it's sent once (and again every
-  /// few seconds if nothing came of it).
-  int? _claimed;
-  DateTime _claimedAt = DateTime.now();
-
-  /// When this phone heard of the current turn (its own clock).
-  DateTime _heard = DateTime.now();
 
   /// Something the referee turned down, to show once.
   String? error;
@@ -112,16 +102,9 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     return _recap = rowRecap(this, online: true, otherBot: other < bots.length && bots[other] is Map);
   }
 
-  /// Milliseconds left on the turn (below 0: over time). Counted from when
-  /// this phone heard of the turn, so a phone's clock being off doesn't
-  /// matter.
-  int get _msLeft {
-    final d = _m?['deadline'] as int?;
-    if (d == null || !live) return 0;
-    final at = _m?['turnAt'] as int?;
-    if (at == null) return d - _clock().millisecondsSinceEpoch;
-    return (d - at) - _clock().difference(_heard).inMilliseconds;
-  }
+  /// Milliseconds left on the turn (below 0: over time), as the party
+  /// counts it: from when this phone heard of the turn.
+  int get _msLeft => (live && party.match?['id'] == matchId ? party.turnMsLeft : null) ?? 0;
 
   /// Seconds left for the player to move (0 when it's up).
   int get secondsLeft => (_msLeft / 1000).ceil().clamp(0, 999);
@@ -140,7 +123,6 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
       _notify();
       return;
     }
-    if (m['turnAt'] != _m?['turnAt'] || m['id'] != _m?['id']) _heard = _clock();
     _m = m;
     watching = party.seat < 0;
     _seat = watching ? party.viewSeat : party.seat;
@@ -180,21 +162,12 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     );
   }
 
-  /// Everyone may claim a turn that ran out; the referee moves for them.
+  /// The clock ticks; the party's watchdog claims a turn that ran out
+  /// (the referee moves for them).
   void _second() {
     if (_disposed || !live) return;
     _notify();
     if (party.match?['id'] == matchId) party.watchdog();
-    if (watching) return;
-    final v = _m!['version'] as int?;
-    final now = _clock();
-    if (_m!['deadline'] != null &&
-        _msLeft < -1500 &&
-        (_claimed != v || now.difference(_claimedAt).inSeconds >= 4)) {
-      _claimed = v;
-      _claimedAt = now;
-      unawaited(party.claimTimeout());
-    }
   }
 
   /// Gives the game up (leaving early).

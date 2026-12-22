@@ -113,6 +113,16 @@ class Social extends ChangeNotifier {
 
   String? _token;
   Timer? _beat, _soon;
+
+  /// With a referee that understands `beat` (its hello answers `beats`;
+  /// taken as read until one doesn't), the heartbeat goes once in
+  /// this many [heartbeat]s (every ten minutes, not two: each one is a
+  /// write, and an open app that does nothing else was thirty an hour).
+  /// The hello says so, and the referee gives this device that much longer
+  /// before it counts as gone (an app that closes says so itself; only one
+  /// that dies without a word is seen as here for longer).
+  static const slowBeats = 5;
+  var _slow = true, _quietBeats = 0;
   final _subs = <StreamSubscription<Object?>>[];
   var _started = false, _disposed = false;
 
@@ -128,6 +138,9 @@ class Social extends ChangeNotifier {
     _lastName = _nameFace;
     _beat = Timer.periodic(heartbeat, (_) async {
       if (Away.now) return;
+      // A referee that knows this app says hello less often ([slowBeats])
+      // hears it that often; anything that changes still goes at once.
+      if (_slow && ++_quietBeats < slowBeats) return;
       // An iPhone's token can come late (after its APNs registration).
       _token ??= await push.token();
       unawaited(hello(force: true));
@@ -238,6 +251,7 @@ class Social extends ChangeNotifier {
     'doing': doing,
     // Stepped away too (a hidden desktop tab, "Are you still here?").
     'away': Away.now || Absent.now,
+    if (_slow) 'beat': heartbeat.inSeconds * slowBeats,
     'installId': _ids.installId,
     'fcm': ?_token,
     if (!_ids.keySent) 'restoreKey': ?_ids.key,
@@ -261,7 +275,14 @@ class Social extends ChangeNotifier {
       if (!force && text == _lastSent) return;
       final r = await party.backend.call('/v1/hello', body);
       _lastSent = text;
+      _quietBeats = 0;
       if (r['owner'] == false) return await _movedAway();
+      // An older referee (no `beats`): the heartbeat every time, and said
+      // again without a `beat`. (And back, should it change.)
+      if (_slow != (r['beats'] == 1)) {
+        _slow = !_slow;
+        _again = true;
+      }
       if (body.containsKey('restoreKey') && body['restoreKey'] == _ids.key) _ids.keySent = true;
       // In a party on another of your devices: here too.
       if (r['party'] case final String id) party.adopt(id);

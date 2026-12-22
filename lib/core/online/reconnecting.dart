@@ -95,22 +95,8 @@ class _ReconnectingState extends State<Reconnecting> {
     super.dispose();
   }
 
-  Widget _chip(Key key, Widget mark, String words, Color colour) => Container(
-    key: key,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: Toon.box(Toon.card, radius: 12, shadow: 2),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        const SizedBox(width: 6),
-        Text(
-          words,
-          style: Toon.text(13, weight: FontWeight.w600, color: colour),
-        ),
-      ],
-    ),
-  );
+  Widget _chip(Key key, Widget mark, String words, Color colour) =>
+      LineChip(key: key, mark: mark, words: words, colour: colour);
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -152,6 +138,136 @@ class _ReconnectingState extends State<Reconnecting> {
       },
     ),
   );
+}
+
+/// The chip itself: a small mark and a few words on a card ([Reconnecting],
+/// [WaitingOn]).
+class LineChip extends StatelessWidget {
+  const LineChip({super.key, required this.mark, required this.words, required this.colour});
+
+  final Widget mark;
+  final String words;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: Toon.box(Toon.card, radius: 12, shadow: 2),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        mark,
+        const SizedBox(width: 6),
+        Text(
+          words,
+          style: Toon.text(13, weight: FontWeight.w600, color: colour),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A party game waiting on someone else's move says so once it has been a
+/// while, with their clock: "Waiting for Sam… 23", then "Sam's time is
+/// up…" until the referee has moved for them. Never dead air: a long
+/// wait is someone thinking (or gone), and the table says which and for
+/// how much longer. Same place and look as [Reconnecting] (which wins
+/// while the line is down); nothing in the tree, and no redraws, until
+/// the wait has lasted [after].
+class WaitingOn extends StatefulWidget {
+  const WaitingOn({super.key, required this.party, this.after = const Duration(seconds: 10), this.top = 50});
+
+  final PartyService party;
+
+  /// A wait shorter than this never shows.
+  final Duration after;
+
+  /// As [ReconnectingBar.top].
+  final double top;
+
+  @override
+  State<WaitingOn> createState() => _WaitingOnState();
+}
+
+class _WaitingOnState extends State<WaitingOn> {
+  late final Timer _tick;
+  String? _words;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = awakeTimer(const Duration(seconds: 1), (_) => _look());
+    widget.party.addListener(_look);
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    widget.party.removeListener(_look);
+    super.dispose();
+  }
+
+  /// What to say now (null: nothing). Redrawn only when the words change.
+  void _look() {
+    final words = _now();
+    if (words == _words || !mounted) return;
+    setState(() => _words = words);
+  }
+
+  String? _now() {
+    final party = widget.party;
+    final m = party.match;
+    final left = party.turnMsLeft, heard = party.turnHeard;
+    if (m == null || left == null || heard == null || party.trouble) return null;
+    if (m['paused'] != null || !party.inGame) return null;
+    final turn = m['turn'];
+    if (turn is! int || turn == party.seat) return null;
+    final bots = (m['bots'] as List?) ?? const [];
+    if ((turn < bots.length && bots[turn] != null) || party.standIn(turn)) return null;
+    if (party.clockNow.difference(heard) < widget.after) return null;
+    final name = party.nameAt(turn);
+    final secs = (left / 1000).ceil();
+    return secs > 0 ? 'Waiting for $name… $secs' : '$name’s time is up…';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = _words;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.only(top: widget.top),
+          child: Center(
+            child: IgnorePointer(
+              child: AnimatedSwitcher(
+                duration: Motion.of(Motion.normal),
+                switchInCurve: Motion.ease,
+                switchOutCurve: Motion.exit,
+                child: words == null
+                    ? const SizedBox.shrink(key: ValueKey('no wait'))
+                    : RepaintBoundary(
+                        key: const ValueKey('wait'),
+                        child: Semantics(
+                          liveRegion: false,
+                          child: LineChip(
+                            key: const Key('waiting on'),
+                            mark: Icon(Icons.hourglass_bottom_rounded, size: 14, color: Toon.muted),
+                            words: words,
+                            colour: Toon.muted,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// [Reconnecting] at the top of a game screen, under its top bar.

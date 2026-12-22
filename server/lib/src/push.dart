@@ -183,8 +183,33 @@ class Outbox implements Store {
   }
 
   /// In the app this long after its last hello (the app says hello every
-  /// two minutes while it's open), unless it said it went away.
+  /// two minutes while it's open; one that says it less often gets longer:
+  /// [slackOf]), unless it said it went away.
   static const presentFor = Duration(minutes: 4);
+
+  /// A newer app says hello less often and says how often (`beat`,
+  /// seconds, kept on its device's entry: `Players.hello`). Everything
+  /// that asks "seen lately?" gives such a device that much longer than
+  /// the two minutes these windows were made for.
+  static int slackOf(Map<Object?, Object?> device) {
+    final beat = device['beat'];
+    return beat is int && beat > 120 ? (beat.clamp(120, beatMost) - 120) * 1000 : 0;
+  }
+
+  /// The longest `beat` an app may claim (seconds), and its slack (ms).
+  static const beatMost = 900;
+  static const slackMost = (beatMost - 120) * 1000;
+
+  /// The most slack any of [player]'s devices has ([slackOf]).
+  static int slack(Doc? player) {
+    final devices = player?['devices'];
+    if (devices is! Map) return 0;
+    var most = 0;
+    for (final d in devices.values) {
+      if (d is Map && slackOf(d) > most) most = slackOf(d);
+    }
+    return most;
+  }
 
   /// [player] (`players/{uid}`) has the app open right now, on any of its
   /// devices.
@@ -194,7 +219,7 @@ class Outbox implements Store {
       final seen = d['seen'];
       return d['away'] != true &&
           seen is int &&
-          now.millisecondsSinceEpoch - seen < presentFor.inMilliseconds;
+          now.millisecondsSinceEpoch - seen < presentFor.inMilliseconds + slackOf(d);
     }
 
     final devices = player['devices'];
