@@ -14,6 +14,7 @@ in one project isn't made in the next.
 | `ADOPT.md` | Setting it up in a new or existing project. |
 | `planner/` | The planner page (template, data format, test). |
 | `templates/` | Starting files for a project. |
+| `starter/` | A new project from one prompt to a live website, with the app builds ready (`START.md`). |
 
 ## No centre: every copy is the whole thing
 

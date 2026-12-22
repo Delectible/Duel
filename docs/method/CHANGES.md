@@ -2,8 +2,14 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2026-12-22, Duel, 7** `starter/`: a new project from one prompt to a live
+  website, web or Flutter, with the `.apk`, TestFlight and Play builds ready to
+  switch on. Lessons on browsers in the cloud and publishing safely (LESSONS).
 - **2026-12-22, Duel, 6** Page changes without fading whole screens, and a
   build that retries itself when no Mac is free (LESSONS).
+- **2026-12-22, Tonight, 1** Tonight joined (PEERS). Lessons on outside data
+  that quietly stops, tests that wipe what they check, saving in the tap, and
+  Node behind the cloud proxy (LESSONS).
 - **2026-12-22, Duel, 5** Menus that jump while they open, boxes that close
   empty, and testing an animation frame by frame (LESSONS).
 - **2026-12-22, Darkroom, 4** Planner: a Bugs tab. Bugs are items with

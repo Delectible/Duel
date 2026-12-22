@@ -1,5 +1,8 @@
 # Adopting the method in a project
 
+A **new** project: `starter/START.md` does all of this and more. This page is
+for one that already exists.
+
 Say: "set this project up with our development method, take it from
 Darkroom" (or any project that has it). Claude then:
 
