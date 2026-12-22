@@ -899,6 +899,18 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 74. Carry out the roadmap (requested 2026-12-22)
+
+For 1.14.0, from the roadmap's planned items; waits for Luca's push.
+
+- [~] **74.1 Hands a changed app can't read**: Crazy Eights, Go Fish,
+  Spades and Blitz dealt by the referee, each phone sent only its own
+  cards.
+- [~] **74.2 Know how launch is going**: a page of counts on the moderator
+  desk (new players, who comes back, invites that end in a game).
+- [~] **74.3 Hear about trouble first**: moderators told when an error
+  spikes; steps for the cloud alerts.
+
 ### 73. Road to 2.0, the public release (requested 2026-12-22)
 
 Duel 2.0 goes live on the App Store and Google Play. Luca: do as much
@@ -907,59 +919,59 @@ it as 1.13; 2.0 comes after testing.
 
 - [~] **73.1 A phone's performance read**: needs a Copy report from
   Luca's phone (the report records start-up steps and slow frames).
-- [~] **73.2 Intro animation remade**: real physics, studio standards;
+- [x] **73.2 Intro animation remade** → 1.13.0 · 2026-12-22 · ecdc1d0: real physics, studio standards;
   the full cut on the first launch of the day, a short cut after.
-- [~] **73.3 Moves show at once everywhere**, shared tables and Bank!
+- [x] **73.3 Moves show at once everywhere** → 1.13.0 · 2026-12-22 · ecdc1d0, shared tables and Bank!
   included.
-- [~] **73.4 The server is awake before your first move** (woken when
+- [x] **73.4 The server is awake before your first move** → 1.13.0 · 2026-12-22 · ecdc1d0 (woken when
   you open the party or a lobby).
-- [~] **73.5 "Your turn" reaches people**: pushes arrive fast and open
+- [x] **73.5 "Your turn" reaches people** → 1.13.0 · 2026-12-22 · ecdc1d0: pushes arrive fast and open
   the table on Android, iOS and the browser.
-- [~] **73.6 Sounds for the new motion** (A/B clips for Luca's ear).
-- [~] **73.7 First-time experience**: a new player joining by link,
+- [x] **73.6 Sounds for the new motion** → 1.13.0 · 2026-12-22 · ecdc1d0 (A/B clips for Luca's ear).
+- [x] **73.7 First-time experience** → 1.13.0 · 2026-12-22 · ecdc1d0: a new player joining by link,
   cut to the fewest steps.
-- [~] **73.8 Fun touches**: streaks, a friend joining, bots reacting,
+- [x] **73.8 Fun touches** → 1.13.0 · 2026-12-22 · ecdc1d0: streaks, a friend joining, bots reacting,
   one-tap play again with the same people.
-- [~] **73.9 Ban evasion and cheating**: a device-level hold; hands
-  that a changed app can't work out.
-- [~] **73.10 Errors we hear about**: a private report when something
+- [x] **73.9 Ban evasion and cheating** → 1.13.0 · 2026-12-22 · ecdc1d0: a device-level hold; hands
+  that a changed app can't work out moved to 74.1.
+- [x] **73.10 Errors we hear about** → 1.13.0 · 2026-12-22 · ecdc1d0: a private report when something
   breaks.
-- [~] **73.11 Online journeys**: walk real scenarios as a player
+- [x] **73.11 Online journeys** → 1.13.0 · 2026-12-22 · ecdc1d0: walk real scenarios as a player
   (invited without the app, browser first then install, what next after
   a game) and smooth each one.
-- [~] **73.12 Game icons redrawn** as one family with ideas of their own.
-- [~] **73.13 American Mahjong**: the card of hands easy to browse,
+- [x] **73.12 Game icons redrawn** → 1.13.0 · 2026-12-22 · ecdc1d0 as one family with ideas of their own.
+- [x] **73.13 American Mahjong** → 1.13.0 · 2026-12-22 · ecdc1d0: the card of hands easy to browse,
   light hints, a short start you can skip, tiles that feel physical.
-- [~] **73.14 Release list**: ten new game ideas; what to tighten for
+- [x] **73.14 Release list** → 1.13.0 · 2026-12-22 · ecdc1d0: ten new game ideas; what to tighten for
   the stores; ideas from other apps, most important first.
-- [~] **73.15 Words**: every tagline and blurb checked: makes sense, is
+- [x] **73.15 Words** → 1.13.0 · 2026-12-22 · ecdc1d0: every tagline and blurb checked: makes sense, is
   needed, is short, and has some style (dry and clever, no puns).
-- [~] **73.16 Safety and store rules**: delete my data, block a player,
+- [x] **73.16 Safety and store rules** → 1.13.0 · 2026-12-22 · ecdc1d0: delete my data, block a player,
   terms and 18-or-over, moderators' switches, limits on reported pips.
-- [~] **73.17 The roadmap**: the checklist remade as a page Luca edits and
+- [x] **73.17 The roadmap** → 1.13.0 · 2026-12-22 · ecdc1d0: the checklist remade as a page Luca edits and
   Claude reads; keeping it is part of the Development Method.
-- [~] **73.18 Asked again**: the last party's people, one tap from home.
+- [x] **73.18 Asked again** → 1.13.0 · 2026-12-22 · ecdc1d0: the last party's people, one tap from home.
 
 ### 72. Studio polish: server, moderation, design (requested 2026-12-21)
 
 Luca gave wide creative liberty: audit the server and its link to the
 app, re-evaluate moderation, and raise the look and feel throughout.
 
-- [~] **72.1 Server audit**: storage, data handling and the link to the
+- [x] **72.1 Server audit** → 1.13.0 · 2026-12-22 · ecdc1d0: storage, data handling and the link to the
   app; fixes for speed, cost and reconnecting (docs/dev/audit-server.md).
-- [~] **72.2 Moderation**: review the moderator desk; suspend, name
+- [x] **72.2 Moderation** → 1.13.0 · 2026-12-22 · ecdc1d0: review the moderator desk; suspend, name
   screening, player reports, a clearer log and other mod tools.
-- [~] **72.3 Design system and motion**: one set of controls, gliding
+- [x] **72.3 Design system and motion** → 1.13.0 · 2026-12-22 · ecdc1d0: one set of controls, gliding
   selections, subtle animations, reduce motion, haptics.
-- [~] **72.4 Settings**: redesigned so nothing needs explaining.
-- [~] **72.5 Quality of life**: small helpful touches in the menus and
+- [x] **72.4 Settings** → 1.13.0 · 2026-12-22 · ecdc1d0: redesigned so nothing needs explaining.
+- [x] **72.5 Quality of life** → 1.13.0 · 2026-12-22 · ecdc1d0: small helpful touches in the menus and
   at the tables.
-- [~] **72.6 No hang-ups online**: find every wait where an online game
+- [x] **72.6 No hang-ups online** → 1.13.0 · 2026-12-22 · ecdc1d0: find every wait where an online game
   can stall (bots' turns, clocks, next hand, waking the server, quiet
   live updates), measure it, fix it, keep the limits as tests.
-- [~] **72.7 Cards lift on hover**, and pick cards from the keyboard in
+- [x] **72.7 Cards lift on hover** → 1.13.0 · 2026-12-22 · ecdc1d0, and pick cards from the keyboard in
   Go Fish, BS and Goofspiel.
-- [~] **72.8 Fewer check-ins**: the 2-minute heartbeat and the shared
+- [x] **72.8 Fewer check-ins** → 1.13.0 · 2026-12-22 · ecdc1d0: the 2-minute heartbeat and the shared
   tables' check-ins cost less.
 
 ### 71. Helpers as party sessions, tournaments, party polish (requested 2026-12-21)
