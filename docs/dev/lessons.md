@@ -1,7 +1,7 @@
 # Duel lessons
 
 Things learned the hard way on this repo. Generic habits (shared with
-Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
+Darkroom) are in `docs/method/LESSONS.md`.
 
 ## Working with Luca
 - He judges sound by ear and says so bluntly ("washing machine", "car
@@ -14,8 +14,8 @@ Darkroom) are in `STRATEGIES.md`; read both at the start of a session.
   both): anything online gets tried on two devices.
 
 - The Darkroom session: find it with `list_sessions` (title starts
-  "Darkroom"); share new generic strategies with it there
-  (`send_message`), as `STRATEGIES.md` says.
+  "Darkroom"); tell it there (`send_message`) about new entries in
+  `docs/method/CHANGES.md`.
 
 ## CI and tests
 - Before a main push run `test/sweep_test.dart` and `test/desktop_test.dart`

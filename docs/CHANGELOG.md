@@ -899,6 +899,12 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 76. The Development Method, shared (requested 2026-12-22)
+
+- [x] **76.1 Every project carries the whole method** (2026-12-22, docs
+  only): `docs/method/`, from Darkroom, with no master copy; each tells the
+  others what it learns. Duel's `STRATEGIES.md` is merged into it.
+
 ### 74. Carry out the roadmap (requested 2026-12-22)
 
 For 1.14.0, from the roadmap's planned items.
