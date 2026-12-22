@@ -1072,13 +1072,15 @@ class ToonDialog extends StatelessWidget {
 
 /// A short notice at the bottom (replacing the one showing): plain, or on
 /// [color] with an [icon] (green: done; red: it didn't work).
-void toonSnack(BuildContext context, String text, {Color? color, IconData? icon}) {
+void toonSnack(BuildContext context, String text, {Color? color, IconData? icon, Duration? duration}) {
   final fg = color == null ? null : Toon.on(color);
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         backgroundColor: color,
+        // A quick "can't do that" over the buttons it's about: [duration] shortens it.
+        duration: duration ?? const Duration(seconds: 4),
         content: Row(
           children: [
             if (icon != null) ...[Icon(icon, size: 20, color: fg ?? Toon.yellow), const SizedBox(width: 8)],

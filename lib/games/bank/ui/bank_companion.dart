@@ -75,7 +75,7 @@ class _BankCompanionSetupState extends State<BankCompanionSetup> {
   void _changed() {
     final e = c.error;
     if (e != null && mounted) {
-      toonSnack(context, e);
+      toonSnack(context, e, duration: const Duration(seconds: 2));
       c.error = null;
     }
     if (mounted) setState(() {});
@@ -1051,7 +1051,7 @@ class _BankCompanionState extends State<BankCompanion> {
           onLongPress: _boss ? () => _setRoller(p) : null,
           onSecondaryTap: _boss ? () => _setRoller(p) : null,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: Motion.of(const Duration(milliseconds: 200)),
             width: wide ? double.infinity : 150,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: Toon.box(

@@ -890,7 +890,7 @@ class _Pile extends StatelessWidget {
           Positioned(
             bottom: -6,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: Motion.of(const Duration(milliseconds: 200)),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: answering ? Toon.yellow : Toon.inkLight.withValues(alpha: 0.75),
@@ -939,7 +939,7 @@ class _RankBadge extends StatelessWidget {
       Pop(
         key: ValueKey('rank$rank'),
         child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
+          duration: Motion.of(const Duration(milliseconds: 200)),
           opacity: dim ? 0.75 : 1,
           child: Container(
             width: 42,
@@ -1038,7 +1038,7 @@ class _GhostState extends State<_Ghost> with SlowTickerProviderStateMixin {
               curve: Curves.elasticOut,
               builder: (context, s, child) => Transform.scale(scale: s, child: child),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
+                duration: Motion.of(const Duration(milliseconds: 300)),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   boxShadow: [
@@ -1130,7 +1130,7 @@ class _Reveal extends StatelessWidget {
                 ],
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 200),
+                duration: Motion.of(const Duration(milliseconds: 200)),
                 child: c.verdict
                     ? Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -1359,7 +1359,7 @@ class _Hand extends StatelessWidget {
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
                   key: ValueKey('h${card.id}'),
-                  duration: const Duration(milliseconds: 220),
+                  duration: Motion.of(const Duration(milliseconds: 220)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: c.selected.contains(card) ? 0 : 18,
@@ -1369,7 +1369,12 @@ class _Hand extends StatelessWidget {
                     from: const Offset(0, -160),
                     child: GestureDetector(
                       key: ValueKey('card ${card.id}'),
-                      onTap: canPick ? () => c.toggle(card) : null,
+                      onTap: canPick
+                          ? () {
+                              Haptics.tick();
+                              c.toggle(card);
+                            }
+                          : null,
                       child: CardView(card: card, width: w, glow: c.selected.contains(card)),
                     ).lifts,
                   ),
@@ -1523,7 +1528,7 @@ class _Controls extends StatelessWidget {
       );
     }
     return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(const Duration(milliseconds: 200)),
       alignment: Alignment.bottomCenter,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: body),
     );

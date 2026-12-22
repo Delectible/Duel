@@ -26,6 +26,7 @@ class ThrownDice extends StatelessWidget {
     this.hidden = const {},
     this.onTap,
     this.color,
+    this.buzz = false,
   });
 
   final List<int> values;
@@ -42,6 +43,9 @@ class ThrownDice extends StatelessWidget {
   final Set<int> hidden;
   final ValueChanged<int>? onTap;
   final Color? color;
+
+  /// Your own throw: the phone taps as the dice land (not for a bot's).
+  final bool buzz;
 
   /// Where each die comes to rest: a loose grid (3 across), jittered by the
   /// roll so no two throws look alike.
@@ -78,6 +82,7 @@ class ThrownDice extends StatelessWidget {
         key: ValueKey('throw$roll'),
         tween: Tween(begin: roll == 0 ? 1 : 0, end: 1),
         duration: const Duration(milliseconds: throwMs),
+        onEnd: buzz && roll != 0 ? Haptics.confirm : null,
         builder: (context, t, _) {
           final ms = t * throwMs;
           return Stack(
@@ -145,7 +150,7 @@ class ThrownDice extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: landed && onTap != null ? () => onTap!(k) : null,
           child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
+            duration: Motion.of(const Duration(milliseconds: 200)),
             opacity: dim ? 0.45 : 1,
             child: Container(
               decoration: up

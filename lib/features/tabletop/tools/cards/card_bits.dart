@@ -200,7 +200,7 @@ class FannedHand extends StatelessWidget {
               for (final (i, c) in cards.indexed)
                 AnimatedPositioned(
                   key: ValueKey('fan ${c.token}'),
-                  duration: const Duration(milliseconds: 160),
+                  duration: Motion.of(const Duration(milliseconds: 160)),
                   left: (wide - w - step * (min(per, n - (i ~/ per) * per) - 1)) / 2 + (i % per) * step,
                   top: (i ~/ per) * rowStep + (picked.contains(c.token) ? 0 : lift),
                   child: GestureDetector(

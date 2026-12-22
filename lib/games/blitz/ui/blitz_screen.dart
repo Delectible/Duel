@@ -695,7 +695,7 @@ class _Strip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: Motion.of(const Duration(milliseconds: 200)),
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 color: target ? Toon.yellow : (acting ? Toon.yellow : Toon.card),
@@ -753,9 +753,14 @@ class _Strip extends StatelessWidget {
     return GestureDetector(
       key: Key('strip $player'),
       behavior: HitTestBehavior.opaque,
-      onTap: target ? () => c.blitzAt(player) : null,
+      onTap: target
+          ? () {
+              Haptics.tap();
+              c.blitzAt(player);
+            }
+          : null,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: Motion.of(const Duration(milliseconds: 200)),
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
@@ -1193,14 +1198,19 @@ class _Hand extends StatelessWidget {
                     children: [
                       for (final (i, card) in hand.indexed)
                         AnimatedPositioned(
-                          duration: const Duration(milliseconds: 160),
+                          duration: Motion.of(const Duration(milliseconds: 160)),
                           left: i * step,
                           top: c.selected == card ? 0 : 12,
                           child: watching
                               ? CardView(card: null, width: w, faceUp: false)
                               : GestureDetector(
                                   key: Key('hand $i'),
-                                  onTap: c.yourTurn ? () => c.select(card) : null,
+                                  onTap: c.yourTurn
+                                      ? () {
+                                          Haptics.tick();
+                                          c.select(card);
+                                        }
+                                      : null,
                                   child: CardView(card: card, width: w, glow: c.selected == card),
                                 ).lifts,
                         ),

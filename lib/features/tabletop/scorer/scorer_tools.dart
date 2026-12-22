@@ -359,7 +359,7 @@ class _Pill extends StatelessWidget {
     child: GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: Motion.of(const Duration(milliseconds: 150)),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: Toon.box(on ? Toon.yellow : Toon.card, radius: 10, shadow: on ? 2 : 0),
         child: Text(
@@ -482,7 +482,7 @@ class _SharedTimerState extends State<_SharedTimer> {
         ),
         const SizedBox(height: 16),
         AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
+          duration: Motion.of(const Duration(milliseconds: 250)),
           padding: const EdgeInsets.symmetric(vertical: 18),
           decoration: Toon.box(now.done ? Toon.red : Toon.card, radius: 18, shadow: 3),
           child: Text(
@@ -679,7 +679,7 @@ class _TimerState extends State<_Timer> {
         ),
         const SizedBox(height: 16),
         AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
+          duration: Motion.of(const Duration(milliseconds: 250)),
           padding: const EdgeInsets.symmetric(vertical: 18),
           decoration: Toon.box(done ? Toon.red : Toon.card, radius: 18, shadow: 3),
           child: Text(

@@ -441,7 +441,7 @@ class _Pond extends StatelessWidget {
             width: 150,
             height: 96,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
+              duration: Motion.of(const Duration(milliseconds: 250)),
               decoration: BoxDecoration(
                 color: Toon.blue.withValues(alpha: glow ? 0.55 : 0.3),
                 borderRadius: BorderRadius.circular(48),
@@ -569,7 +569,12 @@ class _Opponent extends StatelessWidget {
     final ring = pickable ? Toon.yellow : (turn ? Toon.orange : Toon.card);
     return GestureDetector(
       key: Key('ask $player'),
-      onTap: pickable ? () => c.askPlayer(player) : null,
+      onTap: pickable
+          ? () {
+              Haptics.tap();
+              c.askPlayer(player);
+            }
+          : null,
       child: SizedBox(
         width: 108,
         height: 132,
@@ -604,7 +609,7 @@ class _Opponent extends StatelessWidget {
             Positioned(
               top: 28,
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: Motion.of(const Duration(milliseconds: 200)),
                 padding: EdgeInsets.all(pickable ? 5 : 3),
                 decoration: BoxDecoration(
                   color: ring,
@@ -684,7 +689,7 @@ class _Hand extends StatelessWidget {
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
                   key: ValueKey('h${card.id}'),
-                  duration: const Duration(milliseconds: 250),
+                  duration: Motion.of(const Duration(milliseconds: 250)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: c.selected == card.rank ? 0 : 18,
@@ -696,7 +701,12 @@ class _Hand extends StatelessWidget {
                         ? CardView(card: null, width: w, faceUp: false)
                         : GestureDetector(
                             key: ValueKey('card ${card.id}'),
-                            onTap: canPick ? () => c.pick(card.rank) : null,
+                            onTap: canPick
+                                ? () {
+                                    Haptics.tick();
+                                    c.pick(card.rank);
+                                  }
+                                : null,
                             child: CardView(card: card, width: w, glow: c.selected == card.rank),
                           ).lifts,
                   ),
@@ -768,7 +778,7 @@ class _Actions extends StatelessWidget {
       );
     }
     return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(const Duration(milliseconds: 200)),
       alignment: Alignment.bottomCenter,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: body),
     );

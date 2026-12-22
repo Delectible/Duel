@@ -353,7 +353,7 @@ class _Diver extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedOpacity(
-            duration: const Duration(milliseconds: 300),
+            duration: Motion.of(const Duration(milliseconds: 300)),
             opacity: st == SunkState.busted ? 0.45 : 1,
             child: Stack(
               clipBehavior: Clip.none,
@@ -547,7 +547,12 @@ class _Site extends StatelessWidget {
                 ? _EmptySlot(width: cardW)
                 : GestureDetector(
                     key: const Key('drift card'),
-                    onTap: choosing ? () => c.keep(drift: true) : null,
+                    onTap: choosing
+                        ? () {
+                            Haptics.tap();
+                            c.keep(drift: true);
+                          }
+                        : null,
                     child: DealIn(
                       key: ValueKey('drift ${c.drifts}'),
                       from: Offset(cardW * 1.2, 0),
@@ -573,7 +578,12 @@ class _Site extends StatelessWidget {
                 ? _EmptySlot(width: cardW, dashed: false)
                 : GestureDetector(
                     key: const Key('new card'),
-                    onTap: choosing ? () => c.keep(drift: false) : null,
+                    onTap: choosing
+                        ? () {
+                            Haptics.tap();
+                            c.keep(drift: false);
+                          }
+                        : null,
                     child: _Flip(
                       key: ValueKey('flip ${c.flips}'),
                       child: SunkCardView(

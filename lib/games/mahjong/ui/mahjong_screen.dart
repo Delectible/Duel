@@ -508,7 +508,12 @@ class _Table extends StatelessWidget {
             child: GestureDetector(
               key: Key('tile $i'),
               behavior: HitTestBehavior.opaque,
-              onTap: c.yourTurn ? () => c.tapTile(i) : null,
+              onTap: c.yourTurn
+                  ? () {
+                      Haptics.tick();
+                      c.tapTile(i);
+                    }
+                  : null,
               child: tile,
             ).lifts,
           ),

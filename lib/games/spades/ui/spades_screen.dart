@@ -571,7 +571,7 @@ class _Seat extends StatelessWidget {
           Positioned(
             top: 28,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: Motion.of(const Duration(milliseconds: 200)),
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: won ? Toon.green : (turn ? Toon.yellow : Toon.card),
@@ -647,7 +647,7 @@ class _YourTag extends StatelessWidget {
         ? Toon.yellow
         : Toon.card;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(const Duration(milliseconds: 200)),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: Toon.box(color, radius: 10, shadow: 2),
       child: Text(
@@ -753,7 +753,7 @@ class _Hand extends StatelessWidget {
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
                   key: ValueKey('h${card.id}'),
-                  duration: const Duration(milliseconds: 250),
+                  duration: Motion.of(const Duration(milliseconds: 250)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: playable.contains(card) ? 0 : 16,
@@ -768,7 +768,7 @@ class _Hand extends StatelessWidget {
                             key: ValueKey('card ${card.id}'),
                             onTap: playable.contains(card)
                                 ? () {
-                                    Haptics.tick();
+                                    Haptics.tap();
                                     c.play(card);
                                   }
                                 : null,
@@ -903,7 +903,7 @@ class _Controls extends StatelessWidget {
       );
     }
     return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(const Duration(milliseconds: 200)),
       alignment: Alignment.bottomCenter,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: body),
     );

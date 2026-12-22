@@ -396,7 +396,7 @@ class _BjLobbyState extends State<BjLobby> {
           padding: const EdgeInsets.symmetric(vertical: 30),
           child: Column(
             children: [
-              const CircularProgressIndicator(color: Casino.gold),
+              const ToonSpinner(),
               if (_waking) ...[
                 const SizedBox(height: 12),
                 Text(

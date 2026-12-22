@@ -364,11 +364,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Column(
                       children: [
-                        const SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(strokeWidth: 3, color: Lounge.gold),
-                        ),
+                        const ToonSpinner(),
                         const SizedBox(height: 12),
                         Text(
                           _waking ? 'Waking the tables…' : 'Finding the tables…',

@@ -1356,7 +1356,7 @@ class _TourneyTickerState extends State<TourneyTicker> {
   Widget build(BuildContext context) {
     final now = _now;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
+      duration: Motion.of(const Duration(milliseconds: 250)),
       transitionBuilder: (child, a) => FadeTransition(
         opacity: a,
         child: SlideTransition(
@@ -1452,7 +1452,7 @@ class TourneyNews extends StatelessWidget {
           if (tickerLine(e, me: me) case final l?) (e: e, line: l),
     ].firstOrNull;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
+      duration: Motion.of(const Duration(milliseconds: 300)),
       transitionBuilder: (child, a) => FadeTransition(
         opacity: a,
         child: SlideTransition(
@@ -1609,7 +1609,7 @@ class _NewsLine extends StatelessWidget {
       ),
       child: AnimatedOpacity(
         opacity: fade,
-        duration: const Duration(milliseconds: 900),
+        duration: Motion.of(const Duration(milliseconds: 900)),
         child: Container(
           margin: const EdgeInsets.only(top: 4),
           padding: const EdgeInsets.fromLTRB(0, 0, 8, 0),
@@ -1832,7 +1832,7 @@ class _FinalTableBannerState extends State<FinalTableBanner> {
     return IgnorePointer(
       child: AnimatedOpacity(
         opacity: _up ? 1 : 0,
-        duration: const Duration(milliseconds: 400),
+        duration: Motion.of(const Duration(milliseconds: 400)),
         child: Align(
           alignment: const Alignment(0, -0.25),
           child: _up

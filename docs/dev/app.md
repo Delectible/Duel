@@ -249,7 +249,7 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
     `EmptyState`, `CountDot`, `Tappable` (focus ring, Enter / Space).
   - Questions: `showToonDialog` (takes what `showDialog` takes) with a
     `ToonDialog` or `askToon`; sheets: `showToonSheet`; notices:
-    `toonSnack`. `Toon.theme()` also dresses stock dialogs, text
+    `toonSnack` (`duration:` for a quick one over the buttons it is about). `Toon.theme()` also dresses stock dialogs, text
     buttons, menus, snack bars and spinners, so old code matches.
   - Scale: `Toon.title/heading/label/body/note`, `Toon.gap4..gap24`,
     `Toon.lit` (on), `Toon.picked` (the selected one), `Toon.white`.

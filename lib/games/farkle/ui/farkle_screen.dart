@@ -318,7 +318,13 @@ class _Table extends StatelessWidget {
                               faded: landed && c.yours
                                   ? {for (var i = 0; i < g.rolled.length; i++) i}.difference(c.scoring)
                                   : const {},
-                              onTap: c.canPick ? c.tapDie : null,
+                              buzz: c.yours,
+                              onTap: c.canPick
+                                  ? (i) {
+                                      Haptics.tick();
+                                      c.tapDie(i);
+                                    }
+                                  : null,
                             ),
                           if (!showing && c.phase == FarklePhase.ready)
                             Center(
@@ -419,7 +425,7 @@ class _Player extends StatelessWidget {
       alignment: Alignment.topCenter,
       children: [
         AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: Motion.of(const Duration(milliseconds: 200)),
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 5),
           decoration: Toon.box(turn ? Tray.gold : Toon.card, radius: 12, shadow: turn ? 3 : 1),
           child: Column(

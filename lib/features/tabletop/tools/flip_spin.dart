@@ -547,7 +547,7 @@ class _CoinTossState extends State<CoinToss> with SingleTickerProviderStateMixin
                     top: box.maxHeight * 0.06,
                     child: AnimatedOpacity(
                       opacity: _landed && _results.isNotEmpty ? 1 : 0,
-                      duration: const Duration(milliseconds: 200),
+                      duration: Motion.of(const Duration(milliseconds: 200)),
                       child: Center(
                         child: Pop(
                           key: ValueKey(_results.length),

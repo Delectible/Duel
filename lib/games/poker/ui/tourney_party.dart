@@ -449,7 +449,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
       );
     }
     if (feed == null || c == null || ticket == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: ToonSpinner()));
     }
     final m = party.match?['id'] == _matchId ? party.match : null;
     final me = feed.me;

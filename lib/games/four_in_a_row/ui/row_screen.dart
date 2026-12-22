@@ -436,7 +436,7 @@ class _Player extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: Motion.of(const Duration(milliseconds: 200)),
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: active ? color : Toon.card,

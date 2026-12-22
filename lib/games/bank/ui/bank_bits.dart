@@ -146,13 +146,19 @@ class SwipeToRoll extends StatelessWidget {
   /// Under the dice while you can roll ("Swipe up to roll").
   final String? hint;
 
+  // Your throw: one tap of the phone, as for any move you make.
+  void _roll() {
+    Haptics.tap();
+    onRoll();
+  }
+
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: enabled ? onRoll : null,
+    onTap: enabled ? _roll : null,
     onVerticalDragEnd: enabled
         ? (d) {
-            if ((d.primaryVelocity ?? 0) < -150) onRoll();
+            if ((d.primaryVelocity ?? 0) < -150) _roll();
           }
         : null,
     child: Stack(

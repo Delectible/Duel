@@ -214,9 +214,18 @@ class CardView extends StatelessWidget {
     final gap = (w * 0.07).clamp(2.0, 4.0);
     // On its own layer: cards slide, flip and fan a lot, and a card's
     // paths needn't be drawn again each time it moves.
+    // A screen reader says the card ("Queen of hearts"), not its two glyphs.
+    return Semantics(
+      label: faceUp && c != null ? cardName(c) : 'A card, face down',
+      excludeSemantics: true,
+      child: _layers(w, h, r, gap, face),
+    );
+  }
+
+  Widget _layers(double w, double h, double r, double gap, Widget face) {
     return RepaintBoundary(
       child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 250),
+        duration: Motion.of(const Duration(milliseconds: 250)),
         opacity: dim ? 0.45 : 1,
         child: SizedBox(
           width: w,
@@ -242,7 +251,7 @@ class CardView extends StatelessWidget {
                 bottom: -gap,
                 child: IgnorePointer(
                   child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 250),
+                    duration: Motion.of(const Duration(milliseconds: 250)),
                     opacity: glow ? 1 : 0,
                     child: DecoratedBox(
                       decoration: BoxDecoration(

@@ -461,7 +461,7 @@ class _DrawPile extends StatelessWidget {
                             left: i * 2.0,
                             top: (layers - 1 - i) * 2.0,
                             child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
+                              duration: Motion.of(const Duration(milliseconds: 250)),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(width * 0.14),
                                 boxShadow: [
@@ -652,7 +652,7 @@ class _Opponent extends StatelessWidget {
           Positioned(
             top: 30,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: Motion.of(const Duration(milliseconds: 200)),
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: turn ? Toon.yellow : Toon.card,
@@ -770,7 +770,7 @@ class _Hand extends StatelessWidget {
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
                   key: ValueKey('h${card.id}'),
-                  duration: const Duration(milliseconds: 250),
+                  duration: Motion.of(const Duration(milliseconds: 250)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: playable.contains(card) || card == c.pendingEight ? 0 : 20,
@@ -782,7 +782,12 @@ class _Hand extends StatelessWidget {
                         ? CardView(card: null, width: w, faceUp: false)
                         : GestureDetector(
                             key: ValueKey('card ${card.id}'),
-                            onTap: playable.contains(card) ? () => c.play(card) : null,
+                            onTap: playable.contains(card)
+                                ? () {
+                                    Haptics.tap();
+                                    c.play(card);
+                                  }
+                                : null,
                             child: CardView(
                               card: card,
                               width: w,
@@ -913,7 +918,7 @@ class _Actions extends StatelessWidget {
       );
     }
     return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(const Duration(milliseconds: 200)),
       alignment: Alignment.bottomCenter,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: body),
     );

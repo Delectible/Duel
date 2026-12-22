@@ -249,7 +249,7 @@ class _TurnPickerState extends State<TurnPicker> with TickerProviderStateMixin {
                 child: IgnorePointer(
                   child: AnimatedOpacity(
                     opacity: _fingers.isEmpty ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: Motion.of(const Duration(milliseconds: 200)),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [

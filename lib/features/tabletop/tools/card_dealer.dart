@@ -84,7 +84,7 @@ class _CardDealerState extends State<CardDealer> {
     if (!mounted) return;
     final e = c.error;
     if (e != null) {
-      toonSnack(context, e);
+      toonSnack(context, e, duration: const Duration(seconds: 2));
       c.error = null;
     }
     final v = c.view;

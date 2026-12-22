@@ -599,7 +599,7 @@ class _Hand extends StatelessWidget {
               for (final (i, v) in hand.indexed)
                 AnimatedPositioned(
                   key: ValueKey('h$v'),
-                  duration: const Duration(milliseconds: 220),
+                  duration: Motion.of(const Duration(milliseconds: 220)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: c.selected == v ? 0 : 18,
@@ -609,7 +609,12 @@ class _Hand extends StatelessWidget {
                     from: const Offset(0, -160),
                     child: GestureDetector(
                       key: ValueKey('card $v'),
-                      onTap: c.canBid ? () => c.pick(v) : null,
+                      onTap: c.canBid
+                          ? () {
+                              Haptics.tick();
+                              c.pick(v);
+                            }
+                          : null,
                       child: CardView(
                         card: _card(v, gopsSuits[0]),
                         width: w,

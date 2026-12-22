@@ -203,7 +203,7 @@ class _ActionBarState extends State<ActionBar> {
 
   Widget _bar(BuildContext context) {
     return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(const Duration(milliseconds: 200)),
       curve: Curves.easeOut,
       alignment: Alignment.bottomCenter,
       child: Padding(

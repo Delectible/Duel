@@ -189,7 +189,7 @@ class _DiceTrayState extends State<DiceTray> {
                 children: [
                   AnimatedOpacity(
                     opacity: shown ? 1 : 0.3,
-                    duration: const Duration(milliseconds: 200),
+                    duration: Motion.of(const Duration(milliseconds: 200)),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                       decoration: Toon.box(Toon.yellow, radius: 14, shadow: 2),
@@ -309,6 +309,7 @@ class _DiceTrayState extends State<DiceTray> {
                               ThrownDice(
                                 values: _tray,
                                 roll: _rollId,
+                                buzz: true,
                                 size: size,
                                 area: area,
                                 hidden: _held,

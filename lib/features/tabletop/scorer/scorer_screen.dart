@@ -382,7 +382,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                           key: Key('preset ${p.id}'),
                           onTap: () => _pick(p),
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
+                            duration: Motion.of(const Duration(milliseconds: 150)),
                             width: 104,
                             padding: const EdgeInsets.all(8),
                             decoration: Toon.box(
@@ -630,7 +630,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
   void _changed() {
     final e = c.error;
     if (e != null && mounted) {
-      toonSnack(context, e);
+      toonSnack(context, e, duration: const Duration(seconds: 2));
       c.error = null;
     }
   }
@@ -1092,7 +1092,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
                           key: Key('step $s'),
                           onTap: () => setState(() => _step = i),
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
+                            duration: Motion.of(const Duration(milliseconds: 150)),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                             decoration: Toon.box(
                               i == _step ? Toon.yellow : Toon.card,

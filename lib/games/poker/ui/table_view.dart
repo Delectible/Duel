@@ -368,7 +368,7 @@ class TableView extends StatelessWidget {
             top: size.height * 0.22,
             child: Center(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
+                duration: Motion.of(const Duration(milliseconds: 300)),
                 // Once, as the hand is dealt (not again on the flop: the same
                 // notice twice at once would clash).
                 child:
@@ -770,7 +770,7 @@ class _ActionBubble extends StatelessWidget {
       ActionLabel.allIn => ('All-in!', Toon.red),
     };
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(const Duration(milliseconds: 200)),
       transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
       child: Container(
         key: ValueKey('$text${action.amount}'),

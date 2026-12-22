@@ -605,7 +605,7 @@ class _DiceRow extends StatelessWidget {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: size * 0.04),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: Motion.of(const Duration(milliseconds: 180)),
             decoration: lit.contains(i)
                 ? BoxDecoration(
                     borderRadius: BorderRadius.circular(size * 0.3),
@@ -616,7 +616,7 @@ class _DiceRow extends StatelessWidget {
                 : null,
             child: AnimatedScale(
               scale: lit.contains(i) ? 1.15 : 1,
-              duration: const Duration(milliseconds: 180),
+              duration: Motion.of(const Duration(milliseconds: 180)),
               child: d == 0
                   ? SizedBox.square(dimension: size)
                   : Die(d, size: size, angle: (i * 0.37 + d * 0.21) % 0.6 - 0.3),
@@ -657,10 +657,10 @@ class _Cup extends StatelessWidget {
       curve: Curves.easeOutBack,
       child: AnimatedRotation(
         turns: lifted ? -0.06 : 0,
-        duration: const Duration(milliseconds: 420),
+        duration: Motion.of(const Duration(milliseconds: 420)),
         child: AnimatedOpacity(
           opacity: lifted ? 0.55 : 1,
-          duration: const Duration(milliseconds: 420),
+          duration: Motion.of(const Duration(milliseconds: 420)),
           child: cup,
         ),
       ),
@@ -1045,25 +1045,25 @@ class _YourCup extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           children: [
             AnimatedPositioned(
-              duration: const Duration(milliseconds: 350),
+              duration: Motion.of(const Duration(milliseconds: 350)),
               curve: Curves.easeOutCubic,
               bottom: 4,
               left: 0,
               right: up ? cupW * 0.75 : 0,
               child: AnimatedOpacity(
                 opacity: up ? 1 : 0,
-                duration: const Duration(milliseconds: 250),
+                duration: Motion.of(const Duration(milliseconds: 250)),
                 child: _DiceRow(dice: dice, size: die, lit: lit),
               ),
             ),
             AnimatedPositioned(
-              duration: const Duration(milliseconds: 350),
+              duration: Motion.of(const Duration(milliseconds: 350)),
               curve: Curves.easeOutCubic,
               bottom: 0,
               left: up ? width - cupW * 0.85 : (width - cupW) / 2,
               child: AnimatedScale(
                 scale: up ? 0.6 : 1,
-                duration: const Duration(milliseconds: 350),
+                duration: Motion.of(const Duration(milliseconds: 350)),
                 child: _Cup(
                   color: Tavern.cups[0],
                   width: cupW,
@@ -1136,9 +1136,14 @@ class _Controls extends StatelessWidget {
                   opacity: c.canFace(f) ? 1 : 0.3,
                   child: GestureDetector(
                     key: Key('face $f'),
-                    onTap: c.canFace(f) ? () => c.setFace(f) : null,
+                    onTap: c.canFace(f)
+                        ? () {
+                            Haptics.tick();
+                            c.setFace(f);
+                          }
+                        : null,
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
+                      duration: Motion.of(const Duration(milliseconds: 150)),
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
                         color: c.pickFace == f ? Toon.yellow : Colors.transparent,

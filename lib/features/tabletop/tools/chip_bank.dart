@@ -387,7 +387,7 @@ class _ChipBankState extends State<ChipBank> {
   void _changed() {
     final e = c.error;
     if (e != null && mounted) {
-      toonSnack(context, e);
+      toonSnack(context, e, duration: const Duration(seconds: 2));
       c.error = null;
     }
     if (mounted) setState(() {});
@@ -1015,7 +1015,7 @@ class _ChipBankState extends State<ChipBank> {
           key: const Key('pot'),
           onTap: atTable && t.middle > 0 ? () => setState(() => _paying = !_paying) : null,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: Motion.of(const Duration(milliseconds: 150)),
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               shape: BoxShape.circle,

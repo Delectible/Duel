@@ -319,7 +319,7 @@ class CaptainBoo extends StatelessWidget {
       offset: Offset(shake, bob + hop),
       child: AnimatedScale(
         scale: scale,
-        duration: const Duration(milliseconds: 260),
+        duration: Motion.of(const Duration(milliseconds: 260)),
         curve: Curves.easeOutBack,
         child: CustomPaint(size: Size.square(size), painter: _BooPainter(t, mood, lookX)),
       ),
