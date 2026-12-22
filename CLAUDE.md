@@ -50,9 +50,11 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
 - **Changelog:** every request gets a numbered item in `docs/CHANGELOG.md`:
   `[~]` when started, `[x] → version · date · commit` when landed (a
   docs-only "Changelog: x.y.z" commit after the release).
-- **Release checklist artifact:** https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1
-  (db collection `items`). Luca's standing OK: tick, add and update items
-  whenever work lands or new to-dos come up.
+- **Roadmap artifact** (Luca edits it; you read it):
+  https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1, db collection `items`
+  (fields and rules: `docs/dev/roadmap.md`). "Carry out the roadmap" =
+  build the items with status `go`, from what's written in them. Luca's
+  standing OK: add and update items whenever work lands or ideas come up.
 
 ## Never
 - Commit the upload keystore or any secret (`ANDROID_KEYSTORE_*`,
