@@ -743,8 +743,9 @@ class _HandEntry extends StatelessWidget {
 // --- Pot odds and outs ---------------------------------------------------------
 
 /// Under your buttons: what the call costs against the pot, and your outs.
-/// Null when there's nothing to say.
-String? oddsLine(PokerController c) {
+/// Null when there's nothing to say. [short]: fits one line of the side
+/// panel, where a second would push Fold off a small phone.
+String? oddsLine(PokerController c, {bool short = false}) {
   final h = c.hand;
   final me = c.handPlayer(0);
   if (h == null || me == null || me.hole.length < 2) return null;
@@ -757,14 +758,17 @@ String? oddsLine(PokerController c) {
     final call = legal.callAmount;
     final pot = h.pot;
     final ratio = pot / call;
-    parts.add(
-      'Pot odds ${ratio >= 10 ? ratio.round() : ratio.toStringAsFixed(1)} : 1 · '
-      'you need ${_pct(call / (pot + call))}',
-    );
+    final odds = '${ratio >= 10 ? ratio.round() : ratio.toStringAsFixed(1)} : 1';
+    final need = _pct(call / (pot + call));
+    parts.add(short ? 'Pot $odds, need $need' : 'Pot odds $odds · you need $need');
   }
   final o = h.board.length >= 3 && h.board.length < 5 ? outs(me.hole, h.board) : null;
   if (o != null && o.outs > 0) {
-    parts.add('${o.outs} outs · ${_pct(o.chance)} to hit${h.board.length == 3 ? ' by the river' : ''}');
+    parts.add(
+      short
+          ? '${o.outs} outs, ${_pct(o.chance)}'
+          : '${o.outs} outs · ${_pct(o.chance)} to hit${h.board.length == 3 ? ' by the river' : ''}',
+    );
   }
   return parts.isEmpty ? null : parts.join('  ·  ');
 }

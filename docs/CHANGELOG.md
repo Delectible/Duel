@@ -912,6 +912,8 @@ For 1.14.0, from the roadmap's planned items; waits for Luca's push.
   spikes; steps for the cloud alerts.
 - [~] **74.4 Shuffles too big to guess**: 62-bit seeds for every online
   game and shared table, not only the four in 74.1.
+- [~] **74.5 Hold'em on a small phone held sideways**: the odds stay on
+  one line, so Fold is never pushed off the screen.
 
 ### 73. Road to 2.0, the public release (requested 2026-12-22)
 

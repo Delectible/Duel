@@ -215,7 +215,9 @@ void main() {
       // holds its clocks: Sam's claims what's due by hand, as his phone
       // would.)
       Away.set(true);
-      for (var i = 0; i < 400 && find.byKey(const Key('im back')).evaluate().isEmpty; i++) {
+      bool folded() => (tourney(luca)?.byId(luca.uid!)?.autoFolds ?? 0) > 0;
+      // (A clock that runs out checks when it can: wait for a fold too.)
+      for (var i = 0; i < 400 && (!folded() || find.byKey(const Key('im back')).evaluate().isEmpty); i++) {
         await wait(500);
         await samPlays(sam);
         await run(sam.claimTimeout);

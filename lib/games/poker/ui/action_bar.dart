@@ -454,24 +454,31 @@ class _ActionBarState extends State<ActionBar> {
     final row = stacked
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: buttons.reversed.toList())
         : Row(children: buttons);
-    final odds = (AccountScope.maybeRead(context)?.pokerOdds ?? true) ? oddsLine(c) : null;
+    final side = SidePanel.of(context);
+    final odds = (AccountScope.maybeRead(context)?.pokerOdds ?? true) ? oddsLine(c, short: side) : null;
     if (odds == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text(
-            odds,
-            key: const Key('odds'),
-            textAlign: TextAlign.center,
-            style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+          child: _oneLineIf(
+            side,
+            Text(
+              odds,
+              key: const Key('odds'),
+              textAlign: TextAlign.center,
+              style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+            ),
           ),
         ),
         row,
       ],
     );
   }
+
+  static Widget _oneLineIf(bool side, Widget child) =>
+      side ? FittedBox(fit: BoxFit.scaleDown, child: child) : child;
 
   Widget _raisePanel() {
     final h = c.hand!;
