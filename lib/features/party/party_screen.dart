@@ -56,6 +56,9 @@ class _PartyScreenState extends State<PartyScreen> {
     AccountScope.read(context).partyScreen = true;
   }
 
+  /// The join QR, asked for while others are already here.
+  var _qr = false;
+
   @override
   void dispose() {
     Arrival.seen();
@@ -441,10 +444,27 @@ class _PartyScreenState extends State<PartyScreen> {
                     ),
                   ),
                 ),
+                // With company the QR folds away; one tap brings it back
+                // for the next person in the room.
+                if (!alone && code.isNotEmpty)
+                  ToonButton(
+                    key: const Key('show qr'),
+                    color: Toon.card,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    onPressed: () => setState(() => _qr = !_qr),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.qr_code_2_rounded, size: 20),
+                        const SizedBox(width: 6),
+                        Text(_qr ? 'Hide QR' : 'QR', style: Toon.text(16)),
+                      ],
+                    ),
+                  ),
               ],
             ),
             // Waiting for someone: the link as a QR, for a friend beside you.
-            if (alone && code.isNotEmpty) ...[
+            if ((alone || _qr) && code.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(8),

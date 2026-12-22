@@ -152,6 +152,17 @@ void main() {
     await wait(600);
     expect(TallyLine.standings(luca.party), isEmpty);
     expect(find.byKey(const Key('tally')), findsNothing);
+    // In the lobby with company: the QR is a tap away for the next arrival.
+    Navigator.of(tester.element(find.byType(Scaffold).last)).push(
+      MaterialPageRoute<void>(builder: (_) => const PartyScreen()),
+    );
+    await wait(900);
+    expect(find.byKey(const Key('party qr')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('show qr')));
+    await tester.tap(find.byKey(const Key('show qr')));
+    await wait();
+    expect(find.byKey(const Key('party qr')), findsOneWidget);
+    await shot(tester, 'j5_qr_with_company');
     // Game one: Sam walks out of a one-on-one, so it's Luca's.
     expect(await run(() => luca.party.start('connect4')), isNull);
     await wait(900);
