@@ -6,6 +6,7 @@ import '../../core/online/party.dart';
 import '../../core/session/away.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
+import 'arrival.dart';
 import '../../core/session/places.dart';
 
 /// Leaving and coming back to a party's game, the same on every screen:
@@ -389,6 +390,9 @@ Future<void> pushGame(NavigatorState nav, PartyService party, Widget Function(Pa
   );
   // A jump (a notification, say) opens over it, never closes it.
   Jump.keep(route);
+  // A game that's new to you: where the rules are, in passing.
+  firstGameHint(nav, party.account, party.match?['game'] as String?);
+  Arrival.seen();
   return nav.push(route).whenComplete(() {
     if (!built) party.onScreen = false;
   });

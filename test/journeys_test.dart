@@ -56,7 +56,12 @@ void main() {
       await run(() => p.social.hello(force: true));
     }
     await tester.pumpWidget(
-      DuelApp(account: ana.account, setup: PlaySetup(party: ana.party), party: ana.party, welcome: true),
+      DuelApp(
+        account: ana.account,
+        setup: PlaySetup(party: ana.party),
+        party: ana.party,
+        welcome: true,
+      ),
     );
     await wait();
   }
@@ -77,8 +82,7 @@ void main() {
   };
 
   for (final MapEntry(key: device, value: size) in sizes.entries) {
-    void use(WidgetTester tester) =>
-        device == 'laptop' ? useDesktop(tester, size) : usePhone(tester, size);
+    void use(WidgetTester tester) => device == 'laptop' ? useDesktop(tester, size) : usePhone(tester, size);
 
     testWidgets('$device: a first-timer opens an invite to Goofspiel', (tester) async {
       use(tester);
@@ -86,6 +90,9 @@ void main() {
       expect(await run(() => sam.party.create()), isNull);
       JoinLink.arrived('/j/${sam.party.code!}');
       await wait(600);
+      // Before a name: whose party the link leads to.
+      expect(find.byKey(const Key('invite hello')), findsOneWidget);
+      expect(find.text('Sam dealt you in'), findsOneWidget);
       await shot(tester, 'j1_${device}_1_first_run');
       await tester.enterText(find.byKey(const Key('welcome name')), 'Ana');
       await tester.pump();
@@ -94,11 +101,18 @@ void main() {
       await wait(1500);
       expect(ana.party.partyId, sam.party.partyId);
       expect(find.byType(PartyScreen), findsOneWidget);
+      expect(find.byKey(const Key('arrival')), findsOneWidget);
+      expect(find.text('You’re in Sam’s party'), findsOneWidget);
       await shot(tester, 'j1_${device}_2_in_the_party');
       expect(await run(() => sam.party.start('gops')), isNull);
       await wait(1500);
       await shot(tester, 'j1_${device}_3_game_starts');
       expect(ana.party.inGame, isTrue);
+      // Never played it: where the rules are, taking no taps.
+      expect(find.byKey(const Key('first game hint')), findsOneWidget);
+      expect(find.textContaining('New to Goofspiel'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 8));
+      expect(find.byKey(const Key('first game hint')), findsNothing, reason: 'gone by itself');
       await close();
     });
 
@@ -110,12 +124,18 @@ void main() {
       expect(await run(() => sam.party.start('gops')), isNull);
       JoinLink.arrived('/j/${sam.party.code!}');
       await wait(600);
+      expect(find.textContaining('Goofspiel is on'), findsOneWidget);
+      await shot(tester, 'j1_${device}_4a_first_run_game_on');
       await tester.enterText(find.byKey(const Key('welcome name')), 'Ana');
       await tester.pump();
       await tester.ensureVisible(find.byKey(const Key('welcome go')));
       await tester.tap(find.byKey(const Key('welcome go')));
       await wait(2000);
       expect(ana.party.partyId, sam.party.partyId);
+      // No lobby, no Watch button: the table, watching.
+      expect(ana.party.watching, isTrue);
+      expect(ana.party.onScreen, isTrue, reason: 'the game is on screen');
+      expect(find.byType(PartyScreen, skipOffstage: false), findsOneWidget, reason: 'one step back');
       await shot(tester, 'j1_${device}_4_joined_mid_game');
       await close();
     });

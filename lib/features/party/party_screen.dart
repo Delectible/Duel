@@ -20,6 +20,7 @@ import '../moderator/report.dart';
 import '../friends/add_friend.dart';
 import '../friends/link_device.dart' show QrPicture;
 import '../tabletop/helpers.dart';
+import 'arrival.dart';
 import 'lobby.dart';
 import 'quick_invite.dart';
 import '../../core/table/table_bits.dart';
@@ -56,6 +57,7 @@ class _PartyScreenState extends State<PartyScreen> {
 
   @override
   void dispose() {
+    Arrival.seen();
     _code.dispose();
     super.dispose();
   }
@@ -374,7 +376,10 @@ class _PartyScreenState extends State<PartyScreen> {
   List<Widget> _inParty(PartyService party) {
     final code = party.code ?? '';
     final alone = party.size < 2;
+    final arrived = ArrivalCard.shows(party);
     return [
+      // Just in by an invite: whose party, and what happens next.
+      ArrivalCard(party: party),
       NowPlaying(party: party),
       // The Tabletop helper the party has open, when it isn't on screen.
       const HelperBanner(),
@@ -450,23 +455,25 @@ class _PartyScreenState extends State<PartyScreen> {
         ),
       ),
       const SizedBox(height: 12),
-      Text(
-        alone
-            ? 'Send your friend the link (or the code). When they open it, or type the code in, '
-                  'they pop up here.'
-            : switch (party.mode) {
-                'vote' =>
-                  'Everyone is here. Each of you votes for a game on the home screen; '
-                      'when everyone has voted, the winner starts (a coin toss on a tie).'
-                      '${party.votes.isEmpty ? '' : ' ${party.votes.length} of ${party.members.length} voted.'}',
-                'first' => 'Everyone is here. Whoever picks a game first on the home screen starts it.',
-                _ =>
-                  party.isHost
-                      ? 'Everyone is here. Pick a game on the home screen and it starts for everyone.'
-                      : '${party.hostName} picks the game. It starts here by itself.',
-              },
-        style: Toon.text(16, weight: FontWeight.w500),
-      ),
+      // (The arrival card has just said it.)
+      if (!arrived)
+        Text(
+          alone
+              ? 'Send your friend the link (or the code). When they open it, or type the code in, '
+                    'they pop up here.'
+              : switch (party.mode) {
+                  'vote' =>
+                    'Everyone is here. Each of you votes for a game on the home screen; '
+                        'when everyone has voted, the winner starts (a coin toss on a tie).'
+                        '${party.votes.isEmpty ? '' : ' ${party.votes.length} of ${party.members.length} voted.'}',
+                  'first' => 'Everyone is here. Whoever picks a game first on the home screen starts it.',
+                  _ =>
+                    party.isHost
+                        ? 'Everyone is here. Pick a game on the home screen and it starts for everyone.'
+                        : '${party.hostName} picks the game. It starts here by itself.',
+                },
+          style: Toon.text(16, weight: FontWeight.w500),
+        ),
       const SizedBox(height: 12),
       if (!alone && party.isHost)
         ToonButton(

@@ -8,6 +8,7 @@ import '../../core/theme/ghost_mark.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../friends/link_device.dart';
+import '../party/arrival.dart';
 
 /// The first open (the real app): your name, or link this device to the
 /// player you already are on another. Shown in place of [child] until a
@@ -81,6 +82,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
     ];
     final form = [
+      // Opened by an invite link: whose party it leads to.
+      const InviteHello(),
       Text('What should we call you?', style: Toon.text(17)),
       const SizedBox(height: 6),
       ToonBox(

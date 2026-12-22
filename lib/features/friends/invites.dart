@@ -10,6 +10,8 @@ import '../../core/online/push.dart';
 import '../../core/online/social.dart';
 import '../../core/session/seats.dart';
 import '../../core/theme/toon.dart';
+import '../party/arrival.dart';
+import '../party/lobby.dart';
 import '../party/party_screen.dart';
 import '../party/rematch_notice.dart';
 import '../tabletop/helper_session.dart';
@@ -316,6 +318,12 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
     if (seat != null) await Seats.leaveAll();
     if (!context.mounted) return;
     if (await party.join(code) case final error?) return say(error);
+    // Just in: the party screen says so (whose party, what happens next).
+    Arrival.came(party.partyId);
+    // A game is on there: its table, once the match has arrived.
+    if (party.nowPlaying != null) {
+      await _until(party, () => party.playing || party.nowPlaying == null, const Duration(seconds: 3));
+    }
   }
   if (!context.mounted) return;
   // The party has a Tabletop helper open (Bank! at the table, the chip
@@ -331,7 +339,9 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
   // there: you're in the next one).
   unawaited(
     jump(nav, Place.party, open: () => nav.push(placeRoute(Place.party, (_) => const PartyScreen()))),
-  );
+  ); // Came in while the party's game is on: straight to its table to watch
+  // (the party is one step back); the next game deals you in.
+  if (party.watching && context.mounted) openGame(context, party);
 }
 
 /// Waits (at most [most]) until [ok] says so, checking as [party] changes.
