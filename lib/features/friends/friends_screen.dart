@@ -88,6 +88,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
         ),
         const SizedBox(width: 12),
         Text('Friends', style: Toon.text(26, weight: FontWeight.w700)),
+        LineStatus(party: social?.party),
       ],
     );
     if (social == null) {
@@ -110,21 +111,18 @@ class _FriendsScreenState extends State<FriendsScreen> {
     return DoingMark(
       doing: DoingNow.menu,
       child: Scaffold(
-        body: LineStatus(
-          party: social.party,
-          child: ListenableBuilder(
-            listenable: social.friends,
-            builder: (context, _) => SplitPage(
-              left: [
-                header,
-                const SizedBox(height: 16),
-                // Your party's Tabletop helper, open and not on screen.
-                const HelperBanner(),
-                ..._yourCode(social),
-                ..._add(social),
-              ],
-              right: _list(social),
-            ),
+        body: ListenableBuilder(
+          listenable: social.friends,
+          builder: (context, _) => SplitPage(
+            left: [
+              header,
+              const SizedBox(height: 16),
+              // Your party's Tabletop helper, open and not on screen.
+              const HelperBanner(),
+              ..._yourCode(social),
+              ..._add(social),
+            ],
+            right: _list(social),
           ),
         ),
       ),

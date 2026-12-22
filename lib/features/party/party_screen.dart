@@ -120,6 +120,8 @@ class _PartyScreenState extends State<PartyScreen> {
         ),
         const SizedBox(width: 12),
         Text('Your party', style: Toon.text(26, weight: FontWeight.w700)),
+        // The same chip as in a game while calls aren't getting through.
+        LineStatus(party: party),
       ],
     );
     if (party == null) {
@@ -158,18 +160,14 @@ class _PartyScreenState extends State<PartyScreen> {
     return DoingMark(
       doing: const DoingNow('party'),
       child: Scaffold(
-        // The same chip as in a game while calls aren't getting through.
-        body: LineStatus(
-          party: party,
-          child: SplitPage(
-            left: [
-              header,
-              const SizedBox(height: 16),
-              ...party.inParty ? _inParty(party) : _start(party),
-              ..._friends(party),
-            ],
-            right: party.inParty ? _members(party) : _join(party),
-          ),
+        body: SplitPage(
+          left: [
+            header,
+            const SizedBox(height: 16),
+            ...party.inParty ? _inParty(party) : _start(party),
+            ..._friends(party),
+          ],
+          right: party.inParty ? _members(party) : _join(party),
         ),
       ),
     );

@@ -132,7 +132,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     takes no taps and is out of the tree while all is well (the old one
     kept a spinner turning unseen: a frame every 16 ms all game long).
     `ReconnectingBar` places it under a game's top bar; `LineStatus`
-    floats it over a menu (party, friends). A new online screen uses one
+    puts it at the end of a menu's header row (party, friends), and asks
+    the referee again every 6 s while it's up. A new online screen uses one
     of the two with `party.trouble`; never its own spinner or wording.
   - A press whose call is on its way shows on the button that sent it:
     `Pending(on:, child: label)` (`controls.dart`; party Start / Join /

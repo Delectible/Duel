@@ -178,26 +178,19 @@ class ReconnectingBar extends StatelessWidget {
   );
 }
 
-/// A menu screen that talks to the referee (the party, friends): [child]
-/// with the same chip floating over its top, following [party]'s line
-/// (nothing at all offline, where [party] is null).
+/// A menu screen that talks to the referee (the party, friends): the same
+/// chip for the end of its header row, following [party]'s line (nothing
+/// at all offline, where [party] is null). It takes what room is left
+/// after the title, shrinking a little on a narrow phone.
 ///
 /// A game asks the referee something every few seconds anyway; a menu
 /// doesn't, so while the chip is up this asks ([probeEvery]: a hello,
 /// which the referee only writes down when something changed) until an
 /// answer comes: "Reconnecting…" is then true, and it clears by itself.
 class LineStatus extends StatefulWidget {
-  const LineStatus({
-    super.key,
-    required this.party,
-    required this.child,
-    this.top = 6,
-    this.probeEvery = const Duration(seconds: 6),
-  });
+  const LineStatus({super.key, required this.party, this.probeEvery = const Duration(seconds: 6)});
 
   final PartyService? party;
-  final Widget child;
-  final double top;
   final Duration probeEvery;
 
   @override
@@ -256,16 +249,20 @@ class _LineStatusState extends State<LineStatus> {
   @override
   Widget build(BuildContext context) {
     final party = widget.party;
-    if (party == null) return widget.child;
-    return Stack(
-      children: [
-        widget.child,
-        // Its own listener: the screen under it isn't rebuilt for the chip.
-        ListenableBuilder(
-          listenable: party,
-          builder: (context, _) => ReconnectingBar(on: party.trouble, top: widget.top),
+    if (party == null) return const SizedBox.shrink();
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          // Its own listener: the screen isn't rebuilt for the chip.
+          child: ListenableBuilder(
+            listenable: party,
+            builder: (context, _) => Reconnecting(on: party.trouble),
+          ),
         ),
-      ],
+      ),
     );
   }
 }

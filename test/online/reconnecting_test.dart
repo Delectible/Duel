@@ -170,7 +170,7 @@ void menuTests() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: LineStatus(party: party, child: const SizedBox.expand()),
+          body: Row(children: [LineStatus(party: party)]),
         ),
       ),
     );

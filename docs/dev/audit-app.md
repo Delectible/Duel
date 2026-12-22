@@ -30,8 +30,10 @@ from a local `flutter build web --wasm --release` driven by Playwright.
 stopped, so an online game at rest asked for a frame every 16 ms (8 ms
 on a 120 Hz phone) for a spinner nobody could see: battery and heat on
 phones, a full-window redraw each time in the browser. Every party game,
-tournaments and online blackjack had it. Measured: 100 of 100 looks had
-a frame pending; now 0 at rest but the game's own once-a-second clock.
+tournaments and online blackjack had it. Measured: the old chip alone,
+switched off, always had a frame pending; an online Four in a Row at
+rest now asks for a frame in fewer than 15 of 100 looks 50 ms apart
+(its once-a-second clock), which `idle_online_test.dart` holds.
 
 **2. Home was rebuilt under every other screen** (fixed). Home depends
 on the account and the party; both change constantly (every move of an
@@ -97,8 +99,8 @@ Smaller, looked at and fine:
   the tree while all is well; waits 0.9 s before showing; "Reconnecting…"
   with `ToonSpinner`, eased by `Motion`; "Back online" for 1.6 s; takes
   no taps. Same widget API, so every game got it without being touched.
-  The party and friends screens float it too, and while it's up on a
-  menu the screen asks the referee again every 6 s until an answer
+  The party and friends screens show it at the end of their header
+  row, and while it's up on a menu the screen asks the referee again every 6 s until an answer
   comes (a game already asks every few seconds).
 - **Quick second tries** (`RefereeHttp`): see `online.md`, "The line and
   its chip". Only for calls where twice does nothing twice; the list is
@@ -161,9 +163,9 @@ is fetched a track at a time when played. Unchanged by this work
 - **The curtain's 2.6 s minimum** (above): Luca's call.
 - **Sound loading order** on phones: needs the phone's numbers first.
 - **Settings and the Store rebuild whole on any account change** (491 /
-  443 widgets per slider tick or balance change). Visible screens, and
-  smooth in the browser build; narrowing them means threading selectors
-  through screens another change has just restyled. If the `Frames`
+  443 widgets per slider tick or balance change). Not measured on a
+  phone; narrowing them means threading selectors through screens
+  another change has just restyled. If the `Frames`
   line shows late frames while dragging a slider, that's where to look.
 - **The music is in the app** (29 MB of the download). Streaming it
   would shrink the install but break music offline; a product decision.
