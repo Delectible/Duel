@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duel_engine/poker/cash.dart';
 
 import '../session/away.dart';
+import 'features.dart';
 import 'party.dart';
 
 /// The shared cash tables, through the referee: the lobby (every table,
@@ -21,12 +22,16 @@ class CashService {
   /// tables.
   /// [elsewhere]: the other kind of table you're sitting at ({kind, id,
   /// name}): one seat at a time, so it's left first.
-  Future<({List<Doc> tables, String? mine, Doc? elsewhere})> lobby({
+  /// [shared] false: the shared tables are closed for now (a moderators'
+  /// switch): [tables] holds at most the one you're still sitting at.
+  Future<({List<Doc> tables, String? mine, Doc? elsewhere, bool shared})> lobby({
     Duration limit = const Duration(seconds: 5),
   }) async {
     await party.signedIn().timeout(limit);
     final r = await backend.call('/v1/cash').timeout(limit);
+    Features.of(party)?.heard(r);
     return (
+      shared: r['shared'] != false,
       tables: [for (final t in (r['tables'] as List?) ?? const []) (t as Map).cast<String, Object?>()],
       mine: r['mine'] as String?,
       elsewhere: (r['elsewhere'] as Map?)?.cast<String, Object?>(),

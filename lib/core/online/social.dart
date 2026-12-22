@@ -8,6 +8,7 @@ import '../app_info.dart';
 import '../session/away.dart';
 import 'blocks.dart';
 import 'devices.dart';
+import 'features.dart';
 import 'doing.dart';
 import 'friends_service.dart';
 import 'identity.dart';
@@ -280,6 +281,7 @@ class Social extends ChangeNotifier {
       _lastSent = text;
       _quietBeats = 0;
       if (r['owner'] == false) return await _movedAway(deleted: r['deleted'] == true);
+      Features.of(party)?.heard(r);
       // An older referee (no `beats`): the heartbeat every time, and said
       // again without a `beat`. (And back, should it change.)
       if (_slow != (r['beats'] == 1)) {

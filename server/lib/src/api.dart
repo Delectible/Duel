@@ -188,7 +188,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
         ),
       ),
     )
-    ..post('/v1/cash', (Request q) => call(q, (p, _) => referee.cashLobby(p)))
+    ..post('/v1/cash', (Request q) => call(q, (p, _) => referee.cashLobbyFor(p)))
     ..post(
       '/v1/cash/<stake>/sit',
       (Request q, String stake) => call(
@@ -269,8 +269,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod}) {
     )
     ..post(
       '/v1/bj',
-      (Request q) =>
-          call(q, (p, b) => referee.bjLobby(p, party: b['party'] is String ? b['party']! as String : null)),
+      (Request q) => call(
+        q,
+        (p, b) => referee.bjLobbyFor(p, party: b['party'] is String ? b['party']! as String : null),
+      ),
     )
     ..post(
       '/v1/bj/<table>/sit',

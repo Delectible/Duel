@@ -1009,6 +1009,20 @@ void main() {
       'minutes': 60,
     });
 
+    // The switches: the shared tables (asked first), and the versions.
+    await open(tester, const Key('mod shared tables'));
+    expect(find.text('Open the shared tables?'), findsOneWidget);
+    await shot(tester, 'mod_switches');
+    await tester.tap(find.byKey(const Key('mod go')));
+    await settle(tester);
+    expect(last(), {'kind': 'features', 'sharedTables': true});
+    await tester.ensureVisible(find.byKey(const Key('mod min version')));
+    await tester.enterText(find.byKey(const Key('mod min version')), '2.0.0');
+    await open(tester, const Key('mod versions save'));
+    await tester.tap(find.byKey(const Key('mod go')));
+    await settle(tester);
+    expect(last(), {'kind': 'features', 'minVersion': '2.0.0', 'latestVersion': ''});
+
     expect(find.byKey(const Key('mod held u7')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('mod word')));
     await tester.enterText(find.byKey(const Key('mod word')), 'blorp');

@@ -109,6 +109,7 @@ extension Sanctions on Referee {
     }
     final until = _notices[this]?.doc?['until'];
     if (until is int && until <= _now) await notice(fresh: true);
+    await _featureGate(path);
     final held = heldAgainst(p.uid);
     if (held.isEmpty) return p;
     if (held['sus'] case final Doc sus when _withOthers(path)) {

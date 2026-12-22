@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:duel_engine/blackjack/bj_tables.dart';
 
 import '../session/away.dart';
+import 'features.dart';
 import 'party.dart';
 
 /// The shared blackjack tables, through the referee: the lobby (every
@@ -24,12 +25,16 @@ class BjService {
   /// [home]: your party's home table (null: none set up yet, or no party);
   /// [homes]: whether the referee has home tables at all (an older one
   /// doesn't). The home table you sit at is in [tables] too.
-  Future<({List<Doc> tables, String? mine, Doc? elsewhere, Doc? home, bool homes})> lobby({
+  /// [shared] false: the shared tables are closed for now (a moderators'
+  /// switch): only home tables come back.
+  Future<({List<Doc> tables, String? mine, Doc? elsewhere, Doc? home, bool homes, bool shared})> lobby({
     Duration limit = const Duration(seconds: 5),
   }) async {
     await party.signedIn().timeout(limit);
     final r = await backend.call('/v1/bj', {'party': ?party.partyId}).timeout(limit);
+    Features.of(party)?.heard(r);
     return (
+      shared: r['shared'] != false,
       tables: [for (final t in (r['tables'] as List?) ?? const []) (t as Map).cast<String, Object?>()],
       mine: r['mine'] as String?,
       elsewhere: (r['elsewhere'] as Map?)?.cast<String, Object?>(),

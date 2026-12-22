@@ -949,6 +949,7 @@ class ModDesk {
             for (final f in mods) {'uid': f.id, ...f.doc},
           ],
           'notice': await referee.notice(fresh: true),
+          'features': {...await referee.features(fresh: true), ...await referee.featuresForApps()},
           'words': config['words'] ?? const <Object?>[],
           'allow': config['allow'] ?? const <Object?>[],
           'held': [
@@ -1054,6 +1055,17 @@ class ModDesk {
             paused: body['paused'] == true,
             by: by,
             minutes: _int(body['minutes']),
+          ),
+        },
+      ),
+      'features' => (
+        'features',
+        {
+          'features': await referee.setFeatures(
+            sharedTables: body['sharedTables'] is bool ? body['sharedTables']! as bool : null,
+            minVersion: body['minVersion'] is String ? (body['minVersion']! as String).trim() : null,
+            latestVersion: body['latestVersion'] is String ? (body['latestVersion']! as String).trim() : null,
+            by: by,
           ),
         },
       ),

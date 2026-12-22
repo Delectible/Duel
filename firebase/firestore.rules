@@ -138,6 +138,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // The moderators' switches (shared tables open or closed, the versions
+    // behind "Update Duel"): nothing private; the referee writes them.
+    match /config/features {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Everything else: no.
     match /{document=**} {
       allow read, write: if false;

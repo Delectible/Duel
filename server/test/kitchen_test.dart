@@ -18,7 +18,7 @@ void main() {
   setUp(() async {
     store = MemoryStore();
     now = DateTime.utc(2026, 12, 20, 12);
-    ref = Referee(store, rng: Random(11), clock: () => now);
+    ref = Referee(store, rng: Random(11), clock: () => now)..sharedTablesUnset = true;
     await ref.wallet(luca, carry: 3000);
   });
 

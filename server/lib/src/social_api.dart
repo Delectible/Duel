@@ -29,7 +29,14 @@ void socialRoutes(
 ) {
   String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
   r
-    ..post('/v1/hello', (Request q) => call(q, referee.hello))
+    // (`features`: the moderators' switches, from this instance's copy.)
+    ..post(
+      '/v1/hello',
+      (Request q) => call(q, (p, b) async {
+        final r = await referee.hello(p, b);
+        return r['owner'] == true ? {...r, 'features': await referee.featuresForApps()} : r;
+      }),
+    )
     ..post(
       '/v1/restore',
       (Request q) => call(q, (p, b) => referee.restore(p, '${b['uid'] ?? ''}', '${b['key'] ?? ''}')),

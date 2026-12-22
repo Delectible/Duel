@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/cash_service.dart';
+import '../../../core/online/features.dart';
 import '../../../core/online/doing.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/where_switch.dart';
@@ -66,6 +67,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
   /// The switch: shared tables (Online) or this phone's (Local).
   var _want = false;
 
+  /// The shared tables are closed for now (a moderators' switch): this
+  /// device's tables, and no switch to somewhere that isn't there.
+  var _closed = false;
+
   /// Online picked but the shared tables couldn't be reached.
   String? _problem;
 
@@ -91,8 +96,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     final party = PlaySetupScope.read(context)?.party;
     if (party != null) {
       _service = CashService(party);
-      _finding = true;
-      _want = true;
+      // Known closed from the last answer: no waiting on them.
+      _closed = Features.of(party)?.sharedTables == false;
+      _finding = !_closed;
+      _want = !_closed;
     }
     unawaited(_load(first: true));
     // The tables move on while you watch; offline, it keeps trying. Only
@@ -118,17 +125,23 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         final r = await service.lobby(limit: Duration(seconds: first ? 25 : 8));
         _wakeNote?.cancel();
         if (!mounted) return;
-        setState(() {
-          _finding = false;
-          _waking = false;
-          _elsewhere = r.elsewhere;
-          _online = true;
-          _problem = null;
-          _mine = r.mine;
-          _docs = {for (final d in r.tables) '${d['stake']}': d};
-          _tables = [for (final d in r.tables) CashTableState.fromJson(d)];
-        });
-        return;
+        // Closed, and you're not still sitting at one: this device's tables.
+        _closed = !r.shared && r.mine == null;
+        if (_closed) {
+          _want = false;
+        } else {
+          setState(() {
+            _finding = false;
+            _waking = false;
+            _elsewhere = r.elsewhere;
+            _online = true;
+            _problem = null;
+            _mine = r.mine;
+            _docs = {for (final d in r.tables) '${d['stake']}': d};
+            _tables = [for (final d in r.tables) CashTableState.fromJson(d)];
+          });
+          return;
+        }
       } on Object {
         // No connection, or the server's down: say so (Local is a tap away).
         _wakeNote?.cancel();
@@ -331,24 +344,25 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                WhereSwitch(
-                  online: _want,
-                  onChanged: (v) {
-                    if (_service == null) {
-                      toonSnack(context, "Online isn't available right now: playing Local.");
-                      return;
-                    }
-                    setState(() {
-                      _want = v;
-                      _finding = v;
-                    });
-                    unawaited(_load(first: true));
-                  },
-                  on: Lounge.gold,
-                  off: Lounge.night,
-                  text: Lounge.dim,
-                  textOn: Lounge.night,
-                ),
+                if (!_closed)
+                  WhereSwitch(
+                    online: _want,
+                    onChanged: (v) {
+                      if (_service == null) {
+                        toonSnack(context, "Online isn't available right now: playing Local.");
+                        return;
+                      }
+                      setState(() {
+                        _want = v;
+                        _finding = v;
+                      });
+                      unawaited(_load(first: true));
+                    },
+                    on: Lounge.gold,
+                    off: Lounge.night,
+                    text: Lounge.dim,
+                    textOn: Lounge.night,
+                  ),
                 if (_problem != null) ...[
                   const SizedBox(height: 12),
                   Text(
