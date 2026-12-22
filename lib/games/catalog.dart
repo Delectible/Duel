@@ -691,7 +691,7 @@ final games = <GameInfo>[
     id: 'mahjong',
     notes: const MahjongNotes(),
     name: 'Mahjong',
-    blurb: 'Draw, throw, shout Pung!',
+    blurb: 'American: the card, jokers, the Charleston',
     // Always four at the table: bots fill the empty seats.
     minPlayers: 2,
     maxPlayers: 4,
@@ -699,22 +699,25 @@ final games = <GameInfo>[
     art: (_) => const MahjongArt(),
     board: (_) => const MahjongPreview(),
     rules: const [
-      'Four at the table, 13 tiles each. On your turn draw one and throw one.',
-      'Win with four sets and a pair: pungs (three the same), kongs (four) and chows (runs of three in a suit).',
-      'Call a throw you need: Pung or Kong from anyone, Chow from the player before you, Mahjong! to win with it.',
-      'Special hands score fan: one suit, all pungs, dragons, your wind. The thrower pays for a win off their tile.',
+      'American Mahjong: four at the table, 152 tiles with flowers and jokers, and a card of winning lines.',
+      'First the Charleston: everyone passes three unwanted tiles right, across and left.',
+      'Then draw one, discard one. Call a discard to finish a pung, kong or quint face up; jokers stand in for '
+          'any tile in a group of three or more.',
+      'Match a line on the card exactly and call Mahjong! The line says what it pays; whoever discarded the '
+          'winning tile pays double.',
     ],
-    minutes: (_) => 12,
+    minutes: (_) => 20,
     atHome: mahjongAtHome,
     note: (players) => players < 4 ? 'Bots fill the empty seats' : 'Four at the table',
     opponentsFor: (_) => 3,
     choice: const GameChoice(
       label: 'Length',
       values: [1, 4],
-      names: ['One hand', 'East round'],
+      names: ['One hand', 'Four hands'],
       initial: 1,
       showValues: false,
-      info: 'East round: four hands, everyone deals once. One hand: a quick game of a single deal.',
+      info:
+          'Four hands: everyone is East once, and the most points at the end wins. One hand: a single deal.',
       online: 'hands',
     ),
     open: (setup, stake, hands) =>

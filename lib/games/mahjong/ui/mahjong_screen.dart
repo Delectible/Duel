@@ -7,59 +7,21 @@ import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
-import '../../../core/avatars/faces.dart';
-import '../../../core/help/game_guide.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
+import '../../bank/ui/bank_bits.dart';
+import 'mahjong_card.dart';
 import 'mahjong_controller.dart';
 import 'mahjong_tiles.dart';
 
-/// Stages of a Mahjong game for the "How to play" sheet.
-const mahjongGuide = [
-  GuideStage(
-    'deal',
-    'The deal',
-    'Four players, 13 tiles each; East (the dealer) starts with 14 and throws first. Flowers are bonus tiles: '
-        'they go face up beside you and you draw again.',
-    icon: Icons.grid_view_rounded,
-  ),
-  GuideStage(
-    'turn',
-    'Your turn',
-    'You draw a tile, then throw one away so you hold 13. Tap a tile to lift it, tap it again (or Throw) to '
-        'throw it into the middle. Keep tiles that go together, throw the loners.',
-    icon: Icons.touch_app_rounded,
-  ),
-  GuideStage(
-    'call',
-    'Calling a throw',
-    'When someone throws a tile you need, buttons pop up for a moment: Pung (you have two the same), Kong (you '
-        'have three), Chow (a run of three, only from the player on your left) or Mahjong! if it wins. A called '
-        'set goes face up and you throw one.',
-    icon: Icons.campaign_rounded,
-  ),
-  GuideStage(
-    'win',
-    'Mahjong!',
-    'Win with four sets and a pair (14 tiles). Sets are pungs (three the same), kongs (four) or chows (runs of '
-        'three in one suit). Seven pairs and Thirteen Orphans win too.',
-    icon: Icons.emoji_events_rounded,
-  ),
-  GuideStage(
-    'score',
-    'Scoring',
-    'Special hands earn fan: one suit with honours 3, one suit only 7, all pungs 3, a dragon pung 1, your own wind '
-        '1, drawing the winner yourself 1... More fan, many more points. Win off a throw and the thrower pays 3 '
-        'times; draw it yourself and everyone pays.',
-    icon: Icons.calculate_rounded,
-  ),
-];
+export 'mahjong_card.dart' show mahjongGuide;
 
-/// Mahjong, Hong Kong style, you and three bots: one hand, or an East
-/// round of four.
+/// American Mahjong, you and three bots: one hand, or four. The walls and
+/// the dice, the Charleston, then draw and discard towards a line of the
+/// card ([MahjongCard], always a tap away).
 class MahjongScreen extends StatefulWidget {
   const MahjongScreen({
     super.key,
@@ -68,6 +30,7 @@ class MahjongScreen extends StatefulWidget {
     this.pace = 1,
     this.seed,
     this.stake,
+    this.options,
   });
 
   final Difficulty difficulty;
@@ -77,6 +40,9 @@ class MahjongScreen extends StatefulWidget {
 
   /// The stake taken when you hit Play! (null: a free game).
   final StakeTicket? stake;
+
+  /// The start and hints to use (null: what the player last chose).
+  final MjOptions? options;
 
   @override
   State<MahjongScreen> createState() => _MahjongScreenState();
@@ -96,6 +62,9 @@ class _MahjongScreenState extends State<MahjongScreen> {
 
   late final BotGameSlot? _slot = BotGameSlot.of(context);
 
+  /// The keyboard's place along your rack.
+  final _focus = HandFocus();
+
   late final MahjongController _c = MahjongController(
     difficulty: widget.difficulty,
     hands: widget.hands,
@@ -103,7 +72,14 @@ class _MahjongScreenState extends State<MahjongScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     saved: _slot?.take(),
+    options: widget.options ?? MjOptions.fromJson(_account.toolState('mahjong')),
+    wantsIntro: () => !_account.sawTip('mahjong.intro'),
+    onOptions: (o) => _account.saveToolState('mahjong', o.toJson()),
   )..addListener(_settle);
+
+  /// For tests: the game behind the screen.
+  @visibleForTesting
+  MahjongController get controller => _c;
 
   @override
   void initState() {
@@ -130,17 +106,24 @@ class _MahjongScreenState extends State<MahjongScreen> {
     _c.playAgain();
   }
 
+  void _introRead() {
+    _account.tipShown('mahjong.intro');
+    _c.closeIntro();
+  }
+
   @override
   void dispose() {
     _slot?.stop();
     _c.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   String? _stage() => switch (_c.stage) {
-    MjStage.dealing => 'deal',
+    MjStage.opening => 'start',
+    MjStage.charleston => 'charleston',
     MjStage.calling => 'call',
-    MjStage.handOver || MjStage.over => _c.game.lastResult?.drawn ?? true ? 'win' : 'score',
+    MjStage.handOver || MjStage.over => 'win',
     MjStage.playing => 'turn',
   };
 
@@ -149,6 +132,20 @@ class _MahjongScreenState extends State<MahjongScreen> {
       if (mounted) Navigator.of(context).pop();
     }
   }
+
+  void _card() => showMahjongCard(context, _c);
+
+  void _options() => showMahjongOptions(context, _c);
+
+  void _tap(int id) {
+    final why = _c.tapTile(id);
+    if (why != null) toonSnack(context, why, duration: const Duration(seconds: 2));
+  }
+
+  /// What a tap on each rack tile does now (null: nothing).
+  List<VoidCallback?> _taps() => [
+    for (final r in _c.rack) _c.picking || _c.yourTurn ? () => _tap(r.id) : null,
+  ];
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -161,56 +158,93 @@ class _MahjongScreenState extends State<MahjongScreen> {
         child: SafeArea(
           child: ListenableBuilder(
             listenable: _c,
-            builder: (context, _) => Stack(
-              children: [
-                GameLayout(
-                  top: GameTopBar(
-                    title: 'Mahjong',
-                    subtitle: '${_c.handLabel} · ${widget.difficulty.label}',
-                    onLeave: _leave,
-                    ticket: _ticket,
-                    guide: mahjongGuide,
-                    stage: _stage,
+            builder: (context, _) {
+              final you = _c.game.scores[0];
+              return Stack(
+                children: [
+                  GameLayout(
+                    top: GameTopBar(
+                      title: 'Mahjong',
+                      subtitle: widget.hands == 1
+                          ? '${_c.handLabel} · ${widget.difficulty.label}'
+                          : '${_c.handLabel} · you ${MahjongController.signed(you)}',
+                      onLeave: _leave,
+                      ticket: _ticket,
+                      guide: mahjongGuide,
+                      stage: _stage,
+                    ),
+                    commentary: CommentaryStrip(text: _c.commentary(), yourMove: _c.yourMove),
+                    table: _Table(c: _c, focus: _focus, taps: _taps(), onCard: _card),
+                    panelExtra: _Side(c: _c, onCard: _card),
+                    controls: GameKeys(
+                      keys: _keys(),
+                      child: _Actions(c: _c, onCard: _card, onOptions: _options),
+                    ),
                   ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourTurn || _c.stage == MjStage.calling,
-                  ),
-                  table: _Table(c: _c),
-                  panelExtra: _Scores(c: _c),
-                  controls: GameKeys(
-                    keys: _keys(),
-                    child: _Actions(c: _c),
-                  ),
-                ),
-                if (_c.stage == MjStage.handOver) Positioned.fill(child: _HandOver(c: _c)),
-                if (_c.stage == MjStage.over) Positioned.fill(child: _over()),
-              ],
-            ),
+                  if (_c.stage == MjStage.handOver) Positioned.fill(child: _HandOver(c: _c)),
+                  if (_c.stage == MjStage.over) Positioned.fill(child: _over()),
+                  if (_c.intro)
+                    Positioned.fill(
+                      child: MahjongIntro(c: _c, onDone: _introRead),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
     ),
   );
 
-  /// Arrows lift a tile, Enter throws it; M wins, K kongs, P pungs, C chows,
-  /// X lets a throw go, N goes on after a hand.
+  /// Arrows walk along your rack, Enter or Space lifts a tile and then
+  /// throws it (or picks it to pass). C the card, O options, S sort, K
+  /// skip the start, P pass, G go on and X stop (or let a discard go), T
+  /// take a discard, M Mahjong, J swap for a joker, N the next hand, 0–3
+  /// the courtesy pass.
   Map<LogicalKeyboardKey, VoidCallback?> _keys() {
     final c = _c;
-    Claim? call(ClaimKind k) => c.calls.where((x) => x.kind == k).firstOrNull;
-    VoidCallback? calling(ClaimKind k) => call(k) == null ? null : () => c.call(call(k)!);
+    if (c.intro) return const {};
+    final g = c.game;
+    const mahjong = MjCall.mahjong();
+    final take = c.calls.where((x) => !x.mahjong).firstOrNull;
+    final callM = c.calls.contains(mahjong);
+    final voting = c.stage == MjStage.charleston && g.phase == MjPhase.voting;
+    final courtesy = c.stage == MjStage.charleston && g.phase == MjPhase.courtesy;
+    final pass = c.picking && c.whyNotPass == null ? c.passPicked : null;
+    final VoidCallback? enter = c.stage == MjStage.calling
+        ? (callM ? () => c.call(mahjong) : (take == null ? null : () => c.call(take)))
+        : c.stage == MjStage.handOver
+        ? c.nextHand
+        : c.canWinNow
+        ? c.declareWin
+        : pass ?? (c.yourTurn && c.lifted != null ? c.discardLifted : null);
+    final swaps = c.swaps;
     return {
-      LogicalKeyboardKey.arrowLeft: c.yourTurn ? () => c.selectBy(-1) : null,
-      LogicalKeyboardKey.arrowRight: c.yourTurn ? () => c.selectBy(1) : null,
-      LogicalKeyboardKey.enter: c.yourTurn && c.selected != null ? c.discardSelected : null,
-      LogicalKeyboardKey.keyM: c.canWinNow ? c.declareWin : calling(ClaimKind.win),
-      LogicalKeyboardKey.keyK: c.yourKongs.isNotEmpty
-          ? () => c.kong(c.yourKongs.first)
-          : calling(ClaimKind.kong),
-      LogicalKeyboardKey.keyP: calling(ClaimKind.pung),
-      LogicalKeyboardKey.keyC: calling(ClaimKind.chow),
-      LogicalKeyboardKey.keyX: c.stage == MjStage.calling ? c.pass : null,
+      ..._focus.keys(_taps(), keep: true, enter: enter),
+      LogicalKeyboardKey.keyC: _card,
+      LogicalKeyboardKey.keyO: _options,
+      LogicalKeyboardKey.keyS: c.stage == MjStage.opening || c.stage == MjStage.over ? null : c.sortRack,
+      LogicalKeyboardKey.keyK: c.canSkip ? c.skipStart : null,
+      LogicalKeyboardKey.keyP: pass,
+      LogicalKeyboardKey.keyG: voting ? () => c.vote(true) : null,
+      LogicalKeyboardKey.keyX: voting
+          ? () => c.vote(false)
+          : c.stage == MjStage.calling
+          ? c.letGo
+          : null,
+      LogicalKeyboardKey.keyT: take == null ? null : () => c.call(take),
+      LogicalKeyboardKey.keyM: c.canWinNow ? c.declareWin : (callM ? () => c.call(mahjong) : null),
+      LogicalKeyboardKey.keyJ: swaps.isEmpty ? null : () => c.exchange(swaps.first.$1, swaps.first.$2),
       LogicalKeyboardKey.keyN: c.stage == MjStage.handOver ? c.nextHand : null,
+      for (var n = 0; n <= 3; n++)
+        for (final k in [
+          if (n == 0) ...[
+            LogicalKeyboardKey.digit0,
+            LogicalKeyboardKey.numpad0,
+          ] else
+            ...GameKeys.digits[n - 1],
+        ])
+          k: courtesy ? () => c.offerCourtesy(n) : null,
     };
   }
 
@@ -219,16 +253,24 @@ class _MahjongScreenState extends State<MahjongScreen> {
     final top = g.leaders;
     final won = top.contains(0);
     final you = g.scores[0];
-    final pts = '${you > 0 ? '+' : ''}$you point${you.abs() == 1 ? '' : 's'}';
+    final pts = '${MahjongController.signed(you)} point${you.abs() == 1 ? '' : 's'}';
+    final all = g.scores.every((s) => s == 0);
     return GameOverCard(
       face: _c.personas[won ? 0 : top.first],
-      title: won ? (top.length == 1 ? 'You won!' : 'A tie at the top!') : '${_c.name(top.first)} won',
-      subtitle: widget.hands == 1
+      title: all
+          ? 'Nobody won'
+          : won
+          ? (top.length == 1 ? 'You won!' : 'A tie at the top!')
+          : '${_c.name(top.first)} won',
+      subtitle: all
+          ? (widget.hands == 1 ? 'A wall game: nobody pays.' : 'Four wall games: nobody paid a thing.')
+          : widget.hands == 1
           ? 'One hand: you finished on $pts.'
-          : 'East round, 4 hands: you finished on $pts.',
+          : '${widget.hands} hands: you finished on $pts.',
       ticket: _ticket,
-      won: won,
+      won: won && !all,
       recap: _c.recap,
+      extra: _Results(c: _c),
       onAgain: _playAgain,
       onLeave: () => Navigator.of(context).pop(),
     );
@@ -237,137 +279,82 @@ class _MahjongScreenState extends State<MahjongScreen> {
 
 // --- Where everything goes ---------------------------------------------------------
 
-/// Seats round the table, as you see it: you at the bottom, then on round
-/// to the right, across, the left.
-enum _Side { bottom, right, top, left }
-
-const _sides = [_Side.bottom, _Side.right, _Side.top, _Side.left];
+/// Which way a seat is from you: right, across (up), left; you're down.
+Offset _toward(int seat, double far) => switch (seat % 4) {
+  1 => Offset(far, -far * 0.25),
+  2 => Offset(0, -far),
+  3 => Offset(-far, -far * 0.25),
+  _ => Offset(0, far),
+};
 
 /// Wind letters (seat winds round the compass).
 const _windLetters = ['E', 'S', 'W', 'N'];
+const _windNames = ['East', 'South', 'West', 'North'];
 
-/// The table worked out for one size: your hand, your sets, the others'
-/// seats, the four rivers of thrown tiles round the compass.
+/// The table worked out for one size: the others along the top of the
+/// felt, the walls round the discards in the middle, your exposed groups
+/// on top of your rack, the rack along the bottom (two rows on a phone
+/// held upright).
 class _Geo {
   _Geo(this.c, this.size, this.wide) {
     final g = c.game;
     final w = size.width, h = size.height;
-    // Your hand: one row, or two upright when one would make the tiles
-    // too small.
-    tiles = c.yourTiles;
-    final n = tiles.length;
-    final apart = c.drewLast ? 0.4 : 0.0;
-    final cap = wide ? min(46.0, h * 0.135) : min(50.0, h * 0.085);
-    final one = min((w - 48) / (n + apart), cap);
-    split = n;
-    hw = one;
-    if (!wide && one < 34 && n > 4) {
-      final k = _split(tiles, c.drewLast ? n - 1 : n);
-      final two = min((w - 48) / (max(k, n - k) + apart), cap);
-      if (two > one * 1.15) {
-        split = k;
-        hw = two;
-      }
-    }
-    final th = tileHeight(hw);
-    lift = th * 0.22;
-    final rows = split < n ? 2 : 1;
-    final handH = rows * th + (rows - 1) * 4 + lift;
-    final handW = (split < n ? max(split, n - split + apart) : n + apart) * hw;
-    hand = Rect.fromLTWH((w - handW) / 2, h - 16 - handH, handW, handH);
+    n = c.rack.length;
+    tw = wide ? min(44.0, (w - 24) / 14) : min(48.0, (w - 20) / 8);
+    th = tileHeight(tw);
+    rows = !wide && n > 8 ? 2 : 1;
+    cols = rows == 2 ? 7 : max(1, n);
+    lift = th * 0.2;
+    final rackH = lift + rows * th + (rows - 1) * rowGap + 9;
+    rack = Rect.fromLTWH(0, h - rackH, w, rackH);
+    x0 = (w - cols * tw) / 2;
 
-    // Your sets and flowers just above.
-    mw = (hw * 0.6).clamp(15.0, 26.0);
-    yourSets = Rect.fromLTRB(8, hand.top - 4 - tileHeight(mw), w - 8, hand.top - 4);
+    mw = wide ? min(22.0, tw * 0.75) : 22;
+    final ledgeH = g.exposed[0].isEmpty ? 0.0 : tileHeight(mw) + 7;
+    ledge = Rect.fromLTWH(8, rack.top - ledgeH, w - 16, ledgeH);
+    final pinsH = wide ? 0.0 : MjPins.rowsFor(c) * pinRow + 5;
+    pins = Rect.fromLTWH(12, ledge.top - pinsH, w - 24, pinsH);
+    felt = Rect.fromLTRB(0, 0, w, pins.top);
+    final inner = Rect.fromLTRB(21, 15, w - 21, felt.bottom - 13);
 
-    // The others: upright along the top; on its side, round the rivers.
-    ow = wide ? 14.0 : ((w - 16) / 3 / 8.6).clamp(13.0, 18.0);
-    final setRows = [for (var p = 0; p < 4; p++) _setRows(p, wide ? 150 : (w - 16) / 3 - 6)];
-    final top = wide ? 4.0 : 4 + _head + 3 + max(1, setRows.skip(1).reduce(max)) * (tileHeight(ow) + 3);
-    final zone = Rect.fromLTRB(8, top + 2, w - 8, yourSets.top - 4);
-
-    // The rivers: six across, two rows kept (more as they grow).
-    riverRows = max(2, [for (final r in g.rivers) (r.length / 6).ceil()].reduce(max));
-    final across = 6 + 2 * riverRows * 1.44 + 0.5;
-    final room = wide ? zone.width - 2 * 110 : zone.width - 28;
-    r = min(min(zone.height, room) / across, wide ? 30.0 : 34.0);
-    center = zone.center;
-    box = Rect.fromCenter(center: center, width: 6 * r, height: 6 * r);
-    final reach = 3 * r + 3 + riverRows * tileHeight(r);
-
-    // The others' seats (the face and name card; their sets hang below).
+    // The others: left, across, right.
+    ow = wide ? 14 : 13;
+    final colW = inner.width / 3;
+    var most = 0;
     for (final p in [1, 2, 3]) {
-      final double x, y, width;
-      if (!wide) {
-        width = (w - 16) / 3;
-        x = 8 + width * const {3: 0, 2: 1, 1: 2}[p]!;
-        y = 4;
-      } else if (p == 2) {
-        width = max(110.0, center.dx - 3 * r - 14);
-        x = 6;
-        y = 4;
-      } else {
-        width = max(104.0, center.dx - reach - 8);
-        final block = _head + 3 + setRows[p] * (tileHeight(ow) + 3);
-        x = p == 3 ? 4 : w - 4 - width;
-        final mid = p == 1
-            ? center.dy
-            : max(center.dy + r, seats[2]!.top + _head + 3 + setRows[2] * 22 + 8 + block / 2);
-        y = (mid - block / 2).clamp(4.0, max(4.0, zone.bottom - block));
-      }
-      seats[p] = Rect.fromLTWH(x, y, width, _head + 3 + setRows[p] * (tileHeight(ow) + 3));
-      heads[p] = Rect.fromCenter(
-        center: Offset(x + width / 2, y + _head / 2),
-        width: min(width, 130),
-        height: _head,
-      );
+      most = max(most, groupRows(g.exposed[p], ow, colW - 4));
     }
+    final oppH = headH + most * (tileHeight(ow) + 3);
+    for (final p in [1, 2, 3]) {
+      seats[p] = Rect.fromLTWH(inner.left + colW * const {3: 0, 2: 1, 1: 2}[p]!, inner.top, colW, oppH);
+    }
+    middle = Rect.fromLTRB(inner.left, inner.top + oppH + 3, inner.right, inner.bottom);
+    pool = middle.deflate(wallThick + 5);
   }
 
-  static const _head = 40.0;
+  static const headH = 53.0, rowGap = 3.0, pinRow = 21.0, wallThick = 11.0;
 
   final MahjongController c;
   final Size size;
   final bool wide;
 
-  late final List<int> tiles;
+  /// Your rack: tiles, their size, rows and columns, how far a lifted one
+  /// rises, where the first column starts.
+  late int n, rows, cols;
+  late double tw, th, lift, x0;
+  late Rect rack, ledge, pins, felt, middle, pool;
 
-  /// Your hand: where the second row starts (the length: one row).
-  late int split;
-
-  /// Your tiles' width, and how far a lifted one rises.
-  late double hw, lift;
-  late Rect hand, yourSets;
-
-  /// Tile widths in your sets and in the others'.
+  /// Tile widths in your exposed groups and in the others'.
   late double mw, ow;
-
-  /// River tile width and rows kept.
-  late double r;
-  late int riverRows;
-  late Offset center;
-  late Rect box;
   final seats = <int, Rect>{};
-  final heads = <int, Rect>{};
 
-  /// Splits [n] tiles into two rows near the middle, between suits if one
-  /// is close.
-  static int _split(List<int> tiles, int n) {
-    final half = (n / 2).ceil();
-    for (final d in [0, 1, -1, 2, -2]) {
-      final k = half + d;
-      if (k <= 0 || k >= n) continue;
-      if (suitOf(tiles[k - 1]) != suitOf(tiles[k])) return k;
-    }
-    return half;
-  }
-
-  /// Rows [p]'s sets and flowers take, [width] wide.
-  int _setRows(int p, double width) {
-    final tw = p == 0 ? mw : ow;
+  /// Rows [groups] take wrapped into [width], tiles [tw] wide.
+  static int groupRows(List<Exposure> groups, double tw, double width) {
+    if (groups.isEmpty) return 0;
     var rows = 1;
     var x = 0.0;
-    for (final part in setParts(c.game, p, tw)) {
+    for (final e in groups) {
+      final part = e.size * tw;
       if (x > 0 && x + part > width) {
         rows++;
         x = 0;
@@ -377,185 +364,102 @@ class _Geo {
     return rows;
   }
 
-  /// Widths of [p]'s sets, then their flowers, tiles [tw] wide.
-  static List<double> setParts(Mahjong g, int p, double tw) => [
-    for (final m in g.melds[p])
-      (m.tiles.length - (m.claimed == null ? 0 : 1)) * tw + (m.claimed == null ? 0 : tileHeight(tw)),
-    if (g.flowers[p].isNotEmpty) g.flowers[p].length * tw,
-  ];
-
-  /// Top-left of your [i]th tile (not lifted).
-  Offset tileAt(int i) {
-    final n = tiles.length;
-    final th = tileHeight(hw);
-    final drawn = c.drewLast && i == n - 1;
-    if (split >= n) {
-      final x = (size.width - (n + (c.drewLast ? 0.4 : 0)) * hw) / 2 + i * hw + (drawn ? 0.4 * hw : 0);
-      return Offset(x, hand.top + lift);
-    }
-    final row = i < split ? 0 : 1;
-    final inRow = row == 0 ? split : n - split;
-    final col = row == 0 ? i : i - split;
-    final width = (inRow + (row == 1 && c.drewLast ? 0.4 : 0)) * hw;
-    final x = (size.width - width) / 2 + col * hw + (drawn ? 0.4 * hw : 0);
-    return Offset(x, hand.top + lift + row * (th + 4));
+  /// Top-left of the rack's [i]th place (not lifted), in the table.
+  Offset slot(int i) {
+    final row = i ~/ cols, col = i % cols;
+    return Offset(x0 + col * tw, rack.top + lift + row * (th + rowGap));
   }
 
-  /// Where [p]'s [i]th thrown tile lies, and how it's turned.
-  (Rect, int) riverTile(int p, int i) {
-    final th = tileHeight(r);
-    final row = i ~/ 6, col = i % 6;
-    switch (_sides[p]) {
-      case _Side.bottom:
-        // Left to right, rows coming towards you.
-        return (Rect.fromLTWH(box.left + col * r, box.bottom + 3 + row * (th - r * 0.12), r, th), 0);
-      case _Side.top:
-        // Right to left, rows going away.
-        return (Rect.fromLTWH(box.right - (col + 1) * r, box.top - 3 - th - row * (th - r * 0.12), r, th), 0);
-      case _Side.left:
-        // Top to bottom, rows going left; lying turned towards them.
-        return (Rect.fromLTWH(box.left - 3 - (row + 1) * (th + 1), box.top + col * r, th, r), 1);
-      case _Side.right:
-        // Bottom to top, rows going right.
-        return (Rect.fromLTWH(box.right + 3 + row * (th + 1), box.bottom - (col + 1) * r, th, r), -1);
-    }
+  /// The place nearest a tile whose middle is at [at].
+  int nearest(Offset at) {
+    final row = ((at.dy - rack.top - lift - th / 2) / (th + rowGap)).round().clamp(0, rows - 1);
+    final col = ((at.dx - x0) / tw).floor().clamp(0, cols - 1);
+    return (row * cols + col).clamp(0, max(0, n - 1));
   }
 }
 
 // --- The table --------------------------------------------------------------------
 
 class _Table extends StatelessWidget {
-  const _Table({required this.c});
+  const _Table({required this.c, required this.focus, required this.taps, required this.onCard});
 
   final MahjongController c;
+  final HandFocus focus;
+  final List<VoidCallback?> taps;
+  final VoidCallback onCard;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final size = box.biggest;
-      final geo = _Geo(c, size, GameLayout.wide(context));
+      final wide = GameLayout.wide(context);
+      final geo = _Geo(c, size, wide);
       final g = c.game;
-      final children = <Widget>[const Positioned.fill(child: FeltPanel())];
-
-      // The rivers, far rows first so nearer tiles sit over their edges.
-      final river = <(Rect, Widget)>[];
-      for (var p = 0; p < 4; p++) {
-        final tiles = g.rivers[p];
-        for (final (i, t) in tiles.indexed) {
-          final (rect, turns) = geo.riverTile(p, i);
-          final last = i == tiles.length - 1;
-          final offered = last && g.phase == MjPhase.claims && g.discarder == p;
-          Widget tile = MjTileView(tile: t, width: geo.r, turns: turns, glow: offered);
-          if (last) tile = Pop(key: ValueKey('river$p-${tiles.length}-${c.round}'), child: tile);
-          river.add((rect, tile));
-        }
-      }
-      river.sort((a, b) => a.$1.top.compareTo(b.$1.top));
-      for (final (rect, tile) in river) {
-        children.add(Positioned.fromRect(rect: rect, child: tile));
-      }
-
-      children.add(
+      final children = <Widget>[
+        Positioned.fromRect(rect: geo.felt, child: const FeltPanel()),
         Positioned.fromRect(
-          rect: geo.box,
-          child: _Compass(c: c, r: geo.r),
+          rect: geo.middle,
+          child: _Middle(c: c, pool: geo.pool.shift(-geo.middle.topLeft)),
         ),
-      );
-
-      // The others.
-      for (final p in [1, 2, 3]) {
-        children.add(
-          Positioned(
-            left: geo.seats[p]!.left,
-            top: geo.seats[p]!.top,
-            width: geo.seats[p]!.width,
-            child: _Seat(c: c, p: p, tileWidth: geo.ow),
-          ),
-        );
-      }
-
-      // Your sets and flowers.
-      if (g.melds[0].isNotEmpty || g.flowers[0].isNotEmpty) {
-        children.add(
+        // A tap anywhere on the felt hurries the start along.
+        if (c.stage == MjStage.opening && !c.intro)
           Positioned.fromRect(
-            rect: geo.yourSets,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: _Sets(g: g, p: 0, tileWidth: geo.mw),
+            rect: geo.felt,
+            child: GestureDetector(
+              key: const Key('hurry'),
+              behavior: HitTestBehavior.opaque,
+              onTap: c.speedUp,
             ),
           ),
-        );
-      }
-
-      // Your hand.
-      final tiles = geo.tiles;
-      for (final (i, t) in tiles.indexed) {
-        final at = geo.tileAt(i);
-        final up = c.selected == i;
-        final waiting = c.stage == MjStage.calling && c.calls.any((x) => _uses(x, g.discard!, t));
-        Widget tile = AnimatedSlide(
-          duration: Motion.of(Motion.fast),
-          offset: Offset(0, up ? -geo.lift / tileHeight(geo.hw) : 0),
-          child: MjTileView(tile: t, width: geo.hw, glow: up || waiting),
-        );
-        if (c.stage == MjStage.dealing) {
-          tile = DealIn(key: ValueKey('deal${c.round}-$i'), delay: i * 45, child: tile);
-        }
-        children.add(
-          Positioned(
-            left: at.dx,
-            top: at.dy,
-            child: GestureDetector(
-              key: Key('tile $i'),
-              behavior: HitTestBehavior.opaque,
-              onTap: c.yourTurn
-                  ? () {
-                      Haptics.tick();
-                      c.tapTile(i);
-                    }
-                  : null,
-              child: tile,
-            ).lifts,
+        for (final p in [1, 2, 3])
+          Positioned.fromRect(
+            rect: geo.seats[p]!,
+            child: _Seat(c: c, p: p, tw: geo.ow),
           ),
-        );
-      }
-
+        if (!wide)
+          Positioned.fromRect(
+            rect: geo.pins,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: MjPins(c: c, onCard: onCard),
+            ),
+          ),
+        if (g.exposed[0].isNotEmpty)
+          Positioned.fromRect(
+            rect: geo.ledge,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _Groups(c: c, p: 0, tw: geo.mw),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: _Rack(c: c, geo: geo, focus: focus, taps: taps),
+        ),
+      ];
       _bubbles(context, geo, children);
       return Stack(clipBehavior: Clip.none, children: children);
     },
   );
 
-  /// Whether [t] in your hand goes with the throw [d] in call [x].
-  static bool _uses(Claim x, int d, int t) => switch (x.kind) {
-    ClaimKind.chow => t != d && t >= x.chow! && t <= x.chow! + 2,
-    ClaimKind.win => false,
-    _ => t == d,
-  };
-
   /// What everyone calls, by their seat, clear of faces, tiles and each
   /// other.
   void _bubbles(BuildContext context, _Geo geo, List<Widget> children) {
-    final size = geo.size;
     final hard = <Rect>[
-      geo.hand,
-      geo.box,
-      for (final p in [1, 2, 3]) geo.heads[p]!,
+      geo.rack,
+      for (final p in [1, 2, 3]) geo.seats[p]!,
     ];
     for (final p in [0, 1, 2, 3]) {
       final said = c.speech[p];
       if (said == null || c.stage == MjStage.over) continue;
-      final seat = p == 0 ? geo.hand : geo.heads[p]!;
+      final seat = p == 0 ? geo.rack : geo.seats[p]!;
       final spot = bubbleSpot(
         text: said,
         context: context,
         seat: seat,
-        area: size,
-        sides: switch (_sides[p]) {
-          _Side.bottom => const [BubbleSide.above],
-          _Side.top => const [BubbleSide.below, BubbleSide.right, BubbleSide.left],
-          _Side.left => const [BubbleSide.right, BubbleSide.below, BubbleSide.above],
-          _Side.right => const [BubbleSide.left, BubbleSide.below, BubbleSide.above],
-        },
+        area: geo.size,
+        sides: p == 0 ? const [BubbleSide.above] : const [BubbleSide.below],
         hard: hard,
         gap: 4,
         always: true,
@@ -576,57 +480,409 @@ class _Table extends StatelessWidget {
   }
 }
 
-/// The middle: the seat winds round the edge (the turn lit), the tiles
-/// left in the wall, or the throw on offer, big.
-class _Compass extends StatelessWidget {
-  const _Compass({required this.c, required this.r});
+// --- The middle: walls and discards ---------------------------------------------------
+
+/// Where the wall's 76 stacks go round a box, clockwise from the right end
+/// of your own wall (each player's wall starts at their right hand).
+class _Ring {
+  _Ring(Rect r, double t) {
+    final across = (38 * r.width / (r.width + r.height)).round().clamp(10, 28).toInt();
+    final up = 38 - across;
+    final w = r.width / across, h = (r.height - 2 * t - 4) / up;
+    for (var i = 0; i < across; i++) {
+      slots.add(Rect.fromLTWH(r.right - (i + 1) * w, r.bottom - t, w, t));
+    }
+    for (var i = 0; i < up; i++) {
+      slots.add(Rect.fromLTWH(r.left, r.bottom - t - 2 - (i + 1) * h, t, h));
+    }
+    for (var i = 0; i < across; i++) {
+      slots.add(Rect.fromLTWH(r.left + i * w, r.top, w, t));
+    }
+    for (var i = 0; i < up; i++) {
+      slots.add(Rect.fromLTWH(r.right - t, r.top + t + 2 + i * h, t, h));
+    }
+    starts = {0: 0, 3: across, 2: across + up, 1: 2 * across + up};
+    counts = {0: across, 3: up, 2: across, 1: up};
+  }
+
+  static const stacks = 76;
+
+  final slots = <Rect>[];
+  late final Map<int, int> starts, counts;
+
+  /// Where East breaks the wall: [sum] stacks along from their right.
+  int breakAt(int east, int sum) => (starts[east]! + min<int>(sum, counts[east]! - 1)) % stacks;
+}
+
+class _WallPainter extends CustomPainter {
+  _WallPainter({
+    required this.tiles,
+    required this.east,
+    required this.sum,
+    required this.built,
+    required this.mark,
+    required this.ink,
+  });
+
+  /// Tiles left in the wall.
+  final int tiles;
+  final int east, sum;
+
+  /// How much of the wall is built (the start's first step): 0 to 1.
+  final double built;
+
+  /// Show where it was broken.
+  final bool mark;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ring = _Ring(Offset.zero & size, _Geo.wallThick);
+    final at = ring.breakAt(east, sum);
+    final left = (tiles + 1) ~/ 2;
+    final gone = _Ring.stacks - left;
+    final body = Paint()..color = MjColors.jadeDark;
+    final top = Paint()..color = MjColors.jade;
+    final shine = Paint()..color = MjColors.jadeLight;
+    final edge = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    for (var k = 0; k < _Ring.stacks; k++) {
+      // Tiles are taken clockwise from the break: stack k goes kth.
+      if (k < gone) continue;
+      final s = (at + k) % _Ring.stacks;
+      if (built < 1 && s >= built * _Ring.stacks) continue;
+      var r = ring.slots[s].deflate(0.7);
+      // An odd tile left: the stack at the front is one high.
+      final one = k == gone && tiles.isOdd;
+      final rr = RRect.fromRectAndRadius(r, const Radius.circular(2.4));
+      canvas.drawRRect(rr, one ? top : body);
+      if (!one) {
+        // Two high: the top tile's face, a touch smaller.
+        r = Rect.fromLTRB(r.left + 0.6, r.top + 0.4, r.right - 0.6, r.bottom - 2.6);
+        canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(2)), top);
+        canvas.drawRRect(RRect.fromRectAndRadius(r.deflate(1.8), const Radius.circular(1.4)), shine);
+      }
+      canvas.drawRRect(rr, edge);
+    }
+    if (mark) {
+      final c = ring.slots[at].center;
+      canvas.drawCircle(c, 6.5, Paint()..color = Toon.yellow);
+      canvas.drawCircle(
+        c,
+        6.5,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WallPainter old) =>
+      old.tiles != tiles ||
+      old.east != east ||
+      old.sum != sum ||
+      old.built != built ||
+      old.mark != mark ||
+      old.ink != ink;
+}
+
+/// The discards, face up in rows as they came, all but the newest (that
+/// one flies in as its own widget).
+class _PoolPainter extends CustomPainter {
+  _PoolPainter(this.tiles, this.cols, this.tw, this.origin, this.ink, this.round);
+
+  final List<int> tiles;
+  final int cols;
+  final double tw;
+  final Offset origin;
+  final Color ink;
+  final int round;
+
+  static const pitch = 1.4;
+
+  /// The most columns and the biggest tiles that hold [count] discards in
+  /// [area] (in steps, so the rows don't reflow with every tile).
+  static (int, double) fit(Size area, int count) {
+    var cap = 112;
+    for (final c in const [18, 32, 50, 72, 112]) {
+      if (count <= c) {
+        cap = c;
+        break;
+      }
+    }
+    var best = (max(1, area.width ~/ 15), 15.0);
+    var found = false;
+    for (var cols = 4; cols <= 32; cols++) {
+      final tw = min(34.0, area.width / cols);
+      final rows = (area.height / (tw * pitch)).floor();
+      if (cols * rows >= cap && (!found || tw > best.$2)) {
+        best = (cols, tw);
+        found = true;
+      }
+    }
+    return best;
+  }
+
+  static Offset at(int i, int cols, double tw, Offset origin) =>
+      origin + Offset((i % cols) * tw, (i ~/ cols) * tw * pitch);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (i, t) in tiles.indexed) {
+      MjPictures.draw(canvas, at(i, cols, tw, origin), tw - 1.5, t, ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PoolPainter old) =>
+      old.tiles.length != tiles.length ||
+      old.cols != cols ||
+      old.tw != tw ||
+      old.origin != origin ||
+      old.ink != ink ||
+      old.round != round;
+}
+
+class _Middle extends StatelessWidget {
+  const _Middle({required this.c, required this.pool});
 
   final MahjongController c;
-  final double r;
+
+  /// Where the discards go, inside the walls.
+  final Rect pool;
 
   @override
   Widget build(BuildContext context) {
     final g = c.game;
-    final offer = g.phase == MjPhase.claims ? g.discard : null;
-    final dot = (r * 1.05).clamp(16.0, 28.0);
-    Widget wind(int p) => WindBadge(
-      wind: g.seatWind(p),
-      size: dot,
-      lit: g.turn == p && g.phase == MjPhase.turn && c.stage == MjStage.playing,
-    );
-
-    return Container(
-      margin: EdgeInsets.all(r * 0.12),
-      decoration: Toon.box(MjColors.jadeDark, radius: r * 0.7, shadow: 3),
-      child: Stack(
-        children: [
-          Align(alignment: const Alignment(0, 0.9), child: wind(0)),
-          Align(alignment: const Alignment(0.9, 0), child: wind(1)),
-          Align(alignment: const Alignment(0, -0.9), child: wind(2)),
-          Align(alignment: const Alignment(-0.9, 0), child: wind(3)),
-          Center(
-            child: offer != null
-                ? Pop(
-                    key: ValueKey('offer${g.moves.length}'),
-                    child: MjTileView(tile: offer, width: r * 1.6, glow: c.stage == MjStage.calling),
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${g.live}',
-                        key: const Key('wall'),
-                        style: Toon.text(r * 0.95, weight: FontWeight.w700, color: MjColors.ivory),
-                      ),
-                      Text(
-                        'left',
-                        style: Toon.text(max(10, r * 0.42), color: MjColors.ivory.withValues(alpha: 0.8)),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+    final ink = Toon.ink;
+    final opening = c.stage == MjStage.opening;
+    Widget wall(double built) => CustomPaint(
+      painter: _WallPainter(
+        tiles: c.wallShown,
+        east: g.dealer,
+        sum: g.dice[0] + g.dice[1],
+        built: built,
+        mark: opening && (c.open == MjOpen.breaking || c.open == MjOpen.dealing),
+        ink: ink,
       ),
+    );
+    final n = g.discards.length;
+    final (cols, tw) = _PoolPainter.fit(pool.size, n);
+    final origin = pool.topLeft + Offset((pool.width - cols * tw) / 2, 0);
+    final newest = n == 0 ? null : g.discards.last;
+    final offered = g.phase == MjPhase.claims && newest != null;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: opening && c.open == MjOpen.walls && !c.intro
+                ? TweenAnimationBuilder<double>(
+                    key: ValueKey('walls${c.round}'),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: Motion.of(Duration(milliseconds: (900 * c.pace).round())),
+                    builder: (context, t, _) => wall(t),
+                  )
+                : wall(opening && c.intro ? 0 : 1),
+          ),
+        ),
+        if (n > 1)
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _PoolPainter(g.discards.sublist(0, n - 1), cols, tw, origin, ink, c.round),
+              ),
+            ),
+          ),
+        if (newest != null)
+          Positioned(
+            left: _PoolPainter.at(n - 1, cols, tw, origin).dx,
+            top: _PoolPainter.at(n - 1, cols, tw, origin).dy,
+            child: DealIn(
+              key: ValueKey('discard${c.discardId}-${c.round}'),
+              from: _toward(g.discardedBy.last, 110),
+              child: MjTileView(key: const Key('newest'), tile: newest, width: tw - 1.5, glow: offered),
+            ),
+          ),
+        if (opening && !c.intro && (c.open == MjOpen.dice || c.open == MjOpen.breaking))
+          Positioned.fill(
+            child: Center(
+              child: RepaintBoundary(
+                child: RollingDice(a: g.dice[0], b: g.dice[1], roll: c.round, size: 40),
+              ),
+            ),
+          ),
+        if (c.stage == MjStage.charleston)
+          Positioned.fromRect(
+            rect: pool,
+            child: Center(child: _PassSign(c: c)),
+          ),
+        // What's left to draw, in figures too.
+        if (!opening)
+          Positioned(
+            right: _Geo.wallThick + 6,
+            bottom: _Geo.wallThick + 3,
+            child: Text(
+              '${c.wallShown} in the wall',
+              key: const Key('wall'),
+              style: Toon.text(11, weight: FontWeight.w600, color: MjColors.ivory.withValues(alpha: 0.75)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The Charleston's signpost in the middle of the table: which pass this
+/// is and which way it goes.
+class _PassSign extends StatelessWidget {
+  const _PassSign({required this.c});
+
+  final MahjongController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = c.game;
+    final soft = MjColors.ivory.withValues(alpha: 0.8);
+    final (icon, line) = switch (g.phase) {
+      MjPhase.passing => (
+        const [
+          Icons.arrow_forward_rounded,
+          Icons.arrow_upward_rounded,
+          Icons.arrow_back_rounded,
+        ][Mahjong.passSteps[g.passNo] - 1],
+        'Pass ${Mahjong.passNames[g.passNo]}',
+      ),
+      MjPhase.voting => (Icons.replay_rounded, 'Once more round?'),
+      _ => (Icons.swap_vert_rounded, 'Courtesy pass'),
+    };
+    final passes = g.passNo >= 3 ? 6 : 3;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: AnimatedSwitcher(
+        duration: Motion.of(Motion.normal),
+        child: Column(
+          key: ValueKey('sign ${g.phase.name} ${g.passNo}'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 46, color: soft),
+            Text(
+              line,
+              style: Toon.text(16, weight: FontWeight.w700, color: soft),
+            ),
+            if (g.phase == MjPhase.passing) ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < passes; i++)
+                    Container(
+                      width: 9,
+                      height: 9,
+                      margin: EdgeInsets.only(left: i == 3 ? 9 : 3, right: 3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < g.passNo ? soft : (i == g.passNo ? Toon.yellow : null),
+                        border: Border.all(color: soft, width: 1.5),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// --- Tiles laid face up ---------------------------------------------------------------
+
+/// A run of tiles painted in one go (exposed groups, a hand laid down).
+class _TilesPainter extends CustomPainter {
+  _TilesPainter(this.tiles, this.tw, this.ink);
+
+  final List<int> tiles;
+  final double tw;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (i, t) in tiles.indexed) {
+      MjPictures.draw(canvas, Offset(i * tw, 0), tw - 1, t, ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TilesPainter old) {
+    if (old.tw != tw || old.ink != ink || old.tiles.length != tiles.length) return true;
+    for (var i = 0; i < tiles.length; i++) {
+      if (old.tiles[i] != tiles[i]) return true;
+    }
+    return false;
+  }
+}
+
+class _TileRow extends StatelessWidget {
+  const _TileRow(this.tiles, this.tw);
+
+  final List<int> tiles;
+  final double tw;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(tiles.length * tw, tileHeight(tw - 1)),
+    painter: _TilesPainter([...tiles], tw, Toon.ink),
+  );
+}
+
+/// A seat's exposed groups. One holding a joker you could take right now
+/// (you hold the real tile, it's your turn) is ringed: tap it to swap.
+class _Groups extends StatelessWidget {
+  const _Groups({required this.c, required this.p, required this.tw});
+
+  final MahjongController c;
+  final int p;
+  final double tw;
+
+  @override
+  Widget build(BuildContext context) {
+    final swaps = c.swaps;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 3,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final (i, e) in c.game.exposed[p].indexed)
+          () {
+            final can = swaps.contains((p, i));
+            final row = _TileRow(e.tiles, tw);
+            return Pop(
+              key: ValueKey('group$p-$i-${c.round}'),
+              child: can
+                  ? Tooltip(
+                      message: Desktop.keyTip('Swap your ${kindName(e.kind)} for the joker', 'J') ?? '',
+                      child: GestureDetector(
+                        key: Key('swap $p $i'),
+                        onTap: () => c.exchange(p, i),
+                        child: DecoratedBox(
+                          position: DecorationPosition.foreground,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: Toon.yellow, width: 2.5),
+                          ),
+                          child: row,
+                        ),
+                      ).clickable,
+                    )
+                  : row,
+            );
+          }(),
+      ],
     );
   }
 }
@@ -656,316 +912,693 @@ class WindBadge extends StatelessWidget {
   );
 }
 
-/// Another player: face with their seat wind, name and points, their sets.
+/// Their tiles, face down in a row (a count would do, but you can see a
+/// rack).
+class _BacksPainter extends CustomPainter {
+  _BacksPainter(this.count, this.ink);
+
+  final int count;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = min(7.0, size.width / 14);
+    final x0 = (size.width - count * w) / 2;
+    final edge = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    for (var i = 0; i < count; i++) {
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x0 + i * w + 0.4, 0.5, w - 0.8, size.height - 1),
+        const Radius.circular(1.8),
+      );
+      canvas.drawRRect(r, Paint()..color = MjColors.jade);
+      canvas.drawRRect(r, edge);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BacksPainter old) => old.count != count || old.ink != ink;
+}
+
+/// Another player: face with their seat wind, name and what they hold,
+/// their rack's backs, their exposed groups.
 class _Seat extends StatelessWidget {
-  const _Seat({required this.c, required this.p, required this.tileWidth});
+  const _Seat({required this.c, required this.p, required this.tw});
 
   final MahjongController c;
   final int p;
-  final double tileWidth;
+  final double tw;
 
   @override
   Widget build(BuildContext context) {
     final g = c.game;
     final now = g.turn == p && g.phase == MjPhase.turn && c.stage == MjStage.playing;
     final s = g.scores[p];
+    final held = c.dealtTo(p);
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: _Geo._head,
+          height: 40,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Stack(
                 clipBehavior: Clip.none,
                 children: [
                   FaceRing(c.personas[p], size: 28, color: now ? Toon.yellow : null),
-                  Positioned(right: -6, bottom: -4, child: WindBadge(wind: g.seatWind(p), size: 17)),
+                  Positioned(
+                    right: -6,
+                    bottom: -4,
+                    child: Tooltip(
+                      message: '${_windNames[g.seatWind(p)]}${g.seatWind(p) == 0 ? ': the dealer' : ''}',
+                      child: WindBadge(wind: g.seatWind(p), size: 17, lit: now),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 8),
               Flexible(
                 child: NamePlate(
                   c.personas[p].name,
                   key: Key('seat $p'),
-                  line: '${s > 0 ? '+' : ''}$s pts',
+                  line: c.hands == 1 ? '$held tiles' : '${MahjongController.signed(s)} · $held',
                   maxWidth: 84,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 3),
-        _Sets(g: g, p: p, tileWidth: tileWidth, wrap: true),
-      ],
-    );
-  }
-}
-
-/// [p]'s sets face up (the called tile turned; a kong of their own with
-/// its ends face down), then their flowers.
-class _Sets extends StatelessWidget {
-  const _Sets({required this.g, required this.p, required this.tileWidth, this.wrap = false});
-
-  final Mahjong g;
-  final int p;
-  final double tileWidth;
-  final bool wrap;
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = <Widget>[
-      for (final m in g.melds[p])
-        Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: _meld(m)),
-      if (g.flowers[p].isNotEmpty)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [for (final f in g.flowers[p]) MjTileView(tile: f, width: tileWidth)],
+        const SizedBox(height: 2),
+        SizedBox(
+          height: 9,
+          width: double.infinity,
+          child: RepaintBoundary(child: CustomPaint(painter: _BacksPainter(held, Toon.ink))),
         ),
-    ];
-    if (wrap) return Wrap(spacing: 4, runSpacing: 3, alignment: WrapAlignment.center, children: parts);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final w in parts) Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: w),
+        const SizedBox(height: 1),
+        Expanded(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            maxHeight: double.infinity,
+            child: _Groups(c: c, p: p, tw: tw),
+          ),
+        ),
       ],
     );
   }
-
-  List<Widget> _meld(Meld m) {
-    final tiles = [...m.tiles];
-    final out = <Widget>[];
-    var turned = m.claimed;
-    for (final (i, t) in tiles.indexed) {
-      if (turned == t) {
-        turned = null;
-        out.add(MjTileView(tile: t, width: tileWidth, turns: 1));
-        continue;
-      }
-      final down = m.kind == MeldKind.kong && m.concealed && (i == 0 || i == 3);
-      out.add(MjTileView(tile: t, width: tileWidth, faceUp: !down));
-    }
-    return out;
-  }
 }
 
-// --- Buttons ---------------------------------------------------------------------
+// --- Your rack -----------------------------------------------------------------------
 
-class _Actions extends StatelessWidget {
-  const _Actions({required this.c});
+/// Your tiles standing on the rack. Drag one along to move it (the others
+/// slide aside); on your turn, drag or flick it up onto the table to
+/// discard it. A tap lifts it (tap again to discard), or picks it to pass.
+class _Rack extends StatefulWidget {
+  const _Rack({required this.c, required this.geo, required this.focus, required this.taps});
 
   final MahjongController c;
+  final _Geo geo;
+  final HandFocus focus;
+  final List<VoidCallback?> taps;
+
+  @override
+  State<_Rack> createState() => _RackState();
+}
+
+class _RackState extends State<_Rack> {
+  /// The tile being dragged, where its top-left is now, where in it the
+  /// finger took hold, where it would drop, and whether it's out over the
+  /// table (let go: discarded).
+  int? _drag;
+  Offset _at = Offset.zero, _grab = Offset.zero;
+  var _target = 0;
+  var _out = false;
+
+  Offset _local(Offset global) => (context.findRenderObject()! as RenderBox).globalToLocal(global);
+
+  void _start(RackTile r, int index, DragStartDetails d) {
+    final geo = widget.geo;
+    final slot = geo.slot(index);
+    setState(() {
+      _drag = r.id;
+      _at = slot;
+      _grab = _local(d.globalPosition) - slot;
+      _target = index;
+      _out = false;
+    });
+    Haptics.tick();
+  }
+
+  void _move(DragUpdateDetails d) {
+    if (_drag == null) return;
+    final geo = widget.geo;
+    final at = _local(d.globalPosition) - _grab;
+    final mid = at + Offset(geo.tw / 2, geo.th / 2);
+    final out = widget.c.yourTurn && mid.dy < geo.rack.top - geo.th * 0.15;
+    final target = geo.nearest(mid);
+    if (out != _out || target != _target) Haptics.tick();
+    setState(() {
+      _at = at;
+      _out = out;
+      _target = target;
+    });
+  }
+
+  void _end(DragEndDetails d) {
+    final id = _drag;
+    if (id == null) return;
+    final c = widget.c;
+    final flick =
+        c.yourTurn &&
+        d.velocity.pixelsPerSecond.dy < -700 &&
+        _at.dy < widget.geo.rack.top - widget.geo.th * 0.1;
+    final out = _out || flick;
+    final target = _target;
+    setState(() => _drag = null);
+    if (out) {
+      c.discard(id);
+    } else {
+      c.moveTile(id, target);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final children = switch (c.stage) {
-      MjStage.calling => _calling(),
-      MjStage.playing when c.yourTurn => _turn(),
-      _ => _waits(),
-    };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-      child: SizedBox(
-        height: 62,
-        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: children),
-      ),
-    );
-  }
-
-  static Widget _button(
-    String key,
-    String label,
-    Color color,
-    VoidCallback? onPressed, {
-    Widget? child,
-    String? tip,
-  }) => Expanded(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: ToonButton(
-        key: Key(key),
-        color: color,
-        tooltip: tip,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-        onPressed: onPressed,
-        child: child ?? FittedBox(child: Text(label, maxLines: 1)),
-      ),
-    ),
-  );
-
-  List<Widget> _calling() => [
-    // The clock: the throw goes by when it runs out.
-    TweenAnimationBuilder<double>(
-      key: ValueKey('clock${c.callId}'),
-      tween: Tween(begin: 1, end: 0),
-      duration: c.callTime,
-      builder: (context, t, _) => Container(
-        height: 6,
-        margin: const EdgeInsets.only(bottom: 6),
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(color: Toon.grey, borderRadius: BorderRadius.circular(3)),
-        child: FractionallySizedBox(
-          widthFactor: t,
-          child: Container(
-            decoration: BoxDecoration(
-              color: t > 0.3 ? Toon.green : Toon.red,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-        ),
-      ),
-    ),
-    Row(
-      children: [
-        for (final x in c.calls)
-          switch (x.kind) {
-            ClaimKind.win => _button(
-              'claim win',
-              'Mahjong!',
-              Toon.green,
-              () => c.call(x),
-              tip: Desktop.keyTip('Win', 'M'),
-            ),
-            ClaimKind.kong => _button(
-              'claim kong',
-              'Kong',
-              Toon.orange,
-              () => c.call(x),
-              tip: Desktop.keyTip(null, 'K'),
-            ),
-            ClaimKind.pung => _button(
-              'claim pung',
-              'Pung',
-              Toon.orange,
-              () => c.call(x),
-              tip: Desktop.keyTip(null, 'P'),
-            ),
-            ClaimKind.chow => _button(
-              'claim chow ${x.chow}',
-              'Chow',
-              Toon.blue,
-              () => c.call(x),
-              tip: Desktop.keyTip('Chow', 'C'),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [for (var t = x.chow!; t < x.chow! + 3; t++) MjTileView(tile: t, width: 13)],
+    final c = widget.c, geo = widget.geo;
+    final shown = c.dealtTo(0).clamp(0, c.rack.length);
+    final order = [...c.rack.take(shown)];
+    final drag = _drag;
+    if (drag != null) {
+      final from = order.indexWhere((r) => r.id == drag);
+      if (from < 0) {
+        _drag = null;
+      } else if (!_out) {
+        order.insert(_target.clamp(0, order.length - 1), order.removeAt(from));
+      }
+    }
+    final marks = c.marks;
+    final nudge = c.nudge;
+    final children = <Widget>[
+      // The rack itself: a lip of wood under each row.
+      for (var row = 0; row < geo.rows; row++)
+        if (row == 0 || shown > row * geo.cols)
+          Positioned(
+            left: geo.x0 - 7,
+            width: geo.cols * geo.tw + 14,
+            top: geo.rack.top + geo.lift + row * (geo.th + _Geo.rowGap) + geo.th - 9,
+            height: 15,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: MjColors.rack,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: Toon.ink, width: 2),
+                boxShadow: const [BoxShadow(color: MjColors.rackDark, offset: Offset(0, 2))],
               ),
             ),
-          },
-        _button('pass', 'Pass', Toon.card, c.pass, tip: Desktop.keyTip(null, 'X')),
-      ],
-    ),
-  ];
-
-  List<Widget> _turn() => [
-    Row(
-      children: [
-        if (c.canWinNow)
-          _button('tsumo', 'Mahjong!', Toon.green, c.declareWin, tip: Desktop.keyTip('Win', 'M')),
-        for (final t in c.yourKongs.take(2))
-          _button(
-            'kong $t',
-            'Kong',
-            Toon.orange,
-            () => c.kong(t),
-            tip: Desktop.keyTip('Kong', 'K'),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Kong ', style: Toon.text(15, weight: FontWeight.w700)),
-                MjTileView(tile: t, width: 14),
-              ],
+          ),
+    ];
+    Widget? dragged;
+    for (final (i, r) in order.indexed) {
+      final index = c.rack.indexWhere((x) => x.id == r.id);
+      final leaving = c.leaving.contains(r.id);
+      final picked = c.picked.contains(r.id);
+      final up = picked || c.lifted == r.id;
+      final isDrag = r.id == drag;
+      var at = geo.slot(i);
+      if (up) at -= Offset(0, geo.lift);
+      if (leaving) at += _toward(c.leavingTo, 160);
+      if (isDrag) at = _at;
+      final tap = index < widget.taps.length ? widget.taps[index] : null;
+      final face = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          MjTileView(tile: r.tile, width: geo.tw - 1.5, glow: up || (isDrag && _out)),
+          if (marks.contains(r.id))
+            Positioned(
+              right: 3,
+              top: 3,
+              child: Container(
+                key: Key('mark ${r.id}'),
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: Toon.orange,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Toon.inkLight, width: 1.2),
+                ),
+              ),
+            ),
+          if (nudge == r.id && !up)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: -9,
+              child: Center(
+                child: Container(
+                  key: const Key('nudge'),
+                  width: 17,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    color: Toon.teal,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Toon.inkLight, width: 1.5),
+                  ),
+                  child: const Icon(Icons.arrow_upward_rounded, size: 11, color: Toon.inkLight),
+                ),
+              ),
+            ),
+          if (c.fresh.contains(r.id) && c.stage != MjStage.opening)
+            Positioned(
+              left: geo.tw * 0.3,
+              right: geo.tw * 0.3,
+              bottom: geo.tw * 0.2,
+              height: 3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: Toon.yellow, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+        ],
+      );
+      final tile = Semantics(
+        label: tileName(r.tile),
+        button: tap != null,
+        selected: up,
+        child: GestureDetector(
+          key: ValueKey('tile ${r.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: tap,
+          onPanStart: leaving || c.stage == MjStage.opening ? null : (d) => _start(r, i, d),
+          onPanUpdate: _move,
+          onPanEnd: _end,
+          onPanCancel: () => setState(() => _drag = null),
+          child: face,
+        ).liftsAt(isDrag ? null : widget.focus, index),
+      );
+      final placed = AnimatedPositioned(
+        key: ValueKey('rack ${r.id}'),
+        duration: isDrag ? Duration.zero : Motion.of(leaving ? Motion.slow : Motion.normal),
+        curve: leaving ? Motion.exit : Motion.ease,
+        left: at.dx,
+        top: at.dy,
+        child: AnimatedOpacity(
+          duration: Motion.of(Motion.slow),
+          opacity: leaving ? 0 : 1,
+          child: AnimatedScale(
+            duration: Motion.of(Motion.fast),
+            scale: isDrag ? 1.1 : 1,
+            child: DealIn(
+              // From the wall (the deal, a draw), or from whoever passed it.
+              from: c.freshFrom == null ? const Offset(0, -90) : _toward(c.freshFrom!, 150),
+              child: tile,
             ),
           ),
-        _button(
-          'discard',
-          c.selected == null ? 'Pick a tile' : 'Throw',
-          Toon.yellow,
-          c.selected == null ? null : c.discardSelected,
-          tip: Desktop.keyTip('Throw', 'Enter'),
         ),
-      ],
-    ),
-  ];
+      );
+      if (isDrag) {
+        dragged = placed;
+      } else {
+        children.add(placed);
+      }
+    }
+    // The one in hand goes over the rest.
+    if (dragged != null) children.add(dragged);
+    final rack = Stack(clipBehavior: Clip.none, children: children);
+    return RepaintBoundary(child: rack);
+  }
+}
 
-  /// Waiting: when you're one tile off, the tiles that would win.
-  List<Widget> _waits() {
-    final waits = c.stage == MjStage.playing ? c.yourWaits : const <int>[];
-    if (waits.isEmpty) return const [];
-    return [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+// --- The side panel (on its side, and on a desktop) ------------------------------------
+
+/// Beside the table: the lines you pinned, the points in a game of several
+/// hands, and where there's room (a desktop window) the card itself.
+class _Side extends StatelessWidget {
+  const _Side({required this.c, required this.onCard});
+
+  final MahjongController c;
+  final VoidCallback onCard;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final roomy = box.maxHeight >= 330;
+      final pins = MjPins(c: c, onCard: onCard, rowHeight: 20);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        child: roomy
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  pins,
+                  const SizedBox(height: 6),
+                  Expanded(child: MahjongCard(c: c, embedded: true)),
+                ],
+              )
+            : SingleChildScrollView(child: pins),
+      );
+    },
+  );
+}
+
+// --- What you can do -------------------------------------------------------------------
+
+class _Actions extends StatelessWidget {
+  const _Actions({required this.c, required this.onCard, required this.onOptions});
+
+  final MahjongController c;
+  final VoidCallback onCard, onOptions;
+
+  static Widget _label(String s, {double size = 16}) =>
+      Text(s, style: Toon.text(size, weight: FontWeight.w700));
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = GameLayout.wide(context);
+    final g = c.game;
+    const pad = EdgeInsets.symmetric(horizontal: 13, vertical: 9);
+    final main = <Widget>[];
+    switch (c.stage) {
+      case MjStage.opening:
+        if (!c.intro) {
+          main.add(
+            ToonButton(
+              key: const Key('skip'),
+              padding: pad,
+              color: Toon.card,
+              tooltip: Desktop.keyTip('Skip the start', 'K'),
+              onPressed: c.canSkip ? c.skipStart : null,
+              child: _label('Skip to play'),
+            ),
+          );
+        }
+      case MjStage.charleston:
+        switch (g.phase) {
+          case MjPhase.voting:
+            main.addAll([
+              ToonButton(
+                key: const Key('stop'),
+                padding: pad,
+                color: Toon.card,
+                tooltip: Desktop.keyTip('Stop here', 'X'),
+                onPressed: () => c.vote(false),
+                child: _label('Stop here'),
+              ),
+              ToonButton(
+                key: const Key('go on'),
+                padding: pad,
+                tooltip: Desktop.keyTip('Go round again', 'G'),
+                onPressed: () => c.vote(true),
+                child: _label('Go again'),
+              ),
+            ]);
+          case MjPhase.courtesy:
+            main.addAll([
+              for (var n = 0; n <= 3; n++)
+                ToonButton(
+                  key: Key('courtesy $n'),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  color: n == 0 ? Toon.card : Toon.yellow,
+                  tooltip: Desktop.keyTip(n == 0 ? 'No swap' : 'Swap $n', '$n'),
+                  onPressed: () => c.offerCourtesy(n),
+                  child: _label(n == 0 ? 'None' : '$n'),
+                ),
+            ]);
+          default:
+            final n = c.picked.length;
+            final courtesy = g.phase == MjPhase.courtesyPass;
+            final where = courtesy ? 'across' : Mahjong.passNames[g.passNo];
+            final blind = !courtesy && g.blindAllowed && n < 3;
+            main.addAll([
+              ToonButton(
+                key: const Key('skip'),
+                padding: pad,
+                color: Toon.card,
+                tooltip: Desktop.keyTip('Skip to play', 'K'),
+                onPressed: c.canSkip ? c.skipStart : null,
+                child: _label('Skip'),
+              ),
+              WhyNot(
+                reason: c.picking ? c.whyNotPass : null,
+                child: ToonButton(
+                  key: const Key('pass'),
+                  padding: pad,
+                  tooltip: Desktop.keyTip('Pass', 'P'),
+                  onPressed: c.picking && c.whyNotPass == null ? c.passPicked : null,
+                  child: _label(blind ? 'Pass $n + ${3 - n} blind' : 'Pass $where'),
+                ),
+              ),
+            ]);
+        }
+      case MjStage.calling:
+        main.addAll([
+          MjTileView(tile: g.discard, width: 28, glow: true),
+          ToonButton(
+            key: const Key('let go'),
+            padding: pad,
+            color: Toon.card,
+            tooltip: Desktop.keyTip('Let it go', 'X'),
+            onPressed: c.letGo,
+            child: _label('Pass'),
+          ),
+          for (final call in c.calls)
+            ToonButton(
+              key: Key(call.mahjong ? 'mahjong' : 'call ${call.size}'),
+              padding: pad,
+              color: call.mahjong ? Toon.green : Toon.yellow,
+              tooltip: Desktop.keyTip(call.mahjong ? 'Mahjong' : 'Call it', call.mahjong ? 'M' : 'T'),
+              onPressed: () => c.call(call),
+              child: _label(call.mahjong ? 'Mahjong!' : groupName(call.size)),
+            ),
+        ]);
+      case MjStage.playing:
+        if (c.yourTurn) {
+          final swaps = c.swaps;
+          main.addAll([
+            if (swaps.isNotEmpty)
+              ToonButton(
+                key: const Key('swap'),
+                padding: pad,
+                color: Toon.purple,
+                tooltip: Desktop.keyTip('Swap for a joker', 'J'),
+                onPressed: () => c.exchange(swaps.first.$1, swaps.first.$2),
+                child: _label('Joker'),
+              ),
+            if (c.canWinNow)
+              ToonButton(
+                key: const Key('mahjong'),
+                padding: pad,
+                color: Toon.green,
+                tooltip: Desktop.keyTip('Mahjong', 'M'),
+                onPressed: c.declareWin,
+                child: _label('Mahjong!'),
+              ),
+            WhyNot(
+              reason: c.whyNotDiscard,
+              child: ToonButton(
+                key: const Key('discard'),
+                padding: pad,
+                color: c.canWinNow ? Toon.card : Toon.yellow,
+                tooltip: Desktop.keyTip('Discard', 'Enter'),
+                onPressed: c.lifted == null ? null : c.discardLifted,
+                child: _label('Discard'),
+              ),
+            ),
+          ]);
+        }
+      case MjStage.handOver || MjStage.over:
+        break;
+    }
+    Widget tool(String key, IconData icon, String tip, String letter, VoidCallback? onTap) => ToonButton(
+      key: Key(key),
+      padding: const EdgeInsets.all(9),
+      color: Toon.card,
+      tooltip: Desktop.keyTip(tip, letter) ?? tip,
+      onPressed: onTap,
+      child: Icon(icon, size: 22),
+    );
+    final tools = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ToonButton(
+          key: const Key('card'),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          color: Toon.teal,
+          tooltip: Desktop.keyTip('The card', 'C'),
+          onPressed: onCard,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.view_list_rounded, size: 20),
+              const SizedBox(width: 4),
+              _label('Card'),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        tool(
+          'sort',
+          Icons.sort_rounded,
+          'Sort your rack',
+          'S',
+          c.stage == MjStage.opening || c.stage == MjStage.over ? null : c.sortRack,
+        ),
+        const SizedBox(width: 6),
+        tool('options', Icons.tune_rounded, 'Options', 'O', onOptions),
+      ],
+    );
+    final acts = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: wide ? Alignment.center : Alignment.centerRight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Ready! Waiting on ', style: Toon.text(14, weight: FontWeight.w700)),
-          for (final t in waits.take(6))
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: MjTileView(tile: t, width: 20),
+          for (final (i, w) in main.indexed) ...[if (i > 0) const SizedBox(width: 7), w],
+        ],
+      ),
+    );
+    final clock = c.stage == MjStage.calling && c.callTimed
+        ? RepaintBoundary(
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey('clock${c.callId}'),
+              tween: Tween(begin: 1, end: 0),
+              duration: c.callTime,
+              builder: (context, t, _) => Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: t,
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(color: Toon.orange, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : const SizedBox(height: 4);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          clock,
+          const SizedBox(height: 3),
+          if (wide) ...[
+            SizedBox(height: 50, child: Center(child: acts)),
+            const SizedBox(height: 4),
+            Center(
+              child: FittedBox(fit: BoxFit.scaleDown, child: tools),
+            ),
+          ] else
+            SizedBox(
+              height: 50,
+              child: Row(
+                children: [
+                  tools,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(alignment: Alignment.centerRight, child: acts),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
-    ];
+    );
   }
 }
 
-/// On its side: everyone's points in the panel.
-class _Scores extends StatelessWidget {
-  const _Scores({required this.c});
+// --- A hand's end ----------------------------------------------------------------------
+
+Color _money(int n) => n > 0
+    ? Toon.green
+    : n < 0
+    ? Toon.red
+    : Toon.muted;
+
+/// Who paid what for a hand: four names, four signed amounts.
+class _Paid extends StatelessWidget {
+  const _Paid({required this.c, required this.payments});
 
   final MahjongController c;
+  final List<int> payments;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    children: [
+      for (var p = 0; p < 4; p++)
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                MahjongController.signed(payments[p]),
+                key: Key('paid $p'),
+                style: Toon.text(18, weight: FontWeight.w700, color: _money(payments[p])),
+              ),
+              Text(
+                c.name(p),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Toon.text(12, weight: FontWeight.w600, color: Toon.muted),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// The hand that won, laid down: exposed groups first, then the rest.
+class _WinningHand extends StatelessWidget {
+  const _WinningHand({required this.result});
+
+  final HandResult result;
+  static const tw = 24.0;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final e in result.exposed)
+          Padding(padding: const EdgeInsets.only(right: 5), child: _TileRow(e.tiles, tw)),
+        _TileRow(sortTiles(result.concealed), tw),
+      ],
+    ),
+  );
+}
+
+/// The line a hand made, as the card prints it, with what it's worth.
+class _MadeLine extends StatelessWidget {
+  const _MadeLine({required this.result, this.width = 13});
+
+  final HandResult result;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
-    final g = c.game;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: ToonBox(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        shadow: 3,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final p in [0, 1, 2, 3])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    Face(c.personas[p], size: 22),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        c.name(p),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Toon.text(13, weight: p == 0 ? FontWeight.w700 : FontWeight.w600),
-                      ),
-                    ),
-                    Text(
-                      windName(g.seatWind(p)),
-                      style: Toon.text(12, color: g.seatWind(p) == 0 ? MjColors.red : Toon.muted),
-                    ),
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        '${g.scores[p] > 0 ? '+' : ''}${g.scores[p]}',
-                        textAlign: TextAlign.right,
-                        style: Toon.text(14, weight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+    final i = result.made!;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MjLineView(groups: groupsOf(i), width: width),
+          const SizedBox(width: 8),
+          Text('${i.line.value}', style: Toon.text(15, weight: FontWeight.w700)),
+          const SizedBox(width: 4),
+          XorC(i.line.concealed, size: 16),
+        ],
       ),
     );
   }
 }
 
-// --- After a hand -----------------------------------------------------------------
-
-/// Who won the hand, with what, the fan it scored and who paid.
+/// Between hands (and before the end card): who made Mahjong with what, or
+/// that the wall ran out, and who paid.
 class _HandOver extends StatelessWidget {
   const _HandOver({required this.c});
 
@@ -975,101 +1608,67 @@ class _HandOver extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = c.game;
     final r = g.lastResult!;
-    final winner = r.winner;
-    final title = r.drawn
-        ? 'A draw'
-        : winner == 0
-        ? 'Mahjong! You win'
-        : '${c.name(winner!)} wins';
-    final how = r.drawn
-        ? 'The wall ran out with nobody done. Nobody pays.'
-        : r.selfDrawn
-        ? '${winner == 0 ? 'You' : c.name(winner!)} drew the winning tile: everyone pays.'
-        : 'On ${r.from == 0 ? 'your' : '${c.name(r.from!)}\'s'} throw: ${r.from == 0 ? 'you pay' : 'they pay'} 3 times.';
-    return ColoredBox(
-      color: Toon.ink.withValues(alpha: 0.5),
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Pop(
-              child: ToonBox(
-                color: Toon.paper,
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        if (winner != null) ...[
-                          FaceRing(c.personas[winner], size: 40, color: Toon.yellow),
-                          const SizedBox(width: 10),
-                        ],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: Toon.text(22, weight: FontWeight.w700)),
-                              Text(how, style: Toon.text(13, weight: FontWeight.w500)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (winner != null) ...[
-                      const SizedBox(height: 10),
-                      _WinningHand(r: r),
-                      const SizedBox(height: 10),
-                      // The fan it scored, each a chip, then the total.
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final f in r.fans)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: Toon.box(
-                                f.fan > 0 ? Toon.yellow : Toon.card,
-                                radius: 10,
-                                shadow: 2,
-                              ),
-                              child: Text(
-                                f.fan == 0 ? f.name : '${f.name} ${f.fan}',
-                                style: Toon.text(13, color: Toon.inkLight),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${r.fan} fan${r.fan >= limitFan ? ' (the limit)' : ''} = '
-                        '${r.points} point${r.points == 1 ? '' : 's'}',
-                        key: const Key('hand points'),
-                        style: Toon.text(16, weight: FontWeight.w700),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (var p = 0; p < 4; p++)
-                          _Paid(c: c, p: p, change: r.payments.isEmpty ? 0 : r.payments[p]),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ToonButton(
-                      key: const Key('next hand'),
-                      color: Toon.green,
-                      onPressed: c.nextHand,
-                      tooltip: Desktop.keyTip(null, 'N'),
-                      child: Text(g.isOver ? 'See results' : 'Next hand'),
-                    ),
+    final last = g.isOver;
+    final won = r.winner == 0;
+    final String title, sub;
+    if (r.wallGame) {
+      title = 'Wall game';
+      sub = 'The wall ran out before anyone made a line. Nobody pays.';
+    } else {
+      title = won ? 'Mahjong!' : '${c.name(r.winner!)}: Mahjong!';
+      final how = r.selfDrawn
+          ? 'Self-drawn: everyone pays double.'
+          : '${r.from == 0 ? 'You' : c.name(r.from!)} discarded the ${tileName(r.tile!)}, and ${r.from == 0 ? 'pay' : 'pays'} '
+                'double.';
+      sub =
+          '${r.made!.line.section.title}, ${r.value}. $how${r.jokerless ? ' No jokers: doubled again.' : ''}';
+    }
+    return EndScrim(
+      won: won,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: SingleChildScrollView(
+            child: ToonBox(
+              key: const Key('hand over'),
+              color: Toon.paper,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (c.hands > 1) Text(c.handLabel, style: Toon.text(12, color: Toon.muted)),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: Toon.text(24, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  if (!r.wallGame) ...[
+                    _WinningHand(result: r),
+                    const SizedBox(height: 8),
+                    _MadeLine(result: r),
+                    const SizedBox(height: 6),
                   ],
-                ),
+                  Text(
+                    sub,
+                    textAlign: TextAlign.center,
+                    style: Toon.text(14, weight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 10),
+                  _Paid(c: c, payments: r.payments),
+                  const SizedBox(height: 12),
+                  ToonButton(
+                    key: const Key('next hand'),
+                    color: Toon.green,
+                    tooltip: Desktop.keyTip(last ? 'Results' : 'Next hand', 'N'),
+                    onPressed: c.nextHand,
+                    child: Text(
+                      last ? 'Results' : 'Next hand',
+                      style: Toon.text(17, weight: FontWeight.w700),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1079,61 +1678,53 @@ class _HandOver extends StatelessWidget {
   }
 }
 
-/// The hand that won: the tiles held (the winning tile apart), then the
-/// sets laid down.
-class _WinningHand extends StatelessWidget {
-  const _WinningHand({required this.r});
+/// The end card's extra: every hand's winner, line and what it cost or
+/// earned you.
+class _Results extends StatelessWidget {
+  const _Results({required this.c});
 
-  final HandResult r;
+  final MahjongController c;
 
   @override
   Widget build(BuildContext context) {
-    final held = [...r.concealed]..remove(r.tile);
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final t in sortTiles(held)) MjTileView(tile: t, width: 26),
-          const SizedBox(width: 5),
-          MjTileView(tile: r.tile, width: 26, glow: true),
-          for (final m in r.melds) ...[
-            const SizedBox(width: 6),
-            for (final t in m.tiles) MjTileView(tile: t, width: 22),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// One seat's face and what the hand paid them.
-class _Paid extends StatelessWidget {
-  const _Paid({required this.c, required this.p, required this.change});
-
-  final MahjongController c;
-  final int p;
-  final int change;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(3, 3, 8, 3),
-    decoration: Toon.box(Toon.card, radius: 14, shadow: 2),
-    child: Row(
+    final g = c.game;
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Face(c.personas[p], size: 22),
-        const SizedBox(width: 4),
-        Text(
-          change == 0 ? '0' : '${change > 0 ? '+' : ''}$change',
-          style: Toon.text(
-            14,
-            weight: FontWeight.w700,
-            color: change > 0 ? MjColors.green : (change < 0 ? MjColors.red : null),
+        for (final r in g.results)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 74,
+                  child: Text(
+                    r.wallGame ? 'Wall game' : c.name(r.winner!),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Toon.text(13, weight: FontWeight.w700),
+                  ),
+                ),
+                Expanded(
+                  child: r.wallGame
+                      ? Text(
+                          'nobody pays',
+                          style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted),
+                        )
+                      : Align(
+                          alignment: Alignment.centerLeft,
+                          child: _MadeLine(result: r, width: 11),
+                        ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  MahjongController.signed(r.payments[0]),
+                  style: Toon.text(14, weight: FontWeight.w700, color: _money(r.payments[0])),
+                ),
+              ],
+            ),
           ),
-        ),
       ],
-    ),
-  );
+    );
+  }
 }
