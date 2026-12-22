@@ -108,11 +108,13 @@ class LaunchSim {
 
   static const gravity = 2800.0;
 
-  /// How much of his landing speed he keeps (a soft body: not much).
+  /// How much of his landing speed he keeps (a soft body: not much), and
+  /// how long a landing presses him into the ground before he comes off it.
   static const bounce = 0.4;
+  static const pressed = 0.075;
 
   /// A rebound slower than this doesn't leave the ground.
-  static const stays = 150.0;
+  static const stays = 185.0;
 
   static const _squashRate = 2 * pi * 5.2;
   static const _leanRate = 2 * pi * 3.2;
@@ -137,13 +139,13 @@ class LaunchSim {
   static const _letterFriction = 0.5;
 
   /// Each letter's pop: up, outwards, turning (the D is heaviest).
-  static const _hop = [250.0, 290.0, 300.0, 310.0];
+  static const _hop = [250.0, 290.0, 300.0, 335.0];
   static const _out = [-30.0, -10.0, 9.0, 27.0];
   static const _spin = [-0.5, 0.3, -0.25, 0.45];
 
   /// A beat between one letter and the next, and how high they're thrown
   /// (the short cut's landing is a smaller one).
-  double get _letterGap => cut == LaunchCut.full ? 0.045 : 0.03;
+  double get _letterGap => cut == LaunchCut.full ? 0.05 : 0.03;
   double get _letterThrow => cut == LaunchCut.full ? 1 : 0.7;
 
   /// The short cut's letters wait for his rebound to land first.
@@ -154,16 +156,21 @@ class LaunchSim {
   static const _gh = 0, _gvh = 1, _gq = 2, _gvq = 3, _gl = 4, _gvl = 5, _gs = 6, _gvs = 7;
   static const _card = 8; // + 4 i: angle, its speed, radius, its speed
   static const _letter = 28; // + 10 j: grown, h, x, turn, squash, each with its speed
-  static const _line = 68, _lift = 70;
-  static const _size = 72;
+  static const _line = 68, _lift = 70, _eyeX = 72, _eyeY = 74, _lid = 76;
+  static const _size = 78;
 
-  final _s = Float64List(_size)..[_gs] = 5;
+  final _s = Float64List(_size)
+    ..[_gs] = 5
+    ..[_lid] = 1;
   final _p = Float64List(_size);
   var _steps = 0;
   var _blend = 1.0;
 
   var _grounded = true;
   double? _landed; // his first landing
+  double? _offAt; // pressed into the ground by a landing: when he comes off it,
+  var _off = 0.0; // and how fast
+  var _squint = -1.0; // screwing his eyes up until then
   double? _flyAt, _liftAt;
   final _born = List.filled(letters, false);
   final _down = List.filled(letters, false);
@@ -209,6 +216,12 @@ class LaunchSim {
 
   /// His RGB split (the icon's is 5).
   double get ghostSplit => _v(_gs);
+
+  /// Where his eyes look, from where the icon's do (its grid units: his
+  /// body is 112 wide), and how open they are (1; 0 = shut).
+  double get eyeAside => _v(_eyeX);
+  double get eyeDown => _v(_eyeY);
+  double get eyeOpen => _v(_lid).clamp(0.0, 1.2);
 
   /// Card [i]'s angle about the pivot (from upright), and how far up its
   /// own length its middle sits from the pivot.
@@ -271,15 +284,21 @@ class LaunchSim {
       squashDamping = 0.6;
       told = true;
     }
+    // His eyes: they go first, and the rest of him follows.
+    var lookAside = 0.0, lookDown = 0.0, eyesOpen = 1.0;
     if (cut == LaunchCut.full) {
       // A look to one side, then the other.
-      if (t >= 0.03 && t < 0.2) leanTo = -0.19;
-      if (t >= 0.2 && t < 0.37) leanTo = 0.16;
+      if (t < 0.17) lookAside = -6;
+      if (t >= 0.17 && t < 0.34) lookAside = 11;
+      if (t >= 0.05 && t < 0.22) leanTo = -0.19;
+      if (t >= 0.22 && t < 0.38) leanTo = 0.16;
     }
+    // Up at where he's going, down at where he'll land.
+    if (t >= jump.crouch + 0.06 && t < jump.push) lookDown = -5;
 
     // The hand-off: from the ground, a duck and away; in the air, off the
     // next landing (its squash is the wind-up).
-    if (t >= exitAt && _flyAt == null && _grounded) _flyAt = t + 0.1;
+    if (t >= exitAt && _flyAt == null && _grounded && _offAt == null) _flyAt = t + 0.09;
     if (_flyAt case final fly?) {
       if (t < fly) {
         squashTo = -0.24;
@@ -291,12 +310,23 @@ class LaunchSim {
         squashDamping = 0.6;
       }
       told = true;
+      lookDown = -6;
       _liftAt ??= fly + 0.05;
     }
 
-    // The ghost, up and down.
+    // The ghost, up and down. A landing presses him into the ground for a
+    // moment (his body squashing and springing back) before he comes off
+    // it with what's left of his speed.
     var push = thrust - gravity;
-    if (_grounded) {
+    if (_offAt case final off?) {
+      push = 0;
+      if (t >= off) {
+        _offAt = null;
+        _grounded = false;
+        s[_gvh] = _off;
+        contacts.add(LaunchContact(t, 'ghost off', _off));
+      }
+    } else if (_grounded) {
       if (push > 0) {
         _grounded = false;
       } else {
@@ -309,19 +339,23 @@ class LaunchSim {
       s[_gh] += s[_gvh] * dt;
       if (s[_gh] < 0 && s[_gvh] < 0) {
         hit = -s[_gvh];
-        final back = bounce * hit;
         s[_gh] = 0;
-        if (back > stays || thrust > gravity || t >= exitAt) {
-          s[_gvh] = back;
-        } else {
-          s[_gvh] = 0;
-          _grounded = true;
+        s[_gvh] = 0;
+        _grounded = true;
+        // Off this landing, if it's time to go; else a bounce, if there's
+        // enough left for one.
+        final leave = t >= exitAt && _flyAt == null;
+        if (leave) _flyAt = t + pressed;
+        if (leave || bounce * hit > stays) {
+          _offAt = t + pressed;
+          _off = bounce * hit;
         }
         contacts.add(LaunchContact(t, 'ghost', hit));
+        // (Only the big landing screws his eyes up.)
+        if (_landed == null) _squint = t + 0.1;
         _landed ??= t;
-        // Off this landing, if it's time to go.
-        if (t >= exitAt) _flyAt ??= t;
       }
+      lookDown = s[_gvh] > 0 ? -5 : 5;
     }
 
     // His body: stretched by speed in the air, squashed by the landing,
@@ -334,12 +368,23 @@ class LaunchSim {
         squashTo = 0.02 * calm * sin(2 * pi * 0.5 * (t - landed - 0.9));
       }
     }
-    if (hit > 0) s[_gvq] -= 0.03 * hit;
+    if (hit > 0) s[_gvq] -= 0.022 * hit;
     _spring(_gq, squashTo, _squashRate, squashDamping);
     final leadPull = _fan(t, hit, push + (_grounded ? 0 : gravity));
     // The fan whipping open rocks him the other way.
     s[_gvl] -= 0.012 * leadPull * dt;
     _spring(_gl, leanTo, _leanRate, 0.55);
+
+    // Eyes screwed up on a landing; a blink once he's settled, and now
+    // and then while he waits.
+    if (t < _squint) eyesOpen = 0.3;
+    if (_landed case final landed?) {
+      final since = t - landed - 0.66;
+      if (since >= 0 && since % 2.7 < 0.075) eyesOpen = 0.05;
+    }
+    _spring(_eyeX, lookAside, 2 * pi * 6, 0.7);
+    _spring(_eyeY, lookDown, 2 * pi * 6, 0.7);
+    _spring(_lid, eyesOpen, 2 * pi * 10, 0.75);
 
     // The split widens with speed, jolts on a landing, shimmers at rest.
     if (hit > 0) s[_gvs] += 0.09 * hit;
@@ -362,7 +407,7 @@ class LaunchSim {
     // The curtain, pulled up after him.
     var lifting = 0.0;
     if (_liftAt case final at? when t >= at) {
-      lifting = 2 * (height + hem + hemShadow) / (0.34 * 0.34) * _ramp((t - at) / 0.08);
+      lifting = 2 * (height + hem + hemShadow) / (0.32 * 0.32) * _ramp((t - at) / 0.08);
       s[_lift + 1] += lifting * dt;
       s[_lift] += s[_lift + 1] * dt;
     }

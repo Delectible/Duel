@@ -15,6 +15,9 @@ void main() {
     'ghost squash': s.ghostSquash,
     'ghost lean': s.ghostLean,
     'ghost split': s.ghostSplit,
+    'eye aside': s.eyeAside,
+    'eye down': s.eyeDown,
+    'eye open': s.eyeOpen,
     for (var i = 0; i < LaunchSim.cards; i++) ...{
       'card $i angle': s.cardAngle(i),
       'card $i radius': s.cardRadius(i),
@@ -53,6 +56,8 @@ void main() {
     'ghost squash' => 28,
     'ghost lean' => 5,
     'ghost split' => 80,
+    'eye open' => 30,
+    _ when name.startsWith('eye') => 400,
     _ when name.endsWith('angle') => 24,
     _ when name.endsWith('radius') => 1500,
     _ when name.endsWith('grown') => 20,
@@ -67,6 +72,8 @@ void main() {
     'ghost squash' => 700,
     'ghost lean' => 190,
     'ghost split' => 6200,
+    'eye open' => 4200,
+    _ when name.startsWith('eye') => 36000,
     _ when name.endsWith('angle') => 850,
     _ when name.endsWith('radius') => 54000,
     _ when name.endsWith('grown') => 1450,
@@ -113,7 +120,9 @@ void main() {
           for (final c in sim.contacts)
             if (c.what == 'ghost') c,
         ];
-        expect(landings.length, greaterThanOrEqualTo(2));
+        // The whole cut's jump has a bounce in it; the short one's hop
+        // hasn't the speed.
+        expect(landings.length, cut == LaunchCut.full ? 2 : 1);
         // How high he got before each landing.
         final tops = <double>[];
         var from = 0;
@@ -190,7 +199,8 @@ void main() {
         final (sim, rows) = run(cut);
         final squash = [for (final r in rows) r['ghost squash']!];
         final height = [for (final r in rows) r['ghost height']!];
-        // Each time he leaves the ground from rest he was ducked just before.
+        // Each time he leaves the ground he was squashed down just before:
+        // ducking to jump, pressed in by a landing, ducking to take off.
         var jumps = 0;
         for (var n = 12; n < rows.length; n++) {
           final rested = height.sublist(n - 12, n).every((h) => h == 0);
@@ -199,14 +209,17 @@ void main() {
           final low = squash.sublist(max(0, n - 30), n).reduce(min);
           expect(low, lessThan(-0.15), reason: 'ducked before ${n * dt}');
         }
-        expect(jumps, 2, reason: 'the jump, and the take-off');
+        expect(jumps, cut == LaunchCut.full ? 3 : 2, reason: 'the jump, (its bounce,) the take-off');
         final landed = (sim.contacts.first.time / dt).round();
         expect(
           squash.sublist(landed - 36, landed).reduce(max),
           greaterThan(0.12),
           reason: 'stretched falling',
         );
-        expect(squash.sublist(landed, landed + 30).reduce(min), lessThan(-0.15), reason: 'squashed landing');
+        // (As hard as he landed.)
+        final pressed = squash.sublist(landed, landed + 30).reduce(min);
+        expect(pressed, lessThan(cut == LaunchCut.full ? -0.2 : -0.12), reason: 'squashed landing');
+        expect(pressed, greaterThan(-0.36), reason: 'but not flat');
       });
 
       test('the final picture holds still before the hand-off, and the cut keeps its length', () {
@@ -224,11 +237,12 @@ void main() {
           expect(lifts['card $i radius'], closeTo(LaunchSim.fanRadius, 6));
         }
         if (cut == LaunchCut.full) {
-          // A third of a second where nothing more than breathes.
-          for (var n = leaves - 80; n < leaves; n++) {
+          // A quarter of a second where nothing more than breathes.
+          for (var n = leaves - 60; n < leaves; n++) {
             for (final name in rows[n].keys) {
-              // (His split shimmers all the while, as the icon's seems to.)
-              if (name == 'ghost split') continue;
+              // (His split shimmers all the while, as the icon's seems to,
+              // and he blinks.)
+              if (name == 'ghost split' || name.startsWith('eye')) continue;
               final speed = ((rows[n][name]! - rows[n - 1][name]!) / dt).abs();
               expect(speed, lessThan(speedLimit(name) * 0.02), reason: '$name at ${n * dt}');
             }

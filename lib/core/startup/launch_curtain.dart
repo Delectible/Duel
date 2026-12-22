@@ -244,10 +244,15 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
     CustomPaint(painter: _GroundPainter(_scene)),
     for (final c in ['As', 'Kh', 'Qc', 'Jd', '10s'])
       CardView(card: PlayingCard.parse(c), width: _Scene.cardWidth),
-    ValueListenableBuilder<double>(
-      valueListenable: _scene.split,
-      builder: (context, split, _) =>
-          GhostMark(key: const Key('launch ghost'), size: _Scene.ghostSize, split: split),
+    ValueListenableBuilder<(double, double, double, double)>(
+      valueListenable: _scene.face,
+      builder: (context, face, _) => GhostMark(
+        key: const Key('launch ghost'),
+        size: _Scene.ghostSize,
+        split: face.$1,
+        look: Offset(face.$2, face.$3),
+        open: face.$4,
+      ),
     ),
     CustomPaint(key: const Key('launch line'), painter: _WordsPainter(_scene)),
   ];
@@ -320,9 +325,9 @@ class _Scene extends ChangeNotifier {
   final places = <double>[];
   final TextPainter line;
 
-  /// The ghost's split, in quarter steps (his picture is only redrawn
-  /// when it shows).
-  final split = ValueNotifier<double>(5);
+  /// The ghost's split, where his eyes look and how open they are, in
+  /// quarter steps (his picture is only redrawn when it would show).
+  final face = ValueNotifier<(double, double, double, double)>((5, 0, 0, 1));
 
   /// Screen px per scene unit, and the middle of the screen.
   double k = 1;
@@ -346,7 +351,13 @@ class _Scene extends ChangeNotifier {
   }
 
   void changed() {
-    split.value = (sim.ghostSplit * 4).roundToDouble() / 4;
+    double fine(double v, double steps) => (v * steps).roundToDouble() / steps;
+    face.value = (
+      fine(sim.ghostSplit, 4),
+      fine(sim.eyeAside, 4),
+      fine(sim.eyeDown, 4),
+      fine(sim.eyeOpen, 50),
+    );
     notifyListeners();
   }
 
@@ -356,7 +367,7 @@ class _Scene extends ChangeNotifier {
       p.dispose();
     }
     line.dispose();
-    split.dispose();
+    face.dispose();
     super.dispose();
   }
 
