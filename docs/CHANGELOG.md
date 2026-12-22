@@ -901,18 +901,18 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 74. Carry out the roadmap (requested 2026-12-22)
 
-For 1.14.0, from the roadmap's planned items; waits for Luca's push.
+For 1.14.0, from the roadmap's planned items.
 
-- [~] **74.1 Hands a changed app can't read**: Crazy Eights, Go Fish,
+- [x] **74.1 Hands a changed app can't read** → 1.14.0 · 2026-12-22 · 83dc369: Crazy Eights, Go Fish,
   Spades and Blitz dealt by the referee, each phone sent only its own
   cards.
-- [~] **74.2 Know how launch is going**: a page of counts on the moderator
+- [x] **74.2 Know how launch is going** → 1.14.0 · 2026-12-22 · 83dc369: a page of counts on the moderator
   desk (new players, who comes back, invites that end in a game).
-- [~] **74.3 Hear about trouble first**: moderators told when an error
+- [x] **74.3 Hear about trouble first** → 1.14.0 · 2026-12-22 · 83dc369: moderators told when an error
   spikes; steps for the cloud alerts.
-- [~] **74.4 Shuffles too big to guess**: 62-bit seeds for every online
+- [x] **74.4 Shuffles too big to guess** → 1.14.0 · 2026-12-22 · 83dc369: 62-bit seeds for every online
   game and shared table, not only the four in 74.1.
-- [~] **74.5 Hold'em on a small phone held sideways**: the odds stay on
+- [x] **74.5 Hold'em on a small phone held sideways** → 1.14.0 · 2026-12-22 · 83dc369: the odds stay on
   one line, so Fold is never pushed off the screen.
 - [x] **74.6 A place for bugs on the roadmap** (2026-12-22): a Bugs tab with
   severity, nature, where seen, steps, cause and suggested fix.
