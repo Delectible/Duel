@@ -11,16 +11,22 @@ import '../../../core/recap/recap.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/theme/haptics.dart';
+import '../../../core/theme/motion.dart';
 import '../mahjong_notes.dart';
+import 'mahjong_tiles.dart';
 
 enum MjStage {
-  /// Tiles going out.
-  dealing,
+  /// The start: walls, dice, the break, the deal.
+  opening,
+
+  /// Passing tiles: the Charleston, its vote, the courtesy pass.
+  charleston,
 
   /// Someone's turn, or a discard being settled.
   playing,
 
-  /// A discard you could call: the call buttons are up, on a short clock.
+  /// A discard you could call: the call buttons are up.
   calling,
 
   /// A hand's over: who won and what it paid (the last hand too, before
@@ -31,8 +37,99 @@ enum MjStage {
   over,
 }
 
-/// Runs a game of Mahjong against three bots for the table screen. Seat 0
-/// is you; play goes 0 → 1 (on your right) → 2 (across) → 3 (on your left).
+/// The steps of the start.
+enum MjOpen { walls, dice, breaking, dealing }
+
+/// How much the table tells you.
+enum MjHints {
+  off('Off', 'Only what you\'re allowed to do.'),
+  light('Light', 'Marks tiles that fit a line you pinned, and how far off it is.'),
+  more('More', 'Also suggests a line to go for and a tile to throw.');
+
+  const MjHints(this.label, this.about);
+
+  final String label;
+  final String about;
+}
+
+/// How much of the start you play.
+enum MjStart {
+  full('Full', 'Both Charlestons and the courtesy pass.', Charleston.full),
+  quick('Quick', 'The first Charleston only: three passes.', Charleston.quick),
+  skip('Skip', 'No passing, no dice: straight to play.', Charleston.none);
+
+  const MjStart(this.label, this.about, this.rule);
+
+  final String label;
+  final String about;
+  final Charleston rule;
+}
+
+/// What a player set once and keeps ([Account.toolState] 'mahjong').
+class MjOptions {
+  const MjOptions({this.start = MjStart.full, this.hints = MjHints.light});
+
+  factory MjOptions.fromJson(Map<String, Object?>? j) => MjOptions(
+    start: MjStart.values.asNameMap()[j?['start']] ?? MjStart.full,
+    hints: MjHints.values.asNameMap()[j?['hints']] ?? MjHints.light,
+  );
+
+  final MjStart start;
+  final MjHints hints;
+
+  Map<String, Object?> toJson() => {'start': start.name, 'hints': hints.name};
+
+  MjOptions copyWith({MjStart? start, MjHints? hints}) =>
+      MjOptions(start: start ?? this.start, hints: hints ?? this.hints);
+}
+
+/// A tile on your rack: [id] stays with it while you move it about.
+class RackTile {
+  const RackTile(this.id, this.tile);
+
+  final int id;
+  final int tile;
+}
+
+/// A line you're going for, as the strip by your rack shows it.
+class PinView {
+  const PinView(this.line, this.instance, this.away, this.looks);
+
+  final CardLine line;
+
+  /// The way of filling it in that's closest to your hand.
+  final CardInstance instance;
+
+  /// Tiles still needed ([mjNever]: it can't be made any more).
+  final int away;
+
+  /// Which of its tiles you hold (null with hints off).
+  final List<MiniLook>? looks;
+
+  bool get dead => away >= mjNever;
+}
+
+/// A line's groups as kinds, for [MjLineView].
+List<List<int>> groupsOf(CardInstance i) {
+  final out = <List<int>>[];
+  var at = 0;
+  for (final g in i.line.groups) {
+    out.add(i.shown.sublist(at, at + g.size));
+    at += g.size;
+  }
+  return out;
+}
+
+/// "3 away", "1 away", "Mahjong!".
+String awayWords(int away) => away >= mjNever
+    ? 'Can\'t be made'
+    : away == 0
+    ? 'Mahjong!'
+    : '$away away';
+
+/// Runs a game of American Mahjong against three bots for the table
+/// screen. Seat 0 is you; play goes 0 → 1 (on your right) → 2 (across) →
+/// 3 (on your left).
 class MahjongController extends ChangeNotifier implements Resumable {
   MahjongController({
     required this.difficulty,
@@ -41,6 +138,9 @@ class MahjongController extends ChangeNotifier implements Resumable {
     this.pace = 1,
     this.you = const Persona.you(),
     Map<String, Object?>? saved,
+    this.options = const MjOptions(),
+    this.wantsIntro,
+    this.onOptions,
   }) : _rng = rng ?? Random() {
     _start(saved);
   }
@@ -55,42 +155,100 @@ class MahjongController extends ChangeNotifier implements Resumable {
   final Persona you;
   final Random _rng;
 
+  /// Whether to show the first-game walkthrough (asked once, at the start).
+  final bool Function()? wantsIntro;
+
+  /// Options changed: the screen keeps them.
+  final void Function(MjOptions)? onOptions;
+
   late List<Persona> personas;
   late Mahjong game;
   late List<MahjongBot?> _bots;
   late int _seed;
 
-  MjStage stage = MjStage.dealing;
+  /// Plays your seat when you skip the Charleston.
+  late MahjongBot _helper;
 
-  /// Bumped each new hand (keys that restart deal animations).
+  MjStage stage = MjStage.opening;
+
+  /// The walkthrough is up (the start waits behind it).
+  bool intro = false;
+
+  /// Where the start has got to, and how many of the deal's sixteen
+  /// little deals are out.
+  MjOpen open = MjOpen.walls;
+  int dealStep = 0;
+  static const dealSteps = 16;
+
+  /// Bumped each new hand (keys that restart animations), each dice roll,
+  /// each discard.
   int round = 0;
+  int discardId = 0;
 
-  /// Your tile lifted to throw: its place in [yourTiles].
-  int? selected;
+  /// Your rack, in the order you keep it.
+  List<RackTile> rack = [];
+  var _nextId = 0;
 
-  /// What each seat just said (claims), and a counter that changes with
-  /// every line so bubbles pop in again.
+  /// Tiles picked to pass (ids, in the order picked), the tile lifted to
+  /// discard, tiles sliding away in a pass and towards whom, and tiles
+  /// that just arrived and from whom (null: the wall).
+  final List<int> picked = [];
+  int? lifted;
+  Set<int> leaving = const {};
+  int leavingTo = 0;
+  Set<int> fresh = const {};
+  int? freshFrom;
+
+  /// What each seat just said, and a counter that changes with every line
+  /// so bubbles pop in again.
   final Map<int, String> speech = {};
   int speechId = 0;
 
-  /// The calls you can make now ([MjStage.calling]) and the bots' calls
-  /// waiting on yours.
-  List<Claim> calls = const [];
-  Map<int, Claim> _botCalls = const {};
+  /// The calls you can make now ([MjStage.calling]), why they'd help
+  /// (hints on), and the bots' calls waiting on yours.
+  List<MjCall> calls = const [];
+  String? callWhy;
+  Map<int, MjCall> _botCalls = const {};
 
-  /// How long you have to call.
-  Duration get callTime => Duration(milliseconds: (6000 * pace).round());
+  /// How long you have to call for an exposure (Mahjong waits for you).
+  Duration get callTime => Duration(milliseconds: (9000 * pace).round());
+  bool get callTimed => pace > 0 && !calls.contains(const MjCall.mahjong());
 
   /// Changes with each call window (restarts its clock).
   int callId = 0;
 
+  /// Lines you're going for (ids, three at most).
+  final List<String> pins = [];
+  static const maxPins = 3;
+
+  /// The rest of the start plays itself (you tapped Skip).
+  var _auto = false;
+
+  /// A pass is on its way: nothing else until it lands.
+  var _busy = false;
+
   Timer? _timer, _quiet;
   var _disposed = false;
+
+  // --- Options ---------------------------------------------------------------
+
+  MjOptions options;
+
+  MjHints get hints => options.hints;
+
+  /// Hints change at once; the start from the next hand.
+  void setOptions(MjOptions o) {
+    options = o;
+    onOptions?.call(o);
+    _hintKey = null;
+    _notify();
+  }
 
   // --- Saving ------------------------------------------------------------------
 
   @override
-  int get saveMark => game.moves.length;
+  int get saveMark => game.moves.length * 64 + pins.length + (_rackMoved % 16) * 4;
+  var _rackMoved = 0;
 
   @override
   Map<String, Object?>? snapshot() => game.isOver
@@ -98,32 +256,55 @@ class MahjongController extends ChangeNotifier implements Resumable {
       : {
           'seed': _seed,
           'hands': hands,
+          'start': _startedAs.name,
           'personas': personasToJson(personas),
           'moves': [...game.moves],
+          'rack': [for (final r in rack) r.tile],
+          'pins': [...pins],
         };
+
+  /// How the game was set up (the rules a replay needs).
+  late MjStart _startedAs;
 
   void _start(Map<String, Object?>? saved) {
     personas = saved == null ? [you, ...Persona.bots(3, _rng)] : personasFromJson(saved['personas'], you);
     _seed = saved?['seed'] as int? ?? newSeed(_rng);
+    _startedAs = saved == null ? options.start : MjStart.values.asNameMap()[saved['start']] ?? MjStart.full;
     game = Mahjong(
       seed: _seed,
-      rules: MahjongRules(hands: hands),
+      rules: MahjongRules(hands: hands, charleston: _startedAs.rule),
     );
     _bots = [for (var p = 0; p < 4; p++) p == 0 ? null : MahjongBot(difficulty: difficulty, rng: _rng)];
+    _helper = MahjongBot(difficulty: Difficulty.normal, rng: Random(_seed));
     speech.clear();
-    selected = null;
+    picked.clear();
+    pins.clear();
+    lifted = null;
     calls = const [];
+    _hintKey = null;
     if (saved != null) {
-      // Picked up again: everything so far, at once.
+      // Picked up again: everything so far, at once, and no start.
       for (final m in movesOf(saved)) {
         game.apply(m);
       }
+      pins.addAll([
+        for (final id in (saved['pins'] as List?) ?? const [])
+          if (game.card.byId.containsKey(id)) '$id',
+      ]);
+      // The rack as it was left, as far as it still matches.
+      final hand = [...game.concealed[0]];
+      rack = [
+        for (final t in (saved['rack'] as List?) ?? const [])
+          if (hand.remove(t)) RackTile(_nextId++, t as int),
+        for (final t in hand) RackTile(_nextId++, t),
+      ];
       round++;
-      stage = MjStage.playing;
+      stage = game.passingPhase ? MjStage.charleston : MjStage.playing;
       _after(300, _step);
       return;
     }
-    _dealt();
+    intro = wantsIntro?.call() ?? false;
+    _beginHand();
   }
 
   void playAgain() {
@@ -132,15 +313,154 @@ class MahjongController extends ChangeNotifier implements Resumable {
     _notify();
   }
 
-  /// A new hand is out: tiles fly in, then play starts.
-  void _dealt() {
+  // --- The start -----------------------------------------------------------------
+
+  /// A new hand is dealt in the engine: the table catches up, step by step.
+  void _beginHand() {
     round++;
-    stage = MjStage.dealing;
+    _auto = false;
+    _busy = false;
     speech.clear();
-    selected = null;
-    Sound.deal(13, gapMs: 55);
+    picked.clear();
+    lifted = null;
+    leaving = const {};
+    calls = const [];
+    rack = [for (final t in game.concealed[0]) RackTile(_nextId++, t)];
+    fresh = const {};
+    freshFrom = null;
+    _hintKey = null;
+    stage = MjStage.opening;
+    open = MjOpen.walls;
+    dealStep = 0;
+    if (intro) {
+      _notify();
+      return;
+    }
+    _runOpening();
+  }
+
+  /// The walkthrough's read: the start begins.
+  void closeIntro() {
+    if (!intro) return;
+    intro = false;
+    if (stage == MjStage.opening) {
+      _runOpening();
+    } else {
+      _notify();
+    }
+  }
+
+  void _runOpening() {
+    // Skipped for good, or no motion wanted: the tiles are just there.
+    if (game.charleston == Charleston.none || Motion.reduce) {
+      dealStep = dealSteps;
+      Sound.play(Sfx.shuffle);
+      _opened();
+      return;
+    }
+    open = MjOpen.walls;
+    Sound.play(Sfx.shuffle);
     _notify();
-    _after(1500, _step);
+    _after(1100, _toDice);
+  }
+
+  void _toDice() {
+    open = MjOpen.dice;
+    Sound.play(Sfx.drop);
+    _notify();
+    _after(1700, _toBreak);
+  }
+
+  void _toBreak() {
+    open = MjOpen.breaking;
+    Sound.play(Sfx.tile);
+    Haptics.tick();
+    _notify();
+    _after(1000, _toDeal);
+  }
+
+  void _toDeal() {
+    open = MjOpen.dealing;
+    dealStep = 0;
+    _dealTick();
+  }
+
+  void _dealTick() {
+    dealStep++;
+    Sound.play(Sfx.tile, gain: 0.55);
+    _notify();
+    if (dealStep < dealSteps) {
+      _after(115, _dealTick);
+    } else {
+      _after(450, _opened);
+    }
+  }
+
+  /// The tiles are out: yours sort themselves, and the passing (or play)
+  /// starts.
+  void _opened() {
+    dealStep = dealSteps;
+    _sort();
+    stage = game.passingPhase ? MjStage.charleston : MjStage.playing;
+    _notify();
+    _after(350, _step);
+  }
+
+  /// A tap on the table while the start runs: on to its next step.
+  void speedUp() {
+    if (stage != MjStage.opening || intro) return;
+    _timer?.cancel();
+    switch (open) {
+      case MjOpen.walls:
+        _toDice();
+      case MjOpen.dice:
+        _toBreak();
+      case MjOpen.breaking:
+        _toDeal();
+      case MjOpen.dealing:
+        _opened();
+    }
+  }
+
+  /// Whether Skip is on offer: the start is running, or the passing is.
+  bool get canSkip =>
+      !intro && !_busy && (stage == MjStage.opening || (stage == MjStage.charleston && game.passingPhase));
+
+  /// Skip: straight to play. Whatever is left of the Charleston is passed
+  /// for you the way a careful player would, and stops as soon as it may.
+  void skipStart() {
+    if (!canSkip) return;
+    _timer?.cancel();
+    _auto = true;
+    picked.clear();
+    if (stage == MjStage.opening) {
+      _opened();
+    } else {
+      _step();
+    }
+  }
+
+  /// Tiles [p] has been dealt so far (the deal comes out in fours, East
+  /// first, three times round; then East two and the others one).
+  int dealtTo(int p) {
+    if (stage != MjStage.opening) return game.concealed[p].length;
+    if (open != MjOpen.dealing && dealStep < dealSteps) return 0;
+    final i = (p - game.dealer + 4) % 4;
+    var n = 0;
+    for (var s = 0; s < dealStep; s++) {
+      if (s < 12) {
+        if (s % 4 == i) n += 4;
+      } else if (s - 12 == i) {
+        n += i == 0 ? 2 : 1;
+      }
+    }
+    return n;
+  }
+
+  /// Tiles the wall shows.
+  int get wallShown {
+    if (stage != MjStage.opening) return game.wall.length;
+    return mjSetSize - [for (var p = 0; p < 4; p++) dealtTo(p)].reduce((a, b) => a + b);
   }
 
   void _after(int ms, VoidCallback f) {
@@ -158,16 +478,237 @@ class MahjongController extends ChangeNotifier implements Resumable {
     speech[p] = text;
     speechId++;
     _quiet?.cancel();
-    _quiet = GameTimer(Duration(milliseconds: (1800 * pace).round()), () {
+    _quiet = GameTimer(Duration(milliseconds: (1900 * pace).round()), () {
       if (_disposed) return;
       speech.clear();
       _notify();
     });
   }
 
+  // --- Your rack -----------------------------------------------------------------
+
+  /// The rack catches up with the hand: tiles that left go, new ones go on
+  /// the end ([from]: who they came from; null: the wall).
+  void _syncRack({int? from}) {
+    final hand = [...game.concealed[0]];
+    final kept = <RackTile>[
+      for (final r in rack)
+        if (hand.remove(r.tile)) r,
+    ];
+    final added = <int>{};
+    for (final t in hand) {
+      kept.add(RackTile(_nextId++, t));
+      added.add(kept.last.id);
+    }
+    rack = kept;
+    fresh = added;
+    freshFrom = from;
+    final ids = {for (final r in rack) r.id};
+    picked.removeWhere((id) => !ids.contains(id));
+    if (!ids.contains(lifted)) lifted = null;
+    _hintKey = null;
+  }
+
+  /// For tests that set the table by hand: the rack and hints catch up.
+  @visibleForTesting
+  void refresh({MjStage? stage, bool step = false}) {
+    if (stage != null) this.stage = stage;
+    _timer?.cancel();
+    _syncRack();
+    fresh = const {};
+    _notify();
+    if (step) _step();
+  }
+
+  void _sort() {
+    final order = sortTiles([for (final r in rack) r.tile]);
+    final left = [...rack];
+    rack = [for (final t in order) left.removeAt(left.indexWhere((r) => r.tile == t))];
+  }
+
+  /// Sort: flowers, Bams, Craks, Dots, winds, dragons, jokers.
+  void sortRack() {
+    _sort();
+    fresh = const {};
+    _rackMoved++;
+    Sound.play(Sfx.tile, gain: 0.5);
+    _notify();
+  }
+
+  /// Tile [id] dropped at place [to] in the rack.
+  void moveTile(int id, int to) {
+    final from = rack.indexWhere((r) => r.id == id);
+    if (from < 0) return;
+    final t = rack.removeAt(from);
+    rack.insert(to.clamp(0, rack.length), t);
+    if (from != to) {
+      _rackMoved++;
+      Sound.play(Sfx.tile, gain: 0.45);
+    }
+    _notify();
+  }
+
+  RackTile? _tile(int id) => rack.where((r) => r.id == id).firstOrNull;
+
+  /// Picking tiles to pass now, and how many.
+  bool get picking =>
+      stage == MjStage.charleston &&
+      !_busy &&
+      !_auto &&
+      (game.phase == MjPhase.passing || (game.phase == MjPhase.courtesyPass && game.courtesyCount(0) > 0));
+
+  int get pickCount => game.phase == MjPhase.courtesyPass ? game.courtesyCount(0) : 3;
+
+  /// Tap a tile. Passing: picks it (or puts it back). Your turn: lifts it;
+  /// tap it again to discard. Comes back with why not, if it can't.
+  String? tapTile(int id) {
+    final t = _tile(id);
+    if (t == null || _busy) return null;
+    if (picking) {
+      if (picked.remove(id)) {
+        Sound.play(Sfx.tap, gain: 0.4);
+      } else {
+        if (isJoker(t.tile)) return 'Jokers are never passed.';
+        // One too many: the first one picked goes back.
+        if (picked.length >= pickCount) picked.removeAt(0);
+        picked.add(id);
+        Haptics.tick();
+        Sound.play(Sfx.tile, gain: 0.4);
+      }
+      _notify();
+      return null;
+    }
+    if (!yourTurn) return stage == MjStage.playing || stage == MjStage.calling ? 'Not your turn yet.' : null;
+    if (lifted == id) {
+      discard(id);
+      return null;
+    }
+    lifted = id;
+    Haptics.tick();
+    Sound.play(Sfx.tap, gain: 0.5);
+    _notify();
+    return null;
+  }
+
+  /// Whether what's picked can go, and if not, why.
+  String? get whyNotPass {
+    if (!picking) return 'Not now.';
+    final n = picked.length;
+    if (game.phase == MjPhase.courtesyPass) return n == pickCount ? null : 'Pick $pickCount to swap.';
+    if (n == 3) return null;
+    if (game.blindAllowed) return null;
+    return 'Pick three tiles first.';
+  }
+
+  /// Passes what's picked: the tiles slide off, the pass happens, the new
+  /// ones slide in.
+  void passPicked() {
+    if (whyNotPass != null) return;
+    final g = game;
+    final own = [
+      for (final r in rack)
+        if (picked.contains(r.id)) r.tile,
+    ];
+    final courtesy = g.phase == MjPhase.courtesyPass;
+    final from = g.passFrom(0);
+    leaving = {...picked};
+    leavingTo = g.passTo(0);
+    picked.clear();
+    _busy = true;
+    Haptics.tap();
+    Sound.play(Sfx.tile);
+    _notify();
+    _after(Motion.reduce ? 0 : 340, () {
+      rack = [
+        for (final r in rack)
+          if (!leaving.contains(r.id)) r,
+      ];
+      leaving = const {};
+      _busy = false;
+      _pass(own, courtesy: courtesy);
+      _syncRack(from: from);
+      Sound.play(Sfx.tile, gain: 0.8);
+      _notify();
+      _after(650, _step);
+    });
+  }
+
+  void _pass(List<int> own, {required bool courtesy}) {
+    final g = game;
+    final tiles = [
+      own,
+      for (var p = 1; p < 4; p++) courtesy ? _bots[p]!.courtesyTiles(g, p) : _bots[p]!.passTiles(g, p),
+    ];
+    courtesy ? g.courtesyTiles(tiles) : g.pass(tiles);
+  }
+
+  /// After the first Charleston: go round again, or stop here?
+  void vote(bool goOn) {
+    final g = game;
+    if (stage != MjStage.charleston || g.phase != MjPhase.voting || _busy) return;
+    final votes = [goOn, for (var p = 1; p < 4; p++) _bots[p]!.goOn(g, p)];
+    g.vote(votes);
+    for (var p = 1; p < 4; p++) {
+      if (!votes[p]) _say(p, 'Let\'s stop there.');
+    }
+    if (votes.every((v) => v)) Sound.play(Sfx.tile, gain: 0.6);
+    _notify();
+    _after(votes.skip(1).every((v) => v) ? 200 : 900, _step);
+  }
+
+  /// The courtesy pass: how many you'd swap with the player across.
+  void offerCourtesy(int n) {
+    final g = game;
+    if (stage != MjStage.charleston || g.phase != MjPhase.courtesy || _busy) return;
+    g.courtesyWants([n.clamp(0, 3), for (var p = 1; p < 4; p++) _bots[p]!.courtesyWant(g, p)]);
+    final agreed = g.courtesy[0];
+    if (n > 0) _say(2, agreed == 0 ? 'None for me, thanks.' : (agreed < n ? 'I can do $agreed.' : 'Deal.'));
+    _notify();
+    _after(n > 0 ? 800 : 200, _step);
+  }
+
+  /// The rest of the Charleston, played for you.
+  void _autoCharleston() {
+    final g = game;
+    final seats = [_helper, ..._bots.skip(1)];
+    var guard = 0;
+    while (g.passingPhase && guard++ < 20) {
+      switch (g.phase) {
+        case MjPhase.passing:
+          g.pass([for (var p = 0; p < 4; p++) seats[p]!.passTiles(g, p)]);
+        case MjPhase.voting:
+          g.vote([false, for (var p = 1; p < 4; p++) seats[p]!.goOn(g, p)]);
+        case MjPhase.courtesy:
+          g.courtesyWants([0, for (var p = 1; p < 4; p++) seats[p]!.courtesyWant(g, p)]);
+        case MjPhase.courtesyPass:
+          g.courtesyTiles([for (var p = 0; p < 4; p++) seats[p]!.courtesyTiles(g, p)]);
+        default:
+          break;
+      }
+    }
+    _auto = false;
+    _syncRack();
+    _sort();
+    fresh = const {};
+    Sound.play(Sfx.tile);
+    stage = MjStage.playing;
+    _notify();
+    _after(450, _step);
+  }
+
   // --- The loop ------------------------------------------------------------------
 
-  bool get yourTurn => stage == MjStage.playing && game.phase == MjPhase.turn && game.turn == 0;
+  bool get yourTurn => stage == MjStage.playing && game.phase == MjPhase.turn && game.turn == 0 && !_busy;
+
+  /// Something for you to do (the strip pulses).
+  bool get yourMove =>
+      !intro &&
+      (yourTurn ||
+          stage == MjStage.calling ||
+          picking ||
+          (stage == MjStage.charleston &&
+              !_busy &&
+              (game.phase == MjPhase.voting || game.phase == MjPhase.courtesy)));
 
   void _step() {
     final g = game;
@@ -176,48 +717,116 @@ class MahjongController extends ChangeNotifier implements Resumable {
         if (stage == MjStage.over) return;
         stage = MjStage.handOver;
         _notify();
+      case MjPhase.passing || MjPhase.voting || MjPhase.courtesy || MjPhase.courtesyPass:
+        stage = MjStage.charleston;
+        if (_auto) return _autoCharleston();
+        // Nothing of yours to swap, but the other two may.
+        if (g.phase == MjPhase.courtesyPass && g.courtesyCount(0) == 0) {
+          _pass(const [], courtesy: true);
+          _syncRack();
+          _notify();
+          _after(300, _step);
+          return;
+        }
+        _notify();
       case MjPhase.turn:
         stage = MjStage.playing;
         final p = g.turn;
         if (p == 0) {
-          selected = null;
-          if (g.canSelfDraw(0)) Sound.play(Sfx.yourTurn);
+          lifted = null;
+          if (g.canDeclare(0)) {
+            Sound.play(Sfx.yourTurn);
+            Haptics.confirm();
+          }
           _notify();
           return;
         }
         _notify();
-        _after(600 + _rng.nextInt(500), () {
-          final m = _bots[p]!.turn(g, p);
-          _play(m);
-        });
+        _after(620 + _rng.nextInt(420), () => _play(_bots[p]!.turn(g, p)));
       case MjPhase.claims:
         stage = MjStage.playing;
         _botCalls = {
           for (var p = 1; p < 4; p++)
             if (p != g.discarder) p: ?_bots[p]!.claim(g, p),
         };
-        final mine = g.claimOptions(0);
-        // Asked only if a call of yours could win the tile.
-        final ask = mine.where((c) {
-          final w = g.winningClaim({..._botCalls, 0: c});
-          return w != null && w.$1 == 0;
-        }).toList();
+        final ask = _yourCalls();
         if (ask.isNotEmpty) {
           calls = ask;
           stage = MjStage.calling;
           callId++;
           Sound.play(Sfx.yourTurn);
+          Haptics.confirm();
           _notify();
-          _after(6000, pass);
+          if (callTimed) {
+            _after(9000, letGo);
+          } else {
+            _timer?.cancel();
+          }
           return;
         }
         _notify();
-        _after(_botCalls.isEmpty ? 450 : 650, () => _settle(_botCalls));
+        _after(_botCalls.isEmpty ? 420 : 650, () => _settle(_botCalls));
     }
   }
 
+  /// The calls worth asking you about: Mahjong always; an exposure when it
+  /// fits a line you pinned, or leaves you about as close as you are.
+  List<MjCall> _yourCalls() {
+    final g = game;
+    if (g.discarder == 0) return const [];
+    callWhy = null;
+    final out = <MjCall>[];
+    for (final c in g.claimOptions(0)) {
+      final w = g.winningClaim({..._botCalls, 0: c});
+      if (w == null || w.$1 != 0) continue;
+      if (c.mahjong) {
+        out.add(c);
+        continue;
+      }
+      final why = _callHelps(c.size);
+      if (why == null) continue;
+      out.add(c);
+      callWhy ??= why;
+    }
+    return out;
+  }
+
+  /// Why calling the discard for a group of [size] would help (null: it
+  /// wouldn't, much).
+  String? _callHelps(int size) {
+    final g = game;
+    final t = g.discard!;
+    final kind = kindOf(t);
+    final counts = countsOf(g.concealed[0]);
+    var now = mjNever;
+    for (final i in g.card.instances) {
+      now = min(now, i.distance(counts, g.exposed[0]));
+    }
+    // As the call would leave things: real tiles first, then jokers.
+    var need = size - 1;
+    final real = min(need, counts[kind]);
+    counts[kind] -= real;
+    need -= real;
+    counts[mjJoker] -= need;
+    final after = [...g.exposed[0], Exposure(kind, List.filled(size, t))];
+    for (final id in pins) {
+      final line = g.card.byId[id]!;
+      final (i, d) = g.card.closest(line, counts, after);
+      if (d < mjNever && i.needOf(kind) == size) return 'It fits ${line.section.title}, which you pinned.';
+    }
+    var best = mjNever;
+    CardLine? line;
+    for (final i in g.card.instances) {
+      if (i.line.concealed || !i.groupOf(kind) || i.needOf(kind) != size) continue;
+      final d = i.distance(counts, after);
+      if (d < best) (best, line) = (d, i.line);
+    }
+    if (line == null || best > now + 1) return null;
+    return 'It would leave you ${awayWords(best)} from a ${line.section.title} line.';
+  }
+
   /// Settles the discard with [claims] (yours among them, or not).
-  void _settle(Map<int, Claim> claims) {
+  void _settle(Map<int, MjCall> claims) {
     calls = const [];
     _botCalls = const {};
     _play({
@@ -228,82 +837,78 @@ class MahjongController extends ChangeNotifier implements Resumable {
 
   /// A move by anyone: played, then the table catches up.
   void _play(Map<String, Object?> m) {
-    final before = game.events.length;
-    game.apply(m);
-    final news = game.events.sublist(before);
-    var delay = 500;
-    for (final e in news) {
+    final g = game;
+    final before = g.events.length;
+    g.apply(m);
+    var delay = 480;
+    for (final e in g.events.sublist(before)) {
       switch (e) {
         case Discarded():
-          Sound.play(Sfx.place);
-          delay = 350;
-        case Claimed(:final meld):
-          _say(e.player, switch (meld.kind) {
-            MeldKind.chow => 'Chow!',
-            MeldKind.pung => 'Pung!',
-            MeldKind.kong => 'Kong!',
-          });
-          Sound.play(Sfx.chips);
-          delay = 800;
-        case Konged():
-          _say(e.player, 'Kong!');
-          Sound.play(Sfx.drop);
-          delay = 800;
+          discardId++;
+          Sound.play(Sfx.tile);
+          if (e.player == 0) Haptics.tap();
+          delay = 360;
+        case Called(:final exposure):
+          _say(e.player, '${groupName(exposure.size)}!');
+          Sound.play(Sfx.tile);
+          Sound.later(Sfx.tile, (140 * pace).round(), gain: 0.8);
+          if (e.player == 0) Haptics.confirm();
+          delay = 900;
+        case Exchanged(:final kind):
+          _say(e.player, 'My ${kindName(kind)} for that joker.');
+          Sound.play(Sfx.tile, gain: 0.8);
+          if (e.player == 0) Haptics.tap();
+          delay = 750;
         case Won(:final result):
-          _say(e.player, result.selfDrawn ? 'Mahjong! Drew it myself.' : 'Mahjong!');
+          _say(e.player, result.selfDrawn ? 'Mahjong! I drew it.' : 'Mahjong!');
           Sound.play(e.player == 0 ? Sfx.winMedium : (result.from == 0 ? Sfx.loseMedium : Sfx.loseSmall));
-          delay = 1600;
-        case WallEmpty():
+          if (e.player == 0) Haptics.thud();
+          delay = 1700;
+        case WallGame():
           Sound.play(Sfx.tension);
-          delay = 1200;
-        case Flowered():
-          if (stage != MjStage.dealing) Sound.play(Sfx.book);
-        case HandDealt() || Drew():
+          delay = 1300;
+        case Drew():
+          if (e.player == 0) {
+            Sound.play(Sfx.tile, gain: 0.5);
+            Haptics.tick();
+          }
+        case HandDealt() || Passed() || Voted():
           break;
       }
     }
-    selected = null;
+    lifted = null;
+    _syncRack();
     _notify();
     _after(delay, _step);
   }
 
   // --- You ------------------------------------------------------------------------------
 
-  /// Your tiles in the order they're shown: sorted, the one just drawn
-  /// last.
-  List<int> get yourTiles {
-    final hand = [...game.concealed[0]];
-    final drawn = game.turn == 0 && game.phase == MjPhase.turn ? game.drawn : null;
-    if (drawn != null) hand.remove(drawn);
-    return [...sortTiles(hand), ?drawn];
+  /// Discards tile [id] from your rack.
+  void discard(int id) {
+    final t = _tile(id);
+    if (!yourTurn || t == null) return;
+    // This very tile goes, not just one like it.
+    rack = [
+      for (final r in rack)
+        if (r.id != id) r,
+    ];
+    _play({'k': 'd', 'p': 0, 't': t.tile});
   }
 
-  /// Whether the last of [yourTiles] is the drawn tile (shown apart).
-  bool get drewLast => game.turn == 0 && game.phase == MjPhase.turn && game.drawn != null;
-
-  /// Tap a tile: lifts it; tap it again to throw it.
-  void tapTile(int slot) {
-    if (!yourTurn) return;
-    if (selected == slot) {
-      discardSelected();
-      return;
-    }
-    selected = slot;
-    Sound.play(Sfx.tap, gain: 0.5);
-    _notify();
+  void discardLifted() {
+    final id = lifted;
+    if (id != null) discard(id);
   }
 
-  void discardSelected() {
-    final s = selected;
-    if (!yourTurn || s == null) return;
-    final tiles = yourTiles;
-    if (s >= tiles.length) return;
-    _play({'k': 'd', 'p': 0, 't': tiles[s]});
-  }
+  /// Why Discard is greyed out, if it is.
+  String? get whyNotDiscard => !yourTurn
+      ? 'Not your turn yet.'
+      : lifted == null
+      ? 'Tap a tile to lift it first.'
+      : null;
 
-  bool get canWinNow => yourTurn && game.canSelfDraw(0);
-
-  List<int> get yourKongs => yourTurn ? game.kongOptions(0) : const [];
+  bool get canWinNow => yourTurn && game.canDeclare(0);
 
   void declareWin() {
     if (!canWinNow) return;
@@ -311,14 +916,17 @@ class MahjongController extends ChangeNotifier implements Resumable {
     _play({'k': 'w', 'p': 0});
   }
 
-  void kong(int t) {
-    if (!yourKongs.contains(t)) return;
+  /// Jokers you could take now: whose exposure (seat, which one).
+  List<(int, int)> get swaps => yourTurn ? game.exchangeOptions(0) : const [];
+
+  void exchange(int seat, int index) {
+    if (!swaps.contains((seat, index))) return;
     _timer?.cancel();
-    _play({'k': 'g', 'p': 0, 't': t});
+    _play({'k': 'j', 'p': 0, 's': seat, 'e': index});
   }
 
   /// Make a call on the discard.
-  void call(Claim c) {
+  void call(MjCall c) {
     if (stage != MjStage.calling || !calls.contains(c)) return;
     _timer?.cancel();
     stage = MjStage.playing;
@@ -326,7 +934,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
   }
 
   /// Let the discard go.
-  void pass() {
+  void letGo() {
     if (stage != MjStage.calling) return;
     _timer?.cancel();
     stage = MjStage.playing;
@@ -344,83 +952,248 @@ class MahjongController extends ChangeNotifier implements Resumable {
       _notify();
       return;
     }
-    game.nextHand();
-    _dealt();
+    game.nextHand(charleston: options.start.rule);
+    _beginHand();
   }
 
-  /// The keyboard: lifts the tile [delta] places along (the first or last
-  /// when none is lifted).
-  void selectBy(int delta) {
-    if (!yourTurn) return;
-    final n = yourTiles.length;
-    final s = selected;
-    selected = s == null ? (delta > 0 ? 0 : n - 1) : (s + delta).clamp(0, n - 1);
-    Sound.play(Sfx.tap, gain: 0.5);
+  // --- The card, pins and hints ---------------------------------------------------
+
+  bool pinned(CardLine l) => pins.contains(l.id);
+
+  /// Pins [l] as a line you're going for (or lets it go). False if three
+  /// are pinned already.
+  bool togglePin(CardLine l) {
+    if (!pins.remove(l.id)) {
+      if (pins.length >= maxPins) return false;
+      pins.add(l.id);
+    }
+    Haptics.tick();
+    _hintKey = null;
     _notify();
+    return true;
   }
 
-  /// What would complete your hand now (you hold 13), each once.
-  List<int> get yourWaits {
-    if (game.phase == MjPhase.turn && game.turn == 0) return const [];
-    final key = '${game.moves.length}';
-    if (_waitsKey == key) return _waits;
-    _waitsKey = key;
-    return _waits = waitsFor(game.concealed[0], game.melds[0].length);
+  String? _hintKey;
+  List<PinView> _pinViews = const [];
+  Set<int> _marks = const {};
+  int? _nudge;
+  CardLine? _suggestion;
+  List<(CardLine, CardInstance, int)> _ranked = const [];
+
+  void _hint() {
+    final g = game;
+    final key = '${g.moves.length}/${pins.join(',')}/${hints.name}/${rack.length}/${g.hand}';
+    if (_hintKey == key) return;
+    _hintKey = key;
+    final counts = countsOf(g.concealed[0]);
+    final exposed = g.exposed[0];
+    final on = hints != MjHints.off;
+    _ranked = [
+      for (final l in g.card.lines)
+        () {
+          final (i, d) = g.card.closest(l, counts, exposed);
+          return (l, i, d);
+        }(),
+    ];
+    final by = {for (final r in _ranked) r.$1.id: r};
+    _pinViews = [
+      for (final id in pins) PinView(by[id]!.$1, by[id]!.$2, by[id]!.$3, on ? looksFor(by[id]!.$2) : null),
+    ];
+    // Rack tiles a pinned line wants.
+    final marks = <int>{};
+    if (on) {
+      for (final v in _pinViews) {
+        if (v.dead) continue;
+        final want = List.filled(mjKinds, 0);
+        var groups = 0;
+        for (final x in v.instance.needs) {
+          final down = exposed.where((e) => e.kind == x.kind).fold(0, (a, e) => a + e.size);
+          want[x.kind] = max(0, x.count - down);
+          if (x.group) groups += max(0, x.count - down - counts[x.kind]);
+        }
+        want[mjJoker] = groups;
+        final used = List.filled(mjKinds, 0);
+        for (final r in rack) {
+          final k = kindOf(r.tile);
+          if (used[k] < want[k]) {
+            used[k]++;
+            marks.add(r.id);
+          }
+        }
+      }
+    }
+    _marks = marks;
+    _suggestion = null;
+    _nudge = null;
+    if (hints == MjHints.more && stage != MjStage.opening && !g.passingPhase) {
+      final targets = rankTargets(g.card, counts, exposed, unseen: g.unseenBy(0), take: 4);
+      final best = targets.firstOrNull;
+      if (best != null && !pins.contains(best.line.id)) _suggestion = best.line;
+      if (g.phase == MjPhase.turn && g.turn == 0 && !g.canDeclare(0)) {
+        // What to throw: for the lines you pinned if any, else the closest.
+        final going = _pinViews.where((v) => !v.dead).toList();
+        final keep = keepValues(
+          going.isEmpty ? targets : [for (final v in going) MjTarget(v.instance, v.away, v.away.toDouble())],
+          counts,
+        );
+        var least = double.infinity;
+        for (final r in rack.reversed) {
+          final k = kindOf(r.tile);
+          if (k == mjJoker) continue;
+          if (keep[k] < least) {
+            _nudge = r.id;
+            least = keep[k];
+          }
+        }
+      }
+    }
   }
 
-  String? _waitsKey;
-  List<int> _waits = const [];
+  /// Which tiles of [i] you hold: yours and what you've exposed first,
+  /// then your jokers for its groups.
+  List<MiniLook> looksFor(CardInstance i) {
+    final g = game;
+    final have = countsOf(g.concealed[0]);
+    var jokers = have[mjJoker];
+    final down = List.filled(mjKinds, 0);
+    for (final e in g.exposed[0]) {
+      for (final t in e.tiles) {
+        isJoker(t) ? down[e.kind]++ : have[e.kind]++;
+      }
+    }
+    final used = List.filled(mjKinds, 0);
+    final out = <MiniLook>[];
+    for (final k in i.shown) {
+      final n = used[k]++;
+      if (n < have[k]) {
+        out.add(MiniLook.have);
+      } else if (i.groupOf(k) && n < have[k] + down[k]) {
+        out.add(MiniLook.joker);
+      } else if (i.groupOf(k) && jokers > 0) {
+        jokers--;
+        out.add(MiniLook.joker);
+      } else {
+        out.add(MiniLook.want);
+      }
+    }
+    return out;
+  }
+
+  /// The lines you pinned, closest filling-in first worked out.
+  List<PinView> get pinViews {
+    _hint();
+    return _pinViews;
+  }
+
+  /// Rack tiles (ids) a pinned line wants (hints Light and More).
+  Set<int> get marks {
+    _hint();
+    return _marks;
+  }
+
+  /// The tile (id) the table would throw, and the line it would go for
+  /// (hints More).
+  int? get nudge {
+    _hint();
+    return yourTurn ? _nudge : null;
+  }
+
+  CardLine? get suggestion {
+    _hint();
+    return _suggestion;
+  }
+
+  /// Every line with its closest filling-in and how far off it is, in the
+  /// card's order.
+  List<(CardLine, CardInstance, int)> get ranked {
+    _hint();
+    return _ranked;
+  }
+
+  /// The card's lines closest to your hand first (dead ones left out).
+  List<(CardLine, CardInstance, int)> get closestLines =>
+      [
+        for (final r in ranked)
+          if (r.$3 < mjNever) r,
+      ]..sort((a, b) {
+        final d = a.$3 - b.$3;
+        return d != 0 ? d : b.$1.value - a.$1.value;
+      });
 
   // --- Words ------------------------------------------------------------------------------
 
   String name(int p) => p == 0 ? 'You' : personas[p].name;
 
+  String _their(int p) => p == 0 ? 'your' : '${personas[p].name}\'s';
+
   String get handLabel => hands == 1 ? 'One hand' : 'Hand ${game.hand + 1} of $hands';
+
+  /// Where a seat sits, as you see it.
+  static const sides = ['you', 'on your right', 'across', 'on your left'];
 
   /// One line on what's going on and what you can do.
   String commentary() {
     final g = game;
     switch (stage) {
-      case MjStage.dealing:
-        final east = g.dealer == 0
-            ? 'You deal: you\'re East and start with 14.'
-            : '${name(g.dealer)} deals (East).';
-        return '$handLabel. $east 13 tiles each.';
+      case MjStage.opening:
+        final east = g.dealer == 0 ? 'You are' : '${name(g.dealer)} is';
+        return switch (open) {
+          MjOpen.walls => '$handLabel. Four walls of tiles, two high.',
+          MjOpen.dice => '$east East this hand, and rolls to break the wall.',
+          MjOpen.breaking =>
+            '${g.dice[0]} and ${g.dice[1]}: East\'s wall is broken ${g.dice[0] + g.dice[1]} along.',
+          MjOpen.dealing => 'East takes 14 tiles, everyone else 13.',
+        };
+      case MjStage.charleston:
+        if (_busy) return 'Passing…';
+        switch (g.phase) {
+          case MjPhase.voting:
+            return 'First Charleston done. Go round again (left, across, right)? Anyone can stop it.';
+          case MjPhase.courtesy:
+            return 'Courtesy pass: swap up to three tiles with ${name(2)}, across. You both get the lower number.';
+          case MjPhase.courtesyPass:
+            final n = g.courtesyCount(0);
+            return n == 0
+                ? 'The others swap their tiles.'
+                : 'Pick $n tile${n == 1 ? '' : 's'} to swap with ${name(2)}, across.';
+          default:
+            final second = g.passNo >= 3;
+            final to = g.passTo(0);
+            final where = '${Mahjong.passNames[g.passNo]}, to ${name(to)}';
+            final head = '${second ? 'Second Charleston' : 'Charleston'}, pass ${g.passNo % 3 + 1} of 3';
+            final blind = g.blindAllowed
+                ? ' Last pass: pick fewer, and the rest go on unseen from what you\'re passed.'
+                : '';
+            return '$head: tap three tiles you don\'t want. They go $where.$blind';
+        }
       case MjStage.handOver || MjStage.over:
         final r = g.lastResult;
         if (r == null) return '';
-        if (r.drawn) return 'The wall ran out: a draw, nobody pays.';
-        final how = r.selfDrawn
-            ? 'drawing it'
-            : 'on ${name(r.from!) == 'You' ? 'your' : '${name(r.from!)}\'s'} throw';
-        final pts = '${r.fan} fan, ${r.points} point${r.points == 1 ? '' : 's'}';
-        return '${r.winner == 0 ? 'You win' : '${name(r.winner!)} wins'} the hand $how: $pts.';
+        if (r.wallGame) return 'The wall ran out: a wall game. Nobody pays.';
+        final how = r.selfDrawn ? 'drawing the tile' : 'on ${_their(r.from!)} discard';
+        return '${r.winner == 0 ? 'You win' : '${name(r.winner!)} wins'} $how: ${r.made!.line.section.title}, '
+            '${r.value}${r.jokerless ? ', doubled for no jokers' : ''}.';
       case MjStage.calling:
         final t = tileName(g.discard!);
-        final words = <String>{
-          for (final c in calls)
-            switch (c.kind) {
-              ClaimKind.win => 'win with it',
-              ClaimKind.kong => 'kong',
-              ClaimKind.pung => 'pung',
-              ClaimKind.chow => 'chow',
-            },
-        }.toList();
-        return '${name(g.discarder)} threw $t. You can ${_or(words)}: quick, or it goes by.';
+        if (calls.contains(const MjCall.mahjong())) {
+          return '${name(g.discarder)} discarded $t: that\'s your Mahjong! Call it.';
+        }
+        final words = [for (final c in calls) groupName(c.size).toLowerCase()];
+        final why = hints == MjHints.off || callWhy == null ? '' : ' $callWhy';
+        return '${name(g.discarder)} discarded $t. You can call it for a ${_or(words)}: it goes face up.$why';
       case MjStage.playing:
         if (yourTurn) {
-          if (g.canSelfDraw(0)) return 'You drew ${tileName(g.drawn!)}: that wins! Tap Mahjong!';
-          final drew = g.drawn == null ? 'Your turn' : 'You drew ${tileName(g.drawn!)}';
-          return '$drew. Tap a tile to lift it, tap again to throw it.';
+          if (g.canDeclare(0)) return 'That makes a line on the card: tap Mahjong!';
+          final swap = swaps.isEmpty ? '' : ' You can swap a tile for a joker on the table.';
+          if (g.drawn == null) {
+            return g.discards.isEmpty && g.exposed[0].isEmpty
+                ? 'You\'re East: discard a tile to start. Tap one to lift it, tap again (or drag it out) to throw it.'
+                : 'Now discard: tap a tile to lift it, tap again to throw it.$swap';
+          }
+          return 'You drew ${tileName(g.drawn!)}. Tap a tile to lift it, tap again (or drag it out) to throw it.$swap';
         }
-        final waits = yourWaits;
-        final ready = waits.isEmpty
-            ? ''
-            : '  ·  Ready! Waiting on ${_or([for (final t in waits.take(4)) tileShort(t)])}${waits.length > 4 ? '…' : ''}.';
-        if (g.phase == MjPhase.claims) {
-          return '${name(g.discarder)} threw ${tileName(g.discard!)}.$ready';
-        }
-        return '${name(g.turn)} ${g.turn == 0 ? 'go' : 'is thinking'}…$ready';
+        if (g.phase == MjPhase.claims) return '${name(g.discarder)} discarded ${tileName(g.discard!)}.';
+        return '${name(g.turn)} ${g.turn == 0 ? 'go' : 'is thinking'}…';
     }
   }
 
@@ -449,7 +1222,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
           RecapPlayer(
             who: personas[p],
             place: places[p],
-            line: '${_signed(game.scores[p])} pts',
+            line: '${signed(game.scores[p])} pts',
             traits: traits[p],
             you: p == 0,
             bot: p != 0,
@@ -458,7 +1231,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
     );
   }
 
-  static String _signed(int n) => n > 0 ? '+$n' : '$n';
+  static String signed(int n) => n > 0 ? '+$n' : '$n';
 
   @override
   void dispose() {

@@ -5,34 +5,31 @@ import 'package:duel_engine/mahjong/mahjong.dart';
 import '../../core/recap/recap.dart';
 
 /// What everyone did in a game of Mahjong, from its events: hands won (and
-/// how), tiles thrown into someone's win, calls, the biggest hand.
+/// how), discards that gave someone Mahjong, calls, joker swaps, the
+/// dearest line.
 List<Traits> mahjongTraits(Mahjong g) {
   final t = [for (var p = 0; p < 4; p++) <String, int>{}];
   void add(int p, String k, [int n = 1]) => t[p][k] = (t[p][k] ?? 0) + n;
   for (final e in g.events) {
     switch (e) {
-      case Claimed(:final meld):
-        add(e.player, switch (meld.kind) {
-          MeldKind.chow => 'chows',
-          MeldKind.pung => 'pungs',
-          MeldKind.kong => 'kongs',
-        });
-      case Konged():
-        add(e.player, 'kongs');
-      case Flowered():
-        add(e.player, 'flowers');
-      case Discarded():
+      case Called():
+        add(e.player, 'calls');
+      case Exchanged():
+        add(e.player, 'swaps');
+      case Discarded(:final tile):
         add(e.player, 'discards');
+        if (isJoker(tile)) add(e.player, 'jokersThrown');
       case Won(:final result):
         final p = e.player;
         add(p, 'wins');
         if (result.selfDrawn) add(p, 'selfDrawn');
-        if (result.melds.every((m) => m.concealed)) add(p, 'closedWins');
-        if (result.fan >= 3) add(p, 'bigHands');
-        t[p]['bestFan'] = max(t[p]['bestFan'] ?? 0, result.fan);
+        if (result.made!.line.concealed) add(p, 'concealedWins');
+        if (result.jokerless) add(p, 'jokerless');
+        if (result.made!.line.pairsOnly) add(p, 'pairsWins');
+        t[p]['bestLine'] = max(t[p]['bestLine'] ?? 0, result.value);
         final from = result.from;
         if (from != null) add(from, 'dealtIn');
-      case HandDealt() || Drew() || WallEmpty():
+      case HandDealt() || Drew() || Passed() || Voted() || WallGame():
         break;
     }
   }
@@ -47,22 +44,23 @@ class MahjongNotes extends GameNotes {
   const MahjongNotes();
 
   @override
-  Set<String> get highs => const {'bestFan'};
+  Set<String> get highs => const {'bestLine'};
 
   @override
   List<String> notes(Traits t, {required int players}) {
     final hands = t['hands'] ?? 0;
     if (hands < 1) return const [];
-    final calls = (t['pungs'] ?? 0) + (t['chows'] ?? 0) + (t['kongs'] ?? 0);
+    final calls = t['calls'] ?? 0;
     final wins = t['wins'] ?? 0;
     return [
       if (wins * 2 >= hands && wins >= 2) 'Wins a lot of hands',
       if ((t['dealtIn'] ?? 0) * 3 >= hands && (t['dealtIn'] ?? 0) >= 2) 'Throws winning tiles',
-      if (calls >= hands * 2) 'Calls everything',
-      if (calls == 0 && hands >= 2) 'Keeps a closed hand',
-      if ((t['bigHands'] ?? 0) >= 1) 'Goes for big hands',
+      if (calls >= hands * 3) 'Calls everything',
+      if (calls == 0 && hands >= 2) 'Keeps a concealed hand',
+      if ((t['concealedWins'] ?? 0) >= 1) 'Wins without calling',
+      if ((t['swaps'] ?? 0) >= hands * 2) 'Hunts for jokers',
       if ((t['selfDrawn'] ?? 0) >= 2) 'Draws their own wins',
-      if ((t['chows'] ?? 0) >= hands * 2) 'Loves a chow',
+      if ((t['jokerless'] ?? 0) >= 1) 'Wins without jokers',
     ];
   }
 
@@ -71,37 +69,49 @@ class MahjongNotes extends GameNotes {
     final hands = t['hands'] ?? 0;
     if (hands == 0) return const [];
     final dealtIn = t['dealtIn'] ?? 0;
-    final calls = (t['pungs'] ?? 0) + (t['chows'] ?? 0);
+    final calls = t['calls'] ?? 0;
     final wins = t['wins'] ?? 0;
     return [
       if (dealtIn > 0)
         CoachTip(
-          'Watch what others need',
-          'You threw the winning tile ${dealtIn == 1 ? 'once' : '$dealtIn times'}, and paid for the whole table. '
-              'Late in a hand, when someone has called two or three sets, throw tiles that are already out on the '
-              'table: fewer are left for them to wait on.',
+          'Watch what they show',
+          'You discarded the winning tile ${dealtIn == 1 ? 'once' : '$dealtIn times'}, and paid double for it. '
+              'When someone has two or three groups face up, look at which lines still fit them, and hold on to '
+              'the tiles those lines need.',
         ),
-      if (wins == 0 && calls == 0)
+      if (wins == 0)
         const CoachTip(
-          'Call to get there',
-          'You didn\'t call a single pung or chow. Claiming a discard finishes a set at once: when it brings your '
-              'hand closer, call it.',
+          'Pick a line early',
+          'After the Charleston, pin one or two lines from the card that your tiles already lean towards, and '
+              'throw everything else. Changing lines late rarely gets there before the wall runs out.',
         ),
-      if (calls >= hands * 3)
+      if (wins == 0 && calls == 0 && hands >= 1)
         const CoachTip(
-          'Not every call helps',
-          'Every call shows your hand and loses Concealed Hand (1 fan). Call when it brings you closer to winning, '
-              'not just because you can.',
+          'Call for your groups',
+          'You never called a discard. On an exposed (X) line, calling for a pung or kong finishes a group at '
+              'once, and it can be with jokers: two real tiles are not needed.',
+        ),
+      if ((t['jokersThrown'] ?? 0) > 0)
+        const CoachTip(
+          'Keep your jokers',
+          'You discarded a joker. A joker stands in for any tile in a group of three or more, and nobody can '
+              'call it once it\'s thrown: unless your line is all pairs, it\'s the last tile to give up.',
         ),
       const CoachTip(
-        'Throw the loners',
-        'Lone winds and dragons nobody can chow with, and ones and nines, are the first to go. Keep tiles that sit '
-            'next to each other: 4 and 5 wait on a 3 or a 6.',
+        'Pass with a plan',
+        'In the Charleston, keep pairs and tiles of the suit or numbers you\'re collecting, and pass winds and '
+            'lone tiles. Never pass a pair or flowers you might want.',
       ),
-      if ((t['bigHands'] ?? 0) > 0)
-        const CoachTip('Big hand', 'You won a hand worth 3 fan or more: flushes and pungs pay.', good: true),
+      if ((t['concealedWins'] ?? 0) > 0)
+        const CoachTip(
+          'Concealed',
+          'You won a concealed (C) line: every tile but the last your own.',
+          good: true,
+        ),
+      if ((t['jokerless'] ?? 0) > 0)
+        const CoachTip('No jokers', 'You won without a single joker: the line paid double.', good: true),
       if (wins > 0 && dealtIn == 0)
-        const CoachTip('Safe hands', 'You won hands and never threw anyone their winner.', good: true),
+        const CoachTip('Safe hands', 'You won hands and never threw anyone their Mahjong.', good: true),
       if (won) const CoachTip('Top of the table', 'The most points after the last hand: a win.', good: true),
     ];
   }
@@ -109,23 +119,30 @@ class MahjongNotes extends GameNotes {
   @override
   List<GameFeat> feats(String gameId) => [
     GameFeat(
-      '$gameId.flush',
-      'Big hand',
-      'Win a Mahjong hand worth 3 fan or more.',
+      '$gameId.concealed',
+      'All my own',
+      'Win a Mahjong hand on a concealed (C) line.',
       75,
-      (g, _) => (g.you!.traits['bigHands'] ?? 0) > 0,
+      (g, _) => (g.you!.traits['concealedWins'] ?? 0) > 0,
     ),
     GameFeat(
-      '$gameId.limit',
-      'Limit hand',
-      'Win a Mahjong hand worth the limit (10 fan).',
+      '$gameId.jokerless',
+      'No jokers',
+      'Win a Mahjong hand without a joker.',
+      100,
+      (g, _) => (g.you!.traits['jokerless'] ?? 0) > 0,
+    ),
+    GameFeat(
+      '$gameId.pairs',
+      'Singles & Pairs',
+      'Win a Mahjong hand from the Singles & Pairs section.',
       200,
-      (g, _) => (g.you!.traits['bestFan'] ?? 0) >= limitFan,
+      (g, _) => (g.you!.traits['pairsWins'] ?? 0) > 0,
     ),
     GameFeat(
       '$gameId.clean',
       'Never fed',
-      'Win a four-hand game of Mahjong without throwing anyone a winning tile.',
+      'Win a four-hand game of Mahjong without discarding anyone\'s winning tile.',
       100,
       (g, _) => g.youWon && (g.you!.traits['hands'] ?? 0) >= 4 && (g.you!.traits['dealtIn'] ?? 0) == 0,
     ),

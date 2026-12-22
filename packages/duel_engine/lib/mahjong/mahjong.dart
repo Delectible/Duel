@@ -70,7 +70,8 @@ class MjCall {
   /// 'm', 'e3' … 'e6' (moves).
   String get code => mahjong ? 'm' : 'e$size';
 
-  static MjCall parse(String s) => s == 'm' ? const MjCall.mahjong() : MjCall.expose(int.parse(s.substring(1)));
+  static MjCall parse(String s) =>
+      s == 'm' ? const MjCall.mahjong() : MjCall.expose(int.parse(s.substring(1)));
 
   @override
   bool operator ==(Object other) => other is MjCall && other.size == size;
@@ -274,6 +275,10 @@ class Mahjong {
   int? discard;
   var discarder = 0;
 
+  /// How much of the Charleston this hand plays ([MahjongRules.charleston]
+  /// to start with; [nextHand] can change it).
+  late Charleston charleston = rules.charleston;
+
   /// The Charleston: which pass is being picked (0–2 the first: right,
   /// across, left; 3–5 the second: left, across, right).
   var passNo = 0;
@@ -370,7 +375,7 @@ class Mahjong {
     turn = dealer;
     passNo = 0;
     courtesy = const [0, 0];
-    phase = rules.charleston == Charleston.none ? MjPhase.turn : MjPhase.passing;
+    phase = charleston == Charleston.none ? MjPhase.turn : MjPhase.passing;
   }
 
   void _startPlay() {
@@ -501,7 +506,7 @@ class Mahjong {
         final raw = (m['c'] as Map?) ?? const {};
         _resolve({for (final e in raw.entries) int.parse('${e.key}'): MjCall.parse('${e.value}')});
       case 'n':
-        _nextHand();
+        _nextHand(m['c'] as String?);
       default:
         throw ArgumentError('Unknown move $m');
     }
@@ -537,7 +542,9 @@ class Mahjong {
     'c': {for (final e in claims.entries) '${e.key}': e.value.code},
   });
 
-  void nextHand() => apply({'k': 'n'});
+  /// On to the next hand; [charleston] changes how much of it is played
+  /// from this hand on.
+  void nextHand({Charleston? charleston}) => apply({'k': 'n', 'c': ?charleston?.name});
 
   void _checkOwn(int p, List<int> tiles, int least, int most) {
     if (tiles.length < least || tiles.length > most) {
@@ -599,7 +606,7 @@ class Mahjong {
     events.add(Passed(passNo, [for (final g in got) g.length]));
     passNo++;
     if (passNo == 3) {
-      if (rules.charleston == Charleston.quick) {
+      if (charleston == Charleston.quick) {
         _startPlay();
       } else {
         phase = MjPhase.voting;
@@ -729,9 +736,7 @@ class Mahjong {
   void _win(int p, int? from, int tile) {
     final line = made(p)!;
     final jokerless =
-        !line.line.pairsOnly &&
-        !concealed[p].any(isJoker) &&
-        !exposed[p].any((e) => e.jokers > 0);
+        !line.line.pairsOnly && !concealed[p].any(isJoker) && !exposed[p].any((e) => e.jokers > 0);
     final base = line.line.value * (jokerless ? 2 : 1);
     final pay = [0, 0, 0, 0];
     for (var q = 0; q < 4; q++) {
@@ -753,7 +758,9 @@ class Mahjong {
       jokerless: jokerless,
       payments: pay,
       concealed: [...concealed[p]],
-      exposed: [for (final e in exposed[p]) Exposure(e.kind, [...e.tiles])],
+      exposed: [
+        for (final e in exposed[p]) Exposure(e.kind, [...e.tiles]),
+      ],
     );
     results.add(r);
     events.add(Won(p, r));
@@ -763,8 +770,9 @@ class Mahjong {
     _endHand();
   }
 
-  void _nextHand() {
+  void _nextHand(String? how) {
     if (phase != MjPhase.handOver) throw StateError('The hand isn\'t over');
+    if (how != null) charleston = Charleston.values.byName(how);
     hand++;
     _deal();
   }

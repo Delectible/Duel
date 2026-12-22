@@ -35,7 +35,12 @@ Mahjong rigged(List<String> hands, {int turn = 0, int dealer = 0}) {
 CardLine line(String id) => duelCard.byId[id]!;
 
 /// Plays a whole game with bots in every seat.
-Mahjong botGame(int seed, {int hands = 1, List<Difficulty>? levels, Charleston charleston = Charleston.full}) {
+Mahjong botGame(
+  int seed, {
+  int hands = 1,
+  List<Difficulty>? levels,
+  Charleston charleston = Charleston.full,
+}) {
   final rng = Random(seed);
   final bots = [
     for (var p = 0; p < 4; p++) MahjongBot(difficulty: levels?[p] ?? Difficulty.normal, rng: rng),
@@ -115,7 +120,8 @@ void main() {
           expect(l.value, lessThan(50), reason: l.id);
         }
         // A quint needs a joker: it pays for it.
-        if (l.groups.any((g) => g.same && g.size >= 5)) expect(l.value, greaterThanOrEqualTo(40), reason: l.id);
+        if (l.groups.any((g) => g.same && g.size >= 5))
+          expect(l.value, greaterThanOrEqualTo(40), reason: l.id);
         expect(l.note.isNotEmpty || l.id == 'winds.1', isTrue, reason: l.id);
       }
     });
@@ -330,10 +336,26 @@ void main() {
       final g = Mahjong(seed: 3);
       final ok = [for (var p = 0; p < 4; p++) g.concealed[p].where((x) => !isJoker(x)).take(3).toList()];
       g.concealed[0].add(mjJokerTile);
-      expect(() => g.pass([[mjJokerTile, ...ok[0].take(2)], ok[1], ok[2], ok[3]]), throwsArgumentError);
+      expect(
+        () => g.pass([
+          [mjJokerTile, ...ok[0].take(2)],
+          ok[1],
+          ok[2],
+          ok[3],
+        ]),
+        throwsArgumentError,
+      );
       expect(() => g.pass([ok[0].take(2).toList(), ok[1], ok[2], ok[3]]), throwsArgumentError);
       final missing = [for (var x = 0; x < 34; x++) x].firstWhere((x) => !g.concealed[1].contains(x));
-      expect(() => g.pass([ok[0], [missing, ...ok[1].take(2)], ok[2], ok[3]]), throwsArgumentError);
+      expect(
+        () => g.pass([
+          ok[0],
+          [missing, ...ok[1].take(2)],
+          ok[2],
+          ok[3],
+        ]),
+        throwsArgumentError,
+      );
       expect(g.moves, isEmpty);
     });
 
@@ -347,7 +369,9 @@ void main() {
         expect(g.blindAllowed, isTrue);
         final own = [for (var p = 0; p < 4; p++) some(p, rng.nextInt(4))];
         final before = [for (final c in g.concealed) c.length];
-        final had = [for (final c in g.concealed) [...c]];
+        final had = [
+          for (final c in g.concealed) [...c],
+        ];
         g.pass(own);
         for (var p = 0; p < 4; p++) {
           expect(g.concealed[p].length, before[p], reason: 'seed $seed seat $p passed ${own[p].length}');
@@ -456,7 +480,12 @@ void main() {
     });
 
     test('a discard is called for a pung or kong and exposed; play goes on from the caller', () {
-      final g = rigged(['12f 111d 222d 333d 9c 4z', '12f 555b 5555c 55d 78d', '1234567d 123456b', '1234567c 123456b']);
+      final g = rigged([
+        '12f 111d 222d 333d 9c 4z',
+        '12f 555b 5555c 55d 78d',
+        '1234567d 123456b',
+        '1234567c 123456b',
+      ]);
       g.discardTile(0, one('4z'));
       g.resolve(const {});
       // Seat 1 drew; put the 5 Dot out from seat 1 instead: rig seat 0.
@@ -523,7 +552,9 @@ void main() {
       final sizes = g.exposeSizes(1, one('2c'));
       for (final s in sizes) {
         expect(
-          duelCard.instances.any((i) => i.fits([...g.exposed[1], Exposure(one('2c'), List.filled(s, one('2c')))])),
+          duelCard.instances.any(
+            (i) => i.fits([...g.exposed[1], Exposure(one('2c'), List.filled(s, one('2c')))]),
+          ),
           isTrue,
         );
       }
@@ -538,12 +569,7 @@ void main() {
     });
 
     test('Mahjong beats an exposure; of two Mahjongs the next in turn takes it', () {
-      final g = rigged([
-        '12f 111d 222d 333d 9c 5b',
-        '12f 55b 5555c 555d 78d',
-        likeFives,
-        likeFives,
-      ]);
+      final g = rigged(['12f 111d 222d 333d 9c 5b', '12f 55b 5555c 555d 78d', likeFives, likeFives]);
       g.discardTile(0, one('5b'));
       expect(g.claimOptions(1), contains(const MjCall.expose(3)));
       expect(g.claimOptions(2), contains(const MjCall.mahjong()));
@@ -639,7 +665,12 @@ void main() {
     });
 
     test('the wall running out is a wall game: nobody pays', () {
-      final g = rigged(['12f 111d 222d 333d 9c 4z', '1234567d 123456b', '1234567d 123456c', '1234567c 123456b']);
+      final g = rigged([
+        '12f 111d 222d 333d 9c 4z',
+        '1234567d 123456b',
+        '1234567d 123456c',
+        '1234567c 123456b',
+      ]);
       g.wall.removeRange(1, g.wall.length);
       g.discardTile(0, one('4z'));
       g.resolve(const {});
@@ -735,80 +766,87 @@ void main() {
       expect(bot.turn(g, 0), {'k': 'd', 'p': 0, 't': one('9d')});
     });
 
-    test('2,400 bot games at every mix of levels: no deadlock, every tile accounted for, every Mahjong on the card', () {
-      const games = 2400;
-      var walls = 0, turns = 0, selfDrawn = 0, calls = 0, swaps = 0, jokerless = 0;
-      final wins = <Difficulty, int>{}, seats = <Difficulty, int>{};
-      final lines = <String, int>{};
-      for (var seed = 0; seed < games; seed++) {
-        // All Easy, all Normal, all Hard, then every seat order of a mix.
-        final levels = switch (seed % 6) {
-          0 => List.filled(4, Difficulty.easy),
-          1 => List.filled(4, Difficulty.normal),
-          2 => List.filled(4, Difficulty.hard),
-          _ => [for (var p = 0; p < 4; p++) Difficulty.values[(seed + p) % 3]],
-        };
-        final g = botGame(seed, levels: levels, charleston: Charleston.values[(seed ~/ 6) % 2]);
-        turns += g.events.whereType<Discarded>().length;
-        calls += g.events.whereType<Called>().length;
-        swaps += g.events.whereType<Exchanged>().length;
-        for (final l in levels) {
-          seats[l] = (seats[l] ?? 0) + 1;
-        }
-        final r = g.lastResult!;
-        if (r.wallGame) {
-          walls++;
-          expect(g.wall, isEmpty);
-          expect(r.payments, [0, 0, 0, 0]);
-          continue;
-        }
-        // The hand shown is 14 tiles and matches the line it claims,
-        // checked from scratch.
-        final total = r.concealed.length + r.exposed.fold(0, (a, e) => a + e.size);
-        expect(total, 14, reason: 'game $seed');
-        final made = duelCard.winning(countsOf(r.concealed), r.exposed);
-        expect(made, isNotNull, reason: 'game $seed');
-        expect(made!.line.id, r.made!.line.id);
-        expect(r.made!.completes(countsOf(r.concealed), r.exposed), isTrue);
-        if (r.made!.line.concealed) expect(r.exposed, isEmpty, reason: 'game $seed');
-        // Exposures hold no pairs, the right tiles, and only jokers besides.
-        for (var p = 0; p < 4; p++) {
-          for (final e in g.exposed[p]) {
-            expect(e.size, greaterThanOrEqualTo(3));
-            expect(e.tiles.every((x) => isJoker(x) || kindOf(x) == e.kind), isTrue);
+    test(
+      '2,400 bot games at every mix of levels: no deadlock, every tile accounted for, every Mahjong on the card',
+      () {
+        const games = 2400;
+        var walls = 0, turns = 0, selfDrawn = 0, calls = 0, swaps = 0, jokerless = 0;
+        final wins = <Difficulty, int>{}, seats = <Difficulty, int>{};
+        final lines = <String, int>{};
+        for (var seed = 0; seed < games; seed++) {
+          // All Easy, all Normal, all Hard, then every seat order of a mix.
+          final levels = switch (seed % 6) {
+            0 => List.filled(4, Difficulty.easy),
+            1 => List.filled(4, Difficulty.normal),
+            2 => List.filled(4, Difficulty.hard),
+            _ => [for (var p = 0; p < 4; p++) Difficulty.values[(seed + p) % 3]],
+          };
+          final g = botGame(seed, levels: levels, charleston: Charleston.values[(seed ~/ 6) % 2]);
+          turns += g.events.whereType<Discarded>().length;
+          calls += g.events.whereType<Called>().length;
+          swaps += g.events.whereType<Exchanged>().length;
+          for (final l in levels) {
+            seats[l] = (seats[l] ?? 0) + 1;
           }
+          final r = g.lastResult!;
+          if (r.wallGame) {
+            walls++;
+            expect(g.wall, isEmpty);
+            expect(r.payments, [0, 0, 0, 0]);
+            continue;
+          }
+          // The hand shown is 14 tiles and matches the line it claims,
+          // checked from scratch.
+          final total = r.concealed.length + r.exposed.fold(0, (a, e) => a + e.size);
+          expect(total, 14, reason: 'game $seed');
+          final made = duelCard.winning(countsOf(r.concealed), r.exposed);
+          expect(made, isNotNull, reason: 'game $seed');
+          expect(made!.line.id, r.made!.line.id);
+          expect(r.made!.completes(countsOf(r.concealed), r.exposed), isTrue);
+          if (r.made!.line.concealed) expect(r.exposed, isEmpty, reason: 'game $seed');
+          // Exposures hold no pairs, the right tiles, and only jokers besides.
+          for (var p = 0; p < 4; p++) {
+            for (final e in g.exposed[p]) {
+              expect(e.size, greaterThanOrEqualTo(3));
+              expect(e.tiles.every((x) => isJoker(x) || kindOf(x) == e.kind), isTrue);
+            }
+          }
+          // Payments: zero sum, the value doubled as the rules say.
+          expect(r.payments.reduce((a, b) => a + b), 0);
+          final base = r.value * (r.jokerless ? 2 : 1);
+          expect(r.payments[r.winner!], r.selfDrawn ? base * 6 : base * 4);
+          if (r.from != null) expect(r.payments[r.from!], -base * 2);
+          if (r.selfDrawn) selfDrawn++;
+          if (r.jokerless) jokerless++;
+          wins[levels[r.winner!]] = (wins[levels[r.winner!]] ?? 0) + 1;
+          lines[r.made!.line.id] = (lines[r.made!.line.id] ?? 0) + 1;
         }
-        // Payments: zero sum, the value doubled as the rules say.
-        expect(r.payments.reduce((a, b) => a + b), 0);
-        final base = r.value * (r.jokerless ? 2 : 1);
-        expect(r.payments[r.winner!], r.selfDrawn ? base * 6 : base * 4);
-        if (r.from != null) expect(r.payments[r.from!], -base * 2);
-        if (r.selfDrawn) selfDrawn++;
-        if (r.jokerless) jokerless++;
-        wins[levels[r.winner!]] = (wins[levels[r.winner!]] ?? 0) + 1;
-        lines[r.made!.line.id] = (lines[r.made!.line.id] ?? 0) + 1;
-      }
-      final won = games - walls;
-      final never = [
-        for (final l in duelCard.lines)
-          if (!lines.containsKey(l.id)) l.id,
-      ];
-      // ignore: avoid_print
-      print(
-        'Mahjong bots, $games hands: ${(100 * won / games).toStringAsFixed(1)}% won, '
-        '${(100 * walls / games).toStringAsFixed(1)}% wall games, ${(turns / games).toStringAsFixed(1)} discards a '
-        'hand, ${(100 * selfDrawn / won).toStringAsFixed(0)}% of wins self-drawn, $jokerless jokerless, '
-        '${(calls / games).toStringAsFixed(2)} calls and ${(swaps / games).toStringAsFixed(2)} joker swaps a hand. '
-        'Wins per seat: ${[for (final l in Difficulty.values) '${l.name} ${(100 * (wins[l] ?? 0) / seats[l]!).toStringAsFixed(1)}%'].join(', ')}. '
-        'Lines won: ${lines.length} of ${duelCard.lines.length}; never: ${never.isEmpty ? 'none' : never.join(', ')}. '
-        'Most: ${(lines.entries.toList()..sort((a, b) => b.value - a.value)).take(5).map((e) => '${e.key} ${e.value}').join(', ')}.',
-      );
-      // Wall games happen, but most hands are won.
-      expect(walls / games, inInclusiveRange(0.08, 0.45));
-      // Better bots win more.
-      expect(wins[Difficulty.hard]! / seats[Difficulty.hard]!, greaterThan(wins[Difficulty.easy]! / seats[Difficulty.easy]!));
-      // Nearly the whole card gets won.
-      expect(lines.length, greaterThanOrEqualTo(duelCard.lines.length - 6));
-    }, timeout: const Timeout(Duration(minutes: 8)));
+        final won = games - walls;
+        final never = [
+          for (final l in duelCard.lines)
+            if (!lines.containsKey(l.id)) l.id,
+        ];
+        // ignore: avoid_print
+        print(
+          'Mahjong bots, $games hands: ${(100 * won / games).toStringAsFixed(1)}% won, '
+          '${(100 * walls / games).toStringAsFixed(1)}% wall games, ${(turns / games).toStringAsFixed(1)} discards a '
+          'hand, ${(100 * selfDrawn / won).toStringAsFixed(0)}% of wins self-drawn, $jokerless jokerless, '
+          '${(calls / games).toStringAsFixed(2)} calls and ${(swaps / games).toStringAsFixed(2)} joker swaps a hand. '
+          'Wins per seat: ${[for (final l in Difficulty.values) '${l.name} ${(100 * (wins[l] ?? 0) / seats[l]!).toStringAsFixed(1)}%'].join(', ')}. '
+          'Lines won: ${lines.length} of ${duelCard.lines.length}; never: ${never.isEmpty ? 'none' : never.join(', ')}. '
+          'Most: ${(lines.entries.toList()..sort((a, b) => b.value - a.value)).take(5).map((e) => '${e.key} ${e.value}').join(', ')}.',
+        );
+        // Wall games happen, but most hands are won.
+        expect(walls / games, inInclusiveRange(0.08, 0.45));
+        // Better bots win more.
+        expect(
+          wins[Difficulty.hard]! / seats[Difficulty.hard]!,
+          greaterThan(wins[Difficulty.easy]! / seats[Difficulty.easy]!),
+        );
+        // Nearly the whole card gets won.
+        expect(lines.length, greaterThanOrEqualTo(duelCard.lines.length - 6));
+      },
+      timeout: const Timeout(Duration(minutes: 8)),
+    );
   });
 }

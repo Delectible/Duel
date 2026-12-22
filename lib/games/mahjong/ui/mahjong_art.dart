@@ -9,7 +9,7 @@ import '../../../core/theme/toon.dart';
 import 'mahjong_tiles.dart';
 
 /// Home's tile for Mahjong (about 84 x 64, like the others): a Red
-/// Dragon, the bamboo bird and five dots fanned out, a jade back behind.
+/// Dragon, the Bam bird and five Dots fanned out, a jade back behind.
 class MahjongArt extends StatelessWidget {
   const MahjongArt({super.key});
 
@@ -41,22 +41,19 @@ class MahjongArt extends StatelessWidget {
   }
 }
 
-/// The preview's sample: a winning hand laid down on the felt, someone
-/// calling it, the others watching.
+/// The preview's sample: a hand going for a line of the card, the line
+/// above it, a discard to call.
 class MahjongPreview extends StatelessWidget {
   const MahjongPreview({super.key});
 
   @override
   Widget build(BuildContext context) {
     final bots = Persona.bots(3, Random(11));
-    final sets = [
-      parseTiles('234d'),
-      parseTiles('678b'),
-      parseTiles('555c'),
-      parseTiles('111z'),
-      parseTiles('55z'),
-    ];
-    final river = parseTiles('9c 1d 7z 4b 2c 6z 3b');
+    final line = duelCard.byId['runs.2']!.instances[10];
+    final groups = [parseTiles('12f'), parseTiles('2220c'), parseTiles('3333c'), parseTiles('44c 0j')];
+    final pool = parseTiles('9d 1z 7z 4b 2d 6z 3b 4c');
+    var at = 0;
+    final kinds = [for (final g in line.line.groups) line.shown.sublist(at, at += g.size)];
     return Container(
       decoration: BoxDecoration(
         color: Toon.felt,
@@ -83,21 +80,27 @@ class MahjongPreview extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final t in river)
+                for (final (i, t) in pool.indexed)
                   Padding(
                     padding: const EdgeInsets.all(1),
-                    child: MjTileView(tile: t, width: 20),
+                    child: MjTileView(tile: t, width: 20, glow: i == pool.length - 1),
                   ),
               ],
             ),
-            const SizedBox(height: 12),
-            const SpeechBubble('Mahjong!', color: Toon.yellow),
+            const SizedBox(height: 10),
+            const SpeechBubble('Kong!', color: Toon.yellow),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: Toon.box(Toon.card, radius: 10, shadow: 2),
+              child: MjLineView(groups: kinds, width: 13),
+            ),
             const SizedBox(height: 8),
             Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                for (final s in sets)
+                for (final s in groups)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Row(

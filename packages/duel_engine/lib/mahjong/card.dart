@@ -80,8 +80,15 @@ class Need {
 
 /// A line of the card.
 class CardLine {
-  CardLine(this.id, this.section, this.pattern, this.value, {this.concealed = false, this.note = '', this.only})
-    : groups = _parse(pattern) {
+  CardLine(
+    this.id,
+    this.section,
+    this.pattern,
+    this.value, {
+    this.concealed = false,
+    this.note = '',
+    this.only,
+  }) : groups = _parse(pattern) {
     instances = _expand();
   }
 
@@ -217,7 +224,13 @@ class CardLine {
           final key = kinds.map((k) => '$k:${counts[k]}${grouped.contains(k) ? 'g' : ''}').join(',');
           if (!seen.add(key)) continue;
           out.add(
-            CardInstance._(this, out.length, [for (final k in kinds) Need(k, counts[k]!, grouped.contains(k))], shown, n),
+            CardInstance._(
+              this,
+              out.length,
+              [for (final k in kinds) Need(k, counts[k]!, grouped.contains(k))],
+              shown,
+              n,
+            ),
           );
         }
       }
@@ -486,7 +499,14 @@ final duelCard = MjCard('Duel 2027', [
   _l('pairs.1', CardSection.pairs, 'NN EE WW SS xxa xxb xxc', 50, c: true, note: 'Any number, 3 suits'),
   _l('pairs.2', CardSection.pairs, 'FF xxa yya zza uua vva wwa', 50, c: true, note: 'Any run of 6, 1 suit'),
   _l('pairs.3', CardSection.pairs, 'FF 22a 44a 66a 88a 22b 88b', 50, c: true, note: 'Any 2 suits'),
-  _l('pairs.4', CardSection.pairs, 'FF 11a 33a 55a 77a 99a DDa', 60, c: true, note: 'Any 1 suit, its own dragon'),
+  _l(
+    'pairs.4',
+    CardSection.pairs,
+    'FF 11a 33a 55a 77a 99a DDa',
+    60,
+    c: true,
+    note: 'Any 1 suit, its own dragon',
+  ),
   _l('pairs.5', CardSection.pairs, 'FF NN EE WW SS DDa DDb', 60, c: true, note: 'Any 2 dragons'),
   _l('pairs.6', CardSection.pairs, 'FF 2027a 2027b 2027c', 75, c: true, note: 'All 3 suits'),
 ]);
