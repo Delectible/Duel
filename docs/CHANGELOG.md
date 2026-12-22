@@ -910,6 +910,8 @@ For 1.14.0, from the roadmap's planned items; waits for Luca's push.
   desk (new players, who comes back, invites that end in a game).
 - [~] **74.3 Hear about trouble first**: moderators told when an error
   spikes; steps for the cloud alerts.
+- [~] **74.4 Shuffles too big to guess**: 62-bit seeds for every online
+  game and shared table, not only the four in 74.1.
 
 ### 73. Road to 2.0, the public release (requested 2026-12-22)
 
