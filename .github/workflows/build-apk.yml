@@ -158,7 +158,6 @@ jobs:
           KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          LINKS: ${{ vars.IOS_UNIVERSAL_LINKS }}
         run: |
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8"
                 -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
@@ -206,33 +205,14 @@ jobs:
           for f in "$APP/Frameworks/"*.framework "$APP/Frameworks/"*.dylib; do
             if [ -e "$f" ]; then codesign --force --sign - --timestamp=none "$f"; fi
           done
-          # Universal Links (invite links open the app, not Safari): once the
-          # repo variable IOS_UNIVERSAL_LINKS is "true" (set it after ticking
-          # Associated Domains on the App ID), the archive is first signed
-          # with RunnerLinks.entitlements (push + applinks). If that export
-          # is refused, it carries on exactly as before.
-          DONE=""
-          if [ "$LINKS" = "true" ]; then
-            codesign --force --sign - --timestamp=none --entitlements ios/Runner/RunnerLinks.entitlements "$APP"
-            if xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
-              -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"; then
-              DONE=1
-              echo "signed with Universal Links"
-            else
-              echo "::warning title=No Universal Links::The export with Associated Domains failed: is it ticked on the App ID? Carrying on without."
-              rm -rf "$RUNNER_TEMP/export"
-            fi
-          fi
-          if [ -z "$DONE" ]; then
-            codesign --force --sign - --timestamp=none --entitlements ios/Runner/Runner.entitlements "$APP"
-            codesign -d --entitlements - "$APP" 2>/dev/null | grep -q aps-environment && echo "asks for push"
-            if ! xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
-              -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"; then
-              echo "::warning title=No push::The export with push failed: uploading the build without push notifications."
-              rm -rf "$RUNNER_TEMP/export"
-              xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Plain.xcarchive" \
-                -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
-            fi
+          codesign --force --sign - --timestamp=none --entitlements ios/Runner/Runner.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>/dev/null | grep -q aps-environment && echo "asks for push"
+          if ! xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"; then
+            echo "::warning title=No push::The export with push failed: uploading the build without push notifications."
+            rm -rf "$RUNNER_TEMP/export"
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Plain.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
           fi
       - name: Forget the key
         if: always() && steps.asc.outputs.ok == 'true'

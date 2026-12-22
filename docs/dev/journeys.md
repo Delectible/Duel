@@ -1,6 +1,6 @@
 # Journeys: the online paths, walked as a player
 
-Walked on 22 Dec 2026 (2.0 work branch) in `test/journeys_test.dart` (a
+Walked on 22 Dec 2026 (1.13 work branch) in `test/journeys_test.dart` (a
 real referee in memory, three devices; `SHOTS=dir` saves every step) and by
 reading the code. A "tap" is a tap or click; typing a name counts as one
 step more. "Before" is 1.12; "Now" is what this batch built. Designs that
