@@ -31,6 +31,7 @@ part 'boards.dart';
 part 'chips.dart';
 part 'decks.dart';
 part 'tools.dart';
+part 'wallet_caps.dart';
 part 'party_helper.dart';
 part 'cash_tables.dart';
 part 'blocks.dart';
@@ -956,17 +957,19 @@ class Referee {
     final Doc next;
     if (w == null) {
       if (await _tomb(tx, p.uid)) throw Deletion._gone;
+      // (Within the bounds on what a phone may report: see [WalletCaps].)
       next = {
-        'balance': (carry ?? startingBalance).clamp(-maxCarry, maxCarry),
         'applied': [?id],
         'createdAt': _now,
       };
+      next['balance'] = _firstCarry(next, p.uid, carry ?? startingBalance);
     } else {
       final applied = ((w['applied'] as List?) ?? const []).cast<String>();
       if (id == null || applied.contains(id)) return w;
+      final capped = _capped(w, p.uid, delta);
+      if (capped == null) return w;
       next = {
-        ...w,
-        'balance': (w['balance']! as int) + delta.clamp(-maxCarry, maxCarry),
+        ...capped,
         'applied': [...applied.skip(max(0, applied.length - 19)), id],
       };
     }

@@ -504,6 +504,13 @@ class _PlayerSheetState extends State<_PlayerSheet> {
         ('Joined', when(p['created'])),
         ('Friends', '${p['friends'] ?? '—'}'),
         ('Pips', d['balance'] == null ? 'no wallet yet' : chips(asInt(d['balance'])!)),
+        // A report from their device was over what play can make (1.13).
+        if (d['walletFlag'] case final Map<Object?, Object?> f)
+          (
+            'Wallet flags',
+            '${f['n'] ?? 1} · last ${ago(asInt(f['at']))}: asked ${chips(asInt(f['asked']) ?? 0)}, '
+                'given ${chips(asInt(f['given']) ?? 0)}',
+          ),
       ];
       Widget action(String label, IconData icon, Color color, VoidCallback? onPressed, {Key? key}) =>
           ToonButton(
