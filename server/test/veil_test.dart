@@ -20,6 +20,8 @@ void main() {
     ('crazy8', 3, 1, const <String, Object?>{}),
     ('gofish', 2, 0, const <String, Object?>{}),
     ('gofish', 3, 2, const <String, Object?>{}),
+    ('spades', 2, 0, const {'target': 150}),
+    ('spades', 3, 1, const {'target': 150}),
   ]) {
     final name =
         '$game: $people people${bots > 0 ? ' and $bots bots' : ''}${options.isEmpty ? '' : ' $options'}';
@@ -69,9 +71,24 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
     final watcher = person(9);
     // Everything each of them has been sent, as text.
     final read = {
-      for (final p in [...all, watcher]) p.uid: <String>[],
+      for (final p in [...all, watcher]) p.uid: <Object?>[],
     };
-    void heard(Player p, Object? answer) => read[p.uid]!.add(jsonEncode(answer, toEncodable: encodeTime));
+    void heard(Player p, Doc? answer) => read[p.uid]!.add(answer);
+    // Spades: a new hand is a new deck. What was played before says
+    // nothing about it, so only what came since the deal is looked at.
+    var hand = 1, dealtAt = 0;
+    Object? since(Object? doc) => doc is! Map
+        ? doc
+        : {
+            for (final e in doc.entries)
+              e.key: switch (e.key) {
+                'match' || 'mine' || 'state' => since(e.value),
+                'moves' when e.value is List => (e.value! as List).skip(dealtAt).toList(),
+                'cards' when e.value is List => (e.value! as List).skip((hand - 1) * 13).toList(),
+                _ => e.value,
+              },
+          };
+    String text(Object? doc) => jsonEncode(since(doc), toEncodable: encodeTime);
 
     for (final p in [...all, watcher]) {
       await ref.wallet(p, carry: 1000);
@@ -119,53 +136,62 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
         m = await ref.claimTimeout(other, id);
         heard(other, m);
         if (m['paused'] != null) {
-          m = await ref.decide(
-            all.firstWhere((p) => p.uid == seats[(m['paused']! as Map)['decider']! as int]),
-            id,
-            'wait',
-          );
+          final host = all.firstWhere((p) => p.uid == seats[(m['paused']! as Map)['decider']! as int]);
+          m = await ref.decide(host, id, 'wait');
+          heard(host, m);
         }
         for (final p in all) {
-          if (m['status'] == 'live') m = await ref.rejoin(p, id);
+          if (m['status'] != 'live') continue;
+          m = await ref.rejoin(p, id);
+          heard(p, m);
         }
         if (m['turn'] != seat || m['status'] != 'live') continue;
       }
       final state = store.docs['secrets/$id']!['state']! as Doc;
       m = await ref.move(mover, id, m['version']! as int, rules.autoMove(state, seat, rng));
-      heard(mover, m);
       now = now.add(const Duration(seconds: 3));
 
       final secret = store.docs['secrets/$id']!['state']! as Doc;
-      final hidden = _hiddenFrom(rules.replay(secret), seen);
-      if (hidden == null) continue; // partners still being picked
+      final table = rules.replay(secret);
+      if (table is spades.Spades && table.handNumber != hand) {
+        hand = table.handNumber;
+        dealtAt = (secret['moves']! as List).length;
+        seen.clear();
+        for (final l in read.values) {
+          l.clear();
+        }
+      }
+      // (As the API answers it: with your own part.)
+      heard(mover, Referee.answer(mover, m));
+      final hidden = _hiddenFrom(table, seen) ?? const [];
       for (final p in [...all, watcher]) {
         // Everything on this phone: the live documents, a fetch, what it
         // was answered before, its pushes, its lists.
         final got = [
-          ...read[p.uid]!,
-          jsonEncode(store.docs['matches/$id'], toEncodable: encodeTime),
-          jsonEncode(store.docs['matches/$id/hands/${p.uid}'], toEncodable: encodeTime),
-          jsonEncode(store.docs['parties/$pid'], toEncodable: encodeTime),
-          jsonEncode(await ref.getMatch(p, id), toEncodable: encodeTime),
+          ...read[p.uid]!.map(text),
+          text(store.docs['matches/$id']),
+          text(store.docs['matches/$id/hands/${p.uid}']),
+          text(store.docs['parties/$pid']),
+          text(await ref.getMatch(p, id)),
           for (final s in pusher.sent)
             if (s.token == 't-${p.uid}') '${s.push.title} ${s.push.body} ${s.push.data}',
         ].join('\n');
         expect(got.contains('${secret['seed']}'), isFalse, reason: 'the seed');
         expect(got.contains('"seed"'), isFalse, reason: 'any seed');
-        final pos = rules.order(secret)!.indexOf(seats.indexOf(p.uid));
+        final pos = rules.order(secret)?.indexOf(seats.indexOf(p.uid));
         for (final (owner, card) in hidden) {
           if (owner == pos) continue; // your own
           expect(
             RegExp('\\b$card\\b').hasMatch(got),
             isFalse,
             reason:
-                '${p.uid} can read $card, ${owner < 0 ? 'in the deck' : 'player $owner\'s'}, after ${jsonEncode((secret['moves']! as List).last)}',
+                '${p.uid} can read $card, ${owner < 0 ? 'in the deck' : 'player $owner\'s'}, after ${jsonEncode((secret['moves']! as List).lastOrNull)}',
           );
           checked++;
         }
       }
       // Reading everything again each move is slow: half a game will do.
-      if (i > 120) break;
+      if (i > 160) break;
     }
     if (m['status'] == 'over') expect('$m'.contains('seed'), isFalse);
   }
@@ -195,6 +221,11 @@ List<(int, PlayingCard)>? _hiddenFrom(Object? g, Set<PlayingCard> seen) {
       hands.addAll(g.hands);
       deck.addAll(g.stock);
       seen.addAll(g.seen);
+      // Two-handed: the card on top is whoever's drawing it to see.
+      if (g.offered case final card?) {
+        deck.remove(card);
+        hands[g.turn] = [...hands[g.turn], card];
+      }
     case Blitz():
       hands.addAll(g.hands);
       deck.addAll(g.drawPile);

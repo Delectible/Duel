@@ -311,6 +311,12 @@ class FishGame extends SeededCardGame<GoFish> {
 class SpadesGame extends SeededCardGame<Spades> {
   const SpadesGame();
 
+  /// {offer}: two-handed, the card you're looking at.
+  @override
+  Doc alsoPrivate(Spades g, int pos) => {if (g.offered != null && g.turn == pos) 'offer': '${g.offered}'};
+
+  @override
+  bool get veils => true;
   @override
   String get id => 'spades';
   @override

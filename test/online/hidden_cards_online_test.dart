@@ -4,6 +4,7 @@ import 'package:duel/core/online/online_link.dart';
 import 'package:duel/core/session/away.dart';
 import 'package:duel/games/crazy_eights/ui/eights_controller.dart';
 import 'package:duel/games/go_fish/ui/fish_controller.dart';
+import 'package:duel/games/spades/ui/spades_controller.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
@@ -21,7 +22,11 @@ import 'stall_harness.dart';
 void main() {
   tearDown(() => Away.set(false));
 
-  final games = <String, _Table Function(OnlineLink)>{'crazy8': _Eights.new, 'gofish': _Fish.new};
+  final games = <String, _Table Function(OnlineLink)>{
+    'crazy8': _Eights.new,
+    'gofish': _Fish.new,
+    'spades': _Spades.new,
+  };
 
   /// Each phone with the game's real controller, dealt.
   Future<Map<String, _Table>> open(
@@ -37,10 +42,11 @@ void main() {
     await sim.start(game, options: options);
     final tables = <String, _Table>{};
     for (final p in sim.phones.values) {
-      p.plays = false;
-      while (!p.link!.dealt) {
+      // (Spades: partners are picked first.)
+      while (!p.link!.seated || !p.link!.dealt) {
         await sim.wait(50);
       }
+      p.plays = false;
       tables[p.uid] = games[game]!(p.link!);
     }
     return tables;
@@ -51,7 +57,12 @@ void main() {
       tester,
     ) async {
       final sim = Sim(tester, seed: 5);
-      final tables = await open(sim, game, bots: 1, options: const {'target': 150, 'wars': 1});
+      final tables = await open(
+        sim,
+        game,
+        bots: game == 'spades' ? 2 : 1,
+        options: const {'target': 150, 'wars': 1},
+      );
       var resets = 0;
       for (final p in sim.phones.values) {
         p.link!.onReset = () => resets++;
@@ -59,7 +70,8 @@ void main() {
       for (var t = 0; t < 4000000 && !tables.values.every((t) => t.over); t += 100) {
         await sim.wait(100, step: 100);
         for (final t in tables.values) {
-          if (t.yours) t.act();
+          // (One call at a time: at this pace a table runs ahead of the line.)
+          if (t.yours && !t.link.party.busy) t.act();
           for (final c in t.others) {
             expect(c.isHidden || t.seen.contains(c), isTrue, reason: '$c in another\'s hand on this phone');
           }
@@ -87,7 +99,7 @@ void main() {
       for (var t = 0; t < 600000 && !found; t += 50) {
         await sim.wait(50);
         for (final e in tables.entries) {
-          if (!e.value.yours) continue;
+          if (!e.value.yours || e.value.link.party.busy) continue;
           if (e.value.needsCard) {
             (uid, me) = (e.key, e.value);
             found = true;
@@ -114,7 +126,7 @@ void main() {
       for (var t = 0; t < 600000 && !found; t += 50) {
         await sim.wait(50);
         for (final e in tables.entries) {
-          if (!e.value.yours) continue;
+          if (!e.value.yours || e.value.link.party.busy) continue;
           if (e.value.needsCard) {
             (uid, me) = (e.key, e.value);
             found = true;
@@ -147,7 +159,7 @@ void main() {
       for (var t = 0; t < 240000 && moves < 6 && !luca.over; t += 50) {
         await sim.wait(50);
         for (final t in tables.values) {
-          if (!t.yours) continue;
+          if (!t.yours || t.link.party.busy) continue;
           if (t == luca) moves++;
           t.act();
         }
@@ -265,4 +277,42 @@ class _Fish extends _Table {
   };
   @override
   bool get moved => !c.fishing && c.asking == null;
+}
+
+class _Spades extends _Table {
+  _Spades(super.link)
+    : c = SpadesController(bots: link.n - 1, difficulty: Difficulty.normal, link: link, pace: 0.05);
+  @override
+  final SpadesController c;
+
+  var _k = 0;
+
+  @override
+  bool get yours => c.yourDraw || c.yourBidTurn || c.yourPlay || c.stage == SpadesStage.handOver;
+  @override
+  bool get over => c.stage == SpadesStage.over;
+  @override
+  bool get needsCard => c.yourDraw && _k.isOdd;
+  @override
+  void act() {
+    if (c.stage == SpadesStage.handOver) return c.nextHand();
+    if (c.yourDraw) return c.draw(keep: (_k++).isEven);
+    if (c.yourBidTurn) return c.bid();
+    c.play(c.yourPlayable.first);
+  }
+
+  @override
+  String sees() => c.commentary();
+  @override
+  List<PlayingCard> get hand => c.game.hands[0];
+  @override
+  Iterable<PlayingCard> get others => [
+    ...c.game.hands.skip(1).expand((h) => h),
+    // (The top one is yours to see on your draw.)
+    ...c.game.stock.skip(c.game.turn == 0 ? 1 : 0),
+  ];
+  @override
+  Set<PlayingCard> get seen => const {};
+  @override
+  bool get moved => !c.passing;
 }

@@ -205,7 +205,7 @@ class _SpadesScreenState extends State<SpadesScreen> {
                     ),
                     commentary: CommentaryStrip(
                       text: _c.commentary(),
-                      yourMove: _c.yourDraw || _c.yourBidTurn || _c.yourPlay,
+                      yourMove: _c.yourDraw || _c.passing || _c.yourBidTurn || _c.yourPlay,
                       leading: _Scores(c: _c),
                     ),
                     table: _Table(c: _c),
@@ -830,13 +830,16 @@ class _Hand extends StatelessWidget {
             children: [
               for (final (i, card) in hand.indexed)
                 AnimatedPositioned(
-                  key: ValueKey('h${card.id}'),
+                  key: // (Watching, they're all alike.)
+                  ValueKey(
+                    'h${card.isHidden ? 'x$i' : card.id}',
+                  ),
                   duration: Motion.of(const Duration(milliseconds: 250)),
                   curve: Curves.easeOut,
                   left: left + i * step,
                   top: playable.contains(card) ? 0 : 16,
                   child: DealIn(
-                    key: ValueKey('hd${c.round}-${card.id}'),
+                    key: ValueKey('hd${c.round}-${card.isHidden ? 'x$i' : card.id}'),
                     delay: dealing ? i * 90 : 0,
                     from: const Offset(0, -160),
                     // Watching: the host's hand, face down.
@@ -964,7 +967,13 @@ class _Controls extends StatelessWidget {
       final text = switch (c.stage) {
         SpadesStage.dealing => 'Dealing…',
         SpadesStage.drawing || SpadesStage.bidding || SpadesStage.playing =>
-          c.yourPlay ? Desktop.words('Tap a lifted card to play it') : "${c.name(g.turn)}'s turn",
+          c.yourPlay
+              ? Desktop.words('Tap a lifted card to play it')
+              : c.passing
+              ? 'Taking the next card…'
+              : c.yourTurn
+              ? 'Your turn'
+              : "${c.name(g.turn)}'s turn",
         SpadesStage.trickDone => '',
         SpadesStage.handOver || SpadesStage.over => '',
       };

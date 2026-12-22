@@ -256,6 +256,7 @@ extension PartyPresence on Referee {
     // Their phones no longer get the deck's seed.
     'crazy8': (1, 14, 0),
     'gofish': (1, 14, 0),
+    'spades': (1, 14, 0),
   };
 
   /// Version [v] of the app is older than [since] (or unknown).

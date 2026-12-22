@@ -172,6 +172,23 @@ void main() {
     await kind('play', 'move, Crazy Eights (4 people)', 2);
     await kind('draw', 'move that draws, Crazy Eights (4 people)', 3);
     await ref.endMatch(luca, m['id']! as String);
+    // The same way in the others: a hand each at the start, and the hand
+    // of whoever was given a card. Two-handed Spades writes both while the
+    // cards are drawn: the card just taken, and the next one offered.
+    await most(
+      'start Go Fish (4 people)',
+      10,
+      7,
+      4,
+      () async => m = await ref.startMatch(luca, four, 'gofish'),
+    );
+    await kind('ask', 'ask, Go Fish (4 people)', 3);
+    await kind('fish', 'fish, Go Fish (4 people)', 3);
+    await ref.endMatch(luca, m['id']! as String);
+    await most('start Spades (2 people)', 8, 5, 5, () async => m = await ref.startMatch(luca, two, 'spades'));
+    await kind('draw', 'draw, Spades (2 people)', 4);
+    await kind('play', 'move, Spades (2 people)', 2);
+    await ref.endMatch(luca, m['id']! as String);
     await most(
       "start Liar's Dice (4 people)",
       10,

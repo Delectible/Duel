@@ -133,6 +133,32 @@ class OnlineLink {
     return max(veil?.mine.length ?? 0, _mine.length) - (veil?.used ?? 0) >= count;
   }
 
+  /// The card the referee is showing you now, before it's yours or not
+  /// (two-handed Spades), once its document has come.
+  PlayingCard? get offer {
+    final v = veil;
+    if (v == null || watching || party.match?['id'] != _matchId) return null;
+    for (final doc in [party.mine, party.mineAnswered]) {
+      final card = doc?['offer'];
+      // (An older document's was for an earlier draw.)
+      final dealt = (doc?['cards'] as List?)?.length ?? 0;
+      if (card != null && dealt == v.used) return PlayingCard.parse('$card');
+    }
+    return null;
+  }
+
+  bool Function()? _here;
+  VoidCallback? _then;
+
+  /// Runs [then] once what it needs of yours has come ([here]): now, if it
+  /// has. A later call takes an earlier one's place.
+  void until(bool Function() here, VoidCallback then) {
+    _here = _then = null;
+    if (here()) return then();
+    _here = here;
+    _then = then;
+  }
+
   /// Your cards have come: the table can be laid.
   bool get dealt =>
       veil != null || !seated || holds(Veil.givenIn((state['open'] as Map?) ?? const {}, _myPos));
@@ -140,7 +166,7 @@ class OnlineLink {
   /// Waiting for a card of yours whose document hasn't come.
   bool get _short =>
       seated &&
-      (!dealt || (cursor < moves.length && !holds(Veil.givenIn(moves[cursor], _myPos)))) &&
+      (!dealt || _then != null || (cursor < moves.length && !holds(Veil.givenIn(moves[cursor], _myPos)))) &&
       party.match?['id'] == _matchId;
   int _shortFor = 0;
 
@@ -281,6 +307,11 @@ class OnlineLink {
   void _changed() {
     if (_disposed) return;
     _jumpIfBehind();
+    if (_disposed) return;
+    if (_then case final then? when _here!()) {
+      _here = _then = null;
+      then();
+    }
     if (_disposed) return;
     final w = waiting;
     if (w != null && next() != null) {
