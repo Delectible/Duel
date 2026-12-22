@@ -450,15 +450,11 @@ class _PartyScreenState extends State<PartyScreen> {
                   ToonButton(
                     key: const Key('show qr'),
                     color: Toon.card,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     onPressed: () => setState(() => _qr = !_qr),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.qr_code_2_rounded, size: 20),
-                        const SizedBox(width: 6),
-                        Text(_qr ? 'Hide QR' : 'QR', style: Toon.text(16)),
-                      ],
+                    child: Tooltip(
+                      message: _qr ? 'Hide the QR' : 'Show a QR to scan',
+                      child: Icon(_qr ? Icons.close_rounded : Icons.qr_code_2_rounded, size: 20),
                     ),
                   ),
               ],
