@@ -7,8 +7,8 @@ import 'package:duel_server/duel_server.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
-/// The moderators' switches (`config/features`): shared tables closed by
-/// default, opened from the desk; the versions apps are told about.
+/// The moderators' switches (`config/features`, 1.13): the shared tables
+/// (open unless a moderator closes them), and the versions apps are told about.
 void main() {
   const password = 'correct horse battery staple';
   late MemoryStore store;
@@ -49,7 +49,14 @@ void main() {
     expect((await post('mod/register', 'mod', {'password': password, 'name': 'Mod'})).$1, 200);
   }
 
-  test('closed by default: no shared tables in either lobby, no seat, nothing dealt', () async {
+  test('open while nobody has said otherwise, and no version is forced', () async {
+    expect(await ref.featuresForApps(), {'sharedTables': true});
+    await post('hello', 'luca', {'installId': 'a'});
+    expect((await post('cash', 'luca')).$2['shared'], isTrue);
+  });
+
+  test('closed: no shared tables in either lobby, no seat, nothing dealt', () async {
+    await ref.setFeatures(sharedTables: false);
     await post('hello', 'luca', {'installId': 'a'});
     await post('wallet', 'luca', {'carry': 5000});
     final (s, cash) = await post('cash', 'luca');
@@ -70,6 +77,7 @@ void main() {
   });
 
   test("closed: a party's home table still works", () async {
+    await ref.setFeatures(sharedTables: false);
     await post('hello', 'luca', {'installId': 'a'});
     final (_, party) = await post('parties', 'luca');
     final id = homeTableId(party['id']! as String);
@@ -85,6 +93,7 @@ void main() {
     await asMod();
     await post('hello', 'luca', {'installId': 'a'});
     await post('wallet', 'luca', {'carry': 5000});
+    await ref.setFeatures(sharedTables: false);
     expect((await post('mod/action', 'luca', {'kind': 'features', 'sharedTables': true})).$1, isNot(200));
     final (s, r) = await post('mod/action', 'mod', {'kind': 'features', 'sharedTables': true});
     expect(s, 200);
@@ -116,7 +125,7 @@ void main() {
     await post('hello', 'luca', {'installId': 'a', 'version': '1.12.0'});
     final (s, hello) = await post('hello', 'luca', {'installId': 'a', 'version': '1.12.0'});
     expect(s, 200, reason: 'an old app is still answered');
-    expect(hello['features'], {'sharedTables': false, 'minVersion': '2.0.0', 'latestVersion': '2.0.3'});
+    expect(hello['features'], {'sharedTables': true, 'minVersion': '2.0.0', 'latestVersion': '2.0.3'});
     await post('mod/action', 'mod', {'kind': 'features', 'minVersion': ''});
     expect(
       ((await post('hello', 'luca', {'installId': 'a'})).$2['features']! as Map).containsKey('minVersion'),
@@ -127,10 +136,10 @@ void main() {
 
   test("another instance hears within a minute, at no read per call", () async {
     final other = Referee(store, rng: Random(1), clock: () => now);
-    expect(await other.sharedTablesOn(), isFalse);
-    await ref.setFeatures(sharedTables: true);
-    expect(await other.sharedTablesOn(), isFalse);
-    now = now.add(Features.featuresFresh);
     expect(await other.sharedTablesOn(), isTrue);
+    await ref.setFeatures(sharedTables: false);
+    expect(await other.sharedTablesOn(), isTrue);
+    now = now.add(Features.featuresFresh);
+    expect(await other.sharedTablesOn(), isFalse);
   });
 }

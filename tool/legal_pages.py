@@ -61,6 +61,7 @@ def md(src):
                                  for r in rows[1:]) + '</table>')
             table = []
 
+    src = re.sub(r'<!--.*?-->', '', src, flags=re.S)
     for line in src.split('\n'):
         if line.startswith('|'):
             if not table:

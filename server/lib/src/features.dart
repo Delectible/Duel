@@ -5,9 +5,8 @@ part of 'referee.dart';
 /// writes it, through the desk's `features` action, which is logged):
 ///
 /// - `sharedTables` (bool): the shared poker and blackjack tables, where
-///   strangers meet. Off ([sharedTablesDefault]) until moderation is staffed:
-///   the lobbies answer with no shared tables (`shared: false`) and a sit
-///   is refused. Party games, a party's home table and bot games carry on.
+///   strangers meet ([sharedTablesDefault] while unset). Off: the lobbies
+///   answer with no shared tables (`shared: false`) and a sit is refused. Party games, a party's home table and bot games carry on.
 /// - `minVersion` ("2.0.0"): apps older than this must update (the app
 ///   blocks itself; the referee still answers them).
 /// - `latestVersion`: apps older than this are nudged, once a day at most.
@@ -19,8 +18,10 @@ extension Features on Referee {
   static const path = 'config/features';
   static const featuresFresh = Duration(seconds: 60);
 
-  /// The 2.0 default: shared tables are closed until a moderator opens them.
-  static const sharedTablesDefault = false;
+  /// What `sharedTables` is while nobody has set it. 1.13 (testers): open.
+  /// For the public release, close them from the desk (Admin > Switches)
+  /// or make this false.
+  static const sharedTablesDefault = true;
 
   static final _cache = Expando<({Doc doc, int at})>('features');
   static final _unset = Expando<bool>('sharedTablesUnset');

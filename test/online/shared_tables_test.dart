@@ -16,8 +16,8 @@ import '../screens.dart';
 import 'comply_harness.dart';
 import 'fake_server.dart';
 
-/// The shared tables behind the moderators' switch: closed (2.0's
-/// default), the lobbies show this device's tables with no Online switch
+/// The shared tables behind the moderators' switch (1.13): closed, the
+/// lobbies show this device's tables with no Online switch
 /// and nothing that leads nowhere; open, they're as before.
 void main() {
   Future<void> pumpLobby(WidgetTester tester, Account account, PartyService party, Widget lobby, bool dark) =>

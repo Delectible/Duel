@@ -44,7 +44,17 @@ void main() {
     final account = Account()..name = 'Sam';
     await tester.pumpWidget(DuelApp(account: account, welcome: true));
     await tester.pumpAndSettle();
+    // 1.13: asked once whether they're 18 or over (with the Terms), never for a name.
+    expect(find.byKey(const Key('age ask')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('intro ok')));
+    await tester.pumpAndSettle();
     expect(find.text('Welcome to Duel'), findsNothing);
+    expect(find.text('Pick a game'), findsOneWidget);
+    // And not again.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(DuelApp(account: account, welcome: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('age ask')), findsNothing);
     expect(find.text('Pick a game'), findsOneWidget);
   });
 }

@@ -28,9 +28,11 @@ class FirstRun extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    if (!on || !needed(account)) return child;
-    // Once on each device, before the name: 18 or over, and the Terms.
+    if (!on) return child;
+    // Once on each device, before the name: 18 or over, and the Terms
+    // (1.13: someone who already plays is asked once too).
     if (FirstStep.needed(account)) return const FirstStepScreen();
+    if (!needed(account)) return child;
     return const WelcomeScreen();
   }
 }

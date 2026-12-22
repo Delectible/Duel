@@ -23,7 +23,7 @@ void main() {
     now = DateTime.utc(2026, 12, 15, 20);
     store = MemoryStore();
     stats = ServerStats(clock: () => now);
-    ref = Referee(CountingStore(store, stats), rng: Random(5), clock: () => now)..sharedTablesUnset = true;
+    ref = Referee(CountingStore(store, stats), rng: Random(5), clock: () => now);
     desk = ModDesk(
       referee: ref,
       browser: MemoryBrowser(store, stats: stats),

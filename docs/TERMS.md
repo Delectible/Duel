@@ -70,5 +70,8 @@ changed.
 
 ## 8. Contact
 
-Questions, problems, or a decision you disagree with: **SUPPORT_EMAIL_TODO**
-(the same address is on Duel's store pages).
+Questions, problems, or a decision you disagree with: write to the
+developer contact shown on Duel's App Store or Google Play page, or see
+<https://duel.darkroomcamera.app/support>.
+
+<!-- OWNER: once Legal.supportEmail is filled in, name the address here. -->

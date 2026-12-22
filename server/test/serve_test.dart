@@ -16,7 +16,7 @@ void main() {
     late Uri base;
 
     setUp(() async {
-      final referee = Referee(MemoryStore(), rng: Random(1))..sharedTablesUnset = true;
+      final referee = Referee(MemoryStore(), rng: Random(1));
       server = await io.serve(api(referee, const TrustingVerifier()), InternetAddress.loopbackIPv4, 0);
       base = Uri.parse('http://127.0.0.1:${server.port}');
     });

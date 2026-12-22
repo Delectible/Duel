@@ -12,8 +12,7 @@ class FakeServer {
   FakeServer({int seed = 1, bool outbox = false}) {
     // [outbox]: notifications go out (to [pusher]) and land in `inbox/`.
     final s = outbox ? server.Outbox(store, pusher, clock: () => now) : store;
-    // The shared tables are open here (closed is 2.0's default: see features_test).
-    referee = server.Referee(s, rng: Random(seed), clock: () => now)..sharedTablesUnset = true;
+    referee = server.Referee(s, rng: Random(seed), clock: () => now);
     handler = server.api(referee, const server.TrustingVerifier());
   }
 

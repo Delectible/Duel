@@ -12,10 +12,12 @@ import 'package:url_launcher/url_launcher.dart';
 /// web page, never to a made-up address.
 abstract final class Legal {
   /// OWNER TODO: the one address for support, privacy and deletion
-  /// requests (also in `web/support`, `web/delete`, `docs/PRIVACY.md`,
-  /// `docs/TERMS.md` and both store listings: search for
-  /// `SUPPORT_EMAIL_TODO`).
-  static const supportEmail = 'SUPPORT_EMAIL_TODO';
+  /// requests. Empty until there is one: nothing shows a placeholder
+  /// ("Contact support" opens the support page, which points at the
+  /// store page's developer contact). When filling it in, name it too in
+  /// `web/support`, `web/delete`, `docs/TERMS.md` and `docs/PRIVACY.md`
+  /// (each has an `OWNER:` comment where).
+  static const supportEmail = '';
 
   /// OWNER TODO: Duel's numeric App Store id (App Store Connect > App
   /// Information > Apple ID), e.g. '1234567890'. Empty until the record

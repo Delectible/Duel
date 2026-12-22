@@ -237,7 +237,7 @@ class Account extends ChangeNotifier {
     if (_pinned.isNotEmpty) 'pins': _pinned,
     if (_recent.isNotEmpty) 'recent': _recent,
     if (_lastTabs.isNotEmpty) 'tabs': _lastTabs,
-    if (_notes.isNotEmpty) 'notes': _notes,
+    if (_notes.isNotEmpty) 'notes': {..._notes},
   };
 
   /// Things only this device remembers (never synced, never sent): the
