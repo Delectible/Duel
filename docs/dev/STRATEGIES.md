@@ -18,6 +18,30 @@ repo's own lessons file.
 - Keep his photos and personal data out of the public repos; renders go to
   scratch or sent files only.
 
+## The Development Method: ideas live on the roadmap (Luca, 2026-12-22)
+Each app has a roadmap artifact that Luca edits and Claude reads. Keeping
+it is part of every task, not a separate job. Claude's side:
+- **Capture.** Any idea, wish or loose end that comes up (his, yours, an
+  agent's report, something noticed in the code) becomes an item the same
+  turn, or a line on an existing one. Search first; merge duplicates.
+- **Develop.** An item holds enough to build from cold: what it is, how to
+  do it, limits, what to weigh, when it's done, and a good moment for it.
+  Sharpen older items when you learn something that changes them.
+- **Suggest.** Be proactive: with each batch, offer 1-3 new ideas that grew
+  out of the work, with a recommendation.
+- **Lump in.** Before starting a batch, scan for items that touch the same
+  screens, code or version gate. Name them and what each adds; include the
+  small ones he has already approved.
+- **Remind.** When an item's "good moment" arrives, say so in the report
+  (one or two lines, not a list). Bring old ideas back; don't let them rot.
+- **Keep it true.** Update statuses as work starts, lands and is tried, in
+  the same turn. End a batch by checking the whole list.
+- **His edits win.** Read `notes`, `answer` and `edited` before building;
+  never overwrite his words without telling him.
+- "Carry out the roadmap" = everything marked Go ahead. If nothing is, take
+  the planned items that are Claude's, soonest first, and say which. Ideas
+  wait for his yes.
+
 ## Builds: fewer, and never wasted
 - Work collects on the session's work branch (pushed as a backup:
   containers are ephemeral). Only Luca's push word (Duel: "push to

@@ -52,9 +52,11 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
   docs-only "Changelog: x.y.z" commit after the release).
 - **Roadmap artifact** (Luca edits it; you read it):
   https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1, db collection `items`
-  (fields and rules: `docs/dev/roadmap.md`). "Carry out the roadmap" =
-  build the items with status `go`, from what's written in them. Luca's
-  standing OK: add and update items whenever work lands or ideas come up.
+  (fields: `docs/dev/roadmap.md`). Part of every task (the Development
+  Method, `docs/dev/STRATEGIES.md`): add ideas and loose ends as they
+  come up, keep statuses true in the same turn, suggest what to lump in
+  and say when an older idea's good moment has come. "Carry out the
+  roadmap" = build what's marked `go` (none: Claude's `planned` ones).
 
 ## Never
 - Commit the upload keystore or any secret (`ANDROID_KEYSTORE_*`,

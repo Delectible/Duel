@@ -11,14 +11,15 @@ roadmap" (or pastes the copied list of ids).
   required: the page sorts by it).
 - `status`: idea, planned, go (Luca said yes), doing, test (his to try),
   done, dropped.
-- `plan`, `limits`, `consider`, `finish`, `notes` (Luca's own words): plain
+- `plan`, `limits`, `consider`, `cue` (the good moment for it, and what it
+  pairs with), `finish`, `notes` (Luca's own words): plain
   text, one point per line.
 - Decisions add `question`, `options` (one per line) and `answer`.
 - Luca's edits stamp `editedBy`, `editedAt`, `edited` (field names).
 - Old finished items still have `group`, `detail`, `done`; the page reads both.
 
 ## Carrying items out
-1. Query `status == go`; read every field, `notes` and `edited` first. The
+1. Query `status == go` (none: Claude's `planned` ones); read every field, `notes` and `edited` first. The
    answers to decisions they lean on are in the `d-*` items.
 2. Set `doing`, build, then `test` with steps to try in `plan`. `done` once
    Luca says it works.
