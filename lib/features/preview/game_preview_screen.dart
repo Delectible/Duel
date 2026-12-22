@@ -265,7 +265,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                 ? 'Rejoin'
                                 : party.watching
                                 ? 'Watch'
-                                : 'Game In Progress',
+                                : 'Game in progress',
                             maxLines: 1,
                             style: Toon.text(18, weight: FontWeight.w700),
                           ),
@@ -658,7 +658,7 @@ class _StakePickerState extends State<_StakePicker> {
         Text(
           stake == 0
               ? (broke
-                    ? "You're out of money: play free, or stake 1 on credit (it adds to your debt)."
+                    ? "You're out of ${account.currency.noun}: play free, or stake 1 on credit (it adds to your debt)."
                     : 'Free game: nothing to lose, nothing to win.')
               : 'Stake ${account.money(stake)}: win +${account.money(win)}, lose −${account.money(stake)}'
                     '${difficulty == Difficulty.normal ? '' : ' (${difficulty.label} bots pay ${difficulty == Difficulty.easy ? 'less' : 'more'})'}',

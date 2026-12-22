@@ -12,7 +12,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `OnlineBackend` (`firebase_backend.dart`; tests: `test/online/
   fake_server.dart` = the real referee + routes in memory, run on the
   test clock, never in `runAsync`).
-- Friend mode: `features/party/party_screen.dart` (start; "Join a Party"
+- Friend mode: `features/party/party_screen.dart` (start; "Join a party"
   by code; members, crown on the host; "Who picks the games?"). Quick
   Invite (`quick_invite.dart`, on the party screen with or without a
   party): friends as faces, most invited first (`Account.invitedCount` /

@@ -166,7 +166,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
         children: [
           Text('Add a friend', style: Toon.text(18, weight: FontWeight.w700)),
           Text(
-            "Type in their friend code. You're friends straight away (they get told).",
+            "Type in their code. You're friends straight away, and they're told.",
             style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
           ),
           const SizedBox(height: 8),
@@ -223,7 +223,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     if (!mounted) return;
     setState(() => _adding = false);
     if (error == null) _code.clear();
-    _say(error ?? 'Friends now!');
+    _say(error ?? 'Friends now.');
   }
 
   List<Widget> _list(Social social) {
@@ -247,7 +247,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           child: Text(
             social.friends.loaded
                 ? Desktop.words(
-                    'No friends yet. Share your code, type in theirs, or tap + on someone in your party.',
+                    'Nobody here yet. Share your code, type in theirs, or tap + on someone in your party.',
                   )
                 : 'Looking…',
             style: Toon.text(15, weight: FontWeight.w500),

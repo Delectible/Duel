@@ -14,7 +14,7 @@ List<String> stakeRules(CurrencyChoice currency) => [
       'Easy bots pay half of that, Hard bots one and a half times.',
   'A tie gives your stake back.',
   'Lose, or leave a game early, and the stake is gone.',
-  'Out of money? You can always stake 1 on credit against bots. It goes on '
+  'Out of ${currency.noun}? You can always stake 1 on credit against bots. It goes on '
       'your debt, which your winnings pay off first. No time limit.',
   'Online, everyone puts in the same stake, bots too, and the winner takes '
       'the whole pot (partners split it). Difficulty doesn\'t count online. If a '
