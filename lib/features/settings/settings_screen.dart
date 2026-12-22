@@ -109,8 +109,9 @@ class SettingsScreen extends StatelessWidget {
                 value: account.pokerOdds,
                 onChanged: (v) => account.pokerOdds = v,
               ),
-              // Online: "your turn" notifications on this device.
-              if (PartyScope.of(context) != null)
+              // Online: "your turn" notifications on this device. (Read,
+              // not followed: Settings mustn't rebuild as the party changes.)
+              if (PartyScope.read(context) != null)
                 SettingsRow.toggle(
                   switchKey: const Key('turn push'),
                   icon: Icons.notifications_active_rounded,
