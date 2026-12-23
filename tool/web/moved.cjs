@@ -68,6 +68,11 @@ async function visit(browser, { url, old = {}, now = {}, oldUp = true, ua }) {
       is('nobody at the old address: who is here stays', f.store['flutter.duel.id.uid'] === '"new"' && f.store['duel.moved'] === '1' && f.url === NEW + '/', f);
     })(),
     (async () => {
+      const acc = (name) => ({ 'flutter.duel.account': JSON.stringify(JSON.stringify({ name, stats: {} })), 'flutter.duel.id.uid': `"${name}"` });
+      const f = (await visit(browser, { url: OLD + '/', old: acc('You'), now: acc('Ana') })).first;
+      is('an old address nobody played at changes nothing', all(f.store, acc('Ana')) && f.store['duel.moved'] === '1', f);
+    })(),
+    (async () => {
       const f = (await visit(browser, { url: NEW + '/j/ABC123', oldUp: false })).first;
       is('the old address is blocked: Duel still starts, and asks next time', f.url === NEW + '/j/ABC123' && !f.store['duel.moved'], f);
     })(),

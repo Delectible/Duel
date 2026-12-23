@@ -18,6 +18,14 @@
   function put(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function pack(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_'); }
   function unpack(s) { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); }
+  // Duel opened once and never played: still the "You" everyone starts as.
+  function blank(d) {
+    try {
+      var a = JSON.parse(d['flutter.duel.account']);
+      if (typeof a === 'string') a = JSON.parse(a);
+      return a.name === 'You' && !Object.keys(a.stats || {}).length;
+    } catch (e) { return !d['flutter.duel.id.uid']; }
+  }
   function rest() { return location.pathname + location.search; }
 
   function kept() {
@@ -62,10 +70,12 @@
     var mine = get(NONCE);
     if (mine && mine === back[1] && !get(FLAG)) {
       try {
-        if (back[2]) {
-          var data = unpack(back[2]), old = [];
+        var data = back[2] ? unpack(back[2]) : null;
+        if (data && !(blank(data) && get('flutter.duel.account'))) {
+          var old = [];
           for (var i = 0; i < localStorage.length; i++) old.push(localStorage.key(i));
-          // The old address's player wins over one only just made here.
+          // The old address's player wins over one only just made here
+          // (unless nobody ever played there).
           old.forEach(function (k) { if (k.indexOf('flutter.') === 0) localStorage.removeItem(k); });
           for (var k in data) if (k.indexOf('flutter.') === 0 && typeof data[k] === 'string') localStorage.setItem(k, data[k]);
         }
