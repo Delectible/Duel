@@ -34,7 +34,11 @@ void main() {
     await reveal(tester, find.byKey(const Key('marks')));
     expect(find.text('Accessibility'), findsOneWidget);
     await shot(tester, 'accessibility');
+    await tester.ensureVisible(find.byKey(const Key('four colours')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('four colours')));
+    await tester.ensureVisible(find.byKey(const Key('marks')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('marks')));
     await tester.pumpAndSettle();
     expect(account.fourColours && account.marks, isTrue);

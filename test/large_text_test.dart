@@ -4,6 +4,7 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/home/home_screen.dart';
+import 'package:duel/features/party/party_screen.dart';
 import 'package:duel/features/profile/profile_screen.dart';
 import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel/features/tabletop/scorer/scorer_screen.dart';
@@ -49,6 +50,7 @@ void main() {
       for (final MapEntry(key: phone, value: size) in phones.entries) {
         for (final (name, screen) in [
           ('home', const HomeScreen()),
+          ('party', const PartyScreen()),
           ('profile', const ProfileScreen()),
           ('settings', const SettingsScreen()),
           ('performance', const PerformanceScreen()),
