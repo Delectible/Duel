@@ -91,6 +91,22 @@ async function visit(browser, { url, old = {}, now = {}, oldUp = true, ua }) {
       await v.page.waitForURL(NEW + '/privacy/');
       is('the legal pages forward', (await v.page.title()).includes('Privacy'), v.page.url());
     })(),
+    // From dingodigital.app's yellow splash: "Loading Duel" waits 2 s, also
+    // on a first visit (by way of the old address), but no longer.
+    ...[true, false].map(async (first) => {
+      const v = await visit(browser, { now: first ? {} : { 'duel.moved': '1' } });
+      const shown = () => v.page.evaluate(() => getComputedStyle(document.getElementById('loading')).visibility === 'visible');
+      const open = async (referer) => {
+        await v.page.goto('about:blank');
+        await v.page.goto(NEW + '/', { referer }).catch(() => {});
+        await v.page.waitForFunction(() => window.started, null, { timeout: 8000 });
+        return shown();
+      };
+      const at = Date.now(), early = await open('https://dingodigital.app/'), took = Date.now() - at;
+      await v.page.waitForTimeout(2300);
+      const late = await shown(), other = await open('https://example.com/');
+      is(`from the splash${first ? ', first visit' : ''}: quiet, then the wait shows`, !early && late && other, { early, late, other, took });
+    }),
   ]);
   await browser.close();
   process.exit(bad ? 1 : 0);

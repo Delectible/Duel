@@ -899,6 +899,17 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 81. From dingodigital.app straight into Duel (requested 2026-12-23)
+
+Luca, through the hub: "a rain shower of yellow goop that fills the screen
+with the same yellow as the duel page, and then seamlessly starts the ghost
+intro with no gaps or anything, so it feels like the same app."
+
+- [~] **81.1 No "Loading Duel" in between** (the goop is the hub's): coming
+  from dingodigital.app, the wait stays plain yellow for 2 seconds after
+  arriving, and only then shows, so a slow phone never looks stuck.
+  (`web/index.html`, tested by `tool/web/moved.cjs`)
+
 ### 80. A new address: duel.dingodigital.app (requested 2026-12-22)
 
 Luca: "change our domain to the new dingodigital.app for Duel without a
