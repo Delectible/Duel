@@ -470,7 +470,14 @@ class _ToonButtonState extends State<ToonButton> {
         child: button,
       ),
     );
-    return widget.tooltip == null ? semantic : Tooltip(message: widget.tooltip, child: semantic);
+    if (widget.tooltip == null) return semantic;
+    return Tooltip(
+      message: widget.tooltip,
+      // A button you hold to go faster: a tooltip that came up on a long
+      // press would take the hold over. (A mouse still gets it.)
+      triggerMode: widget.repeat ? TooltipTriggerMode.manual : null,
+      child: semantic,
+    );
   }
 }
 

@@ -116,7 +116,7 @@ class _FirstTipsState extends State<FirstTips> {
           Positioned.fill(
             child: IgnorePointer(
               child: Pop(
-                key: ValueKey(tip.id),
+                key: ValueKey('tip ${tip.id}'),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                   child: ToonBox(

@@ -265,4 +265,24 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a named button you hold goes on while it is held', (tester) async {
+    var n = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: ToonButton(repeat: true, tooltip: 'More', onPressed: () => n++, child: const Text('+')),
+        ),
+      ),
+    );
+    final g = await tester.startGesture(tester.getCenter(find.text('+')));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final held = n;
+    expect(held, greaterThan(8));
+    await g.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(n, lessThanOrEqualTo(held + 1));
+  });
 }
