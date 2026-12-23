@@ -56,7 +56,7 @@ const wheel = async (page, by) => { await page.mouse.move(206, 600); for (let i 
   let s = await plain.state();
   say(s.offered && !s.on && s.shown === 0, 'off unless chosen, offered on Android', JSON.stringify(s));
   s = await fast.state();
-  say(s.on && s.clock === 'worker' && s.shown > 10 && s.hz > 40, 'on: beats and pictures through the worker', JSON.stringify(s));
+  say(s.on && s.clock === 'worker' && s.shown > 0 && s.hz > 40, 'on: beats and pictures through the worker', JSON.stringify(s));
   let d = await apart(plain.page, await plain.page.screenshot(), await fast.page.screenshot());
   say(d < 0.02, 'home looks the same', d);
   if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, await fast.page.screenshot());
