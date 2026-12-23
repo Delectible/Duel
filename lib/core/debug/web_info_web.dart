@@ -21,6 +21,10 @@ abstract final class WebInfo {
   /// Screen app).
   static String? get notifications => globalContext.has('Notification') ? web.Notification.permission : null;
 
+  /// Shown inside another page (dingodigital.app's installed app;
+  /// web/moved.js says).
+  static bool get framed => globalContext['duelFramed'].dartify() == true;
+
   /// Opened from the Home Screen (installed as an app).
   static bool get standalone {
     if (web.window.matchMedia('(display-mode: standalone)').matches) return true;

@@ -4,6 +4,7 @@
 //   new (no 'duel.moved' yet)  -> old/#duel-ask=NONCE,PATH
 //   old, asked                 -> new/PATH#duel-here=NONCE,DATA
 //   old, anything else         -> the same page at the new address
+//   new, in a frame, not asked -> a Play button that opens it whole, first
 // DATA is what Duel keeps in localStorage ('flutter.' keys: the account, the
 // games half played, and the key that signs the same player in again:
 // lib/core/online/identity.dart). It travels in the part after #, which
@@ -13,6 +14,7 @@
   var OLD = 'https://duel.darkroomcamera.app', NEW = 'https://duel.dingodigital.app';
   var FLAG = 'duel.moved', NONCE = 'duel.moved.nonce';
   var here = location.origin, hash = location.hash;
+  window.duelFramed = window.top !== window; // (WebInfo.framed)
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -62,6 +64,23 @@
   // Everywhere else Duel just starts; at the new address, once it has asked.
   window.duelStart = function (start) { start(); };
   if (here !== NEW) return;
+
+  // Inside another page (dingodigital.app's installed app opens Duel in a
+  // frame) the old address is another site: the browser hides its player
+  // from us, and asking there would lose it for good. So the first visit has
+  // to happen in the whole window, which takes a tap: one Play button.
+  if (window.duelFramed && !get(FLAG)) {
+    window.duelStart = function () {
+      var box = document.getElementById('loading'), play = document.createElement('a');
+      play.id = 'play';
+      play.href = NEW + rest();
+      play.target = '_top';
+      play.textContent = 'Play';
+      document.documentElement.className = '';
+      box.replaceChild(play, box.lastElementChild);
+    };
+    return;
+  }
 
   var back = /^#duel-here=([\w-]+),([\w=-]*)$/.exec(hash);
   if (back) {

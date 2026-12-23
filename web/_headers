@@ -4,11 +4,14 @@
 # (skwasm) draw on its own thread; credentialless keeps Google's CDN
 # (renderer, Firebase) loading. Browsers without it run skwasm on one
 # thread; browsers without WebAssembly GC get the JavaScript build.
+# Only dingodigital.app may show Duel inside its own page (its installed app
+# does, to keep the browser's bar away; it reads this line to know it can).
 /*
   Cache-Control: no-cache
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
   X-Content-Type-Options: nosniff
+  Content-Security-Policy: frame-ancestors 'self' https://dingodigital.app
   Referrer-Policy: strict-origin-when-cross-origin
 
 # Sounds, music, fonts: they rarely change and music is big. A week, then

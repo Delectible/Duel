@@ -10,6 +10,7 @@ import '../../core/account/account.dart';
 import '../../core/debug/web_info.dart';
 import '../../core/online/doing.dart';
 import '../../core/online/handoff_link.dart';
+import '../../core/online/join_link.dart';
 import '../../core/online/party.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/online/social.dart';
@@ -79,9 +80,11 @@ class _WebPushButtonState extends State<WebPushButton> {
   Widget build(BuildContext context) {
     final social = Social.of(PartyScope.of(context));
     if (!kIsWeb || social == null) return const SizedBox.shrink();
-    final state = WebInfo.notifications;
+    final state = WebInfo.notifications, framed = WebInfo.framed;
     final (title, line) = switch (state) {
       'granted' => ('Notifications on', 'Invites and your turn reach you here.'),
+      // A browser never asks inside another page's frame.
+      _ when framed => ('Turn on notifications', 'Opens Duel in your browser. Turn them on there.'),
       'denied' => ('Notifications blocked', 'Allow them for this site in your browser settings.'),
       null when WebInfo.apple && !WebInfo.standalone => (
         'Notifications',
@@ -90,7 +93,7 @@ class _WebPushButtonState extends State<WebPushButton> {
       null => ('Notifications', 'This browser has none.'),
       _ => ('Turn on notifications', 'Hear about invites and your turn.'),
     };
-    final canAsk = state == 'default';
+    final canAsk = state == 'default' || framed && state != 'granted';
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: ToonButton(
@@ -100,6 +103,7 @@ class _WebPushButtonState extends State<WebPushButton> {
         onPressed: !canAsk || _asking
             ? null
             : () async {
+                if (framed) return LinkCodeCard.open('${JoinLink.site}/');
                 setState(() => _asking = true);
                 await social.askForNotifications(force: true);
                 if (mounted) setState(() => _asking = false);

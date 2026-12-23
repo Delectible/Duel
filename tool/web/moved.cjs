@@ -2,7 +2,7 @@
 // both addresses are answered from build/web, nothing reaches the network.
 //   flutter build web --release --wasm && node tool/web/moved.cjs [shot.png]
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const OLD = 'https://duel.darkroomcamera.app', NEW = 'https://duel.dingodigital.app';
+const OLD = 'https://duel.darkroomcamera.app', NEW = 'https://duel.dingodigital.app', HUB = 'https://dingodigital.app';
 const root = path.join(__dirname, '../../build/web');
 const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', png: 'image/png', css: 'text/css' };
 const me = { 'flutter.duel.account': JSON.stringify(JSON.stringify({ name: 'Zoë ♠' })), 'flutter.duel.id.uid': '"u1"', 'flutter.duel.id.key': '"k-1"', 'flutter.duel.saved': '"hand"' };
@@ -14,6 +14,7 @@ async function visit(browser, { url, old = {}, now = {}, oldUp = true, ua }) {
   await ctx.route('**/*', async (r) => {
     const u = new URL(r.request().url());
     if (seeding) return r.fulfill({ contentType: 'text/html', body: 'seed' });
+    if (u.origin === HUB) return r.fulfill({ contentType: 'text/html', body: `<iframe src="${NEW}/j/ABC123" style="width:380px;height:800px"></iframe>` });
     if (u.origin !== OLD && u.origin !== NEW) return r.abort();
     if (u.origin === OLD && !oldUp) return r.abort();
     if (r.request().isNavigationRequest()) hops.push(u.origin === OLD ? 'old' : 'new');
@@ -107,6 +108,26 @@ async function visit(browser, { url, old = {}, now = {}, oldUp = true, ua }) {
       const late = await shown(), other = await open('https://example.com/');
       is(`from the splash${first ? ', first visit' : ''}: quiet, then the wait shows`, !early && late && other, { early, late, other, took });
     }),
+    // In dingodigital.app's frame: the first time a Play button that opens
+    // Duel whole (the old player comes along), after that Duel itself.
+    (async () => {
+      const v = await visit(browser, { old: me });
+      const framed = async () => {
+        await v.page.goto(HUB + '/');
+        const f = await (await v.page.waitForSelector('iframe')).contentFrame();
+        await f.waitForFunction(() => window.started || document.getElementById('play'), null, { timeout: 8000 });
+        return f;
+      };
+      const f = await framed(), before = await f.evaluate(() => [window.started, localStorage.getItem('duel.moved')]);
+      if (process.argv[2]) await v.page.screenshot({ path: process.argv[2] });
+      await f.click('#play');
+      await v.page.waitForURL(NEW + '/j/ABC123');
+      await v.page.waitForFunction(() => window.started, null, { timeout: 8000 });
+      const store = await v.page.evaluate(() => ({ ...localStorage }));
+      is('framed, first time: Play opens it whole, with the old player', !before[0] && !before[1] && all(store, me), { before, store });
+      const again = await (await framed()).evaluate((k) => [!!window.started, !!document.getElementById('play'), localStorage.getItem(k)], 'flutter.duel.id.uid');
+      is('framed after that: Duel starts, same player', again[0] && !again[1] && again[2] === '"u1"', again);
+    })(),
   ]);
   await browser.close();
   process.exit(bad ? 1 : 0);

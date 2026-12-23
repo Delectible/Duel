@@ -909,6 +909,14 @@ intro with no gaps or anything, so it feels like the same app."
   from dingodigital.app, the wait stays plain yellow for 2 seconds after
   arriving, and only then shows, so a slow phone never looks stuck.
   (`web/index.html`, tested by `tool/web/moved.cjs`)
+- [~] **81.2 Duel inside the installed Dingo Digital app** ("the main dingo
+  Digital site has no browser interface buttons (on chrome, installed as
+  app), which looks good, but then going to duel or darkroom it does show the
+  browser navigation stuff. can we make sure it stays gone?"): the hub's app
+  opens Duel in a full-window frame. `_headers` lets only dingodigital.app do
+  that; a browser that hasn't fetched its old player yet gets one Play button
+  that opens Duel whole first (`moved.js`); notifications, which no browser
+  allows in a frame, open Duel in the browser to turn them on.
 
 ### 80. A new address: duel.dingodigital.app (requested 2026-12-22)
 

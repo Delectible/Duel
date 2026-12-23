@@ -5,6 +5,7 @@ abstract final class WebInfo {
   static String? get address => null;
   static void reload() {}
   static String? get notifications => null;
+  static bool get framed => false;
   static bool get standalone => false;
   static bool get apple => false;
 }
