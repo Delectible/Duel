@@ -15,11 +15,11 @@
   <script>
     (function () {
       try {
-        var KEY = 'duel.splash', nav = performance.getEntriesByType('navigation')[0];
-        if (/^https:\/\/(www\.)?dingodigital\.app(\/|$)/.test(document.referrer) && !(nav && nav.type === 'reload')) {
-          sessionStorage.setItem(KEY, Date.now());
-        }
-        if (Date.now() - Number(sessionStorage.getItem(KEY)) < 5000) {
+        var KEY = 'duel.splash', from = document.referrer, nav = performance.getEntriesByType('navigation')[0];
+        var hub = /^https:\/\/(www\.)?dingodigital\.app(\/|$)/.test(from) && !(nav && nav.type === 'reload');
+        if (hub) sessionStorage.setItem(KEY, Date.now());
+        var back = from.indexOf('https://duel.darkroomcamera.app') === 0 && Date.now() - Number(sessionStorage.getItem(KEY)) < 8000;
+        if (hub || back) {
           document.documentElement.className = 'splash';
           setTimeout(function () { document.documentElement.className = ''; }, 2000);
         }
