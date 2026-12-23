@@ -905,10 +905,10 @@ Luca: "change our domain to the new dingodigital.app for Duel without a
 significant overhaul". Two steps, so no shared link and no browser player is
 lost (a browser keeps its player per address):
 
-- [~] **80.1 Both addresses work**: app links, the referee and the site
+- [x] **80.1 Both addresses work** → 1.14.3 · 2026-12-23 · 4189c84: app links, the referee and the site
   accept duel.dingodigital.app beside duel.darkroomcamera.app. (The address
   is live since 2026-12-22, the referee since 2026-12-23.)
-- [~] **80.2 Moved for good** (2026-12-23: "the old one can be made obsolete.
+- [x] **80.2 Moved for good** → 1.14.3 · 2026-12-23 · 4189c84 (2026-12-23: "the old one can be made obsolete.
   lets fully migrate to the new"): invites, friend and device links,
   notifications, legal pages and the share picture use the new address. The
   old one only forwards, and a browser's player comes along by itself, with
