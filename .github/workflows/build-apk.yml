@@ -273,7 +273,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: dist/*
 
-  # Duel in the browser (docs/WEB.md): https://duel.darkroomcamera.app on
+  # Duel in the browser (docs/WEB.md): https://duel.dingodigital.app on
   # Cloudflare Pages (project `duel`). Only main; the release doesn't wait
   # for it. web/ holds our own files (index.html, icons, _headers,
   # _redirects, .well-known); flutter create fills in nothing else today

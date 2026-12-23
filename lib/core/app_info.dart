@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.14.2';
+  static const version = '1.14.3';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,9 +24,8 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Smoother screen openings on Android. New players pick a game right away, with a few tips. '
-      "Bets in Hold'em no longer cover the cards, and poker tells you when we checked for you while you "
-      'were away. Also groundwork for backing up your player, coming in a later update.';
+      'Duel has its own web address now: duel.dingodigital.app. Invites and friend links use it. '
+      'Links you already sent still work, and if you play in a browser, your player moves over by itself.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
@@ -37,6 +36,7 @@ class AppInfo {
         'Shuffles too big to guess',
         'Smoother menus, quicker launch',
         'A first game right away',
+        'A new web address',
       ],
     ),
     (

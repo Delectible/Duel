@@ -24,7 +24,7 @@ abstract final class FirebaseConfig {
     iosBundleId: 'com.dingo.duel',
   );
 
-  /// The browser version (duel.darkroomcamera.app): Firebase's Web app
+  /// The browser version (duel.dingodigital.app): Firebase's Web app
   /// "Duel web" (public, not a secret).
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyCdDMVqWRIxwwG5Snu_ScJ6RMyI6uTPJfk',

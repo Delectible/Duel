@@ -1,0 +1,92 @@
+// Checks the move to duel.dingodigital.app (web/moved.js) in a real browser:
+// both addresses are answered from build/web, nothing reaches the network.
+//   flutter build web --release --wasm && node tool/web/moved.cjs [shot.png]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const OLD = 'https://duel.darkroomcamera.app', NEW = 'https://duel.dingodigital.app';
+const root = path.join(__dirname, '../../build/web');
+const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', png: 'image/png', css: 'text/css' };
+const me = { 'flutter.duel.account': JSON.stringify(JSON.stringify({ name: 'Zoë ♠' })), 'flutter.duel.id.uid': '"u1"', 'flutter.duel.id.key': '"k-1"', 'flutter.duel.saved': '"hand"' };
+
+async function visit(browser, { url, old = {}, now = {}, oldUp = true, ua }) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(ua ? { userAgent: ua } : {}) });
+  const hops = [];
+  let seeding = true;
+  await ctx.route('**/*', async (r) => {
+    const u = new URL(r.request().url());
+    if (seeding) return r.fulfill({ contentType: 'text/html', body: 'seed' });
+    if (u.origin !== OLD && u.origin !== NEW) return r.abort();
+    if (u.origin === OLD && !oldUp) return r.abort();
+    if (r.request().isNavigationRequest()) hops.push(u.origin === OLD ? 'old' : 'new');
+    let f = path.join(root, decodeURIComponent(u.pathname));
+    if (!fs.existsSync(f)) f = path.join(root, 'index.html');
+    if (fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+    // Duel itself is only started when asked to (ctx.real).
+    const body = f.endsWith('flutter_bootstrap.js') && !ctx.real ? 'window.started = location.href;' : fs.readFileSync(f);
+    return r.fulfill({ body, contentType: types[path.extname(f).slice(1)] ?? 'application/octet-stream', headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless', 'Referrer-Policy': 'strict-origin-when-cross-origin' } });
+  });
+  const page = await ctx.newPage();
+  for (const [o, data] of [[OLD, old], [NEW, now]]) {
+    await page.goto(o + '/seed');
+    await page.evaluate((d) => { for (const k in d) localStorage.setItem(k, d[k]); }, data);
+  }
+  await page.goto('about:blank');
+  seeding = false;
+  const go = async (to) => {
+    hops.length = 0;
+    await page.goto(to).catch(() => {}); // (a page that moves on at once)
+    await page.waitForFunction(() => window.started, null, { timeout: 8000 });
+    return { url: page.url(), hops: hops.join(' '), store: await page.evaluate(() => ({ ...localStorage })) };
+  };
+  return { ctx, page, go, first: url ? await go(url) : null };
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  let bad = 0;
+  const is = (what, ok, saw) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ': ' + JSON.stringify(saw)}`); };
+  const all = (s, d) => Object.keys(d).every((k) => s[k] === d[k]);
+  await Promise.all([
+    (async () => {
+      const v = await visit(browser, { url: OLD + '/j/ABC123', old: me }), f = v.first;
+      is('an old link lands at the same party, with the player', f.url === NEW + '/j/ABC123' && all(f.store, me), f);
+      await v.page.evaluate(() => localStorage.setItem('flutter.duel.saved', '"later"'));
+      const again = await v.go(OLD + '/');
+      is('the second time goes straight there and keeps what is new', again.hops === 'old new' && again.store['flutter.duel.saved'] === '"later"', again);
+      const direct = await v.go(NEW + '/f/ABCDEFG');
+      is('the new address no longer asks', direct.hops === 'new' && direct.url === NEW + '/f/ABCDEFG', direct);
+    })(),
+    (async () => {
+      const f = (await visit(browser, { url: NEW + '/j/ABC123?from=x', old: me })).first;
+      is('a new link finds the player kept at the old address', f.url === NEW + '/j/ABC123?from=x' && all(f.store, me), f);
+    })(),
+    (async () => {
+      const f = (await visit(browser, { url: NEW + '/', old: me, now: { 'flutter.duel.id.uid': '"new"', 'flutter.x': '1' } })).first;
+      is('the old player wins over one just made', all(f.store, me) && !f.store['flutter.x'], f);
+    })(),
+    (async () => {
+      const f = (await visit(browser, { url: NEW + '/', now: { 'flutter.duel.id.uid': '"new"' } })).first;
+      is('nobody at the old address: who is here stays', f.store['flutter.duel.id.uid'] === '"new"' && f.store['duel.moved'] === '1' && f.url === NEW + '/', f);
+    })(),
+    (async () => {
+      const f = (await visit(browser, { url: NEW + '/j/ABC123', oldUp: false })).first;
+      is('the old address is blocked: Duel still starts, and asks next time', f.url === NEW + '/j/ABC123' && !f.store['duel.moved'], f);
+    })(),
+    (async () => {
+      const evil = Buffer.from(JSON.stringify({ 'flutter.duel.id.uid': '"evil"' })).toString('base64url');
+      const f = (await visit(browser, { url: `${NEW}/#duel-here=abc,${evil}` })).first;
+      is('a made-up player in a link is ignored', !JSON.stringify(f.store).includes('evil') && !f.url.includes('duel-here'), f);
+    })(),
+    (async () => {
+      const f = (await visit(browser, { url: NEW + '/', old: me, ua: 'Mozilla/5.0 (compatible; Googlebot/2.1)' })).first;
+      is('search engines stay on the page', f.hops === 'new', f);
+    })(),
+    (async () => {
+      const v = await visit(browser, { old: me });
+      await v.page.goto(OLD + '/privacy/').catch(() => {});
+      await v.page.waitForURL(NEW + '/privacy/');
+      is('the legal pages forward', (await v.page.title()).includes('Privacy'), v.page.url());
+    })(),
+  ]);
+  await browser.close();
+  process.exit(bad ? 1 : 0);
+})();

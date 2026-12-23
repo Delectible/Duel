@@ -27,10 +27,9 @@ abstract final class Legal {
   /// The Play Store package (never changes).
   static const playPackage = 'com.dingo.duel';
 
-  /// OWNER TODO: the site the invite links and these pages hang off. A
-  /// domain of Duel's own is a decision still open (release study,
-  /// Decisions 5); change it here and in `JoinLink` together.
-  static const site = 'https://duel.darkroomcamera.app';
+  /// The site the invite links and these pages hang off (the same as
+  /// `JoinLink.site`).
+  static const site = 'https://duel.dingodigital.app';
 
   static const termsUrl = '$site/terms';
   static const privacyUrl = '$site/privacy';

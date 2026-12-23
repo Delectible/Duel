@@ -428,7 +428,7 @@ void main() {
     await open(tester, phones['pixel9pro']!);
     expect(await run(() => luca.party.create()), isNull);
     expect(await run(() => sam.party.create()), isNull);
-    JoinLink.arrived('https://duel.darkroomcamera.app/j/${sam.party.code!}');
+    JoinLink.arrived('https://duel.dingodigital.app/j/${sam.party.code!}');
     await wait(600);
     expect(find.byKey(const Key('leave and join')), findsOneWidget);
     await tester.tap(find.byKey(const Key('stay in party')));

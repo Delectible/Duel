@@ -2,7 +2,7 @@
 
 Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
 
-- https://duel.darkroomcamera.app (Cloudflare Pages, project `duel`): the
+- https://duel.dingodigital.app (Cloudflare Pages, project `duel`): the
   same app built for the web. `web/` holds only our files (index with the
   yellow loading screen, `flutter_bootstrap.js` without a service worker,
   manifest, icons from `make_icons.py`, `_headers`, `_redirects`,
@@ -15,6 +15,12 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   `_headers` caches `/assets/*` for a week, so CI renames the font by its
   content (`MaterialIcons-<hash>.otf`, FontManifest.json to match): a new
   icon never meets last week's font.
+- The first address, duel.darkroomcamera.app, only forwards (`web/moved.js`,
+  first thing in `index.html` and the legal pages): a browser keeps its
+  player per address, so the new one asks the old one for it once, before
+  Duel starts. Keep the old address on the Pages project, or players who
+  haven't been back yet lose theirs. Test: `node tool/web/moved.cjs` after a
+  web build.
 - `kIsWeb` guards the phone-only bits: method channels, push (`NoPush`);
   the debug menu works there too (`WebInfo`: user agent, isolation,
   reload); `FirebaseConfig.web` null =

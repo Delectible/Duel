@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://duel.dingodigital.app/sitemap.xml

@@ -115,7 +115,7 @@ class FcmPusher implements Pusher {
   static const channel = 'duel';
 
   /// The browser version.
-  static const site = 'https://duel.darkroomcamera.app';
+  static const site = 'https://duel.dingodigital.app';
 
   /// Where a tap on [push] goes in a browser: an invite joins the party.
   static String webLink(Push push) => switch (push.data) {

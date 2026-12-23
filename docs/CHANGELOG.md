@@ -906,12 +906,16 @@ significant overhaul". Two steps, so no shared link and no browser player is
 lost (a browser keeps its player per address):
 
 - [~] **80.1 Both addresses work**: app links, the referee and the site
-  accept duel.dingodigital.app beside duel.darkroomcamera.app. The address
-  must be live before the app ships (it is, since 2026-12-22).
-- [ ] **80.2 The new one is the one shared**, once most phones have 80.1:
-  invites, legal pages and store listings; the old address stays up and
-  offers browser players a one-tap move (a `/l/` link code). "Continue in the
-  app" keeps the old host, which every installed version knows.
+  accept duel.dingodigital.app beside duel.darkroomcamera.app. (The address
+  is live since 2026-12-22, the referee since 2026-12-23.)
+- [~] **80.2 Moved for good** (2026-12-23: "the old one can be made obsolete.
+  lets fully migrate to the new"): invites, friend and device links,
+  notifications, legal pages and the share picture use the new address. The
+  old one only forwards, and a browser's player comes along by itself, with
+  its half-played games (`web/moved.js`, tested by `tool/web/moved.cjs`).
+  Kept on purpose: the old name in the app's link lists (links already sent)
+  and in the hidden "Continue in the app" link (1.14.2 knows no other).
+  Also `robots.txt` and `sitemap.xml`.
 
 ### 79. A starter for new projects (requested 2026-12-22)
 

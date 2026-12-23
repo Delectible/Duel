@@ -1,6 +1,6 @@
 # Duel privacy policy
 
-_Last updated: 22 December 2026_
+_Last updated: 23 December 2026_
 
 Duel is an app for playing card games against other people online or
 against a bot. To run online games it keeps a small amount of data about
@@ -52,7 +52,7 @@ friends. We keep:
   "Counting how Duel is doing"), and it's removed the first time you open
   Duel after the two weeks, or when you delete your data;
 
-**The browser version** (duel.darkroomcamera.app) works the same way:
+**The browser version** (duel.dingodigital.app) works the same way:
 it signs in anonymously and keeps the same anonymous player in the
 browser's own storage (clearing the site's data, or a private window,
 makes a new player). It gets notifications only if you turn them on in
@@ -193,7 +193,7 @@ deleted (the ID and the time, nothing else) for 30 days, so another of
 your devices can't bring the player back by accident; reports others
 sent about you until their 30 days are up; and a moderator's pause, if
 one is running, without your name. If you can't open the app, the page
-at https://duel.darkroomcamera.app/delete says how to ask us instead.
+at https://duel.dingodigital.app/delete says how to ask us instead.
 Uninstalling the app removes everything it stored on your device; it
 does not delete your online data.
 

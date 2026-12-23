@@ -5,7 +5,7 @@ import '../web/web_page.dart';
 import 'join_link.dart';
 
 /// One link to carry on as the same player on another device:
-/// https://duel.darkroomcamera.app/l/CODE, where CODE is a link code (8
+/// https://duel.dingodigital.app/l/CODE, where CODE is a link code (8
 /// characters, one use, ten minutes: `Social.linkOut`, the referee's
 /// `links/{CODE}`). The browser makes one for "Continue in the app"; a
 /// phone with Duel opens it in the app (App Links, like [JoinLink]), which
@@ -19,9 +19,11 @@ abstract final class HandoffLink {
 
   /// The same link for a button in an Android browser: opens Duel with
   /// it, or Google Play if Duel isn't there yet. (A plain link to our own
-  /// site stays in the browser: Chrome doesn't hand those to an app.)
+  /// site stays in the browser: Chrome doesn't hand those to an app.) It
+  /// names the first address: the app's 1.14.2 and older know no other,
+  /// and nobody sees it.
   static String intent(String code) =>
-      'intent://${Uri.parse(JoinLink.site).host}/l/$code#Intent;scheme=https;package=com.dingo.duel;'
+      'intent://duel.darkroomcamera.app/l/$code#Intent;scheme=https;package=com.dingo.duel;'
       'S.browser_fallback_url=${Uri.encodeComponent(_play)};end';
 
   /// The link code in [link] (`/l/CODE`, or the whole address), or null.

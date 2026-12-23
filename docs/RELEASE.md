@@ -166,10 +166,10 @@ For Luca, before 2.0 goes public:
 - [ ] **Deploy order:** rules and the TTL policies (`deleted`, `oops`)
   ride the `online` workflow; nothing by hand.
 - [ ] **Play > App content > Privacy policy:**
-  `https://duel.darkroomcamera.app/privacy`.
+  `https://duel.dingodigital.app/privacy`.
 - [ ] **Play > App content > Data safety.** Collects data: Yes. Encrypted
   in transit: Yes. Account creation: No (anonymous sign-in). Deletion:
-  Yes, in the app, and `https://duel.darkroomcamera.app/delete`. Each
+  Yes, in the app, and `https://duel.dingodigital.app/delete`. Each
   type: collected, not shared, processed on the server (not ephemeral):
   - Personal info > **Name**: optional; App functionality.
   - Personal info > **User IDs** (the anonymous account ID): optional;

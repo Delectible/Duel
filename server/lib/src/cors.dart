@@ -1,6 +1,6 @@
 import 'package:shelf/shelf.dart';
 
-/// Lets the browser version (duel.darkroomcamera.app, and `localhost`
+/// Lets the browser version (duel.dingodigital.app, and `localhost`
 /// while developing) call the referee: answers the browser's preflight
 /// (OPTIONS) and marks answers to those origins as readable. Phones send
 /// no Origin and are untouched. The ID token check still guards every call.
@@ -16,8 +16,8 @@ Middleware cors({Set<String> sites = webSites}) =>
       return res.change(headers: {'access-control-allow-origin': origin, 'vary': 'Origin'});
     };
 
-/// Where the browser version lives: its first address, and the one it's
-/// moving to (both stay: a browser's player is kept per address).
+/// Where the browser version lives, and its first address (which only
+/// forwards now, but a tab opened before the move still plays from it).
 const webSites = {'https://duel.darkroomcamera.app', 'https://duel.dingodigital.app'};
 
 /// [origin] may call: one of [sites], or a local dev server on any port.

@@ -98,7 +98,7 @@ void main() {
     expect([at(16), at(20)], [1200, 630]);
     expect(b.length, lessThan(300 * 1024));
     final html = File('web/index.html').readAsStringSync();
-    expect(html, contains('<meta property="og:image" content="https://duel.darkroomcamera.app/share.png">'));
+    expect(html, contains('<meta property="og:image" content="https://duel.dingodigital.app/share.png">'));
     expect(html, contains('<meta property="og:image:width" content="1200">'));
     expect(html, contains('<meta name="twitter:card" content="summary_large_image">'));
     expect(max(1, 1), 1);

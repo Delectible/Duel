@@ -2,7 +2,7 @@
 """Rebuilds web/terms and web/privacy from docs/TERMS.md and docs/PRIVACY.md.
 
 Run from the repo root after changing either: python3 tool/legal_pages.py
-The pages are plain HTML (no script), served by the site before the app.
+The pages are plain HTML (one script: the old address forwards), served by the site before the app.
 """
 import html
 import os
@@ -17,6 +17,7 @@ HEAD = """<!doctype html>
 <meta name="description" content="%s">
 <link rel="icon" href="/favicon.png">
 <link rel="stylesheet" href="/legal.css">
+<script src="/moved.js"></script>
 </head>
 <body>
 <main>
@@ -96,7 +97,7 @@ for name, (src, title, desc) in PAGES.items():
     os.makedirs('web/' + name, exist_ok=True)
     body = md(open(src).read())
     for page in ('privacy', 'delete', 'terms', 'support'):
-        body = body.replace('<a href="https://duel.darkroomcamera.app/%s">https://duel.darkroomcamera.app/%s</a>' % (page, page),
+        body = body.replace('<a href="https://duel.dingodigital.app/%s">https://duel.dingodigital.app/%s</a>' % (page, page),
                             '<a href="/%s">the %s page</a>' % (page, page))
     with open('web/%s/index.html' % name, 'w') as f:
         f.write(HEAD % (title, desc) + body + '\n' + NAV)

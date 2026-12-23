@@ -5,7 +5,7 @@ join a friend in one tap, no install, no sign-up.
 
 ## Decisions
 
-- **Address:** https://duel.darkroomcamera.app (Cloudflare Pages on the
+- **Address:** https://duel.dingodigital.app (Cloudflare Pages on the
   Darkroom Cloudflare account; free, no bandwidth cap). Join links:
   `/j/CODE`.
 - **Scope:** everything the app has (bot games, parties, cash and
@@ -94,10 +94,10 @@ join a friend in one tap, no install, no sign-up.
    (public, not a secret) into `FirebaseConfig.web`
    (`lib/core/online/firebase_config.dart`, the marked place).
 2. Firebase > Authentication > Settings > Authorized domains: add
-   `duel.darkroomcamera.app`.
+   `duel.dingodigital.app`.
 3. Cloudflare: an API token with Cloudflare Pages: Edit; repo secrets
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Point the custom
-   domain `duel.darkroomcamera.app` at the Pages project `duel`.
+   domain `duel.dingodigital.app` at the Pages project `duel`.
 4. [x] Play Console > App integrity: the app signing SHA-256 is in
    `web/.well-known/assetlinks.json`, with the upload key's (so builds
    installed from GitHub open links too).

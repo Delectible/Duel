@@ -49,9 +49,9 @@ wrong, write to the contact address below.
 ## 5. Your data
 
 The privacy policy says what Duel keeps and why:
-<https://duel.darkroomcamera.app/privacy>. You can delete everything Duel
+<https://duel.dingodigital.app/privacy>. You can delete everything Duel
 keeps about you at any time from Settings > Your data > Delete my data, or
-see <https://duel.darkroomcamera.app/delete>.
+see <https://duel.dingodigital.app/delete>.
 
 ## 6. The app as it is
 
@@ -72,6 +72,6 @@ changed.
 
 Questions, problems, or a decision you disagree with: write to the
 developer contact shown on Duel's App Store or Google Play page, or see
-<https://duel.darkroomcamera.app/support>.
+<https://duel.dingodigital.app/support>.
 
 <!-- OWNER: once Legal.supportEmail is filled in, name the address here. -->

@@ -11,7 +11,7 @@ void main() {
     for (final no in [null, '/', '/j', '/j/', '/j/ABC', '/x/AB12CD', '/j/AB12CD/more', 'nonsense']) {
       expect(JoinLink.codeIn(no), isNull, reason: '$no');
     }
-    expect(JoinLink.message('AB12CD'), contains('https://duel.darkroomcamera.app/j/AB12CD'));
+    expect(JoinLink.message('AB12CD'), contains('https://duel.dingodigital.app/j/AB12CD'));
   });
 
   test('a link that arrives waits until taken', () {
@@ -27,6 +27,6 @@ void main() {
     expect(FriendLink.codeIn(FriendLink.url('XY34ZW5')), 'XY34ZW5');
     expect(FriendLink.codeIn('/j/AB12CD'), isNull);
     expect(JoinLink.codeIn('/f/AB12CD3'), isNull);
-    expect(FriendLink.message('XY34ZW5'), contains('https://duel.darkroomcamera.app/f/XY34ZW5'));
+    expect(FriendLink.message('XY34ZW5'), contains('https://duel.dingodigital.app/f/XY34ZW5'));
   });
 }

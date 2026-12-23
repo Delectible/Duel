@@ -3,13 +3,13 @@ import 'package:flutter/widgets.dart';
 
 import '../web/web_page.dart';
 
-/// One link to join a party: https://duel.darkroomcamera.app/j/CODE. In a
+/// One link to join a party: https://duel.dingodigital.app/j/CODE. In a
 /// browser it opens Duel there; on an Android phone with Duel it opens the
 /// app (App Links: AndroidManifest.xml + web/.well-known/assetlinks.json).
 /// The code waits in [pending] until someone ([JoinLinkWatcher], after the
 /// welcome screen) takes it.
 abstract final class JoinLink {
-  static const site = 'https://duel.darkroomcamera.app';
+  static const site = 'https://duel.dingodigital.app';
 
   static String url(String code) => '$site/j/$code';
 
@@ -56,7 +56,7 @@ abstract final class JoinLink {
   }
 }
 
-/// One link to add you as a friend: https://duel.darkroomcamera.app/f/CODE
+/// One link to add you as a friend: https://duel.dingodigital.app/f/CODE
 /// (your 7-character friend code). Opens Duel like a [JoinLink]; the code
 /// waits in [pending] until [JoinLinkWatcher] adds them.
 abstract final class FriendLink {
