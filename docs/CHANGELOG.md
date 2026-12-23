@@ -904,13 +904,13 @@ Bots first; online with a party comes later (each needs the referee).
 Luca, with a Performance copy from the Pixel ("2 late of 445, 0 over 50 ms",
 at 60 Hz): "can we get this to 120?"
 
-- [~] **83.1 Faster frames, a trial**: Chrome on Android holds websites to
+- [x] **83.1 Faster frames, a trial** → 1.14.7 · 2026-12-23 · 72920c6: Chrome on Android holds websites to
   60 frames a second on any screen. With the switch on (Developer >
   Performance, Chrome on Android only, off by default) a worker, which isn't
   held, times the frames and shows Flutter's pictures (`web/frames.js`,
   checked by `tool/web/frames.cjs`). Falls back by itself. If the Pixel says
   it works, it becomes the default there.
-- [~] **83.2 The report says the measured rate**: in a browser "Flutter sees
+- [x] **83.2 The report says the measured rate** → 1.14.7 · 2026-12-23 · 72920c6: in a browser "Flutter sees
   60 Hz" was a fixed answer, not a measurement.
 
 ### 82. The first five minutes (requested 2026-12-23)
