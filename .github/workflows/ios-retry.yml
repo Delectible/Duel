@@ -28,10 +28,17 @@ jobs:
             [ -n "$job" ] || return 1
             gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"
           }
+          # A newer push has its own iPhone build, and starting this one again
+          # would cancel it (one build at a time per branch).
+          newest() {
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${{ github.event.workflow_run.workflow_id }}/runs?branch=${{ github.event.workflow_run.head_branch }}&per_page=1" --jq '.workflow_runs[0].id')
+            [ "$id" = "${{ github.event.workflow_run.id }}" ]
+          }
           for wait in 120 600 1200; do
             if ! no_mac; then echo "Nothing to do."; exit 0; fi
             if [ "$(gh api "$RUN" --jq .run_attempt)" -ge 4 ]; then break; fi
             sleep "$wait"
+            if ! newest; then echo "A newer build has taken over."; exit 0; fi
             gh api -X POST "$RUN/rerun-failed-jobs"
             echo "::notice::No Mac was free: iPhone build started again."
             sleep 60

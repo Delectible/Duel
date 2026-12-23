@@ -126,3 +126,8 @@ Darkroom) are in `docs/method/LESSONS.md`.
   Settle first (`openFromHome` does). And an `AnimatedSwitcher`'s old
   child rebuilds while it leaves: its builders must not read live state
   (profile's part grid threw a type error) (72).
+- An automatic re-run of an old build cancels a newer one (same
+  `concurrency` group, `cancel-in-progress`): 1.14.4's iPhone retry knocked
+  out 1.14.5. `ios-retry.yml` now stops once a newer build exists.
+- A first visit's detour through the old address uses up time: a delay
+  counted from arrival is mostly gone when the page is back (`index.html`).
