@@ -1,4 +1,5 @@
 import 'package:duel/core/theme/desktop.dart';
+import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -187,10 +188,31 @@ class _GopsScreenState extends State<GopsScreen> {
                     guide: goofspielGuide,
                     stage: _stage,
                   ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.canBid,
-                    leading: _Leaders(c: _c),
+                  commentary: FirstTips(
+                    game: 'gops',
+                    on: !_c.watching,
+                    tips: [
+                      FirstTip(
+                        'tie',
+                        'A tie: this prize goes on top of the next one.',
+                        when: _c.canBid && _c.game.pot.length > 1,
+                      ),
+                      FirstTip(
+                        'bid',
+                        'Highest card takes the prize. Each of your cards works only once.',
+                        when: _c.canBid && _c.game.history.isEmpty,
+                      ),
+                      FirstTip(
+                        'save',
+                        'Small prize? Throw a small card, and keep the big ones.',
+                        when: _c.canBid && _c.game.history.isNotEmpty && _c.game.potWorth < 6,
+                      ),
+                    ],
+                    child: CommentaryStrip(
+                      text: _c.commentary(),
+                      yourMove: _c.canBid,
+                      leading: _Leaders(c: _c),
+                    ),
                   ),
                   table: _Table(c: _c),
                   // A keyboard: ← → walk along your hand, Space lifts that

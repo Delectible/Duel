@@ -6,6 +6,7 @@ abstract final class WebInfo {
   static void reload() {}
   static String? get notifications => null;
   static bool get framed => false;
+  static void pageColour(int rgb) {}
   static bool get standalone => false;
   static bool get apple => false;
 }

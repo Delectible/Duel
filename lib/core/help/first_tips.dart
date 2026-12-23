@@ -22,16 +22,27 @@ class FirstTip {
 /// covers nothing on the table, and is gone when you've made your move or
 /// after a good read.
 class FirstTips extends StatefulWidget {
-  const FirstTips({super.key, required this.game, required this.tips, required this.child, this.on = true});
+  const FirstTips({
+    super.key,
+    required this.game,
+    required this.tips,
+    required this.child,
+    this.on = true,
+    this.least = 0,
+  });
 
   /// The game's id (its record says whether this is the first).
   final String game;
   final List<FirstTip> tips;
   final Widget child;
 
-  /// False: with friends, online (they're waiting; [firstGameHint] points
-  /// at the rules there).
+  /// False: only watching. (With friends they show too: each comes on your
+  /// own turn, reads in a couple of seconds and waits for nothing.)
   final bool on;
+
+  /// The strip is at least this tall all through a first game (a table
+  /// whose own strip is too slim for a tip, and that shouldn't jump).
+  final double least;
 
   static const showFor = Duration(seconds: 9);
 
@@ -95,7 +106,12 @@ class _FirstTipsState extends State<FirstTips> {
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        widget.child,
+        _first && widget.least > 0
+            ? ConstrainedBox(
+                constraints: BoxConstraints(minHeight: widget.least),
+                child: Align(alignment: Alignment.center, heightFactor: 1, child: widget.child),
+              )
+            : widget.child,
         if (tip != null)
           Positioned.fill(
             child: IgnorePointer(

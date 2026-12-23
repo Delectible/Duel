@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../features/settings/sound_controls.dart';
 
+import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
@@ -533,6 +534,30 @@ class _PokerScreenState extends State<PokerScreen> {
     }
   }
 
+  /// Someone's first Hold'em ever: what the moment asks of them.
+  List<FirstTip> _tips() {
+    final h = _c.hand, me = _c.handPlayer(0);
+    final yours = _c.yourTurn && h != null && me != null;
+    final toCall = yours ? h.currentBet - me.bet : 0;
+    return [
+      FirstTip(
+        'cards',
+        'Your two cards and the five on the table: the best five win.',
+        when: yours && h.board.isEmpty,
+      ),
+      FirstTip(
+        'check',
+        'Nobody has bet: Check is free. A bet asks everyone to pay to stay.',
+        when: yours && h.board.isNotEmpty && toCall == 0,
+      ),
+      FirstTip(
+        'fold',
+        'Weak cards? Fold, and lose nothing more. Call pays to stay in.',
+        when: yours && h.board.isNotEmpty && toCall > 0,
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final party = widget.party;
@@ -561,7 +586,13 @@ class _PokerScreenState extends State<PokerScreen> {
                 children: [
                   GameLayout(
                     top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
-                    commentary: TableInfo(c: _c),
+                    commentary: FirstTips(
+                      game: 'holdem',
+                      on: !_c.spectating,
+                      least: 48,
+                      tips: _tips(),
+                      child: TableInfo(c: _c),
+                    ),
                     table: widget.lounge?.finale ?? false
                         // The Final Table: its own dark felt, gold-trimmed cards.
                         ? GoldCards(

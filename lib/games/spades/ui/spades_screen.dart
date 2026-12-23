@@ -1,4 +1,5 @@
 import 'package:duel/core/theme/desktop.dart';
+import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:async';
 import 'dart:math';
@@ -203,10 +204,36 @@ class _SpadesScreenState extends State<SpadesScreen> {
                       guide: spadesGuide,
                       stage: _stage,
                     ),
-                    commentary: CommentaryStrip(
-                      text: _c.commentary(),
-                      yourMove: _c.yourDraw || _c.passing || _c.yourBidTurn || _c.yourPlay,
-                      leading: _Scores(c: _c),
+                    commentary: FirstTips(
+                      game: 'spades',
+                      on: !_c.watching,
+                      tips: [
+                        FirstTip(
+                          'draw',
+                          'Keep this card, or pass and take the next one unseen.',
+                          when: _c.yourDraw,
+                        ),
+                        FirstTip(
+                          'bid',
+                          'Say how many tricks you\'ll win. Aces and big spades are safe ones.',
+                          when: _c.yourBidTurn,
+                        ),
+                        FirstTip(
+                          'follow',
+                          'Play the suit that was led if you can. Spades beat the rest.',
+                          when: _c.yourPlay && _c.game.trick.isNotEmpty,
+                        ),
+                        FirstTip(
+                          'lead',
+                          'You lead: any suit. Spades wait until one has been played.',
+                          when: _c.yourPlay && _c.game.trick.isEmpty && !_c.game.spadesBroken,
+                        ),
+                      ],
+                      child: CommentaryStrip(
+                        text: _c.commentary(),
+                        yourMove: _c.yourDraw || _c.passing || _c.yourBidTurn || _c.yourPlay,
+                        leading: _Scores(c: _c),
+                      ),
                     ),
                     table: _Table(c: _c),
                     // A keyboard: 1–9 play that card of your hand (left to

@@ -1091,7 +1091,7 @@ class _BotSeat extends StatelessWidget {
                 // A right click reads them too (a mouse).
                 onSecondaryTap: () => showReadCard(context, c, seat),
                 child: _Avatar(persona: persona, size: 54, acting: c.actingSeat == seat, winner: winner),
-              ).clickable,
+              ).clickable.named(persona.name),
             ),
             if (!out && chipLeader(c) == seat) const Positioned(top: 50, right: 12, child: _Crown()),
             // Face down: tucked beside the avatar. Turned up: above or
@@ -1321,7 +1321,7 @@ class _YourSeat extends StatelessWidget {
                   onTap: () => c.canChat ? showChatSheet(context, c) : showReadCard(context, c, 0),
                   onSecondaryTap: () => showReadCard(context, c, 0),
                   child: _Avatar(persona: c.personas[0], size: 54, acting: c.yourTurn, winner: winner),
-                ).clickable,
+                ).clickable.named(c.personas[0].name),
                 const SizedBox(height: 4),
                 _NamePlate(
                   name: c.personas[0].name,

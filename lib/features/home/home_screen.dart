@@ -16,9 +16,9 @@ import '../../core/session/seats.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/startup/launch_curtain.dart';
-import '../../core/theme/desktop.dart' show roomy;
 import '../../core/theme/poke.dart';
 import '../../core/theme/sheet.dart';
+import '../../core/theme/desktop.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
@@ -156,7 +156,8 @@ class _HomePage extends StatelessWidget {
         ),
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
-        childAspectRatio: wide ? 1.0 : 0.82,
+        // (Larger text: taller tiles, so the pictures keep their size.)
+        childAspectRatio: (wide ? 1.0 : 0.82) / (1 + (textRoom(context) - 1) * 0.25),
         children: [
           for (final (i, tile) in <Widget>[
             _LoungeTile(setup: setup),
@@ -468,14 +469,16 @@ class _LoungeTile extends StatelessWidget {
           );
         },
         child: Squish(
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
-            opacity: lit ? 1 : 0.5,
-            child: Stack(
-              children: [
-                Positioned.fill(child: _face(party)),
-                if (why != null) Positioned(right: 10, top: 10, child: _Badge(why, now: current)),
-              ],
+          child: FadeRoom(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: lit ? 1 : 0.5,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _face(party)),
+                  if (why != null) Positioned(right: 10, top: 10, child: _Badge(why, now: current)),
+                ],
+              ),
             ),
           ),
         ),
@@ -525,17 +528,13 @@ class _LoungeTile extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
+        OneLine(
           'Poker Lounge',
           style: Toon.text(17, weight: FontWeight.w700, color: _gold),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
         ),
-        Text(
+        OneLine(
           party ? 'Table or tournament' : "Hold'em, every way",
           style: Toon.text(13, weight: FontWeight.w500, color: const Color(0xFFF7F1E3)),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
         ),
       ],
     ),
@@ -674,53 +673,50 @@ class GameTile extends StatelessWidget {
         onLongPress: pin,
         onSecondaryTap: pin,
         child: Squish(
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
-            opacity: playable ? 1 : 0.5,
-            child: ToonBox(
-              color: playable ? game.color : Toon.grey,
-              padding: const EdgeInsets.all(10),
-              child: Stack(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Toon.paper.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          // The picture grows with the tile.
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: FittedBox(child: game.art(context)),
+          child: FadeRoom(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: playable ? 1 : 0.5,
+              child: ToonBox(
+                color: playable ? game.color : Toon.grey,
+                padding: const EdgeInsets.all(10),
+                child: Stack(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Toon.paper.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            // The picture grows with the tile.
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: FittedBox(child: game.art(context)),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        game.name,
-                        style: Toon.text(17, weight: FontWeight.w700),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(game.playersLabel, style: Toon.text(13, weight: FontWeight.w500)),
-                    ],
-                  ),
-                  if (why != null) Positioned(right: 0, top: 0, child: _Badge(why, now: current)),
-                  if (pinned)
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      child: Container(
-                        key: Key('pinned ${game.id}'),
-                        padding: const EdgeInsets.all(3),
-                        decoration: Toon.box(Toon.yellow, radius: 9, shadow: 2),
-                        child: const Icon(Icons.push_pin_rounded, size: 14, color: Toon.inkLight),
-                      ),
+                        const SizedBox(height: 8),
+                        OneLine(game.name, style: Toon.text(17, weight: FontWeight.w700)),
+                        OneLine(game.playersLabel, style: Toon.text(13, weight: FontWeight.w500)),
+                      ],
                     ),
-                ],
+                    if (why != null) Positioned(right: 0, top: 0, child: _Badge(why, now: current)),
+                    if (pinned)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: Container(
+                          key: Key('pinned ${game.id}'),
+                          padding: const EdgeInsets.all(3),
+                          decoration: Toon.box(Toon.yellow, radius: 9, shadow: 2),
+                          child: const Icon(Icons.push_pin_rounded, size: 14, color: Toon.inkLight),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

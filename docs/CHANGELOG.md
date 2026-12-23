@@ -899,6 +899,23 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 82. The first five minutes (requested 2026-12-23)
+
+Luca: "1 sounds good. 2 is great too, put it under accessibility in settings.
+lets go down the rabbit hole for 3".
+
+- [~] **82.1 Tips that teach as you play**: Hold'em, Spades, Liar's Dice,
+  Goofspiel and Mahjong too, and in the first game with friends.
+- [~] **82.2 Accessibility in Settings**: the largest text everywhere, a
+  four-colour deck, a mark on one side's discs, names for screen readers.
+- [~] **82.3 Smoother home in the browser**: no frame over 50 ms once the
+  curtain is up, fewer than 1 in 20 late on home.
+- [~] **82.4 The strips round Duel match the page** ("I don't like that it's
+  not the same colour as the bottom bar. can we get rid of the bottom bar or
+  at least make them the same?"): in the installed Dingo Digital app both
+  strips were the hub's (goop yellow, sky blue). Duel now says its colour
+  (`duelColour`, `web/moved.js`) and the hub paints both with it.
+
 ### 81. From dingodigital.app straight into Duel (requested 2026-12-23)
 
 Luca, through the hub: "a rain shower of yellow goop that fills the screen

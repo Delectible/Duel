@@ -131,3 +131,14 @@ Darkroom) are in `docs/method/LESSONS.md`.
   out 1.14.5. `ios-retry.yml` now stops once a newer build exists.
 - A first visit's detour through the old address uses up time: a delay
   counted from arrival is mostly gone when the page is back (`index.html`).
+- Late frames in the browser were not our code but the graphics driver:
+  each kind of drawing builds a shader the first time it's asked for, and
+  what's hidden under an opaque curtain is never drawn, so nothing had been
+  built when it lifted. `DrawAhead` asks for the kinds Duel uses in the
+  launch's first frames (the very first is dropped by the browser: do it for
+  a few). Warm only what's needed: a full cross of kinds and clips tripled
+  the first frame. Check with `tool/web/draws.cjs` (82.3).
+- Flutter web gives every half-faded thing a layer as big as the screen
+  unless a clip bounds it: `FadeRoom` round anything that fades in numbers.
+- A first-time tip is filed under the game's catalog id: `goofspiel` for
+  `gops` would have shown forever. Tests compare ids with the catalog.

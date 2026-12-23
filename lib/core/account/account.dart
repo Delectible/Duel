@@ -205,6 +205,14 @@ class Account extends ChangeNotifier {
   bool _reduceMotion = false;
   set reduceMotion(bool v) => _change(() => _reduceMotion = v);
 
+  /// Settings' four-colour deck, and the star on one side's discs ([Sight]).
+  bool get fourColours => _fourColours;
+  bool _fourColours = false;
+  set fourColours(bool v) => _change(() => _fourColours = v);
+  bool get marks => _marks;
+  bool _marks = false;
+  set marks(bool v) => _change(() => _marks = v);
+
   /// Games pinned to the front of home (hold a tile), newest first.
   List<String> get pinned => List.unmodifiable(_pinned);
   final List<String> _pinned = [];
@@ -267,6 +275,8 @@ class Account extends ChangeNotifier {
     if (_opened != null) 'opened': _opened,
     if (!_haptics) 'haptics': false,
     if (_reduceMotion) 'calm': true,
+    if (_fourColours) 'suits4': true,
+    if (_marks) 'marks': true,
     if (_pinned.isNotEmpty) 'pins': _pinned,
     if (_recent.isNotEmpty) 'recent': _recent,
     if (_lastTabs.isNotEmpty) 'tabs': _lastTabs,
@@ -288,6 +298,8 @@ class Account extends ChangeNotifier {
   void _readUi(Object? j) {
     _haptics = true;
     _reduceMotion = false;
+    _fourColours = false;
+    _marks = false;
     _pinned.clear();
     _recent.clear();
     _lastTabs.clear();
@@ -300,6 +312,8 @@ class Account extends ChangeNotifier {
     _opened = j['opened'] is String ? j['opened'] as String : null;
     _haptics = j['haptics'] != false;
     _reduceMotion = j['calm'] == true;
+    _fourColours = j['suits4'] == true;
+    _marks = j['marks'] == true;
     _pinned.addAll(((j['pins'] as List?) ?? const []).whereType<String>());
     _recent.addAll(((j['recent'] as List?) ?? const []).whereType<String>());
     ((j['tabs'] as Map?) ?? const {}).forEach((k, v) {

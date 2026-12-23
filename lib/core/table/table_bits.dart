@@ -15,6 +15,7 @@ import '../../features/friends/other_devices.dart';
 import '../../features/settings/sound_controls.dart';
 import '../online/watching.dart';
 import '../theme/poke.dart';
+import '../theme/desktop.dart';
 import '../theme/toon.dart';
 import '../web/desktop.dart';
 
@@ -990,22 +991,26 @@ class NamePlate extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: maxWidth),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: Toon.box(bg, radius: 10, shadow: 2),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Toon.text(12, color: Toon.on(bg)),
-          ),
-          if (line != null)
+      // (It sits in a seat's own small place.)
+      child: TextCap(
+        max: 1.1,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             Text(
-              line!,
+              name,
               maxLines: 1,
-              style: Toon.text(12, weight: FontWeight.w700, color: lineColor ?? Toon.on(bg)),
+              overflow: TextOverflow.ellipsis,
+              style: Toon.text(12, color: Toon.on(bg)),
             ),
-        ],
+            if (line != null)
+              Text(
+                line!,
+                maxLines: 1,
+                style: Toon.text(12, weight: FontWeight.w700, color: lineColor ?? Toon.on(bg)),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1029,12 +1034,16 @@ class WhyNot extends StatelessWidget {
       // Over the button (a disabled one still swallows its own taps).
       if (reason != null)
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              Haptics.tick();
-              toonSnack(context, reason!, duration: const Duration(seconds: 2));
-            },
+          child: Semantics(
+            button: true,
+            label: reason,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                Haptics.tick();
+                toonSnack(context, reason!, duration: const Duration(seconds: 2));
+              },
+            ),
           ),
         ),
     ],

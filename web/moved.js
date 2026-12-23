@@ -16,6 +16,18 @@
   var here = location.origin, hash = location.hash;
   window.duelFramed = window.top !== window; // (WebInfo.framed)
 
+  // The page's colour, for the strips round it (the phone's status and
+  // gesture bars): yellow while the opening plays, then Duel's own page
+  // (WebInfo.pageColour). In dingodigital.app's frame the strips are its.
+  window.duelColour = function (c) {
+    var meta = document.querySelector('meta[name=theme-color]');
+    if (meta) meta.content = c;
+    document.documentElement.style.background = c;
+    if (document.body) document.body.style.background = c;
+    if (window.duelFramed) window.parent.postMessage({ type: 'page-colour', colour: c }, 'https://dingodigital.app');
+  };
+  if (window.duelFramed) window.duelColour('#FFC745');
+
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function pack(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_'); }

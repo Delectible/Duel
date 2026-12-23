@@ -25,6 +25,16 @@ abstract final class WebInfo {
   /// web/moved.js says).
   static bool get framed => globalContext['duelFramed'].dartify() == true;
 
+  /// The strips round the page (status bar, gesture bar) take [rgb]; in
+  /// dingodigital.app's frame they're its, so it's told (web/moved.js).
+  static void pageColour(int rgb) {
+    if (rgb == _colour || !globalContext.has('duelColour')) return;
+    _colour = rgb;
+    globalContext.callMethod('duelColour'.toJS, '#${rgb.toRadixString(16).padLeft(6, '0')}'.toJS);
+  }
+
+  static int? _colour;
+
   /// Opened from the Home Screen (installed as an app).
   static bool get standalone {
     if (web.window.matchMedia('(display-mode: standalone)').matches) return true;

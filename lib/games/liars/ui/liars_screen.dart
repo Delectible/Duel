@@ -1,4 +1,5 @@
 import 'package:duel/core/theme/desktop.dart';
+import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
@@ -199,10 +200,32 @@ class _LiarsScreenState extends State<LiarsScreen> {
                     guide: liarsGuide,
                     stage: _stage,
                   ),
-                  commentary: CommentaryStrip(
-                    text: _c.commentary(),
-                    yourMove: _c.yourTurn,
-                    leading: ScorePill(value: _c.game.totalDice, label: 'dice', plain: true, minWidth: 52),
+                  commentary: FirstTips(
+                    game: 'liars',
+                    on: !_c.watching,
+                    tips: [
+                      FirstTip(
+                        'open',
+                        'Guess how many of one number are under all the cups.',
+                        when: _c.yourTurn && _c.game.bid == null,
+                      ),
+                      FirstTip(
+                        'raise',
+                        'Bid higher: more dice, or a bigger number. Too high already? Liar!',
+                        when: _c.yourTurn && _c.game.bid != null,
+                      ),
+                      if (_c.rulesNow.onesWild)
+                        FirstTip(
+                          'ones',
+                          'Ones are wild: they count as every number.',
+                          when: _c.yourTurn && _c.game.round > 1,
+                        ),
+                    ],
+                    child: CommentaryStrip(
+                      text: _c.commentary(),
+                      yourMove: _c.yourTurn,
+                      leading: ScorePill(value: _c.game.totalDice, label: 'dice', plain: true, minWidth: 52),
+                    ),
                   ),
                   // Margins as at every table (the cloth ran to the screen's
                   // edges, and so did the buttons).
@@ -1099,7 +1122,7 @@ class _YourCup extends StatelessWidget {
           ],
         ),
       ),
-    ).clickable;
+    ).clickable.named('Your cup');
   }
 }
 
@@ -1158,7 +1181,7 @@ class _Controls extends StatelessWidget {
                       ),
                       child: FlatDie(f, size: 30),
                     ),
-                  ).clickable,
+                  ).clickable.named('Bid ${f}s'),
                 ),
               ),
           ],

@@ -46,6 +46,38 @@ abstract final class Motion {
   static Duration of(Duration d) => reduce ? Duration.zero : d;
 }
 
+/// Keeps a fade to its own size in the browser. Flutter there gives every
+/// half-faded thing a layer as big as the whole screen, however small it is
+/// (`saveLayer(Rect.largest)`): eight tiles fading in were eight screens to
+/// draw in every frame. A layer never reaches past the clip it's in, so this
+/// is one, [spill] past the child's edges (its shadow, a little movement).
+/// Put it round the fade, not in it. Phones measure the layer themselves:
+/// there it's nothing.
+class FadeRoom extends StatelessWidget {
+  const FadeRoom({super.key, required this.child, this.spill = 14});
+
+  final Widget child;
+  final double spill;
+
+  @visibleForTesting
+  static var on = kIsWeb;
+
+  @override
+  Widget build(BuildContext context) => on ? ClipRect(clipper: _Room(spill), child: child) : child;
+}
+
+class _Room extends CustomClipper<Rect> {
+  const _Room(this.spill);
+
+  final double spill;
+
+  @override
+  Rect getClip(Size size) => (Offset.zero & size).inflate(spill);
+
+  @override
+  bool shouldReclip(_Room old) => old.spill != spill;
+}
+
 /// [child] eases in once when it first appears: a fade and a short rise,
 /// after [delay] (stagger a list by giving each item a little more). It
 /// always finishes (tests settle), takes taps from the first frame, and
@@ -88,6 +120,9 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
     final total = widget.delay + widget.duration;
     final c = _c = AnimationController(vsync: this, duration: total);
     if (widget.wait?.value ?? false) {
+      // In its place while it's covered: what it takes to draw is ready
+      // when the cover goes, not first asked for then.
+      c.value = 1;
       widget.wait!.addListener(_go);
     } else {
       c.forward();
@@ -101,7 +136,7 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
   void _go() {
     if (widget.wait!.value) return;
     widget.wait!.removeListener(_go);
-    _c?.forward();
+    _c?.forward(from: 0);
   }
 
   @override
@@ -116,16 +151,19 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
     final t = _t;
     // The same two wrappers whether it moves or not, so finishing never
     // rebuilds what's inside.
-    return FadeTransition(
-      opacity: t ?? kAlwaysCompleteAnimation,
-      child: t == null
-          ? Transform.translate(offset: Offset.zero, child: widget.child)
-          : AnimatedBuilder(
-              animation: t,
-              child: widget.child,
-              builder: (context, child) =>
-                  Transform.translate(offset: Offset(0, widget.rise * (1 - t.value)), child: child),
-            ),
+    return FadeRoom(
+      spill: widget.rise + 14,
+      child: FadeTransition(
+        opacity: t ?? kAlwaysCompleteAnimation,
+        child: t == null
+            ? Transform.translate(offset: Offset.zero, child: widget.child)
+            : AnimatedBuilder(
+                animation: t,
+                child: widget.child,
+                builder: (context, child) =>
+                    Transform.translate(offset: Offset(0, widget.rise * (1 - t.value)), child: child),
+              ),
+      ),
     );
   }
 }

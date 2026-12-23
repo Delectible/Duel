@@ -142,7 +142,19 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   waits through a restart (device note `first game`).
 - **First-game tips:** `FirstTips` (`core/help/first_tips.dart`) wraps a
   game's `CommentaryStrip`: each tip once ever, only in your first game of it
-  against bots, no taps taken. In Crazy Eights, Four in a Row and Blackjack.
+  (with friends too, on your own turn), no taps taken, never waited for.
+  `game:` is the catalog id. In all but BS, Go Fish, Blitz, Bank!, Farkle and
+  Sunk (`test/game_tips_test.dart`, `test/first_game_test.dart`).
+- **Accessibility** (Settings): `Sight.fourColours` / `Sight.marks`
+  (`core/theme/sight.dart`), so suit colours go through `suitColour(suit)`,
+  never `isRed ? …`. Large phone text: pages take all of it (2×), a game's
+  `Zoom.game` up to 1.25×; `textRoom`, `TextCap`, `OneLine`
+  (`core/theme/desktop.dart`) for rows and boxes that can't grow. A picture
+  you can press gets `.named('…')`. `test/large_text_test.dart` and
+  `test/named_buttons_test.dart` hold every screen to it: add new ones there.
+- **Browser drawing:** a new kind of drawing (odd clip, gradient, hairline)
+  may need a place in `DrawAhead`; `tool/web/draws.cjs` says so. Fades of
+  small things go in a `FadeRoom`.
 - **Page changes:** `PageChange` (`core/theme/page_change.dart`): slide plus a
   paper-coloured veil, one page drawn at a time. Never fade a whole page:
   that's an offscreen layer of the full screen on every frame.

@@ -14,7 +14,7 @@ async function visit(browser, { url, old = {}, now = {}, oldUp = true, ua }) {
   await ctx.route('**/*', async (r) => {
     const u = new URL(r.request().url());
     if (seeding) return r.fulfill({ contentType: 'text/html', body: 'seed' });
-    if (u.origin === HUB) return r.fulfill({ contentType: 'text/html', body: `<iframe src="${NEW}/j/ABC123" style="width:380px;height:800px"></iframe>` });
+    if (u.origin === HUB) return r.fulfill({ contentType: 'text/html', body: `<script>said=[];onmessage=(e)=>said.push([e.origin,e.data])</script><iframe src="${NEW}/j/ABC123" style="width:380px;height:800px"></iframe>` });
     if (u.origin !== OLD && u.origin !== NEW) return r.abort();
     if (u.origin === OLD && !oldUp) return r.abort();
     if (r.request().isNavigationRequest()) hops.push(u.origin === OLD ? 'old' : 'new');
@@ -126,6 +126,8 @@ async function visit(browser, { url, old = {}, now = {}, oldUp = true, ua }) {
       const store = await v.page.evaluate(() => ({ ...localStorage }));
       is('framed, first time: Play opens it whole, with the old player', !before[0] && !before[1] && all(store, me), { before, store });
       const again = await (await framed()).evaluate((k) => [!!window.started, !!document.getElementById('play'), localStorage.getItem(k)], 'flutter.duel.id.uid');
+      const said = await v.page.evaluate(() => said);
+      is('framed: the page round it hears its colour', said.length === 1 && said[0][0] === NEW && said[0][1].type === 'page-colour' && said[0][1].colour === '#FFC745', said);
       is('framed after that: Duel starts, same player', again[0] && !again[1] && again[2] === '"u1"', again);
     })(),
   ]);

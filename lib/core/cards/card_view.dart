@@ -1,11 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../store/cosmetics.dart';
+import '../theme/sight.dart';
 import '../theme/toon.dart';
 import 'package:duel_engine/cards.dart';
 
 const cardRed = Color(0xFFE23B48);
 const cardBlack = Toon.inkLight;
+const cardGreen = Color(0xFF16803C);
+const cardBlue = Color(0xFF1F63D6);
+
+/// What [suit] is printed in: red and black, or a colour each
+/// ([Sight.fourColours]).
+Color suitColour(Suit suit) => Sight.fourColours
+    ? switch (suit) {
+        Suit.spades => cardBlack,
+        Suit.hearts => cardRed,
+        Suit.diamonds => cardBlue,
+        Suit.clubs => cardGreen,
+      }
+    : suit.isRed
+    ? cardRed
+    : cardBlack;
 const cardGold = Color(0xFFD9A93A);
 
 /// Cards inside draw gold-trimmed (the high-roller tables): a gold edge
@@ -36,7 +52,7 @@ class SuitIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = color ?? (suit.isRed ? cardRed : cardBlack);
+    final fill = color ?? suitColour(suit);
     // Dark suits off the card in dark mode get a light outline so they
     // stand out from dark buttons, the felt and the overlays.
     final outline = !onLight && Toon.dark && fill.computeLuminance() < 0.1;
@@ -165,7 +181,7 @@ class CardView extends StatelessWidget {
     if (!faceUp || c == null) {
       face = _CardBack(width: w, radius: r, border: border, gold: gold);
     } else {
-      final color = c.suit.isRed ? cardRed : cardBlack;
+      final color = suitColour(c.suit);
       face = Container(
         decoration: BoxDecoration(
           color: Toon.cardFace,

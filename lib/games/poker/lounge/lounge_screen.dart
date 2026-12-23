@@ -7,6 +7,7 @@ import '../../../core/help/home_guide.dart';
 import '../../../core/online/wake.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/home/connection_bar.dart';
 import '../../../features/preview/game_preview_screen.dart';
@@ -131,7 +132,7 @@ class _ModeCard extends StatelessWidget {
       key: Key('lounge ${mode.id}'),
       onTap: onTap,
       child: Container(
-        height: 150,
+        height: 150 + 60 * (textRoom(context) - 1),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: mode.open ? Lounge.felt : Lounge.panel,
@@ -155,10 +156,8 @@ class _ModeCard extends StatelessWidget {
                   child: Icon(mode.icon, size: 26, color: Lounge.night),
                 ),
                 const Spacer(),
-                Text(
+                OneLine(
                   mode.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: Toon.text(17, weight: FontWeight.w700, color: Lounge.cream),
                 ),
                 const SizedBox(height: 2),

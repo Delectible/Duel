@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
+import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
@@ -173,7 +174,27 @@ class _MahjongScreenState extends State<MahjongScreen> {
                       guide: mahjongGuide,
                       stage: _stage,
                     ),
-                    commentary: CommentaryStrip(text: _c.commentary(), yourMove: _c.yourMove),
+                    commentary: FirstTips(
+                      game: 'mahjong',
+                      tips: [
+                        FirstTip(
+                          'pass',
+                          'Pass three you have no use for. Keep your pairs.',
+                          when: !_c.intro && _c.picking,
+                        ),
+                        FirstTip(
+                          'line',
+                          'The card shows every winning hand. Pick one line and build it.',
+                          when: !_c.intro && _c.yourTurn,
+                        ),
+                        FirstTip(
+                          'call',
+                          'Call a tile only if your line needs it: that set stays face up.',
+                          when: _c.stage == MjStage.calling,
+                        ),
+                      ],
+                      child: CommentaryStrip(text: _c.commentary(), yourMove: _c.yourMove),
+                    ),
                     table: _Table(c: _c, focus: _focus, taps: _taps(), onCard: _card),
                     panelExtra: _Side(c: _c, onCard: _card),
                     controls: GameKeys(

@@ -11,6 +11,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/theme/sight.dart';
 import '../../../core/theme/toon.dart';
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 import '../../../core/online/party.dart';
@@ -274,16 +275,16 @@ class _RowScreenState extends State<RowScreen> {
                       ),
                       commentary: FirstTips(
                         game: 'connect4',
-                        on: _online == null,
+                        on: !_watching,
                         tips: [
                           FirstTip(
                             'drop',
-                            'Tap a column to drop your red disc. Four in a line wins.',
+                            'Tap a column to drop your disc. Four in a line wins.',
                             when: _c.yourTurn && _c.game.moves.length < 2,
                           ),
                           FirstTip(
                             'watch',
-                            'Three yellow in a line? Block the fourth.',
+                            'Three of theirs in a line? Block the fourth.',
                             when: _c.yourTurn && _c.game.moves.length >= 4,
                           ),
                         ],
@@ -421,14 +422,16 @@ class _Disc extends StatelessWidget {
       border: Border.all(color: Toon.ink, width: size * 0.09),
     ),
     child: Center(
-      child: Container(
-        width: size * 0.55,
-        height: size * 0.55,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: size * 0.07),
-        ),
-      ),
+      child: Sight.marks && color == Toon.yellow
+          ? Icon(Icons.star_rounded, size: size * 0.68, color: Toon.inkLight)
+          : Container(
+              width: size * 0.55,
+              height: size * 0.55,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: size * 0.07),
+              ),
+            ),
     ),
   );
 }
@@ -555,7 +558,7 @@ class _Board extends StatelessWidget {
                                         c.drop(col);
                                       }
                                     : null,
-                              ).clickable,
+                              ).clickable.named('Column ${col + 1}'),
                             ),
                         ],
                       ),

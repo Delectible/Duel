@@ -447,7 +447,7 @@ class _ScorerSetupState extends State<ScorerSetup> {
                               height: 30,
                               decoration: Toon.box(scoreColor(color), radius: 15, shadow: 0),
                             ),
-                          ).clickable,
+                          ).clickable.named('Colour'),
                           const SizedBox(width: 10),
                           Expanded(
                             child: GestureDetector(

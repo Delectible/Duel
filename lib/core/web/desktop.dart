@@ -127,6 +127,11 @@ extension Clickable on GestureDetector {
   }
 }
 
+/// What something that's only a picture says to a screen reader.
+extension Named on Widget {
+  Widget named(String name) => Semantics(button: true, label: name, child: this);
+}
+
 /// Cards (and tiles) in your hand: [HoverLift] while they can be played or
 /// picked (`GestureDetector(onTap: …).lifts`): up a little under a mouse,
 /// down a little under a press.

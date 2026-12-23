@@ -248,7 +248,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(_ghostNow(tester).$1, waiting, reason: 'on the ground');
     expect(LaunchCurtain.covering.value, isTrue);
-    expect(shown(), 0);
+    // In place behind the curtain (so the browser can draw it ahead), to
+    // arrive from nothing once it lifts.
+    expect(shown(), 1);
     expect(lines.where((l) => l.startsWith('startup:')), isEmpty);
     // Start-up finishes: off he goes, the tiles arriving under the hem.
     work.complete();

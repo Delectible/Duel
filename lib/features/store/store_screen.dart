@@ -10,6 +10,7 @@ import '../../core/store/cosmetics.dart';
 import '../../core/store/shop.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
+import '../../core/theme/desktop.dart';
 import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';
 import '../../core/theme/context_menu.dart';
@@ -275,7 +276,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Text('Store', style: Toon.text(26, weight: FontWeight.w700)),
+          child: OneLine('Store', style: Toon.text(26, weight: FontWeight.w700)),
         ),
         _Balance(account: account),
       ],
@@ -781,7 +782,7 @@ class _Tile extends StatelessWidget {
           ],
         ),
       ),
-    ).clickable;
+    ).clickable.named(item.name);
     final m = menu;
     return m == null ? tile : ContextMenuRegion(items: () => m(item), child: tile);
   }
@@ -981,7 +982,7 @@ class _SetPiece extends StatelessWidget {
           ),
         ),
       ),
-    ).clickable;
+    ).clickable.named(owned ? '${item.name}, yours' : item.name);
   }
 }
 

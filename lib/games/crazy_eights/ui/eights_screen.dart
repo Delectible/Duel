@@ -184,7 +184,7 @@ class _EightsScreenState extends State<EightsScreen> {
                     ),
                     commentary: FirstTips(
                       game: 'crazy8',
-                      on: widget.link == null,
+                      on: !_c.watching,
                       tips: [
                         FirstTip(
                           'draw',

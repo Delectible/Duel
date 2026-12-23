@@ -81,6 +81,29 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (c) => account.currency = c,
                 ),
               ),
+            ],
+          ),
+          SettingsGroup(
+            title: 'Accessibility',
+            children: [
+              SettingsRow.toggle(
+                switchKey: const Key('four colours'),
+                icon: Icons.style_rounded,
+                tint: Toon.blue,
+                label: 'Four-colour deck',
+                note: 'Clubs green, diamonds blue.',
+                value: account.fourColours,
+                onChanged: (v) => account.fourColours = v,
+              ),
+              SettingsRow.toggle(
+                switchKey: const Key('marks'),
+                icon: Icons.star_rounded,
+                tint: Toon.yellow,
+                label: 'Star on yellow discs',
+                note: 'Tells the sides apart in Four in a Row.',
+                value: account.marks,
+                onChanged: (v) => account.marks = v,
+              ),
               SettingsRow.toggle(
                 switchKey: const Key('reduce motion'),
                 icon: Icons.slow_motion_video_rounded,

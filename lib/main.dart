@@ -25,6 +25,7 @@ import 'games/blackjack/ui/bj_lobby.dart';
 import 'games/poker/lounge/cash_lobby.dart';
 import 'games/poker/lounge/lounge_screen.dart';
 import 'core/debug/perf.dart';
+import 'core/debug/web_info.dart';
 import 'core/online/firebase_backend.dart';
 import 'core/online/doing.dart';
 import 'core/online/firebase_config.dart';
@@ -44,6 +45,7 @@ import 'core/startup/launch_curtain.dart';
 import 'core/recap/streak.dart' show LateNight;
 import 'core/theme/rotation_fade.dart';
 import 'core/theme/desktop.dart';
+import 'core/theme/sight.dart';
 import 'core/theme/toon.dart';
 import 'features/friends/handoff.dart';
 import 'features/friends/invites.dart';
@@ -281,6 +283,8 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     Sound.on = widget.account.sound;
     Haptics.on = widget.account.haptics;
     Motion.userReduce = widget.account.reduceMotion;
+    Sight.fourColours = widget.account.fourColours;
+    Sight.marks = widget.account.marks;
     Sound.volume = widget.account.volume;
     Music.set(widget.account.music, widget.account.musicVolume);
   }
@@ -456,10 +460,14 @@ class _TabTitle extends StatefulWidget {
 }
 
 class _TabTitleState extends State<_TabTitle> {
+  var _open = false;
+
   @override
   void initState() {
     super.initState();
     Doing.notifier.addListener(_changed);
+    // The strips round the page stay yellow until the opening is over.
+    if (kIsWeb) unawaited(Startup.lifted.then((_) => mounted ? setState(() => _open = true) : null));
   }
 
   @override
@@ -479,8 +487,10 @@ class _TabTitleState extends State<_TabTitle> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Title(title: tabTitle(Doing.now), color: Toon.yellow, child: widget.child);
+  Widget build(BuildContext context) {
+    if (_open) WebInfo.pageColour(Toon.paper.toARGB32() & 0xFFFFFF);
+    return Title(title: tabTitle(Doing.now), color: Toon.yellow, child: widget.child);
+  }
 }
 
 /// The browser tab's title for what you're doing: the game's name at a

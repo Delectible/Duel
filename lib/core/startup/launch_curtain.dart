@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:duel_engine/cards.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../cards/card_view.dart';
 import '../theme/ghost_mark.dart';
 import '../theme/toon.dart';
+import 'draw_ahead.dart';
 import 'launch_sim.dart';
 
 export 'launch_sim.dart' show LaunchCut;
@@ -115,6 +119,10 @@ class LaunchCurtain extends StatefulWidget {
   /// waits for it to lift, so it's seen).
   static final covering = ValueNotifier<bool>(false);
 
+  /// The first frame draws ahead what comes later (the browser).
+  @visibleForTesting
+  static var drawAhead = kIsWeb;
+
   /// With motion reduced: how long the still picture shows at least, and
   /// its cross-fade.
   static const calmHold = Duration(milliseconds: 400), calmFade = Duration(milliseconds: 300);
@@ -177,6 +185,23 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
       _fade = AnimationController(vsync: this, duration: LaunchCurtain.calmFade);
     }
     _ticker.start();
+  }
+
+  /// The browser builds each kind of drawing (a shader) the first time it's
+  /// asked for, several milliseconds each on a phone, and what's under the
+  /// curtain isn't asked for: home's came all at once as the curtain left
+  /// the ground, and its first lift stood still. So the very first frame
+  /// asks for them, while the page is still plain yellow: one of every kind
+  /// ([DrawAhead]), and home itself, whole (its pictures and letters too).
+  final _under = GlobalKey();
+
+  List<ui.Image> _ahead() {
+    final app = _under.currentContext?.findRenderObject();
+    return [
+      DrawAhead.sheet(),
+      // (Painted just before the curtain, in this same frame.)
+      if (app is RenderRepaintBoundary) app.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context)),
+    ];
   }
 
   void _tick(Duration elapsed) {
@@ -252,7 +277,10 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
   // simulation only moves them.
   late final _children = <Widget>[
     const CustomPaint(key: Key('launch curtain'), painter: _CurtainPainter()),
-    CustomPaint(painter: _GroundPainter(_scene)),
+    CustomPaint(
+      painter: _GroundPainter(_scene),
+      foregroundPainter: LaunchCurtain.drawAhead && !widget.replay ? _AheadPainter(_ahead) : null,
+    ),
     for (final c in ['As', 'Kh', 'Qc', 'Jd', '10s'])
       CardView(card: PlayingCard.parse(c), width: _Scene.cardWidth),
     ValueListenableBuilder<(double, double, double, double)>(
@@ -270,7 +298,9 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    if (!_up) return widget.child;
+    final app = RepaintBoundary(key: _under, child: widget.child);
+    // (The same shape with the curtain gone: nothing under it is built again.)
+    if (!_up) return Stack(fit: StackFit.expand, children: [app]);
     Widget curtain = LayoutBuilder(
       builder: (context, box) {
         _scene.fit(box.biggest);
@@ -283,7 +313,7 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
     return Stack(
       fit: StackFit.expand,
       children: [
-        widget.child,
+        app,
         AbsorbPointer(
           child: ExcludeSemantics(
             child: RepaintBoundary(
@@ -480,6 +510,40 @@ class _CurtainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CurtainPainter old) => false;
+}
+
+/// [images], each as one dot behind the ghost, in the first few frames:
+/// asking for them at all is what counts. (Not only in the very first: the
+/// browser may skip that one for the next.)
+class _AheadPainter extends CustomPainter {
+  _AheadPainter(this.images);
+
+  final List<ui.Image> Function() images;
+  List<ui.Image>? _drawn;
+  var _left = 5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (_left == 0) return;
+    final all = _drawn ??= images();
+    for (final image in all) {
+      canvas.drawImageRect(
+        image,
+        Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+        Rect.fromCenter(center: size.center(Offset.zero), width: 1, height: 1),
+        Paint(),
+      );
+    }
+    if (--_left > 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final image in all) {
+        image.dispose();
+      }
+    });
+  }
+
+  @override
+  bool shouldRepaint(_AheadPainter old) => false;
 }
 
 /// The ghost's shadow on the ground: wide and faint while he's up, tight

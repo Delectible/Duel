@@ -94,6 +94,8 @@ class ContextMenuRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
+    // (A right click is a mouse's: nothing here for a screen reader to press.)
+    excludeFromSemantics: true,
     behavior: HitTestBehavior.translucent,
     onSecondaryTapUp: (d) => unawaited(showContextMenuAt(context, d.globalPosition, items())),
     child: child,

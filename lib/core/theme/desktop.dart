@@ -8,19 +8,24 @@ import 'package:flutter/material.dart';
 /// [Zoom] lays its child out at the window's size divided by the zoom and
 /// scales it up (MediaQuery follows, so screens see the smaller size).
 class Zoom extends StatelessWidget {
-  const Zoom({super.key, required this.ref, this.max = 2.5, required this.child});
+  const Zoom({super.key, required this.ref, this.max = 2.5, this.text = 2, required this.child});
 
   /// The whole app: a 1920 x 1080 window is laid out at 1600 x 900.
-  const Zoom.app({super.key, required this.child}) : ref = const Size(1440, 900), max = 2.5;
+  const Zoom.app({super.key, required this.child}) : ref = const Size(1440, 900), max = 2.5, text = 2;
 
   /// A game table (inside the app's zoom): laid out at about 1200 x 700 at
   /// most, so cards and faces grow with the window rather than leaving a
   /// mile of empty felt.
-  const Zoom.game({super.key, required this.child}) : ref = const Size(1200, 700), max = 2.5;
+  const Zoom.game({super.key, required this.child}) : ref = const Size(1200, 700), max = 2.5, text = 1.25;
 
   /// The size (long side x short side) above which the zoom starts.
   final Size ref;
   final double max;
+
+  /// How much larger the phone's own text setting may make words in here. A
+  /// page scrolls, so it takes the whole of it; a table has to fit its
+  /// screen, cards and all, so there they grow a little.
+  final double text;
   final Widget child;
 
   /// The zoom for a box of [size] against [ref] (1: none).
@@ -55,6 +60,7 @@ class Zoom extends StatelessWidget {
                 padding: mq.padding / z,
                 viewPadding: mq.viewPadding / z,
                 viewInsets: mq.viewInsets / z,
+                textScaler: mq.textScaler.clamp(maxScaleFactor: text),
               ),
               child: child,
             ),
@@ -62,6 +68,39 @@ class Zoom extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// How much larger the phone's text setting makes words here (1 to 2): a
+/// box of a fixed height grows with it.
+double textRoom(BuildContext context) =>
+    (MediaQuery.maybeTextScalerOf(context)?.scale(100) ?? 100).clamp(100, 200) / 100;
+
+/// Words in [child] grow no more than [max] times: a row of controls that
+/// has to stay one row, a label in a small box on a table.
+class TextCap extends StatelessWidget {
+  const TextCap({super.key, required this.max, required this.child});
+
+  final double max;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(maxScaleFactor: max, child: child);
+}
+
+/// One line that's set smaller rather than cut short ("Blackjack", not
+/// "Blackj…").
+class OneLine extends StatelessWidget {
+  const OneLine(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(text, maxLines: 1, style: style),
   );
 }
 

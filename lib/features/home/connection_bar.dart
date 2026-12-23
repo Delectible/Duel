@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
+import '../../core/theme/desktop.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_call.dart';
 import '../party/party_screen.dart';
@@ -21,10 +22,13 @@ class ConnectionBar extends StatelessWidget {
     return ToonBox(
       color: Toon.card,
       padding: const EdgeInsets.all(6),
-      child: LayoutBuilder(
-        // A small phone: Bots | Friend lose their icons, so the difficulty
-        // keeps room for its word (it was a sliver).
-        builder: (context, box) => _row(context, setup, bots, tight: box.maxWidth < 340),
+      child: TextCap(
+        max: 1.1,
+        child: LayoutBuilder(
+          // A small phone: Bots | Friend lose their icons, so the difficulty
+          // keeps room for its word (it was a sliver).
+          builder: (context, box) => _row(context, setup, bots, tight: box.maxWidth < 340),
+        ),
       ),
     );
   }
