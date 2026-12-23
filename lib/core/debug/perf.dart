@@ -162,8 +162,8 @@ class _FpsBadgeState extends State<_FpsBadge> {
 
   void _update() {
     if (!mounted) return;
-    final views = PlatformDispatcher.instance.views;
-    if (views.isNotEmpty) _hz = views.first.display.refreshRate;
+    // (Measured in a browser, where Flutter always says 60.)
+    _hz = Frames.hz;
     final budget = Duration(microseconds: (1000000 / _hz).round());
     final s = FrameStats.instance.lastSecond(budget);
     final text = s.frames == 0

@@ -7,6 +7,10 @@ abstract final class WebInfo {
   static String? get notifications => null;
   static bool get framed => false;
   static void pageColour(int rgb) {}
+  static bool get fasterOffered => false;
+  static bool get fasterOn => false;
+  static void setFaster(bool on) {}
+  static String? get fasterSays => null;
   static bool get standalone => false;
   static bool get apple => false;
 }

@@ -59,3 +59,16 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   via `openInvite`; Android App Links in `AndroidManifest.xml` (Flutter
   deep linking hands the path over as a route); `assetlinks.json` needs
   Play's app signing SHA-256 (in). Referee CORS: `server/lib/src/cors.dart`.
+
+## Faster frames (a trial, 1.14.7)
+
+Chrome on Android sends a page 60 frames a second at most, on any screen
+(`kThrottleMainFrameTo60Hz` in Chromium's `cc/base/features.cc`, on by
+default there); a worker's `requestAnimationFrame` isn't held
+(`kThrottleOffscreenCanvasTo60Hz`, off). `web/frames.js`, when
+`localStorage['duel.frames']` is `on`, stands in for the page's
+`requestAnimationFrame` and for Flutter's on-screen canvas context, so
+Flutter itself is unchanged; look at both again when Flutter moves
+(`frame_service.dart`, `render_canvas.dart`). It relies on how Chrome
+behaves today. Check: `tool/web/frames.cjs`; the real rate only shows on a
+phone (Performance > Copy: "Faster frames" and "drawn at N Hz").

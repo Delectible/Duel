@@ -35,6 +35,28 @@ abstract final class WebInfo {
 
   static int? _colour;
 
+  // --- Faster frames, a trial (web/frames.js) -----------------------------------
+
+  static JSObject? get _frames => globalContext['duelFrames'] as JSObject?;
+
+  /// Chrome on Android, which holds pages to 60 frames a second.
+  static bool get fasterOffered => _frames?['offered'].dartify() == true;
+
+  /// This page started with it on.
+  static bool get fasterOn => _frames?['on'].dartify() == true;
+
+  /// From the next start: it's chosen before Duel loads.
+  static void setFaster(bool on) => _frames?.callMethod('set'.toJS, on.toJS);
+
+  /// How it's going, for the Performance report. Null: it's off.
+  static String? get fasterSays {
+    final f = _frames;
+    if (f == null || !fasterOn) return null;
+    num n(String k) => (f[k].dartify() as num?) ?? 0;
+    final beat = n('hz') == 0 ? 'rate not known yet' : '${n('hz').round()} beats a second';
+    return 'on, frames from the ${f['clock'].dartify()}, $beat, ${n('shown').round()} pictures shown';
+  }
+
   /// Opened from the Home Screen (installed as an app).
   static bool get standalone {
     if (web.window.matchMedia('(display-mode: standalone)').matches) return true;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../theme/toon.dart';
 import 'diagnostics.dart';
 import 'frames.dart';
 import 'perf.dart';
+import 'web_info.dart';
 
 /// Developer > Performance: how smooth Duel is on this device. Where the
 /// late frames were, screen by screen, and what made them late; the
@@ -39,6 +41,8 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
   }
 
   String get _screen {
+    // (A browser doesn't say; Flutter always answers 60 there.)
+    if (kIsWeb) return 'Frames come at ${Frames.hz.round()} Hz (measured).';
     final views = PlatformDispatcher.instance.views;
     final flutter = views.isEmpty ? null : views.first.display.refreshRate.round();
     final d = _display;
@@ -54,6 +58,7 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
     'Duel ${AppInfo.version} · ${Diagnostics.engine}',
     'Screen: $_screen',
     if (Startup.times.isNotEmpty) 'Start-up: ${Startup.times}',
+    if (WebInfo.fasterSays case final says?) 'Faster frames: $says',
     'Frames: ${Frames.summary}',
     ...Frames.byScreen(),
   ].join('\n');
@@ -131,6 +136,21 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
                   ],
                 ),
               ),
+              // (Off by itself on a phone where it can't work.)
+              if (WebInfo.fasterOffered || WebInfo.fasterOn)
+                SettingsRow.toggle(
+                  switchKey: const Key('faster frames'),
+                  icon: Icons.bolt_rounded,
+                  tint: Toon.yellow,
+                  label: 'Faster frames (trial)',
+                  note:
+                      'Chrome holds websites to 60 a second. This tries for the screen’s own rate. Duel starts again.',
+                  value: WebInfo.fasterOn,
+                  onChanged: (v) {
+                    WebInfo.setFaster(v);
+                    WebInfo.reload();
+                  },
+                ),
             ],
           ),
         ],
@@ -281,7 +301,7 @@ class _SmoothnessTestState extends State<_SmoothnessTest> with SingleTickerProvi
     if (!mounted) return;
     final seconds = watch.elapsedMilliseconds / 1000;
     final views = PlatformDispatcher.instance.views;
-    final hz = views.isEmpty ? 60.0 : views.first.display.refreshRate;
+    final hz = kIsWeb || views.isEmpty ? Frames.hz : views.first.display.refreshRate;
     final budget = 1000000 / hz;
     final slow = frames
         .where((f) => f.buildDuration.inMicroseconds > budget || f.rasterDuration.inMicroseconds > budget)

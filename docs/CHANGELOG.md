@@ -899,6 +899,20 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 83. 120 in the browser (requested 2026-12-23)
+
+Luca, with a Performance copy from the Pixel ("2 late of 445, 0 over 50 ms",
+at 60 Hz): "can we get this to 120?"
+
+- [~] **83.1 Faster frames, a trial**: Chrome on Android holds websites to
+  60 frames a second on any screen. With the switch on (Developer >
+  Performance, Chrome on Android only, off by default) a worker, which isn't
+  held, times the frames and shows Flutter's pictures (`web/frames.js`,
+  checked by `tool/web/frames.cjs`). Falls back by itself. If the Pixel says
+  it works, it becomes the default there.
+- [~] **83.2 The report says the measured rate**: in a browser "Flutter sees
+  60 Hz" was a fixed answer, not a measurement.
+
 ### 82. The first five minutes (requested 2026-12-23)
 
 Luca: "1 sounds good. 2 is great too, put it under accessibility in settings.
@@ -910,8 +924,8 @@ lets go down the rabbit hole for 3".
   four-colour deck, a mark on one side's discs, names for screen readers.
 - [x] **82.3 Smoother home in the browser** → 1.14.6 · 2026-12-23 · a53ffc6: the launch
   builds the graphics programs Duel uses ahead of time (`DrawAhead`), counted
-  by `tool/web/draws.cjs`. The goal (no frame over 50 ms once the curtain is
-  up, fewer than 1 in 20 late on home) still has to be measured on the Pixel.
+  by `tool/web/draws.cjs`. Measured on the Pixel (1.14.6): 2 late of 445, none
+  over 50 ms, none late on home (was 28 of 460).
 - [x] **82.4 The strips round Duel match the page** → 1.14.6 · 2026-12-23 · a53ffc6 ("I don't like that it's
   not the same colour as the bottom bar. can we get rid of the bottom bar or
   at least make them the same?"): in the installed Dingo Digital app both
