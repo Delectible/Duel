@@ -9,9 +9,9 @@
   <!-- Duel's old address sends you here, with your player. -->
   <script src="moved.js"></script>
   <!-- From dingodigital.app its yellow splash runs straight into Duel's
-       intro: "Loading Duel" waits until 2 s after arriving, so it only shows
-       on a slow phone. Kept for the tab, as a first visit comes back by way
-       of the old address (moved.js). Tested: tool/web/moved.cjs. -->
+       intro: "Loading Duel" waits 2 s, so it only shows on a slow phone. Kept
+       for the tab, as a first visit comes back by way of the old address
+       (moved.js): the 2 s start again then. Tested: tool/web/moved.cjs. -->
   <script>
     (function () {
       try {
@@ -19,10 +19,9 @@
         if (/^https:\/\/(www\.)?dingodigital\.app(\/|$)/.test(document.referrer) && !(nav && nav.type === 'reload')) {
           sessionStorage.setItem(KEY, Date.now());
         }
-        var left = 2000 - (Date.now() - Number(sessionStorage.getItem(KEY)));
-        if (left > 0 && left <= 2000) {
+        if (Date.now() - Number(sessionStorage.getItem(KEY)) < 5000) {
           document.documentElement.className = 'splash';
-          setTimeout(function () { document.documentElement.className = ''; }, left);
+          setTimeout(function () { document.documentElement.className = ''; }, 2000);
         }
       } catch (e) { /* it just shows */ }
     })();
