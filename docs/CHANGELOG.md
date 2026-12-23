@@ -905,11 +905,11 @@ Luca, through the hub: "a rain shower of yellow goop that fills the screen
 with the same yellow as the duel page, and then seamlessly starts the ghost
 intro with no gaps or anything, so it feels like the same app."
 
-- [~] **81.1 No "Loading Duel" in between** (the goop is the hub's): coming
+- [x] **81.1 No "Loading Duel" in between** → 1.14.4 · 2026-12-23 · b519b51 (the goop is the hub's): coming
   from dingodigital.app, the wait stays plain yellow for 2 seconds after
   arriving, and only then shows, so a slow phone never looks stuck.
   (`web/index.html`, tested by `tool/web/moved.cjs`)
-- [~] **81.2 Duel inside the installed Dingo Digital app** ("the main dingo
+- [x] **81.2 Duel inside the installed Dingo Digital app** → 1.14.5 · 2026-12-23 · 733c336 ("the main dingo
   Digital site has no browser interface buttons (on chrome, installed as
   app), which looks good, but then going to duel or darkroom it does show the
   browser navigation stuff. can we make sure it stays gone?"): the hub's app
