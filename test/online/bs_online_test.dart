@@ -109,7 +109,11 @@ void main() {
           }
           final m = (await run(() => srv.store.get('matches/$id')))!;
           final turn = m['turn'] as int?;
-          if (turn == null || m['status'] != 'live') break;
+          if (m['status'] != 'live') break;
+          if (turn == null) {
+            await wait(400);
+            continue;
+          }
           final uid = (m['seats']! as List)[turn];
           if (uid == 'sam') {
             final secret = (await run(() => srv.store.get('secrets/$id')))!['state']! as Map<String, Object?>;
@@ -123,6 +127,11 @@ void main() {
           }
           await wait(400);
           expect(tester.takeException(), isNull);
+        }
+        // The referee first; the phone hears a moment later.
+        expect((await run(() => srv.store.get('matches/$id')))!['status'], 'over');
+        for (var i = 0; i < 20 && party.match!['status'] == 'live'; i++) {
+          await wait(200);
         }
         expect(party.match!['status'], 'over');
         expect(plays, greaterThan(0));
