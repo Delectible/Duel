@@ -143,6 +143,10 @@ Darkroom) are in `docs/method/LESSONS.md`.
 - A first-time tip is filed under the game's catalog id: `goofspiel` for
   `gops` would have shown forever. Tests compare ids with the catalog.
 
+- **Nothing is set up "once at start" if it needs a player** (1.14.10). A new
+  player signs in after the app opened, a launch can be offline, a linked
+  device changes who you are: follow documents from `Social._listen` (after
+  every hello). And a fake that signs in at once hid it: `Phone(signInTakes:)`.
 - **Test Duel inside another page too** (1.14.8). The Dingo Digital app shows
   Duel in an iframe under a strip. Anything about positions, storage or focus
   that passes on its own can fail there. A phone's screen video settles what

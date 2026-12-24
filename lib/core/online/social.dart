@@ -177,8 +177,7 @@ class Social extends ChangeNotifier {
     unawaited(() async {
       _token = await push.token();
       await hello(force: true);
-      _watchInbox();
-      _watchGone();
+      _listen();
       unawaited(mine.start().catchError((Object e) => debugPrint('devices: not following ($e)')));
       await friends.refresh();
     }());
@@ -209,12 +208,41 @@ class Social extends ChangeNotifier {
     _received.add(n);
   }
 
+  /// The player whose documents are being followed, and the following.
+  String? _following;
+  final _feeds = <StreamSubscription<Object?>>[];
+
+  /// Follows this player's inbox and own document, once there is one:
+  /// after every hello, because the first may come long after [start] (a
+  /// new player still typing a name, a launch offline), the player can
+  /// change (a linked device), and a feed can break.
+  void _listen() {
+    final uid = party.uid;
+    if (uid == null || uid == _following || _disposed) return;
+    _unlisten();
+    _following = uid;
+    _watchInbox(uid);
+    _watchGone(uid);
+  }
+
+  void _unlisten() {
+    _following = null;
+    for (final f in _feeds) {
+      unawaited(f.cancel());
+    }
+    _feeds.clear();
+  }
+
+  /// The next hello follows afresh.
+  void _feedBroke(Object e) {
+    debugPrint('Inbox: not following ($e)');
+    _following = null;
+  }
+
   /// `inbox/{uid}`: the latest invite or new friend, for an app that's open
   /// without push (the browser).
-  void _watchInbox() {
-    final uid = party.uid;
-    if (uid == null || _disposed) return;
-    _subs.add(
+  void _watchInbox(String uid) {
+    _feeds.add(
       party.backend.watch('inbox/$uid').listen((d) {
         if (d == null) return;
         final at = d['at'];
@@ -227,7 +255,7 @@ class Social extends ChangeNotifier {
             data: {for (final e in ((d['data'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
           ),
         );
-      }, onError: (Object _) {}),
+      }, onError: _feedBroke),
     );
   }
 
@@ -304,6 +332,7 @@ class Social extends ChangeNotifier {
       _lastSent = text;
       _quietBeats = 0;
       if (r['owner'] == false) return await _movedAway(deleted: r['deleted'] == true);
+      _listen();
       Features.of(party)?.heard(r);
       // An older referee (no `beats`): the heartbeat every time, and said
       // again without a `beat`. (And back, should it change.)
@@ -532,11 +561,9 @@ class Social extends ChangeNotifier {
   /// Your player's document went while the app was open (your data was
   /// deleted on another device): ask the referee now, not at the next
   /// heartbeat.
-  void _watchGone() {
-    final uid = party.uid;
-    if (uid == null || _disposed) return;
+  void _watchGone(String uid) {
     var seen = false;
-    _subs.add(
+    _feeds.add(
       party.backend.watch('players/$uid').listen((d) {
         if (party.uid == uid) Blocks.of(party)?.heard(d);
         if (d != null) {
@@ -545,7 +572,7 @@ class Social extends ChangeNotifier {
           seen = false;
           unawaited(hello(force: true));
         }
-      }, onError: (Object _) {}),
+      }, onError: _feedBroke),
     );
   }
 
@@ -573,6 +600,7 @@ class Social extends ChangeNotifier {
     _disposed = true;
     _beat?.cancel();
     _soon?.cancel();
+    _unlisten();
     for (final s in _subs) {
       unawaited(s.cancel());
     }

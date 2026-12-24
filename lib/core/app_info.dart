@@ -25,7 +25,7 @@ class AppInfo {
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
       'Notifications: if you reinstalled Duel or changed phones, it asks again, so invites and your turn can reach '
-      'you. Settings shows whether they’re on, with a test you can try. Also lately: small tips in your first game of '
+      'you. Settings shows whether they’re on, with a test you can try. Invites also show right away on someone’s first visit. Also lately: small tips in your first game of '
       'Hold’em, Spades, Liar’s Dice, Goofspiel and Mahjong, a new Accessibility section in Settings with a '
       'four-colour deck, and bigger text that fits every screen.';
 

@@ -25,7 +25,7 @@ FakeServer socialServer({int seed = 1}) {
 /// uid they name. Calls and documents go to [FakeServer] as whoever is
 /// signed in.
 class FakeAuth implements OnlineBackend, AuthSwitch {
-  FakeAuth(this.server, {this.currentUid});
+  FakeAuth(this.server, {this.currentUid, this.signInTakes = Duration.zero});
 
   final FakeServer server;
 
@@ -37,7 +37,15 @@ class FakeAuth implements OnlineBackend, AuthSwitch {
   FakeBackend get _as => server.player(currentUid!);
 
   @override
-  Future<String> signIn() async => currentUid ??= 'anon${++_anon}';
+  Future<String> signIn() async {
+    if (currentUid == null && signInTakes > Duration.zero) await Future<void>.delayed(signInTakes);
+    if (server.offline && signInTakes > Duration.zero) throw const OnlineError('offline');
+    return currentUid ??= 'anon${++_anon}';
+  }
+
+  /// A first sign-in asks Google for a new player (and needs a network):
+  /// zero, at once.
+  final Duration signInTakes;
 
   @override
   Future<String> signInWithToken(String token) async {
@@ -167,7 +175,8 @@ class Phone {
     Duration profileSettle = Duration.zero,
     String label = 'Android phone',
     String? platform,
-  }) : auth = FakeAuth(srv, currentUid: uid),
+    Duration signInTakes = Duration.zero,
+  }) : auth = FakeAuth(srv, currentUid: uid, signInTakes: signInTakes),
        ids = ids ?? MemoryIdentityStore(),
        account = account ?? Account(),
        push = push ?? FakePush() {

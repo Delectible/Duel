@@ -913,6 +913,13 @@ doesn't seem like it"
 - [~] **84.3 Send a test**: arrives about 8 seconds later, with Duel closed
   (`/v1/push/test`, to that device alone).
 
+- [~] **84.4 Invites show on a first visit** ("I got an invite notification
+  from him but my invite notification didn't go through even though they are
+  on the main game screen", a friend in Safari): an open app hears invites
+  through `inbox/{uid}`, followed once as it opened, before a new player has
+  signed in (or offline): never followed at all until a reload. Now followed
+  after any hello, for whoever the player is, and again if the feed breaks.
+
 ### 83. 120 in the browser (requested 2026-12-23)
 
 Luca, with a Performance copy from the Pixel ("2 late of 445, 0 over 50 ms",
