@@ -55,7 +55,8 @@ abstract final class WebInfo {
     num n(String k) => (f[k].dartify() as num?) ?? 0;
     final beat = n('hz') == 0 ? 'rate not known yet' : '${n('hz').round()} beats a second';
     return 'on, frames from the ${f['clock'].dartify()}, $beat, ${n('shown').round()} pictures shown, '
-        '${n('slipped').round()} of them a beat late, ${n('moves').round()} finger moves';
+        '${n('slipped').round()} of them a beat late, ${n('moves').round()} finger moves '
+        '${n('lag').toStringAsFixed(1)} ms back, early word ${n('early') > 0 ? 'used' : 'not used'}';
   }
 
   /// Opened from the Home Screen (installed as an app).

@@ -29,6 +29,8 @@
     shown: 0, // pictures put on screen
     slipped: 0, // of them, after the beat they were meant for
     moves: 0, // finger moves, one a beat
+    early: 0, // whether the early word is used
+    lag: 8, // ms before the beat a finger's place is worked out for
     set: function (v) { try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch (e) { /* stays */ } },
   };
   if (!on || !can) return;
@@ -157,22 +159,29 @@
   window.cancelAnimationFrame = function (id) { if (!waiting.delete(id)) pageCancel(id); };
 
   // A finger down: its moves are kept back and Flutter hears one a beat, for
-  // where the finger was 5 ms before it, or, when the last word is older
-  // than that, where it was heading (8 ms on at most): what Android's own
-  // apps get.
-  var touching = new Map(), ours = null;
+  // where the finger was `lag` before it, or, when the last word is older
+  // than that, where it was heading (4 ms on at most): what Android's own
+  // apps get. The lag is how old the last word usually is on this phone,
+  // worked out from each drag for the next.
+  var touching = new Map(), ours = null, lag = 8;
   function at(line, t) {
-    var n = line.length, b = line[n - 1];
-    if (n < 2) return { x: b.x, y: b.y, t: b.t };
-    var i = n - 1;
-    while (i > 1 && line[i - 1].t > t) i--;
-    var a = line[i - 1];
-    b = line[i];
-    var gap = b.t - a.t;
-    if (t <= a.t) return a;
-    if (gap < 2 || gap > 40) return line[n - 1];
-    if (t > b.t) t = Math.min(t, b.t + Math.min(8, gap / 2));
-    var k = (t - a.t) / gap;
+    var n = line.length, b = line[n - 1], a, k;
+    if (n < 2 || t <= line[0].t) return line[0];
+    if (t <= b.t) {
+      var i = n - 1;
+      while (line[i - 1].t >= t) i--;
+      a = line[i - 1];
+      b = line[i];
+      k = (t - a.t) / (b.t - a.t);
+    } else {
+      // Its speed over 6 ms or more: two words close together say little.
+      for (var m = n - 2; m > 0 && b.t - line[m].t < 6; ) m--;
+      a = line[m];
+      // Nor do the first few, while the finger sets off.
+      if (n < 5 || b.t - a.t > 40 || b.t - a.t < 2) return b;
+      t = Math.min(t, b.t + 4);
+      k = (t - a.t) / (b.t - a.t);
+    }
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, t: t };
   }
   function move(f, p) {
@@ -192,34 +201,64 @@
     try { f.target.dispatchEvent(e); } finally { ours = null; }
   }
   function fingers(t) {
-    touching.forEach(function (f) { if (f.line.length) move(f, at(f.line, t - 5)); });
+    touching.forEach(function (f) {
+      var age = t - f.line[f.line.length - 1].t;
+      if (f.line.length > 2 && age < 25) f.ages.push(age);
+      move(f, at(f.line, t - lag));
+    });
   }
-  function heard(f, e) {
-    var end = f.line[f.line.length - 1];
-    if (end && e.timeStamp <= end.t) return;
-    f.line.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+  function learn(f) {
+    if (f.ages.length < 8) return;
+    f.ages.sort(function (a, b) { return a - b; });
+    state.lag = lag = Math.max(5, Math.min(22, f.ages[Math.floor(f.ages.length * 0.9)]));
+  }
+  // The early word (pointerrawupdate) is measured from the top of the whole
+  // tab when Duel is a page inside another (a Chrome bug; the Dingo Digital
+  // app does that): [off] is how far that is from Duel's own top, learnt
+  // where the page's own move tells of the same moment. Not used until then.
+  var off = null;
+  window.addEventListener('resize', function () { off = null; });
+  function add(f, x, y, t) {
+    if (t <= f.line[f.line.length - 1].t) return;
+    f.line.push({ x: x, y: y, t: t });
     if (f.line.length > 12) f.line.shift();
-    f.last = e;
-    if (state.clock === 'worker') { worker.postMessage({ wake: 1 }); }
+    worker.postMessage({ wake: 1 });
+  }
+  function each(e, f) {
+    var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (all.length ? all : [e]).forEach(f);
   }
   function hear(kind, f) { window.addEventListener(kind, f, { capture: true, passive: true }); }
   hear('pointerdown', function (e) {
     if (e.pointerType !== 'touch' || state.clock !== 'worker') return;
     var from = e.composedPath()[0] || e.target;
-    touching.set(e.pointerId, { target: from, last: e, said: e.timeStamp, x: e.clientX, y: e.clientY, line: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] });
+    touching.set(e.pointerId, { target: from, last: e, said: e.timeStamp, x: e.clientX, y: e.clientY, raw: [], ages: [], line: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] });
   });
   // (As the screen feels them, not saved up for the page's own frame.)
   hear('pointerrawupdate', function (e) {
     var f = touching.get(e.pointerId);
     if (!f) return;
-    var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    (all.length ? all : [e]).forEach(function (c) { heard(f, c); });
+    each(e, function (c) {
+      f.raw.push({ x: c.clientX, y: c.clientY, t: c.timeStamp });
+      if (f.raw.length > 24) f.raw.shift();
+      if (off) add(f, c.clientX - off.x, c.clientY - off.y, c.timeStamp);
+    });
   });
   hear('pointermove', function (e) {
     var f = touching.get(e.pointerId);
     if (!f || e === ours) return;
-    var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    (all.length ? all : [e]).forEach(function (c) { heard(f, c); });
+    f.last = e;
+    each(e, function (c) {
+      var same = f.raw.filter(function (p) { return p.t === c.timeStamp; })[0];
+      if (same) {
+        var x = same.x - c.clientX, y = same.y - c.clientY;
+        // The page has moved in the tab: what was worked out moves with it.
+        if (off && Math.abs(x - off.x) + Math.abs(y - off.y) > 1) f.line = [{ x: c.clientX, y: c.clientY, t: c.timeStamp }];
+        off = { x: x, y: y };
+        state.early = 1;
+      }
+      add(f, c.clientX, c.clientY, c.timeStamp);
+    });
     if (state.clock === 'worker') return e.stopImmediatePropagation();
     touching.delete(e.pointerId);
   });
@@ -229,6 +268,7 @@
       var f = touching.get(e.pointerId);
       if (!f) return;
       touching.delete(e.pointerId);
+      learn(f);
       if (kind === 'pointerup') move(f, f.line[f.line.length - 1]);
     });
   });

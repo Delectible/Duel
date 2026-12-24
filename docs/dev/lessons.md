@@ -142,3 +142,9 @@ Darkroom) are in `docs/method/LESSONS.md`.
   unless a clip bounds it: `FadeRoom` round anything that fades in numbers.
 - A first-time tip is filed under the game's catalog id: `goofspiel` for
   `gops` would have shown forever. Tests compare ids with the catalog.
+
+- **Test Duel inside another page too** (1.14.8). The Dingo Digital app shows
+  Duel in an iframe under a strip. Anything about positions, storage or focus
+  that passes on its own can fail there. A phone's screen video settles what
+  "stutter" means: measure the shift between frames (a wide search window, or
+  big jumps come out wrong).

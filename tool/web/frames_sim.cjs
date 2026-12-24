@@ -2,7 +2,14 @@
 // real web/frames.js on a pretend clock, with the Pixel's own timings
 // (building and drawing 7.5 ms give or take, finger moves at 60 or so, off
 // the beat). A finger moves 1 px a ms, so every beat should show 8.33 px on.
+// Measured on the second drag (the first teaches it the phone's timing), with
+// and without Chrome's early word of a finger (pointerrawupdate).
 //   node tool/web/frames_sim.cjs [frames.js]
+if (!process.env.EARLY) {
+  const run = (e) => require('child_process').spawnSync(process.execPath, process.argv.slice(1), { env: { ...process.env, EARLY: e }, stdio: 'inherit' }).status;
+  process.exit(run('yes') + run('no') ? 1 : 0);
+}
+const early = process.env.EARLY === 'yes';
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const js = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../web/frames.js'), 'utf8');
 const BEAT = 1000 / 120;
@@ -45,21 +52,34 @@ const frame = () => {
 };
 win.requestAnimationFrame(frame);
 const finger = (type, t) => ({ type, pointerId: 1, pointerType: 'touch', clientX: 0, clientY: t, timeStamp: t, composedPath: () => [target], target, getCoalescedEvents: () => [] });
-at(100, () => fire(finger('pointerdown', 100)));
-// The screen feels the finger every 4.17 ms; Chrome says so as it goes
-// (raw), and once every 16.7 ms to the page.
-for (let t = 104; t < 4000; t += 4.17) at(t + 1.5 + rand(), () => fire(finger('pointerrawupdate', t)));
-for (let t = 108; t < 4000; t += 16.67) at(t + 1.5 + rand() * 2, () => fire(finger('pointermove', t)));
+// Two drags. The screen feels the finger every 4.17 ms; Chrome says so as it
+// goes (raw), and every fourth to the page, with the four it stands for.
+for (const from of [100, 2000]) {
+  const to = from + 1800;
+  at(from, () => fire(finger('pointerdown', from)));
+  let four = [];
+  for (let n = 1, t; (t = from + n * 4.17) < to; n++) {
+    const e = finger('pointerrawupdate', t);
+    if (early) at(t + 1.5 + rand(), () => fire(e));
+    four.push(finger('pointermove', t));
+    if (n % 4) continue;
+    const all = four, last = finger('pointermove', t);
+    last.getCoalescedEvents = () => all;
+    four = [];
+    at(t + 2.6 + rand() * 1.5, () => fire(last));
+  }
+  at(to + 3, () => fire(finger('pointerup', to)));
+}
 while (todo.length && now < 4000) { todo.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const [t, , f] = todo.shift(); now = t; f(); }
 // What each beat showed, and how far it moved on from the one before.
 const last = new Map(shown), steps = [];
 let had = null, kept = 0;
-for (let b = Math.ceil(600 / BEAT); b < Math.floor(3900 / BEAT); b++) {
+for (let b = Math.ceil(2200 / BEAT); b < Math.floor(3750 / BEAT); b++) {
   const v = last.has(b) ? last.get(b) : had;
   if (!last.has(b)) kept++;
   if (had !== null) steps.push(v - had);
   had = v;
 }
 const off = steps.filter((s) => Math.abs(s - BEAT) > BEAT / 4).length;
-console.log(`${steps.length} beats, ${kept} with nothing new, ${off} uneven steps (over a quarter off), worst ${Math.max(...steps.map((s) => Math.abs(s - BEAT))).toFixed(1)} px off`);
+console.log(`${early ? 'with' : 'without'} the early word: ${steps.length} beats, ${kept} with nothing new, ${off} uneven steps (over a quarter off), worst ${Math.max(...steps.map((s) => Math.abs(s - BEAT))).toFixed(1)} px off`);
 process.exit(off > steps.length / 50 ? 1 : 0);

@@ -74,7 +74,11 @@ behaves today. Measured on the Pixel: 120, unless battery saver is on (then
 the screen itself is at 60). Frames on time can still step unevenly, so
 pictures are shown a fixed two beats after they were asked for (one at 60),
 and touch moves, which come on Chrome's rhythm, are held back and worked out
-for each beat (5 ms before it, as Android does for apps).
+for each beat (a few ms before it, learnt from each drag). They come early
+through `pointerrawupdate`, whose `clientY` is measured from the outer page's
+top when Duel is in an iframe (a Chrome bug, reproduced in 143; the Dingo
+Digital app shows Duel that way): `frames.js` learns the difference from the
+`pointermove` of the same moment. `tool/web/frames_nested.cjs` checks it.
 `tool/web/frames_sim.cjs` runs the real script on a pretend 120 Hz clock and
 measures how even the steps are. Check: `tool/web/frames.cjs`; the real rate only shows on a
 phone (Performance > Copy: "Faster frames" and "drawn at N Hz").
