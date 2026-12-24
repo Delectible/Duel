@@ -913,7 +913,7 @@ at 60 Hz): "can we get this to 120?"
 - [x] **83.2 The report says the measured rate** → 1.14.7 · 2026-12-23 · 72920c6: in a browser "Flutter sees
   60 Hz" was a fixed answer, not a measurement.
 
-- [~] **83.3 Even steps at 120** ("I'm getting a weird stutter every now and
+- [x] **83.3 Even steps at 120** → 1.14.8 · 2026-12-24 · f38b2c5 ("I'm getting a weird stutter every now and
   then, not lag but more of like a position calculation thing"): the Pixel
   runs at 120 with the trial on (11 late of 2,728; the first try said 60
   because battery saver was on). Pictures now show a fixed number of beats
