@@ -11,6 +11,7 @@ import 'package:flutter/scheduler.dart';
 import '../cards/card_view.dart';
 import '../theme/ghost_mark.dart';
 import '../theme/toon.dart';
+import '../web/web_engine.dart';
 import 'draw_ahead.dart';
 import 'launch_sim.dart';
 
@@ -195,6 +196,16 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
   /// ([DrawAhead]), and home itself, whole (its pictures and letters too).
   final _under = GlobalKey();
 
+  /// [plainWebEngine]: the frames in which what's under the curtain is
+  /// drawn in earnest ([DrawAhead]'s sheet, and home).
+  late final _Warming? _warming = plainWebEngine && LaunchCurtain.drawAhead && !widget.replay
+      ? _Warming()
+      : null;
+  late final _sheet = switch (_warming) {
+    final w? => _SheetPainter(w),
+    null => null,
+  };
+
   List<ui.Image> _ahead() {
     final app = _under.currentContext?.findRenderObject();
     return [
@@ -276,10 +287,12 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
   // Red and black take turns, as in every hand in Duel. Built once: the
   // simulation only moves them.
   late final _children = <Widget>[
-    const CustomPaint(key: Key('launch curtain'), painter: _CurtainPainter()),
+    CustomPaint(key: const Key('launch curtain'), painter: _CurtainPainter(_warming)),
     CustomPaint(
       painter: _GroundPainter(_scene),
-      foregroundPainter: LaunchCurtain.drawAhead && !widget.replay ? _AheadPainter(_ahead) : null,
+      foregroundPainter: LaunchCurtain.drawAhead && !plainWebEngine && !widget.replay
+          ? _AheadPainter(_ahead)
+          : null,
     ),
     for (final c in ['As', 'Kh', 'Qc', 'Jd', '10s'])
       CardView(card: PlayingCard.parse(c), width: _Scene.cardWidth),
@@ -314,6 +327,8 @@ class _LaunchCurtainState extends State<LaunchCurtain> with TickerProviderStateM
       fit: StackFit.expand,
       children: [
         app,
+        // (Hidden by the curtain. Home itself is drawn under it too.)
+        if (plainWebEngine) RepaintBoundary(child: CustomPaint(painter: _sheet)),
         AbsorbPointer(
           child: ExcludeSemantics(
             child: RepaintBoundary(
@@ -482,7 +497,9 @@ class _Stage extends FlowDelegate {
 /// The curtain: Duel's yellow, with a scalloped hem (the ghost's own) that
 /// only shows once it lifts, and the hem's shadow on what's under it.
 class _CurtainPainter extends CustomPainter {
-  const _CurtainPainter();
+  const _CurtainPainter(this.warming) : super(repaint: warming);
+
+  final _Warming? warming;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -500,7 +517,17 @@ class _CurtainPainter extends CustomPainter {
     );
     final yellow = Paint()..color = Toon.yellow;
     // A little over the top, so nothing shows above it as it starts up.
-    canvas.drawRect(Rect.fromLTRB(0, -4, size.width, size.height + 0.5), yellow);
+    final all = Rect.fromLTRB(0, -4, size.width, size.height + 0.5);
+    if (warming?.on ?? false) {
+      // In two halves: the graphics engine leaves out whatever is under one
+      // box that covers the whole screen.
+      final middle = (size.height / 2).roundToDouble();
+      canvas
+        ..drawRect(Rect.fromLTRB(0, -4, size.width, middle + 1), yellow)
+        ..drawRect(Rect.fromLTRB(0, middle, size.width, all.bottom), yellow);
+    } else {
+      canvas.drawRect(all, yellow);
+    }
     final scallops = max(3, (size.width / (hem * 2.6)).round());
     final w = size.width / scallops;
     for (var i = 0; i < scallops; i++) {
@@ -544,6 +571,38 @@ class _AheadPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AheadPainter old) => false;
+}
+
+/// On for the first two frames (the very first is left out: measured).
+class _Warming extends ChangeNotifier {
+  var _left = 2;
+  bool get on => _left > 0;
+
+  void drawn() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    _left--;
+    notifyListeners();
+  });
+}
+
+/// [DrawAhead]'s sheet drawn as it is, while [warming].
+class _SheetPainter extends CustomPainter {
+  const _SheetPainter(this.warming) : super(repaint: warming);
+
+  final _Warming warming;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!warming.on) return;
+    canvas
+      ..save()
+      ..translate(size.width / 2 - 100, size.height / 2 - 60);
+    DrawAhead.draw(canvas);
+    canvas.restore();
+    warming.drawn();
+  }
+
+  @override
+  bool shouldRepaint(_SheetPainter old) => false;
 }
 
 /// The ghost's shadow on the ground: wide and faint while he's up, tight

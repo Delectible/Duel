@@ -899,6 +899,21 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 86. A quicker start in Safari (requested 2026-12-24)
+
+Luca: "fix the slow safari start while we wait" (their report: first frame
+2.6 s, curtain 4.8 s, frames of 0.6 s on home)
+
+- [~] **86.1 No pictures made on the side**: Safari and Firefox get Flutter's
+  older engine, where `toImageSync` draws on a hidden canvas and copies the
+  pixels back: 11 of them held the first frame for 2.5 s. There, home's
+  pictures are now drawn as they are (`plainWebEngine`).
+- [~] **86.2 Warmed up on the canvas you see**: the shaders built ahead were
+  the hidden canvas's, so all were built again as the curtain lifted. Now two
+  frames draw them, and home, under the curtain. Measured in Chromium drawing
+  Safari's way: first frame 2.8 → 0.3 s, the start's freeze 2.6 → 1.6 s, the
+  lift's 0.42 → under 0.1 s. Check: `tool/web/js_start.cjs`.
+
 ### 85. Spades for two, dealt (requested 2026-12-24)
 
 Luca: "I don't like the spades intro sequence, with passing out the cards.

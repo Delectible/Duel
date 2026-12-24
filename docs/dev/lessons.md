@@ -143,6 +143,10 @@ Darkroom) are in `docs/method/LESSONS.md`.
 - A first-time tip is filed under the game's catalog id: `goofspiel` for
   `gops` would have shown forever. Tests compare ids with the catalog.
 
+- **Safari has another engine: measure in it too** (1.15.1). What saves work
+  in Chrome (`toImageSync`, a warm-up sheet) cost Safari 2.5 s.
+  `tool/web/js_start.cjs` runs that engine in Chromium. And Skia leaves out
+  whatever lies under one opaque box as big as the screen.
 - **Nothing is set up "once at start" if it needs a player** (1.15.0). A new
   player signs in after the app opened, a launch can be offline, a linked
   device changes who you are: follow documents from `Social._listen` (after

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import '../theme/toon.dart';
+import '../web/web_engine.dart';
 
 /// One of every kind of drawing Duel does, on a small sheet.
 ///
@@ -23,8 +24,18 @@ abstract final class DrawAhead {
 
   static ui.Image sheet() {
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final stamp = _stamp(), word = _word('Duel 7', 13);
+    final n = draw(Canvas(recorder));
+    final picture = recorder.endRecording();
+    final high = (n / _across).ceil() * _cell;
+    final image = picture.toImageSync((_across * _cell).round(), high.round());
+    picture.dispose();
+    return image;
+  }
+
+  /// The sheet straight onto [canvas] (for [plainWebEngine], under
+  /// something that hides it); how many cells it has.
+  static int draw(Canvas canvas) {
+    final stamp = plainWebEngine ? null : _stamp(), word = _word('Duel 7', 13);
     var n = 0;
     for (final (cut, kinds) in _cells(canvas, stamp, word)) {
       for (final kind in kinds) {
@@ -38,19 +49,15 @@ abstract final class DrawAhead {
         canvas.restore();
       }
     }
-    final picture = recorder.endRecording();
-    final high = (n / _across).ceil() * _cell;
-    final image = picture.toImageSync((_across * _cell).round(), high.round());
-    picture.dispose();
-    stamp.dispose();
+    stamp?.dispose();
     word.dispose();
-    return image;
+    return n;
   }
 
   /// Each cut (clip), with the kinds of drawing seen under it.
   static List<(void Function(), List<void Function()>)> _cells(
     Canvas canvas,
-    ui.Image stamp,
+    ui.Image? stamp,
     TextPainter word,
   ) {
     final fill = Paint()..color = Toon.green;
@@ -87,7 +94,7 @@ abstract final class DrawAhead {
     void letters() => word.paint(canvas, Offset(-word.width / 2, -word.height / 2));
     void photo() => turned(
       () => canvas.drawImageRect(
-        stamp,
+        stamp!,
         Offset.zero & const Size(8, 8),
         _box(10),
         Paint()
@@ -105,7 +112,7 @@ abstract final class DrawAhead {
         () {},
         [
           round, odd, ring, disc, oval, ovalLine, flat, flatTurned, stroke, strokeFlatEnds, //
-          hair, thin, thinArc, letters, photo,
+          hair, thin, thinArc, letters, if (stamp != null) photo,
           for (final paint in [shade, three, glow]) () => canvas.drawRRect(box, paint),
         ],
       ),

@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/web/web_engine.dart';
+
 /// The games' pictures, each drawn once and then kept as an image.
 ///
 /// A picture is dozens of outlined shapes and clips. The graphics engine
@@ -11,7 +13,7 @@ import 'package:flutter/widgets.dart';
 /// nothing about them changed (a repaint boundary only saves writing the
 /// list down), and home shows eight at a time: scrolling it, or sliding a
 /// screen over it, cost twice what any other menu did. As images they're
-/// one rectangle each.
+/// one rectangle each. (Not in Safari and Firefox: [plainWebEngine].)
 abstract final class StillArt {
   /// Newest use last; at most [_most] bytes of them.
   static final _kept = <(void Function(Canvas), int), ui.Image>{};
@@ -140,6 +142,14 @@ class _RenderStill extends RenderBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    if (plainWebEngine) {
+      context.canvas
+        ..save()
+        ..translate(offset.dx, offset.dy);
+      _draw(context.canvas);
+      context.canvas.restore();
+      return;
+    }
     final scale = _fitted * _pixels;
     if (!scale.isFinite || scale <= 0) return;
     const m = StillArt.margin;

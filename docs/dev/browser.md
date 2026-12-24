@@ -9,7 +9,7 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   `.well-known/assetlinks.json`); CI's `web` job (build-apk.yml, main only,
   after `check`, the release doesn't wait) builds it with `--wasm` (skwasm;
   `_headers` sets COOP / COEP credentialless so it gets its own thread;
-  the JS build is the fallback) and deploys it with
+  the JS build is the fallback, for Safari and Firefox: `plainWebEngine`) and deploys it with
   wrangler when `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` exist.
   The build cuts `MaterialIcons-Regular.otf` to the icons it uses and
   `_headers` caches `/assets/*` for a week, so CI renames the font by its
