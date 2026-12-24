@@ -174,7 +174,7 @@ class InviteBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final invite = note.data['kind'] == 'invite';
     // The party was ended: nothing to open.
-    final ended = note.data['kind'] == 'ended';
+    final ended = note.data['kind'] == 'ended' || note.data['kind'] == 'test';
     return Positioned(
       top: 0,
       left: 0,

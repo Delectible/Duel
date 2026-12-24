@@ -362,6 +362,13 @@ class Outbox implements Store {
       }(),
   ]);
 
+  /// [push] to one device, whether or not its app is open.
+  Future<Sent> sendTo(String token, Push push) async {
+    final sent = await pusher.send(token, push);
+    if (sent == Sent.badToken) await _drop(push.uid, token);
+    return sent;
+  }
+
   /// Forgets [token] wherever it's kept (unless the device has sent a new
   /// one since).
   Future<void> _drop(String uid, String token) => inner.transaction((tx) async {

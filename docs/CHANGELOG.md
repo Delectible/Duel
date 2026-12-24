@@ -899,6 +899,20 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 84. Notifications with the app closed (requested 2026-12-24)
+
+Luca: "are notifications working on Android while the app is closed?
+doesn't seem like it"
+
+- [~] **84.1 Asked again after a reinstall**: "already asked" was kept with
+  the account, which Android's backup brings back, while the permission
+  starts over: Duel stayed silent for good. Now kept in the phone's own file
+  (never backed up); an iPhone says itself whether it was asked.
+- [~] **84.2 Settings > Notifications** (phones): says when they're off and
+  turns them on (or opens the phone's page for it).
+- [~] **84.3 Send a test**: arrives about 8 seconds later, with Duel closed
+  (`/v1/push/test`, to that device alone).
+
 ### 83. 120 in the browser (requested 2026-12-23)
 
 Luca, with a Performance copy from the Pixel ("2 late of 445, 0 over 50 ms",

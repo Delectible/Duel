@@ -815,6 +815,16 @@ one cleared and others in place until replaced; there is no badge count
 (`aps` carries none). Clearing on iOS needs native code or a plugin:
 not done.
 
+**Is it allowed?** (1.14.10) `PushChannel.asked` / `allowed`: "asked before"
+is the phone's own (Android: `duel_device` in MainActivity, left out of
+backups; iOS: the permission's status), never the account's alone, because a
+reinstall restores the account but not the permission. Settings >
+Notifications (`NotificationsGroup`) says when they're off, asks or opens the
+system page, and sends a test (`POST /v1/push/test`, 8 s later, to this
+device whatever it says about being open). It goes through the same FCM
+message as the rest, so a test that arrives rules out the phone, the token
+and the channel; what's left is the `onlyIfAway` rule above.
+
 **Settings.** "Your turn" (Settings, online only): `Account.turnPush`,
 per device, sent as `mute: ['turn']` in the hello and kept on the
 device's entry; `Outbox.tokens(kind:)` skips it. Only `turn` may be muted

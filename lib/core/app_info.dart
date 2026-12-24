@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.14.9';
+  static const version = '1.14.10';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,10 +24,10 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Your first game of Hold’em, Spades, Liar’s Dice, Goofspiel or Mahjong now comes with a few small tips, each at '
-      'its moment, with friends too. Settings has a new Accessibility section: a four-colour deck, and a star on '
-      'yellow discs in Four in a Row. Bigger text on your phone fits every screen, and every button has a name for '
-      'screen readers. In the browser, menus and first scrolls are smoother.';
+      'Notifications: if you reinstalled Duel or changed phones, it asks again, so invites and your turn can reach '
+      'you. Settings shows whether they’re on, with a test you can try. Also lately: small tips in your first game of '
+      'Hold’em, Spades, Liar’s Dice, Goofspiel and Mahjong, a new Accessibility section in Settings with a '
+      'four-colour deck, and bigger text that fits every screen.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[

@@ -62,6 +62,29 @@ void main() {
     expect(r['owner'], isTrue);
   }
 
+  group('a test notification (1.14.10)', () {
+    test('goes to the device that asked alone, though its app is open; a dead token is dropped', () async {
+      await sayHello(luca, install: 'phone', fcm: 'tok-phone');
+      await sayHello(luca, install: 'tablet', fcm: 'tok-tablet');
+      expect(await ref.testPush(luca, installId: 'phone'), {'sent': 'ok'});
+      expect([for (final s in pusher.sent) s.token], ['tok-phone']);
+      expect(pusher.sent.single.push.data, {'kind': 'test'});
+      expect(await ref.testPush(luca, installId: 'nobody'), {'sent': 'none'});
+      pusher.bad.add('tok-phone');
+      expect(await ref.testPush(luca, installId: 'phone'), {'sent': 'badToken'});
+      expect(device('luca', 'phone')['fcm'], isNull);
+      expect(device('luca', 'tablet')['fcm'], 'tok-tablet');
+    });
+
+    test('one at a time', () async {
+      await sayHello(luca, install: 'phone', fcm: 'tok-phone');
+      final first = ref.testPush(luca, installId: 'phone', after: 1);
+      await expectLater(ref.testPush(luca, installId: 'phone'), throwsA(isA<RefereeError>()));
+      expect(await first, {'sent': 'ok'});
+      expect(pusher.sent, hasLength(1));
+    });
+  });
+
   group('hello', () {
     test('makes the player, then writes only what changed (or a stale seen)', () async {
       final r = await ref.hello(luca, hello('phone-1', fcm: 'tok-1', key: 'k' * 32));

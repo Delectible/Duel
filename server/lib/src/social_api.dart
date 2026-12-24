@@ -8,6 +8,7 @@ import 'store.dart';
 ///
 /// - POST /v1/hello       {name, face, version, platform, label, doing,
 ///                         away, installId, fcm?, restoreKey?} -> {owner, friendCode}
+/// - POST /v1/push/test    {installId, after?}          -> {sent: ok | badToken | failed | none}
 /// - POST /v1/restore     {uid, key}                     -> {uid, token}
 /// - POST /v1/link/start                                 -> {code, until}
 /// - POST /v1/link/claim  {code, installId, restoreKey, label, platform}
@@ -68,6 +69,17 @@ void socialRoutes(
     ..post(
       '/v1/restore',
       (Request q) => call(q, (p, b) => referee.restore(p, '${b['uid'] ?? ''}', '${b['key'] ?? ''}')),
+    )
+    ..post(
+      '/v1/push/test',
+      (Request q) => call(
+        q,
+        (p, b) => referee.testPush(
+          p,
+          installId: text(b['installId']),
+          after: b['after'] is int ? b['after']! as int : 0,
+        ),
+      ),
     )
     ..post('/v1/link/start', (Request q) => call(q, (p, _) => referee.linkStart(p)))
     ..post(

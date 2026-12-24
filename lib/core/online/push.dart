@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../debug/web_info.dart';
 import 'firebase_config.dart';
@@ -19,13 +20,26 @@ class PushNote {
   final Map<String, String> data;
 }
 
+/// Whether this phone lets Duel show notifications.
+enum PushAllowed { on, off, unknown }
+
 /// Notifications on this phone: asking may we, the phone's token for the
 /// referee, and notifications arriving or tapped. [FcmPush] in the app;
 /// [NoPush] where there are none (tests, a sideloaded iPhone build).
 abstract interface class PushChannel {
   /// Asks to show notifications (Android 13+, iPhone): once, at a moment
   /// it makes sense (a friend added, an invite, a party joined).
-  Future<void> ask();
+  /// [insist]: they tapped "Turn on": if the phone won't ask any more, its
+  /// own page for Duel's notifications opens instead.
+  Future<void> ask({bool insist = false});
+
+  /// Whether this phone was asked before, as far as it knows itself;
+  /// [remembered] is what the account says. (Android's backup brings the
+  /// account back after a reinstall, but not the permission.)
+  Future<bool> asked({required bool remembered});
+
+  /// Whether they'd show ([PushAllowed.unknown]: nobody can say here).
+  Future<PushAllowed> allowed();
 
   /// This phone's token (null: none, e.g. an iPhone build without push).
   Future<String?> token();
@@ -47,7 +61,13 @@ class NoPush implements PushChannel {
   const NoPush();
 
   @override
-  Future<void> ask() async {}
+  Future<void> ask({bool insist = false}) async {}
+
+  @override
+  Future<bool> asked({required bool remembered}) async => remembered;
+
+  @override
+  Future<PushAllowed> allowed() async => PushAllowed.unknown;
 
   @override
   Future<String?> token() async => null;
@@ -73,12 +93,57 @@ class FcmPush implements PushChannel {
 
   static Map<String, String> _data(RemoteMessage m) => {for (final e in m.data.entries) e.key: '${e.value}'};
 
+  /// MainActivity: what it keeps in the phone's own file (never backed up)
+  /// and what Android says.
+  static const _device = MethodChannel('duel/device');
+  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   @override
-  Future<void> ask() async {
+  Future<void> ask({bool insist = false}) async {
+    final asking = Stopwatch()..start();
     try {
       await _fcm.requestPermission();
+      if (_android) await _device.invokeMethod<void>('pushAsked');
+      // Answered at once and still off: the phone didn't ask (they said no
+      // before, or switched it off themselves). Only its own page can.
+      if (insist && _android && asking.elapsedMilliseconds < 700 && await allowed() == PushAllowed.off) {
+        await _device.invokeMethod<void>('notificationSettings');
+      }
     } on Object catch (e) {
       debugPrint('Push: no permission ($e)');
+    }
+  }
+
+  @override
+  Future<bool> asked({required bool remembered}) async {
+    if (kIsWeb) return remembered;
+    try {
+      if (_android) return await _device.invokeMethod<bool>('wasPushAsked') ?? remembered;
+      final now = await _fcm.getNotificationSettings();
+      return now.authorizationStatus != AuthorizationStatus.notDetermined;
+    } on Object {
+      return remembered;
+    }
+  }
+
+  @override
+  Future<PushAllowed> allowed() async {
+    if (kIsWeb) return PushAllowed.unknown;
+    try {
+      if (_android) {
+        return switch (await _device.invokeMethod<bool>('notificationsOn')) {
+          true => PushAllowed.on,
+          false => PushAllowed.off,
+          null => PushAllowed.unknown,
+        };
+      }
+      final now = await _fcm.getNotificationSettings();
+      return switch (now.authorizationStatus) {
+        AuthorizationStatus.authorized || AuthorizationStatus.provisional => PushAllowed.on,
+        _ => PushAllowed.off,
+      };
+    } on Object {
+      return PushAllowed.unknown;
     }
   }
 

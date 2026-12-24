@@ -368,15 +368,41 @@ class Social extends ChangeNotifier {
 
   /// Asks to show notifications, once (the first party, friend or invite),
   /// then sends the phone's token.
-  /// [force]: ask again (a tap on the browser's Notifications button).
+  /// [force]: ask again (a tap on Settings' notifications button).
   Future<void> askForNotifications({bool force = false}) async {
-    if (!force && account.sawTip('push.asked')) return;
+    if (!force && await push.asked(remembered: account.sawTip('push.asked'))) return;
     account.tipShown('push.asked');
-    await push.ask();
+    await push.ask(insist: force);
     final t = await push.token();
     if (t != null && t != _token) {
       _token = t;
       await hello(force: true);
+    }
+  }
+
+  /// How long after the tap a test notification is sent: time to close Duel.
+  static const testAfter = Duration(seconds: 8);
+
+  /// Asks the referee for a notification to this device in [testAfter].
+  /// Answers what to say about it (seen only if Duel stayed open).
+  Future<String> testNotification() async {
+    try {
+      _token ??= await push.token();
+      if (_token == null) return 'This phone has no address for notifications yet. Try again in a minute.';
+      // The referee needs this device's token first.
+      await hello(force: true);
+      final r = await party.backend.call('/v1/push/test', {
+        'installId': _ids.installId,
+        'after': testAfter.inSeconds,
+      });
+      return switch (r['sent']) {
+        'ok' => 'Sent. With Duel open it shows as a banner in the app.',
+        'badToken' => 'This phone’s address was out of date. Close Duel, open it and try again.',
+        _ => 'It couldn’t be sent. Try again in a minute.',
+      };
+    } on Object catch (e) {
+      debugPrint('Push test: $e');
+      return 'Couldn’t reach the server. Try again in a minute.';
     }
   }
 

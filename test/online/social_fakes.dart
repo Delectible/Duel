@@ -67,7 +67,7 @@ class FakePush implements PushChannel {
   FakePush({this.tokenValue = 'fcm-token'});
 
   String? tokenValue;
-  var asked = 0;
+  var asks = 0;
   // Never closed: they live as long as the test.
   // ignore: close_sinks
   final _tokens = StreamController<String>.broadcast();
@@ -78,8 +78,24 @@ class FakePush implements PushChannel {
   void tap(Map<String, String> data) => _opened.add(data);
   void arrive(PushNote note) => _received.add(note);
 
+  /// What the phone says; [askedHere]: null, as the account remembers.
+  PushAllowed permission = PushAllowed.unknown;
+  bool? askedHere;
+  var insisted = 0;
+
   @override
-  Future<void> ask() async => asked++;
+  Future<void> ask({bool insist = false}) async {
+    asks++;
+    if (insist) insisted++;
+    if (permission == PushAllowed.off) permission = PushAllowed.on;
+    askedHere = true;
+  }
+
+  @override
+  Future<bool> asked({required bool remembered}) async => askedHere ?? remembered;
+
+  @override
+  Future<PushAllowed> allowed() async => permission;
 
   @override
   Future<String?> token() async => tokenValue;

@@ -223,6 +223,36 @@ extension Players on Referee {
     return {'owner': true, 'friendCode': updated['friendCode'], 'party': ?party, 'beats': 1};
   });
 
+  /// Settings' "Send a test": a notification to this device alone, [after]
+  /// seconds from now (10 at most: time to close the app), whatever its app
+  /// says about being open. One at a time per player.
+  Future<Doc> testPush(Player p, {String? installId, int after = 0}) async {
+    final outbox = store;
+    if (outbox is! Outbox) return {'sent': 'none'};
+    if (!_testing.add(p.uid)) throw const RefereeError(429, 'One is on its way already.');
+    try {
+      await Future<void>.delayed(Duration(seconds: after.clamp(0, 10)));
+      final token = devicesOf(await store.get('players/${p.uid}'))[installId]?['fcm'];
+      if (token is! String || token.isEmpty) return {'sent': 'none'};
+      final sent = await outbox.sendTo(
+        token,
+        Push(
+          uid: p.uid,
+          title: 'It works',
+          body: 'Invites and your turn will reach you here.',
+          data: const {'kind': 'test'},
+          tag: 'test',
+          ttl: const Duration(minutes: 5),
+        ),
+      );
+      return {'sent': sent.name};
+    } finally {
+      _testing.remove(p.uid);
+    }
+  }
+
+  static final _testing = <String>{};
+
   /// In the app on this device right now (see [Outbox.present]).
   bool _here(Doc device) {
     final seen = device['seen'];

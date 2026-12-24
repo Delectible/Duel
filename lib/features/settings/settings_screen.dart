@@ -17,6 +17,7 @@ import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';
 import '../friends/backup.dart';
 import '../friends/link_device.dart';
+import '../friends/notifications_group.dart';
 import '../home/home_screen.dart';
 import '../moderator/moderator.dart';
 import 'blocked_players.dart';
@@ -174,6 +175,8 @@ class SettingsScreen extends StatelessWidget {
           const DeviceButtons(),
           // Play Games / Game Center: the player's backup, achievements.
           const BackupGroup(),
+          // A phone: whether it shows notifications, and a test.
+          const NotificationsGroup(),
           // The browser: turning on its notifications.
           const WebPushButton(),
           // What Duel keeps about you, and deleting it.

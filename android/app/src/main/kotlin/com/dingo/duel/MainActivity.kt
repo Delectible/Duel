@@ -3,7 +3,9 @@ package com.dingo.duel
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.app.ActivityManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -82,6 +84,19 @@ class MainActivity : FlutterActivity() {
                     device.edit().putBoolean("developer", true).apply()
                     return@setMethodCallHandler result.success(null)
                 }
+                // Asked to show notifications on this phone before? Kept here,
+                // not with the account: a backup brings the account back
+                // after a reinstall, but Android's permission starts over.
+                "wasPushAsked" -> return@setMethodCallHandler result.success(device.getBoolean("pushAsked", false))
+                "pushAsked" -> {
+                    device.edit().putBoolean("pushAsked", true).apply()
+                    return@setMethodCallHandler result.success(null)
+                }
+                "notificationsOn" -> return@setMethodCallHandler result.success(notificationsOn())
+                "notificationSettings" -> {
+                    openNotificationSettings()
+                    return@setMethodCallHandler result.success(null)
+                }
                 "testLab" -> {}
                 else -> return@setMethodCallHandler result.notImplemented()
             }
@@ -99,6 +114,29 @@ class MainActivity : FlutterActivity() {
                 false
             }
             result.success(flag == "true" || harness)
+        }
+    }
+
+    // Whether Duel's notifications would show: allowed for the app, and
+    // their channel not switched off.
+    private fun notificationsOn(): Boolean? {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return true
+        if (!manager.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        return manager.getNotificationChannel("duel")?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    private fun openNotificationSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        }
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            // No such page on this phone.
         }
     }
 
