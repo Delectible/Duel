@@ -920,7 +920,8 @@ at 60 Hz): "can we get this to 120?"
   after they were asked for, and a finger's moves are worked out for each
   beat. The report counts pictures a beat late. (`tool/web/frames_sim.cjs`)
 
-- [~] **83.4 The page no longer hops when a finger lands or lifts** (Luca's
+- [x] **83.4 The page no longer hops when a finger lands or lifts** →
+  1.14.9 · 2026-12-24 · ba513e6 (Luca's
   screen video of 1.14.8: "it's actually way worse now"): every drag was
   drawn 152 video pixels too low and snapped back at the end. Chrome's early
   finger event is measured from the top of the whole tab when Duel sits
