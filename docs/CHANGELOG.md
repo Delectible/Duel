@@ -914,6 +914,11 @@ Luca: "fix the slow safari start while we wait" (their report: first frame
   Safari's way: first frame 2.8 → 0.3 s, the start's freeze 2.6 → 1.6 s, the
   lift's 0.42 → under 0.1 s. Check: `tool/web/js_start.cjs`.
 
+- [~] **86.3 The daily bonus as you arrive** ("seems to pop up at random
+  times, not even shortly after when the page is opened"): it came 4 s after
+  opening, whatever you were doing, and away from home it looked again every
+  10 s. Now as the intro lifts, or the moment you're back on home.
+
 ### 85. Spades for two, dealt (requested 2026-12-24)
 
 Luca: "I don't like the spades intro sequence, with passing out the cards.

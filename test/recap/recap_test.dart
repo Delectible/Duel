@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'dart:convert';
 
+import 'package:duel/core/session/away.dart';
+import 'package:duel/core/startup/launch_curtain.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/avatars/faces.dart';
 import 'package:duel/core/recap/recap.dart';
@@ -111,7 +115,8 @@ void views() {
       expect(find.byKey(const ValueKey('board Crumpet')), findsOneWidget);
       expect(find.text('• Throws eights early'), findsOneWidget);
       await shot(tester, 'leaderboard_$phone');
-      await tester.pump(const Duration(seconds: 5));
+      Startup.lift();
+      await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('daily streak')), findsOneWidget);
       await shot(tester, 'daily_streak_$phone');
@@ -120,4 +125,45 @@ void views() {
       expect(find.byKey(const Key('daily streak')), findsNothing);
     });
   }
+  testWidgets('the daily streak comes as you arrive, never while you are busy', (tester) async {
+    Startup.lift();
+    final nav = GlobalKey<NavigatorState>();
+    final a = Account();
+    await tester.pumpWidget(
+      AccountScope(
+        account: a,
+        child: MaterialApp(
+          navigatorKey: nav,
+          home: const DailyStreak(on: true, child: Scaffold(body: Text('home'))),
+        ),
+      ),
+    );
+    final card = find.byKey(const Key('daily streak'));
+    // Off to a game at once (a join link): not there, however long.
+    unawaited(
+      nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('game')))),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(minutes: 5));
+    expect(card, findsNothing);
+    // Back on home: there within a second.
+    nav.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(card, findsOneWidget);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    // Had today's: nothing more, wherever you go or come back from.
+    unawaited(
+      nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('game')))),
+    );
+    await tester.pumpAndSettle();
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    Away.set(true);
+    Away.set(false);
+    await tester.pump(const Duration(seconds: 20));
+    expect(card, findsNothing);
+  });
 }

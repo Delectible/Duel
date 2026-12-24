@@ -6,11 +6,14 @@ import '../../core/account/account.dart';
 import '../../core/recap/recap.dart';
 import '../../core/session/away.dart';
 import '../../core/sound/sound.dart';
+import '../../core/startup/launch_curtain.dart';
 import '../../core/theme/toon.dart';
 
 /// Opening the app on a new day (or coming back to it): the daily
-/// streak's reward, with the week's ladder. Only in the real app (tests
-/// leave [on] false).
+/// streak's reward, with the week's ladder. As the launch curtain lifts,
+/// or, if you've gone somewhere by then (a join link, a game), the moment
+/// you're back on home: never out of the blue while you're using it. Only
+/// in the real app (tests leave [on] false).
 class DailyStreak extends StatefulWidget {
   const DailyStreak({super.key, required this.on, required this.child});
 
@@ -22,19 +25,48 @@ class DailyStreak extends StatefulWidget {
 }
 
 class _DailyStreakState extends State<DailyStreak> {
+  /// The app was opened, or came back, and today hasn't been looked at.
+  var _due = false;
+  var _home = true;
   Timer? _wait;
 
   @override
   void initState() {
     super.initState();
     if (!widget.on) return;
-    // After the launch curtain.
-    _wait = Timer(const Duration(seconds: 4), _check);
     Away.notifier.addListener(_back);
+    // (Home first built after it: a new player's welcome.)
+    if (Startup.isLifted) return _opened();
+    unawaited(
+      Startup.lifted.then((_) {
+        if (mounted) _opened();
+      }),
+    );
   }
 
   void _back() {
-    if (!Away.now) _check();
+    // (Behind the curtain: as it lifts.)
+    if (!Away.now && !LaunchCurtain.covering.value) _opened();
+  }
+
+  void _opened() {
+    _due = true;
+    _soon();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // (Asked for here, so this runs again as home is covered or back.)
+    _home = ModalRoute.isCurrentOf(context) ?? true;
+    if (_home) _soon();
+  }
+
+  /// Once what was over home has slid away.
+  void _soon() {
+    if (!_due || !_home) return;
+    _wait?.cancel();
+    _wait = Timer(const Duration(milliseconds: 350), _check);
   }
 
   @override
@@ -45,13 +77,9 @@ class _DailyStreakState extends State<DailyStreak> {
   }
 
   void _check() {
-    if (!mounted) return;
-    // In a game (a new player's first, say): once they're back home.
-    if (ModalRoute.of(context)?.isCurrent == false) {
-      _wait?.cancel();
-      _wait = Timer(const Duration(seconds: 10), _check);
-      return;
-    }
+    // (Left again this very moment: the next time home shows.)
+    if (!mounted || !_due || Away.now || ModalRoute.of(context)?.isCurrent == false) return;
+    _due = false;
     final account = AccountScope.read(context);
     final reward = account.dailyCheckIn();
     if (reward == null) return;

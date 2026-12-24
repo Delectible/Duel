@@ -37,6 +37,7 @@ abstract final class Startup {
 
   /// The launch animation is over (work that can wait for it does).
   static Future<void> get lifted => _lifted.future;
+  static bool get isLifted => _lifted.isCompleted;
 
   static void lift() {
     if (!_lifted.isCompleted) _lifted.complete();
