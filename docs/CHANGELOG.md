@@ -924,34 +924,39 @@ Luca: "fix the slow safari start while we wait" (their report: first frame
 Luca: "I don't like the spades intro sequence, with passing out the cards.
 I don't think I've ever played like that before. it also takes way too long"
 
-- [~] **85.1 13 cards each, at once**: with two players the hand was built
+- [x] **85.1 13 cards each, at once**: with two players the hand was built
   card by card (keep, or take the next: 26 turns). Now both are dealt 13, the
   other 26 sit the hand out, and bidding starts about a second later (the
   four-player deal is as quick). The suggested bid and the bots are fitted
   to dealt hands (Normal beats Easy 63%, Hard beats Normal 62%). Guide,
   rules, Play at home and tips follow. Games begun the old way finish by
   themselves (`Spades.picked`; online, a match without `dealt`).
+  → 1.15.0 · 2026-12-24 · 55eb713
 
 ### 84. Notifications with the app closed (requested 2026-12-24)
 
 Luca: "are notifications working on Android while the app is closed?
 doesn't seem like it"
 
-- [~] **84.1 Asked again after a reinstall**: "already asked" was kept with
+- [x] **84.1 Asked again after a reinstall**: "already asked" was kept with
   the account, which Android's backup brings back, while the permission
   starts over: Duel stayed silent for good. Now kept in the phone's own file
   (never backed up); an iPhone says itself whether it was asked.
-- [~] **84.2 Settings > Notifications** (phones): says when they're off and
+  → 1.15.0 · 2026-12-24 · 55eb713
+- [x] **84.2 Settings > Notifications** (phones): says when they're off and
   turns them on (or opens the phone's page for it).
-- [~] **84.3 Send a test**: arrives about 8 seconds later, with Duel closed
+  → 1.15.0 · 2026-12-24 · 55eb713
+- [x] **84.3 Send a test**: arrives about 8 seconds later, with Duel closed
   (`/v1/push/test`, to that device alone).
+  → 1.15.0 · 2026-12-24 · 55eb713
 
-- [~] **84.4 Invites show on a first visit** ("I got an invite notification
+- [x] **84.4 Invites show on a first visit** ("I got an invite notification
   from him but my invite notification didn't go through even though they are
   on the main game screen", a friend in Safari): an open app hears invites
   through `inbox/{uid}`, followed once as it opened, before a new player has
   signed in (or offline): never followed at all until a reload. Now followed
   after any hello, for whoever the player is, and again if the feed breaks.
+  → 1.15.0 · 2026-12-24 · 55eb713
 
 ### 83. 120 in the browser (requested 2026-12-23)
 
