@@ -4,8 +4,8 @@ import 'package:duel_server/duel_server.dart';
 import 'package:test/test.dart';
 
 void main() {
-  const luca = Player(uid: 'luca', name: 'Luca', version: '1.14.0'),
-      sam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
+  const luca = Player(uid: 'luca', name: 'Luca', version: '1.15.0'),
+      sam = Player(uid: 'sam', name: 'Sam', version: '1.15.0');
   late MemoryStore store;
   late Referee ref;
 

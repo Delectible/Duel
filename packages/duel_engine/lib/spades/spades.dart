@@ -8,7 +8,7 @@ sealed class SpadesEvent {
   const SpadesEvent();
 }
 
-/// Two-handed draw: [player] kept the card they saw, or passed on it and
+/// The old two-handed draw ([Spades.picked]): [player] kept the card they saw, or passed on it and
 /// took the next one.
 class Drew extends SpadesEvent {
   const Drew(this.player, {required this.kept});
@@ -102,12 +102,11 @@ class TeamResult {
 enum SpadesPhase { draw, bid, play, handOver, gameOver }
 
 /// Spades: 4 players in two partnerships (seats 0 & 2 against 1 & 3), or
-/// two-handed (each player for themselves, cards drawn instead of dealt).
+/// two-handed (each player for themselves).
 /// Pure Dart, no Flutter.
 ///
-/// - Two-handed draw: in turn, look at the top card of the stock and keep
-///   it (the next card is thrown away unseen by the other player) or throw
-///   it away and take the next. Until both have 13.
+/// - Everyone is dealt 13 cards. Two-handed, the other 26 sit the hand out,
+///   face down ([stock]).
 /// - Bidding: each player bids the tricks they expect to win, or Nil (0):
 ///   win no tricks at all for +100 (-100 if you take one).
 /// - Play: follow suit if you can; spades are trumps. Spades can't be led
@@ -118,9 +117,15 @@ enum SpadesPhase { draw, bid, play, handOver, gameOver }
 /// - First to [target] wins (higher if both pass it); at -200 you lose
 ///   (both there: the higher score wins).
 class Spades {
-  Spades({required this.players, this.target = 250, Random? rng, this.dealer = 0, this.veil})
-    : assert(players == 2 || players == 4),
-      rng = rng ?? Random() {
+  Spades({
+    required this.players,
+    this.target = 250,
+    Random? rng,
+    this.dealer = 0,
+    this.veil,
+    this.picked = false,
+  }) : assert(players == 2 || players == 4),
+       rng = rng ?? Random() {
     scores = List.filled(teams, 0);
     bagCount = List.filled(teams, 0);
     _startHand();
@@ -129,6 +134,11 @@ class Spades {
   final int players;
   final int target;
   final Random rng;
+
+  /// Two-handed as it was until 1.15: nobody deals; in turn, look at the
+  /// top card of the stock and keep it (the next is thrown away) or take
+  /// the next instead, until both have 13. Only for games begun that way.
+  final bool picked;
 
   /// Online: what this side may see (null: everything).
   final Veil? veil;
@@ -153,7 +163,8 @@ class Spades {
   late List<int> scores;
   late List<int> bagCount;
 
-  /// Two-handed: the face-down stock still to draw from.
+  /// Two-handed: the cards nobody was dealt, face down ([picked]: still to
+  /// draw from).
   List<PlayingCard> stock = [];
 
   /// The trick being played: (player, card) in order.
@@ -195,19 +206,21 @@ class Spades {
     var deck = [...PlayingCard.fullDeck]..shuffle(rng);
     deck = veil?.cover(deck) ?? deck;
     turn = (dealer + 1) % players;
-    if (players == 4) {
-      for (var i = 0; i < 52; i++) {
-        final p = (dealer + 1 + i) % 4;
-        hands[p].add(_give(p, deck[i]));
-      }
-      phase = SpadesPhase.bid;
-    } else {
+    if (picked && players == 2) {
       stock = deck;
       phase = SpadesPhase.draw;
+      return;
     }
+    final dealt = 13 * players;
+    for (var i = 0; i < dealt; i++) {
+      final p = (dealer + 1 + i) % players;
+      hands[p].add(_give(p, deck[i]));
+    }
+    stock = deck.sublist(dealt);
+    phase = SpadesPhase.bid;
   }
 
-  /// Two-handed: the card [turn] is looking at.
+  /// [picked]: the card [turn] is looking at.
   PlayingCard? get offered => phase == SpadesPhase.draw && stock.isNotEmpty ? stock.first : null;
 
   /// Online: the referee has shown this phone the card [turn] is looking
@@ -216,7 +229,7 @@ class Spades {
     if (offered != null) stock[0] = card;
   }
 
-  /// Two-handed draw: keep the top card (and throw the next away), or throw
+  /// [picked]: keep the top card (and throw the next away), or throw
   /// it away and take the next. Returns the card that went into the hand.
   PlayingCard draw(int player, {required bool keep}) {
     if (phase != SpadesPhase.draw || player != turn) throw StateError('Not your draw');

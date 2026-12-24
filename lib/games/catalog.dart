@@ -362,8 +362,8 @@ final games = <GameInfo>[
     art: (_) => const SpadesArt(),
     board: (_) => const SpadesPreview(),
     rules: const [
-      'Four players: you and a partner (sitting opposite) against two. Two players: each for yourself, and you '
-          'draw your cards instead of being dealt them.',
+      'Everyone gets 13 cards. Four players: you and a partner (sitting opposite) against two. Two players: each '
+          'for yourself.',
       'Bid how many tricks you think you can win, or Nil: none at all, for a big bonus.',
       "Follow the suit that was led if you can. Spades always win; you can't lead them until one has been played.",
       'Make your bid to score 10 a trick; miss it and lose 10 a trick. Extra tricks are bags: 10 of them cost 100.',

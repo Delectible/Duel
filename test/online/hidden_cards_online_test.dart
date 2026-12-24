@@ -97,65 +97,87 @@ void main() {
     );
   }
 
-  for (final game in games.keys) {
-    testWidgets('$game: a card to draw: the tap shows at once, the card comes with the answer', (
-      tester,
-    ) async {
-      final sim = Sim(tester, seed: 5);
-      final tables = await open(sim, game);
-      // Play until someone's turn needs a card.
-      late _Table me;
-      late String uid;
-      var found = false;
-      for (var t = 0; t < 600000 && !found; t += 50) {
-        await sim.wait(50);
-        for (final e in tables.entries) {
-          if (!e.value.yours || e.value.link.party.busy) continue;
-          if (e.value.needsCard) {
-            (uid, me) = (e.key, e.value);
-            found = true;
-            break;
-          }
-          e.value.act();
-        }
-      }
-      expect(found, isTrue);
-      final before = me.sees(), at = sim.ms, n = me.hand.length;
-      me.act();
-      expect(me.sees(), isNot(before), reason: 'the tap shows in the same frame');
-      expect(me.yours, isFalse, reason: 'no second tap while the first is on its way');
-      expect(me.hand.length, n, reason: 'nothing made up');
-      while (!me.moved && sim.ms - at < 5000) {
-        await sim.wait(50);
-      }
-      expect(sim.ms - at, lessThanOrEqualTo(1000), reason: 'a call there and back');
-      expect(me.hand.every((c) => !c.isHidden), isTrue);
-
-      // The next is refused: the table is made again from the referee's.
-      var reset = false;
-      found = false;
-      for (var t = 0; t < 600000 && !found; t += 50) {
-        await sim.wait(50);
-        for (final e in tables.entries) {
-          if (!e.value.yours || e.value.link.party.busy) continue;
-          if (e.value.needsCard) {
-            (uid, me) = (e.key, e.value);
-            found = true;
-            break;
-          }
-          e.value.act();
-        }
-      }
-      sim.phones[uid]!.link!.onReset = () => reset = true;
-      sim.srv.refuse[uid] = 'move';
-      me.act();
-      await sim.wait(2500);
-      expect(reset, isTrue);
+  testWidgets('spades: a two-handed game from 1.14 (hands drawn, not dealt) draws them by itself', (
+    tester,
+  ) async {
+    final sim = Sim(tester, seed: 5);
+    final tables = await open(sim, 'spades', options: const {'target': 150}, before: () => _asDrawn(sim));
+    expect(tables.values.every((t) => (t as _Spades).c.game.picked), isTrue);
+    for (var t = 0; t < 4000000 && !tables.values.every((t) => t.over); t += 100) {
+      await sim.wait(100, step: 100);
       for (final t in tables.values) {
-        t.c.dispose();
+        if (t.yours && !t.link.party.busy) t.act();
       }
-      await sim.dispose();
-    });
+    }
+    expect(tables.values.every((t) => t.over), isTrue);
+    expect(sim.serverMatch!['status'], 'over');
+    for (final t in tables.values) {
+      t.c.dispose();
+    }
+    await sim.dispose();
+  });
+
+  for (final game in games.keys) {
+    testWidgets(
+      skip: game == 'spades' /* nothing to draw */,
+      '$game: a card to draw: the tap shows at once, the card comes with the answer',
+      (tester) async {
+        final sim = Sim(tester, seed: 5);
+        final tables = await open(sim, game);
+        // Play until someone's turn needs a card.
+        late _Table me;
+        late String uid;
+        var found = false;
+        for (var t = 0; t < 600000 && !found; t += 50) {
+          await sim.wait(50);
+          for (final e in tables.entries) {
+            if (!e.value.yours || e.value.link.party.busy) continue;
+            if (e.value.needsCard) {
+              (uid, me) = (e.key, e.value);
+              found = true;
+              break;
+            }
+            e.value.act();
+          }
+        }
+        expect(found, isTrue);
+        final before = me.sees(), at = sim.ms, n = me.hand.length;
+        me.act();
+        expect(me.sees(), isNot(before), reason: 'the tap shows in the same frame');
+        expect(me.yours, isFalse, reason: 'no second tap while the first is on its way');
+        expect(me.hand.length, n, reason: 'nothing made up');
+        while (!me.moved && sim.ms - at < 5000) {
+          await sim.wait(50);
+        }
+        expect(sim.ms - at, lessThanOrEqualTo(1000), reason: 'a call there and back');
+        expect(me.hand.every((c) => !c.isHidden), isTrue);
+
+        // The next is refused: the table is made again from the referee's.
+        var reset = false;
+        found = false;
+        for (var t = 0; t < 600000 && !found; t += 50) {
+          await sim.wait(50);
+          for (final e in tables.entries) {
+            if (!e.value.yours || e.value.link.party.busy) continue;
+            if (e.value.needsCard) {
+              (uid, me) = (e.key, e.value);
+              found = true;
+              break;
+            }
+            e.value.act();
+          }
+        }
+        sim.phones[uid]!.link!.onReset = () => reset = true;
+        sim.srv.refuse[uid] = 'move';
+        me.act();
+        await sim.wait(2500);
+        expect(reset, isTrue);
+        for (final t in tables.values) {
+          t.c.dispose();
+        }
+        await sim.dispose();
+      },
+    );
 
     testWidgets('$game: a game from before 1.14 (its seed in the match) is played on to the end', (
       tester,
@@ -212,6 +234,7 @@ Future<void> _asBefore(Sim sim) async {
   final secret = sim.srv.store.docs['secrets/$id']!;
   final state = {...(secret['state']! as Map).cast<String, Object?>()}
     ..remove('v')
+    ..remove('dealt')
     ..remove('open')
     ..['seed'] = 1234567;
   final rules = server.onlineGames[match['game']]!;
@@ -226,6 +249,27 @@ Future<void> _asBefore(Sim sim) async {
   await sim.wait(1000);
   for (final p in sim.phones.values) {
     expect((p.party.match!['state']! as Map)['seed'], 1234567);
+    p.reset();
+  }
+}
+
+/// The Spades match just started, as a referee from 1.14 would have made
+/// it: nobody dealt, each shown the card they may keep.
+Future<void> _asDrawn(Sim sim) async {
+  final match = sim.serverMatch!, id = match['id'];
+  final secret = sim.srv.store.docs['secrets/$id']!;
+  final rules = server.onlineGames['spades']! as server.SpadesGame;
+  final state = rules.opened({...(secret['state']! as Map).cast<String, Object?>()}..remove('dealt'));
+  await sim.srv.store.transaction((tx) async {
+    tx.set('secrets/$id', {'state': state, 'hands': <String, Object?>{}});
+    tx.set('matches/$id', {...match, 'version': 2, 'state': rules.public(state), 'turn': rules.turn(state)});
+    for (final (i, uid) in (match['seats']! as List).cast<String>().indexed) {
+      tx.set('matches/$id/hands/$uid', rules.private(state, i)!);
+    }
+  });
+  await sim.srv.publish();
+  await sim.wait(1000);
+  for (final p in sim.phones.values) {
     p.reset();
   }
 }
@@ -341,21 +385,15 @@ class _Spades extends _Table {
   @override
   final SpadesController c;
 
-  var _k = 0;
-
   @override
-  bool get yours => c.yourDraw || c.yourBidTurn || c.yourPlay || c.stage == SpadesStage.handOver;
+  bool get yours => c.yourBidTurn || c.yourPlay || c.stage == SpadesStage.handOver;
   @override
   bool get over => c.stage == SpadesStage.over;
   @override
-  bool get needsCard => c.yourDraw && _k.isOdd;
+  bool get needsCard => false;
   @override
   void act() {
     if (c.stage == SpadesStage.handOver) return c.nextHand();
-    if (c.yourDraw) {
-      expect(c.game.offered!.isHidden, isFalse);
-      return c.draw(keep: (_k++).isEven);
-    }
     if (c.yourBidTurn) return c.bid();
     c.play(c.yourPlayable.first);
   }
@@ -365,15 +403,11 @@ class _Spades extends _Table {
   @override
   List<PlayingCard> get hand => c.game.hands[0];
   @override
-  Iterable<PlayingCard> get others => [
-    ...c.game.hands.skip(1).expand((h) => h),
-    // (The top one is yours to see on your draw.)
-    ...c.game.stock.skip(c.yourDraw || c.passing ? 1 : 0),
-  ];
+  Iterable<PlayingCard> get others => [...c.game.hands.skip(1).expand((h) => h), ...c.game.stock];
   @override
   Set<PlayingCard> get seen => const {};
   @override
-  bool get moved => !c.passing;
+  bool get moved => true;
 }
 
 class _Blitz extends _Table {

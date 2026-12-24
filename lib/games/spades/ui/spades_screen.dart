@@ -29,17 +29,9 @@ const spadesGuide = [
   GuideStage(
     'deal',
     'The deal',
-    'Four players: everyone gets 13 cards. You and your partner sit opposite each other and play as a team '
-        'against the other two.',
+    'Everyone gets 13 cards. With four players, you and your partner sit opposite each other and play as a team '
+        'against the other two. With two, the other 26 cards sit the hand out: nobody sees them.',
     icon: Icons.style_rounded,
-  ),
-  GuideStage(
-    'draw',
-    'Two players: drawing',
-    'With two players nobody deals. Take turns looking at the top card of the pile: keep it, or pass it and take '
-        'the next card instead (whichever you don\'t take is thrown away). Do this until you both have 13. Spades '
-        'and high cards are worth keeping.',
-    icon: Icons.layers_rounded,
   ),
   GuideStage(
     'bid',
@@ -158,8 +150,7 @@ class _SpadesScreenState extends State<SpadesScreen> {
   }
 
   String? _stage() => switch (_c.stage) {
-    SpadesStage.dealing => 'deal',
-    SpadesStage.drawing => 'draw',
+    SpadesStage.dealing || SpadesStage.drawing => 'deal',
     SpadesStage.bidding => 'bid',
     SpadesStage.playing || SpadesStage.trickDone => 'play',
     SpadesStage.handOver || SpadesStage.over => 'score',
@@ -209,11 +200,6 @@ class _SpadesScreenState extends State<SpadesScreen> {
                       on: !_c.watching,
                       tips: [
                         FirstTip(
-                          'draw',
-                          'Keep this card, or pass and take the next one unseen.',
-                          when: _c.yourDraw,
-                        ),
-                        FirstTip(
                           'bid',
                           'Say how many tricks you\'ll win. Aces and big spades are safe ones.',
                           when: _c.yourBidTurn,
@@ -231,15 +217,14 @@ class _SpadesScreenState extends State<SpadesScreen> {
                       ],
                       child: CommentaryStrip(
                         text: _c.commentary(),
-                        yourMove: _c.yourDraw || _c.passing || _c.yourBidTurn || _c.yourPlay,
+                        yourMove: _c.yourBidTurn || _c.yourPlay,
                         leading: _Scores(c: _c),
                       ),
                     ),
                     table: _Table(c: _c),
                     // A keyboard: 1–9 play that card of your hand (left to
                     // right), or ← → walk along it and Enter / Space plays;
-                    // bidding, ↑ ↓ and Enter; drawing, K keeps and P
-                    // passes.
+                    // bidding, ↑ ↓ and Enter.
                     controls: GameKeys(
                       keys: {
                         ..._c.focus.keys(_taps(_c), enter: _c.yourBidTurn ? _c.bid : null),
@@ -250,8 +235,6 @@ class _SpadesScreenState extends State<SpadesScreen> {
                         LogicalKeyboardKey.arrowDown: _c.yourBidTurn && _c.yourBid > 0
                             ? () => _c.setBid(_c.yourBid - 1)
                             : null,
-                        LogicalKeyboardKey.keyK: _c.yourDraw ? () => _c.draw(keep: true) : null,
-                        LogicalKeyboardKey.keyP: _c.yourDraw ? () => _c.draw(keep: false) : null,
                       },
                       child: _Controls(c: _c),
                     ),
@@ -490,16 +473,6 @@ class _Table extends StatelessWidget {
           );
         }
 
-        // Two-handed draw: the pile, and the card you're offered.
-        if (c.stage == SpadesStage.drawing) {
-          children.add(
-            At(
-              center,
-              child: _Stock(c: c, width: card),
-            ),
-          );
-        }
-
         // The trick: cards fly in from their player; when it's won they
         // fly to the winner.
         final shown = c.lastTrick?.cards ?? g.trick;
@@ -562,14 +535,11 @@ class _Table extends StatelessWidget {
             sides: const [BubbleSide.right, BubbleSide.left, BubbleSide.below, BubbleSide.above],
             hard: [
               for (var q = 1; q < g.players; q++) at(seat(q), 112, 128),
-              if (c.stage == SpadesStage.drawing)
-                at(center, card * 4, card * 2.2)
-              else
-                for (var q = 0; q < g.players; q++) ...[
-                  at(slot(q), trickCard, trickCard * 1.4),
-                  // The way there: a card may still be on it.
-                  Rect.fromPoints(seat(q), slot(q)).inflate(trickCard * 0.6),
-                ],
+              for (var q = 0; q < g.players; q++) ...[
+                at(slot(q), trickCard, trickCard * 1.4),
+                // The way there: a card may still be on it.
+                Rect.fromPoints(seat(q), slot(q)).inflate(trickCard * 0.6),
+              ],
               Rect.fromLTRB(0, size.height - handHeight - 26, size.width, size.height),
             ],
           );
@@ -749,71 +719,6 @@ class _YourTag extends StatelessWidget {
   }
 }
 
-/// Two-handed draw: the face-down pile and, on your turn, the card on top.
-class _Stock extends StatelessWidget {
-  const _Stock({required this.c, required this.width});
-
-  final SpadesController c;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = c.game;
-    final offered = c.yourDraw ? g.offered : null;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              children: [
-                Transform.translate(
-                  offset: const Offset(3, 3),
-                  child: CardView(card: null, width: width, faceUp: false),
-                ),
-                CardView(card: null, width: width, faceUp: false),
-              ],
-            ),
-            const SizedBox(height: 4),
-            _Label('${g.stock.length} left'),
-          ],
-        ),
-        if (offered != null) ...[
-          const SizedBox(width: 18),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Pop(
-                key: ValueKey('offer${offered.id}-${g.stock.length}'),
-                child: CardView(key: const Key('offered'), card: offered, width: width * 1.15, glow: true),
-              ),
-              const SizedBox(height: 4),
-              const _Label('Keep it?'),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(
-      color: Toon.inkLight.withValues(alpha: 0.75),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Text(text, style: Toon.text(12, color: Colors.white)),
-  );
-}
-
 /// Your cards, sorted by suit ([suitOrder]) and rank. On your turn the
 /// cards you may play lift up.
 /// What a tap on each card of your hand does, left to right (null: it
@@ -867,7 +772,7 @@ class _Hand extends StatelessWidget {
                   top: playable.contains(card) ? 0 : 16,
                   child: DealIn(
                     key: ValueKey('hd${c.round}-${card.isHidden ? 'x$i' : card.id}'),
-                    delay: dealing ? i * 90 : 0,
+                    delay: dealing ? i * SpadesController.dealGap : 0,
                     from: const Offset(0, -160),
                     // Watching: the host's hand, face down.
                     child: c.watching
@@ -902,31 +807,7 @@ class _Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = c.game;
     Widget body;
-    if (c.yourDraw) {
-      body = Row(
-        children: [
-          Expanded(
-            child: ToonButton(
-              key: const Key('draw pass'),
-              color: Toon.card,
-              tooltip: Desktop.keyTip(null, 'P'),
-              onPressed: () => c.draw(keep: false),
-              child: const FittedBox(child: Text('Pass: take the next', maxLines: 1)),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ToonButton(
-              key: const Key('draw keep'),
-              color: Toon.green,
-              tooltip: Desktop.keyTip(null, 'K'),
-              onPressed: () => c.draw(keep: true),
-              child: const Text('Keep it'),
-            ),
-          ),
-        ],
-      );
-    } else if (c.yourBidTurn) {
+    if (c.yourBidTurn) {
       final partner = g.partner(0);
       final hint = c.yourBid == 0
           ? 'Nil: win no tricks at all for +100 (or -100 if you take one).'
@@ -992,12 +873,10 @@ class _Controls extends StatelessWidget {
       );
     } else {
       final text = switch (c.stage) {
-        SpadesStage.dealing => 'Dealing…',
-        SpadesStage.drawing || SpadesStage.bidding || SpadesStage.playing =>
+        SpadesStage.dealing || SpadesStage.drawing => 'Dealing…',
+        SpadesStage.bidding || SpadesStage.playing =>
           c.yourPlay
               ? Desktop.words('Tap a lifted card to play it')
-              : c.passing
-              ? 'Taking the next card…'
               : c.yourTurn
               ? 'Your turn'
               : "${c.name(g.turn)}'s turn",

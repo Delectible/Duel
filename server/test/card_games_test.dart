@@ -6,8 +6,8 @@ import 'package:test/test.dart';
 /// Crazy Eights, Go Fish and Spades online: random play to the end, and
 /// Spades' partner picking; plus the party's ways of picking a game.
 void main() {
-  const luca = Player(uid: 'luca', name: 'Luca', version: '1.14.0'),
-      sam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
+  const luca = Player(uid: 'luca', name: 'Luca', version: '1.15.0'),
+      sam = Player(uid: 'sam', name: 'Sam', version: '1.15.0');
 
   Future<(Referee, String)> party({String mode = 'host', List<Map<String, Object?>> bots = const []}) async {
     final ref = Referee(MemoryStore(), rng: Random(3));
@@ -56,7 +56,7 @@ void main() {
 
   test('a rematch everyone voted for seats whoever joined during the game', () async {
     final (ref, id) = await party(bots: [bot]);
-    const kim = Player(uid: 'kim', name: 'Kim', version: '1.14.0');
+    const kim = Player(uid: 'kim', name: 'Kim', version: '1.15.0');
     var m = await ref.startMatch(luca, id, 'crazy8');
     final code = (await ref.store.get('parties/$id'))!['code']! as String;
     await ref.joinParty(kim, code);

@@ -815,7 +815,7 @@ one cleared and others in place until replaced; there is no badge count
 (`aps` carries none). Clearing on iOS needs native code or a plugin:
 not done.
 
-**Is it allowed?** (1.14.10) `PushChannel.asked` / `allowed`: "asked before"
+**Is it allowed?** (1.15.0) `PushChannel.asked` / `allowed`: "asked before"
 is the phone's own (Android: `duel_device` in MainActivity, left out of
 backups; iOS: the permission's status), never the account's alone, because a
 reinstall restores the account but not the permission. Settings >
@@ -977,7 +977,7 @@ online game's seed can be read.
 |---|---|---|
 | `secrets/{id}` | the whole state with the `seed` (`wideSeed`, 62 bits, as for every game since 1.14) | the referee |
 | `matches/{id}.state` | `v: 2`, dealer, order, `open` (the deal's notes), the move log with each move's notes | the party |
-| `matches/{id}/hands/{uid}` | `cards`: every card you were ever given face down, in order; two-handed Spades: `offer`, the card you're being shown | you |
+| `matches/{id}/hands/{uid}` | `cards`: every card you were ever given face down, in order; two-handed Spades begun before 1.15: `offer`, the card you're being shown (since then 13 are dealt, `dealt: true` in the state) | you |
 
 - **Notes** on a logged move (`packages/duel_engine/lib/veil.dart`,
   only the referee writes them; a client's are dropped): `up`: cards it

@@ -6,15 +6,14 @@ import 'spades.dart';
 import 'spades_sim.dart';
 
 /// A Spades bot.
-/// - Easy: keeps high cards in the draw like Normal, but bids a trick off
-///   now and then, never Nil, and sometimes plays any legal card.
+/// - Easy: bids a trick off now and then, never Nil, and sometimes plays
+///   any legal card.
 /// - Normal: counts its sure tricks, bids Nil on a weak hand, plays
 ///   sensibly (wins cheaply, lets a winning partner have the trick).
 /// - Hard: also remembers every card played (knows which cards are now
 ///   the highest left), covers a partner's Nil, and ducks once the bid is
 ///   made so it doesn't collect bags. It bids by playing the hand out in
-///   its head, minding its bags; two-handed it keeps more spades in the
-///   draw and remembers what it threw away.
+///   its head, minding its bags.
 class SpadesBot {
   SpadesBot({required this.difficulty, required this.rng});
 
@@ -24,7 +23,7 @@ class SpadesBot {
   bool get _easy => difficulty == Difficulty.easy;
   bool get _hard => difficulty == Difficulty.hard;
 
-  // --- Two-handed draw -----------------------------------------------------
+  // --- Drawing hands (games begun before 1.15) -----------------------------------------------------
 
   /// Keep the card on top of the stock, or take the next one instead?
   bool keep(Spades g, int me, PlayingCard card) {
@@ -89,10 +88,11 @@ class SpadesBot {
   }
 
   /// A fair bid for [hand]: the estimate, corrected by bot-only games
-  /// (four players win ~0.65 more than it says; two-handed hands are
-  /// picked, not dealt, and win ~1.5 more).
+  /// (four players win ~0.65 more than it says; two-handed, with half the
+  /// deck out of play, 4.6 + 0.73 for each trick it counts), and a little
+  /// under that: a missed bid costs far more than a bag.
   static int suggest(List<PlayingCard> hand, int players) =>
-      (estimate(hand) + (players == 4 ? 0.5 : 1.3)).round().clamp(1, 13);
+      (players == 4 ? estimate(hand) + 0.5 : 4.1 + 0.73 * estimate(hand)).round().clamp(1, 13);
 
   int bid(Spades g, int me) {
     final hand = g.hands[me];

@@ -123,7 +123,6 @@ void main() {
           var shown = 0, checked = 0, cards = 0;
           for (var i = 0; i < 9000 && checked < 26; i++) {
             await t.pump(const Duration(milliseconds: 40));
-            if (ctl.yourDraw) ctl.draw(keep: true);
             if (ctl.yourBidTurn) ctl.bid();
             if (ctl.yourPlay) ctl.play(ctl.yourPlayable.first);
             if (ctl.stage != SpadesStage.trickDone || ctl.sweeping) continue;

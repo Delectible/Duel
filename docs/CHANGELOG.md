@@ -899,6 +899,19 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 85. Spades for two, dealt (requested 2026-12-24)
+
+Luca: "I don't like the spades intro sequence, with passing out the cards.
+I don't think I've ever played like that before. it also takes way too long"
+
+- [~] **85.1 13 cards each, at once**: with two players the hand was built
+  card by card (keep, or take the next: 26 turns). Now both are dealt 13, the
+  other 26 sit the hand out, and bidding starts about a second later (the
+  four-player deal is as quick). The suggested bid and the bots are fitted
+  to dealt hands (Normal beats Easy 63%, Hard beats Normal 62%). Guide,
+  rules, Play at home and tips follow. Games begun the old way finish by
+  themselves (`Spades.picked`; online, a match without `dealt`).
+
 ### 84. Notifications with the app closed (requested 2026-12-24)
 
 Luca: "are notifications working on Android while the app is closed?

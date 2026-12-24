@@ -298,12 +298,14 @@ class FishGame extends SeededCardGame<GoFish> {
 }
 
 /// Spades: four players pick partners first ({kind: partner, want: seat};
-/// -1 for no preference), then {kind: draw, keep} (two-handed), {kind:
-/// bid, tricks}, {kind: play, card}. The next hand deals by itself.
+/// -1 for no preference), then {kind: bid, tricks}, {kind: play, card}.
+/// (Two-handed games begun before 1.15 have no `dealt`: their hands are
+/// drawn first, {kind: draw, keep}.)
+/// The next hand deals by itself.
 class SpadesGame extends SeededCardGame<Spades> {
   const SpadesGame();
 
-  /// {offer}: two-handed, the card you're looking at.
+  /// {offer}: drawing your hand (before 1.15), the card you're looking at.
   @override
   Doc alsoPrivate(Spades g, int pos) => {if (g.offered != null && g.turn == pos) 'offer': '${g.offered}'};
 
@@ -316,6 +318,9 @@ class SpadesGame extends SeededCardGame<Spades> {
 
   @override
   Set<int> get counts => const {2, 4};
+
+  @override
+  Doc extraStart(int players, Random rng, Doc options) => const {'dealt': true};
 
   @override
   Doc start(int players, Random rng, {required int first, required Set<int> humans, Doc options = const {}}) {
@@ -334,6 +339,7 @@ class SpadesGame extends SeededCardGame<Spades> {
       rng: rng,
       dealer: state['dealer']! as int,
       veil: veil,
+      picked: state['dealt'] != true,
     );
   }
 

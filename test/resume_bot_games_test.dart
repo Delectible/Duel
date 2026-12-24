@@ -135,7 +135,6 @@ void main() {
         ),
         you: (c) {
           if (c.stage == SpadesStage.handOver) return c.nextHand();
-          if (c.yourDraw) return c.draw(keep: (c.game.offered?.rank ?? 14) >= 10);
           if (c.yourBidTurn) return c.bid();
           if (c.yourPlay) c.play(c.yourPlayable.first);
         },
@@ -145,6 +144,31 @@ void main() {
       );
     });
   }
+
+  testWidgets('Spades saved while drawing hands (before 1.15): the rest are drawn, then you bid', (
+    tester,
+  ) async {
+    SpadesController make([Map<String, Object?>? saved]) =>
+        SpadesController(bots: 1, difficulty: normal, target: 150, rng: Random(6), pace: pace, saved: saved);
+    final first = make();
+    final old = stored(first)
+      ..remove('dealt')
+      ..['dealer'] = 0
+      ..['moves'] = [
+        {'p': 1, 'kind': 'draw', 'keep': true},
+        {'p': 0, 'kind': 'draw', 'keep': false},
+      ];
+    first.dispose();
+    final c = make(old);
+    expect([for (final h in c.game.hands) h.length], [1, 1]);
+    await drive(tester, () {}, () => c.yourBidTurn);
+    expect([for (final h in c.game.hands) h.length], [13, 13]);
+    // Saved again and picked up once more: still the same game.
+    final again = make(stored(c));
+    expect(again.game.hands, c.game.hands);
+    c.dispose();
+    again.dispose();
+  });
 
   testWidgets('Blitz picks up where it was', (tester) async {
     await resumes<BlitzController>(

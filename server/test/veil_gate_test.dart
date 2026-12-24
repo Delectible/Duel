@@ -10,8 +10,8 @@ import 'package:test/test.dart';
 void main() {
   const luca = Player(uid: 'luca', name: 'Luca', version: '1.13.0');
   const sam = Player(uid: 'sam', name: 'Sam', version: '1.13.0');
-  const newLuca = Player(uid: 'luca', name: 'Luca', version: '1.14.0');
-  const newSam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
+  const newLuca = Player(uid: 'luca', name: 'Luca', version: '1.15.0');
+  const newSam = Player(uid: 'sam', name: 'Sam', version: '1.15.0');
   const kim = Player(uid: 'kim', name: 'Kim', version: '1.13.0');
   const veiled = ['crazy8', 'gofish', 'spades', 'blitz'];
 
@@ -31,7 +31,11 @@ void main() {
   }
 
   Matcher refused(String says) => throwsA(
-    isA<RefereeError>().having((e) => e.message, 'message', allOf(contains(says), contains('1.14'))),
+    isA<RefereeError>().having(
+      (e) => e.message,
+      'message',
+      allOf(contains(says), matches(RegExp(r'1\.1[45]'))),
+    ),
   );
 
   Future<void> put(String path, Doc doc) => store.transaction((tx) async => tx.set(path, doc));
@@ -43,6 +47,7 @@ void main() {
     final secret = store.docs['secrets/$mid']!;
     final state = {...secret['state']! as Doc}
       ..remove('v')
+      ..remove('dealt')
       ..remove('open')
       ..['moves'] = <Doc>[];
     final game = onlineGames[m['game']]!;

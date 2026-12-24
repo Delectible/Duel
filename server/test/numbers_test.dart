@@ -45,7 +45,7 @@ void main() {
   });
   tearDown(() => Numbers.on = true);
 
-  Player who(String uid) => Player(uid: uid, name: uid, version: '1.14.0');
+  Player who(String uid) => Player(uid: uid, name: uid, version: '1.15.0');
 
   Future<Doc> hello(String uid, {bool away = false, Doc? doing}) =>
       ref.hello(who(uid), {'installId': 'phone-$uid', 'name': uid, 'away': away, 'doing': ?doing});

@@ -573,7 +573,7 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `RowBot`: negamax with alpha-beta, depth 2 / 4 / 7), `ui/row_controller.dart`
   (bot thinks in an isolate), `ui/row_screen.dart` (drop animation, no
   hints about threats or wins on purpose, `rowGuide`).
-- `lib/games/spades/`: `engine/spades.dart` (two-handed draw or partners,
+- `lib/games/spades/`: `engine/spades.dart` (two-handed or partners,
   bids incl. Nil, tricks, scoring with bags, events), `engine/spades_bot.dart`
   (`estimate` / `suggest` calibrated by `tool/spades/simulate.dart`);
   `ui/spades_controller.dart` (pacing, trick pause + sweep, commentary),

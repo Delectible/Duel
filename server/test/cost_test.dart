@@ -10,10 +10,10 @@ import 'package:test/test.dart';
 /// round trips (each one is time a player waits). The numbers here are
 /// ceilings: a change that makes a call dearer fails, and says by how much.
 void main() {
-  const luca = Player(uid: 'luca', name: 'Luca', version: '1.14.0');
-  const sam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
-  const kim = Player(uid: 'kim', name: 'Kim', version: '1.14.0');
-  const ann = Player(uid: 'ann', name: 'Ann', version: '1.14.0');
+  const luca = Player(uid: 'luca', name: 'Luca', version: '1.15.0');
+  const sam = Player(uid: 'sam', name: 'Sam', version: '1.15.0');
+  const kim = Player(uid: 'kim', name: 'Kim', version: '1.15.0');
+  const ann = Player(uid: 'ann', name: 'Ann', version: '1.15.0');
   final people = {
     for (final p in [luca, sam, kim, ann]) p.uid: p,
   };
@@ -173,8 +173,7 @@ void main() {
     await kind('draw', 'move that draws, Crazy Eights (4 people)', 3);
     await ref.endMatch(luca, m['id']! as String);
     // The same way in the others: a hand each at the start, and the hand
-    // of whoever was given a card. Two-handed Spades writes both while the
-    // cards are drawn: the card just taken, and the next one offered.
+    // of whoever was given a card.
     await most(
       'start Go Fish (4 people)',
       10,
@@ -186,7 +185,6 @@ void main() {
     await kind('fish', 'fish, Go Fish (4 people)', 3);
     await ref.endMatch(luca, m['id']! as String);
     await most('start Spades (2 people)', 8, 5, 5, () async => m = await ref.startMatch(luca, two, 'spades'));
-    await kind('draw', 'draw, Spades (2 people)', 4);
     await kind('play', 'move, Spades (2 people)', 2);
     await ref.endMatch(luca, m['id']! as String);
     // Blitz: nearly every move ends a turn, and the next player draws.
@@ -232,8 +230,8 @@ void main() {
   // The Launch tab's counts and an error that spreads (1.14): they ride on
   // writes that happen anyway, or are saved a few minutes' worth at a time.
   test('the daily counts, and telling the moderators of an error', () async {
-    const new1 = Player(uid: 'new1', name: 'New', version: '1.14.0');
-    final body = {'installId': 'phone-new1', 'name': 'New', 'version': '1.14.0'};
+    const new1 = Player(uid: 'new1', name: 'New', version: '1.15.0');
+    final body = {'installId': 'phone-new1', 'name': 'New', 'version': '1.15.0'};
     await most('hello, a brand-new player', 3, 2, 4, () => ref.hello(new1, body));
     final id = await party([luca, sam]);
     final code = (await meter.inner.get('parties/$id'))!['code']! as String;
@@ -248,7 +246,7 @@ void main() {
     await meter.inner.transaction((tx) async => tx.set('mods/kim', {'since': 1}));
     var n = 0;
     Future<Doc> oops() =>
-        ref.oops(Player(uid: 'd${n++}', name: ''), {'error': 'Boom', 'stack': '#0 a', 'version': '1.14.0'});
+        ref.oops(Player(uid: 'd${n++}', name: ''), {'error': 'Boom', 'stack': '#0 a', 'version': '1.15.0'});
     await most('an error report', 1, 1, 2, oops);
     for (var i = 0; i < 19; i++) {
       await oops();

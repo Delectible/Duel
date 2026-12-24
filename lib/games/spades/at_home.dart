@@ -19,10 +19,8 @@ const spadesAtHome = HomeGuide(
     'Pick someone to deal. They shuffle and deal out the whole deck face down, one card at a time, going left, '
         'so everyone has 13 cards.',
     'Pick up your cards and sort them by suit. Spades are special in this game: they beat every other suit.',
-    'Just two of you? Don\'t deal. Put the shuffled deck face down between you. Take turns: look at the top card '
-        'and either keep it (then throw the next card away without looking at it) or throw it away and keep the '
-        'next card instead. Carry on until the deck is gone and you each have 13. Then bid and play as below, '
-        'each for yourself, with two cards in each trick.',
+    'Just two of you? Deal 13 cards each and put the other 26 aside, face down: nobody looks at them this hand. '
+        'Then bid and play as below, each for yourself, with two cards in each trick.',
   ],
   play: [
     'Bidding: starting with the player left of the dealer and going left, everyone says how many tricks they '

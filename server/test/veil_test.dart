@@ -96,7 +96,7 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
       rng: Random(seed),
       clock: () => now,
     );
-    Player person(int i) => Player(uid: 'u$i', name: 'Player $i', version: '1.14.0');
+    Player person(int i) => Player(uid: 'u$i', name: 'Player $i', version: '1.15.0');
     final all = [for (var i = 0; i < people; i++) person(i)];
     final watcher = person(9);
     // Everything each of them has been sent, as text.
@@ -251,11 +251,6 @@ List<(int, PlayingCard)>? _hiddenFrom(Object? g, Set<PlayingCard> seen) {
       hands.addAll(g.hands);
       deck.addAll(g.stock);
       seen.addAll(g.seen);
-      // Two-handed: the card on top is whoever's drawing it to see.
-      if (g.offered case final card?) {
-        deck.remove(card);
-        hands[g.turn] = [...hands[g.turn], card];
-      }
     case Blitz():
       hands.addAll(g.hands);
       deck.addAll(g.drawPile);

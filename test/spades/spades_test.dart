@@ -50,8 +50,18 @@ void main() {
     expect(g.turn, 0, reason: 'left of the dealer leads');
   });
 
-  test('two-handed draw: keep one, lose one, until both have 13', () {
+  test('two-handed: 13 each at once, the other 26 out of play', () {
     final g = Spades(players: 2, rng: Random(2), dealer: 0);
+    expect(g.phase, SpadesPhase.bid);
+    expect(g.turn, 1);
+    expect([for (final h in g.hands) h.length], [13, 13]);
+    expect(g.stock, hasLength(26));
+    expect({...g.hands[0], ...g.hands[1], ...g.stock}, hasLength(52));
+    expect(g.offered, isNull);
+  });
+
+  test('a game begun before 1.15, two-handed draw: keep one, lose one, until both have 13', () {
+    final g = Spades(players: 2, rng: Random(2), dealer: 0, picked: true);
     expect(g.phase, SpadesPhase.draw);
     expect(g.turn, 1);
     var turns = 0;

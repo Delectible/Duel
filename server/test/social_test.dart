@@ -8,9 +8,9 @@ import 'package:test/test.dart';
 /// Players (hello, restore, moving phones), friends, invites and
 /// notifications.
 void main() {
-  const luca = Player(uid: 'luca', name: 'Luca', version: '1.14.0');
-  const sam = Player(uid: 'sam', name: 'Sam', version: '1.14.0');
-  const eve = Player(uid: 'eve', name: 'Eve', version: '1.14.0');
+  const luca = Player(uid: 'luca', name: 'Luca', version: '1.15.0');
+  const sam = Player(uid: 'sam', name: 'Sam', version: '1.15.0');
+  const eve = Player(uid: 'eve', name: 'Eve', version: '1.15.0');
   late MemoryStore memory;
   late FakePusher pusher;
   late Referee ref;
@@ -62,7 +62,7 @@ void main() {
     expect(r['owner'], isTrue);
   }
 
-  group('a test notification (1.14.10)', () {
+  group('a test notification (1.15.0)', () {
     test('goes to the device that asked alone, though its app is open; a dead token is dropped', () async {
       await sayHello(luca, install: 'phone', fcm: 'tok-phone');
       await sayHello(luca, install: 'tablet', fcm: 'tok-tablet');

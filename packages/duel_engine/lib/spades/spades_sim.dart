@@ -69,18 +69,10 @@ class SpadesBidSim {
     return best;
   }
 
-  /// Everyone else's hand, guessed. Two-handed, the other player kept the
-  /// cards worth keeping more often (spades, high cards).
+  /// Everyone else's hand, guessed (two-handed, 26 cards are nobody's).
   List<List<PlayingCard>> _deal(Spades g, int me, List<PlayingCard> unseen) {
     final hands = [for (var p = 0; p < g.players; p++) <PlayingCard>[]];
     hands[me] = [...g.hands[me]];
-    if (g.players == 2) {
-      double weight(PlayingCard c) => (c.suit == Suit.spades && c.rank >= 8) || c.rank >= 12 ? 3 : 1;
-      final keyed = [for (final c in unseen) (pow(rng.nextDouble(), 1 / weight(c)).toDouble(), c)]
-        ..sort((a, b) => b.$1.compareTo(a.$1));
-      hands[1 - me] = [for (final k in keyed.take(13)) k.$2];
-      return hands;
-    }
     final pool = [...unseen]..shuffle(rng);
     var i = 0;
     for (var p = 0; p < g.players; p++) {

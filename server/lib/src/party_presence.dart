@@ -256,7 +256,8 @@ extension PartyPresence on Referee {
     // Their phones no longer get the deck's seed.
     'crazy8': (1, 14, 0),
     'gofish': (1, 14, 0),
-    'spades': (1, 14, 0),
+    // Two players are dealt 13 each (they used to draw them one by one).
+    'spades': (1, 15, 0),
     'blitz': (1, 14, 0),
   };
 

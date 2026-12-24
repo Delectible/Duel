@@ -23,7 +23,7 @@ Finder playable() => find.byWidgetPredicate(
       w.onTap != null,
 );
 
-/// Plays to the end: keeps every other card drawn, takes the suggested
+/// Plays to the end: takes the suggested
 /// bid, plays the first card it may. [onStep] runs every frame.
 Future<int> playGame(WidgetTester tester, {Future<void> Function(int i)? onStep}) async {
   var hands = 0;
@@ -34,9 +34,6 @@ Future<int> playGame(WidgetTester tester, {Future<void> Function(int i)? onStep}
     if (has(const Key('next hand'))) {
       hands++;
       await tester.tap(find.byKey(const Key('next hand')));
-    } else if (has(const Key('draw keep'))) {
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.tap(find.byKey(Key(i.isEven ? 'draw keep' : 'draw pass')));
     } else if (has(const Key('bid'))) {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.byKey(const Key('bid')));
@@ -53,15 +50,10 @@ void main() {
       testWidgets('Spades with $bots bots on $phone plays to the end', (tester) async {
         usePhone(tester, size);
         await tester.pumpWidget(app(bots, seed: bots));
-        var shotBid = false, shotPlay = false, shotDraw = false;
+        var shotBid = false, shotPlay = false;
         final hands = await playGame(
           tester,
           onStep: (i) async {
-            if (!shotDraw && has(const Key('draw keep'))) {
-              shotDraw = true;
-              await tester.pump(const Duration(milliseconds: 300));
-              await shot(tester, 'spades_${bots}bots_draw_$phone');
-            }
             if (!shotBid && has(const Key('bid'))) {
               shotBid = true;
               await tester.pump(const Duration(milliseconds: 300));
@@ -130,7 +122,6 @@ void main() {
         var took = 0;
         for (var i = 0; i < 6000 && took < 2; i++) {
           await tester.pump(const Duration(milliseconds: 50));
-          if (has(const Key('draw keep'))) await tester.tap(find.byKey(const Key('draw keep')));
           if (has(const Key('bid'))) {
             await tester.pump(const Duration(milliseconds: 300));
             await tester.tap(find.byKey(const Key('bid')));
