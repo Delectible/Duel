@@ -64,6 +64,24 @@ const wheel = async (page, by) => { await page.mouse.move(206, 600); for (let i 
   await wheel(fast.page, 60);
   d = await apart(fast.page, before, await fast.page.screenshot());
   say(d > 0.05, 'home scrolls', d);
+  // A finger drags the page: as many pixels as the finger went, one move a
+  // beat at most, and a flick glides on.
+  const touch = await fast.ctx.newCDPSession(fast.page), put = (type, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: y === null ? [] : [{ x: 206, y }] });
+  const heard = await fast.page.evaluate(() => {
+    window.ys = [];
+    window.addEventListener('pointermove', (e) => { if (!e.isTrusted) window.ys.push([e.timeStamp, e.clientY]); });
+    return window.duelFrames.moves;
+  });
+  const calm = await fast.page.screenshot();
+  await put('touchStart', 300);
+  for (let y = 300; y <= 700; y += 20) { await put('touchMove', y); await fast.page.waitForTimeout(12); }
+  await put('touchEnd', null);
+  await fast.page.waitForTimeout(1500);
+  const ys = await fast.page.evaluate(() => window.ys);
+  const steady = ys.every((p, i) => !i || (p[0] > ys[i - 1][0] && p[1] >= ys[i - 1][1]));
+  say((await fast.state()).moves - heard > 5 && steady && ys.length && Math.abs(ys[ys.length - 1][1] - 700) < 21, 'a finger: moves in order, to where it let go', JSON.stringify(ys));
+  d = await apart(fast.page, calm, await fast.page.screenshot());
+  say(d > 0.05, 'a finger drags the page', d);
   const n = (await fast.state()).shown;
   await fast.page.waitForTimeout(1500);
   say((await fast.state()).shown - n < 80, 'a still page asks for little');

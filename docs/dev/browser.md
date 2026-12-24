@@ -70,5 +70,11 @@ default there); a worker's `requestAnimationFrame` isn't held
 `requestAnimationFrame` and for Flutter's on-screen canvas context, so
 Flutter itself is unchanged; look at both again when Flutter moves
 (`frame_service.dart`, `render_canvas.dart`). It relies on how Chrome
-behaves today. Check: `tool/web/frames.cjs`; the real rate only shows on a
+behaves today. Measured on the Pixel: 120, unless battery saver is on (then
+the screen itself is at 60). Frames on time can still step unevenly, so
+pictures are shown a fixed two beats after they were asked for (one at 60),
+and touch moves, which come on Chrome's rhythm, are held back and worked out
+for each beat (5 ms before it, as Android does for apps).
+`tool/web/frames_sim.cjs` runs the real script on a pretend 120 Hz clock and
+measures how even the steps are. Check: `tool/web/frames.cjs`; the real rate only shows on a
 phone (Performance > Copy: "Faster frames" and "drawn at N Hz").

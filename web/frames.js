@@ -4,7 +4,11 @@
 // requestAnimationFrame, and whatever the page puts on a canvas. A worker
 // isn't held, so with the trial on a worker
 //   - says when to draw (it stands in for requestAnimationFrame), and
-//   - shows Flutter's finished pictures (it's given the canvas).
+//   - shows Flutter's finished pictures (it's given the canvas), each a
+//     fixed number of beats after it was asked for: shown as they come, one
+//     done just before a beat and the next just after make uneven steps.
+// A finger's moves come on Chrome's rhythm, not on these beats: each beat
+// gets one, worked out for its own moment (as Android does for its apps).
 // Flutter asks for frames and shows them in one place each
 // (frame_service.dart, render_canvas.dart), so nothing in it is changed.
 // Whatever goes wrong, frames come from the page again; if the pictures
@@ -23,43 +27,56 @@
     clock: 'page',
     hz: 0, // the worker's own rate, once it's known
     shown: 0, // pictures put on screen
+    slipped: 0, // of them, after the beat they were meant for
+    moves: 0, // finger moves, one a beat
     set: function (v) { try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch (e) { /* stays */ } },
   };
   if (!on || !can) return;
 
   function work() {
-    var canvases = {}, awake = false, idle = 0, last = 0;
+    var canvases = {}, awake = false, idle = 0, last = 0, beat = 0, slipped = 0;
     function show(c, picture) {
       if (c.el.width !== picture.width) c.el.width = picture.width;
       if (c.el.height !== picture.height) c.el.height = picture.height;
       c.to.transferFromImageBitmap(picture);
-      c.fresh = true;
+      c.shownAt = beat;
+    }
+    // The newest picture whose beat has come; any before it are too old.
+    function due(c) {
+      var p = null;
+      while (c.line.length && c.line[0].due <= beat) {
+        if (p) p.picture.close();
+        p = c.line.shift();
+      }
+      if (p) show(c, p.picture);
     }
     function tick(t) {
-      for (var id in canvases) {
-        var c = canvases[id];
-        c.fresh = false;
-        if (c.next) { var p = c.next; c.next = null; show(c, p); }
-      }
-      postMessage({ t: performance.timeOrigin + t, gap: last ? t - last : 0 });
+      beat++;
+      for (var id in canvases) due(canvases[id]);
+      postMessage({ t: performance.timeOrigin + t, gap: last ? t - last : 0, beat: beat, slipped: slipped });
       last = t;
       // A few more beats once nobody asks, so a pause of a frame or two
       // costs no start; then it sleeps (no beats, no battery).
       if (++idle < 8) requestAnimationFrame(tick);
-      else { awake = false; last = 0; }
+      else {
+        awake = false;
+        last = 0;
+        for (var k in canvases) canvases[k].line.forEach(function (p) { p.due = 0; }), due(canvases[k]);
+      }
     }
     onmessage = function (e) {
       var m = e.data;
       if (m.canvas) {
-        canvases[m.id] = { el: m.canvas, to: m.canvas.getContext('bitmaprenderer'), next: null, fresh: false };
+        canvases[m.id] = { el: m.canvas, to: m.canvas.getContext('bitmaprenderer'), line: [], shownAt: -1 };
       } else if (m.picture) {
         var c = canvases[m.id];
-        // One picture a beat: a second waits for the next, a third takes its place.
-        if (!c.fresh || !awake) return show(c, m.picture);
-        if (c.next) c.next.close();
-        c.next = m.picture;
-      } else if (m.gone) {
-        delete canvases[m.id];
+        if (m.due < beat) slipped++;
+        c.line.push(m);
+        // Late, or nothing is moving: now (once a beat; else with the next).
+        if (!awake || (m.due <= beat && c.shownAt !== beat)) {
+          if (!awake) m.due = 0;
+          due(c);
+        }
       }
       idle = 0;
       if (!awake) { awake = true; requestAnimationFrame(tick); }
@@ -75,6 +92,7 @@
   var pageFrame = window.requestAnimationFrame.bind(window);
   var pageCancel = window.cancelAnimationFrame.bind(window);
   var waiting = new Map(), ids = 1e9, missed = 0, watch = 0, gaps = [], newest = 0, given = 0;
+  var beat = 0, lead = 1, asked = []; // the beats Flutter drew for, oldest first
   state.on = true;
   state.clock = 'worker';
 
@@ -97,8 +115,19 @@
       byPage();
     }, 400);
   }
+  // Which beat a finished picture is for: Flutter finishes them in order,
+  // and may leave one out, so nothing older than three beats counts.
+  function meant() {
+    while (asked.length && asked[0] < beat - 3) asked.shift();
+    return (asked.length ? asked.shift() : beat) + lead;
+  }
   worker.onmessage = function (e) {
     missed = 0;
+    beat = e.data.beat;
+    state.slipped = e.data.slipped;
+    // Building and drawing side by side take most of a beat at 120: two
+    // beats' room there, one at 60.
+    if (e.data.gap > 2) lead = e.data.gap < 11 ? 2 : 1;
     if (e.data.gap > 2 && e.data.gap < 40) {
       gaps.push(e.data.gap);
       if (gaps.length >= 60) {
@@ -107,7 +136,11 @@
         gaps = [];
       }
     }
-    if (state.clock === 'worker') run(e.data.t - performance.timeOrigin);
+    if (state.clock !== 'worker') return;
+    var t = e.data.t - performance.timeOrigin;
+    fingers(t);
+    if (waiting.size) asked.push(beat);
+    run(t);
   };
   worker.onerror = function () {
     state.clock = 'page';
@@ -122,6 +155,83 @@
     return ids;
   };
   window.cancelAnimationFrame = function (id) { if (!waiting.delete(id)) pageCancel(id); };
+
+  // A finger down: its moves are kept back and Flutter hears one a beat, for
+  // where the finger was 5 ms before it, or, when the last word is older
+  // than that, where it was heading (8 ms on at most): what Android's own
+  // apps get.
+  var touching = new Map(), ours = null;
+  function at(line, t) {
+    var n = line.length, b = line[n - 1];
+    if (n < 2) return { x: b.x, y: b.y, t: b.t };
+    var i = n - 1;
+    while (i > 1 && line[i - 1].t > t) i--;
+    var a = line[i - 1];
+    b = line[i];
+    var gap = b.t - a.t;
+    if (t <= a.t) return a;
+    if (gap < 2 || gap > 40) return line[n - 1];
+    if (t > b.t) t = Math.min(t, b.t + Math.min(8, gap / 2));
+    var k = (t - a.t) / gap;
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, t: t };
+  }
+  function move(f, p) {
+    if (p.t <= f.said) return;
+    f.said = p.t;
+    if (p.x === f.x && p.y === f.y) return;
+    f.x = p.x;
+    f.y = p.y;
+    var o = f.last, e = new PointerEvent('pointermove', {
+      bubbles: true, cancelable: true, composed: true, view: window,
+      pointerId: o.pointerId, pointerType: 'touch', isPrimary: o.isPrimary, button: -1, buttons: 1,
+      pressure: o.pressure, width: o.width, height: o.height, clientX: p.x, clientY: p.y, screenX: p.x, screenY: p.y,
+    });
+    Object.defineProperty(e, 'timeStamp', { value: p.t });
+    ours = e;
+    state.moves++;
+    try { f.target.dispatchEvent(e); } finally { ours = null; }
+  }
+  function fingers(t) {
+    touching.forEach(function (f) { if (f.line.length) move(f, at(f.line, t - 5)); });
+  }
+  function heard(f, e) {
+    var end = f.line[f.line.length - 1];
+    if (end && e.timeStamp <= end.t) return;
+    f.line.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+    if (f.line.length > 12) f.line.shift();
+    f.last = e;
+    if (state.clock === 'worker') { worker.postMessage({ wake: 1 }); }
+  }
+  function hear(kind, f) { window.addEventListener(kind, f, { capture: true, passive: true }); }
+  hear('pointerdown', function (e) {
+    if (e.pointerType !== 'touch' || state.clock !== 'worker') return;
+    var from = e.composedPath()[0] || e.target;
+    touching.set(e.pointerId, { target: from, last: e, said: e.timeStamp, x: e.clientX, y: e.clientY, line: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] });
+  });
+  // (As the screen feels them, not saved up for the page's own frame.)
+  hear('pointerrawupdate', function (e) {
+    var f = touching.get(e.pointerId);
+    if (!f) return;
+    var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (all.length ? all : [e]).forEach(function (c) { heard(f, c); });
+  });
+  hear('pointermove', function (e) {
+    var f = touching.get(e.pointerId);
+    if (!f || e === ours) return;
+    var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (all.length ? all : [e]).forEach(function (c) { heard(f, c); });
+    if (state.clock === 'worker') return e.stopImmediatePropagation();
+    touching.delete(e.pointerId);
+  });
+  // Up: first the last place it really was, so a flick keeps its speed.
+  ['pointerup', 'pointercancel'].forEach(function (kind) {
+    hear(kind, function (e) {
+      var f = touching.get(e.pointerId);
+      if (!f) return;
+      touching.delete(e.pointerId);
+      if (kind === 'pointerup') move(f, f.line[f.line.length - 1]);
+    });
+  });
 
   // Flutter's canvas on the page: from its first picture on, the worker's.
   var context = HTMLCanvasElement.prototype.getContext;
@@ -141,7 +251,7 @@
       transferFromImageBitmap: function (picture) {
         if (!picture) return;
         state.shown++;
-        worker.postMessage({ picture: picture, id: id }, [picture]);
+        worker.postMessage({ picture: picture, id: id, due: meant() }, [picture]);
       },
     });
   };
