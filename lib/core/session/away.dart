@@ -164,8 +164,12 @@ abstract final class IdleWatch {
     }
   }
 
+  /// Told of every tap and key (the account counts minutes played).
+  static VoidCallback? onInput;
+
   /// A tap or a key: you're here (the question stays until answered).
   static void input() {
+    onInput?.call();
     if (!prompt.value) _owed = Duration.zero;
   }
 

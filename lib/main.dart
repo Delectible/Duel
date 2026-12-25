@@ -231,6 +231,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     _applySound();
     // "Are you still here?": any tap or key counts.
     IdleWatch.start();
+    IdleWatch.onInput = () => widget.account.touched(DateTime.now());
     widget.setup.addListener(_partyChanged);
     WebPage.elsewhere.addListener(_setAway);
     _party = widget.party;

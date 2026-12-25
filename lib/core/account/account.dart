@@ -20,6 +20,8 @@ import '../store/daily.dart';
 import '../store/shop.dart';
 import '../theme/toon.dart';
 
+part 'humanity.dart';
+
 /// How money is shown. One pip is one of anything: it's display only.
 enum CurrencyChoice {
   pips('Pips', 'Duel’s own'),
@@ -254,6 +256,11 @@ class Account extends ChangeNotifier {
   /// The day (yyyy-mm-dd, this device's clock) Duel was last opened here.
   String? _opened;
 
+  /// For [Humanity]: the days Duel was opened here, the minutes with a tap
+  /// in them, moves in bot games. This device only, never sent.
+  int _days = 0, _minutes = 0, _moves = 0;
+  int? _lastMinute;
+
   /// Duel has been opened at [now]: true the first time that day (and the
   /// first time ever), when the whole launch animation plays; after that
   /// its short cut. Quiet: nothing on screen follows it.
@@ -261,6 +268,7 @@ class Account extends ChangeNotifier {
     final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     if (_opened == day) return false;
     _opened = day;
+    if (_days < 9) _days++;
     _save();
     return true;
   }
@@ -273,6 +281,7 @@ class Account extends ChangeNotifier {
 
   Map<String, Object?> get _ui => {
     if (_opened != null) 'opened': _opened,
+    if (_days + _minutes + _moves > 0) 'human': [_days, _minutes, _moves],
     if (!_haptics) 'haptics': false,
     if (_reduceMotion) 'calm': true,
     if (_fourColours) 'suits4': true,
@@ -305,7 +314,13 @@ class Account extends ChangeNotifier {
     _lastTabs.clear();
     _notes.clear();
     _opened = null;
+    _days = _minutes = _moves = 0;
     if (j is! Map) return;
+    if (j['human'] case [final int days, final int minutes, final int moves]) {
+      _days = days;
+      _minutes = minutes;
+      _moves = moves;
+    }
     ((j['notes'] as Map?) ?? const {}).forEach((k, v) {
       if (v is String) _notes['$k'] = v;
     });

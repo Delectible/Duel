@@ -112,6 +112,7 @@ class BotGameSlot {
   /// moments, like Hold'em between hands, calls it itself.)
   void keep(StakeTicket ticket, Map<String, Object?> data) {
     if (ticket.settled) return;
+    account.moved();
     account.saveBotGame({
       'game': game,
       'bots': bots,

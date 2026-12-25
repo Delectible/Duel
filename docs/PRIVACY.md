@@ -168,11 +168,12 @@ error reports. The fuller debug log stays on your device unless you copy
 it into a message to us yourself.
 
 **Telling people from robots.** App stores open Duel with test robots,
-which show up as players. So that they can be removed, moderators see
-whether a player came back another day, has friends or a backup, and how
-many games they've finished (just the number). It decides nothing by
-itself for a person who plays; a player seen for under an hour, with none
-of that, is deleted a day later.
+which show up as players. Your device works out how sure it is that a
+person is playing (from things like time played, games finished and
+settings changed) and sends only that number, 0 to 100, never what it's
+made of. Moderators see it, with whether a player came back another day
+or has friends or a backup, to remove the robots. A player seen for under
+an hour, with none of that, is deleted a week later.
 
 **Counting how Duel is doing.** Our server adds up, for each day, how many
 people opened Duel, how many were new, how many of those reached a party,

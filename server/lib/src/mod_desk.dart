@@ -309,7 +309,7 @@ class ModDesk {
       'friendCode': d['friendCode'],
       'friends': friends is List ? friends.length : (d['friendCount'] is int ? d['friendCount'] : null),
       'push': Outbox.tokens(d).isNotEmpty,
-      if (d['played'] is int) 'played': d['played'],
+      if (d['human'] is int) 'human': d['human'],
     };
   }
 
@@ -493,12 +493,16 @@ class ModDesk {
   });
 
   /// [_player] with whether there seems to be a person behind it: `who`
-  /// ([Who]) and why (`signs`). One more read for those with no other sign
-  /// (their friends list).
+  /// ([Who]) and why (`signs`). One more read each (their friends list).
   Future<Doc> _judged(Found f, {bool? friends}) async {
     var signs = Who.signsOf(f.doc, friends: friends ?? false);
-    if (signs.isEmpty && friends == null && await _hasFriends(f.id)) signs = ['friends'];
-    return {..._player(f), 'who': Who.of(f.doc, signs, _now).name, 'signs': signs};
+    if (friends == null && await _hasFriends(f.id)) signs = [...signs, 'friends'];
+    return {
+      ..._player(f),
+      'who': Who.of(f.doc, signs, _now).name,
+      'signs': signs,
+      'confidence': Who.confidence(f.doc, signs),
+    };
   }
 
   Future<bool> _hasFriends(String uid) async =>
@@ -1127,7 +1131,7 @@ class ModDesk {
       ),
       'forgetUnnamed' => ('unnamed players', await _forgetUnnamed()),
       'forgetPlayer' => (about = who(), await _forgetPlayer(who())),
-      'forgetVisits' => ('one-visit players', await _forgetVisits(_words(body['uids'], most: maxClear))),
+      'forgetBots' => ('likely bots', await _forgetBots(_words(body['uids'], most: maxClear))),
       'revokeMod' => (about = who(), await _revoke(who())),
       'notice' => (
         'notice',
@@ -1289,16 +1293,16 @@ class ModDesk {
     return {'forgotten': forgotten, 'kept': kept};
   }
 
-  /// Forgets those of [uids] who still look like one visit ([Who.visit]:
+  /// Forgets those of [uids] who still look like a bot ([Who.bot]:
   /// looked at again now) and are nowhere at the moment.
-  Future<Doc> _forgetVisits(List<String> uids) async {
+  Future<Doc> _forgetBots(List<String> uids) async {
     var forgotten = 0, kept = 0;
     for (final uid in uids) {
       final p = await store.get('players/$uid');
       if (p == null) continue;
       final signs = Who.signsOf(p, friends: await _hasFriends(uid));
       final seen = p['seen'];
-      if (Who.of(p, signs, _now) != Who.visit ||
+      if (Who.of(p, signs, _now) != Who.bot ||
           (seen is int && _now - seen < unnamedQuiet.inMilliseconds) ||
           await store.get('mods/$uid') != null ||
           await _somewhere(uid, p)) {
@@ -1329,10 +1333,10 @@ class ModDesk {
   /// Play's pre-launch robots (a new one each build, typing a name), or
   /// someone who tried Duel once and left.
   static const oneVisit = Duration(hours: 1);
-  static const visitorGone = Duration(days: 1);
+  static const visitorGone = Duration(days: 7);
 
   /// Forgets one-visit players (see [oneVisit]) with no friends, party,
-  /// seat or moderator role. Each player is read once, the day after they
+  /// seat or moderator role. Each player is read once, a week after they
   /// were last seen: `sweeps/visitors` keeps how far it has got.
   Future<int> _oneVisitors() async {
     final now = _now;
@@ -1367,7 +1371,8 @@ class ModDesk {
       // Backed up: they mean to come back.
       if (Backups.linksOf(p).isNotEmpty) continue;
       if (await store.get('mods/${f.id}') != null) continue;
-      if (Who.signsOf(p, friends: await _hasFriends(f.id)).isNotEmpty) continue;
+      final signs = Who.signsOf(p, friends: await _hasFriends(f.id));
+      if (Who.of(p, signs, now) != Who.bot) continue;
       await _forget(f.id, p);
       forgotten++;
     }

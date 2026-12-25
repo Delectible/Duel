@@ -32,20 +32,13 @@ class PlayerRow extends StatelessWidget {
         if (live) const Tag('live', color: Toon.green),
         if (p['platform'] != null) Tag('${p['platform']}', color: Toon.teal),
         if (p['version'] != null) Tag('${p['version']}', color: Toon.card),
-        if (WhoIs.of(p) case final w?)
-          Tag(
-            w.label.toLowerCase(),
-            color: switch (w) {
-              WhoIs.real => Toon.yellow,
-              WhoIs.fresh => Toon.card,
-              WhoIs.visit => Toon.grey,
-            },
-          ),
+        // Players are the norm: only the odd ones are marked.
+        if (WhoIs.of(p) == WhoIs.bot) const Tag('likely a bot', color: Toon.orange),
       ],
       lines: [
         live ? doing(p['doing']) : '${didLast(p['doing'])} · seen ${ago(asInt(p['seen']))}',
         '${short(p['uid'])}${p['friendCode'] != null ? ' · ${p['friendCode']}' : ''}'
-            '${WhoIs.why(p).isEmpty ? '' : ' · ${WhoIs.why(p)}'}',
+            '${p['friends'] != null ? ' · ${p['friends']} friends' : ''}',
       ],
       onTap: () => showPlayerSheet(context, controller, '${p['uid']}'),
     );
@@ -164,24 +157,23 @@ class _PlayersTabState extends State<PlayersTab> {
           ),
           const SizedBox(height: 8),
           Text(switch (c.who) {
-            WhoIs.real => 'Came back another day, has a friend, finished games, or backed up: robots don’t.',
-            WhoIs.fresh => 'First seen in the last day, with nothing yet to tell a person from a robot.',
-            WhoIs.visit =>
-              'Came one day, did nothing a robot wouldn’t, and hasn’t been back: mostly the stores’ test '
-                  'robots and reviewers (new ones with every build).',
-            null =>
-              'Store robots and reviewers visit once. Real people come back, add friends or finish games.',
+            WhoIs.real => 'At least 0.6 sure there’s a person: tap one to see why.',
+            WhoIs.fresh => 'Here less than two days, and too little yet to tell a person from a robot.',
+            WhoIs.bot =>
+              'Had two days and stayed under 0.6: mostly the stores’ test robots. Someone who only tried '
+                  'Duel for a minute looks the same.',
+            null => 'New players get two days before anyone is marked “likely a bot”.',
           }, style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted)),
-          if (c.who == WhoIs.visit && c.players.isNotEmpty) ...[
+          if (c.who == WhoIs.bot && c.players.isNotEmpty) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: ToonButton(
-                key: const Key('mod remove visits'),
+                key: const Key('mod remove bots'),
                 color: Toon.card,
                 radius: 10,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                onPressed: () => unawaited(_forgetVisits(context, c)),
+                onPressed: () => unawaited(_forgetBots(context, c)),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -226,24 +218,24 @@ class _PlayersTabState extends State<PlayersTab> {
   }
 }
 
-/// Removes the one-visit players listed (200 at a time). The referee looks
+/// Removes the likely bots listed (200 at a time). The referee looks
 /// at each again first: anyone who has shown up since stays.
-Future<void> _forgetVisits(BuildContext context, ModController c) async {
+Future<void> _forgetBots(BuildContext context, ModController c) async {
   final uids = [for (final p in c.players.take(200)) '${p['uid']}'];
   final reason = await confirmAction(
     context,
     title: 'Remove ${uids.length == 1 ? 'this player' : 'these ${uids.length} players'}?',
     text:
-        'They came on one day, showed no sign of a person and haven’t been back. Their player, friend '
-        'code, pips and synced progress go. Anyone back since, with friends or in a game is kept. If a '
-        'real person returns, their app starts again online as a new player.',
+        'They had two days and did little a robot wouldn’t. Their player, friend code, pips and synced '
+        'progress go. Anyone who has shown otherwise since, or is in a game, is kept. If a real person '
+        'returns, their app starts again online as a new player.',
     go: 'Remove',
     icon: Icons.person_off_rounded,
   );
   if (reason == null || !context.mounted) return;
   await runAction(
     context,
-    () => c.act({'kind': 'forgetVisits', 'uids': uids, if (reason.isNotEmpty) 'reason': reason}),
+    () => c.act({'kind': 'forgetBots', 'uids': uids, if (reason.isNotEmpty) 'reason': reason}),
     'Removed (the log says how many)',
   );
 }
@@ -558,15 +550,17 @@ class _PlayerSheetState extends State<_PlayerSheet> {
         if (isLive(p)) ('Doing', doing(p['doing'])) else ('Last', didLast(p['doing'])),
         ('Last seen', when(p['seen'])),
         ('Joined', when(p['created'])),
-        if (WhoIs.of(p) case final w?)
+        if (p['confidence'] case final num n)
           (
-            'A person?',
-            switch (w) {
-              WhoIs.real => 'Likely: ${WhoIs.why(p)}',
-              WhoIs.fresh => 'Too new to tell',
-              WhoIs.visit => 'Probably not: one visit, no sign of one',
-            },
+            'Real player confidence',
+            '${n.toStringAsFixed(2)} · ${switch (WhoIs.of(p)) {
+              WhoIs.bot => 'likely a bot',
+              WhoIs.fresh => 'too new to tell',
+              _ => 'probably real',
+            }}',
           ),
+        if (WhoIs.why(p) case final why when why.isNotEmpty) ('Because', why),
+        ('Friends', '${p['friends'] ?? '—'}'),
         ('Pips', d['balance'] == null ? 'no wallet yet' : chips(asInt(d['balance'])!)),
         // A report from their device was over what play can make (1.13).
         if (d['walletFlag'] case final Map<Object?, Object?> f)

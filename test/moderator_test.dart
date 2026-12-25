@@ -660,6 +660,10 @@ class FakeModApi implements ModApi {
         'player': {
           ...player('${body['uid']}', 'Sam', doing: {'kind': 'cash', 'id': 'kitchen'}),
           'known': true,
+          'who': 'real',
+          'signs': ['back', 'device'],
+          'human': 70,
+          'confidence': 0.88,
         },
         'balance': 1200,
         'mod': false,
@@ -898,6 +902,8 @@ void main() {
     await open(tester, const Key('mod tab overview'));
     await open(tester, const Key('mod player u2'));
     expect(find.byKey(const Key('mod player sheet')), findsOneWidget);
+    expect(find.text('0.88 · probably real'), findsOneWidget);
+    await shot(tester, 'mod_player_sheet');
     await open(tester, const Key('mod pips'));
     await tester.enterText(find.byKey(const Key('mod field')), '500');
     await tester.pump();
@@ -1064,7 +1070,7 @@ void main() {
     );
   }
 
-  testWidgets('players: marked as people or not, filtered, and the one-visit ones removed', (tester) async {
+  testWidgets('players: only likely bots are marked, filtered and removed', (tester) async {
     usePhone(tester, phones['pixel9pro']!);
     final api = FakeModApi();
     Doc judged(String uid, String name, String who, List<String> signs, [String platform = 'android']) => {
@@ -1072,7 +1078,7 @@ void main() {
       'who': who,
       'signs': signs,
     };
-    final robots = [judged('r1', 'Alex', 'visit', []), judged('r2', '李伟', 'visit', [], 'ios')];
+    final robots = [judged('r1', 'Alex', 'bot', []), judged('r2', '李伟', 'bot', [], 'ios')];
     api.answers['players'] = {
       'at': 0,
       'next': null,
@@ -1085,25 +1091,25 @@ void main() {
     await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
     await settle(tester);
     await open(tester, const Key('mod tab players'));
-    expect(find.textContaining('came back another day, has friends'), findsOneWidget);
-    expect(find.byKey(const Key('mod remove visits')), findsNothing);
+    expect(find.text('likely a bot'), findsNWidgets(2));
+    expect(find.byKey(const Key('mod remove bots')), findsNothing);
     await shot(tester, 'mod_players');
 
     api.answers['players'] = {'at': 0, 'next': null, 'looked': 212, 'players': robots};
-    await open(tester, const Key('mod players who WhoIs.visit'));
-    expect(api.calls.last.$2, {'who': 'visit'});
+    await open(tester, const Key('mod players who WhoIs.bot'));
+    expect(api.calls.last.$2, {'who': 'bot'});
     expect(find.text('Sam'), findsNothing);
     expect(find.text('2 of the last 212 seen'), findsOneWidget);
-    await shot(tester, 'mod_players_visits');
-    await open(tester, const Key('mod remove visits'));
+    await shot(tester, 'mod_players_bots');
+    await open(tester, const Key('mod remove bots'));
     await tester.tap(find.text('Remove'));
     await settle(tester);
     expect(api.calls.where((c) => c.$1 == 'action').last.$2, {
-      'kind': 'forgetVisits',
+      'kind': 'forgetBots',
       'uids': ['r1', 'r2'],
     });
     await open(tester, const Key('mod players on ios'));
-    expect(api.calls.last.$2, {'who': 'visit', 'platform': 'ios'});
+    expect(api.calls.last.$2, {'who': 'bot', 'platform': 'ios'});
     expect(tester.takeException(), isNull);
   });
 

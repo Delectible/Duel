@@ -472,7 +472,7 @@ void main() {
       expect(store.docs['boards/gone2'], isNull);
     });
 
-    test('one-visit players (pre-launch robots) are forgotten a day later; others stay', () async {
+    test('one-visit players (pre-launch robots) are forgotten a week later; others stay', () async {
       Future<void> put(String path, Map<String, Object?> doc) =>
           store.transaction((tx) async => tx.set(path, doc));
       final t = now.millisecondsSinceEpoch;
@@ -506,16 +506,16 @@ void main() {
         'at': {'kind': 'cash', 'id': 'micro'},
         'party': 'ended',
       });
-      await put('players/player', {...player('Di', t, t + 600000), 'played': 4});
+      await put('players/player', {...player('Di', t, t + 600000), 'human': 60});
       await put('players/backed', {
         ...player('Lu', t, t + 600000),
         'games': {'play': 'link'},
       });
       now = now.add(const Duration(hours: 3, minutes: 5));
-      expect(await desk.sweep(), containsPair('visitors', 0), reason: 'not gone a day yet');
+      expect(await desk.sweep(), containsPair('visitors', 0), reason: 'not gone a week yet');
       expect(store.docs['players/robot'], isNotNull);
 
-      now = now.add(const Duration(days: 1, hours: 1));
+      now = now.add(const Duration(days: 7, hours: 1));
       expect(await desk.sweep(), containsPair('visitors', 2));
       expect(store.docs['players/robot'], isNull);
       expect(store.docs['players/ghost'], isNull);
@@ -547,7 +547,7 @@ void main() {
       expect(store.docs['parties/${fresh['id']}'], isNotNull);
     });
 
-    test('is it a person? marked with why, filtered, and one-visit players removed', () async {
+    test('is it a person? likely bots are marked, filtered and removed', () async {
       final t = now.millisecondsSinceEpoch;
       const h = 3600000;
       Future<void> put(String path, Map<String, Object?> doc) =>
@@ -564,8 +564,8 @@ void main() {
       await put('friends/pal', {
         'list': {'back': 1},
       });
-      await put('players/gamer', player(80, 79, {'played': 3, 'platform': 'ios'}));
-      await put('players/robot', player(80, 78));
+      await put('players/gamer', player(80, 79, {'human': 70, 'platform': 'ios'}));
+      await put('players/robot', player(80, 78, {'human': 40}));
       await put('players/apple', player(80, 77, {'platform': 'ios'}));
       await put('players/today', player(3, 3));
 
@@ -578,10 +578,10 @@ void main() {
       final all = await list({});
       expect(all['back'], ('real', 'back'));
       expect(all['pal'], ('real', 'friends'));
-      expect(all['gamer'], ('real', 'games'));
-      expect(all['robot'], ('visit', ''));
+      expect(all['gamer'], ('real', 'device'));
+      expect(all['robot'], ('bot', ''));
       expect(all['today'], ('fresh', ''));
-      expect((await list({'who': 'visit'})).keys, unorderedEquals(['robot', 'apple']));
+      expect((await list({'who': 'bot'})).keys, unorderedEquals(['robot', 'apple']));
       expect((await list({'who': 'real', 'platform': 'ios'})).keys, ['gamer']);
       expect((await list({'platform': 'ios'})).keys, unorderedEquals(['gamer', 'apple']));
 
@@ -589,7 +589,7 @@ void main() {
         'action',
         as: 'mod',
         body: {
-          'kind': 'forgetVisits',
+          'kind': 'forgetBots',
           'uids': ['robot', 'apple', 'today', 'pal', 'back', 'nobody'],
         },
       );

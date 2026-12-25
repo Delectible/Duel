@@ -16,6 +16,7 @@ export 'src/google_client.dart';
 export 'src/mahjong_game.dart';
 export 'src/mod_desk.dart';
 export 'src/mod_password.dart';
+export 'src/mod_who.dart';
 export 'src/name_screen.dart';
 export 'src/party_games.dart';
 export 'src/poker_game.dart';

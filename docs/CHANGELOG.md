@@ -918,14 +918,18 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **89.5 The moderator log folds repeats**: a run of sweeps is one line
   ("12 sweeps", what they tidied between them, when); a tap shows each.
   Filtered to Upkeep, or searching, every one shows as before.
-- [~] **89.6 Is this player real?** (moderator, Players; "there's a ton of
-  weird players"): each is marked "likely real" with why (came back
-  another day, friends, party games, finished games, a backup, a second
-  device), "new today" (too soon to tell) or "one visit"; filters by that
-  and by Android / iPhone / browser; "Remove these" for the one-visit
-  ones, each checked again first. The "away" tag is gone from the list: it
-  only meant the app had said it was put away. Apps now say how many games
-  they've finished.
+- [~] **89.6 "Likely a bot"** (moderator, Players; "there's a ton of weird
+  players"; Luca: real is the norm, so tag only the others, let the
+  device rate itself, and show a "real player confidence" of 0 to 1): under
+  0.6 two days after they first came is tagged "likely a bot"; nobody else
+  is. It's made of the device's own number (`Humanity`: minutes played,
+  days, games finished, how far into bot games, stakes, settings, buys;
+  only the total, in tens, is sent) and what the referee knows (another
+  day, friends, party games, a backup, a second device). In the player's
+  info with the reasons. Filters: Players / New / Likely a bot, and
+  Android / iPhone / Browser. "Remove these" checks each again first; the
+  sweep takes the under-an-hour ones after a week (was a day). The "away"
+  tag is gone: it only meant the app had said it was put away.
 - [~] **89.7 Fix: vanished robots stayed for good**: the hourly sweep kept
   any one-visit player whose record still said "in a party" or "at a
   table", which nobody clears for a phone that just vanishes. It now looks

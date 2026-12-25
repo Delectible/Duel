@@ -43,9 +43,9 @@ enum ModTab {
 /// Whether there seems to be a person behind a player, as the referee
 /// judges it (`who`, with its reasons in `signs`).
 enum WhoIs {
-  real('Likely real'),
-  fresh('New today'),
-  visit('One visit');
+  real('Players'),
+  fresh('New'),
+  bot('Likely a bot');
 
   const WhoIs(this.label);
   final String label;
@@ -60,7 +60,7 @@ enum WhoIs {
         'friends' => 'has friends',
         'party' => 'was in a party with someone',
         'game' => 'finished a party game',
-        'games' => 'finished ${player['played'] ?? 'several'} games',
+        'device' => 'plays like a person (their device says ${player['human']}%)',
         'backup' => 'backed up',
         'devices' => 'has two devices',
         _ => '$s',
