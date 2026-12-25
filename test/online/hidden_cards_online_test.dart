@@ -5,6 +5,7 @@ import 'package:duel/core/session/away.dart';
 import 'package:duel/games/blitz/ui/blitz_controller.dart';
 import 'package:duel/games/crazy_eights/ui/eights_controller.dart';
 import 'package:duel/games/go_fish/ui/fish_controller.dart';
+import 'package:duel/games/hearts/ui/hearts_controller.dart';
 import 'package:duel/games/spades/ui/spades_controller.dart';
 import 'package:duel_engine/blitz/blitz.dart' hide Drew;
 import 'package:duel_engine/cards.dart';
@@ -29,6 +30,7 @@ void main() {
     'crazy8': _Eights.new,
     'gofish': _Fish.new,
     'spades': _Spades.new,
+    'hearts': _Hearts.new,
     'blitz': _Blitz.new,
   };
 
@@ -58,7 +60,15 @@ void main() {
     return tables;
   }
 
-  for (final (game, bots) in [('crazy8', 1), ('gofish', 1), ('spades', 0), ('spades', 2), ('blitz', 1)]) {
+  for (final (game, bots) in [
+    ('crazy8', 1),
+    ('gofish', 1),
+    ('spades', 0),
+    ('spades', 2),
+    ('hearts', 1),
+    ('hearts', 2),
+    ('blitz', 1),
+  ]) {
     testWidgets(
       '$game with $bots bots: two phones play to the end by their own taps, and never hold another\'s card',
       (tester) async {
@@ -66,8 +76,12 @@ void main() {
         final tables = await open(
           sim,
           game,
-          bots: game == 'spades' ? 2 : 1,
-          options: const {'target': 150, 'wars': 1},
+          bots: game == 'hearts'
+              ? bots
+              : game == 'spades'
+              ? 2
+              : 1,
+          options: {'target': game == 'hearts' ? 50 : 150, 'wars': 1},
         );
         var resets = 0;
         for (final p in sim.phones.values) {
@@ -97,6 +111,64 @@ void main() {
     );
   }
 
+  testWidgets('hearts: everyone passes at once, unseen; the strip says by name who is still picking', (
+    tester,
+  ) async {
+    final sim = Sim(tester, seed: 5);
+    final tables = await open(sim, 'hearts', bots: 2);
+    final luca = (tables['luca']! as _Hearts).c, sam = (tables['sam']! as _Hearts).c;
+    for (var t = 0; t < 20000 && !(luca.yourPick && sam.yourPick); t += 50) {
+      await sim.wait(50);
+    }
+    // Whoever the clock isn't on goes first: nobody waits for a turn.
+    final turn = sim.serverMatch!['turn']! as int;
+    final late = (sim.serverMatch!['seats']! as List)[turn] == 'luca' ? luca : sam;
+    final early = late == luca ? sam : luca;
+    final waitedFor = late == luca ? 'Luca' : 'Sam', waiting = late == luca ? 'Sam' : 'Luca';
+    final gave = early.game.hands[0].take(3).toList();
+    gave.forEach(early.toggle);
+    early.pass();
+    expect(early.yourPick, isFalse, reason: 'shown at once');
+    expect(early.commentary(), 'Yours are picked. Waiting for $waitedFor to pick three cards…');
+    await sim.wait(2000);
+    expect(early.stage, HeartsStage.passing);
+    expect(early.commentary(), contains('Waiting for $waitedFor'));
+    expect([for (var p = 0; p < 4; p++) early.ready.contains(p)].where((r) => r), hasLength(3));
+    final there = late.personas.indexWhere((p) => p.name == waiting);
+    expect(late.ready, contains(there), reason: 'and they can see that you are ready');
+    expect(late.yourPick, isTrue);
+    for (final c in gave) {
+      expect(jsonEncode(sim.serverMatch).contains('"$c"'), isFalse, reason: 'not what, though');
+    }
+    // A table made again meanwhile still knows yours are in.
+    final again = HeartsController(bots: 3, difficulty: Difficulty.normal, link: early.link, pace: 0.05);
+    for (var t = 0; t < 3000 && again.stage != HeartsStage.passing; t += 50) {
+      await sim.wait(50);
+    }
+    expect(again.yourPick, isFalse);
+    expect(again.sent, unorderedEquals(gave));
+    again.dispose();
+
+    late.game.hands[0].take(3).toList().forEach(late.toggle);
+    late.pass();
+    for (var t = 0; t < 8000 && early.game.received[0].isEmpty; t += 50) {
+      await sim.wait(50);
+    }
+    for (final c in [early, late]) {
+      expect(c.game.hands[0], hasLength(13));
+      expect(c.game.received[0], hasLength(3));
+      expect(c.game.received[0].any((c) => c.isHidden), isFalse);
+      expect(
+        c.game.received.skip(1).expand((r) => r).where((x) => !x.isHidden && !c.game.passed[0].contains(x)),
+        isEmpty,
+      );
+    }
+    for (final t in tables.values) {
+      t.c.dispose();
+    }
+    await sim.dispose();
+  });
+
   testWidgets('spades: a two-handed game from 1.14 (hands drawn, not dealt) draws them by itself', (
     tester,
   ) async {
@@ -119,7 +191,7 @@ void main() {
 
   for (final game in games.keys) {
     testWidgets(
-      skip: game == 'spades' /* nothing to draw */,
+      skip: game == 'spades' || game == 'hearts' /* nothing to draw */,
       '$game: a card to draw: the tap shows at once, the card comes with the answer',
       (tester) async {
         final sim = Sim(tester, seed: 5);
@@ -179,29 +251,31 @@ void main() {
       },
     );
 
-    testWidgets('$game: a game from before 1.14 (its seed in the match) is played on to the end', (
-      tester,
-    ) async {
-      final sim = Sim(tester, seed: 5);
-      final tables = await open(sim, game, options: const {'target': 150}, before: () => _asBefore(sim));
-      for (var t = 0; t < 4000000 && !tables.values.every((t) => t.over); t += 100) {
-        await sim.wait(100, step: 100);
-        for (final t in tables.values) {
-          expect(t.link.veil, isNull);
-          if (t.yours && !t.link.party.busy) t.act();
+    testWidgets(
+      skip: game == 'hearts' /* new since */,
+      '$game: a game from before 1.14 (its seed in the match) is played on to the end',
+      (tester) async {
+        final sim = Sim(tester, seed: 5);
+        final tables = await open(sim, game, options: const {'target': 150}, before: () => _asBefore(sim));
+        for (var t = 0; t < 4000000 && !tables.values.every((t) => t.over); t += 100) {
+          await sim.wait(100, step: 100);
+          for (final t in tables.values) {
+            expect(t.link.veil, isNull);
+            if (t.yours && !t.link.party.busy) t.act();
+          }
         }
-      }
-      expect(tables.values.every((t) => t.over), isTrue);
-      expect(sim.serverMatch!['status'], 'over');
-      for (final t in tables.values) {
-        t.c.dispose();
-      }
-      await sim.dispose();
-    });
+        expect(tables.values.every((t) => t.over), isTrue);
+        expect(sim.serverMatch!['status'], 'over');
+        for (final t in tables.values) {
+          t.c.dispose();
+        }
+        await sim.dispose();
+      },
+    );
 
     testWidgets('$game: a phone whose live documents have died still gets its cards', (tester) async {
       final sim = Sim(tester, seed: 9);
-      final tables = await open(sim, game);
+      final tables = await open(sim, game, bots: game == 'hearts' ? 2 : 0);
       sim.srv.stalled.add('luca');
       var resets = 0;
       for (final p in sim.phones.values) {
@@ -406,6 +480,43 @@ class _Spades extends _Table {
   Iterable<PlayingCard> get others => [...c.game.hands.skip(1).expand((h) => h), ...c.game.stock];
   @override
   Set<PlayingCard> get seen => const {};
+  @override
+  bool get moved => true;
+}
+
+class _Hearts extends _Table {
+  _Hearts(super.link)
+    : c = HeartsController(bots: link.n - 1, difficulty: Difficulty.normal, link: link, pace: 0.05);
+  @override
+  final HeartsController c;
+
+  @override
+  bool get yours => c.yourPick || c.yourPlay || c.stage == HeartsStage.handOver;
+  @override
+  bool get over => c.stage == HeartsStage.over;
+  @override
+  bool get needsCard => false;
+  @override
+  void act() {
+    if (c.stage == HeartsStage.handOver) return c.nextHand();
+    if (!c.yourPick) return c.play(c.yourPlayable.first);
+    c.game.hands[0].take(3).toList().forEach(c.toggle);
+    c.pass();
+  }
+
+  @override
+  String sees() => c.commentary();
+  @override
+  List<PlayingCard> get hand => c.game.hands[0];
+  @override
+  Iterable<PlayingCard> get others => [
+    ...c.game.hands.skip(1).expand((h) => h),
+    ...c.game.received.skip(1).expand((h) => h),
+  ];
+
+  /// The three you passed on: you know who has them.
+  @override
+  Set<PlayingCard> get seen => {...c.game.passed[0]};
   @override
   bool get moved => true;
 }

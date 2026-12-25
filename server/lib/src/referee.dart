@@ -1230,7 +1230,7 @@ class Referee {
     final result = game.result(state);
     if (result != null) {
       _finish(match, result, reason: result.draw ? 'draw' : 'won');
-    } else if (!keepClock || match['turn'] != game.turn(state)) {
+    } else if (!keepClock || match['turn'] != game.turn(state) || game.newClock(before, state)) {
       match['turn'] = game.turn(state);
       final t = game.turn(state);
       final waits =

@@ -84,6 +84,11 @@ abstract class OnlineGame {
   /// showing your cards after a hand): the clock keeps running.
   bool aside(Doc move) => false;
 
+  /// A move that was [aside] but brought on something new all the same
+  /// (Hearts: the last pass is in, play begins): a fresh clock, even for
+  /// the person who had it already.
+  bool newClock(Doc before, Doc after) => false;
+
   Result? result(Doc state);
 
   /// What to play for a player whose time ran out (or who left).
@@ -229,6 +234,7 @@ const onlineGames = <String, OnlineGame>{
   'crazy8': EightsGame(),
   'gofish': FishGame(),
   'spades': SpadesGame(),
+  'hearts': HeartsGame(),
   'blitz': BlitzGame(),
   'gops': GopsGame(),
   'bank': BankOnline(),

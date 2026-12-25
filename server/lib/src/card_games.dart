@@ -8,6 +8,8 @@ import 'package:duel_engine/crazy_eights/eights_bot.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/go_fish/fish_bot.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
+import 'package:duel_engine/hearts/hearts.dart';
+import 'package:duel_engine/hearts/hearts_bot.dart';
 import 'package:duel_engine/spades/spades.dart';
 import 'package:duel_engine/spades/spades_bot.dart';
 import 'package:duel_engine/veil.dart';
@@ -451,6 +453,181 @@ class SpadesGame extends SeededCardGame<Spades> {
     // A hand ended: time to read the scores.
     int hands(Doc s) => (s['moves'] as List?)?.where((m) => (m as Map)['kind'] == 'play').length ?? 0;
     return base + Duration(milliseconds: (hands(after) ~/ 52 - hands(before) ~/ 52) * 8000);
+  }
+}
+
+/// Hearts: {kind: pass, cards: [three], hand} from everyone at once, then
+/// {kind: play, card}. The next hand deals by itself.
+///
+/// The passes wait in the secret state (`picks`, by engine position); the
+/// phones only hear whose are in (`ready`). Once the last one is, they go
+/// in the log as one entry, {kind: swap}: the log names nobody's cards,
+/// the givers' own parts say what they gave (`passed`) and the receivers'
+/// what they got (`cards`). A hand with no pass gets its {kind: swap} at
+/// once: it says who has the 2 of clubs. Bots pass first, then the clock
+/// runs on the first person still to.
+class HeartsGame extends SeededCardGame<Hearts> {
+  const HeartsGame();
+
+  @override
+  String get id => 'hearts';
+  @override
+  int get minPlayers => 3;
+  @override
+  int get maxPlayers => 4;
+
+  @override
+  Hearts deal(Doc state, Random rng, Veil veil) {
+    final target = (state['options'] as Map?)?['target'];
+    return Hearts(
+      players: state['n']! as int,
+      target: target is int ? target.clamp(1, 500) : 50,
+      rng: rng,
+      dealer: state['dealer']! as int,
+      veil: veil,
+    );
+  }
+
+  static Map<String, Object?> _picks(Doc state) =>
+      ((state['picks'] as Map?) ?? const {}).cast<String, Object?>();
+
+  @override
+  void apply(Hearts g, int pos, Doc move) => SeededCardGame.check(() {
+    switch (move['kind']) {
+      case 'swap':
+        g.swap([for (final c in (move['cards'] as List?) ?? const []) PlayingCard.parseAll('$c')]);
+      case 'play':
+        g.play(pos, SeededCardGame.card(move['card']));
+      default:
+        throw const MoveError('Pass or play');
+    }
+  });
+
+  @override
+  void settle(Hearts g) {
+    if (g.phase == HeartsPhase.handOver) g.nextHand();
+  }
+
+  /// Passing: a bot still to pass, else the first person.
+  @override
+  int? turn(Doc state) {
+    final g = replay(state)!;
+    if (g.isOver) return null;
+    final seats = order(state)!;
+    if (g.phase != HeartsPhase.pass) return seats[g.turn];
+    final picks = _picks(state), humans = state['humans']! as List;
+    final left = [
+      for (final (pos, seat) in seats.indexed)
+        if (!picks.containsKey('$pos')) seat,
+    ];
+    return left.where((s) => !humans.contains(s)).firstOrNull ?? left.first;
+  }
+
+  /// Everyone passes at once, in any order, on the first one's clock.
+  @override
+  bool unversioned(Doc move) => move['kind'] == 'pass';
+  @override
+  bool aside(Doc move) => move['kind'] == 'pass';
+  @override
+  bool newClock(Doc before, Doc after) =>
+      (after['moves']! as List).length != (before['moves']! as List).length;
+
+  @override
+  Doc play(Doc state, int seat, Doc move) {
+    final g = replay(state)!;
+    if (!g.isOver && g.phase == HeartsPhase.pass) return _pass(state, g, seat, move);
+    if (move['kind'] != 'play') throw const MoveError('Too late: the cards have been passed');
+    final after = super.play(state, seat, move);
+    // On to a hand with no pass: straight to who leads.
+    final next = replay(after)!;
+    return next.phase == HeartsPhase.pass && next.passBy == 0 ? _swap(after, const []) : after;
+  }
+
+  Doc _pass(Doc state, Hearts g, int seat, Doc move) {
+    if (move['kind'] != 'pass') throw const MoveError('Pass three cards first');
+    if (move['hand'] != g.handNumber) throw const MoveError('Too late: the cards have been passed');
+    final pos = order(state)!.indexOf(seat), picks = _picks(state);
+    if (pos < 0 || picks.containsKey('$pos')) throw const MoveError('You have passed already');
+    final cards = [for (final c in (move['cards'] as List?) ?? const []) SeededCardGame.card(c)];
+    if (!g.canPass(pos, cards)) throw const MoveError('Pass three of your cards');
+    final all = {...picks, '$pos': cards.join(' ')};
+    if (all.length < g.players) return {...state, 'picks': all};
+    return _swap({...state}..remove('picks'), [for (var p = 0; p < g.players; p++) all['$p']]);
+  }
+
+  /// Everyone's cards change hands ([cards] by engine position).
+  Doc _swap(Doc state, List<Object?> cards) {
+    final veil = Veil.referee();
+    final g = replay(state, veil)!;
+    veil.takeNotes();
+    final entry = {'p': 0, 'kind': 'swap', if (cards.isNotEmpty) 'cards': cards};
+    apply(g, 0, entry);
+    return {
+      ...state,
+      'moves': [
+        ...(state['moves']! as List),
+        {...entry, ...veil.takeNotes()},
+      ],
+    };
+  }
+
+  /// Without anyone's passes: only whose are in.
+  @override
+  Doc public(Doc state) => {
+    ...super.public(state)..remove('picks'),
+    'ready': [for (final p in _picks(state).keys) int.parse(p)]..sort(),
+    'moves': [
+      for (final m in (state['moves']! as List).cast<Map<Object?, Object?>>())
+        m['kind'] == 'swap' ? ({...m}..remove('cards')) : m,
+    ],
+  };
+
+  /// {passed}: what this seat has passed on, a line a hand (empty when
+  /// nobody passed), this hand's as soon as it's picked.
+  @override
+  Doc? private(Doc state, int seat) {
+    final mine = super.private(state, seat);
+    if (mine == null) return null;
+    final pos = order(state)!.indexOf(seat);
+    return {
+      ...mine,
+      'passed': [
+        for (final m in (state['moves']! as List).cast<Map<Object?, Object?>>())
+          if (m['kind'] == 'swap') (m['cards'] as List?)?[pos] ?? '',
+        ?_picks(state)['$pos'],
+      ],
+    };
+  }
+
+  @override
+  int? toMove(Hearts g) => g.turn;
+  @override
+  bool isOver(Hearts g) => g.isOver;
+  @override
+  int? winner(Hearts g) => g.winners!.length == g.players ? null : g.winners!.first;
+
+  /// The lowest score shares the win.
+  @override
+  List<int> team(Hearts g, int winner) => g.winners!;
+
+  @override
+  Doc bot(Hearts g, int pos, Difficulty difficulty, Random rng) {
+    final b = HeartsBot(difficulty: difficulty, rng: rng);
+    return g.phase == HeartsPhase.pass
+        ? {
+            'kind': 'pass',
+            'cards': [for (final c in b.pass(g, pos)) '$c'],
+            'hand': g.handNumber,
+          }
+        : {'kind': 'play', 'card': '${b.play(g, pos)}'};
+  }
+
+  @override
+  Duration show(Doc before, Doc after) {
+    final n = after['n']! as int, each = n * Hearts.tricksFor(n);
+    // A hand ended: time to read the scores.
+    int hands(Doc s) => (s['moves']! as List).where((m) => (m as Map)['kind'] == 'play').length ~/ each;
+    return super.show(before, after) + Duration(milliseconds: (hands(after) - hands(before)) * 8000);
   }
 }
 

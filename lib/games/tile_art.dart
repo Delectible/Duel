@@ -229,6 +229,42 @@ void _spades(Canvas canvas) {
   sparkle(canvas, const Offset(13.5, 12), 5);
 }
 
+// --- Hearts: the one nobody wants, and it knows ------------------------------------
+
+class HeartsArt extends StatelessWidget {
+  const HeartsArt({super.key});
+
+  @override
+  Widget build(BuildContext context) => icon(_hearts);
+}
+
+void _hearts(Canvas canvas) {
+  ground(canvas, const Offset(36, 61), 20);
+  at(canvas, const Offset(36, 31.4), -0.1, () {
+    final body = Path()
+      ..moveTo(0, 27.6)
+      ..cubicTo(-14, 17, -28.6, 6, -28.6, -9)
+      ..cubicTo(-28.6, -25.6, -8.4, -30, 0, -15.6)
+      ..cubicTo(8.4, -30, 28.6, -25.6, 28.6, -9)
+      ..cubicTo(28.6, 6, 14, 17, 0, 27.6)
+      ..close();
+    cel(canvas, body, Toon.red, depth: 3.4);
+    glint(canvas, const Offset(-22.6, -10.6), const Offset(-18.4, -17.6), 2.4);
+    // Broken once already, and patched up.
+    at(canvas, const Offset(14.6, -13.4), 0.62, () {
+      shape(canvas, rrect(Offset.zero, 18.6, 7.6, 3.8), sun, thin);
+      for (final dx in [-1.7, 1.7]) {
+        canvas.drawCircle(Offset(dx, 0), 0.8, fill(inkColor));
+      }
+    });
+    // Looking up at you: pick me?
+    eyes(canvas, const Offset(-3, -2.6), gap: 13.6, size: 1.34);
+    smile(canvas, const Offset(-3, 8.4), 9.6, -1.7);
+  });
+  drop(canvas, const Offset(17.6, 40.6), 2.6);
+  sparkle(canvas, const Offset(64, 50), 4.8);
+}
+
 // --- Go Fish: the fish is the one being fished, and the bait is a card -----------
 
 class FishArt extends StatelessWidget {

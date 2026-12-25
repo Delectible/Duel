@@ -7,6 +7,7 @@ import 'package:duel/games/goofspiel/ui/gops_screen.dart';
 import 'package:duel/games/liars/ui/liars_screen.dart';
 import 'package:duel/games/mahjong/ui/mahjong_screen.dart';
 import 'package:duel/games/poker/ui/poker_screen.dart';
+import 'package:duel/games/hearts/ui/hearts_screen.dart';
 import 'package:duel/games/spades/ui/spades_screen.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'screens.dart';
 
-/// The tips of a first game (Hold'em, Spades, Liar's Dice, Goofspiel,
+/// The tips of a first game (Hold'em, Spades, Hearts, Liar's Dice, Goofspiel,
 /// Mahjong; the other three are in first_game_test.dart).
 Widget _wrap(Widget home, Account a) => AccountScope(
   account: a,
@@ -28,6 +29,7 @@ void main() {
   final screens = <String, Widget>{
     'holdem': const PokerScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2),
     'spades': const SpadesScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2),
+    'hearts': const HeartsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2),
     'liars': const LiarsScreen(bots: 3, pace: 0.2, seed: 2),
     'gops': const GopsScreen(bots: 2, difficulty: Difficulty.normal, pace: 0.2, seed: 2),
     'mahjong': const MahjongScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2),
