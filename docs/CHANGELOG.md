@@ -915,6 +915,9 @@ Bots first; online with a party comes later (each needs the referee).
   hand" in Hold'em and Spades; Spades' scores go by themselves after 15
   seconds and say who bids first; the "Waiting for Sam… 23" note after 5
   seconds instead of 10, without its yellow underline.
+- [~] **89.5 The moderator log folds repeats**: a run of sweeps is one line
+  ("12 sweeps", what they tidied between them, when); a tap shows each.
+  Filtered to Upkeep, or searching, every one shows as before.
 
 ### 88. Down the planner (requested 2026-12-25: "go down the planner")
 

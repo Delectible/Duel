@@ -1064,6 +1064,50 @@ void main() {
     );
   }
 
+  testWidgets('a run of sweeps is one line; a tap opens it; filtered to them, each one shows', (
+    tester,
+  ) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final now = FakeModApi.now, min = FakeModApi.min;
+    Doc sweep(int i, Doc detail) => {
+      'id': 'sw$i',
+      'at': now - (60 + 60 * i) * min,
+      'by': 'sweep',
+      'byName': 'Sweep',
+      'kind': 'sweep',
+      'target': 'idle 12 h',
+      'detail': detail,
+    };
+    final api = FakeModApi();
+    api.answers['log'] = {
+      'at': now,
+      'next': null,
+      'log': [
+        for (var i = 0; i < 3; i++) sweep(i, {'games': i == 0 ? 1 : 0, 'parties': 1, 'visitors': 0}),
+        {...FakeModApi.logEntries.first, 'at': now - 300 * min},
+        sweep(9, {'games': 0, 'parties': 0, 'visitors': 1}),
+      ],
+    };
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    await open(tester, const Key('mod tab log'));
+    expect(find.text('3 sweeps'), findsOneWidget);
+    expect(find.text('1 game ended · 3 parties closed'), findsOneWidget);
+    // On its own past the suspension: an ordinary line.
+    expect(find.text('Sweep closed idle parties and games'), findsOneWidget);
+    expect(find.text('1 one-time visitor removed'), findsOneWidget);
+    await shot(tester, 'mod_log_folded');
+    await open(tester, const Key('mod log run sw2'));
+    expect(find.text('Sweep closed idle parties and games'), findsNWidgets(4));
+    await shot(tester, 'mod_log_open');
+    await open(tester, const Key('mod log run sw2'));
+    expect(find.text('Sweep closed idle parties and games'), findsOneWidget);
+    await open(tester, const Key('mod log kind LogGroup.upkeep'));
+    expect(find.text('3 sweeps'), findsNothing);
+    expect(find.text('Sweep closed idle parties and games'), findsNWidgets(4));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the log filters by kind, moderator and word; search finds players and parties from any tab', (
     tester,
   ) async {

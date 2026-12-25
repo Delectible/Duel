@@ -154,7 +154,7 @@ String spanWords({int? hours, int? days}) {
     ),
     'sweep' => (
       did: 'closed idle parties and games',
-      detail: '${d['games'] ?? 0} games, ${d['parties'] ?? 0} parties',
+      detail: tidied([d]),
       icon: Icons.cleaning_services_rounded,
       color: Toon.grey,
     ),
@@ -174,6 +174,103 @@ String spanWords({int? hours, int? days}) {
     ),
     final k => (did: '$k', detail: target(), icon: Icons.bolt_rounded, color: Toon.grey),
   };
+}
+
+/// What sweeps tidied, added up: "1 game ended · 3 parties closed".
+String tidied(Iterable<Doc> details) => [
+  for (final (key, one, many) in const [
+    ('games', 'game ended', 'games ended'),
+    ('parties', 'party closed', 'parties closed'),
+    ('tables', 'shared table tidied', 'shared tables tidied'),
+    ('visitors', 'one-time visitor removed', 'one-time visitors removed'),
+    ('tools', 'scoreboard or deck cleared', 'scoreboards and decks cleared'),
+    ('hands', 'leftover hand cleared', 'leftover hands cleared'),
+  ])
+    if (details.fold<int>(0, (n, d) => n + (asInt(d[key]) ?? 0)) case final n when n > 0)
+      '$n ${n == 1 ? one : many}',
+].join(' · ');
+
+/// Routine things that come again and again: a run of one of these reads
+/// as a single line ([foldRuns]).
+const _routine = {'sweep', 'clearLingering', 'forgetUnnamed'};
+
+/// [log] with every run of the same routine thing by the same hand (nothing
+/// else in between) as one list; anything else is a list of its own.
+List<List<Doc>> foldRuns(List<Doc> log) {
+  final runs = <List<Doc>>[];
+  for (final e in log) {
+    final last = runs.lastOrNull?.last;
+    if (last != null &&
+        _routine.contains(e['kind']) &&
+        last['kind'] == e['kind'] &&
+        last['byName'] == e['byName']) {
+      runs.last.add(e);
+    } else {
+      runs.add([e]);
+    }
+  }
+  return runs;
+}
+
+/// A run ([foldRuns], newest first) in words: "12 sweeps", and what they
+/// did between them.
+({String title, String detail}) runWords(List<Doc> run) {
+  final details = [for (final e in run) doc(e['detail'])];
+  final by = run.first['byName'] ?? 'Moderator';
+  return switch (run.first['kind']) {
+    'sweep' => (title: '${run.length} sweeps', detail: tidied(details)),
+    'forgetUnnamed' => (
+      title: '$by ${logWords(run.first).did}, ${run.length} times',
+      detail: '${details.fold<int>(0, (n, d) => n + (asInt(d['forgotten']) ?? 0))} removed',
+    ),
+    _ => (title: '$by ${logWords(run.first).did}, ${run.length} times', detail: tidied(details)),
+  };
+}
+
+/// A run of the same routine thing as one line; a tap opens it into each
+/// entry.
+class LogRun extends StatelessWidget {
+  const LogRun({super.key, required this.run, required this.open, required this.onTap, this.controller});
+
+  final List<Doc> run;
+  final bool open;
+  final VoidCallback onTap;
+  final ModController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = logWords(run.first);
+    final words = runWords(run);
+    final from = asInt(run.last['at']), to = asInt(run.first['at']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _LogCard(
+          key: Key('mod log run ${run.last['id']}'),
+          icon: w.icon,
+          color: w.color,
+          title: words.title,
+          lines: [words.detail],
+          when: from == null || to == null
+              ? ''
+              : '${day(from) == day(to) ? day(to) : '${day(from)} to ${day(to)}'} · latest ${ago(to)}',
+          mark: open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+          onTap: onTap,
+        ),
+        Fold(
+          child: !open
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(left: 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [for (final e in run) LogRow(entry: e, controller: controller)],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
 }
 
 /// One log entry: who did what to whom, the details, why, and when. A tap
@@ -196,64 +293,95 @@ class LogRow extends StatelessWidget {
     final at = asInt(e['at']);
     final about = e['about'];
     final c = controller;
-    return Padding(
+    return _LogCard(
       key: Key('mod log ${e['id']}'),
-      padding: const EdgeInsets.only(bottom: 8),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: c == null || about is! String ? null : () => showPlayerSheet(context, c, about),
-        child: ToonBox(
-          shadow: 3,
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                margin: const EdgeInsets.only(top: 1),
-                decoration: BoxDecoration(
-                  color: w.color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Toon.ink, width: 2),
-                ),
-                child: Icon(w.icon, size: 17, color: Toon.on(w.color)),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      byLine ? '${e['byName'] ?? 'Moderator'} ${w.did}' : _capital(w.did),
-                      style: Toon.text(15, weight: FontWeight.w700),
-                    ),
-                    if (w.detail.isNotEmpty) Text(w.detail, style: Toon.text(13, weight: FontWeight.w500)),
-                    if (e['reason'] != null)
-                      Text('“${e['reason']}”', style: Toon.text(13, weight: FontWeight.w500)),
-                    Text(
-                      [
-                        if (!byLine) 'by ${e['byName'] ?? 'Moderator'}',
-                        if (at != null) '${day(at)} · ${ago(at)}',
-                      ].join(' · '),
-                      style: Toon.text(12, weight: FontWeight.w500, color: Toon.muted),
-                    ),
-                  ],
-                ),
-              ),
-              if (c != null && about is String)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, top: 4),
-                  child: Icon(Icons.chevron_right_rounded, color: Toon.muted),
-                ),
-            ],
-          ),
-        ),
-      ).clickable,
+      icon: w.icon,
+      color: w.color,
+      title: byLine ? '${e['byName'] ?? 'Moderator'} ${w.did}' : _capital(w.did),
+      lines: [w.detail, if (e['reason'] != null) '“${e['reason']}”'],
+      when: [
+        if (!byLine) 'by ${e['byName'] ?? 'Moderator'}',
+        if (at != null) '${day(at)} · ${ago(at)}',
+      ].join(' · '),
+      mark: c != null && about is String ? Icons.chevron_right_rounded : null,
+      onTap: c == null || about is! String ? null : () => showPlayerSheet(context, c, about),
     );
   }
 
   static String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+/// The card a log entry, or a run of them, is written on.
+class _LogCard extends StatelessWidget {
+  const _LogCard({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.lines,
+    required this.when,
+    this.mark,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final List<String> lines;
+  final String when;
+
+  /// What a tap does, as an arrow.
+  final IconData? mark;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ToonBox(
+        shadow: 3,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              margin: const EdgeInsets.only(top: 1),
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: Toon.ink, width: 2),
+              ),
+              child: Icon(icon, size: 17, color: Toon.on(color)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Toon.text(15, weight: FontWeight.w700)),
+                  for (final l in lines)
+                    if (l.isNotEmpty) Text(l, style: Toon.text(13, weight: FontWeight.w500)),
+                  Text(
+                    when,
+                    style: Toon.text(12, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (mark != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, top: 4),
+                child: Icon(mark, color: Toon.muted),
+              ),
+          ],
+        ),
+      ),
+    ).clickable,
+  );
 }
 
 /// Every moderator action, newest first: filter by moderator, by kind, or
@@ -271,6 +399,15 @@ class _LogTabState extends State<LogTab> {
   final _field = TextEditingController();
   String? _by;
   LogGroup? _group;
+
+  /// Entries whose run has been opened (by id: a run grows at both ends as
+  /// new ones land and older ones load).
+  final _open = <Object?>{};
+
+  void _toggle(List<Doc> run) => setState(() {
+    final ids = {for (final e in run) e['id']};
+    ids.any(_open.contains) ? _open.removeAll(ids) : _open.addAll(ids);
+  });
 
   @override
   void dispose() {
@@ -300,6 +437,12 @@ class _LogTabState extends State<LogTab> {
     final c = widget.controller;
     final mods = {for (final e in c.log) '${e['byName'] ?? 'Moderator'}'}.toList()..sort();
     final shown = c.log.where(_shows).toList();
+    // Looking for the sweeps themselves: each one, not folded.
+    final runs = _group == LogGroup.upkeep || _by == 'Sweep' || _field.text.trim().isNotEmpty
+        ? [
+            for (final e in shown) [e],
+          ]
+        : foldRuns(shown);
     final filtered = _by != null || _group != null || _field.text.trim().isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,10 +482,18 @@ class _LogTabState extends State<LogTab> {
                 : 'Everything a moderator does shows up here.',
             icon: Icons.receipt_long_rounded,
           ),
-        for (final e in shown)
+        for (final run in runs)
           Appear(
-            key: ValueKey(e['id']),
-            child: LogRow(entry: e, controller: c),
+            // (Its oldest: the run stays itself as new ones join it.)
+            key: ValueKey(run.last['id']),
+            child: run.length == 1
+                ? LogRow(entry: run.single, controller: c)
+                : LogRun(
+                    run: run,
+                    open: run.any((e) => _open.contains(e['id'])),
+                    onTap: () => _toggle(run),
+                    controller: c,
+                  ),
           ),
         if (c.nextLog != null)
           Center(
