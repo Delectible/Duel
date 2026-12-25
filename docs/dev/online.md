@@ -366,6 +366,14 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   usage, admin. `mod_bits.dart`: `askAction` / `confirmAction` (the Toon
   dialog: choices, tick, reason), `runAction` (a toast over everything,
   with Undo: undo is the reverse action sent from the app).
+- Person or robot (`server/lib/src/mod_who.dart`, `Who`; 1.16): players
+  carry `human`, their device's own number (`Humanity` in
+  `core/account/humanity.dart`, sent with the hello in tens).
+  `Who.confidence` adds the referee's signs; under `Who.likely` (0.6) after
+  `newFor` (2 days) is "likely a bot". Judged when read, never stored. A
+  filtered Players list looks through up to 300 players a page. Weights
+  changed? `test/online/who_test.dart` plays robots and people through the
+  real app and prints each one's number.
 - People (moderation of players). One private doc `config/moderation`
   {words, allow, players: {uid: {sus, name}}}, read by `Sanctions.modConfig`
   (`mod_sanctions.dart`) and cached per instance 2 min, so the checks cost
