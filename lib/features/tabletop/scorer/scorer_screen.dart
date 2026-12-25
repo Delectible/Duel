@@ -1160,7 +1160,7 @@ class _RollNoteState extends State<_RollNote> {
     if (r['by'] == widget.c.uid) return;
     final text = rollText(widget.c, r);
     // The dice sheet, if it's open, shows and sounds it already.
-    if (ModalRoute.of(context)?.isCurrent ?? true) Sound.play(Sfx.shuffle, gain: 0.5);
+    if (ModalRoute.of(context)?.isCurrent ?? true) Sound.dice(landMs: 350, gain: 0.5);
     setState(() => _text = text);
     _hide?.cancel();
     _hide = Timer(Duration(milliseconds: readMs(text)), () {

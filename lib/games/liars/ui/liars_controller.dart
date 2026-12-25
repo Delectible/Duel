@@ -404,7 +404,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
     lostBy = null;
     gainedBy = null;
     speech.clear();
-    Sound.play(Sfx.shuffle);
+    Sound.play(Sfx.diceCup);
     _notify();
     _after(1400, () {
       Sound.play(Sfx.drop);

@@ -38,6 +38,10 @@ Future<bool> takeSeat(BuildContext context, String what) async {
 /// go ahead; Cancel (or a failed leave) changes nothing.
 Future<bool> playWithoutParty(BuildContext context) async {
   final party = PartyScope.read(context);
+  if (party?.returning ?? false) {
+    await party!.leave();
+    return true;
+  }
   if (party == null || !party.inParty) return true;
   final inGame = party.inGame;
   final stake = inGame ? (party.match?['stake'] as int? ?? 0) : 0;
@@ -73,7 +77,15 @@ Future<bool> playWithoutParty(BuildContext context) async {
 /// (and Friend).
 Future<bool> leavePartyForBots(BuildContext context) async {
   final party = PartyScope.read(context);
-  if (party == null || !party.inParty) return true;
+  if (party == null) return true;
+  // Still on the way back into a party (not heard from yet): out of it
+  // without asking, there's nothing to say about it, and the switch must
+  // never be stuck on Friend.
+  if (party.returning) {
+    await party.leave();
+    return true;
+  }
+  if (!party.inParty) return true;
   final others = [
     for (final m in party.members)
       if (!m.you) m.persona.name,

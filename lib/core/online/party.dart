@@ -461,11 +461,25 @@ class PartyService extends ChangeNotifier {
   /// Leaves the party (and the game, if you're in one: the server sees to
   /// that).
   Future<String?> leave() => _run(() async {
+    if (returning) return _forgetParty(account.partyId!);
     final id = partyId;
     if (id == null) return;
     await backend.call('/v1/parties/$id/leave');
     _clear();
   });
+
+  /// Out of a party this phone never got back into ([returning]): at once
+  /// (it may be long gone, or out of reach), the referee told when it can
+  /// be.
+  void _forgetParty(String id) {
+    _clear();
+    unawaited(
+      Future(() async {
+        await _signIn();
+        await backend.call('/v1/parties/$id/leave');
+      }).then((_) {}, onError: (Object _) {}),
+    );
+  }
 
   /// Host: ends the party for everyone (a game still going ends too).
   Future<String?> endParty() => _run(() async {
@@ -606,9 +620,39 @@ class PartyService extends ChangeNotifier {
     unawaited(_resume(id));
   }
 
+  /// On the way back into the party this player was in ([Account.partyId]),
+  /// not there yet: its live document and the referee are still to answer.
+  bool get returning => party == null && account.partyId != null;
+
+  /// Getting back in is tried again until it works, it's said to be over,
+  /// or the player leaves it: the first answer can be lost (a slow phone
+  /// browser), and nothing else would ask again.
+  void _keepReturning(String id) {
+    _returnAgain?.cancel();
+    final wait = _returnWait;
+    _returnWait = wait * 2 > _longestWait ? _longestWait : wait * 2;
+    _returnAgain = Timer(wait, () {
+      if (_disposed || !returning || account.partyId != id) return;
+      // (In the background: coming back to the front tries at once.)
+      if (Away.now) return _keepReturning(id);
+      if (_partyWatched == id && uid != null) {
+        unawaited(hello(force: true));
+        _keepReturning(id);
+      } else {
+        unawaited(_resume(id));
+      }
+    });
+  }
+
+  Timer? _returnAgain;
+  Duration _returnWait = _firstWait;
+
   Future<void> _resume(String id) async {
+    _keepReturning(id);
     try {
       await _signIn();
+      // Left, or into another one, while signing in.
+      if (_disposed || account.partyId != id || party != null) return;
       _watchParty(id);
       // Say hello: your version, name and face if they changed, and the
       // referee says if the party has ended meanwhile (forgotten then).
@@ -717,6 +761,7 @@ class PartyService extends ChangeNotifier {
   }
 
   void _follow(Doc p) {
+    _returnAgain?.cancel();
     _partyTruth = p;
     party = _hoped(p);
     account.partyId = p['id'] as String?;
@@ -760,6 +805,8 @@ class PartyService extends ChangeNotifier {
   /// update on the way, so it only moves this phone off a game that's
   /// over (never off a live one onto an older one).
   void _takeParty(Doc p, {bool live = false}) {
+    _returnAgain?.cancel();
+    _returnWait = _firstWait;
     _partyTruth = p;
     party = _hoped(p);
     final m = p['matchId'] as String?;
@@ -947,6 +994,9 @@ class PartyService extends ChangeNotifier {
     _partyTruth = null;
     _hopes.clear();
     _matchId = null;
+    _returnAgain?.cancel();
+    _returnWait = _firstWait;
+    _resumeLater = null;
     account
       ..partyId = null
       ..partyScreen = false;
@@ -1552,6 +1602,7 @@ class PartyService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _returnAgain?.cancel();
     _claimTimer?.cancel();
     _screenTick?.cancel();
     IdleWatch.expect(this, false);

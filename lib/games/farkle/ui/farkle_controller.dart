@@ -339,13 +339,12 @@ class FarkleController extends ChangeNotifier implements Resumable {
     _moves.add({'k': 'roll', 'dice': dice});
     rollId++;
     phase = FarklePhase.tumbling;
-    Sound.play(Sfx.shuffle);
+    Sound.dice();
     _notify();
     _after(throwMs + 40, _landed);
   }
 
   void _landed() {
-    Sound.play(Sfx.drop);
     if (game.farkled) {
       _tally.farkled(game);
       phase = FarklePhase.farkle;
@@ -600,7 +599,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
           game.roll([for (final d in m['dice']! as List) d as int]);
           rollId++;
           phase = FarklePhase.tumbling;
-          Sound.play(Sfx.shuffle);
+          Sound.dice();
           _notify();
           _after(throwMs + 40, _landedOnline);
         });
@@ -647,7 +646,6 @@ class FarkleController extends ChangeNotifier implements Resumable {
   }
 
   void _landedOnline() {
-    Sound.play(Sfx.drop);
     final p = game.turn;
     if (game.farkled) {
       _tally.farkled(game);

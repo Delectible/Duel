@@ -10,6 +10,9 @@ import '../../../core/web/desktop.dart';
 /// How long the dice take to land.
 const diceRollMs = 1300;
 
+/// ... and until the first one hits the table.
+const diceHitMs = 700;
+
 /// Two dice thrown onto the table when [roll] changes: they fly up from
 /// the bottom (where you swiped) on an arc, tumbling end over end in 3D,
 /// land with a thud, skid a little on a bounce and settle on [a] and [b].

@@ -101,10 +101,9 @@ class _DiceTrayState extends State<DiceTray> {
 
   void _landAfterThrow() {
     setState(() => _landing = true);
-    Sound.play(Sfx.shuffle);
+    Sound.dice();
     Future<void>.delayed(const Duration(milliseconds: throwMs + 40), () {
       if (!mounted) return;
-      Sound.play(Sfx.drop);
       setState(() {
         _landing = false;
         _history.insert(0, [..._kept, ..._tray]);

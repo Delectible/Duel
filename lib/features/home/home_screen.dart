@@ -134,6 +134,8 @@ class _HomePage extends StatelessWidget {
       Text(
         setup.mode == PlayMode.bots
             ? 'You + ${setup.botCount} ${setup.botCount == 1 ? 'bot' : 'bots'} · ${setup.players} players'
+            : setup.party?.returning ?? false
+            ? 'Getting back to your party… Tap Bots to play without it.'
             : setup.partySize < 2
             ? 'Party of ${setup.partySize}: invite a friend to play'
             : 'Party of ${setup.partySize} · ${setup.party!.isHost ? 'you pick the game' : '${setup.party!.hostName} picks the game'}',

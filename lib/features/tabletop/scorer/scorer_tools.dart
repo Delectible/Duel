@@ -225,19 +225,17 @@ class _DiceRollerState extends State<_DiceRoller> {
       if (!mine) _rolls++;
     });
     if (!mine) {
-      Sound.play(Sfx.shuffle);
-      Sound.later(Sfx.drop, 500);
+      Sound.dice(landMs: 350);
     }
   }
 
   void _roll() {
-    Sound.play(Sfx.shuffle);
+    Sound.dice(landMs: 350);
     final values = [for (var i = 0; i < _count; i++) 1 + _rng.nextInt(_sides)];
     setState(() {
       _rolls++;
       _values = values;
     });
-    Sound.later(Sfx.drop, 500);
     unawaited(widget.c?.apply({'op': 'roll', 'dice': values, 'sides': _sides}));
   }
 

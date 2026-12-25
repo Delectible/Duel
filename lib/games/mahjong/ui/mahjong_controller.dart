@@ -371,19 +371,19 @@ class MahjongController extends ChangeNotifier implements Resumable {
     // Skipped for good, or no motion wanted: the tiles are just there.
     if (game.charleston == Charleston.none || Motion.reduce) {
       dealStep = dealSteps;
-      Sound.play(Sfx.shuffle);
+      Sound.play(Sfx.tiles);
       _opened();
       return;
     }
     open = MjOpen.walls;
-    Sound.play(Sfx.shuffle);
+    Sound.play(Sfx.tiles);
     _notify();
     _after(1100, _toDice);
   }
 
   void _toDice() {
     open = MjOpen.dice;
-    Sound.play(Sfx.drop);
+    Sound.dice();
     _notify();
     _after(1700, _toBreak);
   }

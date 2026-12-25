@@ -143,6 +143,12 @@ void main() {
     await twoPhones(tester, host: false);
     expect(find.textContaining('Luca picks the game'), findsOneWidget);
     expect(find.text('Host picks'), findsNothing, reason: 'no badges on the tiles');
+    // (The grid builds what's near the screen: scroll to it first.)
+    await tester.scrollUntilVisible(
+      find.widgetWithText(GameTile, 'Crazy Eights'),
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
     final tile = tester.widget<AnimatedOpacity>(
       find
           .descendant(
@@ -155,6 +161,54 @@ void main() {
     await openFromHome(tester, 'crazy8', 'Crazy Eights', wait);
     expect(find.textContaining('picks the game. It starts here by itself.'), findsOneWidget);
     expect(tester.widget<ToonButton>(find.byKey(const Key('play'))).onPressed, isNull);
+    await tester.pumpWidget(const SizedBox());
+    await wait();
+  });
+
+  // The bug: a page opened while the party couldn't be reached stayed
+  // "in a party" (Friend, every game grey) that nothing on it could leave,
+  // until it was closed and opened again.
+  Future<(PartyService, PlaySetup, Account)> reopened(WidgetTester tester) async {
+    final (luca, sam, _) = await twoPhones(tester, host: true);
+    final account = Account()
+      ..name = 'Sam'
+      ..partyId = sam.partyId;
+    expect(luca.members, hasLength(2));
+    srv.cut.add('sam');
+    final again = PartyService(srv.player('sam'), account: account);
+    final setup = PlaySetup(party: again);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(DuelApp(key: UniqueKey(), account: account, setup: setup, party: again));
+    await wait();
+    expect(again.returning, isTrue);
+    expect(find.textContaining('Getting back to your party'), findsOneWidget);
+    return (again, setup, account);
+  }
+
+  testWidgets('a party that can\'t be reached: Bots works, and leaves it once it can', (tester) async {
+    final (again, setup, account) = await reopened(tester);
+    expect(setup.mode, PlayMode.friends);
+    await tester.tap(find.byKey(const Key('bar bots')));
+    await wait();
+    expect(setup.mode, PlayMode.bots);
+    expect(account.partyId, isNull);
+    expect(find.textContaining('You + 1 bot'), findsOneWidget);
+    srv.cut.clear();
+    await wait(6000);
+    expect(again.inParty, isFalse);
+    expect(setup.mode, PlayMode.bots, reason: 'it stays that way');
+    await tester.pumpWidget(const SizedBox());
+    again.dispose();
+    await wait();
+  });
+
+  testWidgets('a party that can\'t be reached at first comes back by itself', (tester) async {
+    final (again, _, _) = await reopened(tester);
+    await wait(4000);
+    srv.cut.clear();
+    await wait(12000);
+    expect(again.inParty, isTrue);
+    expect(find.textContaining('Party of 2'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await wait();
   });

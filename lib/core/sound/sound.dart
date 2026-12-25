@@ -23,6 +23,14 @@ enum Sfx {
 
   /// A Mahjong tile set down (tool/sounds/synth_tiles.py).
   tile('tile', 3),
+
+  /// Dice (tool/sounds/synth_dice.py): rattled in the hand as they're
+  /// thrown, hitting the table, shaken in a cup; and Mahjong's tiles being
+  /// washed.
+  diceShake('dice_shake'),
+  diceLand('dice_land', 3),
+  diceCup('dice_cup'),
+  tiles('tiles'),
   chips('chips', 3),
   collect('collect'),
   pot('pot'),
@@ -56,6 +64,13 @@ enum Sfx {
 /// screenshots stay silent), and when turned off in Settings. Mixes with
 /// other apps' audio and follows the iPhone's silent switch.
 abstract final class Sound {
+  /// Dice thrown: the rattle, then the table as the first one hits it
+  /// ([landMs] after the throw; null: a [Sfx.diceLand] of its own later).
+  static void dice({int? landMs = 700, double gain = 1}) {
+    play(Sfx.diceShake, gain: gain);
+    if (landMs != null) later(Sfx.diceLand, landMs, gain: gain);
+  }
+
   static bool _started = false;
   static bool on = true;
   static double volume = 0.8;

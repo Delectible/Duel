@@ -309,7 +309,7 @@ class BankController extends ChangeNotifier implements Resumable {
     // they land when its roll arrives).
     if (move['k'] == 'roll') {
       _threw = true;
-      Sound.play(Sfx.shuffle);
+      Sound.dice(landMs: null);
     }
     _notify();
     unawaited(
@@ -333,7 +333,8 @@ class BankController extends ChangeNotifier implements Resumable {
     final r = game.roll(a, b);
     _record({'k': 'roll', 'a': a, 'b': b});
     _tally.rolled(game, roller, r);
-    if (!_threw) Sound.play(Sfx.shuffle);
+    if (!_threw) Sound.dice(landMs: null);
+    Sound.later(Sfx.diceLand, diceHitMs);
     _threw = false;
     _notify();
     // The dice land, then the news.
@@ -344,7 +345,6 @@ class BankController extends ChangeNotifier implements Resumable {
   }
 
   void _land(BankRoll r) {
-    Sound.play(Sfx.drop);
     switch (r.kind) {
       case BankRollKind.safeSeven:
         Sound.play(Sfx.chips);

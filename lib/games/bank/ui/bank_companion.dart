@@ -461,7 +461,7 @@ class _BankCompanionState extends State<BankCompanion> {
     _rollId++;
     // The stage before the roll, shown until the dice land.
     _stageBefore = bankStageFor(r.before, safe: r.number - 1 < bankSafeRolls);
-    Sound.play(_dice ? Sfx.shuffle : Sfx.chips);
+    _dice ? Sound.dice() : Sound.play(Sfx.chips);
     if (_dice) {
       _rolling = true;
       _land?.cancel();
@@ -470,7 +470,6 @@ class _BankCompanionState extends State<BankCompanion> {
       });
     }
     final at = _dice ? diceRollMs : 0;
-    if (_dice) Sound.later(Sfx.drop, at);
     // Like the poker table: chips in, a pot growing, a crash when it goes.
     switch (r.kind) {
       case BankRollKind.bust:

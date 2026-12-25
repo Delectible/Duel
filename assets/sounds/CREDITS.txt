@@ -8,5 +8,7 @@ Sounds in this folder:
   and synth_round1.py (numpy + ffmpeg). Ours, free to use.
 - tile (a Mahjong tile set down): made for Duel with
   tool/sounds/synth_tiles.py (numpy + ffmpeg). Ours, free to use.
+- dice_shake, dice_land, dice_cup, tiles (dice thrown or shaken, tiles washed):
+  made for Duel with tool/sounds/synth_dice.py (numpy + ffmpeg). Ours, free to use.
 - arrive (a friend joins your party), pin (a game pinned to home): made for
   Duel with tool/sounds/synth_motion.py (numpy + ffmpeg). Ours, free to use.
