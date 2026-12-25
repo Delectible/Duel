@@ -988,8 +988,16 @@ class _HandResult extends StatelessWidget {
                         key: const Key('next hand'),
                         color: Toon.green,
                         onPressed: c.nextHand,
-                        child: const Text('Next hand'),
+                        child: Text(c.nextIn == null ? 'Next hand' : 'Next hand · ${c.nextIn}'),
                       ),
+                    if (c.nextIn != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        c.scoresNote,
+                        textAlign: TextAlign.center,
+                        style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+                      ),
+                    ],
                   ],
                 ),
               ),

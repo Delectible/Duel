@@ -72,6 +72,7 @@ void main() {
       await wait(1500);
       final id = party.match!['id']! as String;
       final rng = Random(1);
+      var counted = false;
       // People's turns: what an Easy bot would do, sent as that person.
       for (var step = 0; step < 4000 && party.match!['status'] == 'live'; step++) {
         final m = (await run(() => srv.store.get('matches/$id')))!;
@@ -84,9 +85,30 @@ void main() {
           () => srv.referee.move(server.Player(uid: '$uid', name: '$uid'), id, m['version']! as int, move),
         );
         await wait(step % 20 == 0 ? 1500 : 200);
+        // (A hand of Spades ended: this phone gets to its scores first.)
+        final plays = (secret['moves'] as List?)?.where((m) => (m as Map)['kind'] == 'play').length ?? 0;
+        if (game == 'spades' && !counted && move['kind'] == 'play' && plays % 52 == 51) {
+          for (var t = 0; t < 240 && find.textContaining('Next hand · ').evaluate().isEmpty; t++) {
+            await wait(500);
+          }
+        }
+        // Between hands of Spades the next one comes up by itself.
+        if (find.textContaining('Next hand · ').evaluate().isNotEmpty) {
+          expect(
+            find.textContaining(RegExp('waiting for your bid|bids first in the next hand')),
+            findsOneWidget,
+          );
+          if (!counted) await shot(tester, 'online_spades_scores');
+          counted = true;
+          for (var t = 0; t < 17; t++) {
+            await wait(1000);
+          }
+          expect(find.textContaining('Next hand · '), findsNothing, reason: 'nobody tapped, and it went on');
+        }
         expect(tester.takeException(), isNull);
       }
       expect(party.match!['status'], 'over');
+      if (game == 'spades') expect(counted, isTrue);
       await wait(3000);
       expect(tester.takeException(), isNull);
       await shot(tester, 'online_${game}_over');

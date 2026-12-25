@@ -777,8 +777,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `CaptainBoo`, `SunkCardView`, `TreasureToken`, `SeaPile`),
   `ui/sunk_screen.dart` (`sunkGuide`, `SunkIntro`: tip `sunk.intro`, the
   sea tracker strip).
-- `lib/games/mahjong/` (American Mahjong, bots only: no online mode
-  yet). Always four at the table. Engine, all in
+- `lib/games/mahjong/` (American Mahjong; online: `online.md`,
+  "Mahjong online"). Always four at the table. Engine, all in
   `packages/duel_engine/lib/mahjong/`:
   - `tiles.dart`: 152 tiles. A tile is 0–42 (dots, bams, craks, winds
     E S W N, dragons Red Green Soap, eight flowers 34–41, joker 42); its

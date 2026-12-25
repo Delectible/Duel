@@ -166,7 +166,8 @@ extension MahjongOnlinePart on MahjongController {
   }
 
   List<String> _whoElse() => switch (game.phase) {
-    _ when stage == MjStage.opening || stage == MjStage.calling => const [],
+    // (Between hands the scores say it themselves.)
+    _ when stage == MjStage.opening || stage == MjStage.calling || stage == MjStage.handOver => const [],
     MjPhase.claims || MjPhase.over => const [],
     MjPhase.turn => game.turn == 0 || link!.isBot(game.turn) ? const [] : [personas[game.turn].name],
     _ => sent ? waitingNames : const [],

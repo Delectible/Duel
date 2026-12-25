@@ -199,6 +199,18 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `OnlineGameFrame`: stake, pause card, ended card, fresh table per match)
   and each controller's `link` (plays the next logged move where a bot
   would decide). Party `mode` (`host` / `vote` / `first`), `Referee.vote`.
+- Mahjong online (`server/lib/src/mahjong_game.dart`, `MahjongOnline`):
+  2–4 people, bots to four (`OnlineGame.fillTo`: for that match only,
+  never in the party). The referee's engine is the only one with the wall.
+  Public state: a `log` of short tokens (`mahjong_phone.dart` in the
+  engine: `mjTell` writes them, `MjPhone` plays them with `mjHidden` tiles
+  in the others' racks) and `waiting` (seats still choosing; never said
+  while a discard may be called, that would tell). Yours only: `gets` /
+  `gave`, `ask` (a discard you may call), `chose`. Everyone chooses at
+  once in the passes, votes, claims and between hands: a move carries
+  `at` (the log's length it answers), a choice is kept in `pend` until
+  all are in, and `sameWait` keeps the one clock running as they come.
+  App: `ui/mahjong_online.dart`. Not watchable. Needs 1.16.
 - Online Goofspiel and Bank! (`server/lib/src/party_games.dart`):
   moves any seat makes at any time skip the version check
   (`OnlineGame.unversioned`). Goofspiel (`GopsGame`): bids hidden until
@@ -624,7 +636,15 @@ every phone then shows it one live document later (0.3 s in the tests).
 | The same, listener dead without a word (browsers) | the watchdog fetches after 4 s quiet, then at most 10 s apart (`quietMost`); once a fetch finds what the listener never brought (`listenerDead`) it fetches every 2.5 s while it isn't your turn and listens afresh every 30 s, until the listener brings something first | 16.8 s | 3.4 s | 5 s ("listener has died") |
 | A call that gets no answer (a connection gone stale) | `RefereeHttp.patience`: a repeatable call is asked again beside the first after 8 s; first answer counts | 20 s, then the resend | 8 s | `referee_http_test` |
 | The referee asleep (Cloud Run cold start) | calls wait for it; claims repeat every 4 s and the extra ones are told "there is still time" | the wake | the wake + 1.5 s | 10 s for a 6 s wake ("asleep") |
-| Waiting on a person, anything over 10 s | `WaitingOn` (in `OnlineGameFrame`): "Waiting for Sam… 23", then "Sam’s time is up…" | no word | the chip | "says whose" |
+| Waiting on a person, anything over 5 s | `WaitingOn` (in `OnlineGameFrame`): "Waiting for Sam… 23", then "Sam’s time is up…"; several at once by name (`OnlineLink.waitingFor`) | no word | the chip | "says whose" |
+
+**Nobody waits without knowing why (1.16).** Never write "the others":
+name them (`namesOf`). Between hands: Hold'em deals the next at once and
+nobody waits on a tap, but the first to act may still have the last result
+up (10 s at most): `stillReading` says so. Spades: the scores go by
+themselves after 15 s (`scoresFor`), and say who bids first. Mahjong: all
+choose at once, the table names who hasn't. Tournaments: 4 s, or sooner
+once everyone has tapped. Blackjack: who hasn't bet or answered.
 
 Costs: a claim that loses the race is told "there is still time" and
 fetches the match (2 reads), which the stagger mostly avoids (Bank!, two

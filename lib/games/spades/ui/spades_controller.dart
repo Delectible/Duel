@@ -324,8 +324,49 @@ class SpadesController extends ChangeNotifier implements Resumable {
     _start();
   }
 
+  /// Online: seconds until the next hand comes up by itself (it's dealt
+  /// already, and the others may be waiting on your bid).
+  int? nextIn;
+  Timer? _counting;
+  static const scoresFor = 15;
+
+  void _countDown() {
+    if (_counting != null) return;
+    nextIn = scoresFor;
+    _counting = awakeTimer(const Duration(seconds: 1), (_) {
+      nextIn = nextIn! - 1;
+      if (nextIn! <= 0) return nextHand();
+      _notify();
+    });
+  }
+
+  void _countedDown() {
+    _counting?.cancel();
+    _counting = null;
+    nextIn = null;
+  }
+
+  /// Between hands online: what the table's doing meanwhile.
+  String get scoresNote {
+    final turn = link?.party.match?['turn'];
+    if (turn is! int) return 'The next hand comes up by itself.';
+    if (turn == link!.party.seat) return 'The table is waiting for your bid.';
+    return '${link!.party.nameAt(turn)} bids first in the next hand.';
+  }
+
+  /// Online, first to bid in a new hand: they may still be on the scores.
+  bool get _onScores {
+    final g = game;
+    return link != null &&
+        g.handNumber > 1 &&
+        g.bids.every((b) => b == null) &&
+        !isYou(g.turn) &&
+        !link!.isBot(g.turn);
+  }
+
   void nextHand() {
     if (stage != SpadesStage.handOver) return;
+    _countedDown();
     // (Online, your next cards normally came as this hand ended.)
     if (link case final link? when !link.holds(_perDeal)) {
       return link.until(() => link.holds(_perDeal), nextHand);
@@ -361,6 +402,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
         _notify();
         // Watching: nobody to tap Next hand; the scores stay up a while.
         if (watching) _after(5000, nextHand);
+        if (link != null && !watching) _countDown();
       case SpadesPhase.draw:
         stage = SpadesStage.drawing;
         _notify();
@@ -506,6 +548,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
         if (yourBidTurn) {
           return '${sofar}Your bid: how many tricks will you win?';
         }
+        if (_onScores) return '${name(g.turn)} bids first, and may still be looking at the scores…';
         return '$sofar${name(g.turn)} is bidding…';
       case SpadesStage.trickDone:
         final t = lastTrick!;
@@ -556,6 +599,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
   @override
   void dispose() {
     _disposed = true;
+    _counting?.cancel();
     _timer?.cancel();
     _quiet?.cancel();
     super.dispose();

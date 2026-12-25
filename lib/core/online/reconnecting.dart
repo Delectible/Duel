@@ -160,7 +160,13 @@ class LineChip extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           words,
-          style: Toon.text(13, weight: FontWeight.w600, color: colour),
+          // (It sits over the game's screen, outside any Material: without
+          // this the words get Flutter's yellow "unstyled" underline.)
+          style: Toon.text(
+            13,
+            weight: FontWeight.w600,
+            color: colour,
+          ).copyWith(decoration: TextDecoration.none),
         ),
       ],
     ),
@@ -182,7 +188,7 @@ class WaitingOn extends StatefulWidget {
   const WaitingOn({
     super.key,
     required this.party,
-    this.after = const Duration(seconds: 10),
+    this.after = const Duration(seconds: 5),
     this.top = 50,
     this.names,
   });

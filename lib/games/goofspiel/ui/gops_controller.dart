@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/online/reconnecting.dart' show namesOf;
 import '../../../core/recap/recap.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
@@ -421,6 +422,15 @@ class GopsController extends ChangeNotifier implements Resumable {
 
   String _name(int p) => isYou(p) ? 'You' : personas[p].name;
 
+  /// Who the prize is still waiting for: "Waiting for Sam and Ana…".
+  String get waitWords {
+    final waiting = [
+      for (var p = 1; p < players; p++)
+        if (!ready.contains(p)) _name(p),
+    ];
+    return waiting.isEmpty ? 'Everyone\'s in…' : 'Waiting for ${namesOf(waiting)}…';
+  }
+
   /// One line on what's happening and what to do.
   String commentary() {
     final g = game;
@@ -445,11 +455,7 @@ class GopsController extends ChangeNotifier implements Resumable {
     final carried = g.pot.length > 1 ? ' (carried over: ${g.pot.length} prizes)' : '';
     if (phase == GopsPhase.revealing) return 'Everyone\'s in. Turning the bids over…';
     if (yourBid != null) {
-      final waiting = [
-        for (var p = 1; p < players; p++)
-          if (!ready.contains(p)) _name(p),
-      ];
-      return 'You bid ${gopsLabel(yourBid!)}. Waiting for ${waiting.join(' and ')}…';
+      return 'You bid ${gopsLabel(yourBid!)}. $waitWords';
     }
     if (watching) {
       final waiting = [

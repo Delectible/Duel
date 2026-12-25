@@ -512,6 +512,7 @@ class Referee {
   /// taken already by people called [names]: only for that match, never in
   /// the party.
   List<Doc> _fillers(OnlineGame game, int count, Iterable<Object?> names) {
+    if (count >= (game.fillTo ?? 0)) return const [];
     final free = [
       for (final n in botNames)
         if (!names.contains(n)) n,

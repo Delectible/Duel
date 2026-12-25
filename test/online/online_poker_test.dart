@@ -109,9 +109,11 @@ void main() {
       }
 
       // Play a few hands: Luca taps Check / Call, Sam calls (or checks).
-      var shotTaken = false;
+      var shotTaken = false, reading = false;
+      var held = 0;
       for (var step = 0; step < 400 && table.handNumber < 4 && party.playing; step++) {
         await wait(400);
+        reading |= find.textContaining('Sam may still be reading the last hand').evaluate().isNotEmpty;
         if (!shotTaken && table.yourTurn) {
           await shot(tester, 'online_poker_$phone');
           shotTaken = true;
@@ -126,11 +128,15 @@ void main() {
         }
         final m = sam.match!;
         if (m['status'] == 'live' && m['turn'] == sam.seat) {
+          // Sam takes a moment over a new hand, as people do.
+          final dealt = ((m['state']! as Map)['hands']! as List).length;
+          if (dealt > 1 && !reading && held++ < 60) continue;
           final e = await run(() => sam.move({'kind': 'call'}));
           if (e != null) await run(() => sam.move({'kind': 'check'}));
         }
       }
       expect(table.handNumber, greaterThanOrEqualTo(2), reason: 'hands went by');
+      if (phone == 'small') expect(reading, isTrue, reason: 'why the new hand waits');
       // Between hands, every stack here is the server's.
       final t = truth();
       final me = party.seat;

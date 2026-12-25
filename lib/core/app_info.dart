@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.15.2';
+  static const version = '1.16.0';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,12 +24,17 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'A much smaller download: the Store’s music now comes when you first play it, then stays on your phone. '
-      'Notifications: “your party started” and “rematch?” reach you sooner after Duel was closed. '
-      'Faster to open in Safari and Firefox, and the daily bonus shows as you arrive.';
+      'New game: Hearts, against bots or with friends. Mahjong with friends too: bots take any empty seats. '
+      'No more wondering why nothing’s happening: every table says who it’s waiting for. '
+      'A much smaller download: the Store’s music comes when you first play it. '
+      '“Your party started” reaches you sooner after Duel was closed.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
+    (
+      '1.16',
+      ['Hearts', 'Mahjong with friends', 'Tables say who they’re waiting for', 'A much smaller download'],
+    ),
     ('1.15', ['Two-player Spades, dealt at once', 'Invites on a first visit', 'Try a test notification']),
     (
       '1.14',

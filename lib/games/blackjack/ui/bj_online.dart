@@ -614,6 +614,19 @@ class OnlineBjController extends BjController {
     }
   }
 
+  /// The other people here who aren't in yet: no bet down (`bets`), or
+  /// insurance not answered (`answers`; only those with a bet are asked).
+  List<String> _stillTo(String what) {
+    final bets = (_doc['bets'] as List?) ?? const [];
+    final answers = (_doc['answers'] as Map?) ?? const {};
+    bool bet(int i) => bets.elementAtOrNull(i) != null;
+    return [
+      for (final (i, s) in _seatDocs.indexed)
+        if (s != null && s['id'] != null && i != _mine && s['away'] != true && s['leaving'] != true)
+          if (what == 'bets' ? !bet(i) : bet(i) && !answers.containsKey('$i')) '${s['name'] ?? 'Player'}',
+    ];
+  }
+
   @override
   String commentary() {
     if (!seated) return "You're not at the table any more.";
@@ -622,13 +635,18 @@ class OnlineBjController extends BjController {
       if (n != null) return n;
       // (Sent and not yet answered reads the same: the tap was heard.)
       if (betIn || _sending) {
-        final waiting = _seatDocs.nonNulls.where((s) => s['id'] != null).length > 1;
-        return waiting ? 'Bet in. Waiting for the others…' : 'Bet in. Dealing…';
+        final waiting = _stillTo('bets');
+        return waiting.isEmpty ? 'Bet in. Dealing…' : 'Bet in. Waiting for ${namesOf(waiting)} to bet…';
       }
       if (broke) return brokeLine;
       return 'Place a bet: ${money(table.min)} to ${money(table.max)}, then Deal.';
     }
-    if (phase == BjPhase.insurance && !canInsure) return 'Insurance? Waiting for the others…';
+    if (phase == BjPhase.insurance && !canInsure) {
+      final waiting = _stillTo('answers');
+      return waiting.isEmpty
+          ? 'Insurance? One moment…'
+          : 'Insurance? Waiting for ${namesOf(waiting)} to say…';
+    }
     return super.commentary();
   }
 

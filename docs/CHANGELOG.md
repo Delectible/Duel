@@ -899,6 +899,23 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 89. More games with friends, and no silent waits (requested 2026-12-25)
+
+- [~] **89.1 Mahjong with friends** ("get mahjong online while we're
+  here"): two to four people, bots in the empty seats. The passes are
+  picked by everyone at once and in secret; discards wait only for people
+  who could use the tile; the next hand comes once everyone's ready or
+  after 30 seconds. No phone is told a tile its owner shouldn't see.
+- [~] **89.2 Hearts** ("follow principles of spades"): bots and online.
+- [ ] **89.3 Five-card draw in the poker lounge**: how it fits is Luca's
+  to decide first (planner).
+- [~] **89.4 Nobody waits without knowing why** ("when one player hits
+  next hand while the other doesn't, what happens?"): names instead of
+  "the others" (Blackjack, Goofspiel); "Sam may still be reading the last
+  hand" in Hold'em and Spades; Spades' scores go by themselves after 15
+  seconds and say who bids first; the "Waiting for Sam… 23" note after 5
+  seconds instead of 10, without its yellow underline.
+
 ### 88. Down the planner (requested 2026-12-25: "go down the planner")
 
 - [~] **88.1 "Started" and "Rematch?" reach a closed phone sooner**: an app

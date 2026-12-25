@@ -516,6 +516,17 @@ class OnlinePokerController extends PokerController {
     return (_msLeft / 1000).ceil().clamp(0, 45);
   }
 
+  /// Their first go of a new hand, and no longer than a result stays up.
+  @override
+  bool stillReading(int seat) {
+    final m = _match, i = handIndex(seat), heard = party.turnHeard;
+    if (_handIdx == 0 || m == null || m['turn'] != _server(seat) || i == null || heard == null) return false;
+    if (hand!.street != Street.preflop) return false;
+    final last = hand!.players[i].lastAction?.label;
+    if (last != null && last != ActionLabel.smallBlind && last != ActionLabel.bigBlind) return false;
+    return _clock().difference(heard) < resultTimeout!;
+  }
+
   /// The clock ticks; the party's watchdog claims a turn that ran out
   /// (the referee moves for them).
   void _second() {

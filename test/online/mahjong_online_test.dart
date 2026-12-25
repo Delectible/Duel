@@ -103,6 +103,11 @@ void main() {
           _ => ((m['state']! as Map)['waiting']! as List).contains(seat),
         };
         if (!wanted) return false;
+        // (Between hands Sam reads the scores until you've tapped, so the
+        // table has someone to name.)
+        if (g.phase == MjPhase.handOver && ((m['state']! as Map)['waiting']! as List).length > 1) {
+          return false;
+        }
         final move = mahjong.botMove(state, seat, const {'difficulty': 'normal'}, rng);
         return run(
           () => srv.referee
@@ -125,8 +130,9 @@ void main() {
         said.add(c.commentary());
         // Nobody else's tiles, ever (but a winner's).
         for (var p = 1; p < 4; p++) {
-          if (c.game.lastResult?.winner == p && !c.game.passingPhase && c.game.phase != MjPhase.turn)
+          if (c.game.lastResult?.winner == p && !c.game.passingPhase && c.game.phase != MjPhase.turn) {
             continue;
+          }
           expect(c.game.concealed[p].every((t) => t == mjHidden), isTrue);
         }
         if (away && step % 40 == 39) {
@@ -162,7 +168,10 @@ void main() {
           // Sam's still picking: that's who it says.
           if (c.sent && c.waitingNames.isNotEmpty) {
             expect(c.commentary(), contains('Waiting for Sam'));
-            if (passes == 1) await shot(tester, 'online_mahjong_waiting_$phone');
+            if (passes == 1) {
+              await tester.pump(const Duration(milliseconds: 400));
+              await shot(tester, 'online_mahjong_waiting_$phone');
+            }
           }
           continue;
         }

@@ -193,13 +193,17 @@ void main() {
         home: Stack(children: [WaitingOn(party: waiting.party)]),
       ),
     );
-    await sim.wait(6000);
+    await sim.wait(3000);
     expect(find.byKey(const Key('waiting on')), findsNothing, reason: 'not for an ordinary pause');
-    await sim.wait(6000);
+    await sim.wait(4000);
     expect(find.byKey(const Key('waiting on')), findsOneWidget);
     expect(find.textContaining('Waiting for ${other.uid}…'), findsOneWidget);
     final secs = int.parse((tester.widget(find.textContaining('Waiting for')) as Text).data!.split(' ').last);
-    expect(secs, inInclusiveRange(28, 36));
+    expect(secs, inInclusiveRange(33, 41));
+    final words = tester.widget<RichText>(
+      find.descendant(of: find.byKey(const Key('waiting on')), matching: find.byType(RichText)).last,
+    );
+    expect(words.text.style?.decoration, TextDecoration.none, reason: 'no yellow underline');
     // The one whose turn it is isn't told to wait for themselves.
     await tester.pumpWidget(
       MaterialApp(

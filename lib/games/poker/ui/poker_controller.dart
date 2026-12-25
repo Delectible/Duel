@@ -989,6 +989,10 @@ class PokerController extends ChangeNotifier {
   /// The skip button: bots play quickly until it's your move again (or the
   /// next hand).
   bool hurrying = false;
+
+  /// Online: the hand's up here, but the person to act may still have the
+  /// last one's result on their screen (it goes by itself after a while).
+  bool stillReading(int seat) => false;
   VoidCallback? _botMove;
 
   /// A bot is thinking and can be hurried along.

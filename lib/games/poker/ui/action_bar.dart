@@ -333,7 +333,7 @@ class _ActionBarState extends State<ActionBar> {
       final left = c.turnSecondsLeft;
       text = c.hurrying
           ? 'Hurrying the bots along…'
-          : '${c.personas[seat].name} is thinking…${left == null ? '' : ' ${left}s'}';
+          : '${c.personas[seat].name} ${c.stillReading(seat) ? 'may still be reading the last hand' : 'is thinking'}…${left == null ? '' : ' ${left}s'}';
     } else if (c.handPlayer(0)?.folded ?? false) {
       text = 'You folded. Next hand soon…';
     } else {
