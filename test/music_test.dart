@@ -2,8 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:duel/core/sound/sound.dart';
+import 'package:duel/core/sound/track_files_io.dart';
 import 'package:duel/core/store/shop.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   test('every track has its gapless loop', () {
@@ -22,6 +25,51 @@ void main() {
       expect(d.getInt32(at + 16), 1024 + 2048, reason: '${t.name}: start');
       expect(length % 1024, 0, reason: '${t.name}: whole frames');
     }
+  });
+
+  test('the phone apps carry only the free tracks', () {
+    final spec = File('pubspec.yaml').readAsStringSync();
+    expect(spec, contains('- path: assets/music/shelf/\n      platforms: [web]'));
+    final inApp = Directory(
+      'assets/music',
+    ).listSync().whereType<File>().where((f) => f.path.endsWith('.m4a'));
+    expect(inApp, hasLength(Track.values.where((t) => !t.onShelf).length));
+  });
+
+  group('a Store track', () {
+    late Directory dir;
+    var asked = <Uri>[];
+    var answer = http.Response('', 500);
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('duel_music');
+      asked = [];
+      TrackFiles.folder = () async => dir;
+      TrackFiles.client = () => MockClient((r) async {
+        asked.add(r.url);
+        return answer;
+      });
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+    final track = Music.asset(Track.lateDeal);
+
+    test('is fetched from the site once, then kept', () async {
+      final whole = File(track).readAsBytesSync();
+      answer = http.Response.bytes(whole, 200);
+      final both = await Future.wait([TrackFiles.get(track), TrackFiles.get(track)]);
+      expect(File.fromUri(both.first!).readAsBytesSync(), whole);
+      expect(await TrackFiles.get(track), both.first);
+      expect(asked, [Uri.parse('https://duel.dingodigital.app/assets/$track')]);
+    });
+
+    test('isn’t kept if the site sends a page, or nothing', () async {
+      answer = http.Response('<!DOCTYPE html>${' ' * 4000}', 200);
+      expect(await TrackFiles.get(track), isNull);
+      answer = http.Response('', 404);
+      expect(await TrackFiles.get(track), isNull);
+      answer = http.Response.bytes(File(track).readAsBytesSync(), 200);
+      expect(await TrackFiles.get(track), isNotNull, reason: 'the next try has it');
+      expect(asked, hasLength(3));
+    });
   });
 
   test('the first five tracks are free, the rest 1,500', () {

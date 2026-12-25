@@ -936,7 +936,7 @@ has a switch; the ones in `config/features` flip from the moderator desk
 | A new report notifies moderators' devices (once per 10 min an instance) | `mod_ping.dart` | `ModPing.on` | mods list: 1 query per 10 min at most; an inbox write a moderator |
 | One error past 20 in an hour (1.14) notifies moderators' devices: once per error per 6 h, 3 a day (`oops/{hash}.recent` / `told`, `sweeps/oops`); the referee's own errors are all counted, written at the 1st, 2nd, 4th, 8th… | `ErrorPing` in `mod_ping.dart`, `Oopses._ownDue` | `ErrorPing.on` | none until it passes; the one that tells: 2 reads, 2 writes more + mods list + an inbox write a moderator |
 | `POST /v1/sweep` needs a sign-in; the client-writable `users/{uid}` rule is gone | `api.dart`, `firestore.rules` | | |
-| "Enjoying Duel?" once, after a win with friends (5th game on); never on web | `account/rate_moment.dart`, `home/rate_card.dart` | `RateMoment.on` | none |
+| The store's own rating window after a win with friends (5th game on; three times at most, 120 days apart); never on web | `account/rate_moment.dart`, `home/rate_window.dart` | `RateMoment.on` | none |
 
 ### How launch is going (1.14)
 

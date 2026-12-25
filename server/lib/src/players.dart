@@ -566,6 +566,7 @@ extension Players on Referee {
           body: 'Tap to jump in.',
           data: {'kind': 'start', 'party': '${match['party']}', 'match': '${match['id']}'},
           onlyIfAway: true,
+          surelyThere: true,
           // One notification per party on the phone: "your turn" takes
           // its place. Old news once the party has played on without you.
           tag: 'game-${match['party']}',
@@ -611,6 +612,7 @@ extension Players on Referee {
         body: '$who asking for a rematch of $game.',
         data: {'kind': 'rematch', 'party': '${party['id']}', 'match': '${match['id']}'},
         onlyIfAway: true,
+        surelyThere: true,
         tag: 'rematch-${match['id']}',
         ttl: const Duration(minutes: 10),
       ),

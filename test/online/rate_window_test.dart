@@ -1,24 +1,23 @@
+import 'dart:async';
+
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/account/rate_moment.dart';
 import 'package:duel/core/avatars/faces.dart';
 import 'package:duel/core/legal.dart';
 import 'package:duel/core/recap/recap.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../screens.dart';
 import 'comply_harness.dart';
 
-/// "Enjoying Duel?" (1.13): once ever, after a win with friends, never
-/// after a loss, never in the browser.
+/// The store's rating window: after a win with friends, never after a loss,
+/// never in the browser, three times at most.
 void main() {
-  final opened = <Uri>[];
+  var shown = 0;
   setUp(() {
-    opened.clear();
-    Legal.launcher = (u) async {
-      opened.add(u);
-      return true;
-    };
+    shown = 0;
+    RateMoment.window = () async => shown++;
     RateMoment.webOverride = false;
   });
   tearDown(() {
@@ -79,34 +78,52 @@ void main() {
     expect(RateMoment.ask(a), isFalse);
     RateMoment.on = true;
 
-    RateMoment.answered(a);
+    final t0 = DateTime(2027);
+    RateMoment.asked(a, t0);
+    expect(RateMoment.ask(a), isFalse);
+    void play(DateTime at) {
+      for (var i = 0; i < 10; i++) {
+        RateMoment.finished(a, game(a, won: true), at);
+      }
+    }
+
+    play(t0.add(const Duration(days: 119)));
+    expect(RateMoment.ask(a), isFalse, reason: 'not again so soon');
+    for (final day in [121, 242]) {
+      play(t0.add(Duration(days: day)));
+      expect(RateMoment.ask(a), isTrue);
+      RateMoment.asked(a, t0.add(Duration(days: day)));
+    }
+    play(t0.add(const Duration(days: 3000)));
+    expect(RateMoment.ask(a), isFalse, reason: 'three times at most');
+  });
+
+  test('whoever answered 1.13’s card is left alone', () {
+    final a = Account()..setDeviceNote('rate done', '1');
     for (var i = 0; i < 10; i++) {
       a.recordGame(game(a, won: true));
     }
-    expect(RateMoment.ask(a), isFalse, reason: 'never again');
+    expect(RateMoment.ask(a), isFalse);
   });
 
-  for (final look in Comply.looks) {
-    testWidgets('the card on home, ${look.$1}: Rate it opens the store; gone for good', (tester) async {
-      Comply.use(tester, look);
-      final c = Comply(tester);
-      await c.open(dark: look.$3);
-      expect(find.byKey(const Key('rate card')), findsNothing);
-      for (var i = 0; i < 5; i++) {
-        c.luca.account.recordGame(game(c.luca.account, won: true));
-      }
-      await c.wait(600);
-      expect(find.byKey(const Key('rate card')), findsOneWidget);
-      await shot(tester, 'rate_card_${look.$1}');
-      await tester.tap(find.byKey(Key(look.$1 == 'dark' ? 'rate not now' : 'rate it')));
-      await c.wait(600);
-      expect(find.byKey(const Key('rate card')), findsNothing);
-      expect(opened, hasLength(look.$1 == 'dark' ? 0 : 1));
-      if (opened.isNotEmpty) expect('${opened.single}', contains('com.dingo.duel'));
+  testWidgets('on home a moment after the win, not over a game, and once', (tester) async {
+    Comply.use(tester, Comply.looks.first);
+    final c = Comply(tester);
+    await c.open();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('a game')))));
+    await c.wait(600);
+    for (var i = 0; i < 5; i++) {
       c.luca.account.recordGame(game(c.luca.account, won: true));
-      await c.wait(600);
-      expect(find.byKey(const Key('rate card')), findsNothing);
-      await c.close();
-    });
-  }
+    }
+    await c.wait(5000);
+    expect(shown, 0, reason: 'still at the table');
+    nav.pop();
+    await c.wait(3000);
+    expect(shown, 1);
+    c.luca.account.recordGame(game(c.luca.account, won: true));
+    await c.wait(3000);
+    expect(shown, 1);
+    await c.close();
+  });
 }

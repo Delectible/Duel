@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart' as ja;
 
 import '../session/away.dart';
+import 'track_files.dart';
 import 'web_sfx.dart';
 
 /// Every sound in the app (Kenney's CC0 packs, `assets/sounds`).
@@ -276,6 +277,10 @@ enum Track {
 
   /// Its record's label colour (the Store and Settings).
   final int color;
+
+  /// Sold in the Store: on Duel's site, not in the phone apps
+  /// ([TrackFiles]).
+  bool get onShelf => index >= lateDeal.index;
 }
 
 /// One track on a loop under everything, at its own volume. Quiet while
@@ -324,13 +329,29 @@ abstract final class Music {
     unawaited(_sync());
   }
 
-  static String asset(Track t) => 'assets/music/music_${t.name}.m4a';
+  static String asset(Track t) => 'assets/music/${t.onShelf ? 'shelf/' : ''}music_${t.name}.m4a';
+
+  /// The track being fetched, while the phone doesn't have it yet.
+  static final fetching = ValueNotifier<Track?>(null);
+
+  /// The last track asked for couldn't be fetched.
+  static var unreachable = false;
+
+  static Timer? _again;
 
   /// Where a track plays from: the asset on phones; in the browser its
   /// address on the site (Flutter serves assets under `/assets/`; the
-  /// base href is always the root, also on /j/CODE).
-  static ja.AudioSource _source(Track t) =>
-      kIsWeb ? ja.AudioSource.uri(Uri.base.resolve('/assets/${asset(t)}')) : ja.AudioSource.asset(asset(t));
+  /// base href is always the root, also on /j/CODE). A Store track on a
+  /// phone: its file, fetched the first time; null if it can't be had now.
+  static Future<ja.AudioSource?> _source(Track t) async {
+    if (kIsWeb) return ja.AudioSource.uri(Uri.base.resolve('/assets/${asset(t)}'));
+    if (!t.onShelf) return ja.AudioSource.asset(asset(t));
+    fetching.value = t;
+    final file = await TrackFiles.get(asset(t));
+    unreachable = file == null;
+    if (fetching.value == t) fetching.value = null;
+    return file == null ? null : ja.AudioSource.uri(file);
+  }
 
   /// The browser refused to play before the first tap: try again now (a
   /// tap or key, see [Sound._unlock]).
@@ -401,8 +422,18 @@ abstract final class Music {
           player = _player = await _make();
           if (_playing != want) return;
         }
+        final source = await _source(want);
+        if (_playing != want) return;
+        if (source == null) {
+          // No connection: silence, and another try in a while (or as the
+          // app comes back).
+          _playing = null;
+          _again?.cancel();
+          _again = Timer(const Duration(seconds: 30), () => unawaited(_sync()));
+          return;
+        }
         try {
-          await player.setAudioSource(_source(want)).timeout(const Duration(seconds: 20));
+          await player.setAudioSource(source).timeout(const Duration(seconds: 20));
         } on Object {
           // Replaced by a newer pick (or it couldn't load): that call (or
           // silence) it is. A browser player that hung is let go.

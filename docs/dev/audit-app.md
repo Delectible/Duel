@@ -169,7 +169,8 @@ is fetched a track at a time when played. Unchanged by this work
   phone; narrowing them means threading selectors through screens
   another change has just restyled. If the `Frames`
   line shows late frames while dragging a slider, that's where to look.
-- **The music is in the app** (29 MB of the download). Streaming it
+- **The music is in the app** (29 MB of the download; 1.16: only the free
+  five, 5 MB). Streaming it
   would shrink the install but break music offline; a product decision.
 - **Games' own code** (not this audit's to change): the tables with
   their own trouble flag (`BjOnline`, `OnlineCash`) show the shared

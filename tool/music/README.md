@@ -17,7 +17,7 @@ Then encode the loop as a gapless AAC file named after the `Track` enum
 loops it with no gap):
 
 ```
-python3 tool/music/encode_loop.py build/music/music_late_deal.wav assets/music/music_lateDeal.m4a
+python3 tool/music/encode_loop.py build/music/music_late_deal.wav assets/music/shelf/music_lateDeal.m4a
 ```
 
 `encode_loop.py` stretches the loop to a whole number of AAC frames (under

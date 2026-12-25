@@ -78,6 +78,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
+    Music.fetching.addListener(_fetching);
     // Sent here from a locked track in Settings: play it.
     final t = widget.item?.track;
     if (t != null) _listen(t);
@@ -85,15 +86,33 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    Music.fetching.removeListener(_fetching);
     Music.preview(null);
     _clip.dispose();
     super.dispose();
   }
 
   void _listen(Track t) {
-    Music.preview(t);
     _hearing = t;
     _clip.forward(from: 0);
+    Music.preview(t);
+  }
+
+  /// A track the phone doesn't have yet: the preview counts from when it
+  /// has come.
+  void _fetching() {
+    final coming = Music.fetching.value;
+    if (_hearing == null || !mounted) return;
+    if (coming == _hearing) {
+      _clip.value = 0;
+    } else if (coming == null && !_clip.isAnimating) {
+      if (Music.unreachable) {
+        _stopListening();
+        _toast('No connection, so no preview right now.', Toon.orange);
+      } else {
+        _clip.forward(from: 0);
+      }
+    }
   }
 
   void _stopListening() {

@@ -657,6 +657,20 @@ void main() {
       expect(pusher.sent.single.push.data['kind'], 'start');
     });
 
+    test('a game starting reaches an app that died without a goodbye', () async {
+      await ref.hello(luca, hello('phone', fcm: 'luca-token'));
+      await ref.hello(sam, {...hello('phone', fcm: 'sam-token'), 'beat': 600});
+      final party = await ref.createParty(luca);
+      await ref.joinParty(sam, party['code']! as String);
+      final code = party['id']! as String;
+      now = now.add(const Duration(minutes: 5));
+      expect(Outbox.present(memory.docs['players/sam'], now), isTrue, reason: 'friends still see Sam');
+      await ref.hello(luca, hello('phone', fcm: 'luca-token'));
+      pusher.sent.clear();
+      await ref.startMatch(luca, code, 'connect4');
+      expect(pusher.sent.map((s) => (s.token, s.push.data['kind'])), [('sam-token', 'start')]);
+    });
+
     test('your turn: once per turn, only while away, never for bots', () async {
       final party = await partyOfTwo(samAway: false);
       var match = await ref.startMatch(luca, party['id']! as String, 'connect4');

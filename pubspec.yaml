@@ -38,12 +38,17 @@ dependencies:
   # Sound effects in the browser (Web Audio; lib/core/sound/web_sfx_web.dart).
   web: ^1.1.1
   audio_session: ^0.2.4
+  # Where the Store's music is kept once fetched (core/sound/track_files_io.dart).
+  path_provider: ^2.1.5
   # Keeps the screen on in live online games (core/session/screen_awake.dart;
   # Swift Package on iOS).
   wakelock_plus: ^1.8.2
   # Google Play Games (Android) and Game Center (iPhone): backing up your
   # player, achievements, friends (lib/core/games/; Swift Package on iOS).
   games_services: ^5.4.2
+  # The stores' own rating window (core/account/rate_moment.dart; Swift
+  # Package on iOS).
+  in_app_review: ^2.0.12
 
 dev_dependencies:
   flutter_test:
@@ -61,6 +66,9 @@ flutter:
   assets:
     - assets/sounds/
     - assets/music/
+    # The Store's tracks: only on the site (lib/core/sound/track_files.dart).
+    - path: assets/music/shelf/
+      platforms: [web]
   fonts:
     # Fredoka (OFL, assets/fonts/OFL.txt), static weights cut from the
     # variable font with fontTools.

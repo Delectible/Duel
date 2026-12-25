@@ -206,11 +206,15 @@ class _MusicPickerState extends State<MusicPicker> {
                     overflow: TextOverflow.ellipsis,
                     style: Toon.text(17),
                   ),
-                  Text(
-                    now?.blurb ?? 'No music',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Toon.text(12, weight: FontWeight.w600, color: Toon.muted),
+                  // (A Store track comes from the site the first time.)
+                  ValueListenableBuilder(
+                    valueListenable: Music.fetching,
+                    builder: (context, coming, _) => Text(
+                      now != null && coming == now ? 'Downloading…' : now?.blurb ?? 'No music',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Toon.text(12, weight: FontWeight.w600, color: Toon.muted),
+                    ),
                   ),
                 ],
               ),

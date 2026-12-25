@@ -251,7 +251,9 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   through just_audio (`LoopMode.one`; ExoPlayer / AVQueuePlayer loop
   gaplessly; it leaves the audio session alone: no interruptions handling,
   no Android attributes, no session activation, so audioplayers' settings
-  stand), `Music.asset(t)` = `assets/music/music_<name>.m4a`
+  stand), `Music.asset(t)` = `assets/music/music_<name>.m4a` (the Store's are in
+  `shelf/`: only on the site, a phone fetches one the first time it plays,
+  `track_files_io.dart`)
   (`CREDITS.txt`), `Account.music` (null = off) / `musicVolume`, paused in
   the background (main.dart). Every file is a seamless loop as gapless AAC:
   `tool/music/encode_loop.py` (length a whole number of 1024-sample

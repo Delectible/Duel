@@ -15,6 +15,7 @@ class Push {
     required this.body,
     this.data = const {},
     this.onlyIfAway = false,
+    this.surelyThere = false,
     this.inboxOnly = false,
     this.noNote = false,
     this.tag,
@@ -28,6 +29,12 @@ class Push {
 
   /// Only if they're not in the app right now (see [Outbox.present]).
   final bool onlyIfAway;
+
+  /// With [onlyIfAway]: only a device heard from in the last
+  /// [Outbox.presentFor] counts as there, however seldom it says hello. One
+  /// killed without a goodbye would keep this quiet for twelve minutes; an
+  /// open app shows nothing for these kinds, so once too often is harmless.
+  final bool surelyThere;
 
   /// Only to `inbox/{uid}` (an open app shows it), no notification: a
   /// reminder of something already sent.
@@ -57,6 +64,7 @@ class Push {
     body: body,
     data: {...data, 'note': id},
     onlyIfAway: onlyIfAway,
+    surelyThere: surelyThere,
     inboxOnly: inboxOnly,
     noNote: noNote,
     tag: tag,
@@ -249,14 +257,15 @@ class Outbox implements Store {
   }
 
   /// [player] (`players/{uid}`) has the app open right now, on any of its
-  /// devices.
-  static bool present(Doc? player, DateTime now) {
+  /// devices. [surely]: without the slack of an app that says hello less
+  /// often ([Push.surelyThere]).
+  static bool present(Doc? player, DateTime now, {bool surely = false}) {
     if (player == null) return false;
     bool here(Map<Object?, Object?> d) {
       final seen = d['seen'];
       return d['away'] != true &&
           seen is int &&
-          now.millisecondsSinceEpoch - seen < presentFor.inMilliseconds + slackOf(d);
+          now.millisecondsSinceEpoch - seen < presentFor.inMilliseconds + (surely ? 0 : slackOf(d));
     }
 
     final devices = player['devices'];
@@ -352,7 +361,7 @@ class Outbox implements Store {
           noted ?? Future<void>.value(),
           players[p.uid] ?? inner.get('players/${p.uid}'),
         ).wait;
-        if (p.onlyIfAway && present(player, now)) return;
+        if (p.onlyIfAway && present(player, now, surely: p.surelyThere)) return;
         await Future.wait([
           for (final token in tokens(player, kind: p.kind))
             () async {

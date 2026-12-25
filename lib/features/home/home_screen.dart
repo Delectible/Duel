@@ -40,7 +40,7 @@ import '../preview/game_preview_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../store/store_screen.dart';
-import 'rate_card.dart';
+import 'rate_window.dart';
 import 'update_gate.dart';
 import 'connection_bar.dart';
 import 'daily_streak.dart';
@@ -111,8 +111,8 @@ class _HomePage extends StatelessWidget {
       const NoticeBanner(),
       // A newer Duel is out (a moderators' switch): once a day at most.
       const UpdateNudge(),
-      // Once ever, after a win with friends: "Enjoying Duel?"
-      const RateCard(),
+      // After a win with friends: the store's own rating window.
+      const RateWindow(),
       // Once, after a few games: back this player up.
       const BackupOffer(),
       // Your other devices in the app (a phone, a browser): what each is up to.
