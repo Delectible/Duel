@@ -236,9 +236,11 @@ void main() {
     expect(t.title, 'vs Lucky Lou');
     expect(b.tableDifficulty, Difficulty.easy);
     expect(t.game.players[2].stack, 2000);
+    expect(t.game.players[0].stack, 1500);
+    // (As many chips as ever: the company brought fewer.)
     expect([
-      for (final s in [0, 1, 3]) t.game.players[s].stack,
-    ], everyElement(1500));
+      for (final s in [1, 3]) t.game.players[s].stack,
+    ], everyElement(1250));
     final save = t.snapshot();
     final styles = (save['styles']! as List).cast<String?>();
     final company = [for (final s in Boss.company) s.name];

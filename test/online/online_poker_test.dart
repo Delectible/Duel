@@ -261,8 +261,9 @@ void main() {
           final m = sam.match!;
           if (m['status'] == 'live' && m['turn'] == sam.seat) {
             if (await run(() => sam.move({'kind': 'swap', 'amount': 5})) == null) continue;
-            if (await run(() => sam.move({'kind': 'call'})) != null)
+            if (await run(() => sam.move({'kind': 'call'})) != null) {
               await run(() => sam.move({'kind': 'check'}));
+            }
           }
         }
         expect(swaps, 3);
