@@ -907,8 +907,14 @@ Bots first; online with a party comes later (each needs the referee).
   who could use the tile; the next hand comes once everyone's ready or
   after 30 seconds. No phone is told a tile its owner shouldn't see.
 - [~] **89.2 Hearts** ("follow principles of spades"): bots and online.
-- [ ] **89.3 Five-card draw in the poker lounge**: how it fits is Luca's
-  to decide first (planner).
+- [~] **89.3 Five-card draw in the poker lounge** ("lets put it all
+  together. build 5 card now"): one switch, Hold'em / Five-card draw, on the
+  Sit & Go (now "Poker Sit & Go") and the tournament, against bots and with
+  friends. Same tables, stakes, blinds, bots, record. Your five lie high to
+  low; tap the ones to swap. Everyone sees how many you swap, nobody which
+  cards came. Boss Tables and the shared cash tables stay Hold'em: the
+  bosses' habits are Hold'em habits, and splitting the cash tables would
+  leave both halves emptier.
 - [~] **89.4 Nobody waits without knowing why** ("when one player hits
   next hand while the other doesn't, what happens?"): names instead of
   "the others" (Blackjack, Goofspiel); "Sam may still be reading the last
@@ -934,6 +940,22 @@ Bots first; online with a party comes later (each needs the referee).
   any one-visit player whose record still said "in a party" or "at a
   table", which nobody clears for a phone that just vanishes. It now looks
   whether they're really there, and goes over everyone once more.
+- [~] **89.8 Dice sound like dice**: Farkle and the other dice rolls played a
+  card shuffle.
+- [~] **89.9 Fix: stuck between Friend and Bots** (seen on a phone browser:
+  the switch did nothing, every game grey, until a reload): while a saved
+  party was still being looked up, the switch waited for it. Bots now always
+  works straight away.
+- [~] **89.10 The boss is the show** ("I want the boss to be the highlight of
+  the round"): the boss sits across from you, always. The other three are
+  quiet beginners who seldom raise and mostly get out of the boss's way, and
+  Lucky Lou brings 2,000 chips. Outlasting an extra: from 30-68% of the time
+  to about 57-82% in test games.
+- [~] **89.11 Chips that melt together** ("can the chip movement and combining
+  animations be a little smoother?"): bets go into the pot chip by chip,
+  each landing in its own place in the bigger stack and changing colour where
+  small chips become a big one, while the amount counts up. Winnings the same
+  way, then into the winner's stack.
 
 ### 88. Down the planner (requested 2026-12-25: "go down the planner")
 

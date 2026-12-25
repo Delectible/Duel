@@ -471,7 +471,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   (`Boss.ladder`: rival + `Quirk` + stake / multiple, quirk strength and
   memory weight rising up the ladder; `TournamentTier`; `memoryLine`),
   played on `PokerScreen.lounge(LoungeGame)`. Bosses: a `PokerController`
-  with `boss` (seat 1). **The Final Table** (`ui/final_table.dart`,
+  with `boss` (`Boss.seat` 2, across; `Boss.company` quiet styles that
+  `defer`; saves from when it was seat 1 are turned by `_moveBoss`). **The Final Table** (`ui/final_table.dart`,
   `LoungeGame.finale`, `PokerController.finale`): all five bosses, hidden
   everywhere (row, trophy, `Achievement.secret`) until
   `FinalTable.open(bossesBeaten)`; a one-time tip (`FinalTable.tip`);
@@ -507,7 +508,7 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `tourneyRecord`, `freerollPlayed`. **Memory**: `PokerBot.memory`
   (`ReadMemory` in `reads.dart`, kept per name in `Account.memoryOf` /
   `remember`) is mixed into the table's read of you at `memoryWeight`
-  (rivals by difficulty, bosses by rung). The `holdem` `GameInfo` ("Hold'em Sit & Go") stays
+  (rivals by difficulty, bosses by rung). The `holdem` `GameInfo` ("Poker Sit & Go") stays
   in `games` (party lookups, online) but isn't on home's grid. Tests open
   games with `openFromHome` (`test/screens.dart`).
 - `lib/games/catalog.dart`: the game picker's list (`GameInfo`: player
@@ -521,6 +522,11 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
 - `lib/features/preview/`: every game tile opens `GamePreviewScreen`
   (rules, time, sample board, Play! / Nevermind). Only Play! counts; in a
   party it will be the vote / pick, browsing never is.
+- **Five-card draw**: `PokerVariant.draw` through the same engine
+  (`PokerHand.drawing`, `Move.swap(mask)`, streets preflop → swap → river),
+  bots in `draw_bot.dart`, `PokerController.isDraw / yourSwap / yourOrder`,
+  your seat `_YourFive`, deck `_DrawDeck`. Picked with a `GameChoice` whose
+  `pages` change the preview's words and picture, and what it `sends` online.
 - poker engine (`packages/duel_engine/lib/poker/`): `hand_eval.dart`
   (best five of seven, descriptions), `poker_hand.dart` (one no-limit hand:
   blinds, betting rules incl. incomplete all-in raises, side pots, odd
@@ -543,7 +549,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   random per bot; `reads`; `lineup`), collect, payout; `pace` 0.05 in tests;
   `talk` (bots' lines, `table_talk.dart`), `odds` when all in
   (`duel_engine/poker/odds.dart`), `bigWin`), `chips.dart` (`ChipPile`:
-  3D chips by value), `table_view.dart` (seats
+  3D chips by value; `ChipMeld`: chips flying one by one into a pile,
+  painted, exactly the still pile at the end), `table_view.dart` (seats
   around the felt, clockwise from you at the bottom; chips fly to the pot
   and winners), `action_bar.dart`, `hand_chart.dart` (the hands cheat sheet, opened from your hand's
   name; `handRanks`), `shuffle_deck.dart` (your deal: the controller's

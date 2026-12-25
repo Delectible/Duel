@@ -76,6 +76,7 @@ void main() {
     WidgetTester tester,
     String phone, {
     bool together = false,
+    bool draw = false,
   }) async {
     t = tester;
     if (phones[phone] case final size?) {
@@ -96,11 +97,11 @@ void main() {
     // Both run the app the tournament ships in (older apps are told to
     // update: the referee's own tests cover that).
     final id = luca.partyId!;
-    luca.versionNoticeSeen = sam.versionNoticeSeen = '1.10.0';
+    luca.versionNoticeSeen = sam.versionNoticeSeen = '1.16.0';
     await run(
       () => srv.store.transaction((tx) async {
         final p = (await tx.get('parties/$id'))!;
-        final versions = (p['versions']! as Map).map((k, _) => MapEntry(k, '1.10.0'));
+        final versions = (p['versions']! as Map).map((k, _) => MapEntry(k, '1.16.0'));
         tx.set('parties/$id', {...p, 'versions': versions});
       }),
     );
@@ -120,6 +121,10 @@ void main() {
     await tester.tap(find.byKey(const Key('Players 12')));
     await wait();
     expect(find.textContaining('2 of you, 10 bots'), findsOneWidget);
+    if (draw) {
+      await tester.tap(find.byKey(const Key('Game PokerVariant.draw')));
+      await wait();
+    }
     if (together) {
       await tester.tap(find.byKey(const Key('Seating true')));
       await wait();
@@ -254,6 +259,45 @@ void main() {
       await wait();
     });
   }
+
+  testWidgets('a party tournament of five-card draw: five cards, a swap, the new ones', (tester) async {
+    final (luca, sam) = await start(tester, 'pixel9pro', draw: true);
+    expect(tourney(luca)!.variant.name, 'draw');
+    for (var i = 0; i < 40 && find.byType(SeatDraw).evaluate().isNotEmpty; i++) {
+      await wait(500);
+    }
+    LiveTableController table() => tester.widget<TableView>(find.byType(TableView)).c as LiveTableController;
+    var swaps = 0, seen = 0;
+    for (var step = 0; step < 900 && swaps < 2 && luca.playing; step++) {
+      await wait(400);
+      final c = table();
+      if (c.yourSwap) {
+        await wait(900);
+        expect(c.handPlayer(0)!.hole, hasLength(5));
+        await tester.tap(find.byKey(const Key('swap card 4')));
+        await wait(300);
+        await shot(tester, 'party_tourney_draw_swap');
+        await tester.tap(find.byKey(const Key('swap')));
+        swaps++;
+        await wait(1200);
+        final me = table().handPlayer(0);
+        if (me?.swapped == 1 && !me!.hole.any((x) => x.isHidden)) seen++;
+        continue;
+      }
+      if (c.yourTurn && find.byKey(const Key('call')).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(const Key('call')));
+        continue;
+      }
+      await samPlays(sam);
+    }
+    expect(swaps, 2);
+    expect(seen, greaterThan(0), reason: 'the new card is yours to see');
+    expect(tester.takeException(), isNull);
+    await run(luca.endGame);
+    await wait(1500);
+    await tester.pumpWidget(const SizedBox());
+    await wait();
+  });
 
   for (final phone in const ['pixel9pro', 'laptop']) {
     testWidgets('party tournament on $phone: busted, the hole cam and the rest of it from the rail', (

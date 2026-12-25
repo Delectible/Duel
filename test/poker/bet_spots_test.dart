@@ -22,6 +22,8 @@ void main() {
           if (!yourTurn()) continue;
           final bets = find.byWidgetPredicate((w) => w is ChipPile && w.label.isEmpty);
           await settleButtons(tester);
+          // The last bet's chips land.
+          await tester.pump(const Duration(milliseconds: 500));
           final dealt = find.descendant(
             of: find.byKey(const ValueKey('board')),
             matching: find.byType(CardView),

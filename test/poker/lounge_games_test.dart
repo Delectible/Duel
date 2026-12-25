@@ -230,9 +230,52 @@ void main() {
       boss: b,
       rivalMemory: memory,
     );
-    expect(t.personas[1].name, 'Lucky Lou');
+    // Across the table from you, with more chips than its company.
+    expect(t.personas[Boss.seat].name, 'Lucky Lou');
+    expect(Boss.seat, 2);
     expect(t.title, 'vs Lucky Lou');
     expect(b.tableDifficulty, Difficulty.easy);
+    expect(t.game.players[2].stack, 2000);
+    expect([
+      for (final s in [0, 1, 3]) t.game.players[s].stack,
+    ], everyElement(1500));
+    final save = t.snapshot();
+    final styles = (save['styles']! as List).cast<String?>();
+    final company = [for (final s in Boss.company) s.name];
+    expect(company, containsAll([styles[1], styles[3]]), reason: 'quiet company: the boss is the show');
     t.dispose();
+  });
+
+  test('a boss game saved when bosses sat beside you: the boss moves across, chips and all', () {
+    final b = Boss.ladder[1];
+    PokerController table([Map<String, Object?>? saved]) => PokerController(
+      bots: 3,
+      difficulty: b.tableDifficulty,
+      pace: 0,
+      rival: b.rival,
+      boss: b,
+      rng: Random(4),
+      saved: saved,
+    );
+    final t = table();
+    final now = t.snapshot();
+    t.dispose();
+    List<Object?> swapped(Object? l) {
+      final x = [...(l! as List<Object?>)];
+      return [x[0], x[2], x[1], x[3]];
+    }
+
+    final old = {
+      for (final e in now.entries)
+        if (e.key != 'rivalSeat') e.key: e.value is List ? swapped(e.value) : e.value,
+      'stacks': [1000, 2600, 700, 1700],
+      'button': 1,
+    };
+    final again = table(old);
+    expect([for (final p in again.game.players) p.stack], [1000, 700, 2600, 1700]);
+    expect(again.personas[Boss.seat].name, b.name);
+    expect(again.game.buttonSeat, Boss.seat);
+    expect([for (final p in again.personas.skip(1)) p.name], (now['names']! as List).skip(1));
+    again.dispose();
   });
 }

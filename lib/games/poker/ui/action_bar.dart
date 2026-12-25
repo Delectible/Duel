@@ -178,7 +178,7 @@ class _ActionBarState extends State<ActionBar> {
         LogicalKeyboardKey.digit5,
       ];
       return {
-        for (final (k, d) in digits.indexed) d: () => c.pickToSwap(k),
+        for (final (k, d) in digits.indexed) d: () => c.pickToSwap(c.yourOrder[k]),
         LogicalKeyboardKey.enter: c.swapPicked,
         LogicalKeyboardKey.keyK: _keepAll,
         LogicalKeyboardKey.escape: c.swapPicks.isEmpty ? null : c.unpickSwaps,
@@ -227,7 +227,7 @@ class _ActionBarState extends State<ActionBar> {
             ? (c.canShowCards && !c.showedCards
                   ? Row(
                       children: [
-                        _showButton(),
+                        Expanded(child: _showButton()),
                         const SizedBox(width: 8),
                         Expanded(child: _nextHandButton()),
                       ],
@@ -260,13 +260,16 @@ class _ActionBarState extends State<ActionBar> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       tooltip: 'Show your cards to the table',
       onPressed: c.showCards,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.visibility_rounded),
-          const SizedBox(width: 6),
-          Text('Show cards', style: Toon.text(16, weight: FontWeight.w700)),
-        ],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.visibility_rounded),
+            const SizedBox(width: 6),
+            Text('Show cards', style: Toon.text(16, weight: FontWeight.w700)),
+          ],
+        ),
       ),
     ),
   );
@@ -299,6 +302,7 @@ class _ActionBarState extends State<ActionBar> {
       child: ToonButton(
         key: const Key('next hand'),
         color: Toon.green,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         tooltip: Desktop.keyTip(null, 'Enter'),
         onPressed: c.nextHand,
         child: FittedBox(

@@ -168,6 +168,112 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 3)));
   }
 
+  for (final phone in ['small', 'pixel9pro_land']) {
+    testWidgets(
+      'online five-card draw on $phone: picked in the preview, swapped on screen, the hand the referee has',
+      (tester) async {
+        usePhone(tester, phones[phone]!);
+        final srv = FakeServer(seed: 5);
+        final account = Account()..name = 'Luca';
+        final party = PartyService(srv.player('luca'), account: account);
+        final sam = PartyService(srv.player('sam'), account: Account()..name = 'Sam');
+        final setup = PlaySetup(party: party)..mode = PlayMode.friends;
+
+        Future<void> wait([int ms = 300]) async {
+          for (var i = 0; i < 4; i++) {
+            unawaited(srv.publish());
+            await tester.pump(Duration(milliseconds: ms ~/ 4));
+          }
+        }
+
+        Future<T> run<T>(Future<T> Function() f) async {
+          late T result;
+          var done = false;
+          unawaited(
+            f().then((v) {
+              result = v;
+              done = true;
+            }),
+          );
+          for (var i = 0; i < 400 && !done; i++) {
+            await tester.pump(const Duration(milliseconds: 20));
+          }
+          expect(done, isTrue);
+          return result;
+        }
+
+        await tester.pumpWidget(DuelApp(account: account, setup: setup, party: party));
+        await wait();
+        await run(party.create);
+        await run(() => sam.join(party.code!));
+        await run(
+          () => party.setBots(const [PartyBot(name: 'Pip', look: Look.cap, difficulty: Difficulty.easy)]),
+        );
+        await wait(600);
+        await openFromHome(tester, 'holdem', '', () => wait(600));
+        await tester.tap(find.byKey(const Key('choice 1')));
+        await wait(600);
+        expect(find.textContaining('Nothing is shared'), findsOneWidget);
+        await shot(tester, 'draw_preview_$phone');
+        await tester.tap(find.byKey(const Key('play')));
+        await wait(1500);
+        expect(party.match!['options'], {'game': 'draw'});
+        final table = tester.widget<TableView>(find.byType(TableView)).c;
+        expect(table.isDraw, isTrue);
+
+        server.PokerTable truth() => server.PokerGame.replay(
+          ((srv.store.docs['secrets/${party.match!['id']}']!['state']! as Map).cast<String, Object?>()),
+        );
+
+        var swaps = 0, checked = 0;
+        for (var step = 0; step < 900 && swaps < 3 && party.playing; step++) {
+          await wait(400);
+          if (find.byKey(const Key('next hand')).evaluate().isNotEmpty) {
+            await tester.tap(find.byKey(const Key('next hand')));
+            continue;
+          }
+          if (table.yourSwap) {
+            await wait(1200);
+            await tester.tap(find.byKey(const Key('swap card 3')));
+            await wait(200);
+            await tester.tap(find.byKey(const Key('swap card 4')));
+            await wait(400);
+            if (swaps == 0) await shot(tester, 'online_draw_$phone');
+            await tester.tap(find.byKey(const Key('swap')));
+            swaps++;
+            await wait(1200);
+            // The new cards came, and they're the referee's.
+            final t = truth();
+            if (t.hand.players.length == table.hand!.players.length &&
+                !(table.handPlayer(0)?.folded ?? true)) {
+              final mine = t.hand.players[t.seats.indexOf(party.seat)];
+              if (mine.swapped == 2) {
+                expect([for (final x in table.handPlayer(0)!.hole) '$x'], [for (final x in mine.hole) '$x']);
+                checked++;
+              }
+            }
+            continue;
+          }
+          if (table.yourTurn && find.byKey(const Key('call')).evaluate().isNotEmpty) {
+            await tester.tap(find.byKey(const Key('call')));
+            continue;
+          }
+          final m = sam.match!;
+          if (m['status'] == 'live' && m['turn'] == sam.seat) {
+            if (await run(() => sam.move({'kind': 'swap', 'amount': 5})) == null) continue;
+            if (await run(() => sam.move({'kind': 'call'})) != null)
+              await run(() => sam.move({'kind': 'check'}));
+          }
+        }
+        expect(swaps, 3);
+        expect(checked, greaterThan(0));
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  }
+
   testWidgets('both people bust: the bots are placed, a full lineup on the card', (tester) async {
     usePhone(tester, phones['small']!);
     // The same deal as the referee's test (seed 5): the people go out first.

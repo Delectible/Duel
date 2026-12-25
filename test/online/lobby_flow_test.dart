@@ -139,7 +139,7 @@ void main() {
       final card = find.byKey(const Key('party game card'));
       await tester.ensureVisible(card);
       await wait();
-      expect(find.text("Hold'em Sit & Go"), findsOneWidget);
+      expect(find.text('Poker Sit & Go'), findsOneWidget);
       expect(
         find.text('You left: a bot is playing your seat. Rejoin any time while it’s on.'),
         findsOneWidget,

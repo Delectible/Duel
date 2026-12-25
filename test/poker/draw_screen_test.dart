@@ -29,7 +29,7 @@ Widget _app(int bots, {int? seed}) => MaterialApp(
 bool _swapping() => find.byKey(const Key('keep all')).evaluate().isNotEmpty;
 
 /// Calls (and keeps, or swaps the first two) until [done].
-Future<void> _until(WidgetTester tester, bool Function() done, {bool swap = true}) async {
+Future<void> _until(WidgetTester tester, bool Function() done, {bool swap = true, String? shotAs}) async {
   for (var i = 0; i < 20000 && !done(); i++) {
     await tester.pump(const Duration(milliseconds: 20));
     if (done()) return;
@@ -43,6 +43,8 @@ Future<void> _until(WidgetTester tester, bool Function() done, {bool swap = true
         await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('Swap 2'), findsOneWidget);
         await tester.tap(find.byKey(const Key('swap')));
+        await tester.pump(const Duration(milliseconds: 260));
+        if (shotAs != null) await shot(tester, shotAs);
       } else {
         await tester.tap(find.byKey(const Key('keep all')));
       }
@@ -76,7 +78,9 @@ void main() {
         expect(find.byKey(const Key('swap hint')), findsOneWidget);
         await tester.tap(find.byKey(const Key('swap card 1')));
         await tester.tap(find.byKey(const Key('swap card 4')));
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 600));
         expect(find.text('Swap'), findsNWidgets(2));
         await shot(tester, 'draw_swap_${phone}_$bots');
         await tester.tap(find.byKey(const Key('swap card 1')));
@@ -86,14 +90,16 @@ void main() {
           for (var k = 0; k < 5; k++)
             tester
                 .widget<CardView>(
-                  find
-                      .descendant(of: find.byKey(Key('swap card $k')), matching: find.byType(CardView))
-                      .first,
+                  find.descendant(of: find.byKey(Key('swap card $k')), matching: find.byType(CardView)).first,
                 )
                 .card,
         ];
         expect(before.toSet().length, 5);
-        await _until(tester, () => find.byKey(const Key('next hand')).evaluate().isNotEmpty);
+        await _until(
+          tester,
+          () => find.byKey(const Key('next hand')).evaluate().isNotEmpty,
+          shotAs: 'draw_fly_${phone}_$bots',
+        );
         await tester.pump(const Duration(milliseconds: 1500));
         await shot(tester, 'draw_show_${phone}_$bots');
         expect(tester.takeException(), isNull);
@@ -116,6 +122,7 @@ void main() {
     ];
     await _until(tester, _swapping);
     await settleButtons(tester);
+    await tester.pump(const Duration(seconds: 1));
     final before = yours();
     await tester.tap(find.byKey(const Key('keep all')));
     await tester.pump(const Duration(milliseconds: 100));
@@ -153,9 +160,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
     // (Whatever it's opened as, the save knows.)
-    await tester.pumpWidget(
-      app(slot((save['data']! as Map).cast<String, Object?>()), PokerVariant.holdem),
-    );
+    await tester.pumpWidget(app(slot((save['data']! as Map).cast<String, Object?>()), PokerVariant.holdem));
     await tester.pump();
     expect(find.text('Five-card draw'), findsWidgets);
     await tester.pumpWidget(const SizedBox());

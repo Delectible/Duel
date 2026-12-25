@@ -91,6 +91,9 @@ class TableView extends StatelessWidget {
           wide ? size.height * 0.13 : 56.0,
         ).clamp(36.0, 56.0);
         final potAt = wide ? px(center) - Offset(0, boardCard * 0.7 + 16) : px(_potSpot);
+        // Who won: just under the board (five-card draw: where the deck was),
+        // narrow enough to clear the side seats.
+        final noteAt = px(center).dy + (c.isDraw ? -boardCard * 0.6 : boardCard * 0.7 + 12);
         final bets = _betSpots(
           size: size,
           spots: [for (var s = 0; s < seats; s++) seatAt(s)],
@@ -126,7 +129,11 @@ class TableView extends StatelessWidget {
               px(center),
               // Five-card draw shares nothing: the deck you swap with.
               child: c.isDraw
-                  ? _DrawDeck(width: boardCard)
+                  ? AnimatedOpacity(
+                      opacity: c.phase == TablePhase.payout ? 0 : 1,
+                      duration: Motion.of(Motion.normal),
+                      child: _DrawDeck(width: boardCard),
+                    )
                   : _Board(cards: h.board, hand: c.handNumber, winning: winning, width: boardCard),
             ),
           );
@@ -189,7 +196,8 @@ class TableView extends StatelessWidget {
             : (_cardsAbove(spots[s]) ? _CardsAt.above : _CardsAt.below);
 
         // Seats.
-        for (var s = 0; s < seats; s++) {
+        // (Five-card draw: yours last, so a card you lift is on top.)
+        for (final s in [if (five == null) 0, for (var s = 1; s < seats; s++) s, if (five != null) 0]) {
           children.add(
             _At(
               // Keyed: things before the seats (the pot, banners) come and
@@ -229,8 +237,15 @@ class TableView extends StatelessWidget {
                 top: px(center).dy,
                 child: IgnorePointer(
                   child: _SwapFlight(
-                    count: n,
-                    seat: seatAt(s) + (you ? five.cardAt(2) : const Offset(30, -17)) - px(center),
+                    from: [
+                      if (you)
+                        for (final (at, k) in c.yourOrder.indexed)
+                          if (c.handPlayer(0)!.swapMask & (1 << k) != 0)
+                            seatAt(0) + five.cardAt(at) - px(center),
+                      if (!you)
+                        for (var k = 0; k < n; k++)
+                          seatAt(s) + Offset(30 + (k - (n - 1) / 2) * 6, -17) - px(center),
+                    ],
                     width: you ? five.card : 22,
                     // (Yours land in your hand, face up: _YourFive.)
                     back: !you,
@@ -257,7 +272,7 @@ class TableView extends StatelessWidget {
             board: _boardRect(px(center), boardCard, draw: c.isDraw),
             potAt: potAt,
             betAt: betAt,
-            under: px(center).dy + boardCard * 0.7 + 12,
+            under: noteAt,
           );
           // Notices over the felt: your deal's deck and its prompts, Blinds
           // up!, a big win.
@@ -359,14 +374,13 @@ class TableView extends StatelessWidget {
                 );
               }
             }
-            // Just under the board, narrow enough to clear the side seats.
             final lines = c.resultLines();
             if (lines.isNotEmpty) {
               children.add(
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: px(center).dy + boardCard * 0.7 + 12,
+                  top: noteAt,
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: size.width * 0.5),
@@ -457,7 +471,7 @@ class TableView extends StatelessWidget {
               key: ValueKey('thrown ${c.handNumber}'),
               land,
               child: _Thrown(
-                cards: mine.hole,
+                cards: c.isDraw ? [for (final k in c.yourOrder) mine.hole[k]] : mine.hole,
                 from: seatAt(0) + const Offset(40, -19) - land,
                 width: boardCard * (mine.hole.length > 2 ? 0.95 : 1.15),
               ),
@@ -618,6 +632,13 @@ class _FiveCards {
   /// Card [k]'s middle, from the seat's.
   Offset cardAt(int k) => Offset((k - 2) * (card + gap), card * 0.7 - height / 2);
 }
+
+/// Five cards, high to low.
+List<PlayingCard> _highFirst(List<PlayingCard> cards) =>
+    [...cards]..sort((a, b) => a.rank != b.rank ? b.rank - a.rank : a.suit.index - b.suit.index);
+
+/// Face down in a seat's hand, one card's step to the next.
+const _fiveDownStep = 4.0;
 
 /// Five cards turned up by a seat: how big, how far apart, and where (from
 /// the corner of its 92 by 118 box).
@@ -1195,10 +1216,11 @@ class _BotSeat extends StatelessWidget {
                       }
                     : 60,
                 child: _HoleCards(
-                  cards: p.hole,
+                  // Five turned up: high to low, pairs together.
+                  cards: five && faceUp ? _highFirst(p.hole) : p.hole,
                   faceUp: faceUp,
                   width: five
-                      ? (faceUp ? _fiveUpCard : 20)
+                      ? (faceUp ? _fiveUpCard : 19)
                       : faceUp
                       ? (cards == _CardsAt.lowLeft || cards == _CardsAt.lowRight ? 28 : 34)
                       : 22,
@@ -1294,7 +1316,7 @@ class _HoleCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: _five ? width + 4 * (faceUp ? _fiveUpStep : 5) : width * (faceUp ? 2.05 : 1.45),
+    width: _five ? width + 4 * (faceUp ? _fiveUpStep : _fiveDownStep) : width * (faceUp ? 2.05 : 1.45),
     height: width * 1.4 + 4,
     child: Stack(
       clipBehavior: Clip.none,
@@ -1354,7 +1376,7 @@ class _ChanceBadge extends StatelessWidget {
 
 extension on _HoleCards {
   bool get _five => cards.length == 5;
-  double get _step => _five ? (faceUp ? _fiveUpStep : 5) : width * (faceUp ? 1.05 : 0.45);
+  double get _step => _five ? (faceUp ? _fiveUpStep : _fiveDownStep) : width * (faceUp ? 1.05 : 0.45);
 
   Widget _dealt(int k, Widget card) {
     final d = deal;
@@ -1498,10 +1520,14 @@ class _YourFive extends StatelessWidget {
     final winning = payout ? c.winningCards() : const <PlayingCard>{};
     final swapping = c.yourSwap;
 
+    final order = c.yourOrder;
+
+    // The card lying [k]th from the left.
     Widget card(int k) {
-      final it = p!.hole[k];
-      final picked = swapping && c.swapPicks.contains(k);
-      final fresh = p.swapMask & (1 << k) != 0;
+      final place = order[k];
+      final it = p!.hole[place];
+      final picked = swapping && c.swapPicks.contains(place);
+      final fresh = p.swapMask & (1 << place) != 0;
       final view = CardView(
         card: it.isHidden ? null : it,
         faceUp: !it.isHidden,
@@ -1529,11 +1555,11 @@ class _YourFive extends StatelessWidget {
           onTap: swapping
               ? () {
                   Haptics.tick();
-                  c.pickToSwap(k);
+                  c.pickToSwap(place);
                 }
               : null,
           child: AnimatedSlide(
-            offset: Offset(0, picked ? -0.17 : 0),
+            offset: Offset(0, picked ? -0.12 : 0),
             duration: Motion.of(const Duration(milliseconds: 160)),
             curve: Curves.easeOutBack,
             child: Stack(
@@ -1543,7 +1569,8 @@ class _YourFive extends StatelessWidget {
                 dealt,
                 if (picked)
                   Positioned(
-                    top: -10,
+                    // Over the card, never on its number.
+                    top: -22,
                     child: Pop(
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
@@ -1603,13 +1630,29 @@ class _YourFive extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   _NamePlate(name: c.personas[0].name, stack: p?.stack ?? table.stack),
-                  if (_handName(context, c) case final Widget name) ...[const SizedBox(width: 8), name],
+                  // (Named once the cards have turned over, not before.)
+                  if (_handName(context, c) case final Widget name) ...[
+                    const SizedBox(width: 8),
+                    TweenAnimationBuilder<double>(
+                      key: ValueKey('named ${c.handNumber} ${p?.swapMask}'),
+                      tween: Tween(begin: 0, end: 1),
+                      duration: Motion.of(
+                        Duration(
+                          milliseconds:
+                              ((p?.swapMask ?? 0) != 0 ? 280 + 4 * 90 : deal?.delays.last ?? 0) + 570,
+                        ),
+                      ),
+                      curve: const Threshold(1),
+                      builder: (context, shown, child) => Opacity(opacity: shown, child: child),
+                      child: name,
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
           if (p?.lastAction != null && !payout)
-            Positioned(left: 0, top: -12, child: IgnorePointer(child: _ActionBubble(p!.lastAction!))),
+            Positioned(left: 0, top: -28, child: IgnorePointer(child: _ActionBubble(p!.lastAction!))),
         ],
       ),
     );
@@ -1679,15 +1722,17 @@ class _DrawDeck extends StatelessWidget {
   );
 }
 
-/// Five-card draw: [count] cards going from a seat to the deck (at the
+/// Five-card draw: cards going from a seat to the deck (at the
 /// origin) and, with [back], as many new ones coming to it.
 class _SwapFlight extends StatelessWidget {
-  const _SwapFlight({required this.count, required this.seat, required this.width, required this.back});
+  const _SwapFlight({required this.from, required this.width, required this.back});
 
-  final int count;
-  final Offset seat;
+  /// Where each card leaves from (the deck is the origin).
+  final List<Offset> from;
   final double width;
   final bool back;
+
+  int get count => from.length;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -1698,14 +1743,14 @@ class _SwapFlight extends StatelessWidget {
       final total = 420 + (back ? 380 : 0) + count * 60;
       final ms = t * total;
       final flying = <Widget>[];
-      void add(double from, bool home, int k) {
-        final u = ((ms - from) / 360).clamp(0.0, 1.0);
+      void add(double start, bool home, int k) {
+        final u = ((ms - start) / 360).clamp(0.0, 1.0);
         if (u <= 0 || u >= 1) return;
         final e = Curves.easeInOutCubic.transform(u);
-        final at = home ? seat * e : seat * (1 - e);
+        final at = from[k] * (home ? e : 1 - e);
         flying.add(
           Positioned(
-            left: at.dx - width / 2 + (k - (count - 1) / 2) * 7 * (home ? e : 1 - e),
+            left: at.dx - width / 2,
             top: at.dy - width * 0.7 - sin(e * pi) * 14,
             child: Transform.rotate(
               angle: (home ? 1 - e : e) * 2.2,

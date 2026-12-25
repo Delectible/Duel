@@ -1113,6 +1113,25 @@ class PokerController extends ChangeNotifier {
     act(m);
   }
 
+  /// Your five cards as they lie in front of you: the places in your hand,
+  /// high to low as they were dealt (pairs side by side). A new card takes
+  /// the place of the one it's for.
+  List<int> get yourOrder {
+    final hole = handPlayer(0)?.hole ?? const <PlayingCard>[];
+    if (_order case (:final hand, :final places) when hand == handNumber && places.length == hole.length) {
+      return places;
+    }
+    final places = [for (var k = 0; k < hole.length; k++) k]
+      ..sort((a, b) {
+        final x = hole[a], y = hole[b];
+        return x.rank != y.rank ? y.rank - x.rank : x.suit.index - y.suit.index;
+      });
+    if (!hole.any((x) => x.isHidden)) _order = (hand: handNumber, places: places);
+    return places;
+  }
+
+  ({int hand, List<int> places})? _order;
+
   /// Betting in five-card draw: before the swap, or after it.
   bool get afterSwap => isDraw && hand?.street == Street.river;
 

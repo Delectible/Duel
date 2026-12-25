@@ -29,7 +29,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text("Hold'em Sit & Go"), findsNothing, reason: 'it lives in the lounge');
+      expect(find.text('Poker Sit & Go'), findsNothing, reason: 'it lives in the lounge');
       await tester.tap(find.byKey(const Key('poker lounge')));
       await tester.pumpAndSettle();
       expect(find.text('Poker Lounge'), findsOneWidget);
@@ -62,7 +62,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('lounge sitgo')));
       await tester.pumpAndSettle();
-      expect(find.text("Hold'em Sit & Go"), findsWidgets);
+      expect(find.text('Poker Sit & Go'), findsWidgets);
       await tester.pageBack();
       await tester.pumpAndSettle();
 

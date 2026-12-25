@@ -232,7 +232,7 @@ void main() {
     await tester.tap(find.byKey(const Key('lounge sitgo')));
     await wait(600);
     expect(find.byType(GamePreviewScreen), findsOneWidget);
-    expect(find.text("Hold'em Sit & Go"), findsOneWidget);
+    expect(find.text('Poker Sit & Go'), findsOneWidget);
     expect(find.byKey(const Key('play')), findsOneWidget);
     // On Bots (out of the party) it's the lounge again.
     await tester.tap(find.byKey(const Key('nevermind')));
@@ -242,7 +242,7 @@ void main() {
     await tester.tap(find.byKey(const Key('leave party now')));
     await wait(1200);
     expect(setup.mode, PlayMode.bots);
-    expect(find.text("Hold'em, every way"), findsOneWidget);
+    expect(find.text("Hold'em and five-card draw"), findsOneWidget);
     await tester.tap(find.byKey(const Key('poker lounge')));
     await wait(600);
     expect(find.byKey(const Key('lounge sitgo')), findsOneWidget);

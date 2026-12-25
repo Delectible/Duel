@@ -108,7 +108,7 @@ void main() {
       await wait(900);
       await toTop();
       expect(find.byKey(const Key('party game card')), findsOneWidget);
-      expect(find.text("Hold'em Sit & Go"), findsOneWidget);
+      expect(find.text('Poker Sit & Go'), findsOneWidget);
       // Who's playing (in seat order), that Kit can watch, and is in the
       // next one.
       expect(find.text('Sam and Luca are playing: watch it live. You’re in the next one.'), findsOneWidget);
@@ -141,7 +141,7 @@ void main() {
       await shot(tester, 'home_party_tiles_$phone');
       await openFromHome(tester, 'crazy8', 'Crazy Eights', () => wait(600));
       expect(
-        find.text("Your party is playing Hold'em Sit & Go. Other games open once it’s over."),
+        find.text("Your party is playing Poker Sit & Go. Other games open once it’s over."),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const Key('nevermind')));

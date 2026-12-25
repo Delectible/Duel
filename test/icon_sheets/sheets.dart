@@ -43,7 +43,14 @@ const _navy = Color(0xFF14213D), _gold = Color(0xFFF2C14E);
 List<Entry> family() {
   final ids = Platform.environment['IDS']?.split(',');
   return [
-    Entry('lounge', 'Poker Lounge', "Hold'em, every way", Toon.green, () => const LoungeArt(), lounge: true),
+    Entry(
+      'lounge',
+      'Poker Lounge',
+      "Hold'em and five-card draw",
+      Toon.green,
+      () => const LoungeArt(),
+      lounge: true,
+    ),
     for (final g in [...games, ...partyGames])
       Entry(
         g.id,
@@ -51,7 +58,7 @@ List<Entry> family() {
         g.playersLabel,
         g.color,
         () => Builder(builder: g.art),
-        short: g.id == 'holdem' ? "Hold'em" : null,
+        short: g.id == 'holdem' ? 'Poker' : null,
       ),
   ].where((e) => ids == null || ids.contains(e.id)).toList();
 }

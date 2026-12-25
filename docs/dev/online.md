@@ -291,6 +291,13 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   resets the table). `partyGames` / `gameById` in `catalog.dart` hold
   games only a party plays. Tests: `server/test/tourney_test.dart`,
   `test/online/tourney_online_test.dart`.
+- Five-card draw (option `game: draw` on `holdem` and `tourney`; gate
+  `gameSince['draw']` 1.16.0, for watchers via `playing.poker`): the state
+  keeps `game`, a swap is the move `{kind: swap, amount: mask}` (bit = place
+  in the hand; places are public, cards aren't), the new five come in the
+  private `drawn` (by hand; `me.drawn` / `cam[n].drawn` in a tournament). A
+  phone shows card backs until they do. Tests: `server/test/
+  draw_poker_test.dart` (secrecy over random games), `test/online`.
 - Referee: `server/` (own Dart package, excluded from the app's analyze):
   `Referee` (parties, matches, moves with a `version` check, timeouts,
   forfeit, rematch, wallets) over a `Store` (`MemoryStore` in tests,

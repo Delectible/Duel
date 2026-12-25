@@ -24,16 +24,24 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'New game: Hearts, against bots or with friends. Mahjong with friends too: bots take any empty seats. '
-      'No more wondering why nothing’s happening: every table says who it’s waiting for. '
-      'A much smaller download: the Store’s music comes when you first play it. '
-      '“Your party started” reaches you sooner after Duel was closed.';
+      'New: Hearts, against bots or with friends. Five-card draw at the poker tables. Mahjong with friends, '
+      'bots in any empty seats. Bosses sit across from you, and their table is really theirs. '
+      'Chips melt into the pot one by one. Every table says who it’s waiting for. '
+      'A much smaller download: Store music comes when you first play it. '
+      'Fixed: Friend / Bots could get stuck; dice that sounded like cards.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
     (
       '1.16',
-      ['Hearts', 'Mahjong with friends', 'Tables say who they’re waiting for', 'A much smaller download'],
+      [
+        'Hearts',
+        'Five-card draw',
+        'Mahjong with friends',
+        'Bosses at the head of their table',
+        'Tables say who they’re waiting for',
+        'A much smaller download',
+      ],
     ),
     ('1.15', ['Two-player Spades, dealt at once', 'Invites on a first visit', 'Try a test notification']),
     (
