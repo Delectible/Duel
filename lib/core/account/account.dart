@@ -1184,6 +1184,9 @@ class Account extends ChangeNotifier {
     });
   }
 
+  /// Games finished, all of them together.
+  int get gamesPlayed => _stats.values.fold(0, (n, s) => n + s.played);
+
   GameStats stats(String gameId) => _stats.putIfAbsent(gameId, GameStats.new);
 
   /// Your face at the tables.

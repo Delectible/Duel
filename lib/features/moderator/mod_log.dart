@@ -22,7 +22,7 @@ enum LogGroup {
 
   static LogGroup of(Object? kind) => switch (kind) {
     'endParty' || 'endMatch' || 'resetTable' || 'clearLingering' => games,
-    'sweep' || 'forgetUnnamed' => upkeep,
+    'sweep' || 'forgetUnnamed' || 'forgetVisits' => upkeep,
     'notice' || 'words' || 'register' || 'revokeMod' => admin,
     _ => people,
   };
@@ -158,6 +158,12 @@ String spanWords({int? hours, int? days}) {
       icon: Icons.cleaning_services_rounded,
       color: Toon.grey,
     ),
+    'forgetVisits' => (
+      did: 'removed one-visit players',
+      detail: '${d['forgotten'] ?? 0} removed, ${d['kept'] ?? 0} kept',
+      icon: Icons.person_off_rounded,
+      color: Toon.orange,
+    ),
     'forgetUnnamed' => (
       did: 'removed unnamed players',
       detail: '${d['forgotten'] ?? 0} removed, ${d['kept'] ?? 0} kept',
@@ -192,7 +198,7 @@ String tidied(Iterable<Doc> details) => [
 
 /// Routine things that come again and again: a run of one of these reads
 /// as a single line ([foldRuns]).
-const _routine = {'sweep', 'clearLingering', 'forgetUnnamed'};
+const _routine = {'sweep', 'clearLingering', 'forgetUnnamed', 'forgetVisits'};
 
 /// [log] with every run of the same routine thing by the same hand (nothing
 /// else in between) as one list; anything else is a list of its own.
@@ -219,7 +225,7 @@ List<List<Doc>> foldRuns(List<Doc> log) {
   final by = run.first['byName'] ?? 'Moderator';
   return switch (run.first['kind']) {
     'sweep' => (title: '${run.length} sweeps', detail: tidied(details)),
-    'forgetUnnamed' => (
+    'forgetUnnamed' || 'forgetVisits' => (
       title: '$by ${logWords(run.first).did}, ${run.length} times',
       detail: '${details.fold<int>(0, (n, d) => n + (asInt(d['forgotten']) ?? 0))} removed',
     ),

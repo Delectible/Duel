@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,12 +32,20 @@ class PlayerRow extends StatelessWidget {
         if (live) const Tag('live', color: Toon.green),
         if (p['platform'] != null) Tag('${p['platform']}', color: Toon.teal),
         if (p['version'] != null) Tag('${p['version']}', color: Toon.card),
-        if (p['away'] == true) Tag('away', color: Toon.grey),
+        if (WhoIs.of(p) case final w?)
+          Tag(
+            w.label.toLowerCase(),
+            color: switch (w) {
+              WhoIs.real => Toon.yellow,
+              WhoIs.fresh => Toon.card,
+              WhoIs.visit => Toon.grey,
+            },
+          ),
       ],
       lines: [
         live ? doing(p['doing']) : '${didLast(p['doing'])} · seen ${ago(asInt(p['seen']))}',
         '${short(p['uid'])}${p['friendCode'] != null ? ' · ${p['friendCode']}' : ''}'
-            '${p['friends'] != null ? ' · ${p['friends']} friends' : ''}',
+            '${WhoIs.why(p).isEmpty ? '' : ' · ${WhoIs.why(p)}'}',
       ],
       onTap: () => showPlayerSheet(context, controller, '${p['uid']}'),
     );
@@ -128,31 +137,71 @@ class _PlayersTabState extends State<PlayersTab> {
         ],
         ModHeading(
           c.query.isEmpty ? 'Players' : 'Players found',
-          note: c.query.isEmpty ? 'last seen first' : 'names start with what you typed (capitals count)',
+          note: c.query.isEmpty && c.looked != null
+              ? '${c.players.length} of the last ${c.looked} seen'
+              : c.query.isEmpty
+              ? 'last seen first'
+              : 'names start with what you typed (capitals count)',
         ),
-        if (c.query.isEmpty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ToonButton(
-              key: const Key('mod forget unnamed'),
-              color: Toon.card,
-              radius: 10,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              onPressed: () => unawaited(_forgetUnnamed(context, c)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.person_off_rounded, size: 18),
-                  const SizedBox(width: 6),
-                  Text('Remove unnamed players', style: Toon.text(14)),
-                ],
+        if (c.query.isEmpty) ...[
+          ModChoice<WhoIs?>(
+            name: 'players who',
+            options: [('Everyone', null), for (final w in WhoIs.values) (w.label, w)],
+            value: c.who,
+            onChanged: (w) => c.filterPlayers(who: w, platform: c.platform),
+          ),
+          const SizedBox(height: 8),
+          ModChoice<String?>(
+            name: 'players on',
+            options: const [
+              ('Any device', null),
+              ('Android', 'android'),
+              ('iPhone', 'ios'),
+              ('Browser', 'web'),
+            ],
+            value: c.platform,
+            onChanged: (p) => c.filterPlayers(who: c.who, platform: p),
+          ),
+          const SizedBox(height: 8),
+          Text(switch (c.who) {
+            WhoIs.real => 'Came back another day, has a friend, finished games, or backed up: robots don’t.',
+            WhoIs.fresh => 'First seen in the last day, with nothing yet to tell a person from a robot.',
+            WhoIs.visit =>
+              'Came one day, did nothing a robot wouldn’t, and hasn’t been back: mostly the stores’ test '
+                  'robots and reviewers (new ones with every build).',
+            null =>
+              'Store robots and reviewers visit once. Real people come back, add friends or finish games.',
+          }, style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted)),
+          if (c.who == WhoIs.visit && c.players.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ToonButton(
+                key: const Key('mod remove visits'),
+                color: Toon.card,
+                radius: 10,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                onPressed: () => unawaited(_forgetVisits(context, c)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.person_off_rounded, size: 18),
+                    const SizedBox(width: 6),
+                    Text('Remove these ${min(c.players.length, 200)}', style: Toon.text(14)),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
+        ],
         const SizedBox(height: 8),
         if (c.players.isEmpty && !busy)
           ModBlank(
-            c.query.isEmpty ? 'No players yet' : 'Nobody by “${c.query}”',
+            c.query.isEmpty && c.looked != null
+                ? 'Nobody like that'
+                : c.query.isEmpty
+                ? 'No players yet'
+                : 'Nobody by “${c.query}”',
             note: c.query.isEmpty
                 ? null
                 : 'Try the start of their name as they wrote it, or their friend code.',
@@ -169,7 +218,7 @@ class _PlayersTabState extends State<PlayersTab> {
               key: const Key('mod more players'),
               color: Toon.card,
               onPressed: () => unawaited(c.more(ModTab.players)),
-              child: const Text('50 more'),
+              child: Text(c.looked != null ? 'Look further back' : '50 more'),
             ),
           ),
       ],
@@ -177,24 +226,25 @@ class _PlayersTabState extends State<PlayersTab> {
   }
 }
 
-/// Forgets everyone still called "Player" (never chose a name): test
-/// robots and installs left on the welcome screen.
-Future<void> _forgetUnnamed(BuildContext context, ModController c) async {
+/// Removes the one-visit players listed (200 at a time). The referee looks
+/// at each again first: anyone who has shown up since stays.
+Future<void> _forgetVisits(BuildContext context, ModController c) async {
+  final uids = [for (final p in c.players.take(200)) '${p['uid']}'];
   final reason = await confirmAction(
     context,
-    title: 'Remove unnamed players?',
+    title: 'Remove ${uids.length == 1 ? 'this player' : 'these ${uids.length} players'}?',
     text:
-        'Everyone still called "Player" who never chose a name: Google\'s test robots and installs '
-        'left on the welcome screen. Their player, friend code, pips and progress go. Anyone seen in '
-        'the last 30 minutes, in a game or with friends is kept.',
+        'They came on one day, showed no sign of a person and haven’t been back. Their player, friend '
+        'code, pips and synced progress go. Anyone back since, with friends or in a game is kept. If a '
+        'real person returns, their app starts again online as a new player.',
     go: 'Remove',
     icon: Icons.person_off_rounded,
   );
   if (reason == null || !context.mounted) return;
   await runAction(
     context,
-    () => c.act({'kind': 'forgetUnnamed', if (reason.isNotEmpty) 'reason': reason}),
-    'Unnamed players removed (the log says how many)',
+    () => c.act({'kind': 'forgetVisits', 'uids': uids, if (reason.isNotEmpty) 'reason': reason}),
+    'Removed (the log says how many)',
   );
 }
 
@@ -508,7 +558,15 @@ class _PlayerSheetState extends State<_PlayerSheet> {
         if (isLive(p)) ('Doing', doing(p['doing'])) else ('Last', didLast(p['doing'])),
         ('Last seen', when(p['seen'])),
         ('Joined', when(p['created'])),
-        ('Friends', '${p['friends'] ?? '—'}'),
+        if (WhoIs.of(p) case final w?)
+          (
+            'A person?',
+            switch (w) {
+              WhoIs.real => 'Likely: ${WhoIs.why(p)}',
+              WhoIs.fresh => 'Too new to tell',
+              WhoIs.visit => 'Probably not: one visit, no sign of one',
+            },
+          ),
         ('Pips', d['balance'] == null ? 'no wallet yet' : chips(asInt(d['balance'])!)),
         // A report from their device was over what play can make (1.13).
         if (d['walletFlag'] case final Map<Object?, Object?> f)

@@ -53,6 +53,9 @@ extension Numbers on Referee {
   // The marker's bits.
   static const _party = 1, _game = 2, _invited = 4, _day = 8, _week = 16;
 
+  /// The same, for the moderators' "is this a person?" ([Who]).
+  static const metSomeone = _party, playedWith = _game, cameBack = _day | _week;
+
   static final _batches = Expando<_Batch>('numbers');
   _Batch get _batch => _batches[this] ??= _Batch();
 

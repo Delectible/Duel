@@ -918,6 +918,18 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **89.5 The moderator log folds repeats**: a run of sweeps is one line
   ("12 sweeps", what they tidied between them, when); a tap shows each.
   Filtered to Upkeep, or searching, every one shows as before.
+- [~] **89.6 Is this player real?** (moderator, Players; "there's a ton of
+  weird players"): each is marked "likely real" with why (came back
+  another day, friends, party games, finished games, a backup, a second
+  device), "new today" (too soon to tell) or "one visit"; filters by that
+  and by Android / iPhone / browser; "Remove these" for the one-visit
+  ones, each checked again first. The "away" tag is gone from the list: it
+  only meant the app had said it was put away. Apps now say how many games
+  they've finished.
+- [~] **89.7 Fix: vanished robots stayed for good**: the hourly sweep kept
+  any one-visit player whose record still said "in a party" or "at a
+  table", which nobody clears for a phone that just vanishes. It now looks
+  whether they're really there, and goes over everyone once more.
 
 ### 88. Down the planner (requested 2026-12-25: "go down the planner")
 

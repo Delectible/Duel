@@ -9,6 +9,7 @@ import 'package:shelf/shelf.dart';
 import 'auth.dart';
 import 'browse.dart';
 import 'mod_password.dart';
+import 'mod_who.dart';
 import 'push.dart';
 import 'referee.dart';
 import 'store.dart';
@@ -169,7 +170,12 @@ class ModDesk {
         'server' => serverTab(),
         'numbers' => numbersTab(),
         'live' => liveTab(),
-        'players' => playersTab(q: _str(body['q']), after: body['after']),
+        'players' => playersTab(
+          q: _str(body['q']),
+          after: body['after'],
+          who: Who.named(body['who']),
+          platform: Players.platforms.contains(body['platform']) ? '${body['platform']}' : null,
+        ),
         'player' => playerDetail(_need(body, 'uid')),
         'tables' => tablesTab(hours: _int(body['hours']) ?? 6, lean: body['lean'] == true),
         'reports' => reportsTab(),
@@ -303,6 +309,7 @@ class ModDesk {
       'friendCode': d['friendCode'],
       'friends': friends is List ? friends.length : (d['friendCount'] is int ? d['friendCount'] : null),
       'push': Outbox.tokens(d).isNotEmpty,
+      if (d['played'] is int) 'played': d['played'],
     };
   }
 
@@ -485,10 +492,53 @@ class ModDesk {
     };
   });
 
-  Future<Doc> playersTab({String? q, Object? after}) => _cached(
-    'players:$q:${jsonEncode(after)}',
-    const Duration(minutes: 2),
+  /// [_player] with whether there seems to be a person behind it: `who`
+  /// ([Who]) and why (`signs`). One more read for those with no other sign
+  /// (their friends list).
+  Future<Doc> _judged(Found f, {bool? friends}) async {
+    var signs = Who.signsOf(f.doc, friends: friends ?? false);
+    if (signs.isEmpty && friends == null && await _hasFriends(f.id)) signs = ['friends'];
+    return {..._player(f), 'who': Who.of(f.doc, signs, _now).name, 'signs': signs};
+  }
+
+  Future<bool> _hasFriends(String uid) async =>
+      ((await store.get('friends/$uid'))?['list'] as Map?)?.isNotEmpty ?? false;
+
+  /// A filtered list looks through at most this many players a page (Next
+  /// goes on from there).
+  static const filterLook = 300;
+
+  /// The players, last seen first, 50 a page; [q] searches instead. [who]
+  /// and [platform] filter, by looking through more of them (`looked`: how
+  /// many), so those answers are kept longer.
+  Future<Doc> playersTab({String? q, Object? after, Who? who, String? platform}) => _cached(
+    'players:$q:${jsonEncode(after)}:${who?.name}:$platform',
+    Duration(minutes: q == null && (who != null || platform != null) ? 10 : 2),
     () async {
+      if (q == null && (who != null || platform != null)) {
+        final found = <Doc>[];
+        var cursor = after is Map && after['id'] is String ? (after['seen'], after['id']! as String) : null;
+        var looked = 0, more = true;
+        while (more && looked < filterLook && found.length < 50) {
+          final page = await browser.list(
+            DocQuery('players', orderBy: 'seen', descending: true, limit: 100, after: cursor),
+          );
+          more = page.length == 100;
+          for (final f in page) {
+            looked++;
+            cursor = (f.doc['seen'], f.id);
+            if (platform != null && f.doc['platform'] != platform) continue;
+            final p = await _judged(f);
+            if (who != null && p['who'] != who.name) continue;
+            found.add(p);
+          }
+        }
+        return {
+          'players': found,
+          'looked': looked,
+          'next': more && cursor != null ? {'seen': cursor.$1, 'id': cursor.$2} : null,
+        };
+      }
       if (q == null) {
         final cursor = after is Map && after['id'] is String ? (after['seen'], after['id']! as String) : null;
         final page = await browser.list(
@@ -496,7 +546,7 @@ class ModDesk {
         );
         final last = page.length < 50 ? null : page.last;
         return {
-          'players': [for (final f in page) _player(f)],
+          'players': [for (final f in page) await _judged(f)],
           'next': last == null ? null : {'seen': last.doc['seen'], 'id': last.id},
         };
       }
@@ -525,7 +575,7 @@ class ModDesk {
       if (q.length >= 4 && !q.contains(' ')) {
         await add(DocQuery('players', where: [('__id__', '>=', q), ('__id__', '<', '$q')], limit: 20));
       }
-      final players = [for (final f in found.values) _player(f)]
+      final players = [for (final f in found.values) await _judged(f)]
         ..sort((a, b) => ((b['seen'] as int?) ?? 0).compareTo((a['seen'] as int?) ?? 0));
       return {'players': players, 'next': null};
     },
@@ -535,7 +585,7 @@ class ModDesk {
     final doc = await store.get('players/$uid');
     final wallet = await store.get('wallets/$uid');
     final mod = await store.get('mods/$uid');
-    final player = _player(Found(uid, doc ?? const {}));
+    final player = await _judged(Found(uid, doc ?? const {}));
     final doing = (player['doing'] as Map?) ?? const {};
     String? party, table;
     switch (doing['kind']) {
@@ -1077,6 +1127,7 @@ class ModDesk {
       ),
       'forgetUnnamed' => ('unnamed players', await _forgetUnnamed()),
       'forgetPlayer' => (about = who(), await _forgetPlayer(who())),
+      'forgetVisits' => ('one-visit players', await _forgetVisits(_words(body['uids'], most: maxClear))),
       'revokeMod' => (about = who(), await _revoke(who())),
       'notice' => (
         'notice',
@@ -1148,7 +1199,9 @@ class ModDesk {
     return {'ok': true, 'kind': kind, ...result};
   }
 
-  static List<String> _words(Object? v) => [...((v as List?) ?? const []).whereType<String>().take(50)];
+  static List<String> _words(Object? v, {int most = 50}) => [
+    ...((v as List?) ?? const []).whereType<String>().take(most),
+  ];
 
   Future<void> _notMod(String uid) async {
     if (await _mod(uid) != null) throw const RefereeError(409, 'Revoke them as a moderator first');
@@ -1236,6 +1289,42 @@ class ModDesk {
     return {'forgotten': forgotten, 'kept': kept};
   }
 
+  /// Forgets those of [uids] who still look like one visit ([Who.visit]:
+  /// looked at again now) and are nowhere at the moment.
+  Future<Doc> _forgetVisits(List<String> uids) async {
+    var forgotten = 0, kept = 0;
+    for (final uid in uids) {
+      final p = await store.get('players/$uid');
+      if (p == null) continue;
+      final signs = Who.signsOf(p, friends: await _hasFriends(uid));
+      final seen = p['seen'];
+      if (Who.of(p, signs, _now) != Who.visit ||
+          (seen is int && _now - seen < unnamedQuiet.inMilliseconds) ||
+          await store.get('mods/$uid') != null ||
+          await _somewhere(uid, p)) {
+        kept++;
+        continue;
+      }
+      await _forget(uid, p);
+      forgotten++;
+    }
+    return {'forgotten': forgotten, 'kept': kept};
+  }
+
+  /// Whether [uid] is still in the party or at the table their player
+  /// says. (A phone that vanished never says it left: the party ends or
+  /// the table stands them up, and the note can stay behind.)
+  Future<bool> _somewhere(String uid, Doc p) async {
+    if (p['party'] case final String id) {
+      if (((await store.get('parties/$id'))?['members'] as List?)?.contains(uid) ?? false) return true;
+    }
+    if (p['at'] case {'kind': final String kind, 'id': final String id}) {
+      final seats = ((await store.get('$kind/$id'))?['seats'] as List?) ?? const [];
+      if (seats.any((s) => s is Map && s['id'] == uid)) return true;
+    }
+    return false;
+  }
+
   /// A visit this short, then nothing for [visitorGone], is a one-off:
   /// Play's pre-launch robots (a new one each build, typing a name), or
   /// someone who tried Duel once and left.
@@ -1247,7 +1336,10 @@ class ModDesk {
   /// were last seen: `sweeps/visitors` keeps how far it has got.
   Future<int> _oneVisitors() async {
     final now = _now;
-    final upTo = ((await store.get('sweeps/visitors'))?['upTo'] as int?) ?? 0;
+    // (`v` 2, from 1.16: everyone looked at once more, as the first rule kept
+    // whoever had vanished from a party or table for good.)
+    final at = await store.get('sweeps/visitors');
+    final upTo = at?['v'] == 2 ? (at!['upTo'] as int?) ?? 0 : 0;
     final until = now - visitorGone.inMilliseconds;
     if (upTo >= until) return 0;
     final page = await browser.list(
@@ -1271,17 +1363,16 @@ class ModDesk {
       if (seen is! int || added.isEmpty) continue;
       final first = added.reduce((a, b) => a < b ? a : b);
       if (seen - first >= oneVisit.inMilliseconds) continue;
-      if (p['party'] != null || p['at'] != null || p['mod'] == true) continue;
+      if (p['mod'] == true || await _somewhere(f.id, p)) continue;
       // Backed up: they mean to come back.
       if (Backups.linksOf(p).isNotEmpty) continue;
       if (await store.get('mods/${f.id}') != null) continue;
-      final friends = ((await store.get('friends/${f.id}'))?['list'] as Map?)?.isNotEmpty ?? false;
-      if (friends) continue;
+      if (Who.signsOf(p, friends: await _hasFriends(f.id)).isNotEmpty) continue;
       await _forget(f.id, p);
       forgotten++;
     }
     final next = page.length < maxClear ? until : (page.last.doc['seen']! as int);
-    await store.transaction((tx) async => tx.set('sweeps/visitors', {'upTo': next}));
+    await store.transaction((tx) async => tx.set('sweeps/visitors', {'upTo': next, 'v': 2}));
     return forgotten;
   }
 

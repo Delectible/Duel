@@ -1064,6 +1064,49 @@ void main() {
     );
   }
 
+  testWidgets('players: marked as people or not, filtered, and the one-visit ones removed', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final api = FakeModApi();
+    Doc judged(String uid, String name, String who, List<String> signs, [String platform = 'android']) => {
+      ...FakeModApi.player(uid, name, platform: platform, seenAgo: 5 * 3600000),
+      'who': who,
+      'signs': signs,
+    };
+    final robots = [judged('r1', 'Alex', 'visit', []), judged('r2', '李伟', 'visit', [], 'ios')];
+    api.answers['players'] = {
+      'at': 0,
+      'next': null,
+      'players': [
+        judged('u2', 'Sam', 'real', ['back', 'friends']),
+        judged('n1', 'Max', 'fresh', []),
+        ...robots,
+      ],
+    };
+    await tester.pumpWidget(app(ModDashboard(api: api, every: const Duration(hours: 1))));
+    await settle(tester);
+    await open(tester, const Key('mod tab players'));
+    expect(find.textContaining('came back another day, has friends'), findsOneWidget);
+    expect(find.byKey(const Key('mod remove visits')), findsNothing);
+    await shot(tester, 'mod_players');
+
+    api.answers['players'] = {'at': 0, 'next': null, 'looked': 212, 'players': robots};
+    await open(tester, const Key('mod players who WhoIs.visit'));
+    expect(api.calls.last.$2, {'who': 'visit'});
+    expect(find.text('Sam'), findsNothing);
+    expect(find.text('2 of the last 212 seen'), findsOneWidget);
+    await shot(tester, 'mod_players_visits');
+    await open(tester, const Key('mod remove visits'));
+    await tester.tap(find.text('Remove'));
+    await settle(tester);
+    expect(api.calls.where((c) => c.$1 == 'action').last.$2, {
+      'kind': 'forgetVisits',
+      'uids': ['r1', 'r2'],
+    });
+    await open(tester, const Key('mod players on ios'));
+    expect(api.calls.last.$2, {'who': 'visit', 'platform': 'ios'});
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a run of sweeps is one line; a tap opens it; filtered to them, each one shows', (
     tester,
   ) async {

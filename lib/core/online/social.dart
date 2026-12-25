@@ -299,6 +299,7 @@ class Social extends ChangeNotifier {
     'name': account.name == 'You' ? 'Player' : account.name,
     'face': account.avatar.toJson(),
     'version': AppInfo.version,
+    if (account.gamesPlayed case final n when n > 0) 'played': n,
     'platform': platform,
     'label': label,
     'doing': doing,

@@ -1,6 +1,6 @@
 # Duel privacy policy
 
-_Last updated: 23 December 2026_
+_Last updated: 25 December 2026_
 
 Duel is an app for playing card games against other people online or
 against a bot. To run online games it keeps a small amount of data about
@@ -166,6 +166,13 @@ The same error from many devices is one record with a count, deleted 14
 days after it was last seen. Turn it off in Settings > Your data > Send
 error reports. The fuller debug log stays on your device unless you copy
 it into a message to us yourself.
+
+**Telling people from robots.** App stores open Duel with test robots,
+which show up as players. So that they can be removed, moderators see
+whether a player came back another day, has friends or a backup, and how
+many games they've finished (just the number). It decides nothing by
+itself for a person who plays; a player seen for under an hour, with none
+of that, is deleted a day later.
 
 **Counting how Duel is doing.** Our server adds up, for each day, how many
 people opened Duel, how many were new, how many of those reached a party,

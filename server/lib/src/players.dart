@@ -144,6 +144,11 @@ extension Players on Referee {
     next['name'] = Referee.cleanName(b['name'] is String ? b['name']! as String : p.name);
     if (b['face'] is Map) next['face'] = (b['face']! as Map).cast<String, Object?>();
     if (_text(b['version'], 20) case final v?) next['version'] = v;
+    // How many games they've finished, bots included (1.16): a robot doesn't.
+    if (b['played'] case final int n when n > 0) {
+      final had = old?['played'];
+      next['played'] = max(had is int ? had : 0, min(n, 1000000));
+    }
     final was = devices[install];
     final platform = platforms.contains(b['platform'])
         ? b['platform']! as String
