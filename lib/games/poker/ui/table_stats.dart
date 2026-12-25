@@ -236,7 +236,7 @@ const readHands = 15;
 /// depend on how many hands were seen are pulled towards a normal player's
 /// for the table size ([players] dealt in) and say "Early:" until
 /// [readHands].
-List<String> readNotes(PlayerReads r, {int players = 6}) {
+List<String> readNotes(PlayerReads r, {int players = 6, bool draw = false}) {
   if (r.hands < 3) return ['Too soon to tell: ${r.hands} hand${r.hands == 1 ? '' : 's'} seen.'];
   final traits = <({double score, String text})>[];
   void trait(double score, String text) => traits.add((score: score, text: text));
@@ -325,7 +325,7 @@ List<String> readNotes(PlayerReads r, {int players = 6}) {
   if (r.bluffsShown > 0) {
     trait(1.5 + r.bluffsShown, 'Caught bluffing ${r.bluffsShown}× at showdowns.');
   } else if (r.aggressiveShowdowns >= 3) {
-    trait(1.4, 'Every river bet shown so far was the real thing.');
+    trait(1.4, 'Every last bet shown so far was the real thing.');
   }
   if (r.bigBetsShown >= 2) {
     final honest = r.bigBetsStrong / r.bigBetsShown;
@@ -342,7 +342,7 @@ List<String> readNotes(PlayerReads r, {int players = 6}) {
   if (r.hands >= 10 && r.handsWon / r.hands >= 0.4) trait(1.3, 'Winning a lot of pots.');
 
   traits.sort((a, b) => b.score.compareTo(a.score));
-  final notes = [for (final t in traits.take(readNotesMax)) t.text];
+  final notes = [for (final t in traits.take(readNotesMax)) draw ? drawWords(t.text) : t.text];
   if (early) {
     final more = readHands - r.hands;
     if (r.hands >= 3) notes.add('Played ${r.vpip} of ${r.hands} hands so far.');
@@ -470,9 +470,17 @@ class _ReadCard extends StatelessWidget {
               hint: r.hands < readHands ? 'a read in ~${readHands - r.hands} more' : 'won ${r.handsWon}',
             ),
             stat('Plays', _pct(r.vpipRate), hint: 'hands they put chips in'),
-            stat('Raises first', _pct(r.pfrRate), hint: 'raised before the flop'),
+            stat(
+              'Raises first',
+              _pct(r.pfrRate),
+              hint: c.isDraw ? 'raised before the swap' : 'raised before the flop',
+            ),
             stat('Aggression', r.aggression.toStringAsFixed(1), hint: 'bets + raises per call'),
-            stat('Folds to bets', r.facedBets == 0 ? '–' : _pct(r.foldToBetRate), hint: 'after the flop'),
+            stat(
+              'Folds to bets',
+              r.facedBets == 0 ? '–' : _pct(r.foldToBetRate),
+              hint: c.isDraw ? 'after the swap' : 'after the flop',
+            ),
             stat('Showdowns won', '${r.showdownsWon} / ${r.showdowns}', hint: 'cards turned up'),
             stat('Biggest pot', r.biggestPot == 0 ? '–' : chips(r.biggestPot)),
           ],
@@ -480,7 +488,11 @@ class _ReadCard extends StatelessWidget {
         const SizedBox(height: 16),
         Text(you ? 'How you come across' : 'Notes', style: Toon.text(18, weight: FontWeight.w700)),
         const SizedBox(height: 6),
-        for (final n in readNotes(r, players: c.game.players.where((p) => !p.empty && p.stack > 0).length))
+        for (final n in readNotes(
+          r,
+          players: c.game.players.where((p) => !p.empty && p.stack > 0).length,
+          draw: c.isDraw,
+        ))
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(
@@ -537,7 +549,7 @@ List<({String key, IconData icon, Color color, String title, String text})> _bad
           '${b.habit} Sharper here than at their own table, and they remember how you play. '
           '${c.truce ? 'The bosses keep a truce while three or more are left.' : 'The truce is off.'}',
     ));
-  } else if (seat == 1 && c.boss != null) {
+  } else if (seat == c.rivalSeat && c.boss != null) {
     final b = c.boss!;
     out.add((
       key: 'boss',
@@ -546,7 +558,7 @@ List<({String key, IconData icon, Color color, String title, String text})> _bad
       title: 'Boss ${b.rung + 1} of ${Boss.ladder.length}',
       text: '${b.habit} Finish ahead of them to beat them. They remember how you play.',
     ));
-  } else if (seat == 1 && c.rival != null) {
+  } else if (seat == c.rivalSeat && c.rival != null) {
     final r = c.rivalRecord;
     out.add((
       key: 'rival',
@@ -554,7 +566,7 @@ List<({String key, IconData icon, Color color, String title, String text})> _bad
       color: Toon.orange,
       title: 'Your rival',
       text:
-          '${c.personas[1].name} keeps coming back and remembers how you play. '
+          '${c.personas[c.rivalSeat].name} keeps coming back and remembers how you play. '
           '${r.yours + r.theirs == 0 ? 'Your first game against them.' : 'Your record: ${r.yours}–${r.theirs}.'}',
     ));
   }
@@ -641,6 +653,7 @@ String describeAction(PokerController c, ActionRecord a) {
   final what = switch (a.label) {
     ActionLabel.fold => verb('fold'),
     ActionLabel.check => verb('check'),
+    ActionLabel.swap => a.to == 0 ? '${verb('keep')} all five' : '${verb('swap')} ${a.to}',
     ActionLabel.call => verb('call'),
     ActionLabel.bet => '${verb('bet')} ${chips(a.to)}',
     ActionLabel.raise => '${verb('raise')} to ${chips(a.to)}',
@@ -699,7 +712,7 @@ class _HandEntry extends StatelessWidget {
             children: [
               if (hand.board.isNotEmpty) cards(hand.board),
               for (final s in shown)
-                if ((hand.holes[s]?.length ?? 0) == 2)
+                if (hand.holes[s]?.isNotEmpty ?? false)
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -719,10 +732,10 @@ class _HandEntry extends StatelessWidget {
                     TextSpan(
                       text:
                           '${switch (e.key) {
-                            Street.preflop => 'Pre-flop',
+                            Street.preflop => c.isDraw ? 'First round' : 'Pre-flop',
                             Street.flop => 'Flop',
                             Street.turn => 'Turn',
-                            _ => 'River',
+                            _ => c.isDraw ? 'After the swap' : 'River',
                           }}: ',
                       style: Toon.text(13, weight: FontWeight.w700),
                     ),
@@ -762,6 +775,7 @@ String? oddsLine(PokerController c, {bool short = false}) {
     final need = _pct(call / (pot + call));
     parts.add(short ? 'Pot $odds, need $need' : 'Pot odds $odds · you need $need');
   }
+  if (legal.swap) return short ? 'Tap cards to swap' : 'Tap the cards you want to swap';
   final o = h.board.length >= 3 && h.board.length < 5 ? outs(me.hole, h.board) : null;
   if (o != null && o.outs > 0) {
     parts.add(
@@ -926,7 +940,7 @@ class GameSummary extends StatelessWidget {
                 color: Toon.blue,
                 radius: 12,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                onPressed: () => showCoach(context, me, players: lineup.length),
+                onPressed: () => showCoach(context, me, players: lineup.length, draw: c.isDraw),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1086,8 +1100,8 @@ class _StoryBox extends StatelessWidget {
 }
 
 /// "Improve your game": tips from how you played this game.
-Future<void> showCoach(BuildContext context, PlayerReads me, {required int players}) {
-  final tips = coachTips(me, players: players);
+Future<void> showCoach(BuildContext context, PlayerReads me, {required int players, bool draw = false}) {
+  final tips = coachTips(me, players: players, draw: draw);
   return showToonSheet<void>(
     context,
     height: 0.7,

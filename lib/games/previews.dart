@@ -133,6 +133,71 @@ class HoldemPreview extends StatelessWidget {
   }
 }
 
+/// Five-card draw: everyone's five face down, yours with two to swap.
+class DrawPreview extends StatelessWidget {
+  const DrawPreview({super.key});
+
+  @override
+  Widget build(BuildContext context) => _Felt(
+    oval: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final b in Persona.bots(3, Random(4)))
+                Column(
+                  children: [
+                    Face(b, size: 38),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: 45,
+                      height: 24,
+                      child: Stack(
+                        children: [
+                          for (var k = 0; k < 5; k++)
+                            Positioned(
+                              left: k * 7.0,
+                              child: const CardView(card: null, width: 17, faceUp: false),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Toon.ink.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text('Pot 640', style: Toon.text(12, color: Colors.white)),
+          ),
+          const Spacer(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Face.of(Avatar(), size: 36),
+              const SizedBox(width: 8),
+              for (final (k, c) in _cards('Kd Kc Qh 7s 4d').indexed)
+                Padding(
+                  padding: EdgeInsets.only(right: 3, bottom: k > 2 ? 9 : 0),
+                  child: CardView(card: c, width: 32, glow: k > 2),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class CrazyEightsPreview extends StatelessWidget {
   const CrazyEightsPreview({super.key});
 

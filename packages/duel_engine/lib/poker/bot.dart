@@ -6,6 +6,8 @@ import 'hand_eval.dart';
 import 'poker_hand.dart';
 import 'reads.dart';
 
+part 'draw_bot.dart';
+
 /// What each level is good at. Pairs are (heads-up, full table), in between
 /// for the rest: skill counts for more the more players there are to
 /// outlast, so the levels sit closer together at a big table.
@@ -516,7 +518,11 @@ class PokerBot {
     final now = remembered ? reads.players[memorySeat] : null;
     if (remembered) reads.players[memorySeat] = now!.withMemory(memory!, memoryWeight);
     try {
-      final c = _Spot(this, hand, reads, seats ?? [for (var i = 0; i < hand.players.length; i++) i]);
+      final at = seats ?? [for (var i = 0; i < hand.players.length; i++) i];
+      final c = hand.variant == PokerVariant.draw
+          ? _DrawSpot(this, hand, reads, at)
+          : _Spot(this, hand, reads, at);
+      if (c is _DrawSpot && hand.drawing) return c.swap();
       var move = hand.street == Street.preflop ? c.preflop() : c.postflop();
       if (quirk != null) move = c.quirked(move);
       final steady = quirk == Quirk.noTells && rng.nextDouble() < quirkStrength;
@@ -622,8 +628,14 @@ class _Spot {
 
   // --- Before the flop -------------------------------------------------------
 
+  /// This hand among all you could be dealt: 0 the best .. 1 the worst.
+  double handRank() => preflopRank(me.hole);
+
+  /// What the hand amounts to now.
+  Made read() => classify(me.hole, h.board);
+
   Move preflop() {
-    final rank = preflopRank(me.hole);
+    final rank = handRank();
     strength = 1 - rank;
     final n = h.players.length;
     final behind = _playersBehind();
@@ -711,7 +723,7 @@ class _Spot {
   // --- After the flop --------------------------------------------------------
 
   Move postflop() {
-    final read = classify(me.hole, h.board);
+    final read = this.read();
     final eq =
         (_equity(sims: bot.difficulty.simulations) +
                 (rng.nextDouble() * 2 - 1) * _bySize(bot.difficulty.misread))
@@ -950,7 +962,7 @@ class _Spot {
       case Quirk.callsRivers:
         if (move.kind != MoveKind.fold || legal.canCheck) return move;
         if (h.street == Street.river && often()) return const Move.call();
-        final draw = h.street == Street.preflop ? null : outs(me.hole, h.board);
+        final draw = h.board.isEmpty ? null : outs(me.hole, h.board);
         if (draw != null && draw.outs >= 8 && often()) return const Move.call();
       case Quirk.trapsNeverBluffs:
         if (bluffing && move.kind == MoveKind.raise && often()) {

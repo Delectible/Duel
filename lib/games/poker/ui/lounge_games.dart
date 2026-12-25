@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/poker/bot.dart';
+import 'package:duel_engine/poker/poker_hand.dart';
 import 'package:duel_engine/poker/reads.dart';
 
 import '../../../core/account/achievements.dart';
@@ -9,6 +12,10 @@ import 'rivals.dart';
 /// One rung of the Boss Tables ladder: a named shark with a habit you can
 /// learn to beat. Each boss table is a Sit & Go: the boss and three bots.
 /// Finish ahead of the boss to beat them (and unlock the next).
+///
+/// The boss is the show: it sits across from you ([seat]), and the three
+/// others are company ([company]: quiet styles, a level or more below it)
+/// who leave the fighting to the boss and you ([defer]).
 ///
 /// Up the ladder the bosses get harder: tougher play, their habit showing
 /// less often, and more of what they remember of you put to use.
@@ -24,7 +31,49 @@ class Boss {
     required this.quirkStrength,
     required this.memoryWeight,
     required this.achievement,
+    this.stack = 1500,
+    this.deference = 1,
   });
+
+  /// Across the table from you, at the top.
+  static const seat = 2;
+
+  /// The ways the other bots play: quiet ones, so nobody's louder (or
+  /// better) than the boss.
+  static const company = [BotStyle.nit, BotStyle.rookie, BotStyle.fish, BotStyle.sheriff];
+
+  /// What the boss sits down with; the other bots share what's left of
+  /// theirs, so there are as many chips as ever.
+  final int stack;
+
+  /// How much the other bots keep out of the boss's way (0..1).
+  final double deference;
+
+  /// The company's chips, given what the boss brought.
+  int get companyStack => 1500 - (stack - 1500) ~/ 2;
+
+  /// A bot in the boss's company would play [m]: they seldom raise while
+  /// somebody else is in, least of all the boss, and mostly get out of the
+  /// way of the boss's big bets. ([boss]: its place in the hand, null: not
+  /// in it.) Without this the boss was gone before two of the three others
+  /// more often than not.
+  Move defer(Move m, PokerHand h, int? boss, Random rng) {
+    final bossIn = boss != null && !h.players[boss].folded;
+    if (!bossIn && h.players.where((p) => !p.folded).length <= 2) return m;
+    final legal = h.legalMoves();
+    if (m.kind == MoveKind.raise && rng.nextDouble() < (bossIn ? 0.8 : 0.4) * deference) {
+      m = legal.canCheck ? const Move.check() : const Move.call();
+    }
+    final me = h.players[h.toAct!];
+    if (bossIn &&
+        m.kind == MoveKind.call &&
+        h.players[boss].bet == h.currentBet &&
+        legal.callAmount * 3 >= me.stack &&
+        rng.nextDouble() < 0.65 * deference) {
+      return const Move.fold();
+    }
+    return m;
+  }
 
   /// 0 = the first boss.
   final int rung;
@@ -56,10 +105,8 @@ class Boss {
   /// Winning the whole table too: another stake on top.
   int get tableBonus => stake;
 
-  /// The three bots alongside: a level below the boss (Hard at the top).
-  Difficulty get tableDifficulty => rung >= 4
-      ? Difficulty.hard
-      : Difficulty.values[(difficulty.index - 1).clamp(0, Difficulty.values.length - 1)];
+  /// The three bots alongside: beginners, whatever the boss.
+  Difficulty get tableDifficulty => Difficulty.easy;
 
   bool get last => rung == ladder.length - 1;
 
@@ -90,6 +137,8 @@ class Boss {
       quirkStrength: 1,
       memoryWeight: 0.3,
       achievement: Achievement.bossLou,
+      // Lou gives chips away: he brings more.
+      stack: 2000,
     ),
     Boss(
       rung: 1,
@@ -115,6 +164,7 @@ class Boss {
       quirkStrength: 0.9,
       memoryWeight: 0.5,
       achievement: Achievement.bossGranny,
+      deference: 0.5,
     ),
     Boss(
       rung: 2,

@@ -146,9 +146,11 @@ class LiveHand {
     this.after,
     this.best,
     this.holes,
+    this.variant = PokerVariant.holdem,
+    this.drawn,
     Set<int>? ready,
   }) : moves = moves ?? [],
-       t = t ?? at + dealMs(seats.length),
+       t = t ?? at + dealMs(seats.length, variant),
        board = board ?? [],
        shown = shown ?? {},
        ready = ready ?? {};
@@ -198,8 +200,14 @@ class LiveHand {
   /// The winning hand, in words (a showdown).
   String? best;
 
-  /// Everyone's two cards, by table seat (secret).
+  /// Everyone's own cards as dealt, by table seat (secret).
   Map<int, List<String>>? holes;
+
+  /// Hold'em or five-card draw.
+  final PokerVariant variant;
+
+  /// Five-card draw: the cards of everyone who's had their swap (secret).
+  Map<int, List<String>>? drawn;
 
   /// Table seats whose person has seen it played out and asked for the
   /// next hand ([Tournament.next]).
@@ -208,7 +216,11 @@ class LiveHand {
   bool get over => ends != null;
 
   /// Time for the cards to go round before anyone acts.
-  static int dealMs(int players) => 500 + players * 2 * 90 + 350;
+  static int dealMs(int players, [PokerVariant variant = PokerVariant.holdem]) =>
+      500 + players * variant.cards * dealGap(variant) + 350;
+
+  /// Time between cards in the deal (five each go out quicker).
+  static int dealGap(PokerVariant variant) => variant == PokerVariant.draw ? 55 : 90;
 
   Map<String, Object?> toJson({bool secret = true}) => {
     'no': no,
@@ -230,6 +242,8 @@ class LiveHand {
     if (after != null) 'after': after,
     if (best != null) 'best': best,
     if (secret && holes != null) 'holes': {for (final e in holes!.entries) '${e.key}': e.value},
+    if (variant != PokerVariant.holdem) 'g': variant.name,
+    if (secret && drawn != null) 'drawn': {for (final e in drawn!.entries) '${e.key}': e.value},
     if (ready.isNotEmpty) 'rd': (ready.toList()..sort()),
   };
 
@@ -260,6 +274,8 @@ class LiveHand {
     after: (j['after'] as List?)?.cast<int>().toList(),
     best: j['best'] as String?,
     holes: j['holes'] == null ? null : _cards(j['holes']),
+    variant: PokerVariant.values.asNameMap()[j['g']] ?? PokerVariant.holdem,
+    drawn: j['drawn'] == null ? null : _cards(j['drawn']),
     ready: {...((j['rd'] as List?) ?? const []).cast<int>()},
   );
 
@@ -273,6 +289,7 @@ class LiveHand {
       smallBlind: sb,
       bigBlind: bb,
       rng: Random(seed!),
+      variant: variant,
     );
     final reads = TableReads(tournamentSeats)..startHand(h, seats);
     for (final m in moves) {
@@ -296,6 +313,7 @@ class LiveHand {
     MoveKind.check => const Move.check(),
     MoveKind.call => const Move.call(),
     MoveKind.raise => Move.raiseTo(amount),
+    MoveKind.swap => Move.swap(amount),
   };
 }
 
@@ -435,6 +453,7 @@ class Tournament {
     required this.startedAt,
     required this.now,
     this.levelMs = defaultLevelMs,
+    this.variant = PokerVariant.holdem,
     this.protect,
     List<TourneyEvent>? events,
     this.level0 = 0,
@@ -449,11 +468,13 @@ class Tournament {
     required List<({String name, String look, String style})> bots,
     required Random rng,
     int now = 0,
+    PokerVariant variant = PokerVariant.holdem,
   }) => Tournament.field(
     people: [(name: you, look: yourLook, id: null, avatar: null)],
     bots: bots,
     rng: rng,
     now: now,
+    variant: variant,
   );
 
   /// A field of [people] and [bots] at [tablesFor] tables, seated at
@@ -466,6 +487,7 @@ class Tournament {
     int now = 0,
     bool together = false,
     int levelMs = defaultLevelMs,
+    PokerVariant variant = PokerVariant.holdem,
   }) {
     final n = people.length + bots.length;
     final count = tablesFor(n);
@@ -533,6 +555,7 @@ class Tournament {
       startedAt: now,
       now: now,
       levelMs: levelMs,
+      variant: variant,
     );
   }
 
@@ -569,6 +592,9 @@ class Tournament {
 
   /// How long each blind level lasts.
   final int levelMs;
+
+  /// Hold'em or five-card draw, at every table.
+  final PokerVariant variant;
 
   /// A table that never breaks (yours, offline).
   int? protect;
@@ -751,6 +777,7 @@ class Tournament {
       sb: sb,
       bb: bb,
       at: at,
+      variant: variant,
     );
     final dealt = h.replay(advance: false).h;
     h.holes = {
@@ -774,6 +801,7 @@ class Tournament {
       if (h.result != null) break;
       if (h.toAct == null) {
         h.nextStreet();
+        if (h.drawing) lh.t += 1000;
         if (h.street.index > lh.shownStreet) {
           lh.shownStreet = h.street.index;
           lh.t += h.isAllInRunout ? 2800 : 1000;
@@ -791,7 +819,7 @@ class Tournament {
       var tempo = -1;
       if (e == null || e.person) {
         m = h.legalMoves().canCheck ? const Move.check() : const Move.fold();
-        e?._playedFor(m.kind);
+        if (!h.drawing) e?._playedFor(m.kind);
         lh.t += 700;
       } else {
         final d = bot(e).think(h, reads: reads, seats: lh.seats);
@@ -801,7 +829,7 @@ class Tournament {
       }
       reads.observe(h, lh.seats, m);
       h.apply(m);
-      lh.moves.add([m.kind.index, m.kind == MoveKind.raise ? m.amount : 0, tempo]);
+      lh.moves.add([m.kind.index, m.amount, tempo]);
     }
     _publish(t, h);
   }
@@ -810,6 +838,12 @@ class Tournament {
   void _publish(int t, PokerHand h) {
     final lh = tables[t].hand!;
     lh.board = [for (final c in h.board) '$c'];
+    if (lh.variant == PokerVariant.draw) {
+      lh.drawn = {
+        for (final (k, p) in h.players.indexed)
+          if (p.swapped != null) lh.seats[k]: [for (final c in p.hole) '$c'],
+      };
+    }
     final r = h.result;
     if (r == null) return;
     lh.shown = {
@@ -829,7 +863,7 @@ class Tournament {
     final h = lh.replay().h;
     if (h.toAct == null) return;
     final m = h.legalMoves().canCheck ? const Move.check() : const Move.fold();
-    at(t, lh.seats[h.toAct!])?._playedFor(m.kind);
+    if (!h.drawing) at(t, lh.seats[h.toAct!])?._playedFor(m.kind);
     lh.moves.add([m.kind.index, 0, -1]);
     lh.t = max(lh.t, now) + 300;
     tt.turn = null;
@@ -884,14 +918,15 @@ class Tournament {
     if (k == MoveKind.call && legal.canCheck) k = MoveKind.check;
     final raise = min(amount, legal.maxRaiseTo);
     final ok = switch (k) {
-      MoveKind.fold => true,
+      MoveKind.fold => !legal.swap,
       MoveKind.check => legal.canCheck,
       MoveKind.call => !legal.canCheck,
       MoveKind.raise => legal.canRaise && raise >= legal.minRaiseTo && raise <= legal.maxRaiseTo,
+      MoveKind.swap => legal.swap && amount >= 0 && amount < 32,
     };
     if (!ok) throw const TourneyError("That move isn't allowed now");
     who.away = false;
-    lh.moves.add([k.index, k == MoveKind.raise ? raise : 0, -1]);
+    lh.moves.add([k.index, k == MoveKind.raise ? raise : (k == MoveKind.swap ? amount : 0), -1]);
     lh.t = max(lh.t, now) + 300;
     _playOn(table, bot);
   }
@@ -1107,6 +1142,7 @@ class Tournament {
     'start': startedAt,
     'now': now,
     'lvl': levelMs,
+    if (variant != PokerVariant.holdem) 'g': variant.name,
     'prot': protect,
     'ev': [for (final e in events) e.toJson()],
     'l0': level0,
@@ -1141,6 +1177,7 @@ class Tournament {
       startedAt: j['start'] as int? ?? 0,
       now: j['now'] as int? ?? 0,
       levelMs: j['lvl'] as int? ?? defaultLevelMs,
+      variant: PokerVariant.values.asNameMap()[j['g']] ?? PokerVariant.holdem,
       protect: j['prot'] as int?,
       events: [
         for (final e in (j['ev'] as List?) ?? const [])
@@ -1171,6 +1208,7 @@ class TournamentTable extends SitAndGo {
         names: List.filled(tournamentSeats, ''),
         config: const SitAndGoConfig(startingStack: 0, handsPerLevel: 6),
         button: button,
+        variant: tournament.variant,
       ) {
     for (final p in players) {
       p.empty = true;

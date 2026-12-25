@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/poker/tournament.dart';
 
 import '../../../core/account/account.dart';
@@ -187,11 +188,21 @@ class _Row extends StatelessWidget {
   );
 }
 
-class _Tiers extends StatelessWidget {
+class _Tiers extends StatefulWidget {
   const _Tiers({required this.pace, this.seed});
 
   final double pace;
   final int? seed;
+
+  @override
+  State<_Tiers> createState() => _TiersState();
+}
+
+class _TiersState extends State<_Tiers> {
+  var _variant = PokerVariant.holdem;
+
+  double get pace => widget.pace;
+  int? get seed => widget.seed;
 
   @override
   Widget build(BuildContext context) {
@@ -202,6 +213,17 @@ class _Tiers extends StatelessWidget {
       key: const Key('tournament tiers'),
       children: [
         ContinueLoungeGame(pace: pace),
+        // Hold'em or five-card draw: the same switch as the Sit & Go's.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: ToonSegmented<PokerVariant>(
+            values: PokerVariant.values,
+            value: _variant,
+            keyOf: (v) => Key('poker ${v.name}'),
+            label: (v) => v.short,
+            onChanged: (v) => setState(() => _variant = v),
+          ),
+        ),
         for (final tier in TournamentTier.values)
           () {
             final rec = account.tourneyRecord(tier.name);
@@ -248,7 +270,7 @@ class _Tiers extends StatelessWidget {
                   ? null
                   : () => openLoungeGame(
                       context,
-                      LoungeGame.tournament(tier),
+                      LoungeGame.tournament(tier, variant: _variant),
                       stake: tier.buyIn,
                       pace: pace,
                       seed: seed,

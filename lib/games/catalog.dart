@@ -29,6 +29,7 @@ import '../core/theme/toon.dart';
 import '../core/help/home_guide.dart';
 import 'crazy_eights/at_home.dart';
 import 'crazy_eights/ui/eights_screen.dart';
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/blackjack/showdown.dart';
 import 'package:duel_engine/blitz/blitz.dart';
 import 'package:duel_engine/sunk/sunk.dart';
@@ -262,7 +263,16 @@ class GameChoice {
     this.info,
     this.showValues = true,
     this.online = 'target',
+    this.sends,
+    this.pages = const {},
   });
+
+  /// What each value is sent as, where it isn't the number itself (none:
+  /// the option's left out).
+  final Map<int, Object>? sends;
+
+  /// The preview's words and picture for a value, where it's another game.
+  final Map<int, ChoicePage> pages;
 
   /// The option it's sent as online ({target: 250}, {wars: 1}).
   final String online;
@@ -280,6 +290,19 @@ class GameChoice {
   /// "Quick", "Normal", "Long".
   final List<String> names;
   final int initial;
+
+  /// The option for value [v], for an online game.
+  Map<String, Object?> optionsFor(int v) => {online: ?(sends == null ? v : sends![v])};
+}
+
+/// What a game's preview shows for one of its [GameChoice]s.
+class ChoicePage {
+  const ChoicePage({required this.blurb, required this.board, required this.rules, required this.atHome});
+
+  final String blurb;
+  final WidgetBuilder board;
+  final List<String> rules;
+  final HomeGuide atHome;
 }
 
 final games = <GameInfo>[
@@ -287,7 +310,7 @@ final games = <GameInfo>[
     id: 'holdem',
     notes: const PokerNotes(),
     // Lives in the Poker Lounge (not on home's grid).
-    name: "Hold'em Sit & Go",
+    name: 'Poker Sit & Go',
     blurb: 'Two cards and a straight face.',
     minPlayers: 2,
     maxPlayers: 6,
@@ -306,7 +329,34 @@ final games = <GameInfo>[
     // longer hands.
     minutes: (players) => const {2: 10, 3: 15, 4: 20, 5: 30}[players] ?? 35,
     atHome: holdemAtHome,
-    open: (setup, stake, _) => PokerScreen(bots: setup.botCount, difficulty: setup.difficulty, stake: stake),
+    choice: GameChoice(
+      label: 'Game',
+      values: [for (final v in PokerVariant.values) v.index],
+      names: [for (final v in PokerVariant.values) v.short],
+      showValues: false,
+      online: 'game',
+      sends: {PokerVariant.draw.index: PokerVariant.draw.name},
+      pages: {
+        PokerVariant.draw.index: ChoicePage(
+          blurb: 'Five of your own. Swap what you don’t like.',
+          board: (_) => const DrawPreview(),
+          rules: const [
+            'Everyone gets five cards of their own. Nothing is shared.',
+            'Bet once, then tap the cards you want to swap for new ones, up to all five. Or keep what you have.',
+            'Bet once more. The best five-card hand wins the pot, or make everyone else fold.',
+            'Watch how many the others swap: it says a lot.',
+            'Sit & Go: 1,500 chips each and the blinds go up. Last one with chips wins.',
+          ],
+          atHome: drawAtHome,
+        ),
+      },
+    ),
+    open: (setup, stake, choice) => PokerScreen(
+      bots: setup.botCount,
+      difficulty: setup.difficulty,
+      stake: stake,
+      variant: PokerVariant.values[choice ?? 0],
+    ),
     // Joined after it started: the live card until the next one.
     openOnline: (party) => WatchGate(
       party: party,

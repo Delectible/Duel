@@ -48,16 +48,24 @@ class TablePlayer {
 /// A single-table tournament: everyone buys in once, blinds rise, last one
 /// with chips wins. Seat 0 is the human.
 class SitAndGo {
-  SitAndGo({required List<String> names, required this.config, required this.rng, int? button})
-    : players = [
-        for (var i = 0; i < names.length; i++)
-          TablePlayer(seat: i, name: names[i], stack: config.startingStack),
-      ] {
+  SitAndGo({
+    required List<String> names,
+    required this.config,
+    required this.rng,
+    int? button,
+    this.variant = PokerVariant.holdem,
+  }) : players = [
+         for (var i = 0; i < names.length; i++)
+           TablePlayer(seat: i, name: names[i], stack: config.startingStack),
+       ] {
     assert(names.length >= 2 && names.length <= 6);
     buttonSeat = button ?? rng.nextInt(players.length);
   }
 
   final SitAndGoConfig config;
+
+  /// Hold'em or five-card draw, every hand.
+  final PokerVariant variant;
   final List<TablePlayer> players;
   final Random rng;
 
@@ -120,6 +128,7 @@ class SitAndGo {
       rng: rng,
       deck: deck,
       toPlay: toPlay,
+      variant: variant,
     );
   }
 

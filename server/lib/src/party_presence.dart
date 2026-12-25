@@ -261,6 +261,8 @@ extension PartyPresence on Referee {
     'hearts': (1, 16, 0),
     'blitz': (1, 14, 0),
     'mahjong': (1, 16, 0),
+    // Poker as five-card draw (option `game: draw`), whichever table.
+    'draw': (1, 16, 0),
   };
 
   /// Version [v] of the app is older than [since] (or unknown).
@@ -276,8 +278,12 @@ extension PartyPresence on Referee {
   /// follow one that doesn't: it's asked to update first.
   void _watchCheck(Doc party, Player p) {
     final playing = party['playing'];
-    if (playing is! Map || playing['veiled'] != true) return;
-    final since = gates[playing['game']];
+    if (playing is! Map) return;
+    final since = playing['poker'] == 'draw'
+        ? gates['draw']
+        : playing['veiled'] == true
+        ? gates[playing['game']]
+        : null;
     if (since == null || !_older(p.version, since)) return;
     throw RefereeError(
       409,
@@ -286,9 +292,11 @@ extension PartyPresence on Referee {
     );
   }
 
+  static bool _isDraw(Object? options) => options is Map && options['game'] == 'draw';
+
   /// [gameId] is newer than someone's app: it won't start for them.
-  void _gameVersionCheck(Doc party, List<String> people, String gameId) {
-    final since = gates[gameId];
+  void _gameVersionCheck(Doc party, List<String> people, String gameId, {Object? options}) {
+    final since = _isDraw(options) ? gates['draw'] : gates[gameId];
     if (since == null) return;
     final versions = (party['versions'] as Map?) ?? const {};
     final names = party['names']! as Map;
@@ -313,6 +321,7 @@ extension PartyPresence on Referee {
     'game': match['game'],
     // (Only this kind needs a new enough app to watch: [_watchCheck].)
     if ((match['state'] as Map?)?['v'] == 2) 'veiled': true,
+    if (_isDraw(match['options'])) 'poker': 'draw',
     'names': [
       for (final (i, n) in (match['names']! as List).indexed)
         if ((match['bots']! as List)[i] == null) n,

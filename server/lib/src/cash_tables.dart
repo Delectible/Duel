@@ -653,7 +653,8 @@ extension CashTables on Referee {
       MoveKind.check => legal.canCheck,
       MoveKind.call => !legal.canCheck,
       MoveKind.raise => legal.canRaise && amount >= legal.minRaiseTo && amount <= legal.maxRaiseTo,
-      null => false,
+      // The shared tables play Hold'em.
+      MoveKind.swap || null => false,
     };
     if (!ok) throw const RefereeError(400, "That move isn't allowed now");
     return PokerGame.toMove(kind!, amount);

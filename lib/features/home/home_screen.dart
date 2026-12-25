@@ -454,7 +454,7 @@ class _LoungeTile extends StatelessWidget {
     final lit = why == null || current;
     return Semantics(
       button: true,
-      label: party ? "Poker Lounge, Hold'em Sit & Go${why == null ? '' : ', $why'}" : 'Poker Lounge',
+      label: party ? "Poker Lounge, Sit & Go${why == null ? '' : ', $why'}" : 'Poker Lounge',
       child: GestureDetector(
         key: const Key('poker lounge'),
         onTap: () {
@@ -535,7 +535,7 @@ class _LoungeTile extends StatelessWidget {
           style: Toon.text(17, weight: FontWeight.w700, color: _gold),
         ),
         OneLine(
-          party ? 'Table or tournament' : "Hold'em, every way",
+          party ? 'Table or tournament' : "Hold'em and five-card draw",
           style: Toon.text(13, weight: FontWeight.w500, color: const Color(0xFFF7F1E3)),
         ),
       ],
@@ -812,7 +812,7 @@ class JumpBackIn extends StatelessWidget {
                               child: FittedBox(child: g.art(context)),
                             ),
                             const SizedBox(width: 8),
-                            Text(g.id == 'holdem' ? "Hold'em" : g.name, style: Toon.text(15)),
+                            Text(g.id == 'holdem' ? 'Poker' : g.name, style: Toon.text(15)),
                           ],
                         ),
                       ),

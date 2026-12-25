@@ -10,13 +10,16 @@ import 'package:duel_engine/poker/sit_and_go.dart';
 import 'games.dart';
 import 'store.dart';
 
-/// Texas Hold'em, a Sit & Go: everyone starts with 1,500, blinds rise, last
-/// one with chips wins.
+/// Poker, a Sit & Go: everyone starts with 1,500, blinds rise, last one
+/// with chips wins. Texas Hold'em, or five-card draw (`game: draw` in the
+/// options and the state).
 ///
 /// The full state is a secret seed (the shuffles) and every move so far,
 /// hand by hand; the table is rebuilt by replaying them through the shared
 /// engine. Players see each hand's moves, the board as it's turned and the
-/// hands shown down ([public]); each sees their own two cards ([private]).
+/// hands shown down ([public]); each sees their own cards ([private]). In
+/// five-card draw everyone sees how many a player swapped (and from which
+/// places), never the cards.
 /// Phones replay the same moves through the same engine.
 class PokerGame extends OnlineGame {
   const PokerGame();
@@ -52,8 +55,13 @@ class PokerGame extends OnlineGame {
       'gone': <int>[],
       'styles': [for (var i = 0; i < players; i++) deck[i % deck.length].name],
       'hands': [<List<int>>[]],
+      if (options['game'] == PokerVariant.draw.name) 'game': PokerVariant.draw.name,
     };
   }
+
+  /// Which poker [state] is.
+  static PokerVariant variantOf(Doc state) =>
+      PokerVariant.values.asNameMap()[state['game']] ?? PokerVariant.holdem;
 
   /// The tournament rebuilt from [state]; the last hand is the one being
   /// played (or the final one). The table's memory ([TableReads]) is
@@ -66,6 +74,7 @@ class PokerGame extends OnlineGame {
       config: SitAndGoConfig.forPlayers(n),
       rng: rng,
       button: state['button']! as int,
+      variant: variantOf(state),
     );
     final hands = (state['hands']! as List).cast<List<Object?>>();
     final humans = (state['humans']! as List).cast<int>().toSet();
@@ -76,6 +85,7 @@ class PokerGame extends OnlineGame {
     final history = <Doc>[];
     final canShow = <Set<int>>[];
     final holes = <Map<int, List<PlayingCard>>>[];
+    final drawn = <Map<int, List<PlayingCard>>>[];
     final reads = TableReads(n);
     late PokerHand h;
     for (final (number, moves) in hands.indexed) {
@@ -91,6 +101,10 @@ class PokerGame extends OnlineGame {
         h.apply(move);
       }
       advance(h);
+      drawn.add({
+        for (final (k, p) in h.players.indexed)
+          if (p.swapped != null) g.handSeats[k]: [...p.hole],
+      });
       // People who lost a showdown keep their cards down unless they show
       // them; a person everyone folded to may show theirs. (Bots always
       // show at a showdown.)
@@ -130,7 +144,7 @@ class PokerGame extends OnlineGame {
       });
       if (h.result != null) g.finishHand();
     }
-    return PokerTable(g, h, state, history, holes, reads, canShow);
+    return PokerTable(g, h, state, history, holes, drawn, reads, canShow);
   }
 
   static Move toMove(MoveKind kind, int amount) => switch (kind) {
@@ -138,6 +152,7 @@ class PokerGame extends OnlineGame {
     MoveKind.check => const Move.check(),
     MoveKind.call => const Move.call(),
     MoveKind.raise => Move.raiseTo(amount),
+    MoveKind.swap => Move.swap(amount),
   };
 
   /// Deals streets until someone has to act or the hand is over.
@@ -188,12 +203,14 @@ class PokerGame extends OnlineGame {
     final legal = h.legalMoves();
     final kind = MoveKind.values.asNameMap()[move['kind']];
     // More than you have is all in.
-    final amount = min(move['amount'] is int ? move['amount']! as int : 0, legal.maxRaiseTo);
+    final mask = move['amount'] is int ? move['amount']! as int : 0;
+    final amount = min(mask, legal.maxRaiseTo);
     final ok = switch (kind) {
-      MoveKind.fold => true,
+      MoveKind.fold => !legal.swap,
       MoveKind.check => legal.canCheck,
       MoveKind.call => !legal.canCheck,
       MoveKind.raise => legal.canRaise && amount >= legal.minRaiseTo && amount <= legal.maxRaiseTo,
+      MoveKind.swap => legal.swap && mask >= 0 && mask < 32,
       null => false,
     };
     if (!ok) throw const MoveError("That move isn't allowed now");
@@ -207,13 +224,13 @@ class PokerGame extends OnlineGame {
     final bot = !humans.contains(seat) || gone.contains(seat);
     hands.last.add([
       kind!.index,
-      kind == MoveKind.raise ? amount : 0,
+      kind == MoveKind.raise ? amount : (kind == MoveKind.swap ? mask : 0),
       if (bot && tempo is int) tempo.clamp(0, 100),
     ]);
     // A person's hand folded for them (their clock ran out, or a bot holds
     // their seat while they're away): counted, for their phone to tell
     // them once they're back.
-    final forThem = !bot && move['auto'] == true;
+    final forThem = !bot && move['auto'] == true && !legal.swap;
     List<int> oneMore(String key) => [
       for (final (i, n) in ((state[key] as List?)?.cast<int>() ?? List.filled(state['n']! as int, 0)).indexed)
         i == seat ? n + 1 : n,
@@ -288,6 +305,7 @@ class PokerGame extends OnlineGame {
       'n': state['n'],
       'button': state['button'],
       'gone': state['gone'],
+      if (state['game'] != null) 'game': state['game'],
       // Hands folded for each person while they were away (or out of time).
       if (state['af'] != null) 'af': state['af'],
       // Turns checked for them.
@@ -316,6 +334,12 @@ class PokerGame extends OnlineGame {
         for (final i in [hands - 2, hands - 1])
           if (i >= 0 && t.holes[i][seat] != null) '$i': [for (final c in t.holes[i][seat]!) '$c'],
       },
+      // Five-card draw: your cards since your swap.
+      if (variantOf(state) == PokerVariant.draw)
+        'drawn': {
+          for (final i in [hands - 2, hands - 1])
+            if (i >= 0 && t.drawn[i][seat] != null) '$i': [for (final c in t.drawn[i][seat]!) '$c'],
+        },
     };
   }
 
@@ -339,7 +363,7 @@ class PokerGame extends OnlineGame {
 /// A replayed tournament, with what was dealt (for [PokerGame.public] /
 /// [PokerGame.private]).
 class PokerTable {
-  PokerTable(this.game, this.hand, Doc state, this.history, this.holes, this.reads, this.canShow)
+  PokerTable(this.game, this.hand, Doc state, this.history, this.holes, this.drawn, this.reads, this.canShow)
     : humans = (state['humans']! as List).cast<int>().toSet(),
       seats = [for (final p in hand.players) p.seat] {
     final gone = (state['gone']! as List).cast<int>().toSet();
@@ -401,6 +425,10 @@ class PokerTable {
 
   /// Hole cards per hand, by table seat.
   final List<Map<int, List<PlayingCard>>> holes;
+
+  /// Five-card draw: each hand's cards after the swap, by table seat
+  /// (those who've had theirs).
+  final List<Map<int, List<PlayingCard>>> drawn;
 
   /// What the table has seen everyone do (the bots read it).
   final TableReads reads;

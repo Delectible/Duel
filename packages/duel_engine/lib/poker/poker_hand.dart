@@ -5,7 +5,28 @@ import 'hand_eval.dart';
 
 enum Street { preflop, flop, turn, river, showdown }
 
-enum MoveKind { fold, check, call, raise }
+/// What's dealt. The betting, the blinds and the pots are the same.
+enum PokerVariant {
+  /// Texas Hold'em: two cards each, five shared.
+  holdem("Texas Hold'em", "Hold'em", 2),
+
+  /// Five-card draw: five each and nothing shared; a round of betting, a
+  /// swap of as many as you like, another round.
+  draw('Five-card draw', 'Five-card draw', 5);
+
+  const PokerVariant(this.label, this.short, this.cards);
+
+  final String label;
+
+  /// Where there's little room ("Hold'em").
+  final String short;
+
+  /// Cards dealt to each player.
+  final int cards;
+}
+
+/// (New ones go last: moves are kept by index.)
+enum MoveKind { fold, check, call, raise, swap }
 
 /// A player's decision. For [MoveKind.raise], [amount] is the total the
 /// player's bet this street goes up to ("raise to"); a bet into an unopened
@@ -16,22 +37,43 @@ class Move {
   const Move.call() : kind = MoveKind.call, amount = 0;
   const Move.raiseTo(this.amount) : kind = MoveKind.raise;
 
+  /// Five-card draw: throws the cards in [mask] (bit k = the k-th card)
+  /// for new ones; 0 keeps them all.
+  const Move.swap(int mask) : kind = MoveKind.swap, amount = mask;
+
+  /// [Move.swap] of the cards at [places].
+  Move.swapAt(Iterable<int> places) : this.swap(places.fold(0, (m, k) => m | 1 << k));
+
+  /// How many cards a swap's mask throws.
+  static int count(int mask) {
+    var n = 0;
+    for (var m = mask & 31; m > 0; m >>= 1) {
+      n += m & 1;
+    }
+    return n;
+  }
+
   final MoveKind kind;
   final int amount;
 
   @override
-  String toString() => kind == MoveKind.raise ? 'raise to $amount' : kind.name;
+  String toString() => switch (kind) {
+    MoveKind.raise => 'raise to $amount',
+    MoveKind.swap => 'swap ${count(amount)}',
+    _ => kind.name,
+  };
 }
 
 /// What a player just did, for the seat's speech bubble.
-enum ActionLabel { smallBlind, bigBlind, fold, check, call, bet, raise, allIn }
+enum ActionLabel { smallBlind, bigBlind, fold, check, call, bet, raise, allIn, swap }
 
 class LastAction {
   const LastAction(this.label, this.amount);
 
   final ActionLabel label;
 
-  /// Chips the bet stands at after the action (0 for fold / check).
+  /// Chips the bet stands at after the action (0 for fold / check); for a
+  /// swap, how many cards.
   final int amount;
 }
 
@@ -51,6 +93,11 @@ class HandPlayer {
 
   bool folded = false;
   final List<PlayingCard> hole = [];
+
+  /// Five-card draw: how many cards they swapped (null: not yet), and
+  /// which (a [Move.swap] mask).
+  int? swapped;
+  int swapMask = 0;
   bool _acted = false;
   int _lastActSeq = -1;
   LastAction? lastAction;
@@ -77,7 +124,12 @@ class LegalMoves {
     required this.minRaiseTo,
     required this.maxRaiseTo,
     required this.isBet,
+    this.swap = false,
   });
+
+  /// Five-card draw, between the two rounds: time to swap cards
+  /// ([MoveKind.swap]; a check keeps them all). Nothing else is allowed.
+  final bool swap;
 
   final bool canCheck;
 
@@ -123,7 +175,13 @@ class HandResult {
   bool get showdown => shown.isNotEmpty;
 }
 
-/// One hand of no-limit Texas Hold'em.
+/// One hand of no-limit poker: Texas Hold'em, or five-card draw
+/// ([variant]).
+///
+/// Five-card draw has two rounds of betting: [Street.preflop] (before the
+/// swap) and [Street.river] (after it), with no board. Between them
+/// everyone still in swaps cards in turn, all-in players too: [drawing] is
+/// set, [toAct] is whoever is to swap, and [apply] takes a [Move.swap].
 ///
 /// [toPlay] > 0 is the Kitchen Table's house rule: no blinds. Everyone is
 /// dealt in for free and, before the flop, faces a bet of [toPlay]
@@ -143,9 +201,11 @@ class PokerHand {
     required Random rng,
     Deck? deck,
     this.toPlay = 0,
+    this.variant = PokerVariant.holdem,
   }) : players = List.unmodifiable(players),
+       _rng = rng,
        _deck = deck ?? Deck.shuffled(rng) {
-    assert(players.length >= 2 && players.length <= 10);
+    assert(players.length >= 2 && players.length <= (variant == PokerVariant.draw ? 6 : 10));
     assert(players.every((p) => p.stack > 0));
     _start();
   }
@@ -161,7 +221,15 @@ class PokerHand {
   /// No blinds: what it costs to play the hand (see the class doc); 0 for
   /// the usual blinds.
   final int toPlay;
+  final PokerVariant variant;
   final Deck _deck;
+  final Random _rng;
+
+  /// Five-card draw: the betting is stopped for the swap.
+  bool drawing = false;
+
+  /// Cards thrown in the swap (shuffled back in if the deck runs short).
+  final _thrown = <PlayingCard>[];
 
   /// Who posts the blinds. With [toPlay] nobody does: both are the button
   /// (it acts last before the flop, like the big blind).
@@ -221,8 +289,13 @@ class PokerHand {
 
   /// Betting's over with two or more players in and at most one who could
   /// still bet: the hands are turned up and the board runs out.
+  /// (Never in five-card draw: nothing's shared, and the swap is secret.)
   bool get isAllInRunout =>
-      result == null && toAct == null && _contenders >= 2 && players.where((p) => p.canAct).length <= 1;
+      variant == PokerVariant.holdem &&
+      result == null &&
+      toAct == null &&
+      _contenders >= 2 &&
+      players.where((p) => p.canAct).length <= 1;
 
   int _next(int i) => (i + 1) % players.length;
 
@@ -252,7 +325,7 @@ class PokerHand {
   }
 
   void _dealHoles() {
-    for (var round = 0; round < 2; round++) {
+    for (var round = 0; round < variant.cards; round++) {
       for (var k = 1; k <= players.length; k++) {
         players[(button + k) % players.length].hole.add(_deck.draw());
       }
@@ -284,6 +357,17 @@ class PokerHand {
     final i = toAct;
     if (i == null) throw StateError('Nobody to act');
     final p = players[i];
+    if (drawing) {
+      return const LegalMoves(
+        canCheck: true,
+        callAmount: 0,
+        canRaise: false,
+        minRaiseTo: 0,
+        maxRaiseTo: 0,
+        isBet: true,
+        swap: true,
+      );
+    }
     final toCall = min(currentBet - p.bet, p.stack);
     final maxTo = p.bet + p.stack;
     // A raise needs chips beyond the call, someone left who could call it,
@@ -304,9 +388,12 @@ class PokerHand {
   void apply(Move move) {
     final i = toAct;
     if (i == null) throw StateError('Nobody to act');
+    if (drawing) return _swap(i, move);
     final p = players[i];
     final legal = legalMoves();
     switch (move.kind) {
+      case MoveKind.swap:
+        throw ArgumentError('No swapping now');
       case MoveKind.fold:
         p.folded = true;
         p.lastAction = const LastAction(ActionLabel.fold, 0);
@@ -347,6 +434,50 @@ class PokerHand {
     toAct = _firstToAct(_next(i));
   }
 
+  /// [i] throws the cards in [move] and is dealt as many new ones, in the
+  /// same places.
+  void _swap(int i, Move move) {
+    if (move.kind != MoveKind.swap && move.kind != MoveKind.check) {
+      throw ArgumentError('Swap or keep: no betting now');
+    }
+    final p = players[i];
+    final mask = move.kind == MoveKind.swap ? move.amount & 31 : 0;
+    final n = Move.count(mask);
+    if (_deck.remaining < n) {
+      _deck.restock([
+        ..._thrown,
+        for (final o in players)
+          if (o.folded) ...o.hole,
+      ], _rng);
+      _thrown.clear();
+    }
+    final out = <PlayingCard>[];
+    for (var k = 0; k < p.hole.length; k++) {
+      if (mask & (1 << k) == 0) continue;
+      out.add(p.hole[k]);
+      p.hole[k] = _deck.draw();
+    }
+    _thrown.addAll(out);
+    p
+      ..swapped = n
+      ..swapMask = mask
+      ..lastAction = LastAction(ActionLabel.swap, n);
+    toAct = _nextToSwap(_next(i));
+    if (toAct != null) return;
+    // Everyone has: the second round.
+    drawing = false;
+    street = Street.river;
+    toAct = _firstToAct(_next(button));
+  }
+
+  int? _nextToSwap(int from) {
+    for (var k = 0; k < players.length; k++) {
+      final i = (from + k) % players.length;
+      if (!players[i].folded && players[i].swapped == null) return i;
+    }
+    return null;
+  }
+
   /// Deals the next street (or settles the showdown after the river). Only
   /// when the betting round is over.
   void nextStreet() {
@@ -359,7 +490,16 @@ class PokerHand {
     }
     currentBet = 0;
     minRaise = bigBlind;
+    if (variant == PokerVariant.draw &&
+        street == Street.river &&
+        players.where((p) => p.canAct).length <= 1) {
+      ranOut = true;
+    }
     switch (street) {
+      case Street.preflop when variant == PokerVariant.draw:
+        drawing = true;
+        toAct = _nextToSwap(_next(button));
+        return;
       case Street.preflop:
         _deck.draw(); // burn
         board.addAll([_deck.draw(), _deck.draw(), _deck.draw()]);

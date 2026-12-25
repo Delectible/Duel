@@ -8,6 +8,7 @@ import '../../../features/settings/sound_controls.dart';
 import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/help/game_guide.dart';
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/theme/toon.dart';
 import 'action_bar.dart';
@@ -39,9 +40,21 @@ import '../../../core/session/screen_awake.dart';
 /// Table, or a tournament. [saved] picks one up again (the app closed
 /// mid-game).
 class LoungeGame {
-  const LoungeGame.boss(Boss this.boss, {this.saved}) : tier = null, finale = false;
-  const LoungeGame.tournament(TournamentTier this.tier, {this.saved}) : boss = null, finale = false;
-  const LoungeGame.finale({this.saved}) : boss = null, tier = null, finale = true;
+  const LoungeGame.boss(Boss this.boss, {this.saved})
+    : tier = null,
+      finale = false,
+      variant = PokerVariant.holdem;
+  const LoungeGame.tournament(TournamentTier this.tier, {this.saved, this.variant = PokerVariant.holdem})
+    : boss = null,
+      finale = false;
+  const LoungeGame.finale({this.saved})
+    : boss = null,
+      tier = null,
+      finale = true,
+      variant = PokerVariant.holdem;
+
+  /// Hold'em or five-card draw (tournaments; a saved one knows its own).
+  final PokerVariant variant;
 
   final Boss? boss;
   final TournamentTier? tier;
@@ -86,7 +99,7 @@ class LoungeGame {
   String get label => finale ? FinalTable.name : boss?.name ?? '${tier!.label} tournament';
 }
 
-/// Texas Hold'em Sit & Go against [bots] bots.
+/// A poker Sit & Go (Hold'em or five-card draw) against [bots] bots.
 class PokerScreen extends StatefulWidget {
   const PokerScreen({
     super.key,
@@ -96,6 +109,7 @@ class PokerScreen extends StatefulWidget {
     this.seed,
     this.resultTimeout,
     this.stake,
+    this.variant = PokerVariant.holdem,
   }) : party = null,
        lounge = null;
 
@@ -106,6 +120,7 @@ class PokerScreen extends StatefulWidget {
       seed = null,
       resultTimeout = null,
       stake = null,
+      variant = PokerVariant.holdem,
       lounge = null;
 
   /// A boss or a tournament from the Poker Lounge ([stake]: the buy-in or
@@ -114,7 +129,11 @@ class PokerScreen extends StatefulWidget {
     : party = null,
       bots = lounge.bots,
       difficulty = lounge.finale ? Difficulty.hard : lounge.boss?.tableDifficulty ?? lounge.tier!.difficulty,
+      variant = PokerVariant.holdem,
       resultTimeout = null;
+
+  /// Which poker (bots; online and in the lounge the match says).
+  final PokerVariant variant;
 
   final PartyService? party;
 
@@ -288,6 +307,7 @@ class _PokerScreenState extends State<PokerScreen> {
       rivalRecord: (theirs: record.losses, yours: record.wins),
       rivalMemory: _account.memoryOf(rival.name),
       bountySeat: bounty,
+      variant: widget.variant,
       saved: (saved?['table'] as Map?)?.cast<String, Object?>(),
     );
     // Saved after every hand, to pick up again if the app closes.
@@ -360,7 +380,7 @@ class _PokerScreenState extends State<PokerScreen> {
   /// A lounge game picked up again (used once, by the first table).
   Map<String, Object?>? _saved;
 
-  /// The boss's table (the boss in seat 1, three bots) or your table in a
+  /// The boss's table (the boss across from you, three bots) or your table in a
   /// tournament; saved after every hand.
   PokerController _loungeTable(LoungeGame lounge) {
     final saved = _saved;
@@ -404,6 +424,7 @@ class _PokerScreenState extends State<PokerScreen> {
               yourLook: _account.persona.look.name,
               bots: _tournamentBots(r),
               rng: r,
+              variant: lounge.variant,
             );
       c = _c = TournamentController.seat(
         t: t,
@@ -833,8 +854,8 @@ class _Hud extends StatelessWidget {
         const SoundButton(),
         const SizedBox(width: 6),
         GuideButton(
-          title: c.finale ? FinalTable.name : "Texas Hold'em",
-          stages: c.finale ? finaleGuide : pokerGuide,
+          title: c.finale ? FinalTable.name : c.variant.label,
+          stages: c.finale ? finaleGuide : (c.isDraw ? drawGuide : pokerGuide),
           current: () => pokerStage(c),
         ),
       ],
@@ -924,7 +945,7 @@ class _GameOver extends StatelessWidget {
         : boss == null
         ? null
         : (
-            1,
+            c.rivalSeat,
             c.beatRival
                 ? boss.rival.lostToYou[hands % boss.rival.lostToYou.length]
                 : boss.rival.beatYou[hands % boss.rival.beatYou.length],

@@ -479,7 +479,7 @@ class Referee {
       throw RefereeError(409, '${game.id} is for ${(ok.toList()..sort()).join(' or ')} players');
     }
     _versionCheck(party, members);
-    _gameVersionCheck(party, members, gameId);
+    _gameVersionCheck(party, members, gameId, options: options);
     final names = <Object?, Object?>{...party['names']! as Map, for (final b in bots) b['id']: b['name']};
     final botSeats = {for (final b in bots) b['id']: b.cast<String, Object?>()};
     for (final b in _fillers(game, count, names.values)) {
@@ -976,7 +976,7 @@ class Referee {
           if ((party['members']! as List).contains(uid)) uid,
       ];
       _versionCheck(party, here);
-      _gameVersionCheck(party, here, game.id);
+      _gameVersionCheck(party, here, game.id, options: match['options']);
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
       for (final b in _fillers(game, seats.length, names.values)) {
         seats.add('${b['id']}');

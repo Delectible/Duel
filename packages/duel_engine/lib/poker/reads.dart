@@ -13,7 +13,7 @@ class ActionRecord {
   final Street street;
   final ActionLabel label;
 
-  /// Their bet on this street after the action.
+  /// Their bet on this street after the action; a swap: how many cards.
   final int to;
 
   /// The pot before it.
@@ -37,7 +37,7 @@ class HandRecord {
   final List<ActionRecord> actions;
   final List<PlayingCard> board;
 
-  /// Every seat's two cards (the history only shows yours and shown ones).
+  /// Every seat's own cards (the history only shows yours and shown ones).
   final Map<int, List<PlayingCard>> holes;
 
   /// Seats whose cards were turned up.
@@ -261,6 +261,12 @@ class TableReads {
     final legal = h.legalMoves();
     final pot = h.pot;
     final street = h.street;
+    // Five-card draw: how many they swapped, for all to see.
+    if (h.drawing) {
+      final n = m.kind == MoveKind.swap ? Move.count(m.amount) : 0;
+      _actions.add(ActionRecord(seat, street, ActionLabel.swap, n, pot));
+      return;
+    }
     final kind = m.kind == MoveKind.call && legal.canCheck ? MoveKind.check : m.kind;
     final to = switch (kind) {
       MoveKind.raise => m.amount.clamp(legal.minRaiseTo, legal.maxRaiseTo),
@@ -270,7 +276,7 @@ class TableReads {
     final allIn = to >= p.bet + p.stack && kind != MoveKind.fold && kind != MoveKind.check;
     final label = switch (kind) {
       MoveKind.fold => ActionLabel.fold,
-      MoveKind.check => ActionLabel.check,
+      MoveKind.check || MoveKind.swap => ActionLabel.check,
       _ when allIn => ActionLabel.allIn,
       MoveKind.call => ActionLabel.call,
       MoveKind.raise => legal.isBet ? ActionLabel.bet : ActionLabel.raise,
@@ -314,6 +320,8 @@ class TableReads {
         r.checks++;
       case MoveKind.call:
         r.calls++;
+      case MoveKind.swap:
+        break;
       case MoveKind.raise:
         if (legal.isBet) {
           r.bets++;
@@ -425,7 +433,7 @@ class TableReads {
     }
   }
 
-  static bool _weak(List<PlayingCard> hole, List<PlayingCard> board) => board.length >= 3
+  static bool _weak(List<PlayingCard> hole, List<PlayingCard> board) => hole.length + board.length >= 5
       ? evaluateHand([...hole, ...board]).category == HandCategory.highCard
       : hole[0].rank != hole[1].rank && max(hole[0].rank, hole[1].rank) < 12;
 

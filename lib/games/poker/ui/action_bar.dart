@@ -169,6 +169,21 @@ class _ActionBarState extends State<ActionBar> {
     if (c.phase == TablePhase.shuffle) return {LogicalKeyboardKey.enter: c.shuffles > 0 ? c.deal : null};
     if (!c.yourTurn || c.sittingOut || c.hand == null) return const {};
     final legal = c.hand!.legalMoves();
+    if (legal.swap) {
+      const digits = [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit5,
+      ];
+      return {
+        for (final (k, d) in digits.indexed) d: () => c.pickToSwap(k),
+        LogicalKeyboardKey.enter: c.swapPicked,
+        LogicalKeyboardKey.keyK: _keepAll,
+        LogicalKeyboardKey.escape: c.swapPicks.isEmpty ? null : c.unpickSwaps,
+      };
+    }
     void raisePanel(int to) => setState(() {
       _raising = true;
       _amount = to.clamp(legal.minRaiseTo, legal.maxRaiseTo);
@@ -330,10 +345,15 @@ class _ActionBarState extends State<ActionBar> {
     if (c.phase == TablePhase.finished) {
       text = '';
     } else if (seat != null) {
+      final swap = c.hand?.drawing ?? false;
       final left = c.turnSecondsLeft;
       text = c.hurrying
           ? 'Hurrying the bots along…'
-          : '${c.personas[seat].name} ${c.stillReading(seat) ? 'may still be reading the last hand' : 'is thinking'}…${left == null ? '' : ' ${left}s'}';
+          : '${c.personas[seat].name} ${c.stillReading(seat)
+                ? 'may still be reading the last hand'
+                : swap
+                ? 'is choosing what to swap'
+                : 'is thinking'}…${left == null ? '' : ' ${left}s'}';
     } else if (c.handPlayer(0)?.folded ?? false) {
       text = 'You folded. Next hand soon…';
     } else {
@@ -395,9 +415,63 @@ class _ActionBarState extends State<ActionBar> {
     );
   }
 
+  void _keepAll() {
+    c.unpickSwaps();
+    c.swapPicked();
+  }
+
+  /// Five-card draw, your swap: Keep all, or Swap with how many.
+  Widget _swapButtons() {
+    final n = c.swapPicks.length;
+    final stacked = SidePanel.of(context);
+    final keep = ToonButton(
+      key: const Key('keep all'),
+      color: n == 0 ? Toon.green : Toon.card,
+      tooltip: Desktop.keyTip(null, n == 0 ? 'Enter or K' : 'K'),
+      onPressed: _keepAll,
+      child: const Text('Keep all', maxLines: 1),
+    );
+    final swap = ToonButton(
+      key: const Key('swap'),
+      color: Toon.green,
+      tooltip: Desktop.keyTip(null, 'Enter; 1 to 5 pick cards'),
+      onPressed: n == 0 ? null : c.swapPicked,
+      child: Text(n == 0 ? 'Swap' : 'Swap $n', maxLines: 1),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Tap the cards you want to swap',
+              key: const Key('swap hint'),
+              style: Toon.text(14, weight: FontWeight.w600, color: Toon.muted),
+            ),
+          ),
+        ),
+        if (stacked) ...[
+          swap,
+          const SizedBox(height: 8),
+          keep,
+        ] else
+          Row(
+            children: [
+              Expanded(child: keep),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: swap),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _buttons() {
     final h = c.hand!;
     final legal = h.legalMoves();
+    if (legal.swap) return _swapButtons();
     final me = c.handPlayer(0)!;
     final callAll = !legal.canCheck && legal.callAmount >= me.stack;
     final onlyAllIn = legal.canRaise && legal.minRaiseTo >= legal.maxRaiseTo;

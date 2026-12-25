@@ -49,8 +49,20 @@ class TourneyFeed extends ChangeNotifier {
   Map<int, Map<int, List<String>>> holes = const {};
   Map<int, int> holeNo = const {};
 
-  /// Online: your own two cards, in hand [no] at [table].
-  ({int table, int no, List<String> cards})? mine;
+  /// Online: your own cards, in hand [no] at [table]; [drawn]: since your
+  /// swap (five-card draw).
+  ({int table, int no, List<String> cards, List<String>? drawn})? mine;
+
+  /// [holes] after the swap (five-card draw).
+  Map<int, Map<int, List<String>>> drawn = const {};
+
+  /// [holesAt] after the swap: those who've had theirs.
+  Map<int, List<String>>? drawnAt(int table, int no) {
+    if (!holeCam) return null;
+    final h = _t.tables[table].hand;
+    if (h == null || h.no != no) return null;
+    return h.drawn ?? (holeNo[table] == no ? drawn[table] : null);
+  }
 
   /// You, as the tournament has you (null: watching, not playing).
   Entrant? get me => meId == null ? _t.entrants.where((e) => e.you).firstOrNull : _t.byId(meId!);

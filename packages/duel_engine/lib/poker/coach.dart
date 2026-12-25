@@ -16,7 +16,22 @@ class Tip {
 
 /// Tips from your numbers ([r]) at a table of [players]: the biggest leaks
 /// first, then what went well. Empty if there's too little to go on.
-List<Tip> coachTips(PlayerReads r, {required int players}) {
+/// ([draw]: five-card draw, in its words.)
+List<Tip> coachTips(PlayerReads r, {required int players, bool draw = false}) {
+  final tips = _coachTips(r, players: players);
+  return !draw
+      ? tips
+      : [for (final t in tips) Tip(drawWords(t.title), drawWords(t.text), good: t.good, weight: t.weight)];
+}
+
+/// Words written for Hold'em, for five-card draw: its swap is where the
+/// flop would be.
+String drawWords(String text) => text
+    .replaceAll('the flop', 'the swap')
+    .replaceAll('a cheap look at the next card', 'a cheap swap')
+    .replaceAll('when the cards on the table could have helped you', 'when you kept most of your cards');
+
+List<Tip> _coachTips(PlayerReads r, {required int players}) {
   if (r.hands < 8) return const [];
   final tips = <Tip>[];
   final good = <Tip>[];

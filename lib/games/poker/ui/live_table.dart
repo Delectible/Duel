@@ -238,10 +238,11 @@ class LiveTableController extends PokerController implements TourneyView {
 
   @override
   Deck? _nextDeck() {
-    final dealt = game.active.length * 2;
+    final dealt = game.active.length * variant.cards;
     const boardAt = {1: 0, 2: 1, 3: 2, 5: 3, 7: 4};
     final no = _live?.no;
     return Deck.lazy((i) {
+      if (isDraw) return i < dealt ? _blank : PlayingCard.hidden;
       if (i < dealt) return _blank;
       final k = boardAt[i - dealt];
       final board = _numbered(no)?.board ?? const [];
@@ -256,12 +257,12 @@ class LiveTableController extends PokerController implements TourneyView {
     _street = 0;
     _dealtNo = lh.no;
     _played = lh;
-    _pos = lh.at + LiveHand.dealMs(lh.seats.length);
+    _pos = lh.at + LiveHand.dealMs(lh.seats.length, lh.variant);
     // Under way already (the table just opened, or this phone was away):
     // straight to where it's got to, not played through.
     _jumping = _pos < feed.now - 500;
     if (!_jumping) _tableMoment(lh);
-    // Playing: your own two cards.
+    // Playing: your own cards.
     final mine = feed.mine;
     final me = handIndex(0);
     if (send != null && mine != null && mine.no == lh.no && mine.table == tableNo && me != null) {
@@ -273,14 +274,41 @@ class LiveTableController extends PokerController implements TourneyView {
     if (_camCards(h)) _camOdds(h);
   }
 
+  /// Five-card draw: the new cards of whoever has swapped, as far as this
+  /// phone may see them (yours; everyone's on the hole cam).
+  void _newCards(PokerHand h) {
+    if (!isDraw) return;
+    final mine = feed.mine;
+    final cam = feed.drawnAt(tableNo, _dealtNo ?? -1);
+    for (final (k, p) in h.players.indexed) {
+      if (!p.hole.any((c) => c.isHidden)) continue;
+      final local = game.handSeats[k];
+      final cards = send != null && local == 0 && mine?.no == _dealtNo && mine?.table == tableNo
+          ? mine?.drawn
+          : cam?[_s(local)];
+      if (cards == null) continue;
+      p.hole
+        ..clear()
+        ..addAll([for (final c in cards) PlayingCard.parse(c)]);
+    }
+  }
+
+  @override
+  void _play(PokerHand h, Move m) {
+    super._play(h, m);
+    _newCards(h);
+  }
+
   /// Turns up the hole cam's cards for [h] (if they've come). True if any.
   bool _camCards(PokerHand h) {
     final holes = feed.holesAt(tableNo, _dealtNo ?? -1);
     if (holes == null) return false;
+    // Turned up after the swap: what they had then.
+    final drawn = isDraw ? feed.drawnAt(tableNo, _dealtNo ?? -1) : null;
     var any = false;
     for (final (k, p) in h.players.indexed) {
       final local = game.handSeats[k];
-      final cards = holes[_s(local)];
+      final cards = p.swapped == null ? holes[_s(local)] : drawn?[_s(local)];
       if (cards == null || revealed.contains(local)) continue;
       p.hole
         ..clear()
@@ -305,6 +333,7 @@ class LiveTableController extends PokerController implements TourneyView {
   void _showCards(PokerHand h) {
     // Tables with someone still in: the hole cam once it's played out.
     _camCards(h);
+    if (isDraw && (h.drawing || h.street == Street.preflop)) return;
     final shown = _played?.shown ?? const {};
     for (final e in shown.entries) {
       final i = handIndex(_l(e.key));
@@ -318,7 +347,7 @@ class LiveTableController extends PokerController implements TourneyView {
   @override
   bool _canAdvance(PokerHand h) {
     final lh = _played;
-    if (lh == null) return true;
+    if (lh == null || (isDraw && h.street == Street.preflop)) return true;
     final needed = switch (h.street) {
       Street.preflop => 3,
       Street.flop => 4,
@@ -345,6 +374,10 @@ class LiveTableController extends PokerController implements TourneyView {
     final lh = _played!;
     if (h.street.index > _street) {
       _street = h.street.index;
+      _pos += 1000;
+    }
+    if (h.drawing && _drawPause != lh.no) {
+      _drawPause = lh.no;
       _pos += 1000;
     }
     _camOdds(h);
@@ -378,6 +411,9 @@ class LiveTableController extends PokerController implements TourneyView {
       _afterMove();
     });
   }
+
+  /// The hand whose pause before the swap has been counted ([_pos]).
+  int? _drawPause;
 
   /// A hand's first word: the tournament's moment (the final table, the
   /// blinds up, the bubble), else now and then a bot passing the time.
@@ -506,6 +542,10 @@ class LiveTableController extends PokerController implements TourneyView {
     // is the table's newest copy of it.
     final live = _live;
     if (live != null && _played != null && live.no == _played!.no) _played = live;
+    if (hand case final h? when isDraw && h.players.any((p) => p.hole.any((c) => c.isHidden))) {
+      _newCards(h);
+      _notify();
+    }
     // The table's dealt the next hand: don't sit on this one's result.
     if (waitingForYou && _movedOn) return nextHand();
     final parked = _parked;

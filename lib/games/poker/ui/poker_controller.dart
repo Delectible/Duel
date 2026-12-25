@@ -84,10 +84,13 @@ class PokerController extends ChangeNotifier {
     this.finaleRecord = (theirs: 0, yours: 0),
     ReadMemory Function(String name)? memoryOf,
     Map<String, Object?>? saved,
+    PokerVariant variant = PokerVariant.holdem,
   }) : _rng = rng ?? Random(),
        assert(bots >= 1 && bots <= 5),
        assert(!finale || bots == Boss.ladder.length) {
     _resumed = saved != null;
+    // Saved when bosses still sat beside you: it moves across.
+    if (saved != null && boss != null && saved['rivalSeat'] != rivalSeat) saved = _moveBoss(saved);
     _bossMemory = memoryOf;
     personas = [you, ...Persona.bots(bots, _rng)];
     // The Final Table: every boss, up the ladder from seat 1.
@@ -96,11 +99,11 @@ class PokerController extends ChangeNotifier {
         personas[i] = FinalTable.at(i).rival.persona;
       }
     }
-    // A rival takes seat 1 (its own name, face and way of playing).
+    // A rival takes its seat (its own name, face and way of playing).
     if (rival case final r?) {
-      personas[1] = r.persona;
-      for (var i = 2; i < personas.length; i++) {
-        if (personas[i].name == r.name) personas[i] = Persona.bots(1, Random(i)).single;
+      personas[rivalSeat] = r.persona;
+      for (var i = 1; i < personas.length; i++) {
+        if (i != rivalSeat && personas[i].name == r.name) personas[i] = Persona.bots(1, Random(i)).single;
       }
     }
     // A game picked up again: the same table.
@@ -109,7 +112,7 @@ class PokerController extends ChangeNotifier {
       final faces = saved['faces']! as List;
       final looks = (saved['looks']! as List).cast<String>();
       for (var i = 1; i < personas.length && i < names.length; i++) {
-        if ((i == 1 && rival != null) || finale) continue;
+        if ((i == rivalSeat && rival != null) || finale) continue;
         personas[i] = Persona(
           name: names[i],
           look: Look.values.asNameMap()[looks[i]] ?? Look.cap,
@@ -121,11 +124,16 @@ class PokerController extends ChangeNotifier {
       names: [for (final p in personas) p.name],
       config: SitAndGoConfig.forPlayers(bots + 1),
       rng: _rng,
+      variant: PokerVariant.values.asNameMap()[saved?['game']] ?? variant,
     );
     // Each bot plays its own hidden way (no two alike): you work it out.
-    final deck = [...BotStyle.values]..shuffle(_rng);
+    // (A boss's company is quiet: the boss is the show.)
+    final deck = [
+      for (final s in boss == null ? BotStyle.values : Boss.company)
+        if (boss == null || s != rival!.style) s,
+    ]..shuffle(_rng);
     _styles = [for (var i = 0; i <= bots; i++) i == 0 ? null : deck[(i - 1) % deck.length]];
-    if (rival case final r?) _styles[1] = r.style;
+    if (rival case final r?) _styles[rivalSeat] = r.style;
     if (finale) {
       for (var i = 1; i < _styles.length; i++) {
         _styles[i] = FinalTable.at(i).rival.style;
@@ -133,12 +141,9 @@ class PokerController extends ChangeNotifier {
     }
     if (saved != null) {
       final styles = (saved['styles']! as List).cast<String?>();
-      // Seat 1's a rival or boss: its own style.
-      for (
-        var i = finale ? _styles.length : (rival == null ? 1 : 2);
-        i < _styles.length && i < styles.length;
-        i++
-      ) {
+      // A rival or boss has its own style.
+      for (var i = finale ? _styles.length : 1; i < _styles.length && i < styles.length; i++) {
+        if (i == rivalSeat && rival != null) continue;
         _styles[i] = BotStyle.values.asNameMap()[styles[i]] ?? _styles[i];
       }
       final stacks = (saved['stacks']! as List).cast<int>();
@@ -158,6 +163,11 @@ class PokerController extends ChangeNotifier {
         p.stack = FinalTable.bossStack;
       }
     }
+    if (boss case final b? when saved == null) {
+      for (final p in game.players.skip(1)) {
+        p.stack = p.seat == rivalSeat ? b.stack : b.companyStack;
+      }
+    }
     reads = TableReads(personas.length);
     final b = boss;
     _bots = [
@@ -167,7 +177,7 @@ class PokerController extends ChangeNotifier {
             : finale
             // A boss at the Final Table: sharper than at its own.
             ? FinalTable.bot(FinalTable.at(i), _rng, memoryOf?.call(FinalTable.at(i).name))
-            : i == 1 && b != null
+            : i == rivalSeat && b != null
             // The boss: its habit, its level, and what it remembers of you.
             ? PokerBot(
                 style: s,
@@ -183,14 +193,37 @@ class PokerController extends ChangeNotifier {
                 // A rival plays at the table's level, and remembers you.
                 difficulty: difficulty,
                 rng: _rng,
-                memory: i == 1 ? rivalMemory : null,
-                memoryWeight: i == 1 ? rivalMemoryWeight(difficulty) : 0,
+                memory: i == rivalSeat ? rivalMemory : null,
+                memoryWeight: i == rivalSeat ? rivalMemoryWeight(difficulty) : 0,
               ),
     ];
   }
 
-  /// The Boss Tables: the boss in seat 1 (as [rival]).
+  /// The Boss Tables: the boss (as [rival]), across from you.
   final Boss? boss;
+
+  /// Where the rival sits: beside you; a boss across the table.
+  int get rivalSeat => boss == null ? 1 : Boss.seat;
+
+  /// A boss's game saved with it in seat 1: seats 1 and [Boss.seat] change
+  /// places.
+  static Map<String, Object?> _moveBoss(Map<String, Object?> saved) {
+    final button = saved['button'];
+    return {
+      for (final e in saved.entries)
+        e.key: switch (e.value) {
+          final List<Object?> l when l.length > Boss.seat => [
+            for (var i = 0; i < l.length; i++) l[i == 1 ? Boss.seat : (i == Boss.seat ? 1 : i)],
+          ],
+          _ => e.value,
+        },
+      'button': button == 1 ? Boss.seat : (button == Boss.seat ? 1 : button),
+    };
+  }
+
+  /// Hold'em or five-card draw.
+  PokerVariant get variant => game.variant;
+  bool get isDraw => variant == PokerVariant.draw;
 
   /// The Final Table: all five bosses, seats 1 to 5 ([FinalTable]).
   final bool finale;
@@ -204,12 +237,12 @@ class PokerController extends ChangeNotifier {
   /// The boss in [seat], if there is one.
   Boss? bossAt(int seat) => finale
       ? (seat >= 1 && seat <= Boss.ladder.length ? FinalTable.at(seat) : null)
-      : (seat == 1 ? boss : null);
+      : (seat == rivalSeat ? boss : null);
 
   /// You won the Final Table (last one standing).
   bool get wonFinale => finale && yourPlace == 1;
 
-  /// What the rival (or boss) in seat 1 remembers of you from past games.
+  /// What the rival (or boss) remembers of you from past games.
   final ReadMemory? rivalMemory;
 
   /// Called after every hand, between hands (the screen saves the game).
@@ -229,13 +262,15 @@ class PokerController extends ChangeNotifier {
     'places': [for (final p in game.players) p.place],
     'button': game.buttonSeat,
     'hands': game.handsPlayed,
+    if (isDraw) 'game': variant.name,
+    if (boss != null) 'rivalSeat': rivalSeat,
   };
 
   /// The game's name in the top bar.
   String get title => finale
       ? FinalTable.name
       : boss == null
-      ? "Texas Hold'em"
+      ? variant.label
       : 'vs ${boss!.name}';
 
   /// How many started (the game-over card: "of 6 players").
@@ -249,6 +284,7 @@ class PokerController extends ChangeNotifier {
     required int button,
     this.pace = 1,
     this.resultTimeout,
+    PokerVariant variant = PokerVariant.holdem,
   }) : _rng = Random(),
        boss = null,
        finale = false,
@@ -260,6 +296,7 @@ class PokerController extends ChangeNotifier {
       config: SitAndGoConfig.forPlayers(seats.length),
       rng: _rng,
       button: button,
+      variant: variant,
     );
     _bots = List.filled(seats.length, null);
     _styles = List.filled(seats.length, null);
@@ -325,7 +362,7 @@ class PokerController extends ChangeNotifier {
       final seatOf = {for (final p in game.players) personas[p.seat]: p.seat};
       return GameRecap(
         gameId: 'holdem',
-        title: "Texas Hold'em",
+        title: variant.label,
         difficulty: online ? null : difficulty,
         online: online,
         notes: const PokerNotes(),
@@ -336,7 +373,7 @@ class PokerController extends ChangeNotifier {
                 who: p.who,
                 place: p.place,
                 line: _ordinal(p.place),
-                traits: pokerTraits(reads.players[seat]),
+                traits: pokerTraits(reads.players[seat], draw: isDraw),
                 you: p.you,
                 bot: isBotSeat(seat),
               ),
@@ -353,7 +390,7 @@ class PokerController extends ChangeNotifier {
 
   // --- Bot games: rival, bounty, the story, achievements -----------------------
 
-  /// The rival in seat 1 (bot games), and the record so far.
+  /// The rival (bot games, in [rivalSeat]), and the record so far.
   late final Rival? rival;
   late final ({int theirs, int yours}) rivalRecord;
 
@@ -399,7 +436,7 @@ class PokerController extends ChangeNotifier {
     final me = yourPlace;
     if (me == null || rival == null) return false;
     if (me == 1) return true;
-    final theirs = game.players[1].place;
+    final theirs = game.players[rivalSeat].place;
     return theirs != null && theirs > me;
   }
 
@@ -417,7 +454,7 @@ class PokerController extends ChangeNotifier {
   /// Notes your move before it's played.
   YourDecision? _noteDecision(PokerHand h) {
     final me = handPlayer(0);
-    if (!_offline || me == null || me.hole.length < 2) return null;
+    if (!_offline || me == null || me.hole.length < 2 || h.drawing) return null;
     final opponents = h.players.where((p) => !p.folded).length - 1;
     final aggressor = reads.aggressor;
     return YourDecision(
@@ -426,13 +463,24 @@ class PokerController extends ChangeNotifier {
       action: ActionLabel.check,
       hole: [...me.hole],
       board: [...h.board],
-      equity: equityVsRandom(
-        me.hole,
-        h.board,
-        opponents: opponents,
-        rng: Random(handNumber * 97 + decisions.length),
-        simulations: 250,
-      ),
+      equity: isDraw
+          ? drawEquity(
+              me.hole,
+              [
+                for (final (k, p) in h.players.indexed)
+                  if (k != h.toAct && !p.folded) DrawRead(swapped: p.swapped),
+              ],
+              done: me.swapped != null,
+              rng: Random(handNumber * 97 + decisions.length),
+              simulations: 250,
+            ).eq
+          : equityVsRandom(
+              me.hole,
+              h.board,
+              opponents: opponents,
+              rng: Random(handNumber * 97 + decisions.length),
+              simulations: 250,
+            ),
       toCall: h.legalMoves().callAmount,
       pot: h.pot,
       bigBlind: h.bigBlind,
@@ -453,7 +501,10 @@ class PokerController extends ChangeNotifier {
       for (final d in decisions.where((d) => d.hand == handNumber)) {
         d.net = (r.winnings[me] ?? 0) - p.committed;
         d.showdown = r.shown.containsKey(me);
-        if (d.action == ActionLabel.fold && h.board.length == 5 && r.showdown && main.hand != null) {
+        if (d.action == ActionLabel.fold &&
+            (isDraw ? d.street == Street.river : h.board.length == 5) &&
+            r.showdown &&
+            main.hand != null) {
           d.wouldHaveWon = evaluateHand([...d.hole, ...h.board]).score >= main.hand!.score;
         }
       }
@@ -475,7 +526,7 @@ class PokerController extends ChangeNotifier {
     if (!youWon) return;
     final hole = h.players[me].hole;
     final weak = _weak(hole, h.board);
-    if ({for (final c in hole) c.rank}.containsAll(const {7, 2})) _found(Achievement.sevenDeuce);
+    if (!isDraw && {for (final c in hole) c.rank}.containsAll(const {7, 2})) _found(Achievement.sevenDeuce);
     if ((_allInOdds[0] ?? 1) < 0.25) _found(Achievement.underdog);
     if (r.showdown && main.winners.contains(me)) {
       final v = r.shown[me];
@@ -496,7 +547,7 @@ class PokerController extends ChangeNotifier {
   /// before it.
   static bool _weak(List<PlayingCard> hole, List<PlayingCard> board) {
     if (hole.length < 2) return false;
-    return board.length >= 3
+    return hole.length + board.length >= 5
         ? evaluateHand([...hole, ...board]).category == HandCategory.highCard
         : hole[0].rank != hole[1].rank && max(hole[0].rank, hole[1].rank) < 12;
   }
@@ -515,11 +566,11 @@ class PokerController extends ChangeNotifier {
         bountyBy = by;
         if (by == 0) _found(Achievement.bounty);
       }
-      if (rival case final rv? when seat == 1 && by == 0) {
-        _sayLine(1, rv.lostToYou[_rng.nextInt(rv.lostToYou.length)]);
+      if (rival case final rv? when seat == rivalSeat && by == 0) {
+        _sayLine(rivalSeat, rv.lostToYou[_rng.nextInt(rv.lostToYou.length)]);
       }
-      if (rival case final rv? when seat == 0 && by == 1) {
-        _sayLine(1, rv.beatYou[_rng.nextInt(rv.beatYou.length)]);
+      if (rival case final rv? when seat == 0 && by == rivalSeat) {
+        _sayLine(rivalSeat, rv.beatYou[_rng.nextInt(rv.beatYou.length)]);
       }
     }
     final blinds = game.players[0].stack / game.blinds.$2;
@@ -693,7 +744,7 @@ class PokerController extends ChangeNotifier {
   final Duration? resultTimeout;
 
   /// Time between cards going out in the deal (milliseconds).
-  static const dealGap = 90;
+  int get dealGap => LiveHand.dealGap(variant);
 
   /// Multiplies every delay (0 in tests).
   final double pace;
@@ -827,7 +878,7 @@ class PokerController extends ChangeNotifier {
     if (rival case final r?) {
       // Hello, and (once it knows you) what it remembers of how you play.
       final known = rivalMemory == null ? null : memoryLine(rivalMemory!);
-      _sayLine(1, [r.hello(rivalRecord.theirs, rivalRecord.yours), ?known].join(' '));
+      _sayLine(rivalSeat, [r.hello(rivalRecord.theirs, rivalRecord.yours), ?known].join(' '));
     }
     _newHand();
   }
@@ -877,7 +928,11 @@ class PokerController extends ChangeNotifier {
       return;
     }
     final decision = bot.think(h, reads: reads, seats: game.handSeats);
-    final move = _truce(seat, h, decision.move);
+    var move = _truce(seat, h, decision.move);
+    if (boss case final b? when seat != rivalSeat && !h.drawing) {
+      final at = game.handSeats.indexOf(rivalSeat);
+      move = b.defer(move, h, at < 0 ? null : at, _rng);
+    }
     _botMove = () {
       _botMove = null;
       final youBet = _youAreAggressor(h);
@@ -899,6 +954,12 @@ class PokerController extends ChangeNotifier {
     h.apply(m);
     // Chips going in (a bet, call or raise).
     if (h.pot > before) Sound.play(Sfx.chips, gain: m.kind == MoveKind.raise ? 1 : 0.7);
+    if (m.kind == MoveKind.swap && !_instant) {
+      // Cards away, and as many new ones.
+      for (var k = 0; k < Move.count(m.amount); k++) {
+        Sound.later(Sfx.deal, ((250 + k * 90) * pace).round(), gain: 0.8);
+      }
+    }
   }
 
   /// You made the last bet or raise this street.
@@ -975,7 +1036,9 @@ class PokerController extends ChangeNotifier {
       for (var i = 0; i < h.players.length; i++)
         if (!h.players[i].folded) i,
     ];
-    if (inHand.length < 2 || inHand.any((i) => !revealed.contains(game.handSeats[i]))) return;
+    // (Five-card draw: who'd win says nothing until the swap, and after it
+    // it's settled.)
+    if (isDraw || inHand.length < 2 || inHand.any((i) => !revealed.contains(game.handSeats[i]))) return;
     final chances = winChances(
       [for (final i in inHand) h.players[i].hole],
       h.board,
@@ -1019,7 +1082,42 @@ class PokerController extends ChangeNotifier {
     _notify();
   }
 
+  // --- Five-card draw: your swap ------------------------------------------------
+
+  /// The cards you've picked to swap (their places in your hand).
+  final Set<int> swapPicks = {};
+
+  /// Your turn to swap cards.
+  bool get yourSwap => yourTurn && hand!.drawing;
+
+  /// Picks your [k]th card to swap, or puts it back.
+  void pickToSwap(int k) {
+    if (!yourSwap) return;
+    if (!swapPicks.remove(k)) swapPicks.add(k);
+    Sound.play(Sfx.place, gain: 0.5);
+    _notify();
+  }
+
+  /// Puts them all back.
+  void unpickSwaps() {
+    if (swapPicks.isEmpty) return;
+    swapPicks.clear();
+    _notify();
+  }
+
+  /// Swaps the cards you've picked (none: keeps them all).
+  void swapPicked() {
+    if (!yourSwap) return;
+    final m = Move.swapAt(swapPicks);
+    swapPicks.clear();
+    act(m);
+  }
+
+  /// Betting in five-card draw: before the swap, or after it.
+  bool get afterSwap => isDraw && hand?.street == Street.river;
+
   void _newHand() {
+    swapPicks.clear();
     revealed.clear();
     canShowCards = showedCards = false;
     if (_youDeal) {
@@ -1066,13 +1164,16 @@ class PokerController extends ChangeNotifier {
     phase = TablePhase.dealing;
     _notify();
     // A card sound for each card as it goes round.
-    for (var k = 0; k < (_instant ? 0 : hand!.players.length * 2); k++) {
+    for (var k = 0; k < (_instant ? 0 : hand!.players.length * variant.cards); k++) {
       // In step with the cards: one every dealGap from the start.
       Sound.later(Sfx.deal, (k * dealGap * pace).round(), gain: 0.8);
     }
-    // Wait for the cards to go round (two each) before anyone acts.
-    _after(500 + hand!.players.length * 2 * dealGap + 350, _step);
+    // Wait for the cards to go round before anyone acts.
+    _after(LiveHand.dealMs(hand!.players.length, variant), _step);
   }
+
+  /// Time for the bets to melt into the pot.
+  static const collectMs = 600;
 
   void _step() {
     final h = hand!;
@@ -1096,9 +1197,9 @@ class PokerController extends ChangeNotifier {
       phase = TablePhase.collecting;
       if (!_instant) Sound.play(Sfx.collect, gain: 0.8);
       _notify();
-      _after(450, () {
+      _after(collectMs, () {
         h.nextStreet();
-        if (h.result == null && !_instant) Sound.play(Sfx.place);
+        if (h.result == null && !_instant && !h.drawing) Sound.play(Sfx.place);
         if (h.result != null) {
           _payout();
           return;
@@ -1107,7 +1208,7 @@ class PokerController extends ChangeNotifier {
         // All in: each card turned slowly, the chances updating.
         if (h.isAllInRunout) _updateOdds(h);
         _notify();
-        _after(h.isAllInRunout ? 2300 : 550, _step);
+        _after(h.isAllInRunout ? 2300 : 400, _step);
       });
       return;
     }
@@ -1123,7 +1224,7 @@ class PokerController extends ChangeNotifier {
       // Everyone else folded: sweep the bets in first.
       phase = TablePhase.collecting;
       _notify();
-      _after(450, _payout);
+      _after(collectMs, _payout);
     } else {
       _step();
     }
@@ -1134,6 +1235,7 @@ class PokerController extends ChangeNotifier {
     if (!yourTurn) return;
     final h = hand!;
     final d = _noteDecision(h);
+    swapPicks.clear();
     _play(h, move);
     if (d != null) {
       decisions.add(
@@ -1300,7 +1402,7 @@ class PokerController extends ChangeNotifier {
     if (hole.length < 2) return;
     final r = h.result!;
     final weak = _weak(hole, h.board);
-    final strong = h.board.length >= 3
+    final strong = hole.length + h.board.length >= 5
         ? evaluateHand([...hole, ...h.board]).category.index >= HandCategory.twoPair.index
         : (hole[0].rank == hole[1].rank && hole[0].rank >= 10) || min(hole[0].rank, hole[1].rank) >= 13;
     final bet = reads.aggressor == 0;
@@ -1392,6 +1494,7 @@ class PokerController extends ChangeNotifier {
       return 'the $r of ${c.suit.name}';
     }
 
+    if (cards.length == 5) return 'I had ${evaluateHand(cards).describe().toLowerCase()}';
     return 'I had ${cards.map(name).join(' and ')}';
   }
 
@@ -1482,8 +1585,8 @@ class PokerController extends ChangeNotifier {
   ({HandCategory category, bool royal, List<PlayingCard> cards})? yourHand() {
     final me = handPlayer(0);
     final h = hand;
-    if (me == null || h == null || me.hole.length < 2) return null;
-    if (h.board.length >= 3) {
+    if (me == null || h == null || me.hole.length < 2 || me.hole.any((c) => c.isHidden)) return null;
+    if (me.hole.length + h.board.length >= 5) {
       final v = evaluateHand([...me.hole, ...h.board]);
       final royal = v.category == HandCategory.straightFlush && v.ranks.first == 14;
       return (category: v.category, royal: royal, cards: v.cards);
@@ -1496,8 +1599,8 @@ class PokerController extends ChangeNotifier {
   String? yourHandName() {
     final me = handPlayer(0);
     final h = hand;
-    if (me == null || h == null || me.hole.length < 2) return null;
-    if (h.board.length >= 3) return evaluateHand([...me.hole, ...h.board]).describe();
+    if (me == null || h == null || me.hole.length < 2 || me.hole.any((c) => c.isHidden)) return null;
+    if (me.hole.length + h.board.length >= 5) return evaluateHand([...me.hole, ...h.board]).describe();
     final a = me.hole[0], b = me.hole[1];
     if (a.rank == b.rank) return 'Pocket ${rankPlural(a.rank)}';
     final hi = max(a.rank, b.rank), lo = min(a.rank, b.rank);

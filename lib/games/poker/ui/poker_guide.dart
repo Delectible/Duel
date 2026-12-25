@@ -61,6 +61,47 @@ const pokerGuide = [
   ),
 ];
 
+/// Five-card draw: its own deal, swap and last round; the rest as Hold'em.
+final drawGuide = [
+  for (final g in pokerGuide)
+    if (g.id == 'preflop')
+      const GuideStage(
+        'preflop',
+        'Your five cards',
+        'You get five cards only you can see; nothing is shared. Fold to give up the hand, Call to match '
+            'the bet, or Raise to bet more. A pair of Jacks or better is a good start; so are four cards of '
+            'one suit, if it\'s cheap.',
+        icon: Icons.front_hand_rounded,
+      )
+    else if (g.id == 'board') ...[
+      const GuideStage(
+        'swap',
+        'The swap',
+        'Once, each player can swap any of their cards for new ones. Tap the ones you don\'t want, then '
+            'Swap; or Keep all. With a pair, swap the other three. Everyone sees how many you swap, never '
+            'which cards.',
+        icon: Icons.swap_vert_rounded,
+      ),
+      const GuideStage(
+        'board',
+        'After the swap',
+        'One last round of betting. Someone who swapped three probably had a pair; one card, two pair or a '
+            'draw; none, a made hand (or a good story). If nobody has bet you can Check (bet nothing).',
+        icon: Icons.view_carousel_rounded,
+      ),
+    ] else if (g.id == 'reads')
+      const GuideStage(
+        'reads',
+        'Reading the table',
+        'Every bot plays its own hidden way, and they study you too. Tap a player for your read on them: how '
+            'many hands they play, how often they fold to a bet, bluffs caught. Watch how many they swap and '
+            'how big they bet afterwards. Hands shows the last hands.',
+        icon: Icons.psychology_rounded,
+      )
+    else
+      g,
+];
+
 /// The guide at a cash table: cashing out instead of a Sit & Go's end,
 /// and at the Kitchen Table ([toPlay] > 0) its no-blinds house rule.
 List<GuideStage> cashGuide({int toPlay = 0}) => [
@@ -106,6 +147,7 @@ String? pokerStage(PokerController c) {
     case TablePhase.dealing || TablePhase.acting || TablePhase.collecting:
       final h = c.hand;
       if (h == null) return 'deal';
+      if (h.drawing) return 'swap';
       return h.street == Street.preflop ? 'preflop' : 'board';
   }
 }

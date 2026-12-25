@@ -41,6 +41,9 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
   /// The game's preview choice (Spades: points to play to).
   late int? _choice = game.choice == null ? null : game.choice!.values[game.choice!.initial];
 
+  /// The choice's own words and picture (five-card draw).
+  ChoicePage? get _page => game.choice?.pages[_choice];
+
   @override
   Widget build(BuildContext context) {
     final setup = PlaySetupScope.of(context);
@@ -59,7 +62,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
     if (counts != null && !counts.contains(players)) {
       players = counts.reduce((a, b) => (a - players).abs() <= (b - players).abs() ? a : b);
     }
-    final header = PageHeader(game.name, subtitle: game.blurb, size: 28);
+    final header = PageHeader(game.name, subtitle: _page?.blurb ?? game.blurb, size: 28);
     final chips = Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -131,7 +134,8 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
             if (pick == 'helper') return openHelper(context, helper!);
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (context) => HomeGuideScreen(name: game.name, color: game.color, guide: game.atHome),
+                builder: (context) =>
+                    HomeGuideScreen(name: game.name, color: game.color, guide: _page?.atHome ?? game.atHome),
               ),
             );
           },
@@ -151,13 +155,13 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
       color: game.color,
       padding: const EdgeInsets.all(10),
       child: height != null
-          ? SizedBox(height: height, child: game.board(context))
-          : FittedBox(child: SizedBox(width: 360, height: 210, child: game.board(context))),
+          ? SizedBox(height: height, child: (_page?.board ?? game.board)(context))
+          : FittedBox(child: SizedBox(width: 360, height: 210, child: (_page?.board ?? game.board)(context))),
     );
     final rules = <Widget>[
       Text('How to play', style: Toon.text(20, weight: FontWeight.w700)),
       const SizedBox(height: 6),
-      for (final rule in game.rules)
+      for (final rule in _page?.rules ?? game.rules)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
@@ -282,7 +286,8 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                             ? () async {
                                 // Starts on every phone; each takes the stake.
                                 // A party that votes: this is your vote.
-                                final options = {game.choice?.online ?? 'target': ?_choice};
+                                final options =
+                                    game.choice?.optionsFor(_choice!) ?? const <String, Object?>{};
                                 // A helper open for the party closes as the game starts.
                                 final open = helperById(party.helper?.kind);
                                 if (open != null &&

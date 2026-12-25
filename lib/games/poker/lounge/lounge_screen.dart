@@ -38,7 +38,7 @@ class LoungeScreen extends StatelessWidget {
       LoungeHeader(
         title: 'Poker Lounge',
         // The Final Table's title, once won.
-        subtitle: won ? FinalTable.title : "Texas Hold'em, every way",
+        subtitle: won ? FinalTable.title : "Hold'em and five-card draw",
         subtitleKey: won ? const Key('lounge title') : null,
         subtitleColor: won ? Lounge.ruby : null,
         balance: account.money(account.balance),

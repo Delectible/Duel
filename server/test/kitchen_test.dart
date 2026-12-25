@@ -93,6 +93,7 @@ void main() {
           MoveKind.check => const Move.check(),
           MoveKind.call => const Move.call(),
           MoveKind.raise => Move.raiseTo(m[1]! as int),
+          MoveKind.swap => throw StateError('Hold\'em'),
         });
       }
       return 0;

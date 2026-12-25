@@ -3,7 +3,7 @@ part of 'poker_controller.dart';
 /// Texas Hold'em with your party, online: the referee deals and keeps the
 /// deck; this table replays its moves through the same engine, so it looks
 /// and paces like a bot game. You sit at seat 0 (the server's seats are
-/// turned round so you're at the bottom); your two cards come privately,
+/// turned round so you're at the bottom); your own cards come privately,
 /// the board as it's turned, other hands only when shown down.
 class OnlinePokerController extends PokerController {
   OnlinePokerController._(
@@ -15,6 +15,7 @@ class OnlinePokerController extends PokerController {
     required super.seats,
     required super.button,
     super.pace,
+    super.variant,
     this.onReset,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now,
@@ -63,6 +64,7 @@ class OnlinePokerController extends PokerController {
       seats: [for (var l = 0; l < n; l++) at((l + me) % n)],
       button: ((state['button']! as int) - me) % n,
       pace: pace,
+      variant: PokerVariant.values.asNameMap()[state['game']] ?? PokerVariant.holdem,
       onReset: onReset,
       clock: clock,
     );
@@ -153,12 +155,14 @@ class OnlinePokerController extends PokerController {
   @override
   bool _canDeal() {
     if (_thisHand == null) return false;
-    // Your two cards, unless you're out of chips.
+    // Your cards, unless you're out of chips.
     return game.players[0].stack == 0 || _myCards(_handIdx) != null;
   }
 
-  List<PlayingCard>? _myCards(int idx) {
-    final hands = (party.mine?['hands'] as Map?) ?? const {};
+  /// Your cards in hand [idx] as dealt; [drawn]: since your swap (once
+  /// they've come).
+  List<PlayingCard>? _myCards(int idx, {bool drawn = false}) {
+    final hands = (party.mine?[drawn ? 'drawn' : 'hands'] as Map?) ?? const {};
     final cards = hands['$idx'];
     return cards is List ? [for (final c in cards) PlayingCard.parse('$c')] : null;
   }
@@ -166,10 +170,12 @@ class OnlinePokerController extends PokerController {
   @override
   Deck? _nextDeck() {
     final idx = _handIdx;
-    final dealt = game.active.length * 2;
+    final dealt = game.active.length * variant.cards;
     // After the hole cards: burn, flop x3, burn, turn, burn, river.
     const boardAt = {1: 0, 2: 1, 3: 2, 5: 3, 7: 4};
     return Deck.lazy((i) {
+      // Five-card draw: new cards nobody here can see (yours come soon).
+      if (isDraw) return i < dealt ? _blank : PlayingCard.hidden;
       if (i < dealt) return _blank;
       final k = boardAt[i - dealt];
       final board = idx < _hands.length ? (_hands[idx]['board'] as List?) ?? const [] : const [];
@@ -192,6 +198,8 @@ class OnlinePokerController extends PokerController {
 
   /// Turns up the hands the server has shown for this hand.
   void _showCards(PokerHand h) {
+    // Five-card draw: what's shown is what they had after the swap.
+    if (isDraw && (h.drawing || h.street == Street.preflop)) return;
     final shown = (_thisHand?['shown'] as Map?) ?? const {};
     for (final e in shown.entries) {
       final i = handIndex(_local(int.parse('${e.key}')));
@@ -205,6 +213,7 @@ class OnlinePokerController extends PokerController {
   @override
   bool _canAdvance(PokerHand h) {
     // A runout or the showdown needs the cards turned up; a street its card.
+    if (isDraw && h.street == Street.preflop) return true;
     if (h.isAllInRunout || h.street == Street.river) return _handClosed;
     final needed = switch (h.street) {
       Street.preflop => 3,
@@ -237,7 +246,24 @@ class OnlinePokerController extends PokerController {
     MoveKind.check => const Move.check(),
     MoveKind.call => const Move.call(),
     MoveKind.raise => Move.raiseTo(amount),
+    MoveKind.swap => Move.swap(amount),
   };
+
+  /// Your new cards, once you've swapped and they've come.
+  void _newCards() {
+    final mine = isDraw && hand != null ? _myCards(_handIdx, drawn: true) : null;
+    final me = handPlayer(0);
+    if (mine == null || me == null || (me.swapped ?? 0) == 0 || !me.hole.any((c) => c.isHidden)) return;
+    me.hole
+      ..clear()
+      ..addAll(mine);
+  }
+
+  @override
+  void _play(PokerHand h, Move m) {
+    super._play(h, m);
+    _newCards();
+  }
 
   @override
   void _actFor(int seat, PokerHand h) {
@@ -338,6 +364,7 @@ class OnlinePokerController extends PokerController {
     if (_disposed) return;
     final m = _match;
     if (m == null) return;
+    _newCards();
     if (phase == TablePhase.payout) _refreshShows();
     _lateShow();
     _jumpIfBehind();

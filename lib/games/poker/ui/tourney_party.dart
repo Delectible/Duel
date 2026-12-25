@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/poker/tournament.dart';
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -156,21 +157,25 @@ class TourneyLink {
               table: me['table']! as int,
               no: me['no']! as int,
               cards: [for (final c in me['cards']! as List) '$c'],
+              drawn: me['drawn'] is List ? [for (final c in me['drawn']! as List) '$c'] : null,
             );
       final cam = (mine?['cam'] as Map?) ?? const {};
       feed
-        ..holes = {
-          for (final e in cam.entries)
-            int.parse('${e.key}'): {
-              for (final h in (((e.value as Map)['holes'] as Map?) ?? const {}).entries)
-                int.parse('${h.key}'): [for (final c in h.value as List) '$c'],
-            },
-        }
+        ..holes = _camCards(cam, 'holes')
+        ..drawn = _camCards(cam, 'drawn')
         ..holeNo = {for (final e in cam.entries) int.parse('${e.key}'): (e.value as Map)['no'] as int};
       if (!changed) feed.changed();
     }
     _schedule();
   }
+
+  static Map<int, Map<int, List<String>>> _camCards(Map<Object?, Object?> cam, String key) => {
+    for (final e in cam.entries)
+      int.parse('${e.key}'): {
+        for (final h in (((e.value as Map)[key] as Map?) ?? const {}).entries)
+          int.parse('${h.key}'): [for (final c in h.value as List) '$c'],
+      },
+  };
 
   Object? _version;
   int? _claimed;
@@ -626,7 +631,11 @@ class _Top extends StatelessWidget {
           const SizedBox(width: 8),
           const SoundButton(),
           const SizedBox(width: 6),
-          GuideButton(title: "Texas Hold'em", stages: pokerGuide, current: () => pokerStage(c)),
+          GuideButton(
+            title: c.variant.label,
+            stages: c.isDraw ? drawGuide : pokerGuide,
+            current: () => pokerStage(c),
+          ),
         ],
       ),
     );
@@ -874,6 +883,7 @@ class PartyTourneySetup extends StatefulWidget {
 class _PartyTourneySetupState extends State<PartyTourneySetup> {
   var _field = tournamentPlayers;
   var _together = false;
+  var _variant = PokerVariant.holdem;
   var _buyIn = 0;
   var _busy = false;
 
@@ -890,7 +900,12 @@ class _PartyTourneySetupState extends State<PartyTourneySetup> {
   Future<void> _start() async {
     final party = widget.party;
     setState(() => _busy = true);
-    final options = {'field': _field, 'seating': _together ? 'together' : 'draw', 'level': _level(_buyIn)};
+    final options = {
+      'field': _field,
+      'seating': _together ? 'together' : 'draw',
+      'level': _level(_buyIn),
+      if (_variant != PokerVariant.holdem) 'game': _variant.name,
+    };
     final error = party.mode == 'vote'
         ? await party.vote('tourney', stake: _buyIn, options: options)
         : await party.start('tourney', stake: _buyIn, options: options);
@@ -973,6 +988,12 @@ class _PartyTourneySetupState extends State<PartyTourneySetup> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              pick(
+                'Game',
+                [for (final v in PokerVariant.values) (v, v.short)],
+                _variant,
+                (v) => _variant = v,
+              ),
               pick('Players', [for (final f in tournamentFields) (f, '$f')], _field, (v) => _field = v),
               pick(
                 'Seating',

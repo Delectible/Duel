@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../cards.dart';
+import 'hand_eval.dart';
 import 'poker_hand.dart';
 
 /// One of your decisions in a game against bots, kept for "Hand of the
@@ -65,6 +66,7 @@ class YourDecision {
   for (final d in decisions) {
     final bb = max(1, d.bigBlind);
     final cards = _holeName(d.hole);
+    final draw = d.hole.length == 5;
     final pct = '${(d.equity * 100).round()}%';
     final who = d.against == null ? '' : " ${d.against}'s";
     switch (d.action) {
@@ -72,13 +74,13 @@ class YourDecision {
         if (d.wouldHaveWon == false && d.toCall >= bb * 3) {
           consider(
             d.toCall / bb * (d.equity < d.potOdds ? 1.2 : 0.8),
-            'Hand ${d.hand}: you laid down $cards to$who ${_street(d.street)} bet. '
+            'Hand ${d.hand}: you laid down $cards to$who ${_street(d.street, draw: draw)} bet. '
             'It would have lost: a good fold that kept ${_c(d.toCall)} chips.',
           );
         } else if (d.wouldHaveWon == true && d.equity > d.potOdds + 0.15) {
           consider(
             -(d.pot + d.toCall) / bb,
-            'Hand ${d.hand}: you folded $cards ${_street(d.street, before: true)} with $pct to win. '
+            'Hand ${d.hand}: you folded $cards ${_street(d.street, before: true, draw: draw)} with $pct to win. '
             'It would have taken the pot.',
           );
         }
@@ -223,7 +225,9 @@ List<String> tableStory({
 String _list(List<String> xs) =>
     xs.length == 1 ? xs.single : '${xs.sublist(0, xs.length - 1).join(', ')} and ${xs.last}';
 
-String _street(Street s, {bool before = false}) => switch (s) {
+String _street(Street s, {bool before = false, bool draw = false}) => switch (s) {
+  Street.preflop when draw => before ? 'before the swap' : 'first',
+  Street.river when draw => before ? 'after the swap' : 'second',
   Street.preflop => before ? 'before the flop' : 'pre-flop',
   Street.flop => before ? 'on the flop' : 'flop',
   Street.turn => before ? 'on the turn' : 'turn',
@@ -233,6 +237,14 @@ String _street(Street s, {bool before = false}) => switch (s) {
 
 String _holeName(List<PlayingCard> hole) {
   if (hole.length < 2) return 'your cards';
+  if (hole.length == 5) {
+    final v = evaluateHand(hole);
+    final a = switch (v.category) {
+      HandCategory.pair || HandCategory.straight || HandCategory.flush || HandCategory.fullHouse => 'a ',
+      _ => '',
+    };
+    return '$a${v.describe().toLowerCase()}';
+  }
   final a = hole[0], b = hole[1];
   if (a.rank == b.rank) return 'a pair of ${rankPlural(a.rank).toLowerCase()}';
   final hi = max(a.rank, b.rank), lo = min(a.rank, b.rank);

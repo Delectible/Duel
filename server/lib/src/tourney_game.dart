@@ -20,7 +20,7 @@ import 'store.dart';
 ///
 /// The state: `t` (the [Tournament] with its secrets: shuffles and hole
 /// cards), `seats` (the match's uids), `humans`, `bots` (the party's),
-/// `field`, `together` (the party seated at one table), `level` (the
+/// `game` (`draw`: five-card draw; absent: Hold'em), `field`, `together` (the party seated at one table), `level` (the
 /// bots' difficulty), `left` (seats that left: they sit out).
 ///
 /// Moves (all unversioned; `at` is the referee's time):
@@ -78,6 +78,7 @@ class TourneyGame extends ClockedGame {
       'left': <int>[],
       'seed': wideSeed(rng),
       't': null,
+      if (options['game'] == PokerVariant.draw.name) 'game': PokerVariant.draw.name,
     };
   }
 
@@ -118,6 +119,7 @@ class TourneyGame extends ClockedGame {
       rng: rng,
       now: now + drawMs,
       together: state['together'] == true,
+      variant: PokerVariant.values.asNameMap()[state['game']] ?? PokerVariant.holdem,
     );
     t
       ..advance(now + drawMs, bot: _bots(state, rng), rng: rng)
@@ -274,8 +276,9 @@ class TourneyGame extends ClockedGame {
     if (e == null) return null;
     final lh = t.tables[e.table].hand;
     final mine = e.live && lh != null && !lh.settled ? (lh.holes?[e.seat]) : null;
+    final drawn = mine == null ? null : lh!.drawn?[e.seat];
     return {
-      'me': mine == null ? null : {'table': e.table, 'no': lh!.no, 'cards': mine},
+      'me': mine == null ? null : {'table': e.table, 'no': lh!.no, 'cards': mine, 'drawn': ?drawn},
       'cam': e.live ? null : _cam(t),
     };
   }
@@ -292,6 +295,7 @@ class TourneyGame extends ClockedGame {
       cam['$n'] = {
         'no': lh.no,
         'holes': {for (final h in holes.entries) '${h.key}': h.value},
+        if (lh.drawn case final d?) 'drawn': {for (final h in d.entries) '${h.key}': h.value},
       };
     }
     return cam;

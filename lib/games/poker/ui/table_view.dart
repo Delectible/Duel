@@ -51,6 +51,16 @@ class TableView extends StatelessWidget {
         final seats = c.personas.length;
         final spots = _spots[seats]!;
         Offset px(Offset f) => Offset(f.dx * size.width, f.dy * size.height);
+        // Five-card draw: your five cards in a row, you under them.
+        final five = c.isDraw && !c.spectating
+            ? _FiveCards.fit(size, seats, wide: GameLayout.wide(context))
+            : null;
+        // A seat's middle (your five cards kept on the screen).
+        Offset seatAt(int s) {
+          final at = px(spots[s]);
+          return s == 0 && five != null ? Offset(at.dx, min(at.dy, size.height - 2 - five.height / 2)) : at;
+        }
+
         // On a phone on its side the table is short: smaller board cards a
         // little higher up, and bots show their cards beside them.
         final wide = GameLayout.wide(context);
@@ -67,6 +77,7 @@ class TableView extends StatelessWidget {
         // them) and the top middle seat's beside it (in front, on its name).
         Offset betFirst(int seat) {
           final spot = spots[seat];
+          if (seat == 0 && five != null) return seatAt(0) - Offset(wide ? 24 : 0, five.height / 2 + 18);
           if (wide && seat == 0) return px(spot) + const Offset(-24, -86);
           if (wide && spot.dy < 0.2 && (spot.dx - 0.5).abs() < 0.1) return px(spot) + const Offset(-84, 22);
           return px(betSpot(seat));
@@ -82,10 +93,11 @@ class TableView extends StatelessWidget {
         final potAt = wide ? px(center) - Offset(0, boardCard * 0.7 + 16) : px(_potSpot);
         final bets = _betSpots(
           size: size,
-          spots: [for (final s in spots) px(s)],
+          spots: [for (var s = 0; s < seats; s++) seatAt(s)],
           first: [for (var s = 0; s < seats; s++) betFirst(s)],
-          board: _boardRect(px(center), boardCard),
+          board: _boardRect(px(center), boardCard, draw: c.isDraw),
           potAt: potAt,
+          five: five,
         );
         Offset betAt(int seat) => bets[seat];
         final children = <Widget>[
@@ -112,16 +124,30 @@ class TableView extends StatelessWidget {
             _At(
               key: const ValueKey('board'),
               px(center),
-              child: _Board(cards: h.board, hand: c.handNumber, winning: winning, width: boardCard),
+              // Five-card draw shares nothing: the deck you swap with.
+              child: c.isDraw
+                  ? _DrawDeck(width: boardCard)
+                  : _Board(cards: h.board, hand: c.handNumber, winning: winning, width: boardCard),
             ),
           );
-          final pot = h.collectedPot;
+          // The bets melt into it chip by chip as they're collected.
+          final collecting = c.phase == TablePhase.collecting;
+          final bets = [
+            if (collecting)
+              for (var s = 0; s < seats; s++)
+                if (c.handPlayer(s)?.bet case final b? when b > 0) (at: betAt(s), amount: b),
+          ];
+          final pot = h.collectedPot + bets.fold<int>(0, (sum, b) => sum + b.amount);
           if (pot > 0 && c.phase != TablePhase.payout) {
             children.add(
-              _At(
-                key: const ValueKey('pot'),
-                potAt,
-                child: ChipPile(amount: pot, label: 'Pot ', stacks: 3, perStack: 5),
+              ChipMeld(
+                key: ValueKey('pot ${c.handNumber}'),
+                at: potAt,
+                amount: pot,
+                label: 'Pot ',
+                stacks: 3,
+                perStack: 5,
+                from: bets,
               ),
             );
           }
@@ -136,10 +162,14 @@ class TableView extends StatelessWidget {
           final dealer = px(Offset.lerp(spots[c.game.handSeats[h.button]], center, 0.35)!);
           final order = (i - h.button - 1) % n;
           // Where this seat's (first) card lands, from the seat's centre.
-          final card = s == 0 && !c.spectating ? const Offset(-2, -19) : const Offset(30, -17);
+          final card = s == 0 && five != null
+              ? five.cardAt(0)
+              : s == 0 && !c.spectating
+              ? const Offset(-2, -19)
+              : const Offset(30, -17);
           return _Deal(
-            from: dealer - (px(spots[s]) + card),
-            delays: [for (var k = 0; k < 2; k++) (k * n + order) * PokerController.dealGap],
+            from: dealer - (seatAt(s) + card),
+            delays: [for (var k = 0; k < c.variant.cards; k++) (k * n + order) * c.dealGap],
             hand: c.handNumber,
           );
         }
@@ -165,23 +195,50 @@ class TableView extends StatelessWidget {
               // Keyed: things before the seats (the pot, banners) come and
               // go, and the seats must keep their animations' state.
               key: ValueKey('seat $s'),
-              px(spots[s]),
-              child: s == 0 && !c.spectating
+              seatAt(s),
+              child: s == 0 && five != null
+                  ? _YourFive(c: c, fit: five, deal: dealFor(0), deck: px(center) - seatAt(0))
+                  : s == 0 && !c.spectating
                   ? _YourSeat(c: c, deal: dealFor(0))
                   : _BotSeat(
                       c: c,
                       seat: s,
                       deal: dealFor(s),
                       // Folded cards slide off to the middle.
-                      muck: px(center) - (px(spots[s]) + const Offset(30, -17)),
+                      muck: px(center) - (seatAt(s) + const Offset(30, -17)),
                       cards: cardsAt(s),
                       // Too near the top (a phone on its side) for the
                       // action badge over the face: beside it. (The seat's
                       // box is 118 high, centred on its spot.)
-                      badgeBeside: px(spots[s]).dy - 59 - 6 < 0,
+                      badgeBeside: seatAt(s).dy - 59 - 6 < 0,
                     ),
             ),
           );
+        }
+
+        // Five-card draw: cards going back to the deck and new ones coming.
+        if (h != null && c.isDraw && (h.drawing || (h.street == Street.river && h.pot == h.collectedPot))) {
+          for (var s = 0; s < seats; s++) {
+            final n = c.handPlayer(s)?.swapped ?? 0;
+            if (n == 0 || (c.handPlayer(s)?.folded ?? true)) continue;
+            final you = s == 0 && five != null;
+            children.add(
+              Positioned(
+                key: ValueKey('swap${c.handNumber}-$s'),
+                left: px(center).dx,
+                top: px(center).dy,
+                child: IgnorePointer(
+                  child: _SwapFlight(
+                    count: n,
+                    seat: seatAt(s) + (you ? five.cardAt(2) : const Offset(30, -17)) - px(center),
+                    width: you ? five.card : 22,
+                    // (Yours land in your hand, face up: _YourFive.)
+                    back: !you,
+                  ),
+                ),
+              ),
+            );
+          }
         }
 
         // Table talk, on its own layer (never faded with a folded seat).
@@ -194,9 +251,10 @@ class TableView extends StatelessWidget {
             c: c,
             size: size,
             wide: wide,
-            spots: [for (final s in spots) px(s)],
+            spots: [for (var s = 0; s < seats; s++) seatAt(s)],
+            five: five,
             cardsAt: cardsAt,
-            board: _boardRect(px(center), boardCard),
+            board: _boardRect(px(center), boardCard, draw: c.isDraw),
             potAt: potAt,
             betAt: betAt,
             under: px(center).dy + boardCard * 0.7 + 12,
@@ -236,7 +294,7 @@ class TableView extends StatelessWidget {
                 : _talkSpot(
                     said.text,
                     context,
-                    px(spots[s]),
+                    seatAt(s),
                     spots[s],
                     size,
                     busy,
@@ -258,30 +316,22 @@ class TableView extends StatelessWidget {
           // Bets in front of the players; collected into the pot.
           for (var s = 0; s < seats; s++) {
             final p = c.handPlayer(s);
-            if (p == null || p.bet == 0 || c.phase == TablePhase.payout) continue;
-            final from = betAt(s);
-            if (c.phase == TablePhase.collecting) {
-              children.add(
-                _Fly(
-                  key: ValueKey('collect${c.handNumber}-${h.street}-$s'),
-                  from: from,
-                  to: potAt,
-                  amount: p.bet,
-                ),
-              );
-            } else {
-              // Pushed out from the player's seat each time they put more in.
-              children.add(
-                _Fly(
-                  key: ValueKey('bet${c.handNumber}-${h.street}-$s-${p.bet}'),
-                  from: Offset.lerp(px(spots[s]), from, 0.15)!,
-                  to: from,
-                  amount: p.bet,
-                  duration: 380,
-                  fade: true,
-                ),
-              );
+            // (Being collected: on their way into the pot, above.)
+            if (p == null || p.bet == 0 || c.phase == TablePhase.payout || c.phase == TablePhase.collecting) {
+              continue;
             }
+            final at = betAt(s);
+            // Pushed out from the player's seat, onto what's there, each
+            // time they put more in.
+            children.add(
+              ChipMeld(
+                key: ValueKey('bet${c.handNumber}-${h.street}-$s'),
+                at: at,
+                amount: p.bet,
+                pushedFrom: Offset.lerp(seatAt(s), at, 0.15),
+                ms: 420,
+              ),
+            );
           }
           // Pots flying to their winners.
           final r = h.result;
@@ -291,16 +341,20 @@ class TableView extends StatelessWidget {
               for (final w in pot.winners) {
                 final seat = c.game.handSeats[w];
                 children.add(
-                  _Fly(
+                  ChipMeld(
                     key: ValueKey('pay${c.handNumber}-$k-$w'),
-                    from: potAt,
+                    from: [(at: potAt, amount: share)],
+                    fromLabel: 'Pot ',
+                    fromStacks: 3,
+                    fromPerStack: 5,
                     // In front of the winner (where their bets go, clear of
-                    // their face and name), then gone into their stack.
-                    to: betAt(seat),
+                    // their face and name), then on into their stack.
+                    at: betAt(seat),
                     amount: share,
-                    duration: 1100,
-                    stacks: 2,
-                    vanish: true,
+                    stacks: 3,
+                    perStack: 5,
+                    leaveTo: seatAt(seat) + Offset(0, seat == 0 && !c.spectating ? 30 : 34),
+                    ms: 1300,
                   ),
                 );
               }
@@ -396,7 +450,7 @@ class TableView extends StatelessWidget {
         // You showed: your cards land face up on the felt, between you and
         // the board.
         final mine = c.handPlayer(0);
-        if (c.showedCards && mine != null && mine.hole.length == 2 && c.phase == TablePhase.payout) {
+        if (c.showedCards && mine != null && mine.hole.isNotEmpty && c.phase == TablePhase.payout) {
           final land = px(Offset.lerp(spots[0], center, wide ? 0.42 : 0.36)!);
           children.add(
             _At(
@@ -404,8 +458,8 @@ class TableView extends StatelessWidget {
               land,
               child: _Thrown(
                 cards: mine.hole,
-                from: px(spots[0]) + const Offset(40, -19) - land,
-                width: boardCard * 1.15,
+                from: seatAt(0) + const Offset(40, -19) - land,
+                width: boardCard * (mine.hole.length > 2 ? 0.95 : 1.15),
               ),
             ),
           );
@@ -466,6 +520,7 @@ _Busy _busyRects({
   required Size size,
   required bool wide,
   required List<Offset> spots,
+  required _FiveCards? five,
   required _CardsAt Function(int) cardsAt,
   required Rect board,
   required Offset potAt,
@@ -480,11 +535,14 @@ _Busy _busyRects({
   // (Shuffling: no cards yet, only the face and name.)
   if (c.phase == TablePhase.shuffle) {
     busy.add(Rect.fromCenter(center: spots[0], width: 120, height: 136));
+  } else if (five != null) {
+    final you = Rect.fromCenter(center: spots[0], width: five.width, height: five.height);
+    busy.add(Rect.fromLTRB(you.left, you.top - 14, you.right, you.bottom));
   } else {
     final you = Rect.fromCenter(center: spots[0], width: 236, height: 136);
     busy.add(Rect.fromLTRB(you.left, you.top - 20, you.right + 30, you.bottom));
   }
-  if (!wide && c.handPlayer(0)?.lastAction != null) {
+  if (!wide && five == null && c.handPlayer(0)?.lastAction != null) {
     final you = Rect.fromCenter(center: spots[0], width: 236, height: 136);
     busy.add(Rect.fromLTWH(you.left - 76, you.top + 34, 72, 24));
   }
@@ -495,6 +553,11 @@ _Busy _busyRects({
       final where = cardsAt(s);
       final low = where == _CardsAt.lowLeft || where == _CardsAt.lowRight;
       final w = low ? 28.0 : 34.0;
+      if (c.isDraw) {
+        final at0 = _fiveUp(where);
+        busy.add(Rect.fromLTWH(at.dx - 46 + at0.dx, at.dy - 59 + at0.dy, _fiveUpWidth, _fiveUpCard * 1.4));
+        continue;
+      }
       final dx = switch (where) {
         _CardsAt.left => -66.0,
         _CardsAt.right => 86.0,
@@ -527,8 +590,45 @@ _Busy _busyRects({
 }
 
 /// The five board cards, with the gaps between them.
-Rect _boardRect(Offset center, double card) =>
-    Rect.fromCenter(center: center, width: card * 5 + 24, height: card * 1.4);
+/// ([draw]: just the deck.)
+Rect _boardRect(Offset center, double card, {bool draw = false}) =>
+    Rect.fromCenter(center: center, width: draw ? card + 8 : card * 5 + 24, height: card * 1.4);
+
+/// Five-card draw: how big your five cards are, side by side with you under
+/// them, in the room there is.
+class _FiveCards {
+  const _FiveCards(this.card);
+
+  /// Between the seats down the sides (five and six at the table) and over
+  /// the bottom edge.
+  factory _FiveCards.fit(Size size, int seats, {required bool wide}) {
+    final crowded = seats >= 5;
+    final across = wide && crowded ? size.width * 0.72 - 104 : size.width - 12;
+    // Upright, the lowest seats' name plates are above them.
+    final up = crowded && !wide ? size.height * 0.2 + 10 : (wide ? size.height * 0.4 : 146.0);
+    return _FiveCards(min((across - 4 * gap) / 5, (up - under) / 1.4).clamp(36.0, 64.0));
+  }
+
+  final double card;
+  static const gap = 6.0, under = 50.0;
+
+  double get width => card * 5 + gap * 4;
+  double get height => card * 1.4 + under;
+
+  /// Card [k]'s middle, from the seat's.
+  Offset cardAt(int k) => Offset((k - 2) * (card + gap), card * 0.7 - height / 2);
+}
+
+/// Five cards turned up by a seat: how big, how far apart, and where (from
+/// the corner of its 92 by 118 box).
+const _fiveUpCard = 27.0, _fiveUpStep = 16.0, _fiveUpWidth = _fiveUpCard + 4 * _fiveUpStep;
+Offset _fiveUp(_CardsAt at) => switch (at) {
+  _CardsAt.above => const Offset(0, -28),
+  _CardsAt.below => const Offset(0, 112),
+  _CardsAt.left => const Offset(-88, 26),
+  _CardsAt.right => const Offset(86, 26),
+  _CardsAt.lowLeft || _CardsAt.lowRight => const Offset(0, -28),
+};
 
 /// A bet lying at [at]: its chips and the amount.
 @visibleForTesting
@@ -543,6 +643,7 @@ List<Offset> _betSpots({
   required List<Offset> first,
   required Rect board,
   required Offset potAt,
+  _FiveCards? five,
 }) {
   final out = [...first];
   final cards = board.inflate(3);
@@ -550,7 +651,7 @@ List<Offset> _betSpots({
   final pot = Rect.fromCenter(center: potAt, width: 96, height: 32);
   // Yours: your two cards. Theirs: face and name.
   Rect seat(int s) => s == 0
-      ? Rect.fromCenter(center: spots[0], width: 200, height: 120)
+      ? Rect.fromCenter(center: spots[0], width: five?.width ?? 200, height: five?.height ?? 120)
       : Rect.fromCenter(center: spots[s] + const Offset(0, -4), width: 92, height: 108);
   for (var s = 0; s < first.length; s++) {
     if (!betRect(first[s]).overlaps(cards)) continue;
@@ -636,64 +737,33 @@ class _Thrown extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (var k = 0; k < 2; k++)
-                Transform.translate(
-                  offset: Offset(k == 0 ? 6 : -6, 0),
-                  child: Transform.rotate(
-                    // A spin in the air, landing slightly fanned.
-                    angle: (k == 0 ? -0.22 : 0.18) + (1 - t) * (k == 0 ? -2.4 : 2.0),
-                    child: CardView(card: cards[k], width: width),
+              if (cards.length == 2)
+                for (var k = 0; k < 2; k++)
+                  Transform.translate(
+                    offset: Offset(k == 0 ? 6 : -6, 0),
+                    child: Transform.rotate(
+                      // A spin in the air, landing slightly fanned.
+                      angle: (k == 0 ? -0.22 : 0.18) + (1 - t) * (k == 0 ? -2.4 : 2.0),
+                      child: CardView(card: cards[k], width: width),
+                    ),
+                  )
+              else
+                for (var k = 0; k < cards.length; k++)
+                  Align(
+                    widthFactor: k == cards.length - 1 ? 1 : 0.62,
+                    child: Transform.translate(
+                      offset: Offset(0, (k - 2) * (k - 2) * 2.0),
+                      child: Transform.rotate(
+                        angle: (k - 2) * 0.09 + (1 - t) * (k - 2) * 1.1,
+                        child: CardView(card: cards[k], width: width),
+                      ),
+                    ),
                   ),
-                ),
             ],
           ),
         ),
       );
     },
-  );
-}
-
-/// Chips sliding from [from] to [to] (into the pot, or to a winner).
-class _Fly extends StatelessWidget {
-  const _Fly({
-    super.key,
-    required this.from,
-    required this.to,
-    required this.amount,
-    this.duration = 450,
-    this.fade = false,
-    this.vanish = false,
-    this.stacks = 1,
-  });
-
-  final Offset from;
-  final Offset to;
-  final int amount;
-  final int duration;
-
-  /// Fade in on the way (chips pushed out from under a seat).
-  final bool fade;
-
-  /// Shrink away on arrival (won chips going into a stack), so they never
-  /// sit on top of anyone's cards.
-  final bool vanish;
-  final int stacks;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: Duration(milliseconds: duration),
-    curve: Curves.easeOutCubic,
-    builder: (context, t, child) => _At(
-      Offset.lerp(from, to, t)!,
-      child: vanish && t > 0.75
-          ? Opacity(
-              opacity: ((1 - t) / 0.25).clamp(0.0, 1.0),
-              child: Transform.scale(scale: 0.6 + 0.4 * (1 - t) / 0.25, child: child),
-            )
-          : Opacity(opacity: fade ? min(1, t * 2.5) : 1, child: child),
-    ),
-    child: ChipPile(amount: amount, stacks: stacks),
   );
 }
 
@@ -836,6 +906,8 @@ class _ActionBubble extends StatelessWidget {
       ActionLabel.bet => ('Bet', Toon.orange),
       ActionLabel.raise => ('Raise', Toon.orange),
       ActionLabel.allIn => ('All-in!', Toon.red),
+      ActionLabel.swap =>
+        action.amount == 0 ? ('Kept all', Toon.orange) : ('Swapped ${action.amount}', Toon.blue),
     };
     return AnimatedSwitcher(
       duration: Motion.of(const Duration(milliseconds: 200)),
@@ -1067,7 +1139,8 @@ class _BotSeat extends StatelessWidget {
     final r = c.hand?.result;
     final i = c.handIndex(seat);
     final winner = c.phase == TablePhase.payout && r != null && i != null && (r.winnings[i] ?? 0) > 0;
-    final showCards = p != null && !folded && p.hole.length == 2;
+    final showCards = p != null && !folded && p.hole.isNotEmpty;
+    final five = c.isDraw;
     final faceUp = c.revealed.contains(seat);
     final winning = c.phase == TablePhase.payout ? c.winningCards() : const <PlayingCard>{};
     // Beside the face: left of it, unless its cards are turned up there.
@@ -1099,7 +1172,9 @@ class _BotSeat extends StatelessWidget {
             if (showCards)
               Positioned(
                 key: const ValueKey('cards'),
-                top: faceUp
+                top: faceUp && five
+                    ? _fiveUp(cards).dy
+                    : faceUp
                     ? switch (cards) {
                         _CardsAt.above => -40,
                         _CardsAt.below => 112,
@@ -1107,7 +1182,9 @@ class _BotSeat extends StatelessWidget {
                         _ => 22,
                       }
                     : 26,
-                left: faceUp
+                left: faceUp && five
+                    ? _fiveUp(cards).dx
+                    : faceUp
                     ? switch (cards) {
                         _CardsAt.left => -66,
                         _CardsAt.right => 86,
@@ -1120,7 +1197,11 @@ class _BotSeat extends StatelessWidget {
                 child: _HoleCards(
                   cards: p.hole,
                   faceUp: faceUp,
-                  width: faceUp ? (cards == _CardsAt.lowLeft || cards == _CardsAt.lowRight ? 28 : 34) : 22,
+                  width: five
+                      ? (faceUp ? _fiveUpCard : 20)
+                      : faceUp
+                      ? (cards == _CardsAt.lowLeft || cards == _CardsAt.lowRight ? 28 : 34)
+                      : 22,
                   winning: winning,
                   deal: deal,
                   seat: seat,
@@ -1132,7 +1213,7 @@ class _BotSeat extends StatelessWidget {
                 ),
               ),
             // Just folded: the cards slide into the middle and vanish.
-            if (folded && p!.hole.length == 2)
+            if (folded && p!.hole.isNotEmpty)
               Positioned(
                 key: const ValueKey('muck'),
                 top: 26,
@@ -1161,7 +1242,7 @@ class _BotSeat extends StatelessWidget {
                 stack: p?.stack ?? table.stack,
                 note: out ? (c.isCash ? 'Next hand' : 'Out · ${_ordinal(table.place ?? 0)}') : null,
                 bounty: c.bountySeat == seat && !out,
-                rival: (c.rival != null && seat == 1) || c.bossAt(seat) != null,
+                rival: (c.rival != null && seat == c.rivalSeat) || c.bossAt(seat) != null,
               ),
             ),
             if (c.actingSeat == seat)
@@ -1213,19 +1294,19 @@ class _HoleCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: width * (faceUp ? 2.05 : 1.45),
+    width: _five ? width + 4 * (faceUp ? _fiveUpStep : 5) : width * (faceUp ? 2.05 : 1.45),
     height: width * 1.4 + 4,
     child: Stack(
       clipBehavior: Clip.none,
       children: [
-        for (var k = 0; k < 2; k++)
+        for (var k = 0; k < cards.length; k++)
           Positioned(
-            left: k * width * (faceUp ? 1.05 : 0.45),
-            top: faceUp ? 0 : k * 3.0,
+            left: _step * k,
+            top: faceUp ? 0 : (_five ? (k - 2).abs() * 1.0 : k * 3.0),
             child: _dealt(
               k,
               Transform.rotate(
-                angle: faceUp ? 0 : (k == 0 ? -0.12 : 0.1),
+                angle: faceUp ? 0 : (_five ? (k - 2) * 0.09 : (k == 0 ? -0.12 : 0.1)),
                 child: CardView(
                   card: cards[k],
                   width: width,
@@ -1272,12 +1353,15 @@ class _ChanceBadge extends StatelessWidget {
 }
 
 extension on _HoleCards {
+  bool get _five => cards.length == 5;
+  double get _step => _five ? (faceUp ? _fiveUpStep : 5) : width * (faceUp ? 1.05 : 0.45);
+
   Widget _dealt(int k, Widget card) {
     final d = deal;
     if (d == null) return card;
     return DealCard(
       key: ValueKey('deal${d.hand}-$seat-$k'),
-      from: d.from - Offset(k * width * 0.45, 0),
+      from: d.from - Offset(k * _step, 0),
       delay: d.delays[k],
       width: width,
       child: card,
@@ -1300,9 +1384,8 @@ class _YourSeat extends StatelessWidget {
     final r = c.hand?.result;
     final winner = c.phase == TablePhase.payout && r != null && (r.winnings[c.handIndex(0) ?? -1] ?? 0) > 0;
     final winning = c.phase == TablePhase.payout ? c.winningCards() : const <PlayingCard>{};
-    // Odds and outs off: you're on your own (the chart, but not your hand).
     final helped = AccountScope.maybeRead(context)?.pokerOdds ?? true;
-    final name = folded || c.yourHandName() == null ? null : (helped ? c.yourHandName() : 'Hands');
+    final name = _handName(context, c);
 
     return SizedBox(
       width: 236,
@@ -1384,46 +1467,265 @@ class _YourSeat extends StatelessWidget {
           if (c.odds[0] case final chance? when !folded && helped)
             Positioned(left: 84, width: 134, top: -16, child: Center(child: _ChanceBadge(chance))),
           // Your hand's name: tap for the cheat sheet, your hand outlined.
-          if (name != null)
-            Positioned(
-              left: 66,
-              right: -30,
-              top: 94,
-              child: Center(
-                child: ToonButton(
-                  key: const Key('hand chart'),
-                  color: Toon.yellow,
-                  radius: 12,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  tooltip: 'Poker hands',
-                  onPressed: () {
-                    final yours = helped ? c.yourHand() : null;
-                    showHandChart(
-                      context,
-                      category: yours?.category,
-                      royal: yours?.royal ?? false,
-                      cards: yours?.cards ?? const [],
-                      name: helped ? name : null,
-                    );
-                  },
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.format_list_numbered_rounded, size: 20),
-                        const SizedBox(width: 6),
-                        Text(name, maxLines: 1, style: Toon.text(16, weight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          if (name != null) Positioned(left: 66, right: -30, top: 94, child: Center(child: name)),
         ],
       ),
     );
   }
+}
+
+/// Five-card draw, you at the bottom: your five cards in a row, big; you,
+/// your chips and your hand's name under them. Your turn to swap: tap the
+/// ones to change, and they lift.
+class _YourFive extends StatelessWidget {
+  const _YourFive({required this.c, required this.fit, required this.deck, this.deal});
+
+  final PokerController c;
+  final _FiveCards fit;
+  final _Deal? deal;
+
+  /// The deck, from the seat's middle.
+  final Offset deck;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = c.handPlayer(0);
+    final table = c.game.players[0];
+    final folded = p?.folded ?? false;
+    final r = c.hand?.result;
+    final payout = c.phase == TablePhase.payout;
+    final winner = payout && r != null && (r.winnings[c.handIndex(0) ?? -1] ?? 0) > 0;
+    final winning = payout ? c.winningCards() : const <PlayingCard>{};
+    final swapping = c.yourSwap;
+
+    Widget card(int k) {
+      final it = p!.hole[k];
+      final picked = swapping && c.swapPicks.contains(k);
+      final fresh = p.swapMask & (1 << k) != 0;
+      final view = CardView(
+        card: it.isHidden ? null : it,
+        faceUp: !it.isHidden,
+        width: fit.card,
+        glow: picked || winning.contains(it),
+        dim: winning.isNotEmpty && !winning.contains(it),
+      );
+      final d = deal;
+      final Widget dealt = d == null
+          ? view
+          : DealCard(
+              key: ValueKey(fresh ? 'drawn${d.hand}-$k' : 'deal${d.hand}-0-$k'),
+              from: fresh ? deck - fit.cardAt(k) : d.from - Offset(k * (fit.card + _FiveCards.gap), 0),
+              delay: fresh ? 280 + k * 90 : d.delays[k],
+              width: fit.card,
+              flip: true,
+              child: view,
+            );
+      return Positioned(
+        key: ValueKey('yours $k'),
+        left: k * (fit.card + _FiveCards.gap),
+        top: 0,
+        child: GestureDetector(
+          key: Key('swap card $k'),
+          onTap: swapping
+              ? () {
+                  Haptics.tick();
+                  c.pickToSwap(k);
+                }
+              : null,
+          child: AnimatedSlide(
+            offset: Offset(0, picked ? -0.17 : 0),
+            duration: Motion.of(const Duration(milliseconds: 160)),
+            curve: Curves.easeOutBack,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.topCenter,
+              children: [
+                dealt,
+                if (picked)
+                  Positioned(
+                    top: -10,
+                    child: Pop(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                        decoration: Toon.box(Toon.yellow, radius: 9, shadow: 2),
+                        child: Text(
+                          'Swap',
+                          style: Toon.text(12, weight: FontWeight.w700, color: Toon.inkLight),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ).named(it.isHidden ? 'New card' : '${cardName(it)}${picked ? ', to swap' : ''}'),
+      );
+    }
+
+    return SizedBox(
+      width: fit.width,
+      height: fit.height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (p != null && p.hole.length == 5)
+            Positioned.fill(
+              key: const ValueKey('your cards'),
+              child: Opacity(
+                // Thrown on the table: they've left your hand.
+                opacity: c.showedCards && payout ? 0 : (folded ? 0.45 : 1),
+                child: Stack(clipBehavior: Clip.none, children: [for (var k = 0; k < 5; k++) card(k)]),
+              ),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: _FiveCards.under - 6,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      GestureDetector(
+                        key: const Key('read 0'),
+                        onTap: () => c.canChat ? showChatSheet(context, c) : showReadCard(context, c, 0),
+                        onSecondaryTap: () => showReadCard(context, c, 0),
+                        child: _Avatar(persona: c.personas[0], size: 42, acting: c.yourTurn, winner: winner),
+                      ).clickable.named(c.personas[0].name),
+                      if (chipLeader(c) == 0) const Positioned(right: -6, bottom: -6, child: _Crown()),
+                      if (c.phase == TablePhase.shuffle ||
+                          (p != null && c.hand!.players[c.hand!.button] == p))
+                        const Positioned(left: -10, top: -4, child: _DealerButton()),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  _NamePlate(name: c.personas[0].name, stack: p?.stack ?? table.stack),
+                  if (_handName(context, c) case final Widget name) ...[const SizedBox(width: 8), name],
+                ],
+              ),
+            ),
+          ),
+          if (p?.lastAction != null && !payout)
+            Positioned(left: 0, top: -12, child: IgnorePointer(child: _ActionBubble(p!.lastAction!))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Your hand's name, to tap for the cheat sheet with your hand outlined
+/// (null: nothing to name). With odds and outs off you're on your own: the
+/// chart, but not your hand.
+Widget? _handName(BuildContext context, PokerController c) {
+  final folded = c.handPlayer(0)?.folded ?? false;
+  final yourName = folded ? null : c.yourHandName();
+  if (yourName == null) return null;
+  final helped = AccountScope.maybeRead(context)?.pokerOdds ?? true;
+  final name = helped ? yourName : 'Hands';
+  return ToonButton(
+    key: const Key('hand chart'),
+    color: Toon.yellow,
+    radius: 12,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    tooltip: 'Poker hands',
+    onPressed: () {
+      final yours = helped ? c.yourHand() : null;
+      showHandChart(
+        context,
+        category: yours?.category,
+        royal: yours?.royal ?? false,
+        cards: yours?.cards ?? const [],
+        name: helped ? name : null,
+      );
+    },
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.format_list_numbered_rounded, size: 20),
+          const SizedBox(width: 6),
+          Text(name, maxLines: 1, style: Toon.text(16, weight: FontWeight.w700)),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Five-card draw: the deck in the middle.
+class _DrawDeck extends StatelessWidget {
+  const _DrawDeck({required this.width});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const Key('draw deck'),
+    width: width + 6,
+    height: width * 1.4 + 6,
+    child: Stack(
+      children: [
+        for (var k = 0; k < 4; k++)
+          Positioned(
+            left: k * 1.5,
+            top: 6 - k * 2.0,
+            child: CardView(card: null, width: width, faceUp: false),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Five-card draw: [count] cards going from a seat to the deck (at the
+/// origin) and, with [back], as many new ones coming to it.
+class _SwapFlight extends StatelessWidget {
+  const _SwapFlight({required this.count, required this.seat, required this.width, required this.back});
+
+  final int count;
+  final Offset seat;
+  final double width;
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: Motion.of(Duration(milliseconds: 420 + (back ? 380 : 0) + count * 60)),
+    builder: (context, t, _) {
+      if (t >= 1) return const SizedBox.shrink();
+      final total = 420 + (back ? 380 : 0) + count * 60;
+      final ms = t * total;
+      final flying = <Widget>[];
+      void add(double from, bool home, int k) {
+        final u = ((ms - from) / 360).clamp(0.0, 1.0);
+        if (u <= 0 || u >= 1) return;
+        final e = Curves.easeInOutCubic.transform(u);
+        final at = home ? seat * e : seat * (1 - e);
+        flying.add(
+          Positioned(
+            left: at.dx - width / 2 + (k - (count - 1) / 2) * 7 * (home ? e : 1 - e),
+            top: at.dy - width * 0.7 - sin(e * pi) * 14,
+            child: Transform.rotate(
+              angle: (home ? 1 - e : e) * 2.2,
+              child: CardView(card: null, width: width, faceUp: false),
+            ),
+          ),
+        );
+      }
+
+      for (var k = 0; k < count; k++) {
+        add(k * 60, false, k);
+        if (back) add(400 + k * 60, true, k);
+      }
+      return SizedBox(
+        width: 1,
+        height: 1,
+        child: Stack(clipBehavior: Clip.none, children: flying),
+      );
+    },
+  );
 }
 
 /// "…" in a bubble, the dots rising in turn: this player is thinking.

@@ -89,6 +89,12 @@ class Deck {
   final PlayingCard Function(int i)? _cardAt;
   var _next = 0;
 
+  /// Shuffles [cards] back in at the bottom (five-card draw: thrown-away
+  /// cards, when the deck runs short). A [Deck.lazy] has no need to.
+  void restock(Iterable<PlayingCard> cards, Random rng) {
+    if (_cardAt == null) _cards.addAll([...cards]..shuffle(rng));
+  }
+
   int get remaining => _cardAt != null ? 52 - _next : _cards.length - _next;
 
   PlayingCard draw() {

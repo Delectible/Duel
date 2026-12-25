@@ -6,7 +6,10 @@ import 'ui/table_stats.dart';
 
 /// A player's reads as traits (counts; the sizing averages in tenths), so
 /// the notebook can sum them over games.
-Traits pokerTraits(PlayerReads r) => {
+/// [draw]: it was five-card draw (counted too: its notes say "swap", not
+/// "flop").
+Traits pokerTraits(PlayerReads r, {bool draw = false}) => {
+  if (draw) 'draw': 1,
   'hands': r.hands,
   'vpip': r.vpip,
   'pfr': r.pfr,
@@ -81,12 +84,13 @@ class PokerNotes extends GameNotes {
   @override
   List<String> notes(Traits t, {required int players}) {
     if ((t['hands'] ?? 0) < 3) return const [];
-    return readNotes(pokerReads(t), players: players);
+    return readNotes(pokerReads(t), players: players, draw: (t['draw'] ?? 0) > 0);
   }
 
   @override
   List<CoachTip> tips(Traits you, {required int players, required bool won}) => [
-    for (final t in coachTips(pokerReads(you), players: players)) CoachTip(t.title, t.text, good: t.good),
+    for (final t in coachTips(pokerReads(you), players: players, draw: (you['draw'] ?? 0) > 0))
+      CoachTip(t.title, t.text, good: t.good),
   ];
 
   /// Hold'em has its own achievements.
