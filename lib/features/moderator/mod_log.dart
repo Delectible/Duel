@@ -153,7 +153,7 @@ String spanWords({int? hours, int? days}) {
       color: Toon.orange,
     ),
     'sweep' => (
-      did: 'closed idle parties and games',
+      did: 'tidied up',
       detail: tidied([d]),
       icon: Icons.cleaning_services_rounded,
       color: Toon.grey,

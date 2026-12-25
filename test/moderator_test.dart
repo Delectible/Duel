@@ -1094,17 +1094,17 @@ void main() {
     expect(find.text('3 sweeps'), findsOneWidget);
     expect(find.text('1 game ended · 3 parties closed'), findsOneWidget);
     // On its own past the suspension: an ordinary line.
-    expect(find.text('Sweep closed idle parties and games'), findsOneWidget);
+    expect(find.text('Sweep tidied up'), findsOneWidget);
     expect(find.text('1 one-time visitor removed'), findsOneWidget);
     await shot(tester, 'mod_log_folded');
     await open(tester, const Key('mod log run sw2'));
-    expect(find.text('Sweep closed idle parties and games'), findsNWidgets(4));
+    expect(find.text('Sweep tidied up'), findsNWidgets(4));
     await shot(tester, 'mod_log_open');
     await open(tester, const Key('mod log run sw2'));
-    expect(find.text('Sweep closed idle parties and games'), findsOneWidget);
+    expect(find.text('Sweep tidied up'), findsOneWidget);
     await open(tester, const Key('mod log kind LogGroup.upkeep'));
     expect(find.text('3 sweeps'), findsNothing);
-    expect(find.text('Sweep closed idle parties and games'), findsNWidgets(4));
+    expect(find.text('Sweep tidied up'), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
 
