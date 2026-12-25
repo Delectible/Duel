@@ -127,6 +127,35 @@ class FlyingCards extends StatelessWidget {
   );
 }
 
+/// A card of a trick sliding from [from] to [to] (Spades, Hearts): played
+/// from its seat, then ([fade]) off to whoever took the trick.
+class SlidingCard extends StatelessWidget {
+  const SlidingCard({
+    super.key,
+    required this.from,
+    required this.to,
+    required this.child,
+    this.fade = false,
+  });
+
+  final Offset from;
+  final Offset to;
+  final Widget child;
+  final bool fade;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: Duration(milliseconds: fade ? 420 : 320),
+    curve: Curves.easeOutCubic,
+    builder: (context, t, child) => At(
+      Offset.lerp(from, to, t)!,
+      child: Opacity(opacity: fade ? (1 - t) : 1, child: child),
+    ),
+    child: IgnorePointer(child: child),
+  );
+}
+
 /// The felt every card table sits on.
 class FeltPanel extends StatelessWidget {
   const FeltPanel({super.key});

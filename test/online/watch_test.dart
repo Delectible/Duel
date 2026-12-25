@@ -300,6 +300,25 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 4)));
   }
 
+  for (final (phone, bots) in const [('small', 1), ('small_land', 2)]) {
+    testWidgets('$phone: Hearts with ${bots + 2}: every hand face down, the host’s and passes too', (
+      tester,
+    ) async {
+      t = tester;
+      await watch(
+        'hearts',
+        phone: phone,
+        bots: bots,
+        options: const {'target': 50},
+        full: true,
+        hidden: (secret) {
+          final g = (server.onlineGames['hearts']! as server.HeartsGame).replay(secret)!;
+          return {for (final h in g.hands) ...h.map((c) => '$c')};
+        },
+      );
+    }, timeout: const Timeout(Duration(minutes: 4)));
+  }
+
   for (final phone in const ['small', 'small_land']) {
     testWidgets('$phone: Crazy Eights: every hand face down, the host’s too', (tester) async {
       t = tester;

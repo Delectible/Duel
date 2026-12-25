@@ -78,7 +78,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   Controllers: `watching`, `isYou(p)`, inputs off, every hand face down
   (the host's too: a `NamePlate` with the count). Watchable: Four in a
   Row, Farkle, Bank!, Crazy Eights, Go Fish, Goofspiel, Sunk, Liar's
-  Dice, Blitz, Spades (partner picking says Watching; the scores move on
+  Dice, Blitz, Hearts, Spades (partner picking says Watching; the scores move on
   by themselves); the tournament shows its board (`TourneyFeed.watcher`:
   cards down, no hole cam). The rest (`watchable: false`: BS, whose
   phone view needs your own hand doc, and Blackjack Showdown; Hold'em via
@@ -211,6 +211,14 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `at` (the log's length it answers), a choice is kept in `pend` until
   all are in, and `sameWait` keeps the one clock running as they come.
   App: `ui/mahjong_online.dart`. Not watchable. Needs 1.16.
+- Hearts online (`HeartsGame`, since 1.16.0): `{kind: 'pass', cards,
+  hand}` in any order (`unversioned` + `sameWait`), kept in the secret's
+  `picks`; public `ready` says whose are in. The last one appends
+  `{kind: 'swap'}` to the log (no cards in public; a hold hand gets one by
+  itself); each hand document has `passed`, a line a hand, and the cards
+  that came in `cards`. Once the last pass is in, whoever
+  leads gets a full turn, even if the clock was theirs already. The next hand
+  comes by itself 15 s after the scores (`nextIn`, as Spades).
 - Online Goofspiel and Bank! (`server/lib/src/party_games.dart`):
   moves any seat makes at any time skip the version check
   (`OnlineGame.unversioned`). Goofspiel (`GopsGame`): bids hidden until
@@ -987,7 +995,7 @@ document, no ids. `server/lib/src/numbers.dart` defines every count.
 
 ## Hidden cards (1.14)
 
-Crazy Eights, Go Fish, Spades and Blitz: no phone is told a card its
+Crazy Eights, Go Fish, Spades, Hearts and Blitz: no phone is told a card its
 player may not see. (Before, `state.seed` was in the match doc and every
 phone replayed the whole deck.) Poker, blackjack, BS and the dice games
 already worked that way; `server/test/veil_test.dart` checks that no

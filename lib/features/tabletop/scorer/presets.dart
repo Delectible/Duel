@@ -120,6 +120,7 @@ const scorePresets = [
     target: 100,
     mode: ScoreMode.rounds,
     steps: [1, 13],
+    gameId: 'hearts',
     quick: [QuickScore('Shot the moon', others: 26, icon: Icons.nightlight_round)],
     tip:
         'Each heart is 1, the queen of spades 13: 26 a hand. Took them all? Shoot the moon: everyone else gets 26.',

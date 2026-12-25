@@ -102,6 +102,7 @@ const dailyGames = [
   ('crazy8', 'Crazy Eights'),
   ('gofish', 'Go Fish'),
   ('spades', 'Spades'),
+  ('hearts', 'Hearts'),
   ('connect4', 'Four in a Row'),
   ('blitz', 'Blitz'),
   ('gops', 'Goofspiel'),

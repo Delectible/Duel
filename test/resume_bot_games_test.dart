@@ -13,6 +13,7 @@ import 'package:duel/games/four_in_a_row/ui/row_controller.dart';
 import 'package:duel/games/go_fish/ui/fish_controller.dart';
 import 'package:duel/games/goofspiel/ui/gops_controller.dart';
 import 'package:duel/games/liars/ui/liars_controller.dart';
+import 'package:duel/games/hearts/ui/hearts_controller.dart';
 import 'package:duel/games/spades/ui/spades_controller.dart';
 import 'package:duel/games/sunk/ui/sunk_controller.dart';
 import 'package:duel/core/account/account.dart';
@@ -141,6 +142,27 @@ void main() {
         over: (c) => c.stage == SpadesStage.over,
         same: (c) => [c.game.hands, c.game.scores, c.game.turn, c.game.phase],
         moves: 40,
+      );
+    });
+  }
+
+  for (final bots in [2, 3]) {
+    testWidgets('Hearts ($bots bots) picks up where it was', (tester) async {
+      await resumes<HeartsController>(
+        tester,
+        make: (saved) =>
+            HeartsController(bots: bots, difficulty: normal, rng: Random(6), pace: pace, saved: saved),
+        you: (c) {
+          if (c.stage == HeartsStage.handOver) return c.nextHand();
+          if (c.yourPick) {
+            c.game.hands[0].take(3).toList().forEach(c.toggle);
+            return c.pass();
+          }
+          if (c.yourPlay) c.play(c.yourPlayable.first);
+        },
+        over: (c) => c.stage == HeartsStage.over,
+        same: (c) => [c.game.hands, c.game.scores, c.game.taken, c.game.turn, c.game.phase],
+        moves: 70,
       );
     });
   }

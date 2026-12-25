@@ -581,6 +581,13 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `ui/spades_controller.dart` (pacing, trick pause + sweep, commentary),
   `ui/spades_screen.dart` (`spadesGuide`). `GameInfo.choice` (play to
   150/250/500), `playerCounts` {2, 4}, `opponentsFor` (team stakes).
+- `lib/games/hearts/` (3 or 4 players): engine `hearts/hearts.dart`
+  (phase `pass` starts every hand, one `swap` moves everyone's three at
+  once, empty on a hold hand; 26 points, the moon; lowest wins, ties
+  share), `hearts_bot.dart` (`tool/balance/hearts.dart`). Built on
+  Spades' table (`SlidingCard` is shared); extra stages `passing` and
+  `swapping` (your new cards stay up a moment). Four cards of a trick
+  sit side by side where a phone on its side has no room for a cross.
 - `lib/games/blitz/`: a house game (castles of cards). `engine/blitz.dart`
   (moves: `Strike`, `Scout`, `Fortify`, `Pair`, `BlitzAttack`, `PassTurn`;
   `moves(p)` lists what's legal; events; wars; `decksFor(players)`),

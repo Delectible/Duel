@@ -10,6 +10,7 @@ import 'blackjack/bj_notes.dart';
 import 'bs/bs_notes.dart';
 import 'go_fish/fish_notes.dart';
 import 'liars/liars_notes.dart';
+import 'hearts/hearts_notes.dart';
 import 'spades/spades_notes.dart';
 import 'poker/poker_notes.dart';
 import 'blitz/blitz_notes.dart';
@@ -43,6 +44,7 @@ import 'go_fish/ui/fish_screen.dart';
 import 'poker/at_home.dart';
 import 'poker/ui/poker_screen.dart';
 import 'poker/ui/tourney_party.dart';
+import 'hearts/at_home.dart';
 import 'spades/at_home.dart';
 import 'goofspiel/at_home.dart';
 import 'goofspiel/ui/gops_screen.dart';
@@ -60,6 +62,7 @@ import 'previews.dart';
 import 'sunk/at_home.dart';
 import 'sunk/ui/sunk_screen.dart';
 import 'tile_art.dart';
+import 'hearts/ui/hearts_screen.dart';
 import 'spades/ui/spades_screen.dart';
 import '../core/online/online_link.dart';
 import '../core/online/watching.dart';
@@ -388,6 +391,37 @@ final games = <GameInfo>[
       watchable: true,
       builder: (link, ticket) =>
           link.seated ? SpadesScreen.online(link: link, stake: ticket) : PartnerPicker(party: party),
+    ),
+  ),
+  GameInfo(
+    id: 'hearts',
+    notes: const HeartsNotes(),
+    name: 'Hearts',
+    blurb: 'Take none. Or all 26.',
+    minPlayers: 3,
+    maxPlayers: 4,
+    color: const Color(0xFFFF9DB8),
+    art: (_) => const HeartsArt(),
+    board: (_) => const HeartsPreview(),
+    rules: const [
+      'Points are bad: every heart you take is 1, the Queen of spades is 13. The fewest points win.',
+      'Pass three cards you don\'t want to someone else: left, then right, then across, then a hand with no '
+          'passing.',
+      'Follow the suit that was led if you can; the highest card of it takes the trick. Can\'t follow? Throw '
+          'someone a heart, or the Queen.',
+      'Take all 26 points in one hand and you shoot the moon: nothing for you, 26 for everyone else.',
+    ],
+    // Bot games at 50: ~5 hands of 13 tricks (three players: ~4 of 17).
+    minutes: (players) => 10,
+    atHome: heartsAtHome,
+    choice: const GameChoice(label: 'Play to', values: [50, 100], names: ['Normal', 'Long'], initial: 0),
+    open: (setup, stake, target) =>
+        HeartsScreen(bots: setup.botCount, difficulty: setup.difficulty, stake: stake, target: target ?? 50),
+    openOnline: (party) => OnlineGameFrame(
+      party: party,
+      gameId: 'hearts',
+      watchable: true,
+      builder: (link, ticket) => HeartsScreen.online(link: link, stake: ticket),
     ),
   ),
   GameInfo(

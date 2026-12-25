@@ -131,10 +131,7 @@ void main() {
               ctl.say(p, 'That one was meant to lose.');
               await t.pump();
               expect(ctl.stage, SpadesStage.trickDone);
-              cards = max(
-                cards,
-                find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Flying').evaluate().length,
-              );
+              cards = max(cards, find.byType(SlidingCard).evaluate().length);
               if (find.byType(SpeechBubble).evaluate().isEmpty) continue;
               if (shown++ == 0) {
                 await t.pump(const Duration(milliseconds: 450));

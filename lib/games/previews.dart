@@ -323,6 +323,67 @@ class SpadesPreview extends StatelessWidget {
   }
 }
 
+/// Hearts: someone's King of spades has caught the Queen.
+class HeartsPreview extends StatelessWidget {
+  const HeartsPreview({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final bots = Persona.bots(3, Random(7));
+    Widget seat(Persona p, String points) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Face(p, size: 30),
+        Container(
+          margin: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: Toon.ink.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(points, style: Toon.text(11, color: Colors.white)),
+        ),
+      ],
+    );
+    return _Felt(
+      child: Stack(
+        children: [
+          // Spades led, the King played, and here comes the Queen.
+          Positioned(top: 8, left: 0, right: 0, child: Center(child: seat(bots[1], '31 pts'))),
+          Positioned(left: 12, top: 70, child: seat(bots[0], '8 pts')),
+          Positioned(right: 12, top: 70, child: seat(bots[2], '12 pts')),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 62,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, c) in _cards('9s Ks Qs 4h').indexed)
+                    Transform.rotate(
+                      angle: (i - 1.5) * 0.1,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: CardView(card: c, width: 30),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 4,
+            child: Center(child: _Fan(_cards('5s 2h 7h Ah 6c'), width: 30)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Blitz: an opponent's castle with a 9 showing, your castle, and a 9 in
 /// your hand about to strike it.
 class BlitzPreview extends StatelessWidget {

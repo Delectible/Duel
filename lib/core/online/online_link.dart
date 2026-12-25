@@ -20,7 +20,7 @@ import '../session/screen_awake.dart';
 import 'watching.dart';
 
 /// A card game played with the party (Crazy Eights, Go Fish, Spades,
-/// Blitz): the server keeps the seating and the log of moves; every phone
+/// Hearts, Blitz): the server keeps the seating and the log of moves; every phone
 /// builds the same table from them (turned round so you sit at 0) and
 /// plays the others' moves through it as they arrive. The game's
 /// controller asks [next] where it would ask a bot, and [send]s your moves.
@@ -146,6 +146,19 @@ class OnlineLink {
     }
     return null;
   }
+
+  /// What you've passed on (Hearts), a line of cards a hand, as far as
+  /// your document says (empty while watching).
+  List<String> get passed {
+    if (watching || party.match?['id'] != _matchId) return const [];
+    final live = (party.mine?['passed'] as List?) ?? const [];
+    final answered = (party.mineAnswered?['passed'] as List?) ?? const [];
+    return [for (final line in answered.length > live.length ? answered : live) '$line'];
+  }
+
+  /// Who the game waits on at [local] is a person here to move (not a bot,
+  /// nor one sitting in for someone).
+  bool person(int local) => !isBot(local) && !party.standIn(order![pos(local)]);
 
   bool Function()? _here;
   VoidCallback? _then;

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/preview/game_preview_screen.dart';
@@ -54,10 +56,11 @@ void main() {
     for (final game in games.where((g) => !g.direct)) {
       testWidgets('${game.name} preview on $phone', (tester) async {
         usePhone(tester, size);
-        await tester.pumpWidget(DuelApp(setup: PlaySetup()..botCount = 1));
+        final players = max(2, game.minPlayers); // (Hearts needs a third)
+        await tester.pumpWidget(DuelApp(setup: PlaySetup()..botCount = players - 1));
         await openPreview(tester, game);
         expect(find.text('How to play'), findsOneWidget);
-        expect(find.textContaining('About ${game.minutes(2)} min · 2 players'), findsOneWidget);
+        expect(find.textContaining('About ${game.minutes(players)} min · $players players'), findsOneWidget);
         expect(playOn(tester), game.available);
         if (!game.available) expect(find.text('${game.name} is coming soon.'), findsOneWidget);
         await shot(tester, 'preview_${game.id}_$phone');

@@ -5,6 +5,7 @@ import 'package:duel_engine/blitz/blitz.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/crazy_eights/crazy_eights.dart' as eights;
 import 'package:duel_engine/go_fish/go_fish.dart';
+import 'package:duel_engine/hearts/hearts.dart' as hearts;
 import 'package:duel_engine/spades/spades.dart' as spades;
 import 'package:duel_engine/veil.dart';
 import 'package:duel_server/duel_server.dart';
@@ -22,6 +23,9 @@ void main() {
     ('gofish', 3, 2, const <String, Object?>{}),
     ('spades', 2, 0, const {'target': 150}),
     ('spades', 3, 1, const {'target': 150}),
+    ('hearts', 2, 1, const <String, Object?>{}),
+    ('hearts', 2, 2, const <String, Object?>{}),
+    ('hearts', 4, 0, const <String, Object?>{}),
     ('blitz', 2, 0, const {'wars': true}),
     ('blitz', 2, 1, const <String, Object?>{}),
     ('blitz', 3, 1, const {'wars': true}),
@@ -96,7 +100,7 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
       rng: Random(seed),
       clock: () => now,
     );
-    Player person(int i) => Player(uid: 'u$i', name: 'Player $i', version: '1.15.0');
+    Player person(int i) => Player(uid: 'u$i', name: 'Player $i', version: '1.16.0');
     final all = [for (var i = 0; i < people; i++) person(i)];
     final watcher = person(9);
     // Everything each of them has been sent, as text.
@@ -104,9 +108,11 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
       for (final p in [...all, watcher]) p.uid: <Object?>[],
     };
     void heard(Player p, Doc? answer) => read[p.uid]!.add(answer);
-    // Spades: a new hand is a new deck. What was played before says
-    // nothing about it, so only what came since the deal is looked at.
+    // Spades, Hearts: a new hand is a new deck. What was played before
+    // says nothing about it, so only what came since the deal is looked at.
     var hand = 1, dealtAt = 0;
+    // (Cards everyone was given before it; Hearts passes three a hand.)
+    var givenBefore = 0;
     Object? since(Object? doc) => doc is! Map
         ? doc
         : {
@@ -114,7 +120,8 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
               e.key: switch (e.key) {
                 'match' || 'mine' || 'state' => since(e.value),
                 'moves' when e.value is List => (e.value! as List).skip(dealtAt).toList(),
-                'cards' when e.value is List => (e.value! as List).skip((hand - 1) * 13).toList(),
+                'cards' when e.value is List => (e.value! as List).skip(givenBefore).toList(),
+                'passed' when e.value is List => (e.value! as List).skip(hand - 1).toList(),
                 _ => e.value,
               },
           };
@@ -183,8 +190,19 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
 
       final secret = store.docs['secrets/$id']!['state']! as Doc;
       final table = rules.replay(secret);
-      if (table is spades.Spades && table.handNumber != hand) {
-        hand = table.handNumber;
+      final handNow = switch (table) {
+        spades.Spades() => table.handNumber,
+        hearts.Hearts() => table.handNumber,
+        _ => 1,
+      };
+      if (handNow != hand) {
+        hand = handNow;
+        givenBefore = table is hearts.Hearts
+            ? [
+                for (var h = 1; h < hand; h++)
+                  table.tricks + (hearts.Hearts.passes(table.players, h) == 0 ? 0 : 3),
+              ].reduce((a, b) => a + b)
+            : (hand - 1) * 13;
         dealtAt = (secret['moves']! as List).length;
         seen.clear();
         for (final l in read.values) {
@@ -211,6 +229,8 @@ Future<void> _night(String game, int people, int bots, Doc options, {required in
         final pos = rules.order(secret)?.indexOf(seats.indexOf(p.uid));
         for (final (owner, card) in hidden) {
           if (owner == pos) continue; // your own
+          // You know what you passed on.
+          if (table is hearts.Hearts && pos != null && pos >= 0 && table.passed[pos].contains(card)) continue;
           expect(
             RegExp('\\b$card\\b').hasMatch(got),
             isFalse,
@@ -250,6 +270,9 @@ List<(int, PlayingCard)>? _hiddenFrom(Object? g, Set<PlayingCard> seen) {
     case spades.Spades():
       hands.addAll(g.hands);
       deck.addAll(g.stock);
+      seen.addAll(g.seen);
+    case hearts.Hearts():
+      hands.addAll(g.hands);
       seen.addAll(g.seen);
     case Blitz():
       hands.addAll(g.hands);
@@ -327,14 +350,14 @@ class _Phone {
       final m = moves[_at];
       rules.settle(game);
       veil.read(m);
-      _apply(game, m['p']! as int, m);
+      _apply(game, m['p']! as int, m, me: me, passed: (mine?['passed'] as List?) ?? const []);
     }
     rules.settle(game);
   }
 }
 
 /// A move from the log on a phone's table, as the app's controllers play it.
-void _apply(Object g, int p, Doc m) {
+void _apply(Object g, int p, Doc m, {int? me, List<Object?> passed = const []}) {
   PlayingCard card() => PlayingCard.parse('${m['card']}');
   switch ((g, m['kind'])) {
     case (final eights.CrazyEights g, 'play'):
@@ -355,6 +378,17 @@ void _apply(Object g, int p, Doc m) {
       g.bid(p, m['tricks']! as int);
     case (final spades.Spades g, 'play'):
       g.play(p, card());
+    case (final hearts.Hearts g, 'play'):
+      g.play(p, card());
+    case (final hearts.Hearts g, 'swap'):
+      expect(m['cards'], isNull, reason: 'the log names nobody\'s pass');
+      g.swap([
+        if (g.passBy != 0)
+          for (var q = 0; q < g.players; q++)
+            q == me
+                ? PlayingCard.parseAll('${passed[g.handNumber - 1]}')
+                : List.filled(3, PlayingCard.hidden),
+      ]);
     case (final Blitz g, _):
       final move = blitzMoveFromJson(m);
       if (!g.reveals(move)) {
@@ -423,6 +457,19 @@ void _same(Object real, Object phone, int? me) {
           a.winner,
           a.events.length,
         ),
+      );
+    case (final hearts.Hearts a, final hearts.Hearts b):
+      hands(a.hands, b.hands);
+      expect(b.hands.indexed.where((h) => h.$1 != me).expand((h) => h.$2).every((c) => c.isHidden), isTrue);
+      if (me != null) {
+        expect(
+          (_cards(b.passed[me]), _cards(b.received[me])),
+          (_cards(a.passed[me]), _cards(a.received[me])),
+        );
+      }
+      expect(
+        (b.turn, b.phase, '${b.trick}', '${b.scores}', '${b.taken}', '${b.winners}', b.events.length),
+        (a.turn, a.phase, '${a.trick}', '${a.scores}', '${a.taken}', '${a.winners}', a.events.length),
       );
     case (final Blitz a, final Blitz b):
       hands(a.hands, b.hands);

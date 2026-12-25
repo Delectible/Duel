@@ -547,6 +547,7 @@ extension Players on Referee {
     'crazy8': 'Crazy Eights',
     'gofish': 'Go Fish',
     'spades': 'Spades',
+    'hearts': 'Hearts',
     'blitz': 'Blitz',
     'gops': 'Goofspiel',
     'bank': 'Bank!',

@@ -481,7 +481,7 @@ class _Table extends StatelessWidget {
           final key = 't${c.round}-${playing.id}';
           if (c.sweeping && winner != null) {
             children.add(
-              _Flying(
+              SlidingCard(
                 key: ValueKey('$key-sweep'),
                 from: slot(p),
                 to: seat(winner),
@@ -491,7 +491,7 @@ class _Table extends StatelessWidget {
             );
           } else {
             children.add(
-              _Flying(
+              SlidingCard(
                 key: ValueKey(key),
                 from: seat(p),
                 to: slot(p),
@@ -555,28 +555,6 @@ class _Table extends StatelessWidget {
       },
     );
   }
-}
-
-/// A card sliding from [from] to [to] (fading if [fade]).
-class _Flying extends StatelessWidget {
-  const _Flying({super.key, required this.from, required this.to, required this.child, this.fade = false});
-
-  final Offset from;
-  final Offset to;
-  final Widget child;
-  final bool fade;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: Duration(milliseconds: fade ? 420 : 320),
-    curve: Curves.easeOutCubic,
-    builder: (context, t, child) => At(
-      Offset.lerp(from, to, t)!,
-      child: Opacity(opacity: fade ? (1 - t) : 1, child: child),
-    ),
-    child: IgnorePointer(child: child),
-  );
 }
 
 /// An opponent (or partner): cards, face, name, bid and tricks.

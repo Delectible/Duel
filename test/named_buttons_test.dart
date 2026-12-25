@@ -25,6 +25,7 @@ import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:duel/games/four_in_a_row/ui/row_screen.dart';
 import 'package:duel/games/go_fish/ui/fish_screen.dart';
 import 'package:duel/games/poker/ui/poker_screen.dart';
+import 'package:duel/games/hearts/ui/hearts_screen.dart';
 import 'package:duel/games/spades/ui/spades_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
 import 'package:flutter/material.dart';
@@ -60,6 +61,7 @@ void main() {
     ('fish', const FishScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
     ('row', const RowScreen(difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
     ('spades', const SpadesScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
+    ('hearts', const HeartsScreen(bots: 3, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
     ('blackjack', BjScreen(table: bjTables.first, bots: 4, pace: 0.2, seed: 2)),
     ('bank', const BankScreen(bots: 5, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),
     ('gops', const GopsScreen(bots: 2, difficulty: Difficulty.normal, pace: 0.2, seed: 2)),

@@ -239,6 +239,7 @@ const onlineGames = <String, OnlineGame>{
   'crazy8': EightsGame(),
   'gofish': FishGame(),
   'spades': SpadesGame(),
+  'hearts': HeartsGame(),
   'blitz': BlitzGame(),
   'gops': GopsGame(),
   'bank': BankOnline(),

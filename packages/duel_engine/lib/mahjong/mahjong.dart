@@ -698,8 +698,9 @@ class Mahjong {
     if (!exchangeOptions(p).contains((seat, index))) throw StateError('$p can\'t take that joker');
     final e = exposed[seat][index];
     final real = tile ?? concealed[p].firstWhere((t) => kindOf(t) == e.kind);
-    if (kindOf(real) != e.kind || !concealed[p].contains(real))
+    if (kindOf(real) != e.kind || !concealed[p].contains(real)) {
       throw ArgumentError('$p has no ${tileName(real)}');
+    }
     concealed[p]
       ..remove(real)
       ..add(mjJokerTile);

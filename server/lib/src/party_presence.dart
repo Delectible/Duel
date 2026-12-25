@@ -258,6 +258,7 @@ extension PartyPresence on Referee {
     'gofish': (1, 14, 0),
     // Two players are dealt 13 each (they used to draw them one by one).
     'spades': (1, 15, 0),
+    'hearts': (1, 16, 0),
     'blitz': (1, 14, 0),
     'mahjong': (1, 16, 0),
   };
