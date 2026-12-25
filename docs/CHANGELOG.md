@@ -899,6 +899,14 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 87. Duel at full speed inside Dingo Digital (requested 2026-12-25, through the hub)
+
+- [~] **87.1 Its own drawing thread there** ("yes, ask the sessions to include
+  it, then update the site"): Duel's pages also say
+  `Cross-Origin-Resource-Policy: same-site`, so dingodigital.app can hand its
+  isolation on. First Duel's release, then the hub's change: the other way
+  round Duel wouldn't open there. Checked by `tool/web/framed.cjs`.
+
 ### 86. A quicker start in Safari (requested 2026-12-24)
 
 Luca: "fix the slow safari start while we wait" (their report: first frame

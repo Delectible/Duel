@@ -82,3 +82,11 @@ Digital app shows Duel that way): `frames.js` learns the difference from the
 `tool/web/frames_sim.cjs` runs the real script on a pretend 120 Hz clock and
 measures how even the steps are. Check: `tool/web/frames.cjs`; the real rate only shows on a
 phone (Performance > Copy: "Faster frames" and "drawn at N Hz").
+
+**Inside dingodigital.app** (its installed app shows Duel in an iframe):
+isolation, and with it skwasm's own drawing thread, only comes if the hub's
+page is isolated too, its iframe says `allow="cross-origin-isolated"`, and
+Duel sends `Cross-Origin-Resource-Policy: same-site` (`web/_headers`; not on
+`/icons/` and `share.png`, which other sites show). An isolated hub without
+that header can't show Duel at all, so Duel goes live first. After touching
+`_headers` or `web/frames.js`: `node tool/web/framed.cjs player.json`.

@@ -6,10 +6,13 @@
 # thread; browsers without WebAssembly GC get the JavaScript build.
 # Only dingodigital.app may show Duel inside its own page (its installed app
 # does, to keep the browser's bar away; it reads this line to know it can).
+# Resource-Policy same-site: with it that page can hand Duel its isolation
+# (else Duel draws without its own thread there). tool/web/framed.cjs.
 /*
   Cache-Control: no-cache
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Resource-Policy: same-site
   X-Content-Type-Options: nosniff
   Content-Security-Policy: frame-ancestors 'self' https://dingodigital.app
   Referrer-Policy: strict-origin-when-cross-origin
@@ -36,7 +39,9 @@
   ! Cache-Control
   Cache-Control: public, max-age=604800
 
+# (Other sites may show these: no Resource-Policy.)
 /icons/*
+  ! Cross-Origin-Resource-Policy
   ! Cache-Control
   Cache-Control: public, max-age=86400
 
@@ -50,5 +55,6 @@
 
 # The picture shared links show. A day, so a new one gets round.
 /share.png
+  ! Cross-Origin-Resource-Policy
   ! Cache-Control
   Cache-Control: public, max-age=86400
