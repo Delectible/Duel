@@ -901,13 +901,15 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 89. More games with friends, and no silent waits (requested 2026-12-25)
 
-- [~] **89.1 Mahjong with friends** ("get mahjong online while we're
+- [x] **89.1 Mahjong with friends** ("get mahjong online while we're
   here"): two to four people, bots in the empty seats. The passes are
   picked by everyone at once and in secret; discards wait only for people
   who could use the tile; the next hand comes once everyone's ready or
   after 30 seconds. No phone is told a tile its owner shouldn't see.
-- [~] **89.2 Hearts** ("follow principles of spades"): bots and online.
-- [~] **89.3 Five-card draw in the poker lounge** ("lets put it all
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.2 Hearts** ("follow principles of spades"): bots and online.
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.3 Five-card draw in the poker lounge** ("lets put it all
   together. build 5 card now"): one switch, Hold'em / Five-card draw, on the
   Sit & Go (now "Poker Sit & Go") and the tournament, against bots and with
   friends. Same tables, stakes, blinds, bots, record. Your five lie high to
@@ -915,16 +917,19 @@ Bots first; online with a party comes later (each needs the referee).
   cards came. Boss Tables and the shared cash tables stay Hold'em: the
   bosses' habits are Hold'em habits, and splitting the cash tables would
   leave both halves emptier.
-- [~] **89.4 Nobody waits without knowing why** ("when one player hits
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.4 Nobody waits without knowing why** ("when one player hits
   next hand while the other doesn't, what happens?"): names instead of
   "the others" (Blackjack, Goofspiel); "Sam may still be reading the last
   hand" in Hold'em and Spades; Spades' scores go by themselves after 15
   seconds and say who bids first; the "Waiting for Sam… 23" note after 5
   seconds instead of 10, without its yellow underline.
-- [~] **89.5 The moderator log folds repeats**: a run of sweeps is one line
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.5 The moderator log folds repeats**: a run of sweeps is one line
   ("12 sweeps", what they tidied between them, when); a tap shows each.
   Filtered to Upkeep, or searching, every one shows as before.
-- [~] **89.6 "Likely a bot"** (moderator, Players; "there's a ton of weird
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.6 "Likely a bot"** (moderator, Players; "there's a ton of weird
   players"; Luca: real is the norm, so tag only the others, let the
   device rate itself, and show a "real player confidence" of 0 to 1): under
   0.6 two days after they first came is tagged "likely a bot"; nobody else
@@ -936,55 +941,69 @@ Bots first; online with a party comes later (each needs the referee).
   Android / iPhone / Browser. "Remove these" checks each again first; the
   sweep takes the under-an-hour ones after a week (was a day). The "away"
   tag is gone: it only meant the app had said it was put away.
-- [~] **89.7 Fix: vanished robots stayed for good**: the hourly sweep kept
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.7 Fix: vanished robots stayed for good**: the hourly sweep kept
   any one-visit player whose record still said "in a party" or "at a
   table", which nobody clears for a phone that just vanishes. It now looks
   whether they're really there, and goes over everyone once more.
-- [~] **89.8 Dice sound like dice**: Farkle and the other dice rolls played a
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.8 Dice sound like dice**: Farkle and the other dice rolls played a
   card shuffle.
-- [~] **89.9 Fix: stuck between Friend and Bots** (seen on a phone browser:
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.9 Fix: stuck between Friend and Bots** (seen on a phone browser:
   the switch did nothing, every game grey, until a reload): while a saved
   party was still being looked up, the switch waited for it. Bots now always
   works straight away.
-- [~] **89.10 The boss is the show** ("I want the boss to be the highlight of
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.10 The boss is the show** ("I want the boss to be the highlight of
   the round"): the boss sits across from you, always. The other three are
   quiet beginners who seldom raise and mostly get out of the boss's way, and
   Lucky Lou brings 2,000 chips. Outlasting an extra: from 30-68% of the time
   to about 57-82% in test games.
-- [~] **89.11 Chips that melt together** ("can the chip movement and combining
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **89.11 Chips that melt together** ("can the chip movement and combining
   animations be a little smoother?"): bets go into the pot chip by chip,
   each landing in its own place in the bigger stack and changing colour where
   small chips become a big one, while the amount counts up. Winnings the same
   way, then into the winner's stack.
+  → 1.16.0 · 2026-12-25 · 3c5a993
 
 ### 88. Down the planner (requested 2026-12-25: "go down the planner")
 
-- [~] **88.1 "Started" and "Rematch?" reach a closed phone sooner**: an app
+- [x] **88.1 "Started" and "Rematch?" reach a closed phone sooner**: an app
   that died without a goodbye counted as open for up to 12 minutes; for these
   two it's now 4. "Your turn" stays as it was (a phone would buzz through a
   game played on another device), and a missed turn still gets through.
-- [~] **88.2 The stores' own rating window** instead of our card: on home,
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **88.2 The stores' own rating window** instead of our card: on home,
   after a win with friends, three times at most, four months apart.
-- [~] **88.3 A smaller download**: the phone apps carry only the five free
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **88.3 A smaller download**: the phone apps carry only the five free
   tracks (4.4 MB, was 29). A Store track comes from Duel's site the first time
   it plays, then stays. The browser is as before.
-- [~] **88.4 The App Store page in words** (`fastlane/metadata/ios/`), with
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **88.4 The App Store page in words** (`fastlane/metadata/ios/`), with
   notes for the reviewer.
-- [~] **88.5 A page about Duel** at duel.dingodigital.app/about, for search
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **88.5 A page about Duel** at duel.dingodigital.app/about, for search
   engines and both stores.
-- [~] **88.6 Store pictures**: Luca picked A, bold colour. Seven pictures for
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **88.6 Store pictures**: Luca picked A, bold colour. Seven pictures for
   Play (phone, both tablet sizes, a new banner) and the App Store (iPhone
   6.9 inch, iPad 13 inch), made by `tool/store/pictures.cjs` from the app.
-- [~] **88.7 No link to a Play page only testers can see** in the browser,
+  → 1.16.0 · 2026-12-25 · 3c5a993
+- [x] **88.7 No link to a Play page only testers can see** in the browser,
   until the public release (`Legal.playPublic`).
+  → 1.16.0 · 2026-12-25 · 3c5a993
 
 ### 87. Duel at full speed inside Dingo Digital (requested 2026-12-25, through the hub)
 
-- [~] **87.1 Its own drawing thread there** ("yes, ask the sessions to include
+- [x] **87.1 Its own drawing thread there** ("yes, ask the sessions to include
   it, then update the site"): Duel's pages also say
   `Cross-Origin-Resource-Policy: same-site`, so dingodigital.app can hand its
   isolation on. First Duel's release, then the hub's change: the other way
   round Duel wouldn't open there. Checked by `tool/web/framed.cjs`.
+  → 1.16.0 · 2026-12-25 · 3c5a993
 
 ### 86. A quicker start in Safari (requested 2026-12-24)
 
