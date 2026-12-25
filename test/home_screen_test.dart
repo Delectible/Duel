@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:duel/core/app_info.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/games/catalog.dart';
@@ -29,10 +31,12 @@ void main() {
       await tester.tap(find.text('Friend'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Party · 1'), findsOneWidget);
-      // Every game needs 2+ (the grid may scroll some off screen).
+      // Every game needs 2+, Hearts 3+ (the grid may scroll some off screen).
       expect(find.text('Needs 2+'), findsWidgets);
       expect(
-        games.where((g) => g.openOnline != null).every((g) => g.blocked(setup)?.$1 == 'Needs 2+'),
+        games
+            .where((g) => g.openOnline != null)
+            .every((g) => g.blocked(setup)?.$1 == 'Needs ${max(2, g.minPlayers)}+'),
         isTrue,
       );
       await shot(tester, 'home_friend_$phone');

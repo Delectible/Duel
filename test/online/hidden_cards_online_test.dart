@@ -143,20 +143,22 @@ void main() {
       expect(jsonEncode(sim.serverMatch).contains('"$c"'), isFalse, reason: 'not what, though');
     }
     // A table made again meanwhile still knows yours are in.
-    final again = HeartsController(bots: 3, difficulty: Difficulty.normal, link: early.link, pace: 0.05);
+    early.dispose();
+    final phone = sim.phones[waiting]!..reset();
+    await sim.wait(1000);
+    final again = HeartsController(bots: 3, difficulty: Difficulty.normal, link: phone.link, pace: 0.05);
     for (var t = 0; t < 3000 && again.stage != HeartsStage.passing; t += 50) {
       await sim.wait(50);
     }
     expect(again.yourPick, isFalse);
     expect(again.sent, unorderedEquals(gave));
-    again.dispose();
 
     late.game.hands[0].take(3).toList().forEach(late.toggle);
     late.pass();
-    for (var t = 0; t < 8000 && (early.game.received[0].isEmpty || late.game.received[0].isEmpty); t += 50) {
+    for (var t = 0; t < 8000 && (again.game.received[0].isEmpty || late.game.received[0].isEmpty); t += 50) {
       await sim.wait(50);
     }
-    for (final c in [early, late]) {
+    for (final c in [again, late]) {
       expect(c.game.hands[0], hasLength(13));
       expect(c.game.received[0], hasLength(3));
       expect(c.game.received[0].any((c) => c.isHidden), isFalse);
@@ -165,9 +167,8 @@ void main() {
         isEmpty,
       );
     }
-    for (final t in tables.values) {
-      t.c.dispose();
-    }
+    again.dispose();
+    late.dispose();
     await sim.dispose();
   });
 

@@ -461,11 +461,12 @@ void _same(Object real, Object phone, int? me) {
     case (final hearts.Hearts a, final hearts.Hearts b):
       hands(a.hands, b.hands);
       expect(b.hands.indexed.where((h) => h.$1 != me).expand((h) => h.$2).every((c) => c.isHidden), isTrue);
-      if (me != null)
+      if (me != null) {
         expect(
           (_cards(b.passed[me]), _cards(b.received[me])),
           (_cards(a.passed[me]), _cards(a.received[me])),
         );
+      }
       expect(
         (b.turn, b.phase, '${b.trick}', '${b.scores}', '${b.taken}', '${b.winners}', b.events.length),
         (a.turn, a.phase, '${a.trick}', '${a.scores}', '${a.taken}', '${a.winners}', a.events.length),
