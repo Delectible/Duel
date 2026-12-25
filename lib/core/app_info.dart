@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.15.1';
+  static const version = '1.15.2';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,11 +24,9 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Duel opens faster in Safari and Firefox. Two-player Spades deals you 13 cards at once and goes straight to '
-      'bidding: no more picking them one by one. '
-      'Friend invites show right away, even on someone’s first visit. Notifications: Duel asks again after a '
-      'reinstall, and Settings says whether they’re on, with a test you can send. Update together: online games need '
-      'everyone on this version.';
+      'A much smaller download: the Store’s music now comes when you first play it, then stays on your phone. '
+      'Notifications: “your party started” and “rematch?” reach you sooner after Duel was closed. '
+      'Faster to open in Safari and Firefox, and the daily bonus shows as you arrive.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[

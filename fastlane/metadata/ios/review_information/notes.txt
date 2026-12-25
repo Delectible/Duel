@@ -1,0 +1,20 @@
+Duel is card and dice games with friends. There are no accounts: on first launch, say you are 18 or over and type any name.
+
+PLAY MONEY ONLY
+Games are played for "pips", which are play money. They are won by playing. They cannot be bought, sold, cashed out, or exchanged for anything of value. The app has no in-app purchases, no ads and no prizes.
+
+TRYING IT ALONE
+Every game can be played against bots: keep "Bots" selected on the home screen, tap a game, then Play.
+
+TRYING ONLINE PLAY WITH ONE DEVICE
+1. On the device, tap Friend on the home screen, then start a party. A short code and a link appear.
+2. On any computer, open https://duel.dingodigital.app in a browser. It is the same game and acts as a second player: say you are 18 or over, type a name, and join with the code.
+3. Back on the device, pick a game and tap Play. Both screens are now in the same match.
+
+SAFETY
+Players see each other's name, face and set phrases only. There is no free text chat and there are no shared pictures. Tap a player's face, at the table or in the party, to open their card, then Block or Report. Reports go to moderators, who can reset a name, pause or ban a player.
+
+DELETING DATA
+Settings, Your data, Delete my data. Also explained at https://duel.dingodigital.app/delete
+
+Notifications are optional and only used for invites and turns.

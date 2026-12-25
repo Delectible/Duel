@@ -23,7 +23,7 @@ HEAD = """<!doctype html>
 <main>
 <a class="brand" href="/">Duel</a>
 """
-NAV = """<nav><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a><a href="/delete">Delete your data</a><a href="/support">Support</a><a href="/">Play Duel</a></nav>
+NAV = """<nav><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a><a href="/delete">Delete your data</a><a href="/support">Support</a><a href="/about/">About Duel</a><a href="/">Play Duel</a></nav>
 </main>
 </body>
 </html>

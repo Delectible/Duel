@@ -899,6 +899,23 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 88. Down the planner (requested 2026-12-25: "go down the planner")
+
+- [~] **88.1 "Started" and "Rematch?" reach a closed phone sooner**: an app
+  that died without a goodbye counted as open for up to 12 minutes; for these
+  two it's now 4. "Your turn" stays as it was (a phone would buzz through a
+  game played on another device), and a missed turn still gets through.
+- [~] **88.2 The stores' own rating window** instead of our card: on home,
+  after a win with friends, three times at most, four months apart.
+- [~] **88.3 A smaller download**: the phone apps carry only the five free
+  tracks (4.4 MB, was 29). A Store track comes from Duel's site the first time
+  it plays, then stays. The browser is as before.
+- [~] **88.4 The App Store page in words** (`fastlane/metadata/ios/`), with
+  notes for the reviewer.
+- [~] **88.5 A page about Duel** at duel.dingodigital.app/about, for search
+  engines and both stores.
+- [~] **88.6 Store pictures**: two styles to choose from.
+
 ### 87. Duel at full speed inside Dingo Digital (requested 2026-12-25, through the hub)
 
 - [~] **87.1 Its own drawing thread there** ("yes, ask the sessions to include
