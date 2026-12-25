@@ -259,6 +259,7 @@ extension PartyPresence on Referee {
     // Two players are dealt 13 each (they used to draw them one by one).
     'spades': (1, 15, 0),
     'blitz': (1, 14, 0),
+    'mahjong': (1, 16, 0),
   };
 
   /// Version [v] of the app is older than [since] (or unknown).

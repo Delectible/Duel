@@ -211,6 +211,9 @@ class MahjongBot {
     return {'k': 'd', 'p': p, 't': _discard(g, p, ts, counts)};
   }
 
+  /// The tile [p] would throw now.
+  int spare(Mahjong g, int p) => _discard(g, p, targets(g, p), countsOf(g.concealed[p]));
+
   int _discard(Mahjong g, int p, List<MjTarget> ts, List<int> counts) {
     final keep = keepValues(ts, counts);
     final hot = difficulty == Difficulty.hard ? _hot(g, p) : null;
@@ -295,6 +298,52 @@ class MahjongBot {
     return null;
   }
 }
+
+/// Why [p] might expose a group of [size] with the discard on offer in [g]:
+/// the line it's for, how far off the hand would be, and whether that's one
+/// of [pins] (line ids). Null: it wouldn't help (no line gets closer).
+({CardLine line, int away, bool pinned})? callHelps(
+  Mahjong g,
+  int p,
+  int size, {
+  Iterable<String> pins = const [],
+}) {
+  final t = g.discard!;
+  final kind = kindOf(t);
+  final counts = countsOf(g.concealed[p]);
+  var now = mjNever;
+  for (final i in g.card.instances) {
+    now = min(now, i.distance(counts, g.exposed[p]));
+  }
+  // As the call would leave things: real tiles first, then jokers.
+  var need = size - 1;
+  final real = min(need, counts[kind]);
+  counts[kind] -= real;
+  need -= real;
+  counts[mjJoker] -= need;
+  final after = [...g.exposed[p], Exposure(kind, List.filled(size, t))];
+  for (final id in pins) {
+    final line = g.card.byId[id];
+    if (line == null) continue;
+    final (i, d) = g.card.closest(line, counts, after);
+    if (d < mjNever && i.needOf(kind) == size) return (line: line, away: d, pinned: true);
+  }
+  var best = mjNever;
+  CardLine? line;
+  for (final i in g.card.instances) {
+    if (i.line.concealed || !i.groupOf(kind) || i.needOf(kind) != size) continue;
+    final d = i.distance(counts, after);
+    if (d < best) (best, line) = (d, i.line);
+  }
+  return line == null || best > now ? null : (line: line, away: best, pinned: false);
+}
+
+/// The calls on the discard worth asking [p] about: Mahjong always, an
+/// exposure when it helps ([callHelps]).
+List<MjCall> worthAsking(Mahjong g, int p, {Iterable<String> pins = const []}) => [
+  for (final c in g.claimOptions(p))
+    if (c.mahjong || callHelps(g, p, c.size, pins: pins) != null) c,
+];
 
 /// Plays whatever comes next in [g] with [bots] in every seat ([bots]
 /// may hold nulls for seats someone else plays: then the step stops there

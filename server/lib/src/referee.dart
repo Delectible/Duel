@@ -481,8 +481,12 @@ class Referee {
     _versionCheck(party, members);
     _gameVersionCheck(party, members, gameId);
     final names = <Object?, Object?>{...party['names']! as Map, for (final b in bots) b['id']: b['name']};
-    final seats = [...members, for (final b in bots) b['id']! as String]..shuffle(_rng);
     final botSeats = {for (final b in bots) b['id']: b.cast<String, Object?>()};
+    for (final b in _fillers(game, count, names.values)) {
+      botSeats[b['id']] = b;
+      names[b['id']] = b['name'];
+    }
+    final seats = [...members, for (final id in botSeats.keys) id! as String]..shuffle(_rng);
     final match = await _newMatch(
       tx,
       game,
@@ -502,6 +506,25 @@ class Referee {
     _put(tx, 'parties/$partyId', party);
     _startPushes(tx, match);
     return match;
+  }
+
+  /// Bots for the seats [game] fills itself ([OnlineGame.fillTo]), [count]
+  /// taken already by people called [names]: only for that match, never in
+  /// the party.
+  List<Doc> _fillers(OnlineGame game, int count, Iterable<Object?> names) {
+    final free = [
+      for (final n in botNames)
+        if (!names.contains(n)) n,
+    ]..shuffle(_rng);
+    return [
+      for (var i = count; i < (game.fillTo ?? 0); i++)
+        {
+          'id': 'bot:fill:${_id()}',
+          'name': free[i],
+          'look': const ['cap', 'shades', 'fin', 'spiky'][_rng.nextInt(4)],
+          'difficulty': 'normal',
+        },
+    ];
   }
 
   /// What [game] may be played for: up to [maxStake], or a clocked
@@ -616,7 +639,8 @@ class Referee {
       throw RefereeError(400, e.message);
     }
     if (!game.aside(move)) (match['timeouts']! as List)[seat] = 0;
-    await _commit(tx, match, game, before, state, keepClock: game.aside(move));
+    final same = game.sameWait(before, state);
+    await _commit(tx, match, game, before, state, keepClock: same || game.aside(move), sameWait: same);
     return match;
   });
 
@@ -952,8 +976,13 @@ class Referee {
       ];
       _versionCheck(party, here);
       _gameVersionCheck(party, here, game.id);
-      final first = ((match['first'] as int? ?? 0) + 1) % seats.length;
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
+      for (final b in _fillers(game, seats.length, names.values)) {
+        seats.add('${b['id']}');
+        bots.add(b);
+        names['${b['id']}'] = b['name'];
+      }
+      final first = ((match['first'] as int? ?? 0) + 1) % seats.length;
       final next = await _newMatch(
         tx,
         game,
@@ -1205,6 +1234,7 @@ class Referee {
     Doc before,
     Doc state, {
     bool keepClock = false,
+    bool sameWait = false,
   }) async {
     if (game is ClockedGame) return _commitClocked(tx, match, game, before, state);
     final bots = match['bots']! as List;
@@ -1230,9 +1260,10 @@ class Referee {
     final result = game.result(state);
     if (result != null) {
       _finish(match, result, reason: result.draw ? 'draw' : 'won');
-    } else if (!keepClock || match['turn'] != game.turn(state)) {
+    } else if (sameWait && match['deadline'] != null) {
       match['turn'] = game.turn(state);
-      final t = game.turn(state);
+    } else if (!keepClock || match['turn'] != game.turn(state)) {
+      final t = match['turn'] = game.turn(state);
       final waits =
           wait != null && t != null && (bots[t] != null || standIns['$t'] != null || gone.contains(t));
       final own = game.turnTime(state);

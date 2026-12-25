@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/help/first_tips.dart';
+import '../../../core/online/online_link.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
@@ -20,7 +21,8 @@ import 'mahjong_tiles.dart';
 
 export 'mahjong_card.dart' show mahjongGuide;
 
-/// American Mahjong, you and three bots: one hand, or four. The walls and
+/// American Mahjong, you and three bots, or with your party (bots in the
+/// empty seats): one hand, or four. The walls and
 /// the dice, the Charleston, then draw and discard towards a line of the
 /// card ([MahjongCard], always a tap away).
 class MahjongScreen extends StatefulWidget {
@@ -32,7 +34,21 @@ class MahjongScreen extends StatefulWidget {
     this.seed,
     this.stake,
     this.options,
-  });
+  }) : link = null;
+
+  /// With your party, online (inside an [OnlineGameFrame]).
+  MahjongScreen.online({
+    super.key,
+    required OnlineLink this.link,
+    required StakeTicket this.stake,
+    this.pace = 1,
+    this.options,
+  }) : difficulty = Difficulty.normal,
+       hands = link.state['hands'] as int? ?? 1,
+       seed = null;
+
+  /// The party's game (null: against bots).
+  final OnlineLink? link;
 
   final Difficulty difficulty;
   final int hands;
@@ -61,7 +77,7 @@ class _MahjongScreenState extends State<MahjongScreen> {
         difficulty: widget.difficulty,
       );
 
-  late final BotGameSlot? _slot = BotGameSlot.of(context);
+  late final BotGameSlot? _slot = widget.link == null ? BotGameSlot.of(context) : null;
 
   /// The keyboard's place along your rack.
   final _focus = HandFocus();
@@ -75,6 +91,7 @@ class _MahjongScreenState extends State<MahjongScreen> {
     saved: _slot?.take(),
     options: widget.options ?? MjOptions.fromJson(_account.toolState('mahjong')),
     wantsIntro: () => !_account.sawTip('mahjong.intro'),
+    link: widget.link,
     onOptions: (o) => _account.saveToolState('mahjong', o.toJson()),
   )..addListener(_settle);
 
@@ -129,6 +146,8 @@ class _MahjongScreenState extends State<MahjongScreen> {
   };
 
   Future<void> _leave() async {
+    final link = widget.link;
+    if (link != null) return link.leave(context, _ticket, over: _c.game.isOver);
     if (_c.game.isOver || await confirmLeave(context, _ticket)) {
       if (mounted) Navigator.of(context).pop();
     }
@@ -166,8 +185,10 @@ class _MahjongScreenState extends State<MahjongScreen> {
                   GameLayout(
                     top: GameTopBar(
                       title: 'Mahjong',
-                      subtitle: widget.hands == 1
-                          ? '${_c.handLabel} · ${widget.difficulty.label}'
+                      subtitle: _c.clockLeft != null
+                          ? '${_c.handLabel} · ${_c.clockLeft}s'
+                          : widget.hands == 1
+                          ? '${_c.handLabel} · ${_c.online ? 'With your party' : widget.difficulty.label}'
                           : '${_c.handLabel} · you ${MahjongController.signed(you)}',
                       onLeave: _leave,
                       ticket: _ticket,
@@ -229,8 +250,8 @@ class _MahjongScreenState extends State<MahjongScreen> {
     const mahjong = MjCall.mahjong();
     final take = c.calls.where((x) => !x.mahjong).firstOrNull;
     final callM = c.calls.contains(mahjong);
-    final voting = c.stage == MjStage.charleston && g.phase == MjPhase.voting;
-    final courtesy = c.stage == MjStage.charleston && g.phase == MjPhase.courtesy;
+    final voting = c.stage == MjStage.charleston && !c.sent && g.phase == MjPhase.voting;
+    final courtesy = c.stage == MjStage.charleston && !c.sent && g.phase == MjPhase.courtesy;
     final pass = c.picking && c.whyNotPass == null ? c.passPicked : null;
     final VoidCallback? enter = c.stage == MjStage.calling
         ? (callM ? () => c.call(mahjong) : (take == null ? null : () => c.call(take)))
@@ -292,8 +313,10 @@ class _MahjongScreenState extends State<MahjongScreen> {
       won: won && !all,
       recap: _c.recap,
       extra: _Results(c: _c),
-      onAgain: _playAgain,
-      onLeave: () => Navigator.of(context).pop(),
+      onAgain: widget.link == null ? _playAgain : widget.link!.rematch,
+      againLabel: widget.link?.rematchLabel ?? 'Play again',
+      leaveLabel: widget.link == null ? 'Games' : 'Back to party',
+      onLeave: widget.link == null ? () => Navigator.of(context).pop() : _leave,
     );
   }
 }
@@ -800,7 +823,7 @@ class _PassSign extends StatelessWidget {
           Icons.arrow_upward_rounded,
           Icons.arrow_back_rounded,
         ][Mahjong.passSteps[g.passNo] - 1],
-        'Pass ${Mahjong.passNames[g.passNo]}',
+        'Pass ${Mahjong.passNames[min(g.passNo, 5)]}',
       ),
       MjPhase.voting => (Icons.replay_rounded, 'Once more round?'),
       _ => (Icons.swap_vert_rounded, 'Courtesy pass'),
@@ -1345,14 +1368,14 @@ class _Actions extends StatelessWidget {
                 padding: pad,
                 color: Toon.card,
                 tooltip: Desktop.keyTip('Stop here', 'X'),
-                onPressed: () => c.vote(false),
+                onPressed: c.sent ? null : () => c.vote(false),
                 child: _label('Stop here'),
               ),
               ToonButton(
                 key: const Key('go on'),
                 padding: pad,
                 tooltip: Desktop.keyTip('Go round again', 'G'),
-                onPressed: () => c.vote(true),
+                onPressed: c.sent ? null : () => c.vote(true),
                 child: _label('Go again'),
               ),
             ]);
@@ -1364,14 +1387,14 @@ class _Actions extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   color: n == 0 ? Toon.card : Toon.yellow,
                   tooltip: Desktop.keyTip(n == 0 ? 'No swap' : 'Swap $n', '$n'),
-                  onPressed: () => c.offerCourtesy(n),
+                  onPressed: c.sent ? null : () => c.offerCourtesy(n),
                   child: _label(n == 0 ? 'None' : '$n'),
                 ),
             ]);
           default:
             final n = c.picked.length;
             final courtesy = g.phase == MjPhase.courtesyPass;
-            final where = courtesy ? 'across' : Mahjong.passNames[g.passNo];
+            final where = courtesy ? 'across' : Mahjong.passNames[min(g.passNo, 5)];
             final blind = !courtesy && g.blindAllowed && n < 3;
             main.addAll([
               ToonButton(
@@ -1707,12 +1730,21 @@ class _HandOver extends StatelessWidget {
                     key: const Key('next hand'),
                     color: Toon.green,
                     tooltip: Desktop.keyTip(last ? 'Results' : 'Next hand', 'N'),
-                    onPressed: c.nextHand,
+                    onPressed: c.sent && !last ? null : c.nextHand,
                     child: Text(
-                      last ? 'Results' : 'Next hand',
+                      last ? 'Results' : (c.online && c.nextIn > 0 ? 'Next hand · ${c.nextIn}' : 'Next hand'),
                       style: Toon.text(17, weight: FontWeight.w700),
                     ),
                   ),
+                  if (c.online && !last) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      c.sent ? c.waitWords : 'It deals once everyone\'s ready, or when the time is up.',
+                      key: const Key('next wait'),
+                      textAlign: TextAlign.center,
+                      style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+                    ),
+                  ],
                 ],
               ),
             ),

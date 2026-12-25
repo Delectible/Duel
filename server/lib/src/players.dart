@@ -550,6 +550,7 @@ extension Players on Referee {
     'farkle': 'Farkle',
     'blackjack': 'Blackjack Showdown',
     'tourney': 'the poker tournament',
+    'mahjong': 'Mahjong',
   };
 
   /// A party game has started: tell the people in it who aren't in the app.

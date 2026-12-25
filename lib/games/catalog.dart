@@ -722,6 +722,11 @@ final games = <GameInfo>[
     ),
     open: (setup, stake, hands) =>
         MahjongScreen(difficulty: setup.difficulty, stake: stake, hands: hands ?? 4),
+    openOnline: (party) => OnlineGameFrame(
+      party: party,
+      gameId: 'mahjong',
+      builder: (link, ticket) => MahjongScreen.online(link: link, stake: ticket),
+    ),
   ),
   GameInfo(
     id: 'connect4',

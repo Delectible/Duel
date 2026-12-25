@@ -485,7 +485,7 @@ class _BjScreenState extends State<BjScreen> {
     final mine = stacks[c.youSeat];
     final places = placesFrom(stacks);
     final first = c.seats[most.contains(c.youSeat) ? c.youSeat : most.first].persona;
-    final names = ShowdownController.namesOf([
+    final names = namesOf([
       if (most.contains(c.youSeat)) 'You',
       for (final i in most)
         if (i != c.youSeat) c.seats[i].persona.name,

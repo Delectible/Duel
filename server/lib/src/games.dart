@@ -5,6 +5,7 @@ import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 
 import 'bj_showdown.dart';
 import 'card_games.dart';
+import 'mahjong_game.dart';
 import 'party_games.dart';
 import 'poker_game.dart';
 import 'store.dart';
@@ -50,6 +51,10 @@ abstract class OnlineGame {
   /// (Spades: 2 or 4).
   Set<int>? get counts => null;
 
+  /// Bots take the seats left empty up to this many (Mahjong always has
+  /// four). Null: only who's in the party plays.
+  int? get fillTo => null;
+
   /// A new game for [players] seats; [first] seat starts; [humans] are the
   /// seats people sit in (the rest are bots); [options] are the game's own
   /// (Spades: the target score).
@@ -83,6 +88,11 @@ abstract class OnlineGame {
   /// A move made out of turn that doesn't touch whose turn it is (Hold'em:
   /// showing your cards after a hand): the clock keeps running.
   bool aside(Doc move) => false;
+
+  /// [after] is still the same wait as [before] (Mahjong: everyone's
+  /// choosing at once, and one more has): the clock everyone has goes on,
+  /// whoever it's down to now.
+  bool sameWait(Doc before, Doc after) => false;
 
   Result? result(Doc state);
 
@@ -238,4 +248,5 @@ const onlineGames = <String, OnlineGame>{
   'farkle': FarkleOnline(),
   'blackjack': BjShowdown(),
   'tourney': TourneyGame(),
+  'mahjong': MahjongOnline(),
 };

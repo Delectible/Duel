@@ -167,6 +167,10 @@ class LineChip extends StatelessWidget {
   );
 }
 
+/// "Sam", "Sam and Alex", "Sam, Alex and Kai".
+String namesOf(List<String> names) =>
+    names.length <= 1 ? names.join() : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+
 /// A party game waiting on someone else's move says so once it has been a
 /// while, with their clock: "Waiting for Sam… 23", then "Sam's time is
 /// up…" until the referee has moved for them. Never dead air: a long
@@ -175,7 +179,13 @@ class LineChip extends StatelessWidget {
 /// while the line is down); nothing in the tree, and no redraws, until
 /// the wait has lasted [after].
 class WaitingOn extends StatefulWidget {
-  const WaitingOn({super.key, required this.party, this.after = const Duration(seconds: 10), this.top = 50});
+  const WaitingOn({
+    super.key,
+    required this.party,
+    this.after = const Duration(seconds: 10),
+    this.top = 50,
+    this.names,
+  });
 
   final PartyService party;
 
@@ -184,6 +194,10 @@ class WaitingOn extends StatefulWidget {
 
   /// As [ReconnectingBar.top].
   final double top;
+
+  /// Everyone being waited for, when the game knows better than whose turn
+  /// it is ([OnlineLink.waitingFor]; null: whose turn it is).
+  final List<String>? Function()? names;
 
   @override
   State<WaitingOn> createState() => _WaitingOnState();
@@ -220,12 +234,13 @@ class _WaitingOnState extends State<WaitingOn> {
     final left = party.turnMsLeft, heard = party.turnHeard;
     if (m == null || left == null || heard == null || party.trouble) return null;
     if (m['paused'] != null || !party.inGame) return null;
+    final several = widget.names?.call();
     final turn = m['turn'];
-    if (turn is! int || turn == party.seat) return null;
+    if (turn is! int || (several == null && turn == party.seat) || (several?.isEmpty ?? false)) return null;
     final bots = (m['bots'] as List?) ?? const [];
-    if ((turn < bots.length && bots[turn] != null) || party.standIn(turn)) return null;
+    if (several == null && ((turn < bots.length && bots[turn] != null) || party.standIn(turn))) return null;
     if (party.clockNow.difference(heard) < widget.after) return null;
-    final name = party.nameAt(turn);
+    final name = several == null ? party.nameAt(turn) : namesOf(several);
     final secs = (left / 1000).ceil();
     return secs > 0 ? 'Waiting for $name… $secs' : '$name’s time is up…';
   }

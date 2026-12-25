@@ -13,6 +13,7 @@ export 'src/firestore_store.dart';
 export 'src/games.dart';
 export 'src/games_proof.dart';
 export 'src/google_client.dart';
+export 'src/mahjong_game.dart';
 export 'src/mod_desk.dart';
 export 'src/mod_password.dart';
 export 'src/name_screen.dart';

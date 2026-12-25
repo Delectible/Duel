@@ -6,6 +6,8 @@ import 'tiles.dart';
 export 'card.dart';
 export 'tiles.dart';
 
+part 'mahjong_phone.dart';
+
 /// How much of the Charleston (the passing of tiles before play) a game
 /// has.
 enum Charleston {
@@ -229,6 +231,16 @@ class Mahjong {
     final rng = Random(seed);
     this.firstDealer = firstDealer ?? rng.nextInt(4);
     _deal();
+  }
+
+  /// A phone's copy of a table the referee runs ([MjPhone] feeds it): no
+  /// seed, nothing dealt yet, others' tiles unknown ([mjHidden]).
+  Mahjong._phone({required int first, required this.rules, MjCard? card})
+    : seed = 0,
+      card = card ?? duelCard {
+    firstDealer = first;
+    dealer = first;
+    hand = -1;
   }
 
   static const players = 4;
@@ -501,7 +513,7 @@ class Mahjong {
       case 'w':
         _declare(m['p']! as int);
       case 'j':
-        _exchange(m['p']! as int, m['s']! as int, m['e']! as int);
+        _exchange(m['p']! as int, m['s']! as int, m['e']! as int, m['r'] as int?);
       case 'c':
         final raw = (m['c'] as Map?) ?? const {};
         _resolve({for (final e in raw.entries) int.parse('${e.key}'): MjCall.parse('${e.value}')});
@@ -680,10 +692,14 @@ class Mahjong {
     _win(p, _calledFrom, drawn ?? concealed[p].last);
   }
 
-  void _exchange(int p, int seat, int index) {
+  /// [tile]: the very tile swapped in (a flower has eight pictures); null:
+  /// the first that fits.
+  void _exchange(int p, int seat, int index, [int? tile]) {
     if (!exchangeOptions(p).contains((seat, index))) throw StateError('$p can\'t take that joker');
     final e = exposed[seat][index];
-    final real = concealed[p].firstWhere((t) => kindOf(t) == e.kind);
+    final real = tile ?? concealed[p].firstWhere((t) => kindOf(t) == e.kind);
+    if (kindOf(real) != e.kind || !concealed[p].contains(real))
+      throw ArgumentError('$p has no ${tileName(real)}');
     concealed[p]
       ..remove(real)
       ..add(mjJokerTile);

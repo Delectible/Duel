@@ -7,6 +7,8 @@ import 'package:duel_engine/mahjong/mahjong_bot.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
+import '../../../core/online/online_link.dart';
+import '../../../core/online/reconnecting.dart' show namesOf;
 import '../../../core/recap/recap.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/bot_game_save.dart';
@@ -17,6 +19,8 @@ import '../../../core/table/banter.dart';
 import '../mahjong_banter.dart';
 import '../mahjong_notes.dart';
 import 'mahjong_tiles.dart';
+
+part 'mahjong_online.dart';
 
 enum MjStage {
   /// The start: walls, dice, the break, the deal.
@@ -129,9 +133,9 @@ String awayWords(int away) => away >= mjNever
     ? 'Mahjong!'
     : '$away away';
 
-/// Runs a game of American Mahjong against three bots for the table
-/// screen. Seat 0 is you; play goes 0 → 1 (on your right) → 2 (across) →
-/// 3 (on your left).
+/// Runs a game of American Mahjong for the table screen, against three
+/// bots or with friends ([link]; `mahjong_online.dart`). Seat 0 is you;
+/// play goes 0 → 1 (on your right) → 2 (across) → 3 (on your left).
 class MahjongController extends ChangeNotifier implements Resumable {
   MahjongController({
     required this.difficulty,
@@ -143,9 +147,18 @@ class MahjongController extends ChangeNotifier implements Resumable {
     this.options = const MjOptions(),
     this.wantsIntro,
     this.onOptions,
+    this.link,
   }) : _rng = rng ?? Random() {
-    _start(saved);
+    link == null ? _start(saved) : _startOnline();
   }
+
+  /// The party's game (null: against bots).
+  final OnlineLink? link;
+  bool get online => link != null;
+
+  /// Online: your side of the referee's table, and where it stands.
+  MjPhone? _phone;
+  final _net = _Net();
 
   final Difficulty difficulty;
 
@@ -213,8 +226,8 @@ class MahjongController extends ChangeNotifier implements Resumable {
   Map<int, MjCall> _botCalls = const {};
 
   /// How long you have to call for an exposure (Mahjong waits for you).
-  Duration get callTime => Duration(milliseconds: (9000 * pace).round());
-  bool get callTimed => pace > 0 && !calls.contains(const MjCall.mahjong());
+  Duration get callTime => Duration(milliseconds: online ? _net.callMs : (9000 * pace).round());
+  bool get callTimed => pace > 0 && (online || !calls.contains(const MjCall.mahjong()));
 
   /// Changes with each call window (restarts its clock).
   int callId = 0;
@@ -321,7 +334,8 @@ class MahjongController extends ChangeNotifier implements Resumable {
   /// A new hand is dealt in the engine: the table catches up, step by step.
   void _beginHand() {
     round++;
-    _auto = false;
+    // (Skip for good, online: your passes are picked for you.)
+    _auto = online && options.start == MjStart.skip;
     _busy = false;
     speech.clear();
     picked.clear();
@@ -427,7 +441,11 @@ class MahjongController extends ChangeNotifier implements Resumable {
 
   /// Whether Skip is on offer: the start is running, or the passing is.
   bool get canSkip =>
-      !intro && !_busy && (stage == MjStage.opening || (stage == MjStage.charleston && game.passingPhase));
+      !intro &&
+      !_busy &&
+      !sent &&
+      !(online && _auto) &&
+      (stage == MjStage.opening || (stage == MjStage.charleston && game.passingPhase));
 
   /// Skip: straight to play. Whatever is left of the Charleston is passed
   /// for you the way a careful player would, and stops as soon as it may.
@@ -575,6 +593,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
       stage == MjStage.charleston &&
       !_busy &&
       !_auto &&
+      !sent &&
       (game.phase == MjPhase.passing || (game.phase == MjPhase.courtesyPass && game.courtesyCount(0) > 0));
 
   int get pickCount => game.phase == MjPhase.courtesyPass ? game.courtesyCount(0) : 3;
@@ -635,6 +654,11 @@ class MahjongController extends ChangeNotifier implements Resumable {
     leavingTo = g.passTo(0);
     picked.clear();
     _busy = true;
+    if (online) {
+      _answer({'k': courtesy ? 'y' : 'x', 't': own});
+      // (What comes back waits for them to be off the rack.)
+      _net.idle = false;
+    }
     Haptics.tap();
     Sound.play(Sfx.tile);
     _notify();
@@ -645,6 +669,10 @@ class MahjongController extends ChangeNotifier implements Resumable {
       ];
       leaving = const {};
       _busy = false;
+      if (online) {
+        _notify();
+        return _step();
+      }
       _pass(own, courtesy: courtesy);
       _syncRack(from: from);
       Sound.play(Sfx.tile, gain: 0.8);
@@ -665,7 +693,8 @@ class MahjongController extends ChangeNotifier implements Resumable {
   /// After the first Charleston: go round again, or stop here?
   void vote(bool goOn) {
     final g = game;
-    if (stage != MjStage.charleston || g.phase != MjPhase.voting || _busy) return;
+    if (stage != MjStage.charleston || g.phase != MjPhase.voting || _busy || sent) return;
+    if (online) return _chose({'k': 'v', 'go': goOn});
     final votes = [goOn, for (var p = 1; p < 4; p++) _bots[p]!.goOn(g, p)];
     g.vote(votes);
     for (var p = 1; p < 4; p++) {
@@ -679,7 +708,8 @@ class MahjongController extends ChangeNotifier implements Resumable {
   /// The courtesy pass: how many you'd swap with the player across.
   void offerCourtesy(int n) {
     final g = game;
-    if (stage != MjStage.charleston || g.phase != MjPhase.courtesy || _busy) return;
+    if (stage != MjStage.charleston || g.phase != MjPhase.courtesy || _busy || sent) return;
+    if (online) return _chose({'k': 'q', 'n': n.clamp(0, 3)});
     g.courtesyWants([n.clamp(0, 3), for (var p = 1; p < 4; p++) _bots[p]!.courtesyWant(g, p)]);
     final agreed = g.courtesy[0];
     if (n > 0) _say(2, agreed == 0 ? 'None for me, thanks.' : (agreed < n ? 'I can do $agreed.' : 'Deal.'));
@@ -728,9 +758,12 @@ class MahjongController extends ChangeNotifier implements Resumable {
           picking ||
           (stage == MjStage.charleston &&
               !_busy &&
+              !sent &&
+              !_auto &&
               (game.phase == MjPhase.voting || game.phase == MjPhase.courtesy)));
 
   void _step() {
+    if (online) return _stepOnline();
     final g = game;
     switch (g.phase) {
       case MjPhase.handOver || MjPhase.over:
@@ -816,37 +849,11 @@ class MahjongController extends ChangeNotifier implements Resumable {
   /// Why calling the discard for a group of [size] would help, and whether
   /// that's for a line you pinned (null: it wouldn't, much).
   (String, bool)? _callHelps(int size) {
-    final g = game;
-    final t = g.discard!;
-    final kind = kindOf(t);
-    final counts = countsOf(g.concealed[0]);
-    var now = mjNever;
-    for (final i in g.card.instances) {
-      now = min(now, i.distance(counts, g.exposed[0]));
-    }
-    // As the call would leave things: real tiles first, then jokers.
-    var need = size - 1;
-    final real = min(need, counts[kind]);
-    counts[kind] -= real;
-    need -= real;
-    counts[mjJoker] -= need;
-    final after = [...g.exposed[0], Exposure(kind, List.filled(size, t))];
-    for (final id in pins) {
-      final line = g.card.byId[id]!;
-      final (i, d) = g.card.closest(line, counts, after);
-      if (d < mjNever && i.needOf(kind) == size) {
-        return ('It fits your pinned ${line.section.title} line.', true);
-      }
-    }
-    var best = mjNever;
-    CardLine? line;
-    for (final i in g.card.instances) {
-      if (i.line.concealed || !i.groupOf(kind) || i.needOf(kind) != size) continue;
-      final d = i.distance(counts, after);
-      if (d < best) (best, line) = (d, i.line);
-    }
-    if (line == null || best > now) return null;
-    return ('That leaves you ${awayWords(best)} on a ${line.section.title} line.', false);
+    final h = callHelps(game, 0, size, pins: pins);
+    if (h == null) return null;
+    return h.pinned
+        ? ('It fits your pinned ${h.line.section.title} line.', true)
+        : ('That leaves you ${awayWords(h.away)} on a ${h.line.section.title} line.', false);
   }
 
   /// Settles the discard with [claims] (yours among them, or not).
@@ -864,6 +871,12 @@ class MahjongController extends ChangeNotifier implements Resumable {
     final g = game;
     final before = g.events.length;
     g.apply(m);
+    _played(before);
+  }
+
+  /// The table catches up with what happened since event [before].
+  void _played(int before) {
+    final g = game;
     var delay = 480;
     for (final e in g.events.sublist(before)) {
       switch (e) {
@@ -918,7 +931,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
       for (final r in rack)
         if (r.id != id) r,
     ];
-    _play({'k': 'd', 'p': 0, 't': t.tile});
+    _own({'k': 'd', 'p': 0, 't': t.tile});
   }
 
   void discardLifted() {
@@ -938,7 +951,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
   void declareWin() {
     if (!canWinNow) return;
     _timer?.cancel();
-    _play({'k': 'w', 'p': 0});
+    _own({'k': 'w', 'p': 0});
   }
 
   /// Jokers you could take now: whose exposure (seat, which one).
@@ -947,14 +960,18 @@ class MahjongController extends ChangeNotifier implements Resumable {
   void exchange(int seat, int index) {
     if (!swaps.contains((seat, index))) return;
     _timer?.cancel();
-    _play({'k': 'j', 'p': 0, 's': seat, 'e': index});
+    _own({'k': 'j', 'p': 0, 's': seat, 'e': index});
   }
+
+  /// A move on your own turn.
+  void _own(Map<String, Object?> m) => online ? _ownOnline(m) : _play(m);
 
   /// Make a call on the discard.
   void call(MjCall c) {
     if (stage != MjStage.calling || !calls.contains(c)) return;
     _timer?.cancel();
     stage = MjStage.playing;
+    if (online) return _called(c);
     _settle({..._botCalls, 0: c});
   }
 
@@ -963,6 +980,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
     if (stage != MjStage.calling) return;
     _timer?.cancel();
     stage = MjStage.playing;
+    if (online) return _called(null);
     _settle(_botCalls);
   }
 
@@ -977,6 +995,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
       _notify();
       return;
     }
+    if (online) return _readyForNext();
     game.nextHand(charleston: options.start.rule);
     _beginHand();
   }
@@ -1151,7 +1170,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
 
   String _their(int p) => p == 0 ? 'your' : '${personas[p].name}\'s';
 
-  String get handLabel => hands == 1 ? 'One hand' : 'Hand ${game.hand + 1} of $hands';
+  String get handLabel => hands == 1 ? 'One hand' : 'Hand ${max(game.hand, 0) + 1} of $hands';
 
   /// Where a seat sits, as you see it.
   static const sides = ['you', 'on your right', 'across', 'on your left'];
@@ -1159,6 +1178,9 @@ class MahjongController extends ChangeNotifier implements Resumable {
   /// One line on what's going on and what you can do.
   String commentary() {
     final g = game;
+    if (online) {
+      if (_onlineWords() case final words?) return words;
+    }
     switch (stage) {
       case MjStage.opening:
         final east = g.dealer == 0 ? 'You are' : '${name(g.dealer)} is';
@@ -1181,7 +1203,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
                 ? 'The others swap their tiles.'
                 : 'Pick $n tile${n == 1 ? '' : 's'} to swap with ${name(2)}, across.';
           default:
-            final where = '${Mahjong.passNames[g.passNo]}, to ${name(g.passTo(0))}';
+            final where = '${Mahjong.passNames[min(g.passNo, 5)]}, to ${name(g.passTo(0))}';
             final head =
                 '${g.passNo >= 3 ? 'Second Charleston' : 'Charleston'}, pass ${g.passNo % 3 + 1} of 3';
             return g.blindAllowed
@@ -1247,7 +1269,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
             line: '${signed(game.scores[p])} pts',
             traits: traits[p],
             you: p == 0,
-            bot: p != 0,
+            bot: online ? link!.isBot(p) : p != 0,
           ),
       ],
     );
@@ -1260,6 +1282,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
     _disposed = true;
     _timer?.cancel();
     _quiet?.cancel();
+    _stopOnline();
     super.dispose();
   }
 }

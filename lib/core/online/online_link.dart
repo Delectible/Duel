@@ -254,6 +254,11 @@ class OnlineLink {
 
   VoidCallback? onReset;
 
+  /// Who the table is waiting for, when it isn't just whoever's turn it is
+  /// (several choosing at once): their names, for the note a long wait
+  /// brings up ([WaitingOn]). Empty: nobody to name (you, or it's a secret).
+  List<String> Function()? waitingFor;
+
   /// Seconds left on whoever's turn it is (the referee's allowance, counted
   /// by the party from when this phone heard of the turn: a table rebuilt
   /// mid-turn carries on the same clock).
@@ -496,7 +501,8 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
           KeyedSubtree(key: ValueKey('$_matchId-$_resets'), child: widget.builder(link, ticket)),
           ReconnectingBar(on: party.trouble),
           // A long wait on someone else says whose, and for how much longer.
-          if (m?['id'] == _matchId && party.inGame && !left) WaitingOn(party: party),
+          if (m?['id'] == _matchId && party.inGame && !left)
+            WaitingOn(party: party, names: () => _link?.waitingFor?.call()),
           // Left on another device (or timed out for good): not yours to play.
           if (left)
             Positioned.fill(

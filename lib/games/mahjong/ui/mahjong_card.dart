@@ -484,7 +484,10 @@ class MjOptionsPicker extends StatelessWidget {
             onChanged: (s) => c.setOptions(o.copyWith(start: s)),
           ),
           const SizedBox(height: 3),
-          Text('${o.start.about}${midGame ? ' From the next hand.' : ''}', style: Toon.note),
+          Text(
+            '${c.online ? (o.start == MjStart.skip ? 'Your passes are picked for you.' : 'Pass your own tiles.') : o.start.about}${midGame ? ' From the next hand.' : ''}',
+            style: Toon.note,
+          ),
           const SizedBox(height: 10),
           Text('Hints', style: Toon.text(15, weight: FontWeight.w700)),
           const SizedBox(height: 4),

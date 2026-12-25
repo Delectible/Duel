@@ -459,10 +459,6 @@ class ShowdownController extends BjController {
   /// What [seat] is called here.
   String nameOf(int seat) => seat == youSeat ? 'you' : seats[seat].persona.name;
 
-  /// "Sam", "Sam and Alex", "Sam, Alex and Kai".
-  static String namesOf(List<String> names) =>
-      names.length <= 1 ? names.join() : '${names.take(names.length - 1).join(', ')} and ${names.last}';
-
   /// Betting: the seats (not you) whose bets aren't in yet.
   List<int> get stillToBet {
     if (over || _playing || _s['phase'] != 'betting' || _shown < _log.length) return const [];
