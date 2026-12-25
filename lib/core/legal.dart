@@ -27,6 +27,18 @@ abstract final class Legal {
   /// The Play Store package (never changes).
   static const playPackage = 'com.dingo.duel';
 
+  /// Duel is public on Google Play. Until it is, Play shows its page to
+  /// testers only ("not found" to everyone else), so the browser doesn't
+  /// send people there. OWNER: true at the public release (with the button
+  /// in `web/about/index.html`).
+  static bool playPublic = false;
+
+  /// Where someone without the app gets it: until it's public, the page
+  /// testers join on.
+  static String get playUrl => playPublic
+      ? 'https://play.google.com/store/apps/details?id=$playPackage'
+      : 'https://play.google.com/apps/testing/$playPackage';
+
   /// The site the invite links and these pages hang off (the same as
   /// `JoinLink.site`).
   static const site = 'https://duel.dingodigital.app';

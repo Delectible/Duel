@@ -129,6 +129,7 @@ upload key on Play.
 - [ ] App Store Connect listing, privacy labels (section 4), App Review.
   The words are in `fastlane/metadata/ios/` (name, subtitle, keywords,
   description, review notes): paste them in.
+- [ ] `Legal.playPublic = true` (the browser's Google Play line).
 - [ ] `web/about/index.html`: uncomment the Android button, and say so for
   iPhone once its page exists.
   (L / C)

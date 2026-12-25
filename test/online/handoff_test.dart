@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/legal.dart';
 import 'package:duel/core/online/handoff_link.dart';
 import 'package:duel/core/online/screen_kind.dart';
 import 'package:duel/core/session/play_setup.dart';
@@ -173,6 +174,8 @@ void main() {
       kind == ScreenKind.desktop ? useDesktop(tester, size) : usePhone(tester, size);
       ScreenKind.debugHere = kind;
       addTearDown(() => ScreenKind.debugHere = null);
+      Legal.playPublic = true;
+      addTearDown(() => Legal.playPublic = false);
       final opened = <String>[];
       final before = LinkCodeCard.open;
       LinkCodeCard.open = (url) async => opened.add(url);

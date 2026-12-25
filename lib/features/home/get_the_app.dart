@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/account/account.dart';
 import '../../core/debug/web_info.dart';
+import '../../core/legal.dart';
 import '../../core/online/party.dart';
 import '../../core/online/screen_kind.dart';
 import '../../core/online/social.dart';
@@ -30,7 +31,6 @@ class GetTheApp extends StatefulWidget {
   bool get standalone => atHome ?? WebInfo.standalone;
 
   static const tip = 'web.getApp';
-  static final play = Uri.parse('https://play.google.com/store/apps/details?id=com.dingo.duel');
 
   @override
   State<GetTheApp> createState() => _GetTheAppState();
@@ -85,7 +85,11 @@ class _GetTheAppState extends State<GetTheApp> {
   Widget _line(BuildContext context, Account account, bool iphone) {
     // Online: the app as the same player (name, friends, balance, the
     // party you're in), not a stranger's fresh install.
+    // (No app to send a phone to while Play's page is for testers only; a
+    // computer's code opens in a phone's browser just as well.)
+    if (!iphone && !Legal.playPublic && ScreenKind.here != ScreenKind.desktop) return const SizedBox.shrink();
     if (!iphone && Social.of(PartyScope.of(context)) != null) return _carryOn(context, account);
+    if (!iphone && !Legal.playPublic) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: ToonBox(
@@ -110,7 +114,7 @@ class _GetTheAppState extends State<GetTheApp> {
             else
               TextButton(
                 key: const Key('get the app go'),
-                onPressed: () => unawaited(launchUrl(GetTheApp.play, webOnlyWindowName: '_blank')),
+                onPressed: () => unawaited(launchUrl(Uri.parse(Legal.playUrl), webOnlyWindowName: '_blank')),
                 child: Text('Google Play', style: Toon.text(15, color: Toon.purple)),
               ),
             IconButton(

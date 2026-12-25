@@ -914,7 +914,11 @@ Bots first; online with a party comes later (each needs the referee).
   notes for the reviewer.
 - [~] **88.5 A page about Duel** at duel.dingodigital.app/about, for search
   engines and both stores.
-- [~] **88.6 Store pictures**: two styles to choose from.
+- [~] **88.6 Store pictures**: Luca picked A, bold colour. Seven pictures for
+  Play (phone, both tablet sizes, a new banner) and the App Store (iPhone
+  6.9 inch, iPad 13 inch), made by `tool/store/pictures.cjs` from the app.
+- [~] **88.7 No link to a Play page only testers can see** in the browser,
+  until the public release (`Legal.playPublic`).
 
 ### 87. Duel at full speed inside Dingo Digital (requested 2026-12-25, through the hub)
 

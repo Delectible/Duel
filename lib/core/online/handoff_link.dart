@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../legal.dart';
 import '../web/web_page.dart';
 import 'join_link.dart';
 
@@ -15,8 +16,6 @@ import 'join_link.dart';
 abstract final class HandoffLink {
   static String url(String code) => '${JoinLink.site}/l/$code';
 
-  static const _play = 'https://play.google.com/store/apps/details?id=com.dingo.duel';
-
   /// The same link for a button in an Android browser: opens Duel with
   /// it, or Google Play if Duel isn't there yet. (A plain link to our own
   /// site stays in the browser: Chrome doesn't hand those to an app.) It
@@ -24,7 +23,7 @@ abstract final class HandoffLink {
   /// and nobody sees it.
   static String intent(String code) =>
       'intent://duel.darkroomcamera.app/l/$code#Intent;scheme=https;package=com.dingo.duel;'
-      'S.browser_fallback_url=${Uri.encodeComponent(_play)};end';
+      'S.browser_fallback_url=${Uri.encodeComponent(Legal.playUrl)};end';
 
   /// The link code in [link] (`/l/CODE`, or the whole address), or null.
   static String? codeIn(String? link) {

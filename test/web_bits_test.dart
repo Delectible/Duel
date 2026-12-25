@@ -1,4 +1,5 @@
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/legal.dart';
 import 'package:duel/features/home/get_the_app.dart';
 import 'package:duel/main.dart';
 import 'package:flutter/material.dart';
@@ -38,8 +39,13 @@ void main() {
         home: Scaffold(body: GetTheApp(web: web)),
       ),
     );
+    await tester.pumpWidget(app(true));
+    expect(find.byKey(const Key('get the app')), findsNothing, reason: 'Play shows it to testers only');
+    Legal.playPublic = true;
+    addTearDown(() => Legal.playPublic = false);
     await tester.pumpWidget(app(false));
     expect(find.byKey(const Key('get the app')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(app(true));
     expect(find.byKey(const Key('get the app')), findsOneWidget);
     expect(find.text('Google Play'), findsOneWidget);
