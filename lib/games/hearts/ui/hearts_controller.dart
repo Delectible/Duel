@@ -303,6 +303,7 @@ class HeartsController extends ChangeNotifier implements Resumable {
   void nextHand() {
     if (stage != HeartsStage.handOver) return;
     _timer?.cancel();
+    _countedDown();
     // (Online, your next cards normally came as this hand ended.)
     if (link case final link? when !link.holds(game.tricks)) {
       return link.until(() => link.holds(game.tricks), nextHand);
@@ -322,9 +323,49 @@ class HeartsController extends ChangeNotifier implements Resumable {
     if (!_disposed) notifyListeners();
   }
 
-  /// How long the scores stay up online before the next hand comes along
-  /// by itself: nobody waits long on someone who's still reading.
-  static const readScores = Duration(seconds: 8);
+  /// Online: seconds until the next hand comes up by itself (it's dealt
+  /// already, and nobody plays until everyone has passed).
+  int? nextIn;
+  Timer? _counting;
+  static const scoresFor = 15;
+
+  void _countDown() {
+    if (_counting != null) return;
+    nextIn = scoresFor;
+    _counting = awakeTimer(const Duration(seconds: 1), (_) {
+      nextIn = nextIn! - 1;
+      if (nextIn! <= 0) return nextHand();
+      _notify();
+    });
+  }
+
+  void _countedDown() {
+    _counting?.cancel();
+    _counting = null;
+    nextIn = null;
+  }
+
+  /// Between hands online: who the table waits for meanwhile (the next
+  /// hand's passing is open already), by name.
+  String get scoresNote {
+    final link = this.link!, m = link.party.match, turn = m?['turn'];
+    if (m?['status'] != 'live' || turn is! int) return 'The next hand comes up by itself.';
+    // No passing next, or everyone has: it's down to whoever is to play.
+    if (link.next() != null) {
+      return turn == link.party.seat
+          ? 'The table is waiting for your card.'
+          : '${link.party.nameAt(turn)} is up in the next hand.';
+    }
+    final done = {for (final p in (link.state['ready'] as List?) ?? const []) link.local(p as int)};
+    if (done.contains(0)) return 'The next hand comes up by itself.';
+    final others = [
+      for (var p = 1; p < players; p++)
+        if (link.person(p) && !done.contains(p)) personas[p].name,
+    ];
+    return others.isEmpty
+        ? 'The table is waiting for you to pass.'
+        : 'Everyone passes three next. Waiting for you and ${_and(others)}.';
+  }
 
   void _step() {
     final g = game;
@@ -340,7 +381,9 @@ class HeartsController extends ChangeNotifier implements Resumable {
         if (stage != HeartsStage.handOver) _handSound();
         stage = HeartsStage.handOver;
         _notify();
-        if (link != null) _after(watching ? 5000 : readScores.inMilliseconds, nextHand);
+        // Watching: nobody to tap Next hand; the scores stay up a while.
+        if (watching) _after(5000, nextHand);
+        if (link != null && !watching) _countDown();
       case HeartsPhase.pass:
         _passStep();
       case HeartsPhase.play:
@@ -402,7 +445,9 @@ class HeartsController extends ChangeNotifier implements Resumable {
   }
 
   void _onServer() {
-    if (_disposed || stage != HeartsStage.passing) return;
+    if (_disposed) return;
+    if (stage == HeartsStage.handOver) return _notify(); // (the scores name who's awaited)
+    if (stage != HeartsStage.passing) return;
     final had = ready.length;
     _readServer();
     if (ready.length != had) Sound.play(Sfx.deal);
@@ -466,6 +511,15 @@ class HeartsController extends ChangeNotifier implements Resumable {
     ];
     return people.isEmpty ? left : people;
   }
+
+  /// The people the table waits for now, by name (none: you, or a bot).
+  List<String> get waitingNames => [
+    if (stage == HeartsStage.passing && !yourPick)
+      for (final p in stillPicking)
+        if (link?.person(p) ?? false) personas[p].name,
+    if (stage == HeartsStage.playing && !isYou(game.turn) && (link?.person(game.turn) ?? false))
+      personas[game.turn].name,
+  ];
 
   // --- Play --------------------------------------------------------------------
 
@@ -612,6 +666,7 @@ class HeartsController extends ChangeNotifier implements Resumable {
   @override
   void dispose() {
     _disposed = true;
+    _counting?.cancel();
     link?.party.removeListener(_onServer);
     _timer?.cancel();
     _quiet?.cancel();

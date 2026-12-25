@@ -105,8 +105,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Tap three cards in your hand first'), findsOneWidget);
     expect(c.yourPick, isTrue);
-    await tester.pump(const Duration(seconds: 6)); // the note goes
-    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100)); // the note goes
+    }
     final hand = [for (final e in live().evaluate()) e.widget.key!];
     for (final k in hand.take(4)) {
       final f = find.byKey(k);
@@ -199,7 +200,8 @@ void main() {
           }
         }
         expect(checked, greaterThan(3));
-        expect(shown, greaterThan(0), reason: 'there is room for it');
+        // (Three players on the smallest phone: no room, so nothing's said.)
+        if (bots != 2 || phone != 'small') expect(shown, greaterThan(0), reason: 'there is room for it');
       });
     }
   }

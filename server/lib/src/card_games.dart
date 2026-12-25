@@ -627,7 +627,7 @@ class HeartsGame extends SeededCardGame<Hearts> {
     final n = after['n']! as int, each = n * Hearts.tricksFor(n);
     // A hand ended: time to read the scores.
     int hands(Doc s) => (s['moves']! as List).where((m) => (m as Map)['kind'] == 'play').length ~/ each;
-    return super.show(before, after) + Duration(milliseconds: (hands(after) - hands(before)) * 8000);
+    return super.show(before, after) + Duration(milliseconds: (hands(after) - hands(before)) * 15000);
   }
 }
 

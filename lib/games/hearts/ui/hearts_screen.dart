@@ -605,8 +605,8 @@ class _Hand extends StatelessWidget {
         final n = hand.length;
         // Many cards on a narrow phone (17 with three players): a bit
         // smaller, so each still shows its whole corner.
-        final w = min(cardWidth, (box.maxWidth - 12) / (1 + 0.37 * (n - 1)));
-        final room = box.maxWidth - 12 - w;
+        final w = min(cardWidth, (box.maxWidth - 16) / (1 + 0.42 * (n - 1)));
+        final room = box.maxWidth - 16 - w;
         final step = n <= 1 ? 0.0 : min(w * 0.62, room / (n - 1));
         final total = w + step * (n - 1);
         final left = (box.maxWidth - total) / 2;
@@ -820,15 +820,14 @@ class _HandResult extends StatelessWidget {
                         key: const Key('next hand'),
                         color: Toon.green,
                         onPressed: c.nextHand,
-                        child: const Text('Next hand'),
+                        child: Text(c.nextIn == null ? 'Next hand' : 'Next hand · ${c.nextIn}'),
                       ),
-                    // (Online for everyone: nobody holds the table up.)
-                    if (c.link != null) ...[
-                      const SizedBox(height: 6),
+                    if (c.nextIn != null) ...[
+                      const SizedBox(height: 8),
                       Text(
-                        'The next hand starts by itself in a few seconds.',
+                        c.scoresNote,
                         textAlign: TextAlign.center,
-                        style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                        style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
                       ),
                     ],
                   ],

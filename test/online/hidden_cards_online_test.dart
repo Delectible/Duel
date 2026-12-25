@@ -124,7 +124,7 @@ void main() {
     final turn = sim.serverMatch!['turn']! as int;
     final late = (sim.serverMatch!['seats']! as List)[turn] == 'luca' ? luca : sam;
     final early = late == luca ? sam : luca;
-    final waitedFor = late == luca ? 'Luca' : 'Sam', waiting = late == luca ? 'Sam' : 'Luca';
+    final waitedFor = late == luca ? 'luca' : 'sam', waiting = late == luca ? 'sam' : 'luca';
     final gave = early.game.hands[0].take(3).toList();
     gave.forEach(early.toggle);
     early.pass();
@@ -132,6 +132,8 @@ void main() {
     expect(early.commentary(), 'Yours are picked. Waiting for $waitedFor to pick three cards…');
     await sim.wait(2000);
     expect(early.stage, HeartsStage.passing);
+    expect(early.waitingNames, [waitedFor]);
+    expect(late.waitingNames, isEmpty);
     expect(early.commentary(), contains('Waiting for $waitedFor'));
     expect([for (var p = 0; p < 4; p++) early.ready.contains(p)].where((r) => r), hasLength(3));
     final there = late.personas.indexWhere((p) => p.name == waiting);
@@ -151,7 +153,7 @@ void main() {
 
     late.game.hands[0].take(3).toList().forEach(late.toggle);
     late.pass();
-    for (var t = 0; t < 8000 && early.game.received[0].isEmpty; t += 50) {
+    for (var t = 0; t < 8000 && (early.game.received[0].isEmpty || late.game.received[0].isEmpty); t += 50) {
       await sim.wait(50);
     }
     for (final c in [early, late]) {
@@ -163,6 +165,40 @@ void main() {
         isEmpty,
       );
     }
+    for (final t in tables.values) {
+      t.c.dispose();
+    }
+    await sim.dispose();
+  });
+
+  testWidgets('hearts: the scores online count down to the next hand and say who is awaited', (tester) async {
+    final sim = Sim(tester, seed: 5);
+    final tables = await open(sim, 'hearts', bots: 2);
+    final luca = (tables['luca']! as _Hearts).c, sam = (tables['sam']! as _Hearts).c;
+    for (var t = 0; t < 600000 && luca.stage != HeartsStage.handOver; t += 100) {
+      await sim.wait(100, step: 100);
+      for (final t in tables.values) {
+        if (t.yours && !t.link.party.busy && (t as _Hearts).c.stage != HeartsStage.handOver) t.act();
+      }
+    }
+    expect(luca.nextIn, greaterThan(10));
+    expect(luca.scoresNote, 'Everyone passes three next. Waiting for you and sam.');
+    // Sam goes on and passes; Luca reads.
+    for (var t = 0; t < 3000 && sam.stage != HeartsStage.handOver; t += 50) {
+      await sim.wait(50);
+    }
+    sam.nextHand();
+    for (var t = 0; t < 3000 && !sam.yourPick; t += 50) {
+      await sim.wait(50);
+    }
+    tables['sam']!.act();
+    await sim.wait(1500);
+    expect(luca.stage, HeartsStage.handOver);
+    expect(luca.scoresNote, 'The table is waiting for you to pass.');
+    expect(sam.commentary(), 'Yours are picked. Waiting for luca to pick three cards…');
+    await sim.wait(15000);
+    expect(luca.yourPick, isTrue, reason: 'by itself');
+    expect(luca.nextIn, isNull);
     for (final t in tables.values) {
       t.c.dispose();
     }
