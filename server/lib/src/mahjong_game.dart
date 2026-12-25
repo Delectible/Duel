@@ -320,8 +320,9 @@ class MahjongOnline extends OnlineGame {
     if (g.canDeclare(seat)) return {'k': 'w', 'auto': true};
     final drawn = g.drawn;
     // (It may have gone for a joker since.)
-    if (drawn != null && !isJoker(drawn) && g.concealed[seat].contains(drawn))
+    if (drawn != null && !isJoker(drawn) && g.concealed[seat].contains(drawn)) {
       return {'k': 'd', 't': drawn, 'auto': true};
+    }
     // (No Mahjong and no swap left out: a bot's turn may be either.)
     final spare = MahjongBot(difficulty: Difficulty.normal, rng: rng).spare(g, seat);
     return {'k': 'd', 't': spare, 'auto': true};
