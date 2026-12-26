@@ -19,6 +19,7 @@ import '../sound/sound.dart';
 import '../theme/poker_room.dart';
 import '../store/cosmetics.dart';
 import '../store/daily.dart';
+import '../store/gameplay.dart';
 import '../store/shop.dart';
 import '../theme/toon.dart';
 
@@ -1050,6 +1051,23 @@ class Account extends ChangeNotifier {
     if (wear) this.wear(item);
     return done;
   }
+
+  /// The Gameplay shelf: bought once, kept with everything else you own.
+  bool ownsGameplay(GameplayItem item) => _owned.contains(item.key);
+
+  /// Buys [item]; false if it's yours already or you're short.
+  bool buyGameplay(GameplayItem item) {
+    if (ownsGameplay(item) || balance < item.price) return false;
+    _change(() {
+      _unsynced -= item.price;
+      _owned.add(item.key);
+    });
+    return true;
+  }
+
+  /// The Extra Hard bots are yours.
+  bool get hasExtraHard => ownsGameplay(extraHard);
+  bool buyExtraHard() => buyGameplay(extraHard);
 
   /// Puts on an item you own.
   void wear(ShopItem item) {

@@ -4,6 +4,7 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/home/home_screen.dart';
+import 'package:duel/features/profile/face_screen.dart';
 import 'package:duel/features/profile/profile_screen.dart';
 import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel/features/tabletop/scorer/scorer_screen.dart';
@@ -59,6 +60,10 @@ void main() {
           ('settings', const SettingsScreen()),
           ('performance', const PerformanceScreen()),
           ('store', const StoreScreen(tab: StoreTab.face)),
+          ('store_records', const StoreScreen(tab: StoreTab.music)),
+          ('store_gameplay', const StoreScreen(tab: StoreTab.gameplay)),
+          ('store_sets', const StoreScreen(tab: StoreTab.sets)),
+          ('face', const FaceScreen()),
           ('lounge', const LoungeScreen()),
           ('cash_lobby', CashLobbyScreen(now: () => 0)),
           ('bj_lobby', BjLobby(seed: 2, now: () => 0)),
