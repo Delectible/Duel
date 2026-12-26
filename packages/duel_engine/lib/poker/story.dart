@@ -279,8 +279,9 @@ List<String> tableStory({
     if (who.isNotEmpty) lines.add('You knocked out ${_list(who)}.');
   } else {
     final outYou = events.whereType<KnockOut>().where((k) => k.out == 0 && k.by != null).firstOrNull;
-    if (outYou != null)
+    if (outYou != null) {
       lines.add('${outYou.byName ?? names[outYou.by!]} sent you home on hand ${outYou.handNumber}.');
+    }
   }
   final comeback = events.whereType<Comeback>().firstOrNull;
   if (comeback != null) {
