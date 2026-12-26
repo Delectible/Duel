@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:duel_engine/blitz/blitz.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -230,6 +231,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
                       stage: _stage,
                     ),
                     commentary: CommentaryStrip(
+                      trailing: _c.link == null ? const AutoSkipPill() : null,
                       text: _c.commentary(),
                       yourMove: _c.yourTurn || _c.sent != null,
                       leading: Icon(

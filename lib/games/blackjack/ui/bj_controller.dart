@@ -8,6 +8,7 @@ import 'package:duel_engine/blackjack/second_chance.dart';
 import 'package:duel_engine/blackjack/showdown.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/account/account.dart';
@@ -248,11 +249,16 @@ class BjController extends ChangeNotifier {
     _next = f;
     // Skip: everything goes quickly until it's your move (or the round's
     // over).
-    final wait = hurrying ? min(ms, 120) : ms;
+    final wait = hurrying || _autoSkips ? min(ms, 120) : ms;
     _timer = GameTimer(Duration(milliseconds: (wait * pace).round()), () {
       if (!_disposed) f();
     });
   }
+
+  /// Auto Skip: the same, every time (tables against bots).
+  bool get _autoSkips =>
+      AutoSkip.on && canAutoSkip && !yourTurn && (phase == BjPhase.playing || phase == BjPhase.dealer);
+  bool get canAutoSkip => true;
 
   VoidCallback? _next;
 
@@ -262,7 +268,11 @@ class BjController extends ChangeNotifier {
 
   /// Others are playing (or the dealer is) and can be hurried along.
   bool get canHurry =>
-      !hurrying && !yourTurn && (phase == BjPhase.playing || phase == BjPhase.dealer) && _next != null;
+      !hurrying &&
+      !_autoSkips &&
+      !yourTurn &&
+      (phase == BjPhase.playing || phase == BjPhase.dealer) &&
+      _next != null;
 
   void hurry() {
     if (!canHurry) return;

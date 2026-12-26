@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:duel_engine/bank/bank.dart';
 import 'package:duel_engine/bank/bank_bot.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
@@ -235,7 +236,21 @@ class BankController extends ChangeNotifier implements Resumable {
     _notify();
   }
 
-  void _after(int ms, VoidCallback f) {
+  /// [ms] as it'll be waited: a bot's turn goes quicker with [AutoSkip].
+  int _rush(int ms) {
+    if (link != null) return ms;
+    return game.banked[0] && !game.roundOver ? AutoSkip.ms(ms) : ms;
+  }
+
+  /// How long the dice tumble: shorter in a round you've banked in.
+  int get diceMs => _rushDice ? AutoSkip.dice(diceRollMs) : diceRollMs;
+  bool get _rushDice => link == null && game.banked[0];
+
+  void _afterThrow(int ms, VoidCallback f) => _wait(ms, f);
+
+  void _after(int ms, VoidCallback f) => _wait(_rush(ms), f);
+
+  void _wait(int ms, VoidCallback f) {
     _timer?.cancel();
     _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
       if (!_disposed) f();
@@ -334,11 +349,11 @@ class BankController extends ChangeNotifier implements Resumable {
     _record({'k': 'roll', 'a': a, 'b': b});
     _tally.rolled(game, roller, r);
     if (!_threw) Sound.dice(landMs: null);
-    Sound.later(Sfx.diceLand, diceHitMs);
+    Sound.later(Sfx.diceLand, diceHitMs * diceMs ~/ diceRollMs);
     _threw = false;
     _notify();
     // The dice land, then the news.
-    _after(diceRollMs + 30, () {
+    _afterThrow(diceMs + 30, () {
       tumbling = false;
       _land(r);
     });
@@ -399,7 +414,7 @@ class BankController extends ChangeNotifier implements Resumable {
     for (final p in order) {
       t += 150 + _rng.nextInt(400);
       _quick.add(
-        GameTimer(Duration(milliseconds: (t * pace).round()), () {
+        GameTimer(Duration(milliseconds: (_rush(t) * pace).round()), () {
           if (_disposed || game.roundOver || !game.canBank(p)) return;
           if (_bots[p]!.wantsToBank(game)) _bank(p);
         }),

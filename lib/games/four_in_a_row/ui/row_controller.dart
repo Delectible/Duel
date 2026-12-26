@@ -3,6 +3,7 @@ import '../../../core/session/away.dart';
 import 'dart:isolate';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
@@ -169,7 +170,7 @@ class RowController extends ChangeNotifier implements RowTable, Resumable {
   void _botMove() {
     thinking = true;
     _notify();
-    final wait = Duration(milliseconds: ((500 + _rng.nextInt(400)) * pace).round());
+    final wait = Duration(milliseconds: (AutoSkip.ms(500 + _rng.nextInt(400)) * pace).round());
     _timer = GameTimer(wait, () async {
       if (_disposed) return;
       int col;

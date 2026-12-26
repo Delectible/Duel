@@ -153,9 +153,21 @@ sealed class StoryEvent {
   static StoryEvent? fromJson(Object? j) {
     final v = j! as List;
     return switch (v[0]) {
-      'pot' => BigPot(v[1] as int, v[2] as int, v[3] as String?, v[4] as int),
+      'pot' => BigPot(
+        v[1] as int,
+        v[2] as int,
+        v[3] as String?,
+        v[4] as int,
+        v.elementAtOrNull(5) as String?,
+      ),
       'beat' => BadBeat(v[1] as int, v[2] as int, (v[3] as num).toDouble()),
-      'out' => KnockOut(v[1] as int, v[2] as int?, v[3] as int),
+      'out' => KnockOut(
+        v[1] as int,
+        v[2] as int?,
+        v[3] as int,
+        name: v.elementAtOrNull(4) as String?,
+        byName: v.elementAtOrNull(5) as String?,
+      ),
       'bluff' => Bluff(v[1] as int, v[2] as int),
       'back' => Comeback((v[1] as num).toDouble()),
       _ => null,
@@ -163,15 +175,23 @@ sealed class StoryEvent {
   }
 
   List<Object?> toJson() => switch (this) {
-    BigPot(:final winner, :final amount, :final hand, :final handNumber) => [
+    BigPot(:final winner, :final amount, :final hand, :final handNumber, :final name) => [
       'pot',
       winner,
       amount,
       hand,
       handNumber,
+      ?name,
     ],
     BadBeat(:final winner, :final loser, :final chance) => ['beat', winner, loser, chance],
-    KnockOut(:final out, :final by, :final handNumber) => ['out', out, by, handNumber],
+    KnockOut(:final out, :final by, :final handNumber, :final name, :final byName) => [
+      'out',
+      out,
+      by,
+      handNumber,
+      name,
+      byName,
+    ],
     Bluff(:final seat, :final amount) => ['bluff', seat, amount],
     Comeback(:final low) => ['back', low],
   };
@@ -179,9 +199,13 @@ sealed class StoryEvent {
 
 /// [winner] won the biggest pot with [hand] (null: everyone folded).
 class BigPot extends StoryEvent {
-  const BigPot(this.winner, this.amount, this.hand, this.handNumber);
+  const BigPot(this.winner, this.amount, this.hand, this.handNumber, [this.name]);
   final int winner, amount, handNumber;
   final String? hand;
+
+  /// The winner's name then (in a tournament somebody else may sit there
+  /// by the end).
+  final String? name;
 }
 
 /// [winner] won an all-in with only [chance] to win against [loser].
@@ -193,9 +217,12 @@ class BadBeat extends StoryEvent {
 
 /// [by] knocked [out] out on hand [handNumber].
 class KnockOut extends StoryEvent {
-  const KnockOut(this.out, this.by, this.handNumber);
+  const KnockOut(this.out, this.by, this.handNumber, {this.name, this.byName});
   final int out, handNumber;
   final int? by;
+
+  /// Their names then, as [BigPot.name].
+  final String? name, byName;
 }
 
 /// [seat] won [amount] with nothing.
@@ -232,7 +259,7 @@ List<String> tableStory({
   );
   if (big != null) {
     lines.add(
-      'The biggest pot, ${_c(big.amount)} on hand ${big.handNumber}, went to ${n(big.winner)}'
+      'The biggest pot, ${_c(big.amount)} on hand ${big.handNumber}, went to ${big.winner == 0 ? 'you' : big.name ?? n(big.winner)}'
       '${big.hand == null ? ' without a showdown' : ' with ${big.hand!.toLowerCase()}'}.',
     );
   }
@@ -248,11 +275,12 @@ List<String> tableStory({
   }
   final yourKos = events.whereType<KnockOut>().where((k) => k.by == 0).toList();
   if (yourKos.isNotEmpty) {
-    final who = yourKos.map((k) => names[k.out]).toList();
-    lines.add('You knocked out ${_list(who)}.');
+    final who = {for (final k in yourKos) k.name ?? names[k.out]}.where((w) => w.isNotEmpty).toList();
+    if (who.isNotEmpty) lines.add('You knocked out ${_list(who)}.');
   } else {
     final outYou = events.whereType<KnockOut>().where((k) => k.out == 0 && k.by != null).firstOrNull;
-    if (outYou != null) lines.add('${names[outYou.by!]} sent you home on hand ${outYou.handNumber}.');
+    if (outYou != null)
+      lines.add('${outYou.byName ?? names[outYou.by!]} sent you home on hand ${outYou.handNumber}.');
   }
   final comeback = events.whereType<Comeback>().firstOrNull;
   if (comeback != null) {

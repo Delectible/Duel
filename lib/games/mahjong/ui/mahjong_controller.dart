@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/mahjong/mahjong.dart';
 import 'package:duel_engine/mahjong/mahjong_bot.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
@@ -484,9 +485,17 @@ class MahjongController extends ChangeNotifier implements Resumable {
     return mjSetSize - [for (var p = 0; p < 4; p++) dealtTo(p)].reduce((a, b) => a + b);
   }
 
+  /// [ms] as it'll be waited: a bot's turn goes quicker with [AutoSkip].
+  int _rush(int ms) {
+    if (link != null) return ms;
+    return (stage == MjStage.playing || stage == MjStage.charleston) && !yourMove && !intro
+        ? AutoSkip.ms(ms)
+        : ms;
+  }
+
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (_rush(ms) * pace).round()), () {
       if (!_disposed) f();
     });
   }

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/farkle/farkle.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -188,6 +189,7 @@ class _FarkleScreenState extends State<FarkleScreen> {
                     stage: _stage,
                   ),
                   commentary: CommentaryStrip(
+                    trailing: _c.link == null ? const AutoSkipPill() : null,
                     text: _c.commentary(),
                     yourMove: _c.canRoll || _c.canPick,
                     leading: ScorePill(value: _c.game.scores[0], label: 'score', format: chips, minWidth: 54),
@@ -312,6 +314,7 @@ class _Table extends StatelessWidget {
                             ThrownDice(
                               values: g.rolled,
                               roll: c.rollId,
+                              time: c.diceMs,
                               size: die,
                               area: area,
                               picked: c.picked,

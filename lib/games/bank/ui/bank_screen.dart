@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:duel_engine/bank/bank.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
@@ -177,6 +178,7 @@ class _BankScreenState extends State<BankScreen> {
                     stage: _stage,
                   ),
                   commentary: CommentaryStrip(
+                    trailing: _c.link == null ? const AutoSkipPill() : null,
                     text: _c.commentary(),
                     yourMove: _c.yourRoll || _c.canBank,
                     leading: ScorePill(value: _c.game.scores[0], label: 'score'),
@@ -302,7 +304,7 @@ class _Table extends StatelessWidget {
                     children: [
                       safetyChip(g),
                       SizedBox(height: dice * 0.45),
-                      RollingDice(a: r?.a ?? 6, b: r?.b ?? 6, roll: c.rollId, size: dice),
+                      RollingDice(a: r?.a ?? 6, b: r?.b ?? 6, roll: c.rollId, size: dice, time: c.diceMs),
                       const SizedBox(height: 12),
                       Text(
                         'BANK',

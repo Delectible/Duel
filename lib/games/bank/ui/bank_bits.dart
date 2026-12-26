@@ -25,7 +25,11 @@ class RollingDice extends StatelessWidget {
     required this.roll,
     this.size = 80,
     this.color,
+    this.time = diceRollMs,
   });
+
+  /// How long the throw takes (milliseconds).
+  final int time;
 
   final int a, b;
 
@@ -43,7 +47,7 @@ class RollingDice extends StatelessWidget {
       child: TweenAnimationBuilder<double>(
         key: ValueKey('roll$roll'),
         tween: Tween(begin: roll == 0 ? 1 : 0, end: 1),
-        duration: const Duration(milliseconds: diceRollMs),
+        duration: Duration(milliseconds: time),
         builder: (context, t, _) {
           final ms = t * diceRollMs;
           final landed = t >= 1;

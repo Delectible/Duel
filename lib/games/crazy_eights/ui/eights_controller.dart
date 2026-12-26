@@ -2,6 +2,7 @@ import 'dart:async';
 import '../../../core/session/away.dart';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:duel_engine/cards.dart';
@@ -211,9 +212,15 @@ class EightsController extends ChangeNotifier implements Resumable {
     _notify();
   }
 
+  /// [ms] as it'll be waited: a bot's turn goes quicker with [AutoSkip].
+  int _rush(int ms) {
+    if (link != null) return ms;
+    return phase == EightsPhase.playing && !yourTurn ? AutoSkip.ms(ms) : ms;
+  }
+
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (_rush(ms) * pace).round()), () {
       if (!_disposed) f();
     });
   }

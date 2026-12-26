@@ -89,6 +89,9 @@ class OnlineBjController extends BjController {
   BjMove? _sentMove;
 
   @override
+  bool get canAutoSkip => false;
+
+  @override
   BjMove? get sent => _sending ? _sentMove : null;
 
   /// Insurance answered (on its way): the question goes at once.

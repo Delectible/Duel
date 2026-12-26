@@ -2,6 +2,7 @@ import 'dart:async';
 import '../../../core/session/away.dart';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:duel_engine/cards.dart';
@@ -592,7 +593,15 @@ class PokerController extends ChangeNotifier {
       }
     }
     if (winners.length == 1 && total >= h.bigBlind * 10) {
-      events.add(BigPot(winners.single, total, r.showdown ? main.hand?.describe() : null, handNumber));
+      events.add(
+        BigPot(
+          winners.single,
+          total,
+          r.showdown ? main.hand?.describe() : null,
+          handNumber,
+          personas[winners.single].name,
+        ),
+      );
     }
     if (winners.length == 1 && _allInOdds.length >= 2) {
       final w = winners.single, chance = _allInOdds[w];
@@ -643,7 +652,15 @@ class PokerController extends ChangeNotifier {
     final by = main != null && main.winners.length == 1 ? game.handSeats[main.winners.single] : null;
     if (finale) _finaleTalk(by);
     for (final seat in justBusted) {
-      events.add(KnockOut(seat, by, handNumber));
+      events.add(
+        KnockOut(
+          seat,
+          by,
+          handNumber,
+          name: personas[seat].name,
+          byName: by == null ? null : personas[by].name,
+        ),
+      );
       if (seat == bountySeat) {
         bountyBy = by;
         if (by == 0) _found(Achievement.bounty);
@@ -1054,7 +1071,7 @@ class PokerController extends ChangeNotifier {
       _talkAbout(seat, h, youBet: youBet);
       _afterMove();
     };
-    _after(hurrying ? 250 + _rng.nextInt(200) : thinkTime(decision.tempo), _botMove!);
+    _after(hurrying || AutoSkip.on ? 250 + _rng.nextInt(200) : thinkTime(decision.tempo), _botMove!);
   }
 
   /// A bot's thinking time from its tempo (0 snap .. 1 tank): 2 to 10
@@ -1171,6 +1188,9 @@ class PokerController extends ChangeNotifier {
   /// last one's result on their screen (it goes by itself after a while).
   bool stillReading(int seat) => false;
   VoidCallback? _botMove;
+
+  /// Tables against bots: Auto Skip can be switched on.
+  bool get canAutoSkip => _offline;
 
   /// A bot is thinking and can be hurried along.
   bool get canHurry => phase == TablePhase.acting && _botMove != null && !hurrying;

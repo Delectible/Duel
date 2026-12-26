@@ -1,3 +1,4 @@
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -386,16 +387,19 @@ class _ActionBarState extends State<ActionBar> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: Toon.text(17, color: Toon.muted),
+          // (On its side the two buttons take the row; the seat's own "…"
+          // says who's thinking.)
+          if (!(c.canHurry && c.canAutoSkip && !AccountScope.of(context).autoSkip && SidePanel.of(context)))
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: Toon.text(17, color: Toon.muted),
+              ),
             ),
-          ),
           // Bots take their time; this hurries them along.
-          if (c.canHurry) ...[
+          if (c.canHurry && !(c.canAutoSkip && AccountScope.of(context).autoSkip)) ...[
             const SizedBox(width: 10),
             ToonButton(
               key: const Key('hurry'),
@@ -413,6 +417,15 @@ class _ActionBarState extends State<ActionBar> {
                 ],
               ),
             ),
+            if (c.canAutoSkip) ...[
+              const SizedBox(width: 8),
+              AutoSkipButton(
+                size: 15,
+                onChanged: (on) {
+                  if (on) c.hurry();
+                },
+              ),
+            ],
           ],
         ],
       ),

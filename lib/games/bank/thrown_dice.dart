@@ -27,7 +27,11 @@ class ThrownDice extends StatelessWidget {
     this.onTap,
     this.color,
     this.buzz = false,
+    this.time = throwMs,
   });
+
+  /// How long the throw takes (milliseconds).
+  final int time;
 
   final List<int> values;
   final int roll;
@@ -81,7 +85,7 @@ class ThrownDice extends StatelessWidget {
       child: TweenAnimationBuilder<double>(
         key: ValueKey('throw$roll'),
         tween: Tween(begin: roll == 0 ? 1 : 0, end: 1),
-        duration: const Duration(milliseconds: throwMs),
+        duration: Duration(milliseconds: time),
         onEnd: buzz && roll != 0 ? Haptics.confirm : null,
         builder: (context, t, _) {
           final ms = t * throwMs;

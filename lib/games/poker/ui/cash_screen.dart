@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/poker/cash.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import '../../../features/friends/other_devices.dart';
 import '../../../features/settings/sound_controls.dart';
@@ -411,7 +412,10 @@ class _CashScreenState extends State<CashScreen> {
                       final felt = cashFelt(stake);
                       return GoldCards(
                         on: felt.gold,
-                        child: TableView(c: _c, felt: felt),
+                        child: StopSkippingCorner(
+                          show: _c.canAutoSkip,
+                          child: TableView(c: _c, felt: felt),
+                        ),
                       );
                     },
                   ),

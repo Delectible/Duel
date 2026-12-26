@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 import 'package:duel_engine/goofspiel/gops_bot.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
@@ -188,9 +189,15 @@ class GopsController extends ChangeNotifier implements Resumable {
     _notify();
   }
 
+  /// [ms] as it'll be waited: a bot's turn goes quicker with [AutoSkip].
+  int _rush(int ms) {
+    if (link != null) return ms;
+    return phase == GopsPhase.bidding ? AutoSkip.ms(ms) : ms;
+  }
+
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (_rush(ms) * pace).round()), () {
       if (!_disposed) f();
     });
   }
@@ -287,7 +294,7 @@ class GopsController extends ChangeNotifier implements Resumable {
     for (var p = 1; p < players; p++) {
       final think = 700 + _rng.nextInt(big ? 2200 : 1400);
       _botTimers.add(
-        GameTimer(Duration(milliseconds: (think * pace).round()), () {
+        GameTimer(Duration(milliseconds: (AutoSkip.ms(think) * pace).round()), () {
           if (_disposed || phase != GopsPhase.bidding) return;
           ready.add(p);
           Sound.play(Sfx.deal);

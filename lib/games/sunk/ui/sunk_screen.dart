@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/sunk/sunk.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -198,6 +199,7 @@ class _SunkScreenState extends State<SunkScreen> with SlowTickerProviderStateMix
                     stage: _stage,
                   ),
                   commentary: CommentaryStrip(
+                    trailing: _c.link == null ? const AutoSkipPill() : null,
                     text: _c.commentary(),
                     yourMove: _c.yourTurn,
                     leading: ScorePill(value: _c.view.scores[0], label: 'score'),

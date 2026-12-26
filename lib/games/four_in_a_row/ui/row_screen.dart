@@ -3,6 +3,7 @@ import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
@@ -289,6 +290,7 @@ class _RowScreenState extends State<RowScreen> {
                           ),
                         ],
                         child: CommentaryStrip(
+                          trailing: _online == null ? const AutoSkipPill() : null,
                           text: _c.commentary(),
                           yourMove: _c.yourTurn,
                           leading: _Disc(

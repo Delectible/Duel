@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/hearts/hearts.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -205,6 +206,7 @@ class _HeartsScreenState extends State<HeartsScreen> {
                         ),
                       ],
                       child: CommentaryStrip(
+                        trailing: _c.link == null ? const AutoSkipPill() : null,
                         text: _c.commentary(),
                         yourMove: _c.yourPick || _c.yourPlay,
                         leading: ScorePill(

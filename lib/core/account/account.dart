@@ -214,6 +214,11 @@ class Account extends ChangeNotifier {
   bool get fourColours => _fourColours;
   bool _fourColours = false;
   set fourColours(bool v) => _change(() => _fourColours = v);
+
+  /// Auto Skip: the bots' turns go by quickly, in every game.
+  bool get autoSkip => _autoSkip;
+  bool _autoSkip = false;
+  set autoSkip(bool v) => _change(() => _autoSkip = v);
   bool get marks => _marks;
   bool _marks = false;
   set marks(bool v) => _change(() => _marks = v);
@@ -273,6 +278,7 @@ class Account extends ChangeNotifier {
     if (_reduceMotion) 'calm': true,
     if (_fourColours) 'suits4': true,
     if (_marks) 'marks': true,
+    if (_autoSkip) 'skip': true,
     if (_pinned.isNotEmpty) 'pins': _pinned,
     if (_lastTabs.isNotEmpty) 'tabs': _lastTabs,
     if (_notes.isNotEmpty) 'notes': {..._notes},
@@ -295,6 +301,7 @@ class Account extends ChangeNotifier {
     _reduceMotion = false;
     _fourColours = false;
     _marks = false;
+    _autoSkip = false;
     _pinned.clear();
     _lastTabs.clear();
     _notes.clear();
@@ -314,6 +321,7 @@ class Account extends ChangeNotifier {
     _reduceMotion = j['calm'] == true;
     _fourColours = j['suits4'] == true;
     _marks = j['marks'] == true;
+    _autoSkip = j['skip'] == true;
     _pinned.addAll(((j['pins'] as List?) ?? const []).whereType<String>());
     ((j['tabs'] as Map?) ?? const {}).forEach((k, v) {
       if (v is String) _lastTabs['$k'] = v;

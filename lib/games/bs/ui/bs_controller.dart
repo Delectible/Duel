@@ -9,6 +9,7 @@ import 'package:duel_engine/bs/bs_phone.dart';
 import 'package:duel_engine/bs/bs_talk.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
@@ -361,9 +362,15 @@ class BsController extends ChangeNotifier implements Resumable {
     _notify();
   }
 
+  /// [ms] as it'll be waited: a bot's turn goes quicker with [AutoSkip].
+  int _rush(int ms) {
+    if (link != null) return ms;
+    return stage == BsStage.playing && !yourTurn && !canAnswer && !feeding ? AutoSkip.ms(ms) : ms;
+  }
+
   void _after(int ms, VoidCallback f) {
     _timer?.cancel();
-    _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
+    _timer = GameTimer(Duration(milliseconds: (_rush(ms) * pace).round()), () {
       if (!_disposed) f();
     });
   }

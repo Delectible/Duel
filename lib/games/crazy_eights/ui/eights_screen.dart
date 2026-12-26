@@ -3,6 +3,7 @@ import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -256,6 +257,7 @@ class _Commentary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CommentaryStrip(
+    trailing: c.link == null ? const AutoSkipPill() : null,
     text: c.commentary(),
     yourMove: c.yourTurn || c.drawing,
     leading: Tooltip(

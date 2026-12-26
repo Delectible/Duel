@@ -374,11 +374,14 @@ class GameTopBar extends StatelessWidget {
 /// ticks ([Haptics]); nothing loops, so a waiting table stays still. A line
 /// too long for its room is set smaller rather than cut short.
 class CommentaryStrip extends StatefulWidget {
-  const CommentaryStrip({super.key, required this.text, required this.yourMove, this.leading});
+  const CommentaryStrip({super.key, required this.text, required this.yourMove, this.leading, this.trailing});
 
   final String text;
   final bool yourMove;
   final Widget? leading;
+
+  /// At its end: Auto Skip, against bots.
+  final Widget? trailing;
 
   @override
   State<CommentaryStrip> createState() => _CommentaryStripState();
@@ -491,6 +494,7 @@ class _CommentaryStripState extends State<CommentaryStrip> with SingleTickerProv
                   ),
                 ),
               ),
+              if (widget.trailing != null) ...[const SizedBox(width: 8), widget.trailing!],
             ],
           ),
         ),

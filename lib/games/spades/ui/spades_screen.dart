@@ -4,6 +4,7 @@ import '../../../core/session/bot_game_save.dart';
 import 'dart:async';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -216,6 +217,7 @@ class _SpadesScreenState extends State<SpadesScreen> {
                         ),
                       ],
                       child: CommentaryStrip(
+                        trailing: _c.link == null ? const AutoSkipPill() : null,
                         text: _c.commentary(),
                         yourMove: _c.yourBidTurn || _c.yourPlay,
                         leading: _Scores(c: _c),

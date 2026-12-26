@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -209,6 +210,7 @@ class _GopsScreenState extends State<GopsScreen> {
                       ),
                     ],
                     child: CommentaryStrip(
+                      trailing: _c.link == null ? const AutoSkipPill() : null,
                       text: _c.commentary(),
                       yourMove: _c.canBid,
                       leading: _Leaders(c: _c),

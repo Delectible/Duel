@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -286,6 +287,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     Motion.userReduce = widget.account.reduceMotion;
     Sight.fourColours = widget.account.fourColours;
     Sight.marks = widget.account.marks;
+    AutoSkip.on = widget.account.autoSkip;
     Sound.volume = widget.account.volume;
     Music.set(widget.account.music, widget.account.musicVolume);
   }

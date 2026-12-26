@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/liars/liars.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -222,6 +223,7 @@ class _LiarsScreenState extends State<LiarsScreen> {
                         ),
                     ],
                     child: CommentaryStrip(
+                      trailing: _c.link == null ? const AutoSkipPill() : null,
                       text: _c.commentary(),
                       yourMove: _c.yourTurn,
                       leading: ScorePill(value: _c.game.totalDice, label: 'dice', plain: true, minWidth: 52),

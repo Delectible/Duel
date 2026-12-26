@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/farkle/farkle.dart';
 import 'package:duel_engine/farkle/farkle_bot.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatars/faces.dart';
@@ -272,7 +273,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
       if (moves.lastOrNull?['k'] == 'roll') {
         phase = FarklePhase.tumbling;
         rollId++;
-        _after(throwMs + 40, _landed);
+        _wait(diceMs + 40, _landed);
         return;
       }
     }
@@ -294,7 +295,18 @@ class FarkleController extends ChangeNotifier implements Resumable {
     _picks.clear();
   }
 
-  void _after(int ms, VoidCallback f) {
+  /// [ms] as it'll be waited: a bot's turn goes quicker with [AutoSkip].
+  int _rush(int ms) {
+    if (link != null) return ms;
+    return !yours && phase != FarklePhase.over ? AutoSkip.ms(ms) : ms;
+  }
+
+  /// How long the dice tumble: a bot's are quicker with [AutoSkip].
+  int get diceMs => link == null && !yours ? AutoSkip.dice(throwMs) : throwMs;
+
+  void _after(int ms, VoidCallback f) => _wait(_rush(ms), f);
+
+  void _wait(int ms, VoidCallback f) {
     _timer?.cancel();
     _timer = GameTimer(Duration(milliseconds: (ms * pace).round()), () {
       if (!_disposed) f();
@@ -339,9 +351,9 @@ class FarkleController extends ChangeNotifier implements Resumable {
     _moves.add({'k': 'roll', 'dice': dice});
     rollId++;
     phase = FarklePhase.tumbling;
-    Sound.dice();
+    Sound.dice(landMs: diceMs * 700 ~/ throwMs);
     _notify();
-    _after(throwMs + 40, _landed);
+    _wait(diceMs + 40, _landed);
   }
 
   void _landed() {
@@ -376,7 +388,7 @@ class FarkleController extends ChangeNotifier implements Resumable {
     for (final i in c.keep) {
       t += 260;
       _picks.add(
-        GameTimer(Duration(milliseconds: (t * pace).round()), () {
+        GameTimer(Duration(milliseconds: (_rush(t) * pace).round()), () {
           if (_disposed || phase != FarklePhase.choosing) return;
           picked.add(i);
           Sound.play(Sfx.place, gain: 0.5);

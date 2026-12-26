@@ -2,6 +2,7 @@ import 'package:duel/core/theme/desktop.dart';
 import 'dart:async';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import '../../../features/settings/sound_controls.dart';
 
@@ -668,12 +669,15 @@ class _PokerScreenState extends State<PokerScreen> {
                         tips: _tips(),
                         child: TableInfo(c: _c),
                       ),
-                      table: widget.lounge?.finale ?? false
-                          // The Final Table: its own dark felt, gold-trimmed cards.
-                          ? GoldCards(
-                              child: TableView(c: _c, felt: Felt.finale),
-                            )
-                          : TableView(c: _c, felt: _c.isDraw ? Felt.draw : Felt.green),
+                      table: StopSkippingCorner(
+                        show: _c.canAutoSkip && !_c.spectating,
+                        child: widget.lounge?.finale ?? false
+                            // The Final Table: its own dark felt, gold-trimmed cards.
+                            ? GoldCards(
+                                child: TableView(c: _c, felt: Felt.finale),
+                              )
+                            : TableView(c: _c, felt: _c.isDraw ? Felt.draw : Felt.green),
+                      ),
                       controls: ActionBar(c: _c),
                       // A tournament on its side: the news desk.
                       panelExtra: _c is TourneyView ? TourneyNews(feed: (_c as TourneyView).feed) : null,

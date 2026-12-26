@@ -6,6 +6,7 @@ import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/blackjack/showdown.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/help/first_tips.dart';
@@ -423,18 +424,21 @@ class _BjScreenState extends State<BjScreen> {
                         when: _c.yourTurn,
                       ),
                     ],
-                    child: CommentaryStrip(
-                      text: _c.commentary(),
-                      yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
-                      leading: _showdown != null || widget.table.playChips
-                          ? ScorePill(
-                              key: const Key('showdown chips'),
-                              value: _c.balance,
-                              label: 'chips',
-                              format: chips,
-                              minWidth: 56,
-                            )
-                          : BalancePill(account: _c.account),
+                    child: Builder(
+                      builder: (context) => CommentaryStrip(
+                        trailing: _c.canAutoSkip && GameLayout.wide(context) ? const AutoSkipPill() : null,
+                        text: _c.commentary(),
+                        yourMove: _c.yourTurn || _c.phase == BjPhase.betting,
+                        leading: _showdown != null || widget.table.playChips
+                            ? ScorePill(
+                                key: const Key('showdown chips'),
+                                value: _c.balance,
+                                label: 'chips',
+                                format: chips,
+                                minWidth: 56,
+                              )
+                            : BalancePill(account: _c.account),
+                      ),
                     ),
                   ),
                   table: Stack(
@@ -867,27 +871,45 @@ class _Table extends StatelessWidget {
       );
       // Skip sits on the table's corner, away from Hit / Stand / Double, so a
       // hurried tap can't land on it by mistake.
-      if (c.canHurry) {
+      // (Auto Skip beside it; once that's on, it stays there to stop it.)
+      // On its side the seats reach that corner: the strip has it there.
+      final corner = c.canAutoSkip && !GameLayout.wide(context);
+      final auto = c.canAutoSkip && AccountScope.of(context).autoSkip;
+      if ((c.canHurry && !auto) || (corner && auto)) {
         children.add(
           Positioned(
             key: const ValueKey('skip'),
             right: 4,
             bottom: 4,
-            child: ToonButton(
-              key: const Key('hurry'),
-              color: Toon.yellow,
-              radius: 14,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              tooltip: 'Hurry the bots up',
-              onPressed: c.hurry,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.fast_forward_rounded, size: 18),
-                  const SizedBox(width: 3),
-                  Text('Skip', style: Toon.text(14, weight: FontWeight.w700)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (corner)
+                  AutoSkipButton(
+                    onChanged: (on) {
+                      if (on) c.hurry();
+                    },
+                  ),
+                if (!auto) ...[
+                  if (corner) const SizedBox(width: 8),
+                  ToonButton(
+                    key: const Key('hurry'),
+                    color: Toon.yellow,
+                    radius: 14,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    tooltip: 'Hurry the bots up',
+                    onPressed: c.hurry,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.fast_forward_rounded, size: 18),
+                        const SizedBox(width: 3),
+                        Text('Skip', style: Toon.text(14, weight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         );

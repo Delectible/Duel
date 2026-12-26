@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/mahjong/mahjong.dart';
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -214,7 +215,11 @@ class _MahjongScreenState extends State<MahjongScreen> {
                           when: _c.stage == MjStage.calling,
                         ),
                       ],
-                      child: CommentaryStrip(text: _c.commentary(), yourMove: _c.yourMove),
+                      child: CommentaryStrip(
+                        trailing: _c.link == null ? const AutoSkipPill() : null,
+                        text: _c.commentary(),
+                        yourMove: _c.yourMove,
+                      ),
                     ),
                     table: _Table(c: _c, focus: _focus, taps: _taps(), onCard: _card),
                     panelExtra: _Side(c: _c, onCard: _card),

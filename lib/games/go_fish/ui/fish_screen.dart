@@ -2,6 +2,7 @@ import 'package:duel/core/theme/desktop.dart';
 import '../../../core/session/bot_game_save.dart';
 import 'dart:math';
 
+import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -193,6 +194,7 @@ class _FishScreenState extends State<FishScreen> {
                       stage: _stage,
                     ),
                     commentary: CommentaryStrip(
+                      trailing: _c.link == null ? const AutoSkipPill() : null,
                       text: _c.commentary(),
                       yourMove: _c.yourTurn || _c.fishing,
                       leading: ScorePill(value: _c.game.books[0].length, label: 'books', minWidth: 46),
