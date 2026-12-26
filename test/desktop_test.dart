@@ -37,6 +37,7 @@ import 'package:duel/games/goofspiel/ui/gops_screen.dart';
 import 'package:duel/games/liars/ui/liars_screen.dart';
 import 'package:duel/games/mahjong/ui/mahjong_screen.dart';
 import 'package:duel/games/poker/lounge/cash_lobby.dart';
+import 'package:duel/games/poker/lounge/lounge_play.dart';
 import 'package:duel/games/poker/lounge/lounge_screen.dart';
 import 'package:duel/games/poker/ui/poker_screen.dart';
 import 'package:duel/games/hearts/ui/hearts_screen.dart';
@@ -146,6 +147,8 @@ void main() {
           ('store_music', const StoreScreen(tab: StoreTab.music)),
           ('lounge', const LoungeScreen()),
           ('cash_lobby', CashLobbyScreen(now: () => 0)),
+          ('tournaments', const TournamentScreen()),
+          ('bosses', const BossTablesScreen()),
           ('bj_lobby', BjLobby(seed: 2, now: () => 0)),
           ('tabletop', const TabletopScreen()),
           ('scorer', const ScorerHome()),

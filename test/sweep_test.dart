@@ -21,6 +21,7 @@ import 'package:duel/games/blitz/ui/blitz_screen.dart';
 import 'package:duel/games/crazy_eights/ui/eights_screen.dart';
 import 'package:duel/games/goofspiel/ui/gops_screen.dart';
 import 'package:duel/games/poker/lounge/cash_lobby.dart';
+import 'package:duel/games/poker/lounge/lounge_play.dart';
 import 'package:duel/games/poker/lounge/lounge_screen.dart';
 import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:duel/games/four_in_a_row/ui/row_screen.dart';
@@ -66,6 +67,8 @@ void main() {
           ('face', const FaceScreen()),
           ('lounge', const LoungeScreen()),
           ('cash_lobby', CashLobbyScreen(now: () => 0)),
+          ('tournaments', const TournamentScreen()),
+          ('bosses', const BossTablesScreen()),
           ('bj_lobby', BjLobby(seed: 2, now: () => 0)),
           ('tabletop', const TabletopScreen()),
           ('scorer', const ScorerHome()),
