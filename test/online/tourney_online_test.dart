@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:duel/core/app_info.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/away.dart';
@@ -97,11 +98,11 @@ void main() {
     // Both run the app the tournament ships in (older apps are told to
     // update: the referee's own tests cover that).
     final id = luca.partyId!;
-    luca.versionNoticeSeen = sam.versionNoticeSeen = '1.16.0';
+    luca.versionNoticeSeen = sam.versionNoticeSeen = AppInfo.version;
     await run(
       () => srv.store.transaction((tx) async {
         final p = (await tx.get('parties/$id'))!;
-        final versions = (p['versions']! as Map).map((k, _) => MapEntry(k, '1.16.0'));
+        final versions = (p['versions']! as Map).map((k, _) => MapEntry(k, AppInfo.version));
         tx.set('parties/$id', {...p, 'versions': versions});
       }),
     );
