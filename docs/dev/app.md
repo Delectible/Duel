@@ -150,6 +150,23 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   (`home/first_game.dart`: Friends → `PartyScreen(start: true)`, three free
   games against easy bots, or home). Skipped by an invite. The question
   waits through a restart (device note `first game`).
+- **The way in:** every push of a table is a `TableRoute`
+  (`core/table/entrance.dart`: 0.8 s; `_ways` says how each game covers the
+  page; a new game adds itself there). The table is built once the page is
+  covered, so tests pump a second after Play!. Reduce motion: a plain page.
+- **Auto Skip** (`core/session/auto_skip.dart`, `Account.autoSkip`): each bot
+  game's controller runs its waits through `_rush(ms)`, which shortens only
+  the bots' part; poker and Blackjack act as if Skip were held. The switch:
+  `AutoSkipButton` beside Skip, `StopSkippingCorner` on poker's table,
+  `AutoSkipPill` on the strip elsewhere. Never online.
+- **Kept games:** leaving a bot game asks (`confirmLeave`): Keep for later
+  moves the save from `Account.botGame` to `Account.kept` (one per game, this
+  device only, nothing settled); End it is a loss. `openKept` picks it up,
+  `dropKept` ends it. Lounge games keep themselves (`canKeep`). Home's
+  `JumpBackIn` lists what's open and nothing else.
+- **Poker's rooms:** `LoungeRoom` + `LoungeOffer` cards (`lounge_room.dart`)
+  for Sit & Go, Tournament, Boss Tables, Cash and the party's two; colours
+  from `PokerRoom.mix(blue, red)`, which follow `Account.poker`.
 - **First-game tips:** `FirstTips` (`core/help/first_tips.dart`) wraps a
   game's `CommentaryStrip`: each tip once ever, only in your first game of it
   (with friends too, on your own turn), no taps taken, never waited for.
@@ -371,7 +388,7 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
     A new colour gets a name in `Toon`, not a `Color(0x…)` on a screen.
   - Device-only menu memory lives in `Account` under `'ui'`: `haptics`,
     `reduceMotion`, `pinned` (home tiles held to the front),
-    `recentGames` ("Jump back in"), `lastTab(screen)`.
+    `autoSkip`, `lastTab(screen)`.
 - **Voice** (every word a player reads; keep new text to it):
   - Confident, dry, a little sly: the wit of someone clever who doesn't
     need you to notice. Say the feeling or the tension of the thing, not

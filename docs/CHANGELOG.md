@@ -899,6 +899,45 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
+
+- [~] **91.1 Improve your game, overhauled**: one screen for all 15 games
+  (`lib/core/recap/coaching.dart`, `coach_view.dart`): one thing to work on
+  next, with your number on a bar and the good range, what to try next game,
+  what went well, your key numbers. The next game says whether you did it.
+- [~] **91.2 End of every game**: one card (`EndCard`): the result, places
+  with medals, your highlight, achievements, the tip by name. Play again is
+  always on screen, both ways round. Also: the tournament story names who
+  you knocked out (seats change hands; it left blanks and repeats).
+- [~] **91.3 Fix: a fold sent their bet to the middle and back**: a bet that
+  wins with nothing in the middle goes straight to its winner.
+- [~] **91.4 Five-card draw is one switch in the lounge**: the whole lounge
+  eases from blue to red, stays so on every poker screen, is remembered, and
+  all four modes and Play at home follow it. Cash tables have their five-card
+  twins (rules 2 on the referee).
+- [~] **91.5 Cash games**: Local / Online is a small switch by the title;
+  what to expect in a line; each table drawn whole, its facts under it.
+- [~] **91.6 The four rooms alike** ("all 4 screens should be unified"):
+  `LoungeRoom` for Sit & Go, Tournament, Boss Tables and Cash; short words;
+  Sit & Go with a party too.
+- [~] **91.7 A way in to every table** ("very short but clean animation"):
+  `TableRoute`, 0.8 s: the game's colour covers the page its own way (a
+  spade grows, water rises, discs drop, tile walls shut), its art lands, it
+  opens on the table. The table is built once covered. Off with Reduce motion.
+- [~] **91.8 Auto Skip**: red, beside Skip in poker and Blackjack; on, it
+  takes its place as "Stop Skipping". Other games against bots have it on the
+  commentary strip. Kept per device. Your turns, deals and results keep their
+  time; in Bank! it waits until you've banked.
+- [~] **91.9 The store**: a record shop with drawn covers and a turntable;
+  face parts combine, bought together; a face page with Undo and Surprise;
+  the part buttons no longer flash on other tabs and Buy all has its own line.
+- [~] **91.10 Extra Hard** (purple, 10,000 pips, Gameplay tab): a fourth
+  level in every game with bots.
+- [~] **91.11 Jump back in only when there's a game to go back to**: leaving
+  a bot game offers "Keep for later" (stake still riding); home names that
+  game with Continue, and so do lounge games. Its page offers it too; a new
+  one ends it, after asking.
+
 ### 90. Coming back to a poker game (requested 2026-12-26)
 
 - [~] **90.1 Fix: your reads came back at 0 hands** ("opponent read is reset
