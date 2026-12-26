@@ -1,24 +1,32 @@
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/avatars/characters.dart';
 import '../../../core/avatars/faces.dart';
+import '../../../core/theme/poker_room.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
 
 /// The Poker Lounge's own look: the back room of Duel. Deep navy and felt
 /// green under a warm lamp, gold trim; the same chunky buttons and font.
+/// Playing five-card draw the light's red ([PokerRoom]): burgundy for the
+/// navy, crimson for the felt. Those are getters, so never in a `const`.
 abstract final class Lounge {
-  static const navy = Color(0xFF14213D);
-  static const night = Color(0xFF0E1830);
-  static const felt = Color(0xFF1F6B4E);
+  static Color get navy => PokerRoom.mix(const Color(0xFF14213D), const Color(0xFF3A0F1C));
+  static Color get night => PokerRoom.mix(const Color(0xFF0E1830), const Color(0xFF260812));
+  static Color get felt => PokerRoom.mix(const Color(0xFF1F6B4E), const Color(0xFF9A2A3A));
+  static Color get glow => PokerRoom.mix(const Color(0xFF2B3F6B), const Color(0xFF7E2436));
   static const gold = Color(0xFFF2C14E);
   static const lamp = Color(0xFFFFE8A3);
   static const cream = Color(0xFFF7F1E3);
-  static const dim = Color(0xFFB9C2D6);
-  static const panel = Color(0xFF22325A);
+  static Color get dim => PokerRoom.mix(const Color(0xFFB9C2D6), const Color(0xFFE2C1C6));
+  static Color get panel => PokerRoom.mix(const Color(0xFF22325A), const Color(0xFF5C1B2B));
   static const ruby = Color(0xFFE0525E);
   static const sky = Color(0xFF5B9BF0);
+
+  /// [ruby] as words on a panel: it has to read on red too.
+  static Color get loss => PokerRoom.mix(ruby, const Color(0xFFFF9C93));
 
   /// Second and third place; the wood of a frame, of a table's rail.
   static const silver = Color(0xFFD7DEE8);
@@ -64,7 +72,7 @@ class LoungeMode {
     name: 'Sit & Go',
     tagline: 'Everyone starts even. It doesn\'t last.',
     icon: Icons.style_rounded,
-    color: Lounge.felt,
+    color: Lounge.gold,
     open: true,
     how: [],
   );
@@ -200,6 +208,13 @@ class LoungeModeScreen extends StatelessWidget {
       )
       .replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) => account.money(int.parse(m[1]!)));
 
+  /// The same words for five-card draw, where they talk of the flop.
+  static String _said(String line) => PokerRoom.playing == PokerVariant.draw
+      ? line
+            .replaceAll('before the flop', 'before the swap')
+            .replaceAll('One table at each stake', 'One five-card table at each stake')
+      : line;
+
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.maybeRead(context) ?? Account();
@@ -297,7 +312,10 @@ class LoungeModeScreen extends StatelessWidget {
                               decoration: BoxDecoration(color: mode.color, shape: BoxShape.circle),
                             ),
                             Expanded(
-                              child: Text(m(Desktop.words(line)), style: text(15, weight: FontWeight.w500)),
+                              child: Text(
+                                m(Desktop.words(_said(line))),
+                                style: text(15, weight: FontWeight.w500),
+                              ),
                             ),
                           ],
                         ),

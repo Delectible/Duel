@@ -185,7 +185,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         account,
-        PokerScreen.lounge(lounge: const LoungeGame.tournament(TournamentTier.regular), pace: 0.05, seed: 1),
+        PokerScreen.lounge(lounge: const LoungeGame.tournament(TournamentTier.regular), pace: 0.05, seed: 2),
       ),
     );
     await _open(tester);

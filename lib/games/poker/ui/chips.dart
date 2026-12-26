@@ -243,7 +243,8 @@ class ChipMeld extends StatefulWidget {
   /// They come from here instead (a player's stack: no pile to see).
   final Offset? pushedFrom;
 
-  /// How the piles in [from] were drawn ("Pot 160", three stacks).
+  /// How the first pile in [from] was drawn ("Pot 160", three stacks); any
+  /// others are plain bets.
   final String fromLabel;
   final int fromStacks, fromPerStack;
 
@@ -431,7 +432,12 @@ class _Meld {
     required this.scaler,
   }) : oldPile = _Laid(at, before, label, stacks, perStack, scaler),
        newPile = _Laid(at, after, label, stacks, perStack, scaler),
-       sources = [for (final f in from) _Laid(f.at, f.amount, fromLabel, fromStacks, fromPerStack, scaler)] {
+       sources = [
+         for (final (k, f) in from.indexed)
+           k == 0
+               ? _Laid(f.at, f.amount, fromLabel, fromStacks, fromPerStack, scaler)
+               : _Laid(f.at, f.amount, '', 1, 6, scaler),
+       ] {
     // The new pile's places, the lowest first: that's how it's built.
     final free = [...newPile.chipsAt]..sort((a, b) => a.up != b.up ? a.up - b.up : a.stack - b.stack);
     final all = [...free];
@@ -551,7 +557,7 @@ class _MeldPainter extends CustomPainter {
         _Laid.pill(
           canvas,
           Offset(s.pillLeft, f.at.dy),
-          '${m.fromLabel}${chips(f.amount)}',
+          '${k == 0 ? m.fromLabel : ''}${chips(f.amount)}',
           m.scaler,
           1 - (v / 0.3).clamp(0.0, 1.0),
         );

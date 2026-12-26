@@ -88,7 +88,7 @@ extension BjTables on Referee {
 
   Future<Doc> _bjLobbyAnswer(Tx tx, Player p, List<Doc> tables, String? mine, Doc? home) async {
     // Sitting at a cash table: the app asks to leave it first.
-    final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
+    final elsewhere = mine == null ? await _notedElsewhere(tx, p.uid) : null;
     return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere, 'home': home};
   }
 

@@ -1,3 +1,4 @@
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
@@ -8,6 +9,7 @@ import '../../../core/online/wake.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/desktop.dart';
+import '../../../core/theme/poker_room.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/home/connection_bar.dart';
 import '../../../features/preview/game_preview_screen.dart';
@@ -19,12 +21,15 @@ import 'cash_lobby.dart';
 import 'lounge_kit.dart';
 import 'lounge_modes.dart';
 import 'lounge_play.dart';
+import 'poker_switch.dart';
 import '../../../core/web/desktop.dart';
 
 /// The Poker Lounge: Duel's back room. The ways to play poker (Sit & Go,
 /// cash games, tournaments, boss tables), your record and trophies, the
 /// rivals' board, the achievements, and a few things to read. The
 /// connection bar is here too, so you always know who you're playing with.
+/// [PokerSwitch] on top picks the poker for all of it: blue for Hold'em, red
+/// for five-card draw.
 class LoungeScreen extends StatelessWidget {
   const LoungeScreen({super.key});
 
@@ -38,16 +43,18 @@ class LoungeScreen extends StatelessWidget {
       LoungeHeader(
         title: 'Poker Lounge',
         // The Final Table's title, once won.
-        subtitle: won ? FinalTable.title : "Hold'em and five-card draw",
+        subtitle: won ? FinalTable.title : "Duel's back room",
         subtitleKey: won ? const Key('lounge title') : null,
-        subtitleColor: won ? Lounge.ruby : null,
+        subtitleColor: won ? Lounge.loss : null,
         balance: account.money(account.balance),
       ),
       const SizedBox(height: 12),
       // Who you're playing with, as on home (it keeps its own colours).
       const ConnectionBar(),
-      const SizedBox(height: 18),
-      // A boss table and a tournament left mid-way.
+      const SizedBox(height: 14),
+      const PokerSwitch(),
+      const SizedBox(height: 16),
+      // A boss table and a tournament left mid-way (this poker's).
       for (final kind in const ['bosses', 'tournament']) ContinueLoungeGame(kind),
       const LoungeHeading('Tables'),
       _Modes(holdem: holdem, setup: setup),
@@ -69,7 +76,12 @@ class LoungeScreen extends StatelessWidget {
       _Achievements(account: account),
     ];
     return WakesReferee(
-      child: LoungePage(skin: LoungeSkin.poker, listKey: const Key('lounge'), left: left, right: right),
+      child: PokerRoomLight(
+        child: Builder(
+          builder: (context) =>
+              LoungePage(skin: LoungeSkin.poker, listKey: const Key('lounge'), left: left, right: right),
+        ),
+      ),
     );
   }
 }
@@ -138,7 +150,7 @@ class _ModeCard extends StatelessWidget {
           color: mode.open ? Lounge.felt : Lounge.panel,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: mode.open ? Lounge.gold : mode.color.withValues(alpha: 0.7), width: 2.5),
-          boxShadow: const [BoxShadow(color: Lounge.night, offset: Offset(0, 4))],
+          boxShadow: [BoxShadow(color: Lounge.night, offset: const Offset(0, 4))],
         ),
         child: Stack(
           children: [
@@ -219,7 +231,7 @@ class _Record extends StatelessWidget {
               number(
                 s.net == 0 ? '–' : '${s.net > 0 ? '+' : '−'}${chips(s.net.abs())}',
                 account.currency == CurrencyChoice.pips ? 'pips won' : 'won',
-                color: s.net > 0 ? Toon.green : (s.net < 0 ? Lounge.ruby : Lounge.cream),
+                color: s.net > 0 ? Toon.green : (s.net < 0 ? Lounge.loss : Lounge.cream),
               ),
             ],
           ),
@@ -290,7 +302,7 @@ class _Rivals extends StatelessWidget {
                         weight: FontWeight.w800,
                         color: !met || rec.wins == rec.losses
                             ? Lounge.dim
-                            : (rec.wins > rec.losses ? Toon.green : Lounge.ruby),
+                            : (rec.wins > rec.losses ? Toon.green : Lounge.loss),
                       ),
                     ),
                   ],
@@ -335,6 +347,22 @@ class _Corner extends StatelessWidget {
 
   final GameInfo holdem;
 
+  /// Five-card draw's own.
+  static const drawTips = [
+    'Jacks or better is a fair start. Fold a small pair if somebody raises first.',
+    'With a pair, swap the other three: it gives you the most ways to improve.',
+    'Never keep an odd ace beside your pair. Three new cards beat one pretty one.',
+    'Two pair? Swap one. A full house comes about one time in twelve.',
+    'Four to a flush fills about one time in five. Only pay for it when it\'s cheap.',
+    'Four in a row, open at both ends, fills about one time in six. A gap in the middle: half that.',
+    'Watch the swap: three new cards is a pair, one is two pair or a draw, none is trouble (or a lie).',
+    'Keep all your cards and bet big: the best bluff in five-card draw.',
+    'Three of a kind? Swap two for the best chance, or one to look like two pair.',
+    'Act last if you can: you see how many everybody else swaps first.',
+    'Missed your draw? Bet it only against someone who swapped three.',
+    'Nothing is shared, so nobody can see your hand coming. Raise your big ones early.',
+  ];
+
   static const tips = [
     'Position is power: the later you act, the more hands you can play.',
     'Fold more before the flop than feels natural. Most hands lose money.',
@@ -355,12 +383,13 @@ class _Corner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final draw = AccountScope.of(context).poker == PokerVariant.draw;
     Widget button(String key, IconData icon, String label, VoidCallback onTap) => Expanded(
       child: LoungeCornerButton(key: Key(key), icon: icon, label: label, onTap: onTap),
     );
     return Column(
       children: [
-        const LoungeTip(tips: tips, tipKey: Key('lounge tip')),
+        LoungeTip(tips: draw ? drawTips : tips, tipKey: const Key('lounge tip')),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -377,8 +406,11 @@ class _Corner extends StatelessWidget {
               'Play at home',
               () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) =>
-                      HomeGuideScreen(name: holdem.name, color: holdem.color, guide: holdem.atHome),
+                  builder: (_) => HomeGuideScreen(
+                    name: draw ? PokerVariant.draw.label : holdem.name,
+                    color: draw ? Toon.red : holdem.color,
+                    guide: draw ? holdem.choice!.pages[PokerVariant.draw.index]!.atHome : holdem.atHome,
+                  ),
                 ),
               ),
             ),

@@ -8,8 +8,9 @@ import '../../../features/settings/sound_controls.dart';
 import '../../../core/help/first_tips.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/help/game_guide.dart';
-import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant, Street;
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/theme/poker_room.dart';
 import '../../../core/theme/toon.dart';
 import 'action_bar.dart';
 import '../../../core/account/account.dart';
@@ -40,20 +41,18 @@ import '../../../core/session/screen_awake.dart';
 /// Table, or a tournament. [saved] picks one up again (the app closed
 /// mid-game).
 class LoungeGame {
-  const LoungeGame.boss(Boss this.boss, {this.saved})
+  const LoungeGame.boss(Boss this.boss, {this.saved, this.variant = PokerVariant.holdem})
     : tier = null,
-      finale = false,
-      variant = PokerVariant.holdem;
+      finale = false;
   const LoungeGame.tournament(TournamentTier this.tier, {this.saved, this.variant = PokerVariant.holdem})
     : boss = null,
       finale = false;
-  const LoungeGame.finale({this.saved})
+  const LoungeGame.finale({this.saved, this.variant = PokerVariant.holdem})
     : boss = null,
       tier = null,
-      finale = true,
-      variant = PokerVariant.holdem;
+      finale = true;
 
-  /// Hold'em or five-card draw (tournaments; a saved one knows its own).
+  /// Hold'em or five-card draw.
   final PokerVariant variant;
 
   final Boss? boss;
@@ -71,6 +70,10 @@ class LoungeGame {
   /// For the stats.
   String get gameId => boss != null || finale ? 'bosses' : 'tournament';
 
+  /// Where it's kept while it's going: one of each kind for each poker.
+  String get saveKey => slot(gameId, variant);
+  static String slot(String kind, PokerVariant variant) => variant == PokerVariant.draw ? '$kind.draw' : kind;
+
   /// The game in progress, as [Account.saveLoungeGame] keeps it.
   Map<String, Object?> save(Map<String, Object?> game, int stake) => {
     'kind': gameId,
@@ -86,10 +89,13 @@ class LoungeGame {
     if (j == null) return null;
     final game = (j['game'] as Map?)?.cast<String, Object?>();
     if (game == null) return null;
-    if (Boss.byName('${j['boss']}') case final b?) return LoungeGame.boss(b, saved: game);
-    if (j['finale'] == true) return LoungeGame.finale(saved: game);
+    final variant = PokerVariant.values.asNameMap()[game['game']] ?? PokerVariant.holdem;
+    if (Boss.byName('${j['boss']}') case final b?) {
+      return LoungeGame.boss(b, saved: game, variant: variant);
+    }
+    if (j['finale'] == true) return LoungeGame.finale(saved: game, variant: variant);
     final tier = TournamentTier.byName(j['tier'] as String?);
-    return tier == null ? null : LoungeGame.tournament(tier, saved: game);
+    return tier == null ? null : LoungeGame.tournament(tier, saved: game, variant: variant);
   }
 
   /// The stake a saved game was played for.
@@ -129,7 +135,7 @@ class PokerScreen extends StatefulWidget {
     : party = null,
       bots = lounge.bots,
       difficulty = lounge.finale ? Difficulty.hard : lounge.boss?.tableDifficulty ?? lounge.tier!.difficulty,
-      variant = PokerVariant.holdem,
+      variant = lounge.variant,
       resultTimeout = null;
 
   /// Which poker (bots; online and in the lounge the match says).
@@ -190,7 +196,7 @@ class _PokerScreenState extends State<PokerScreen> {
           // A game picked up again: its stake was taken when it began.
           stake: widget.lounge == null
               ? 0
-              : LoungeGame.savedStake(_account.loungeGame(widget.lounge!.gameId)),
+              : LoungeGame.savedStake(_account.loungeGame(widget.lounge!.saveKey)),
           opponents: widget.bots,
           difficulty: widget.difficulty,
         );
@@ -418,6 +424,7 @@ class _PokerScreenState extends State<PokerScreen> {
         finaleRecord: (theirs: record.losses, yours: record.wins),
         memoryOf: _account.memoryOf,
         saved: saved,
+        variant: lounge.variant,
       );
     } else if (lounge.boss case final b?) {
       final record = _account.rivalRecord(b.name);
@@ -433,6 +440,7 @@ class _PokerScreenState extends State<PokerScreen> {
         boss: b,
         rivalMemory: _account.memoryOf(b.name),
         saved: saved,
+        variant: lounge.variant,
       );
     } else {
       final r = rng ?? Random();
@@ -454,11 +462,11 @@ class _PokerScreenState extends State<PokerScreen> {
         rng: r,
       );
     }
-    _takeNotes(c, saved == null ? null : _account.loungeGame(lounge.gameId)?['id']);
+    _takeNotes(c, saved == null ? null : _account.loungeGame(lounge.saveKey)?['id']);
     void save() {
       _account
         ..noteTable(_noteId!, c.notes())
-        ..saveLoungeGame(lounge.gameId, {...lounge.save(c.snapshot(), _ticket.stake), 'id': _noteId});
+        ..saveLoungeGame(lounge.saveKey, {...lounge.save(c.snapshot(), _ticket.stake), 'id': _noteId});
     }
 
     c
@@ -500,7 +508,7 @@ class _PokerScreenState extends State<PokerScreen> {
   /// The lounge game's done with: nothing to come back to.
   void _dropLounge() => _account
     ..noteTable(_noteId!, null)
-    ..saveLoungeGame(widget.lounge!.gameId, null);
+    ..saveLoungeGame(widget.lounge!.saveKey, null);
 
   /// A lounge game's over: the prize, the ladder or the tournament record,
   /// achievements, and what the boss (or rivals) remember of you.
@@ -590,21 +598,31 @@ class _PokerScreenState extends State<PokerScreen> {
     final h = _c.hand, me = _c.handPlayer(0);
     final yours = _c.yourTurn && h != null && me != null;
     final toCall = yours ? h.currentBet - me.bet : 0;
+    // Past the first round (five-card draw: after the swap).
+    final later = yours && h.street != Street.preflop && !h.drawing;
     return [
       FirstTip(
         'cards',
-        'Your two cards and the five on the table: the best five win.',
-        when: yours && h.board.isEmpty,
+        _c.isDraw
+            ? 'Five cards, yours alone. The best hand wins: a pair is a fair start.'
+            : 'Your two cards and the five on the table: the best five win.',
+        when: yours && h.board.isEmpty && !h.drawing,
       ),
+      if (_c.isDraw)
+        FirstTip(
+          'swap',
+          'Tap the cards you don\'t want, then Swap: once a hand. With a pair, swap the other three.',
+          when: yours && h.drawing,
+        ),
       FirstTip(
         'check',
         'Nobody has bet: Check is free. A bet asks everyone to pay to stay.',
-        when: yours && h.board.isNotEmpty && toCall == 0,
+        when: yours && later && toCall == 0,
       ),
       FirstTip(
         'fold',
         'Weak cards? Fold, and lose nothing more. Call pays to stay in.',
-        when: yours && h.board.isNotEmpty && toCall > 0,
+        when: yours && later && toCall > 0,
       ),
     ];
   }
@@ -623,115 +641,119 @@ class _PokerScreenState extends State<PokerScreen> {
   }
 
   Widget _screen(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leave();
-      },
-      child: Scaffold(
-        body: Zoom.game(
-          child: SafeArea(
-            child: ListenableBuilder(
-              listenable: _c,
-              builder: (context, _) => Stack(
-                children: [
-                  GameLayout(
-                    top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
-                    commentary: FirstTips(
-                      game: 'holdem',
-                      on: !_c.spectating,
-                      least: 48,
-                      tips: _tips(),
-                      child: TableInfo(c: _c),
-                    ),
-                    table: widget.lounge?.finale ?? false
-                        // The Final Table: its own dark felt, gold-trimmed cards.
-                        ? GoldCards(
-                            child: TableView(c: _c, felt: Felt.finale),
-                          )
-                        : TableView(c: _c),
-                    controls: ActionBar(c: _c),
-                    // A tournament on its side: the news desk.
-                    panelExtra: _c is TourneyView ? TourneyNews(feed: (_c as TourneyView).feed) : null,
-                  ),
-                  if (widget.party case final party?) ReconnectingBar(on: party.trouble),
-                  // Back from away: the hands folded for you meanwhile.
-                  if (_c case final OnlinePokerController online)
-                    AwayNote(
-                      listenable: online,
-                      count: () => online.autoFolds,
-                      checks: () => online.autoChecks,
-                      overTable: true,
-                    ),
-                  // Your seat was left (on another of your devices, say).
-                  if (_youLeft)
-                    Positioned.fill(
-                      child: LeftCard(party: widget.party!, onLeave: () => toParty(context)),
-                    )
-                  // Someone left: the host decides (bot or end).
-                  else if (widget.party?.paused != null && _endedEarly == null)
-                    Positioned.fill(child: PausedCard(party: widget.party!)),
-                  if (_endedEarly != null && _c.phase != TablePhase.finished)
-                    Positioned.fill(child: _endedCard()),
-                  if (_c case final TournamentController t when t.finalHand == t.handNumber)
-                    Positioned.fill(
-                      child: FinalTableBanner(
-                        key: ValueKey('final ${t.handNumber}'),
-                        feed: t.feed,
-                        pace: widget.pace,
+    return PokerRoomFor(
+      _c.variant,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leave();
+        },
+        child: Scaffold(
+          backgroundColor: PokerRoom.paper,
+          body: Zoom.game(
+            child: SafeArea(
+              child: ListenableBuilder(
+                listenable: _c,
+                builder: (context, _) => Stack(
+                  children: [
+                    GameLayout(
+                      top: _Hud(c: _c, ticket: _ticket, onLeave: _leave),
+                      commentary: FirstTips(
+                        game: _c.isDraw ? 'draw poker' : 'holdem',
+                        on: !_c.spectating,
+                        least: 48,
+                        tips: _tips(),
+                        child: TableInfo(c: _c),
                       ),
+                      table: widget.lounge?.finale ?? false
+                          // The Final Table: its own dark felt, gold-trimmed cards.
+                          ? GoldCards(
+                              child: TableView(c: _c, felt: Felt.finale),
+                            )
+                          : TableView(c: _c, felt: _c.isDraw ? Felt.draw : Felt.green),
+                      controls: ActionBar(c: _c),
+                      // A tournament on its side: the news desk.
+                      panelExtra: _c is TourneyView ? TourneyNews(feed: (_c as TourneyView).feed) : null,
                     ),
-                  if (_draw case final d?)
-                    Positioned.fill(
-                      child: SeatDraw(feed: d.feed, pace: widget.pace, onDone: _drawn),
-                    ),
-                  if (_c.phase == TablePhase.finished)
-                    Positioned.fill(
-                      child: _GameOver(
-                        c: _c,
-                        ticket: _ticket,
-                        onAgain: widget.party == null ? _again : _rematch(),
-                        againLabel: _againLabel(),
-                        leaveLabel: widget.lounge != null
-                            ? 'Lounge'
-                            : widget.party == null
-                            ? 'Games'
-                            : 'Back to party',
-                        onLeave: widget.party == null ? () => Navigator.of(context).pop() : _leave,
+                    if (widget.party case final party?) ReconnectingBar(on: party.trouble),
+                    // Back from away: the hands folded for you meanwhile.
+                    if (_c case final OnlinePokerController online)
+                      AwayNote(
+                        listenable: online,
+                        count: () => online.autoFolds,
+                        checks: () => online.autoChecks,
+                        overTable: true,
                       ),
-                    ),
-                  if (_showing case final t?)
-                    Positioned(
-                      top: 8,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Pop(
-                            key: ValueKey(t),
-                            child: Container(
-                              key: const Key('toast'),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              decoration: Toon.box(Toon.yellow, radius: 14, shadow: 3),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    t.title,
-                                    style: Toon.text(13, weight: FontWeight.w800, color: Toon.inkLight),
-                                  ),
-                                  Text(
-                                    t.text,
-                                    style: Toon.text(17, weight: FontWeight.w700, color: Toon.inkLight),
-                                  ),
-                                ],
+                    // Your seat was left (on another of your devices, say).
+                    if (_youLeft)
+                      Positioned.fill(
+                        child: LeftCard(party: widget.party!, onLeave: () => toParty(context)),
+                      )
+                    // Someone left: the host decides (bot or end).
+                    else if (widget.party?.paused != null && _endedEarly == null)
+                      Positioned.fill(child: PausedCard(party: widget.party!)),
+                    if (_endedEarly != null && _c.phase != TablePhase.finished)
+                      Positioned.fill(child: _endedCard()),
+                    if (_c case final TournamentController t when t.finalHand == t.handNumber)
+                      Positioned.fill(
+                        child: FinalTableBanner(
+                          key: ValueKey('final ${t.handNumber}'),
+                          feed: t.feed,
+                          pace: widget.pace,
+                        ),
+                      ),
+                    if (_draw case final d?)
+                      Positioned.fill(
+                        child: SeatDraw(feed: d.feed, pace: widget.pace, onDone: _drawn),
+                      ),
+                    if (_c.phase == TablePhase.finished)
+                      Positioned.fill(
+                        child: _GameOver(
+                          c: _c,
+                          ticket: _ticket,
+                          onAgain: widget.party == null ? _again : _rematch(),
+                          againLabel: _againLabel(),
+                          leaveLabel: widget.lounge != null
+                              ? 'Lounge'
+                              : widget.party == null
+                              ? 'Games'
+                              : 'Back to party',
+                          onLeave: widget.party == null ? () => Navigator.of(context).pop() : _leave,
+                        ),
+                      ),
+                    if (_showing case final t?)
+                      Positioned(
+                        top: 8,
+                        left: 0,
+                        right: 0,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Pop(
+                              key: ValueKey(t),
+                              child: Container(
+                                key: const Key('toast'),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                decoration: Toon.box(Toon.yellow, radius: 14, shadow: 3),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      t.title,
+                                      style: Toon.text(13, weight: FontWeight.w800, color: Toon.inkLight),
+                                    ),
+                                    Text(
+                                      t.text,
+                                      style: Toon.text(17, weight: FontWeight.w700, color: Toon.inkLight),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -885,7 +907,7 @@ class _Hud extends StatelessWidget {
         const SizedBox(width: 6),
         GuideButton(
           title: c.finale ? FinalTable.name : c.variant.label,
-          stages: c.finale ? finaleGuide : (c.isDraw ? drawGuide : pokerGuide),
+          stages: c.finale ? finaleGuide(draw: c.isDraw) : (c.isDraw ? drawGuide : pokerGuide),
           current: () => pokerStage(c),
         ),
       ],

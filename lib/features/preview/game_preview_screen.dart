@@ -11,6 +11,7 @@ import '../party/party_call.dart';
 import '../tabletop/helpers.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/recap/recap_view.dart';
+import '../../core/theme/poker_room.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -39,7 +40,12 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
   GameInfo get game => widget.game;
 
   /// The game's preview choice (Spades: points to play to).
-  late int? _choice = game.choice == null ? null : game.choice!.values[game.choice!.initial];
+  late int? _choice = switch (game.choice) {
+    null => null,
+    // Picked elsewhere (the Poker Lounge's switch).
+    GameChoice(:final saved?) => saved(AccountScope.maybeRead(context) ?? Account()),
+    final c => c.values[c.initial],
+  };
 
   /// The choice's own words and picture (five-card draw).
   ChoicePage? get _page => game.choice?.pages[_choice];
@@ -62,7 +68,8 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
     if (counts != null && !counts.contains(players)) {
       players = counts.reduce((a, b) => (a - players).abs() <= (b - players).abs() ? a : b);
     }
-    final header = PageHeader(game.name, subtitle: _page?.blurb ?? game.blurb, size: 28);
+    final color = _page?.color ?? game.color;
+    final header = PageHeader(_page?.name ?? game.name, subtitle: _page?.blurb ?? game.blurb, size: 28);
     final chips = Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -134,8 +141,11 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
             if (pick == 'helper') return openHelper(context, helper!);
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (context) =>
-                    HomeGuideScreen(name: game.name, color: game.color, guide: _page?.atHome ?? game.atHome),
+                builder: (context) => HomeGuideScreen(
+                  name: _page?.name ?? game.name,
+                  color: color,
+                  guide: _page?.atHome ?? game.atHome,
+                ),
               ),
             );
           },
@@ -152,7 +162,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
     );
     // Upright the board is 210 high; on its side it scales into the room.
     Widget board(double? height) => ToonBox(
-      color: game.color,
+      color: color,
       padding: const EdgeInsets.all(10),
       child: height != null
           ? SizedBox(height: height, child: (_page?.board ?? game.board)(context))
@@ -172,7 +182,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                 height: 10,
                 margin: const EdgeInsets.only(top: 6, right: 10),
                 decoration: BoxDecoration(
-                  color: game.color,
+                  color: color,
                   shape: BoxShape.circle,
                   border: Border.all(color: Toon.ink, width: 2),
                 ),
@@ -184,17 +194,18 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           ),
         ),
     ];
+    final paper = game.id == 'holdem' ? PokerRoom.paper : Toon.paper;
     final bar = Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       decoration: BoxDecoration(
-        color: Toon.paper,
+        color: paper,
         border: Border(top: BorderSide(color: Toon.ink.withValues(alpha: 0.15), width: 2)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // A direct game's choice is for its party game (Blackjack's Showdown).
-          if (game.choice != null && (online || !game.direct)) ...[
+          if (game.choice != null && game.choice!.saved == null && (online || !game.direct)) ...[
             _ChoicePicker(
               choice: game.choice!,
               value: _choice!,
@@ -349,6 +360,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
       ),
     );
     return Scaffold(
+      backgroundColor: paper,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {

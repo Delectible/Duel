@@ -72,7 +72,7 @@ Widget? savedBotGame(Account account) {
     if (stake == null || chips == null) return _drop(account);
     // The chips you had after the last hand, at that stake's table as it
     // is now.
-    final table = LocalCashTables.at(DateTime.now().millisecondsSinceEpoch)[stake.index];
+    final table = LocalCashTables.table(stake, DateTime.now().millisecondsSinceEpoch);
     return DoingMark(
       doing: DoingNow('cash', game: 'holdem', id: stake.name),
       child: CashScreen(table: table, buyIn: chips),

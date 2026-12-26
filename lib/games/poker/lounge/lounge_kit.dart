@@ -25,17 +25,32 @@ class LoungeSkin {
   final Color bg, glow, night;
   final Color panel, gold, lamp, cream, dim, ruby;
 
-  static const poker = LoungeSkin(
-    bg: Lounge.navy,
-    glow: Color(0xFF2B3F6B),
-    night: Lounge.night,
-    panel: Lounge.panel,
-    gold: Lounge.gold,
-    lamp: Lounge.lamp,
-    cream: Lounge.cream,
-    dim: Lounge.dim,
-    ruby: Lounge.ruby,
-  );
+  static const LoungeSkin poker = _PokerSkin();
+}
+
+/// The Poker Lounge's: blue for Hold'em, red for five-card draw, as it is
+/// when asked ([Lounge]).
+class _PokerSkin implements LoungeSkin {
+  const _PokerSkin();
+
+  @override
+  Color get bg => Lounge.navy;
+  @override
+  Color get glow => Lounge.glow;
+  @override
+  Color get night => Lounge.night;
+  @override
+  Color get panel => Lounge.panel;
+  @override
+  Color get gold => Lounge.gold;
+  @override
+  Color get lamp => Lounge.lamp;
+  @override
+  Color get cream => Lounge.cream;
+  @override
+  Color get dim => Lounge.dim;
+  @override
+  Color get ruby => Lounge.loss;
 }
 
 /// A room's page: the lamp over it, and two columns on a wide screen (the
@@ -168,6 +183,7 @@ class LoungeHeader extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.balance,
+    this.trailing,
     this.skin = LoungeSkin.poker,
     this.backKey = const Key('lounge back'),
     this.balanceKey = const Key('lounge balance'),
@@ -176,49 +192,18 @@ class LoungeHeader extends StatelessWidget {
   });
 
   final String title, subtitle, balance;
+
+  /// Beside the title (a small switch).
+  final Widget? trailing;
   final Key? subtitleKey;
   final Color? subtitleColor;
   final LoungeSkin skin;
   final Key backKey, balanceKey;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      ToonButton(
-        key: backKey,
-        color: skin.panel,
-        padding: const EdgeInsets.all(8),
-        tooltip: 'Back to the games',
-        onPressed: () => Navigator.of(context).pop(),
-        child: Icon(Icons.arrow_back_rounded, size: 24, color: skin.cream),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                title,
-                maxLines: 1,
-                style: Toon.text(28, weight: FontWeight.w700, color: skin.gold),
-              ),
-            ),
-            Text(
-              subtitle,
-              key: subtitleKey,
-              style: Toon.text(
-                14,
-                weight: subtitleColor == null ? FontWeight.w500 : FontWeight.w700,
-                color: subtitleColor ?? skin.dim,
-              ),
-            ),
-          ],
-        ),
-      ),
-      Container(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final purse = Container(
         key: balanceKey,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
@@ -230,8 +215,65 @@ class LoungeHeader extends StatelessWidget {
           balance,
           style: Toon.text(15, weight: FontWeight.w700, color: skin.lamp),
         ),
-      ),
-    ],
+      );
+      // A switch by the name on a narrow screen: the balance goes on the
+      // line below, so the name keeps its size.
+      final below = trailing != null && box.maxWidth < 400;
+      return Row(
+        children: [
+          ToonButton(
+            key: backKey,
+            color: skin.panel,
+            padding: const EdgeInsets.all(8),
+            tooltip: 'Back to the games',
+            onPressed: () => Navigator.of(context).pop(),
+            child: Icon(Icons.arrow_back_rounded, size: 24, color: skin.cream),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Its little switch right beside the name.
+                Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          style: Toon.text(28, weight: FontWeight.w700, color: skin.gold),
+                        ),
+                      ),
+                    ),
+                    if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        subtitle,
+                        key: subtitleKey,
+                        style: Toon.text(
+                          14,
+                          weight: subtitleColor == null ? FontWeight.w500 : FontWeight.w700,
+                          color: subtitleColor ?? skin.dim,
+                        ),
+                      ),
+                    ),
+                    if (below) ...[const SizedBox(width: 8), purse],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (!below) ...[const SizedBox(width: 8), purse],
+        ],
+      );
+    },
   );
 }
 

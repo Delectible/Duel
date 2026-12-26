@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../core/account/account.dart';
 import '../core/recap/recap.dart';
 import 'crazy_eights/eights_notes.dart';
 import 'bank/bank_notes.dart';
@@ -265,7 +266,12 @@ class GameChoice {
     this.online = 'target',
     this.sends,
     this.pages = const {},
+    this.saved,
   });
+
+  /// The value picked elsewhere and remembered (the Poker Lounge's switch):
+  /// the preview goes by it and shows no picker of its own.
+  final int Function(Account account)? saved;
 
   /// What each value is sent as, where it isn't the number itself (none:
   /// the option's left out).
@@ -297,7 +303,18 @@ class GameChoice {
 
 /// What a game's preview shows for one of its [GameChoice]s.
 class ChoicePage {
-  const ChoicePage({required this.blurb, required this.board, required this.rules, required this.atHome});
+  const ChoicePage({
+    required this.blurb,
+    required this.board,
+    required this.rules,
+    required this.atHome,
+    this.name,
+    this.color,
+  });
+
+  /// Its own name and colour (null: the game's).
+  final String? name;
+  final Color? color;
 
   final String blurb;
   final WidgetBuilder board;
@@ -335,9 +352,12 @@ final games = <GameInfo>[
       names: [for (final v in PokerVariant.values) v.short],
       showValues: false,
       online: 'game',
+      saved: (account) => account.poker.index,
       sends: {PokerVariant.draw.index: PokerVariant.draw.name},
       pages: {
         PokerVariant.draw.index: ChoicePage(
+          name: PokerVariant.draw.label,
+          color: Toon.red,
           blurb: 'Five of your own. Swap what you don’t like.',
           board: (_) => const DrawPreview(),
           rules: const [

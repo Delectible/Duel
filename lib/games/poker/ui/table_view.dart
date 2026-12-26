@@ -103,6 +103,11 @@ class TableView extends StatelessWidget {
           five: five,
         );
         Offset betAt(int seat) => bets[seat];
+        // Everybody folded to one player: nothing's put together in the
+        // middle only to come back. What's out there goes straight to them.
+        final over =
+            h?.result != null && h!.result!.shown.isEmpty && h.players.where((p) => !p.folded).length == 1;
+        final walkover = over ? c.game.handSeats[h.players.indexWhere((p) => !p.folded)] : null;
         final children = <Widget>[
           Positioned.fill(
             child: RepaintBoundary(child: CustomPaint(painter: _FeltPainter(felt))),
@@ -145,7 +150,7 @@ class TableView extends StatelessWidget {
                 if (c.handPlayer(s)?.bet case final b? when b > 0) (at: betAt(s), amount: b),
           ];
           final pot = h.collectedPot + bets.fold<int>(0, (sum, b) => sum + b.amount);
-          if (pot > 0 && c.phase != TablePhase.payout) {
+          if (pot > 0 && c.phase != TablePhase.payout && walkover == null) {
             children.add(
               ChipMeld(
                 key: ValueKey('pot ${c.handNumber}'),
@@ -350,8 +355,34 @@ class TableView extends StatelessWidget {
           }
           // Pots flying to their winners.
           final r = h.result;
+          if (walkover != null && (c.phase == TablePhase.collecting || c.phase == TablePhase.payout)) {
+            final from = [
+              if (h.collectedPot > 0) (at: potAt, amount: h.collectedPot),
+              for (var s = 0; s < seats; s++)
+                if (c.handPlayer(s)?.bet case final b? when b > 0) (at: betAt(s), amount: b),
+            ];
+            if (from.isNotEmpty) {
+              children.add(
+                // One go of it, over the sweep and the payout: in front of
+                // the winner, then on into their stack.
+                ChipMeld(
+                  key: ValueKey('walk ${c.handNumber}'),
+                  from: from,
+                  fromLabel: h.collectedPot > 0 ? 'Pot ' : '',
+                  fromStacks: h.collectedPot > 0 ? 3 : 1,
+                  fromPerStack: h.collectedPot > 0 ? 5 : 6,
+                  at: betAt(walkover),
+                  amount: from.fold(0, (sum, b) => sum + b.amount),
+                  stacks: 3,
+                  perStack: 5,
+                  leaveTo: seatAt(walkover) + Offset(0, walkover == 0 && !c.spectating ? 30 : 34),
+                  ms: 1300,
+                ),
+              );
+            }
+          }
           if (r != null && c.phase == TablePhase.payout) {
-            for (final (k, pot) in r.pots.indexed) {
+            for (final (k, pot) in walkover != null ? const <(int, PotResult)>[] : r.pots.indexed) {
               final share = pot.amount ~/ pot.winners.length;
               for (final w in pot.winners) {
                 final seat = c.game.handSeats[w];

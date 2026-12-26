@@ -93,6 +93,7 @@ class OnlineCashController extends PokerController {
           .listen(
             (d) {
               _mine = d;
+              _newCards();
               _onDoc(_doc);
             },
             onError: again,
@@ -236,6 +237,23 @@ class OnlineCashController extends PokerController {
     return [for (final c in (m['cards'] as List?) ?? const []) PlayingCard.parse('$c')];
   }
 
+  /// Five-card draw: your new cards, once you've swapped and they've come.
+  void _newCards() {
+    if (!_drawnMissing) return;
+    final m = _mine, drawn = m?['drawn'];
+    if (drawn is! List || m?['no'] != _dealtNo) return;
+    handPlayer(0)!.hole
+      ..clear()
+      ..addAll([for (final c in drawn) PlayingCard.parse('$c')]);
+    _notify();
+  }
+
+  /// You've swapped and still hold cards nobody's told this phone.
+  bool get _drawnMissing {
+    final me = isDraw && hand != null ? handPlayer(0) : null;
+    return me != null && (me.swapped ?? 0) > 0 && me.hole.any((c) => c.isHidden);
+  }
+
   bool get _imIn => ((_hand?['seats'] as List?) ?? const []).contains(mySeat);
 
   // --- Replaying the server's hands ------------------------------------------
@@ -264,11 +282,13 @@ class OnlineCashController extends PokerController {
 
   @override
   Deck? _nextDeck() {
-    final dealt = game.active.length * 2;
+    final dealt = game.active.length * variant.cards;
     const boardAt = {1: 0, 2: 1, 3: 2, 5: 3, 7: 4};
     final no = _handNo;
     return Deck.lazy((i) {
       if (i < dealt) return _blank;
+      // Five-card draw: new cards nobody here can see (yours come soon).
+      if (isDraw) return PlayingCard.hidden;
       final k = boardAt[i - dealt];
       final board = (_handNumbered(no)?['board'] as List?) ?? const [];
       return k != null && k < board.length ? PlayingCard.parse('${board[k]}') : _blank;
@@ -290,6 +310,8 @@ class OnlineCashController extends PokerController {
   }
 
   void _showCards(PokerHand h) {
+    // Five-card draw: what's shown is what they had after the swap.
+    if (isDraw && (h.drawing || h.street == Street.preflop)) return;
     final shown = (_played?['shown'] as Map?) ?? const {};
     for (final e in shown.entries) {
       final i = handIndex(_local(int.parse('${e.key}')));
@@ -304,6 +326,7 @@ class OnlineCashController extends PokerController {
   bool _canAdvance(PokerHand h) {
     final played = _played;
     if (played == null) return true;
+    if (isDraw && h.street == Street.preflop) return true;
     final needed = switch (h.street) {
       Street.preflop => 3,
       Street.flop => 4,
@@ -331,6 +354,7 @@ class OnlineCashController extends PokerController {
 
   @override
   void _actFor(int seat, PokerHand h) {
+    _newCards();
     final m = _logged();
     if (m == null) {
       // The server moved on and this hand's moves never all came: catch up.
@@ -500,6 +524,7 @@ class OnlineCashController extends PokerController {
     // (Never an older hand's over a newer one the listener brought.)
     if (had is int && mine['no'] is int && (mine['no']! as int) < had) return;
     _mine = mine.cast<String, Object?>();
+    _newCards();
   }
 
   @override
@@ -824,7 +849,7 @@ class OnlineCashController extends PokerController {
   /// A table waiting on a move that never comes (a dropped stream, a lost
   /// update): fetch the table afresh every few seconds until it moves.
   void _watchdog(DateTime now) {
-    if (_parked == null || yourTurn) {
+    if (!_drawnMissing && (_parked == null || yourTurn)) {
       _stuckSince = null;
       return;
     }
@@ -832,7 +857,7 @@ class OnlineCashController extends PokerController {
     // Dealt in, but your cards haven't come (their stream went quiet):
     // listen afresh, which reads them again.
     if (_imIn &&
-        _myCards == null &&
+        (_myCards == null || _drawnMissing) &&
         now.difference(since).inSeconds >= 3 &&
         now.difference(_relistenedAt ?? since).inSeconds >= 3) {
       _relistenedAt = now;

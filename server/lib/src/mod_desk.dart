@@ -969,7 +969,7 @@ class ModDesk {
     final deadline = d?['deadline'] as int?;
     return {
       'table': 'cash:${stake.name}',
-      'name': stake.label,
+      'name': stake.isDraw ? '${stake.label} (five-card)' : stake.label,
       'people': people,
       'bots': seats.whereType<Map<Object?, Object?>>().length - people.length,
       'hands': d?['hands'] ?? 0,

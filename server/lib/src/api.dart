@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
 
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -33,7 +34,7 @@ import 'store.dart';
 /// - POST /v1/matches/<id>/get                               -> {match, mine}
 /// - POST /v1/matches/<id>/away      {idle, device}          -> match (a bot keeps your seat)
 /// - POST /v1/wallet                 {carry, id, delta}      -> wallet
-/// - POST /v1/cash                                           -> {tables, mine}
+/// - POST /v1/cash                 {game}                    -> {tables, mine}
 /// - POST /v1/cash/<stake>/sit       {buyIn, seat, name, avatar, rules} -> table
 /// - POST /v1/cash/<stake>/move      {version, move, rules}  -> table
 /// - POST /v1/cash/<stake>/tick      {here, deal, away, device, rules, cards} -> table
@@ -202,7 +203,14 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? r
         ),
       ),
     )
-    ..post('/v1/cash', (Request q) => call(q, (p, _) => referee.cashLobbyFor(p)))
+    ..post(
+      '/v1/cash',
+      (Request q) => call(
+        q,
+        (p, b) =>
+            referee.cashLobbyFor(p, game: PokerVariant.values.asNameMap()[b['game']] ?? PokerVariant.holdem),
+      ),
+    )
     ..post(
       '/v1/cash/<stake>/sit',
       (Request q, String stake) => call(

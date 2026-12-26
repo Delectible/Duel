@@ -7,7 +7,7 @@ import 'bot.dart';
 import 'poker_hand.dart';
 import 'sit_and_go.dart';
 
-/// The cash tables, one per stake. Sit down with 50 to 100 big blinds of
+/// The cash tables, one per stake, for each poker. Sit down with 50 to 100 big blinds of
 /// your own pips, cash out whenever; bots get tougher as the stakes rise.
 /// A table unlocks once your balance covers its full buy-in.
 ///
@@ -15,13 +15,47 @@ import 'sit_and_go.dart';
 /// dealt in free and puts in 5 before the flop to play the hand (or
 /// folds). Its [smallBlind] / [bigBlind] only size the buy-ins and the
 /// bots' stacks.
+///
+/// Five-card draw has the same four again ([game]), as tables of their own.
 enum CashStake {
   kitchen('Kitchen Table', 5, 10, Difficulty.easy, toPlay: 5),
   backRoom('Back Room', 25, 50, Difficulty.normal),
   highRollers('High Rollers', 100, 200, Difficulty.hard),
-  penthouse('The Penthouse', 500, 1000, Difficulty.hard);
+  penthouse('The Penthouse', 500, 1000, Difficulty.hard),
+  drawKitchen('Kitchen Table', 5, 10, Difficulty.easy, toPlay: 5, game: PokerVariant.draw),
+  drawBackRoom('Back Room', 25, 50, Difficulty.normal, game: PokerVariant.draw),
+  drawHighRollers('High Rollers', 100, 200, Difficulty.hard, game: PokerVariant.draw),
+  drawPenthouse('The Penthouse', 500, 1000, Difficulty.hard, game: PokerVariant.draw);
 
-  const CashStake(this.label, this.smallBlind, this.bigBlind, this.difficulty, {this.toPlay = 0});
+  const CashStake(
+    this.label,
+    this.smallBlind,
+    this.bigBlind,
+    this.difficulty, {
+    this.toPlay = 0,
+    this.game = PokerVariant.holdem,
+  });
+
+  /// Which poker is played here.
+  final PokerVariant game;
+
+  bool get isDraw => game == PokerVariant.draw;
+
+  /// The four tables of [game], low stakes to high.
+  static List<CashStake> of(PokerVariant game) => [
+    for (final s in values)
+      if (s.game == game) s,
+  ];
+
+  /// How high the stakes are among its game's tables (0 the lowest).
+  int get level => of(game).indexOf(this);
+
+  /// In a sentence: "the Back Room", "the five-card Back Room".
+  String get called => isDraw
+      ? 'the five-card ${label.replaceFirst('The ', '')}'
+      : label.startsWith('The ')
+      ? label
+      : 'the $label';
 
   final String label;
   final int smallBlind, bigBlind;
@@ -34,13 +68,14 @@ enum CashStake {
   /// The [cashRules] an app needs to sit here online: the Kitchen Table's
   /// no-blinds rule came with 1 (Duel 1.10). An app that doesn't send it
   /// would replay the hands wrongly, so the referee asks it to update.
-  int get rulesSince => toPlay > 0 ? 1 : 0;
+  /// Five-card draw's tables came with 2 (Duel 1.17).
+  int get rulesSince => isDraw ? 2 : (toPlay > 0 ? 1 : 0);
 
   int get minBuyIn => bigBlind * 50;
   int get maxBuyIn => bigBlind * 100;
 
   /// Balance needed to sit here (the Kitchen Table is open to everyone).
-  int get unlockAt => this == kitchen ? 0 : maxBuyIn;
+  int get unlockAt => toPlay > 0 ? 0 : maxBuyIn;
 }
 
 /// Seats at a cash table.
@@ -49,7 +84,7 @@ const cashSeats = 6;
 /// The cash-table rules this code plays by (sent by the app when it sits
 /// down and checks in; see [CashStake.rulesSince]). Raise it whenever a
 /// table's rules change in a way older apps would replay differently.
-const cashRules = 1;
+const cashRules = 2;
 
 /// About how long a hand takes at a real table: how fast the bots' tables
 /// move on while nobody's watching.
@@ -327,6 +362,7 @@ class CashGame extends SitAndGo {
         names: List.filled(cashSeats, ''),
         config: const SitAndGoConfig(startingStack: 0, handsPerLevel: 1 << 30),
         button: button,
+        variant: stake.game,
       ) {
     for (final p in players) {
       p.empty = true;

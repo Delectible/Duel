@@ -54,7 +54,9 @@ class _Fan extends StatelessWidget {
 
 /// Green felt panel the samples sit on.
 class _Felt extends StatelessWidget {
-  const _Felt({required this.child, this.oval = false});
+  const _Felt({required this.child, this.oval = false, this.color});
+
+  final Color? color;
 
   final Widget child;
   final bool oval;
@@ -62,7 +64,7 @@ class _Felt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: Toon.felt,
+      color: color ?? Toon.felt,
       borderRadius: BorderRadius.circular(oval ? 200 : 18),
       border: Border.all(color: Toon.wood, width: 10),
     ),
@@ -140,6 +142,7 @@ class DrawPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Felt(
     oval: true,
+    color: const Color(0xFFA8323F),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       child: Column(

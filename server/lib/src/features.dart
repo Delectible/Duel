@@ -100,11 +100,12 @@ extension Features on Referee {
 
   /// The poker lobby: no shared tables when they're closed (but the one
   /// you're still sitting at, so you can go back and leave it).
-  Future<Doc> cashLobbyFor(Player p) async {
-    if (await sharedTablesOn()) return {...await cashLobby(p), 'shared': true};
+  Future<Doc> cashLobbyFor(Player p, {PokerVariant game = PokerVariant.holdem}) async {
+    if (await sharedTablesOn()) return {...await cashLobby(p, game: game), 'shared': true};
     final at = (await store.get('players/${p.uid}'))?['at'];
     if (at is Map && at['kind'] == 'cash') {
-      final r = await cashLobby(p);
+      // (The table you're still at, whichever game's.)
+      final r = await cashLobby(p, game: CashStake.values.asNameMap()[at['id']]?.game ?? game);
       return {
         ...r,
         'tables': [

@@ -31,7 +31,17 @@ abstract final class ProfileMerge {
   /// The settings that follow you (newest wins too). Profiles from before
   /// they were synced lack them: then this device keeps its own rather
   /// than falling back to the defaults.
-  static const settings = {'sound', 'volume', 'music', 'musicVolume', 'stakes', 'lounge', 'mod'};
+  static const settings = {
+    'sound',
+    'volume',
+    'music',
+    'musicVolume',
+    'stakes',
+    'lounge',
+    'loungeDraw',
+    'poker',
+    'mod',
+  };
 
   /// Saved keys merged piece by piece (unions, the higher count).
   static const combined = {

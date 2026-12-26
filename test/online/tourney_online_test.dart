@@ -122,7 +122,7 @@ void main() {
     await wait();
     expect(find.textContaining('2 of you, 10 bots'), findsOneWidget);
     if (draw) {
-      await tester.tap(find.byKey(const Key('Game PokerVariant.draw')));
+      await tester.tap(find.byKey(const Key('poker draw')).last);
       await wait();
     }
     if (together) {

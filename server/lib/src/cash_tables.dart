@@ -29,7 +29,7 @@ extension CashTables on Referee {
     if (rules >= stake.rulesSince) return;
     throw RefereeError(
       426,
-      '${stake.label.startsWith('The ') ? stake.label : 'The ${stake.label}'} has new rules: '
+      '${stake.called.replaceFirst('the ', 'The ')} has new rules: '
       'update Duel to play there',
       const {'update': true},
     );
@@ -43,12 +43,15 @@ extension CashTables on Referee {
   /// hand the table has moved past), so this only stops a deal in a rush.
   static const cashPause = Duration(seconds: 2);
 
-  /// Every table, caught up to now, and the table you're sitting at.
-  Future<Doc> cashLobby(Player p) => store.transaction((tx) async {
+  /// Every table of [game], caught up to now, and the table you're sitting
+  /// at. (An app from before five-card draw's tables doesn't say which:
+  /// Hold'em's, all it knows.)
+  Future<Doc> cashLobby(Player p, {PokerVariant game = PokerVariant.holdem}) => store.transaction((tx) async {
     final tables = <Doc>[];
     String? mine;
-    await Referee._warm(tx, [for (final stake in CashStake.values) 'cash/${stake.name}']);
-    for (final stake in CashStake.values) {
+    final stakes = CashStake.of(game);
+    await Referee._warm(tx, [for (final stake in stakes) 'cash/${stake.name}']);
+    for (final stake in stakes) {
       final doc = await _cashLook(tx, stake);
       final t = CashTableState.fromJson(doc);
       // The bots' table moves on a few hands at a time ([lobbyStep]), not
@@ -64,8 +67,9 @@ extension CashTables on Referee {
       if (t.people.any((s) => s.id == p.uid && !s.leaving)) mine = stake.name;
       tables.add(doc);
     }
-    // Sitting at a blackjack table: the app asks to leave it first.
-    final elsewhere = mine == null ? await _seatedElsewhere(tx, p.uid) : null;
+    // Sitting at a blackjack table, or at the other poker's: the app asks
+    // to leave it first.
+    final elsewhere = mine == null ? await _notedElsewhere(tx, p.uid) : null;
     return {'tables': tables, 'mine': mine, 'elsewhere': elsewhere};
   });
 
@@ -151,7 +155,10 @@ extension CashTables on Referee {
     }
     final balance = w['balance']! as int;
     if (balance < stake.unlockAt) {
-      throw RefereeError(409, '${stake.label} unlocks once your balance reaches ${stake.unlockAt}');
+      throw RefereeError(
+        409,
+        '${stake.called.replaceFirst('the ', 'The ')} unlocks once your balance reaches ${stake.unlockAt}',
+      );
     }
     if (buyIn < stake.minBuyIn || buyIn > stake.maxBuyIn) {
       throw RefereeError(400, 'Buy in with ${stake.minBuyIn} to ${stake.maxBuyIn}');
@@ -219,6 +226,17 @@ extension CashTables on Referee {
         final (_, h) = _replay(stake, doc, secret!['seed']! as int);
         final m = _checkMove(h, move);
         _append(doc, m);
+        // Five-card draw: the new cards, for them alone.
+        if (m.kind == MoveKind.swap) {
+          final no = _hand(doc)!['no'];
+          final (g, after) = _replay(stake, doc, secret['seed']! as int);
+          final mine = await tx.get('cash/${stake.name}/hands/${p.uid}');
+          tx.set('cash/${stake.name}/hands/${p.uid}', {
+            if (mine?['no'] == no) 'cards': mine!['cards'],
+            'no': no,
+            'drawn': [for (final c in after.players[g.handSeats.indexOf(seat)].hole) '$c'],
+          });
+        }
         t.seats[seat]!.timeouts = 0;
         doc.addAll(t.toJson());
         await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);
@@ -361,11 +379,7 @@ extension CashTables on Referee {
         s.leaving = true;
         doc.addAll(t.toJson());
         _noteIdle(doc, s.id);
-        if (doc['turn'] == i) {
-          final secret = await tx.get('cashSecrets/${stake.name}');
-          _append(doc, const Move.fold());
-          await _cashPlayOn(tx, stake, doc, t, secret!['seed']! as int);
-        }
+        if (doc['turn'] == i) await _cashGiveUp(tx, stake, doc, t);
       } else {
         _noteIdle(doc, s.id, chips: s.stack + s.topUp);
         await _cashOut(tx, stake, s);
@@ -423,6 +437,17 @@ extension CashTables on Referee {
     return true;
   }
 
+  /// Whoever's turn it is has gone: their hand's folded (their swap is
+  /// passed over first: nobody folds there), and the table plays on.
+  Future<void> _cashGiveUp(Tx tx, CashStake stake, Doc doc, CashTableState t) async {
+    final secret = await tx.get('cashSecrets/${stake.name}');
+    final seed = secret!['seed']! as int;
+    _append(doc, _letGo(_replay(stake, doc, seed).$2));
+    await _cashPlayOn(tx, stake, doc, t, seed);
+  }
+
+  static Move _letGo(PokerHand h) => h.drawing ? const Move.check() : const Move.fold();
+
   /// Steps an abandoned table along (at most a few hands' worth).
   Future<bool> _cashCatchUp(
     Tx tx,
@@ -453,11 +478,7 @@ extension CashTables on Referee {
       t.seats[seat]!.leaving = true;
       doc.addAll(t.toJson());
       // Their turn: fold now.
-      if (doc['turn'] == seat) {
-        final secret = await tx.get('cashSecrets/${stake.name}');
-        _append(doc, const Move.fold());
-        await _cashPlayOn(tx, stake, doc, t, secret!['seed']! as int);
-      }
+      if (doc['turn'] == seat) await _cashGiveUp(tx, stake, doc, t);
       // Nobody else here to move it along: settle up now.
       if (!_handLive(doc) && t.people.every((s) => s.leaving)) await _cashNextHand(tx, stake, doc, t);
     } else {
@@ -486,11 +507,7 @@ extension CashTables on Referee {
     s.away = false;
     s.timeouts = 0;
     doc.addAll(t.toJson());
-    if (out && doc['turn'] == seat && _handLive(doc)) {
-      final secret = await tx.get('cashSecrets/${stake.name}');
-      _append(doc, const Move.fold());
-      await _cashPlayOn(tx, stake, doc, t, secret!['seed']! as int);
-    }
+    if (out && doc['turn'] == seat && _handLive(doc)) await _cashGiveUp(tx, stake, doc, t);
     // Back at a table that had stopped dealing: deal.
     if (!out && !_handLive(doc)) await _cashStep(tx, stake, doc, t);
     _bump(doc);
@@ -543,7 +560,7 @@ extension CashTables on Referee {
       // Everyone folded to them.
       final mine = await tx.get('cash/${stake.name}/hands/${p.uid}');
       if (mine == null || mine['no'] != no) throw const RefereeError(400, 'Nothing to show');
-      shown['$seat'] = mine['cards'];
+      shown['$seat'] = mine['drawn'] ?? mine['cards'];
     } else {
       throw const RefereeError(400, 'Nothing to show');
     }
@@ -601,8 +618,7 @@ extension CashTables on Referee {
     final key = _cashHere(stake);
     final before = await _seatsBefore(tx, key, () async => _cashSeated(await tx.get('cash/${stake.name}')));
     tx.set('cash/${stake.name}', doc);
-    final name = stake.label.startsWith('The ') ? stake.label : 'the ${stake.label}';
-    await _noteSeats(tx, key, 'cash', stake.name, name, before, _cashSeated(doc));
+    await _noteSeats(tx, key, 'cash', stake.name, stake.called, before, _cashSeated(doc));
   }
 
   /// The people sitting at a cash table (not those cashing out after the
@@ -645,16 +661,17 @@ extension CashTables on Referee {
   static Move _checkMove(PokerHand h, Doc move) {
     final legal = h.legalMoves();
     var kind = MoveKind.values.asNameMap()[move['kind']];
+    final given = move['amount'] is int ? move['amount']! as int : 0;
     // A call with nothing to call is a check.
     if (kind == MoveKind.call && legal.canCheck) kind = MoveKind.check;
-    final amount = min(move['amount'] is int ? move['amount']! as int : 0, legal.maxRaiseTo);
+    final amount = kind == MoveKind.swap ? given : min(given, legal.maxRaiseTo);
     final ok = switch (kind) {
-      MoveKind.fold => true,
+      MoveKind.fold => !legal.swap,
       MoveKind.check => legal.canCheck,
       MoveKind.call => !legal.canCheck,
       MoveKind.raise => legal.canRaise && amount >= legal.minRaiseTo && amount <= legal.maxRaiseTo,
-      // The shared tables play Hold'em.
-      MoveKind.swap || null => false,
+      MoveKind.swap => legal.swap && amount >= 0 && amount < 32,
+      null => false,
     };
     if (!ok) throw const RefereeError(400, "That move isn't allowed now");
     return PokerGame.toMove(kind!, amount);
@@ -664,7 +681,7 @@ extension CashTables on Referee {
     final hand = {...(_hand(doc)!).cast<String, Object?>()};
     hand['moves'] = [
       ...(hand['moves']! as List),
-      [m.kind.index, m.kind == MoveKind.raise ? m.amount : 0, ?tempo],
+      [m.kind.index, m.kind == MoveKind.raise || m.kind == MoveKind.swap ? m.amount : 0, ?tempo],
     ];
     doc['hand'] = hand;
   }
@@ -695,11 +712,11 @@ extension CashTables on Referee {
       } else if (s.leaving || s.sittingOut) {
         // Sat out for being away, or out of time twice: folded for them
         // (counted, for their phone to tell them).
-        if (s.away || s.timeouts >= 2) {
+        if (!h.drawing && (s.away || s.timeouts >= 2)) {
           s.autoFolds++;
           doc.addAll(t.toJson());
         }
-        _append(doc, const Move.fold());
+        _append(doc, _letGo(h));
       } else {
         doc['turn'] = seat;
         doc['turnAt'] = _now;

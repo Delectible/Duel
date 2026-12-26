@@ -137,7 +137,7 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining('Unlocks at \$5,000'), findsOneWidget);
-    expect(find.text('Your money'), findsOneWidget);
+    expect(find.byKey(const Key('lobby balance')), findsOneWidget);
     expect(find.textContaining('pips'), findsNothing);
     await tester.tap(find.byKey(const Key('cash info')));
     await tester.pumpAndSettle();

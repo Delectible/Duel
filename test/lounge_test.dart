@@ -37,6 +37,8 @@ void main() {
       await shot(tester, 'lounge_$phone');
 
       // Cash games: the tables.
+      await tester.ensureVisible(find.byKey(const Key('lounge cash')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('lounge cash')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('cash lobby')), findsOneWidget);

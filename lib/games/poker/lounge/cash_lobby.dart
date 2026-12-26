@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/poker/cash.dart';
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
@@ -14,11 +15,13 @@ import '../../../core/online/where_switch.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/session/seats.dart';
-import '../../../core/sound/sound.dart';
+import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/party/party_call.dart';
 import '../../../features/party/version_notice.dart';
 import '../ui/cash_screen.dart';
+import 'cash_table_card.dart';
+import 'lounge_kit.dart';
 import 'lounge_modes.dart';
 import '../../../core/web/desktop.dart';
 
@@ -29,16 +32,17 @@ abstract final class LocalCashTables {
   /// A fresh table every half hour, played forward to now.
   static const _window = 30 * 60 * 1000;
 
-  static List<CashTableState> at(int now) => [
-    for (final stake in CashStake.values)
-      () {
-        final w = now ~/ _window;
-        final seed = stake.index * 100003 + w;
-        final t = CashTableState.fresh(stake, Random(seed), w * _window);
-        t.simulate(now, Random(seed ^ 0x5eed));
-        return t;
-      }(),
+  static List<CashTableState> at(int now, [PokerVariant game = PokerVariant.holdem]) => [
+    for (final stake in CashStake.of(game)) table(stake, now),
   ];
+
+  static CashTableState table(CashStake stake, int now) {
+    final w = now ~/ _window;
+    final seed = stake.index * 100003 + w;
+    final t = CashTableState.fresh(stake, Random(seed), w * _window);
+    t.simulate(now, Random(seed ^ 0x5eed));
+    return t;
+  }
 }
 
 /// Cash Games: one table per stake, always running. Pick one, choose how
@@ -57,7 +61,10 @@ class CashLobbyScreen extends StatefulWidget {
 class _CashLobbyScreenState extends State<CashLobbyScreen> {
   /// The tables shown: the shared ones when the server answers, else this
   /// phone's (marked Local). Never waits on the network to show something.
-  late List<CashTableState> _tables = LocalCashTables.at(_now());
+  late List<CashTableState> _tables = LocalCashTables.at(_now(), _game);
+
+  /// The lounge's poker: its four tables.
+  late final PokerVariant _game = (AccountScope.maybeRead(context) ?? Account()).poker;
 
   /// Opening: waiting a moment for the shared tables before showing any
   /// (so this phone's don't flash up first).
@@ -122,7 +129,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
             if (mounted && _finding) setState(() => _waking = true);
           });
         }
-        final r = await service.lobby(limit: Duration(seconds: first ? 25 : 8));
+        final r = await service.lobby(
+          game: _game,
+          limit: Duration(seconds: first ? 25 : 8),
+        );
         _wakeNote?.cancel();
         if (!mounted) return;
         // Closed, and you're not still sitting at one: this device's tables.
@@ -162,7 +172,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
       _online = false;
       _mine = null;
       _problem = null;
-      _tables = LocalCashTables.at(_now());
+      _tables = LocalCashTables.at(_now(), _game);
     });
   }
 
@@ -195,11 +205,11 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     // first (after asking). Any cash table is a game without your party:
     // it leaves the party (and its game) first, after asking.
     final party = _service?.party;
-    final here = 'at ${_the(table.stake.label)}';
+    final here = 'at ${table.stake.called}';
     if (!await playWithoutParty(context) || !mounted) return;
     if (_online && party != null) {
       final other = _mine != null
-          ? <String, Object?>{'kind': 'cash', 'id': _mine, 'name': _the(_label(_mine!))}
+          ? <String, Object?>{'kind': 'cash', 'id': _mine, 'name': _called(_mine!)}
           : _elsewhere;
       if (!await leaveOtherTable(context, party, other, here) || !mounted) return;
       setState(() {
@@ -255,125 +265,78 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     if (mounted) unawaited(_load());
   }
 
-  static String _the(String label) => label.startsWith('The ') ? label : 'the $label';
+  static String _called(String stake) => CashStake.values.asNameMap()[stake]?.called ?? 'the cash table';
 
-  static String _label(String stake) => CashStake.values.asNameMap()[stake]?.label ?? 'cash table';
+  void _switch(bool online) {
+    if (_service == null) {
+      toonSnack(context, "Online isn't available right now: playing Local.");
+      return;
+    }
+    setState(() {
+      _want = online;
+      _finding = online;
+    });
+    unawaited(_load(first: true));
+  }
 
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
+    final friends = {
+      for (final m in PlaySetupScope.of(context).party?.members ?? const <PartyMember>[])
+        if (!m.you) m.uid,
+    };
     return Scaffold(
       backgroundColor: Lounge.navy,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              key: const Key('cash lobby'),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-              children: [
-                Row(
-                  children: [
-                    ToonButton(
-                      key: const Key('lobby back'),
-                      color: Lounge.panel,
-                      padding: const EdgeInsets.all(8),
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Icon(Icons.arrow_back_rounded, size: 24, color: Lounge.cream),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Cash Games',
-                            style: Toon.text(28, weight: FontWeight.w700, color: Lounge.gold),
+      body: DecoratedBox(
+        // The lamp over the room, as in the lounge.
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -1.1),
+            radius: 1.3,
+            colors: [Lounge.glow, Lounge.navy, Lounge.night],
+            stops: const [0, 0.55, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final top = [
+                LoungeHeader(
+                  title: 'Cash Games',
+                  subtitle: _game == PokerVariant.draw ? 'Five-card draw' : "Texas Hold'em",
+                  balance: account.money(account.balance),
+                  backKey: const Key('lobby back'),
+                  balanceKey: const Key('lobby balance'),
+                  trailing: _closed
+                      ? null
+                      : KeyedSubtree(
+                          key: Key(
+                            _finding
+                                ? 'finding'
+                                : _online
+                                ? 'online tables'
+                                : 'local tables',
                           ),
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Tables that never close',
-                                  style: Toon.text(14, weight: FontWeight.w500, color: Lounge.dim),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              if (!_finding) CashWhere(online: _online),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      key: const Key('cash info'),
-                      tooltip: 'How cash games work',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const LoungeModeScreen(mode: LoungeMode.cash),
+                          child: WhereSwitch(online: _want, onChanged: _switch),
                         ),
-                      ),
-                      icon: const Icon(Icons.info_outline_rounded, color: Lounge.cream),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Lounge.night,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Lounge.gold, width: 2),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.account_balance_wallet_rounded, color: Lounge.gold, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        account.currency == CurrencyChoice.pips ? 'Your pips' : 'Your money',
-                        style: Toon.text(14, weight: FontWeight.w600, color: Lounge.dim),
-                      ),
-                      const Spacer(),
-                      Text(
-                        account.money(account.balance),
-                        key: const Key('lobby balance'),
-                        style: Toon.text(17, weight: FontWeight.w700, color: Lounge.lamp),
-                      ),
-                    ],
-                  ),
                 ),
                 const SizedBox(height: 12),
-                if (!_closed)
-                  WhereSwitch(
-                    online: _want,
-                    onChanged: (v) {
-                      if (_service == null) {
-                        toonSnack(context, "Online isn't available right now: playing Local.");
-                        return;
-                      }
-                      setState(() {
-                        _want = v;
-                        _finding = v;
-                      });
-                      unawaited(_load(first: true));
-                    },
-                    on: Lounge.gold,
-                    off: Lounge.night,
-                    text: Lounge.dim,
-                    textOn: Lounge.night,
-                  ),
-                if (_problem != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _problem!,
-                    key: const Key('online problem'),
-                    style: Toon.text(14, weight: FontWeight.w600, color: Lounge.gold),
-                  ),
-                ],
+                _Welcome(online: _want),
                 const SizedBox(height: 14),
-                if (_finding)
+                if (_problem != null)
                   Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Text(
+                      _problem!,
+                      key: const Key('online problem'),
+                      style: Toon.text(14, weight: FontWeight.w600, color: Lounge.gold),
+                    ),
+                  ),
+              ];
+              Widget tables(double room) {
+                if (_finding) {
+                  return Padding(
                     key: const Key('finding tables'),
                     padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Column(
@@ -382,24 +345,67 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
                         const SizedBox(height: 12),
                         Text(
                           _waking ? 'Waking the tables…' : 'Finding the tables…',
-                          style: const TextStyle(fontFamily: 'Fredoka', color: Lounge.dim, fontSize: 15),
+                          style: Toon.text(15, color: Lounge.dim),
                         ),
                       ],
                     ),
-                  ),
-                for (final t in _finding ? const <CashTableState>[] : _tables)
-                  _TableCard(
-                    table: t,
-                    balance: account.balance,
-                    yours: _online && _mine == t.stake.name,
-                    friends: {
-                      for (final m in PlaySetupScope.of(context).party?.members ?? const <PartyMember>[])
-                        if (!m.you) m.uid,
-                    },
-                    onSit: () => _sit(t),
-                  ),
-              ],
-            ),
+                  );
+                }
+                final cols = room >= 640 ? 2 : 1;
+                return Wrap(
+                  spacing: 14,
+                  runSpacing: 16,
+                  children: [
+                    for (final t in _tables)
+                      SizedBox(
+                        width: (room - (cols - 1) * 14) / cols,
+                        child: CashTableCard(
+                          table: t,
+                          balance: account.balance,
+                          yours: _online && _mine == t.stake.name,
+                          friends: friends,
+                          onSit: () => _sit(t),
+                        ),
+                      ),
+                  ],
+                );
+              }
+
+              // A phone on its side: what it is on the left, the tables on
+              // the right, each scrolling by itself.
+              if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 560 && box.maxHeight < 560) {
+                final side = gutter(box.maxWidth, 980);
+                final left = (box.maxWidth - 2 * side) * 0.42;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: side + left,
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(side, 10, 8, 16),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: top),
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        key: const Key('cash lobby'),
+                        padding: EdgeInsets.fromLTRB(8, 12, side, 20),
+                        child: tables(box.maxWidth - 2 * side - left - 16),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              final side = gutter(box.maxWidth, 980);
+              return SingleChildScrollView(
+                key: const Key('cash lobby'),
+                padding: EdgeInsets.fromLTRB(side, 12, side, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [...top, tables(box.maxWidth - 2 * side)],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -407,172 +413,86 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
   }
 }
 
-class _TableCard extends StatelessWidget {
-  const _TableCard({
-    required this.table,
-    required this.balance,
-    required this.onSit,
-    this.yours = false,
-    this.friends = const {},
-  });
+/// What to expect, in a breath: sit down, play, cash out. The rest is
+/// behind "How it works".
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.online});
 
-  final CashTableState table;
-  final int balance;
-  final VoidCallback onSit;
-
-  /// You're seated here (shared tables).
-  final bool yours;
-
-  /// Your party's people: marked at the table.
-  final Set<String> friends;
+  final bool online;
 
   @override
   Widget build(BuildContext context) {
-    final money = (AccountScope.maybeRead(context) ?? Account()).money;
-    final s = table.stake;
-    final locked = balance < s.unlockAt;
-    final broke = !locked && balance < s.minBuyIn;
-    final people = table.people.toList();
-    final full = table.filled >= cashSeats && table.seats.nonNulls.every((x) => !x.bot);
-    final why = yours
-        ? null
-        : locked
-        ? 'Unlocks at ${money(s.unlockAt)}'
-        : broke
-        ? 'Needs ${money(s.minBuyIn)} to sit'
-        : full
-        ? 'Full'
-        : null;
-    return Opacity(
-      opacity: locked ? 0.55 : 1,
-      child: GestureDetector(
-        key: Key('table ${s.name}'),
-        onTap: why == null
-            ? () {
-                Sound.play(Sfx.tap, gain: 0.6);
-                onSit();
-              }
-            : null,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Lounge.panel,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: locked ? Lounge.dim.withValues(alpha: 0.4) : Lounge.gold, width: 2),
-            boxShadow: const [BoxShadow(color: Lounge.night, offset: Offset(0, 4))],
+    Widget step(IconData icon, String title, String line) => Expanded(
+      child: Column(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Lounge.gold,
+              shape: BoxShape.circle,
+              border: Border.all(color: Lounge.night, width: 2.5),
+            ),
+            child: Icon(icon, size: 21, color: Lounge.night),
           ),
-          child: Column(
+          const SizedBox(height: 5),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Toon.text(14, weight: FontWeight.w700, color: Lounge.cream),
+          ),
+          Text(
+            line,
+            textAlign: TextAlign.center,
+            style: Toon.text(12, weight: FontWeight.w500, color: Lounge.dim),
+          ),
+        ],
+      ),
+    );
+    return LoungePanel(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      child: Column(
+        children: [
+          Text(
+            online
+                ? 'Poker for as long as you like, at tables that never close. Anyone can pull up a chair.'
+                : 'Poker for as long as you like, at tables that never close.',
+            textAlign: TextAlign.center,
+            style: Toon.text(15, weight: FontWeight.w600, color: Lounge.cream),
+          ),
+          const SizedBox(height: 12),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.label,
-                          style: Toon.text(19, weight: FontWeight.w700, color: Lounge.cream),
-                        ),
-                        Text(
-                          '${stakeRates(s)} · '
-                          'buy in ${chips(s.minBuyIn)}–${chips(s.maxBuyIn)}',
-                          style: Toon.text(13, weight: FontWeight.w500, color: Lounge.dim),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (locked)
-                    const Icon(Icons.lock_rounded, color: Lounge.dim)
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: why == null ? Lounge.gold : Lounge.night,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        yours ? 'Back to your seat' : (why ?? 'Sit down'),
-                        style: Toon.text(
-                          13,
-                          weight: FontWeight.w700,
-                          color: why == null ? Lounge.night : Lounge.dim,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // Who's there: faces round the table, open seats outlined.
-              Row(
-                children: [
-                  for (final seat in table.seats)
-                    Expanded(
-                      child: Center(
-                        child: seat == null
-                            ? Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Lounge.dim.withValues(alpha: 0.4), width: 2),
-                                ),
-                              )
-                            : Container(
-                                decoration: seat.bot
-                                    ? null
-                                    : BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(color: Lounge.gold, width: 2.5),
-                                      ),
-                                child: Face(
-                                  seat.bot
-                                      ? Persona.bot(seat.name, Look.values.asNameMap()[seat.look] ?? Look.cap)
-                                      : Persona(
-                                          name: seat.name,
-                                          look: Look.headband,
-                                          avatar: seat.avatar == null
-                                              ? Avatar.forName(seat.name)
-                                              : Avatar.fromJson(seat.avatar!),
-                                        ),
-                                  size: 34,
-                                ),
-                              ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                people.isEmpty
-                    ? '${table.filled} at the table · all bots'
-                    : '${people.length} ${people.length == 1 ? 'person' : 'people'} here: '
-                          '${people.map((p) => friends.contains(p.id) ? '★ ${p.name}' : p.name).join(', ')}',
-                key: Key('table ${s.name} people'),
-                style: Toon.text(
-                  13,
-                  weight: FontWeight.w600,
-                  color: people.isEmpty ? Lounge.dim : Lounge.lamp,
-                ),
-              ),
-              if (locked) ...[
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.lock_rounded, size: 14, color: Lounge.gold),
-                    const SizedBox(width: 4),
-                    Text(
-                      why!,
-                      style: Toon.text(13, weight: FontWeight.w700, color: Lounge.gold),
-                    ),
-                  ],
-                ),
-              ],
+              step(Icons.event_seat_rounded, 'Sit down', 'Your balance is your chips'),
+              const SizedBox(width: 8),
+              step(Icons.style_rounded, 'Play', 'As many hands as you want'),
+              const SizedBox(width: 8),
+              step(Icons.payments_rounded, 'Cash out', 'Keep what\'s in front of you'),
             ],
           ),
-        ),
-      ).tileLift,
+          Tappable(
+            key: const Key('cash info'),
+            radius: 10,
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const LoungeModeScreen(mode: LoungeMode.cash))),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'How it works',
+                    style: Toon.text(14, weight: FontWeight.w700, color: Lounge.gold),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 20, color: Lounge.gold),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -625,9 +545,9 @@ Future<int?> chooseSeat(BuildContext context, CashTableState table) => showModal
                           bottom: h * 0.18,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Lounge.felt,
+                              color: cashFelt(table.stake).felt,
                               borderRadius: BorderRadius.circular(h),
-                              border: Border.all(color: Lounge.rail, width: 8),
+                              border: Border.all(color: cashFelt(table.stake).rail, width: 8),
                             ),
                           ),
                         ),
@@ -651,7 +571,7 @@ Future<int?> chooseSeat(BuildContext context, CashTableState table) => showModal
                                             shape: BoxShape.circle,
                                             border: Border.all(color: Lounge.night, width: 2.5),
                                           ),
-                                          child: const Icon(Icons.add_rounded, color: Lounge.night),
+                                          child: Icon(Icons.add_rounded, color: Lounge.night),
                                         ),
                                         Text(
                                           'Sit here',

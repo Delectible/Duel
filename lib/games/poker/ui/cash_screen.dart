@@ -19,6 +19,7 @@ import '../../../core/table/away_note.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/theme/poker_room.dart';
 import '../../../core/theme/toon.dart';
 import 'action_bar.dart';
 import 'poker_controller.dart';
@@ -197,7 +198,7 @@ class _CashScreenState extends State<CashScreen> {
     Seats.hold(
       this,
       HeldSeat(
-        name: stake.label.startsWith('The ') ? stake.label : 'the ${stake.label}',
+        name: stake.called,
         cost: () => '${chips(_chips)} chips go back to your balance.',
         leave: _standUp,
         where: _onlineTable ? 'cash:${stake.name}' : null,
@@ -380,12 +381,15 @@ class _CashScreenState extends State<CashScreen> {
   // At a shared table online: the screen stays on.
   Widget build(BuildContext context) => KeepAwake(on: widget.service != null, child: _screen(context));
 
-  Widget _screen(BuildContext context) => PopScope(
+  Widget _screen(BuildContext context) => PokerRoomFor(stake.game, child: Builder(builder: _room));
+
+  Widget _room(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _leave();
     },
     child: Scaffold(
+      backgroundColor: PokerRoom.paper,
       body: Zoom.game(
         child: SafeArea(
           child: ListenableBuilder(
@@ -404,7 +408,7 @@ class _CashScreenState extends State<CashScreen> {
                   commentary: TableInfo(c: _c),
                   table: Builder(
                     builder: (context) {
-                      final felt = Felt.forLevel(stake.index, CashStake.values.length);
+                      final felt = cashFelt(stake);
                       return GoldCards(
                         on: felt.gold,
                         child: TableView(c: _c, felt: felt),
@@ -528,11 +532,11 @@ class _CashHud extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Toon.text(20, weight: FontWeight.w700),
+              // (Smaller rather than cut short.)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(name, maxLines: 1, style: Toon.text(20, weight: FontWeight.w700)),
               ),
               // The Online / Local marker drops under the blinds when it's tight.
               Wrap(
@@ -601,14 +605,17 @@ class _CashHud extends StatelessWidget {
         const SoundButton(),
         const SizedBox(width: 6),
         GuideButton(
-          title: "Texas Hold'em",
-          stages: cashGuide(toPlay: c.game.toPlay),
+          title: c.variant.label,
+          stages: cashGuide(toPlay: c.game.toPlay, draw: c.isDraw),
           current: () => pokerStage(c),
         ),
       ],
     ),
   );
 }
+
+/// The table's cloth: its stake's colour, a red for five-card draw's.
+Felt cashFelt(CashStake s) => (s.isDraw ? Felt.drawStakes : Felt.stakes)[s.level];
 
 /// The small marker for which tables you're at: the shared online ones, or
 /// this phone's own (no connection, or the server can't be reached).

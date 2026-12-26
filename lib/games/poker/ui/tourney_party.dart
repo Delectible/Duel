@@ -14,14 +14,17 @@ import '../../../core/online/reconnecting.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/screen_awake.dart';
 import '../../../core/table/away_note.dart';
+import '../../../core/table/felts.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
+import '../../../core/theme/poker_room.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/party/lobby.dart';
 import '../../../features/party/party_call.dart';
 import '../../../features/settings/sound_controls.dart';
 import '../../catalog.dart';
 import '../lounge/lounge_modes.dart';
+import '../lounge/poker_switch.dart';
 import 'action_bar.dart';
 import 'poker_controller.dart';
 import 'poker_guide.dart';
@@ -450,7 +453,10 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PokerRoomFor(_feed?.t.variant ?? PokerRoom.chosen, child: Builder(builder: _screen));
+
+  Widget _screen(BuildContext context) {
     final feed = _feed, c = _c, ticket = _ticket;
     // Watching: the live board is the screen (back goes to the party).
     if (_watching && feed != null) {
@@ -479,6 +485,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
           if (!didPop) unawaited(_leave());
         },
         child: Scaffold(
+          backgroundColor: PokerRoom.paper,
           body: Zoom.game(
             child: SafeArea(
               child: Stack(
@@ -488,7 +495,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
                     builder: (context, _) => GameLayout(
                       top: _Top(c: c, feed: feed, ticket: ticket, onLeave: _leave),
                       commentary: TableInfo(c: c),
-                      table: TableView(c: c),
+                      table: TableView(c: c, felt: c.isDraw ? Felt.draw : Felt.green),
                       controls: ActionBar(c: c),
                       panelExtra: TourneyNews(feed: feed),
                     ),
@@ -869,9 +876,13 @@ class PartyTourneyScreen extends StatelessWidget {
   final PartyService party;
 
   @override
-  Widget build(BuildContext context) => LoungeModeScreen(
-    mode: partyTourneyMode,
-    play: PartyTourneySetup(party: party),
+  Widget build(BuildContext context) => PokerRoomLight(
+    child: Builder(
+      builder: (_) => LoungeModeScreen(
+        mode: partyTourneyMode,
+        play: PartyTourneySetup(party: party),
+      ),
+    ),
   );
 }
 
@@ -888,7 +899,6 @@ class PartyTourneySetup extends StatefulWidget {
 class _PartyTourneySetupState extends State<PartyTourneySetup> {
   var _field = tournamentPlayers;
   var _together = false;
-  var _variant = PokerVariant.holdem;
   var _buyIn = 0;
   var _busy = false;
 
@@ -909,7 +919,7 @@ class _PartyTourneySetupState extends State<PartyTourneySetup> {
       'field': _field,
       'seating': _together ? 'together' : 'draw',
       'level': _level(_buyIn),
-      if (_variant != PokerVariant.holdem) 'game': _variant.name,
+      if (AccountScope.read(context).poker case final v when v != PokerVariant.holdem) 'game': v.name,
     };
     final error = party.mode == 'vote'
         ? await party.vote('tourney', stake: _buyIn, options: options)
@@ -993,12 +1003,8 @@ class _PartyTourneySetupState extends State<PartyTourneySetup> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              pick(
-                'Game',
-                [for (final v in PokerVariant.values) (v, v.short)],
-                _variant,
-                (v) => _variant = v,
-              ),
+              const PokerSwitch(),
+              const SizedBox(height: 10),
               pick('Players', [for (final f in tournamentFields) (f, '$f')], _field, (v) => _field = v),
               pick(
                 'Seating',

@@ -398,7 +398,7 @@ void main() {
       expect(m, allOf(containsPair('stuck', true), containsPair('lingering', true)));
       expect(tables['lingeringParties'], 1);
       expect(tables['liveCount'], 1);
-      expect((tables['cash']! as List), hasLength(4));
+      expect((tables['cash']! as List), hasLength(CashStake.values.length));
 
       final (s, r) = await post('action', as: 'mod', body: {'kind': 'clearLingering', 'hours': 6});
       expect(s, 200);
@@ -794,7 +794,7 @@ void main() {
       // The tables tab, lean, leaves the parties out.
       final (_, tables) = await post('tables', as: 'mod', body: {'hours': 6, 'lean': true});
       expect(tables.containsKey('parties'), isFalse);
-      expect(tables['cash'], hasLength(4));
+      expect(tables['cash'], hasLength(CashStake.values.length));
     });
 
     test('players: 50 a page, newest first; search by name, friend code or uid', () async {

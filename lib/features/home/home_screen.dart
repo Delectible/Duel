@@ -19,11 +19,13 @@ import '../../core/startup/launch_curtain.dart';
 import '../../core/theme/poke.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/desktop.dart';
+import '../../core/theme/poker_room.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
 import '../../games/poker/lounge/lounge_modes.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
+import '../../games/poker/lounge/poker_switch.dart';
 import '../../games/poker/ui/tourney_party.dart';
 import '../friends/backup.dart';
 import '../friends/link_device.dart';
@@ -436,7 +438,7 @@ class _LoungeTile extends StatelessWidget {
 
   final PlaySetup setup;
 
-  static const _navy = Color(0xFF14213D), _gold = Color(0xFFF2C14E);
+  static const _gold = Color(0xFFF2C14E);
 
   @override
   Widget build(BuildContext context) {
@@ -511,7 +513,7 @@ class _LoungeTile extends StatelessWidget {
   }
 
   Widget _face(bool party) => ToonBox(
-    color: _navy,
+    color: Lounge.navy,
     padding: const EdgeInsets.all(10),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -519,7 +521,7 @@ class _LoungeTile extends StatelessWidget {
         Expanded(
           child: Container(
             decoration: BoxDecoration(
-              color: Toon.green,
+              color: PokerRoom.mix(Toon.green, Toon.red),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: _gold, width: 2),
             ),
@@ -585,42 +587,48 @@ Future<void> _partyPoker(BuildContext context, PartyService party, GameInfo hold
       );
   await showToonDialog<void>(
     context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: Lounge.navy,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Lounge.gold, width: 2),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            key: const Key('party poker'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Poker with your party',
-                style: text(22, weight: FontWeight.w700, color: Lounge.gold),
+    builder: (_) => PokerRoomLight(
+      child: Builder(
+        builder: (ctx) => Dialog(
+          backgroundColor: Lounge.navy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Lounge.gold, width: 2),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                key: const Key('party poker'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Poker with your party',
+                    style: text(22, weight: FontWeight.w700, color: Lounge.gold),
+                  ),
+                  const SizedBox(height: 12),
+                  const PokerSwitch(),
+                  row(
+                    ctx,
+                    'lounge sitgo',
+                    Icons.groups_rounded,
+                    "Sit & Go",
+                    'One table, everyone at it. Last one with chips wins.',
+                    () => GamePreviewScreen(game: holdem),
+                  ),
+                  row(
+                    ctx,
+                    'lounge party tourney',
+                    Icons.emoji_events_rounded,
+                    'Tournament',
+                    'Your party in a field of 12 to 27. Every table live.',
+                    () => PartyTourneyScreen(party: party),
+                  ),
+                ],
               ),
-              row(
-                ctx,
-                'lounge sitgo',
-                Icons.groups_rounded,
-                "Sit & Go",
-                'One table, everyone at it. Last one with chips wins.',
-                () => GamePreviewScreen(game: holdem),
-              ),
-              row(
-                ctx,
-                'lounge party tourney',
-                Icons.emoji_events_rounded,
-                'Tournament',
-                'Your party in a field of 12 to 27. Every table live.',
-                () => PartyTourneyScreen(party: party),
-              ),
-            ],
+            ),
           ),
         ),
       ),

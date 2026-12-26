@@ -13,8 +13,10 @@ import 'achievements.dart';
 import 'profile_merge.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/poker/reads.dart';
 import '../sound/sound.dart';
+import '../theme/poker_room.dart';
 import '../store/cosmetics.dart';
 import '../store/daily.dart';
 import '../store/shop.dart';
@@ -136,6 +138,7 @@ class Account extends ChangeNotifier {
     _markSaved();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    PokerRoom.chosen = _poker;
     // The app closed at a cash table: those chips come back now (unless
     // the table's reopened: a bot game picked up again).
     if (_cashChips case final chips? when _botGame?['game'] != 'cash') cashOut(chips);
@@ -486,6 +489,7 @@ class Account extends ChangeNotifier {
     _tips.removeAll(_phoneTips);
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    PokerRoom.chosen = _poker;
     _markSaved();
     _save();
     notifyListeners();
@@ -499,6 +503,7 @@ class Account extends ChangeNotifier {
     _read();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    PokerRoom.chosen = _poker;
     _markSaved();
     _save();
     notifyListeners();
@@ -543,6 +548,7 @@ class Account extends ChangeNotifier {
     _read();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    PokerRoom.chosen = _poker;
     _markSaved();
     _save();
     notifyListeners();
@@ -623,6 +629,7 @@ class Account extends ChangeNotifier {
     _owned.clear();
     _back = CardBack.classic;
     _felt = TableFelt.classic;
+    _poker = PokerVariant.holdem;
     _setsDone.clear();
     _day = null;
     _dailyProgress = [0, 0, 0];
@@ -831,13 +838,14 @@ class Account extends ChangeNotifier {
   // --- The lounge: Boss Tables and tournaments --------------------------------
 
   /// The boss table and the tournament in progress (`bosses`,
-  /// `tournament`; saved after every hand), so closing the app doesn't lose
-  /// them. One of each: a boss waiting doesn't keep you out of a tournament.
+  /// `tournament`, and the same `.draw` for five-card draw's; saved after
+  /// every hand), so closing the app doesn't lose them. One of each: a boss
+  /// waiting doesn't keep you out of a tournament.
   final _loungeGames = <String, Map<String, Object?>>{};
 
   /// The game of [kind] left mid-way; without one, whichever there is.
   Map<String, Object?>? loungeGame([String? kind]) =>
-      kind == null ? _loungeGames['bosses'] ?? _loungeGames['tournament'] : _loungeGames[kind];
+      kind == null ? _loungeGames.values.firstOrNull : _loungeGames[kind];
 
   /// Saves (or with null clears) the [kind] of lounge game in progress.
   void saveLoungeGame(String kind, Map<String, Object?>? game) {
@@ -846,23 +854,31 @@ class Account extends ChangeNotifier {
   }
 
   /// As saved: one game by itself (as it always was), a tournament beside a
-  /// boss table inside it.
+  /// boss table inside it. (Five-card draw's: `loungeDraw`.)
   Map<String, Object?>? get _loungeJson {
     final boss = _loungeGames['bosses'], tourney = _loungeGames['tournament'];
     return boss == null || tourney == null ? boss ?? tourney : {...boss, 'tourney': tourney};
   }
 
+  static const _drawGames = ['bosses.draw', 'tournament.draw'];
+
   void _readLounge(Map<String, Object?> j) {
     final tourney = (j['tourney'] as Map?)?.cast<String, Object?>();
-    _loungeGames[j['tier'] == null ? 'bosses' : 'tournament'] = {...j}..remove('tourney');
-    if (tourney != null) _loungeGames['tournament'] = tourney;
+    for (final game in [
+      {...j}..remove('tourney'),
+      ?tourney,
+    ]) {
+      // (A five-card tournament from 1.16, when they shared a place.)
+      final draw = ((game['game'] as Map?)?['game']) == PokerVariant.draw.name;
+      _loungeGames['${game['tier'] == null ? 'bosses' : 'tournament'}${draw ? '.draw' : ''}'] = game;
+    }
   }
 
   /// What poker tables have noted (everyone's reads, the last hands), by
   /// the game's or table's key: with a game picked up again. Stays on this
   /// device; the last few tables only.
   final _tableNotes = <String, Map<String, Object?>>{};
-  static const _tablesNoted = 4;
+  static const _tablesNoted = 6;
 
   Map<String, Object?>? tableNotes(String key) => _tableNotes[key];
 
@@ -997,6 +1013,14 @@ class Account extends ChangeNotifier {
 
   set cardBack(CardBack b) => _change(() => CardBack.chosen = _back = b);
   set felt(TableFelt f) => _change(() => TableFelt.chosen = _felt = f);
+
+  /// The poker the lounge plays (all four ways in): Hold'em or five-card
+  /// draw, as you left it.
+  PokerVariant _poker = PokerVariant.holdem;
+  PokerVariant get poker => _poker;
+  set poker(PokerVariant v) {
+    if (v != _poker) _change(() => PokerRoom.chosen = _poker = v);
+  }
 
   /// Sets you've finished (their badges).
   List<Collection> get collectionsDone => [
@@ -1370,6 +1394,7 @@ class Account extends ChangeNotifier {
       }
       _back = CardBack.values.asNameMap()[j['back']] ?? CardBack.classic;
       _felt = TableFelt.values.asNameMap()[j['felt']] ?? TableFelt.classic;
+      _poker = PokerVariant.values.asNameMap()[j['poker']] ?? PokerVariant.holdem;
       final sets = j['sets'];
       if (sets is List) _setsDone.addAll(sets.whereType<String>());
       final day = j['daily'];
@@ -1426,6 +1451,12 @@ class Account extends ChangeNotifier {
       memory.forEach((k, v) => _memory[k] = ReadMemory.fromJson(v));
       final lounge = j['lounge'];
       if (lounge is Map<String, dynamic>) _readLounge(lounge);
+      final draws = j['loungeDraw'];
+      if (draws is Map) {
+        for (final k in _drawGames) {
+          if (draws[k] case final Map<String, dynamic> g) _loungeGames[k] = g;
+        }
+      }
       ((j['notes'] as Map?) ?? const {}).forEach(
         (k, v) => _tableNotes['$k'] = (v as Map).cast<String, Object?>(),
       );
@@ -1500,6 +1531,7 @@ class Account extends ChangeNotifier {
     'owned': [..._owned],
     if (_back != CardBack.classic) 'back': _back.name,
     if (_felt != TableFelt.classic) 'felt': _felt.name,
+    if (_poker != PokerVariant.holdem) 'poker': _poker.name,
     if (_setsDone.isNotEmpty) 'sets': [..._setsDone],
     if (_day != null)
       'daily': {
@@ -1535,6 +1567,8 @@ class Account extends ChangeNotifier {
       },
     if (_memory.isNotEmpty) 'memory': {for (final e in _memory.entries) e.key: e.value.toJson()},
     'lounge': ?_loungeJson,
+    if (_drawGames.any(_loungeGames.containsKey))
+      'loungeDraw': {for (final k in _drawGames) k: ?_loungeGames[k]},
     if (_tableNotes.isNotEmpty) 'notes': _tableNotes,
     'botGame': ?_botGame,
     if (_boards.isNotEmpty) 'boards': _boards,

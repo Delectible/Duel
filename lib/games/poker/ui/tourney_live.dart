@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:duel_engine/poker/tournament.dart';
 import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
+import '../../../core/table/felts.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
 import '../../../core/theme/slow_ticker.dart';
@@ -515,7 +516,7 @@ class _TableCard extends StatelessWidget {
                     ),
                   )
                 else
-                  const Icon(Icons.visibility_rounded, size: 16, color: Lounge.dim),
+                  Icon(Icons.visibility_rounded, size: 16, color: Lounge.dim),
               ],
             ),
             AspectRatio(
@@ -709,7 +710,7 @@ class _Standings extends StatelessWidget {
                       ],
                       if (e.person && e.away && !out) ...[
                         const SizedBox(width: 6),
-                        const Icon(Icons.bedtime_rounded, size: 13, color: Lounge.dim),
+                        Icon(Icons.bedtime_rounded, size: 13, color: Lounge.dim),
                       ],
                     ],
                   ),
@@ -1008,7 +1009,7 @@ class _WatchTableScreenState extends State<WatchTableScreen> {
                             ),
                           )
                         : _WatchNote(feed: feed),
-                    table: TableView(c: _c),
+                    table: TableView(c: _c, felt: _c.isDraw ? Felt.draw : Felt.green),
                     controls: _WatchBar(
                       tables: live,
                       table: _table,

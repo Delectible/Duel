@@ -84,6 +84,9 @@ class Boss {
 
   /// The habit in a few words.
   final String habit;
+
+  /// The habit at a five-card draw table, where there's no river.
+  String get drawHabit => habit.replaceAll('every river', 'every last bet');
   final Difficulty difficulty;
 
   /// To sit down; beating them pays [multiple] times it (all of it back).

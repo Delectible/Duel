@@ -104,8 +104,8 @@ final drawGuide = [
 
 /// The guide at a cash table: cashing out instead of a Sit & Go's end,
 /// and at the Kitchen Table ([toPlay] > 0) its no-blinds house rule.
-List<GuideStage> cashGuide({int toPlay = 0}) => [
-  for (final g in pokerGuide)
+List<GuideStage> cashGuide({int toPlay = 0, bool draw = false}) => [
+  for (final g in draw ? drawGuide : pokerGuide)
     if (toPlay > 0 && g.id == 'deal')
       const GuideStage(
         'deal',
@@ -117,10 +117,10 @@ List<GuideStage> cashGuide({int toPlay = 0}) => [
     else if (toPlay > 0 && g.id == 'preflop')
       GuideStage(
         'preflop',
-        'Before the flop: $toPlay to play',
+        '${draw ? 'Your five cards' : 'Before the flop'}: $toPlay to play',
         'To play the hand, put in $toPlay (Play $toPlay) or raise. Fold and you are out of the hand, at no '
-            'cost. It starts left of the button. If nobody else stays in, you take your $toPlay back. From the '
-            'flop on it is the usual betting.',
+            'cost. It starts left of the button. If nobody else stays in, you take your $toPlay back. '
+            '${draw ? 'Then comes the swap, and the last round of betting.' : 'From the flop on it is the usual betting.'}',
         icon: Icons.front_hand_rounded,
       )
     else if (g.id == 'end')
@@ -153,8 +153,8 @@ String? pokerStage(PokerController c) {
 }
 
 /// The guide at the Final Table: what's different about it, then the hand.
-const finaleGuide = [
-  GuideStage(
+List<GuideStage> finaleGuide({bool draw = false}) => [
+  const GuideStage(
     'finale',
     'The Final Table',
     'All five bosses at once, each sharper than at their own table, and all of them remember how you '
@@ -162,7 +162,7 @@ const finaleGuide = [
         'second place pays nothing.',
     icon: Icons.local_fire_department_rounded,
   ),
-  GuideStage(
+  const GuideStage(
     'truce',
     'The truce',
     'While three or more bosses are left, they go easy on each other: with you out of the hand they '
@@ -170,5 +170,5 @@ const finaleGuide = [
         'have to come from you taking them. With two bosses left the truce is off.',
     icon: Icons.handshake_rounded,
   ),
-  ...pokerGuide,
+  ...draw ? drawGuide : pokerGuide,
 ];

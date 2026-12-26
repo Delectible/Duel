@@ -380,22 +380,14 @@ class _BjLobbyState extends State<BjLobby> {
         skin: Casino.skin,
         backKey: const Key('lobby back'),
         balanceKey: const Key('lobby balance'),
+        trailing: _shared
+            ? WhereSwitch(online: _online, onChanged: _service == null ? (_) => _noOnline() : _switch)
+            : null,
       ),
       const SizedBox(height: 12),
       // Who you're playing with, as on home (it keeps its own colours).
       if (PlaySetupScope.read(context) != null) ...[const ConnectionBar(), const SizedBox(height: 18)],
       const LoungeHeading('Tables', skin: Casino.skin),
-      if (_shared) ...[
-        WhereSwitch(
-          online: _online,
-          onChanged: _service == null ? (_) => _noOnline() : _switch,
-          on: Casino.gold,
-          off: Casino.night,
-          text: Casino.dim,
-          textOn: Casino.night,
-        ),
-        const SizedBox(height: 10),
-      ],
       if (!_casino)
         _HouseRules(account: account)
       else

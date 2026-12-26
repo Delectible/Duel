@@ -98,7 +98,7 @@ class _Row extends StatelessWidget {
     this.locked = false,
     this.done = false,
     this.color = Lounge.gold,
-    this.background = Lounge.night,
+    this.background,
   });
 
   final String id;
@@ -108,7 +108,8 @@ class _Row extends StatelessWidget {
   final String button;
   final VoidCallback? onPlay;
   final bool locked, done;
-  final Color color, background;
+  final Color color;
+  final Color? background;
 
   /// The Final Table's row: its own red.
   bool get finale => color == FinaleColors.blood;
@@ -119,7 +120,7 @@ class _Row extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: background,
+      color: background ?? Lounge.night,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: done ? Lounge.gold : color.withValues(alpha: locked ? 0.25 : 0.6), width: 2),
     ),
@@ -188,42 +189,21 @@ class _Row extends StatelessWidget {
   );
 }
 
-class _Tiers extends StatefulWidget {
+class _Tiers extends StatelessWidget {
   const _Tiers({required this.pace, this.seed});
 
   final double pace;
   final int? seed;
 
   @override
-  State<_Tiers> createState() => _TiersState();
-}
-
-class _TiersState extends State<_Tiers> {
-  var _variant = PokerVariant.holdem;
-
-  double get pace => widget.pace;
-  int? get seed => widget.seed;
-
-  @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    final busy = account.loungeGame('tournament') != null;
+    final busy = account.loungeGame(LoungeGame.slot('tournament', account.poker)) != null;
     final mainOpen = account.tourneyRecord(TournamentTier.regular.name).cashes > 0;
     return Column(
       key: const Key('tournament tiers'),
       children: [
         ContinueLoungeGame('tournament', pace: pace),
-        // Hold'em or five-card draw: the same switch as the Sit & Go's.
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: ToonSegmented<PokerVariant>(
-            values: PokerVariant.values,
-            value: _variant,
-            keyOf: (v) => Key('poker ${v.name}'),
-            label: (v) => v.short,
-            onChanged: (v) => setState(() => _variant = v),
-          ),
-        ),
         for (final tier in TournamentTier.values)
           () {
             final rec = account.tourneyRecord(tier.name);
@@ -252,7 +232,7 @@ class _TiersState extends State<_Tiers> {
                   shape: BoxShape.circle,
                   border: Border.all(color: Lounge.night, width: 2.5),
                 ),
-                child: const Icon(Icons.emoji_events_rounded, color: Lounge.night),
+                child: Icon(Icons.emoji_events_rounded, color: Lounge.night),
               ),
               name: tier.label,
               lines: [
@@ -270,7 +250,7 @@ class _TiersState extends State<_Tiers> {
                   ? null
                   : () => openLoungeGame(
                       context,
-                      LoungeGame.tournament(tier, variant: _variant),
+                      LoungeGame.tournament(tier, variant: account.poker),
                       stake: tier.buyIn,
                       pace: pace,
                       seed: seed,
@@ -308,7 +288,7 @@ class _LadderState extends State<_Ladder> {
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    final busy = account.loungeGame('bosses') != null;
+    final busy = account.loungeGame(LoungeGame.slot('bosses', account.poker)) != null;
     final finale = FinalTable.open(account.bossesBeaten);
     return Column(
       key: const Key('boss ladder'),
@@ -350,7 +330,7 @@ class _LadderState extends State<_Ladder> {
               leading: Face(b.rival.persona, size: 46),
               name: '${b.rung + 1}. ${b.name}',
               lines: [
-                b.habit,
+                account.poker == PokerVariant.draw ? b.drawHabit : b.habit,
                 'Stake ${account.money(b.stake)} · beat them for ${account.money(b.prize)}',
                 if (rec.wins + rec.losses > 0)
                   'You ${rec.wins}–${rec.losses} ${b.name}'
@@ -360,7 +340,13 @@ class _LadderState extends State<_Ladder> {
               button: why ?? (beaten ? 'Rematch' : 'Challenge'),
               onPlay: why != null
                   ? null
-                  : () => openLoungeGame(context, LoungeGame.boss(b), stake: b.stake, pace: pace, seed: seed),
+                  : () => openLoungeGame(
+                      context,
+                      LoungeGame.boss(b, variant: account.poker),
+                      stake: b.stake,
+                      pace: pace,
+                      seed: seed,
+                    ),
             );
           }(),
         if (finale)
@@ -394,7 +380,7 @@ class _LadderState extends State<_Ladder> {
                     ? null
                     : () => openLoungeGame(
                         context,
-                        const LoungeGame.finale(),
+                        LoungeGame.finale(variant: account.poker),
                         stake: FinalTable.stake,
                         pace: pace,
                         seed: seed,
@@ -446,7 +432,7 @@ class _FinaleTip extends StatelessWidget {
         color: FinaleColors.plum,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: FinaleColors.blood, width: 2.5),
-        boxShadow: const [BoxShadow(color: Lounge.night, offset: Offset(0, 4))],
+        boxShadow: [BoxShadow(color: Lounge.night, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -491,7 +477,7 @@ class ContinueLoungeGame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    final game = LoungeGame.fromSave(account.loungeGame(kind));
+    final game = LoungeGame.fromSave(account.loungeGame(LoungeGame.slot(kind, account.poker)));
     if (game == null) return const SizedBox.shrink();
     final left = game.tier != null && game.saved != null ? Tournament.fromJson(game.saved!).left : null;
     return Container(
@@ -502,7 +488,7 @@ class ContinueLoungeGame extends StatelessWidget {
         color: Lounge.felt,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Lounge.gold, width: 2.5),
-        boxShadow: const [BoxShadow(color: Lounge.night, offset: Offset(0, 4))],
+        boxShadow: [BoxShadow(color: Lounge.night, offset: const Offset(0, 4))],
       ),
       child: Row(
         children: [
@@ -517,7 +503,10 @@ class ContinueLoungeGame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Game in progress', style: _text(13, color: Lounge.lamp)),
+                Text(
+                  game.variant == PokerVariant.draw ? 'Five-card draw in progress' : 'Game in progress',
+                  style: _text(13, color: Lounge.lamp),
+                ),
                 Text(
                   game.boss != null ? 'vs ${game.label}' : game.label,
                   style: _text(17, weight: FontWeight.w700),
@@ -579,7 +568,7 @@ class TrophyShelf extends StatelessWidget {
         color: Lounge.panel,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Lounge.gold.withValues(alpha: 0.55), width: 2),
-        boxShadow: const [BoxShadow(color: Lounge.night, offset: Offset(0, 4))],
+        boxShadow: [BoxShadow(color: Lounge.night, offset: const Offset(0, 4))],
       ),
       child: Column(
         children: [

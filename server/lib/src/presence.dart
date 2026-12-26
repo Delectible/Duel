@@ -261,8 +261,7 @@ extension Presence on Referee {
       // A seat being cashed out after the hand doesn't count: they're free
       // to sit elsewhere now.
       if (o != null && CashTableState.fromJson(o).people.any((s) => s.id == uid && !s.leaving)) {
-        final name = stake.label.startsWith('The ') ? stake.label : 'the ${stake.label}';
-        return {'kind': 'cash', 'id': stake.name, 'name': name};
+        return {'kind': 'cash', 'id': stake.name, 'name': stake.called};
       }
     }
     for (final table in bjTables) {
@@ -283,6 +282,21 @@ extension Presence on Referee {
       }
     }
     return null;
+  }
+
+  /// [_seatedElsewhere] for a lobby (asked every few seconds): read off
+  /// where they're noted as sitting ([_noteSeats]), and that one table,
+  /// rather than every table there is. Sitting down checks them all.
+  Future<Doc?> _notedElsewhere(Tx tx, String uid) async {
+    final player = await tx.get('players/$uid');
+    // (Never said hello: never noted either.)
+    if (player == null) return _seatedElsewhere(tx, uid);
+    final at = player['at'];
+    if (at is! Map || (at['kind'] != 'cash' && at['kind'] != 'bj') || at['id'] is! String) return null;
+    final seats = ((await tx.get('${at['kind']}/${at['id']}'))?['seats'] as List?) ?? const [];
+    return seats.any((s) => s is Map && s['id'] == uid && s['leaving'] != true)
+        ? at.cast<String, Object?>()
+        : null;
   }
 
   /// One seat at a time: refuses to sit [uid] while they're at another

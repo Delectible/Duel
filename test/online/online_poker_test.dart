@@ -210,8 +210,10 @@ void main() {
           () => party.setBots(const [PartyBot(name: 'Pip', look: Look.cap, difficulty: Difficulty.easy)]),
         );
         await wait(600);
+        // The lounge's switch: picked once, for everything.
+        account.poker = PokerVariant.draw;
         await openFromHome(tester, 'holdem', '', () => wait(600));
-        await tester.tap(find.byKey(const Key('choice 1')));
+        expect(find.byKey(const Key('choice 1')), findsNothing);
         await wait(600);
         expect(find.textContaining('Nothing is shared'), findsOneWidget);
         await shot(tester, 'draw_preview_$phone');

@@ -204,8 +204,8 @@ void main() {
   test('the shared tables: lobbies and check-ins', () async {
     await ref.cashLobby(luca);
     now = now.add(const Duration(seconds: 15));
-    await most('cash lobby (every 15 s while open)', 9, 0, 3, () => ref.cashLobby(luca));
-    await most('cash: sit down', 12, 6, 6, () => ref.cashSit(luca, 'kitchen', 1000, checksIn: true));
+    await most('cash lobby (every 15 s while open)', 6, 0, 3, () => ref.cashLobby(luca));
+    await most('cash: sit down', 16, 6, 6, () => ref.cashSit(luca, 'kitchen', 1000, checksIn: true));
     await most('cash: a minute of check-ins (12)', 30, 12, 30, times: 12, () {
       now = now.add(const Duration(seconds: 5));
       return ref.cashTick(luca, 'kitchen', here: true, device: 'phone-luca');
@@ -218,8 +218,8 @@ void main() {
     });
     await ref.bjLobby(sam);
     now = now.add(const Duration(seconds: 15));
-    await most('blackjack lobby (every 15 s while open)', 9, 0, 3, () => ref.bjLobby(sam));
-    await most('blackjack: sit down', 13, 4, 7, () => ref.bjSit(sam, 'corner', checksIn: true));
+    await most('blackjack lobby (every 15 s while open)', 6, 0, 3, () => ref.bjLobby(sam));
+    await most('blackjack: sit down', 17, 4, 7, () => ref.bjSit(sam, 'corner', checksIn: true));
     await ref.bjBet(sam, 'corner', 10);
     await most('blackjack: a minute of check-ins (20)', 50, 16, 50, times: 20, () {
       now = now.add(const Duration(seconds: 3));

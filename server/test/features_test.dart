@@ -105,7 +105,7 @@ void main() {
     );
     final (_, cash) = await post('cash', 'luca');
     expect(cash['shared'], isTrue);
-    expect(cash['tables'], hasLength(CashStake.values.length));
+    expect(cash['tables'], hasLength(4));
     expect((await post('cash/kitchen/sit', 'luca', {'buyIn': 1000, 'rules': cashRules})).$1, 200);
     expect(((await post('bj', 'luca')).$2['tables']! as List).length, bjTables.length);
 
