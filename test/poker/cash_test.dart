@@ -138,10 +138,10 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Unlocks at \$5,000'), findsOneWidget);
     expect(find.byKey(const Key('lobby balance')), findsOneWidget);
+    expect(find.textContaining('\$500–\$1,000'), findsWidgets);
     expect(find.textContaining('pips'), findsNothing);
     await tester.tap(find.byKey(const Key('cash info')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('\$500–\$1,000'), findsOneWidget);
     expect(find.textContaining('pip'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 20));

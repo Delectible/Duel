@@ -874,7 +874,7 @@ class _Table extends StatelessWidget {
       // (Auto Skip beside it; once that's on, it stays there to stop it.)
       // On its side the seats reach that corner: the strip has it there.
       final corner = c.canAutoSkip && !GameLayout.wide(context);
-      final auto = c.canAutoSkip && AccountScope.of(context).autoSkip;
+      final auto = c.canAutoSkip && AutoSkip.shown(context);
       if ((c.canHurry && !auto) || (corner && auto)) {
         children.add(
           Positioned(

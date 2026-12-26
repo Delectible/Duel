@@ -64,6 +64,10 @@ class CashTableCard extends StatelessWidget {
         : full
         ? 'Full'
         : null;
+    // "$500–$1,000", or "500–1,000" in pips.
+    final buyIn = [
+      for (final n in [s.minBuyIn, s.maxBuyIn]) money(n).startsWith(RegExp(r'\d')) ? chips(n) : money(n),
+    ].join('–');
     final open = why == null;
     return LoungeOffer(
       tapKey: Key('table ${s.name}'),
@@ -91,7 +95,7 @@ class CashTableCard extends StatelessWidget {
       line: _lure(s),
       facts: [
         (Icons.toll_rounded, stakeRates(s)),
-        (Icons.account_balance_wallet_rounded, 'Buy in ${chips(s.minBuyIn)}–${chips(s.maxBuyIn)}'),
+        (Icons.account_balance_wallet_rounded, 'Buy in $buyIn'),
         (Icons.smart_toy_rounded, '${s.difficulty.label} bots'),
       ],
       footer: people.isEmpty

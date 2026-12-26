@@ -389,7 +389,7 @@ class _ActionBarState extends State<ActionBar> {
         children: [
           // (On its side the two buttons take the row; the seat's own "…"
           // says who's thinking.)
-          if (!(c.canHurry && c.canAutoSkip && !AccountScope.of(context).autoSkip && SidePanel.of(context)))
+          if (!(c.canHurry && c.canAutoSkip && !AutoSkip.shown(context) && SidePanel.of(context)))
             Flexible(
               child: Text(
                 text,
@@ -399,7 +399,7 @@ class _ActionBarState extends State<ActionBar> {
               ),
             ),
           // Bots take their time; this hurries them along.
-          if (c.canHurry && !(c.canAutoSkip && AccountScope.of(context).autoSkip)) ...[
+          if (c.canHurry && !(c.canAutoSkip && AutoSkip.shown(context))) ...[
             const SizedBox(width: 10),
             ToonButton(
               key: const Key('hurry'),

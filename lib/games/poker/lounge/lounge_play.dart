@@ -1,6 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../../core/table/entrance.dart';
+import '../../../core/theme/poker_room.dart';
+import '../../tile_art.dart';
 
 import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/poker/tournament.dart';
@@ -45,7 +48,10 @@ Future<void> openLoungeGame(
   if (game.tier == TournamentTier.freeroll && game.saved == null) account.enterFreeroll();
   Sound.play(Sfx.tap, gain: 0.6);
   await Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    TableRoute<void>(
+      game: 'holdem',
+      color: game.finale ? Lounge.night : PokerRoom.mix(Toon.green, Toon.red),
+      art: (_) => const LoungeArt(),
       builder: (_) => DoingMark(
         doing: const DoingNow('bot', game: 'holdem'),
         child: PokerScreen.lounge(lounge: game, stake: ticket, pace: pace, seed: seed),

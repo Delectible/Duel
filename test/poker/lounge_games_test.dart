@@ -51,7 +51,8 @@ Future<void> _play(WidgetTester tester, {bool Function()? done, bool shove = tru
 
 /// A few frames for a page to slide in.
 Future<void> _open(WidgetTester tester) async {
-  for (var k = 0; k < 6; k++) {
+  // (The way in, then the table.)
+  for (var k = 0; k < 10; k++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }

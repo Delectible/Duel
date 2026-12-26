@@ -209,7 +209,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('play finale')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('play finale')));
-      for (var k = 0; k < 4; k++) {
+      for (var k = 0; k < 12; k++) {
         await tester.pump(const Duration(milliseconds: 70));
       }
       expect(find.byType(PokerScreen), findsOneWidget);
@@ -317,7 +317,7 @@ void main() {
     expect(find.byKey(const Key('lounge continue')), findsOneWidget);
     await shot(tester, 'finale_continue_small');
     await tester.tap(find.byKey(const Key('continue lounge game')));
-    for (var k = 0; k < 6; k++) {
+    for (var k = 0; k < 10; k++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text(FinalTable.name), findsOneWidget);

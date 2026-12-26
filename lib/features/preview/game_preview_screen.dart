@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
+import '../../core/table/entrance.dart';
+import '../../core/theme/poker_room.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/account/account.dart';
@@ -333,7 +335,12 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                                 difficulty: setup.difficulty,
                               );
                               Navigator.of(context).pushReplacement(
-                                MaterialPageRoute<void>(
+                                TableRoute<void>(
+                                  game: game.id,
+                                  color: game.id == 'holdem'
+                                      ? PokerRoom.mix(Toon.green, Toon.red)
+                                      : game.color,
+                                  art: game.art,
                                   builder: (_) => botGameScreen(game, setup, ticket, _choice),
                                 ),
                               );

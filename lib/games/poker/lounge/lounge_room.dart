@@ -518,7 +518,10 @@ class LoungeTable extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(child: _picture());
+
+  // (A picture: its numbers don't grow with your text size.)
+  Widget _picture() => LayoutBuilder(
     builder: (context, box) {
       final h = box.maxHeight, w = box.maxWidth;
       final tw = min(w * 0.8, 330.0), th = h * 0.66;

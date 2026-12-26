@@ -1,5 +1,6 @@
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
+import '../../core/table/entrance.dart';
 
 import '../../core/account/account.dart';
 import '../../core/account/stake.dart';
@@ -69,7 +70,15 @@ class FirstGameScreen extends StatelessWidget {
       opponents: 1,
       difficulty: Difficulty.easy,
     );
-    _go(context, MaterialPageRoute<void>(builder: (_) => botGameScreen(game, setup, ticket, null)));
+    _go(
+      context,
+      TableRoute<void>(
+        game: game.id,
+        color: game.color,
+        art: game.art,
+        builder: (_) => botGameScreen(game, setup, ticket, null),
+      ),
+    );
   }
 
   @override

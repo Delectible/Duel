@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:flutter/material.dart';
+import '../../../core/table/entrance.dart';
+import '../../tile_art.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
@@ -251,7 +253,10 @@ class _BjLobbyState extends State<BjLobby> {
       }
       final table = BjTable.ofDoc(doc) ?? bjTables.first;
       final recap = await Navigator.of(context).push(
-        MaterialPageRoute<GameRecap?>(
+        TableRoute<GameRecap?>(
+          game: 'blackjack',
+          color: Toon.green,
+          art: (_) => const BlackjackArt(),
           builder: (_) => DoingMark(
             doing: DoingNow('bj', game: 'blackjack', id: id),
             child: BjScreen.online(service: service, doc: doc, pace: widget.pace),
@@ -307,7 +312,10 @@ class _BjLobbyState extends State<BjLobby> {
     // first (after asking).
     if (!await playWithoutParty(context) || !mounted) return;
     final recap = await Navigator.of(context).push(
-      MaterialPageRoute<GameRecap?>(
+      TableRoute<GameRecap?>(
+        game: 'blackjack',
+        color: Toon.green,
+        art: (_) => const BlackjackArt(),
         builder: (_) => DoingMark(
           doing: DoingNow('bj', game: 'blackjack', id: t.id),
           child: BjScreen(table: t, seated: seated, pace: widget.pace, seed: widget.seed),
@@ -326,7 +334,10 @@ class _BjLobbyState extends State<BjLobby> {
     if (!await playWithoutParty(context) || !mounted) return;
     _lastHome = setup;
     final recap = await Navigator.of(context).push(
-      MaterialPageRoute<GameRecap?>(
+      TableRoute<GameRecap?>(
+        game: 'blackjack',
+        color: Toon.green,
+        art: (_) => const BlackjackArt(),
         builder: (_) => DoingMark(
           doing: const DoingNow('bj', game: 'blackjack', id: 'home'),
           child: BjScreen.home(

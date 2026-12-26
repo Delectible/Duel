@@ -18,6 +18,9 @@ abstract final class AutoSkip {
   /// How long a bot's thrown dice tumble (normally [full]).
   static int dice(int full) => on ? min(full, 480) : full;
 
+  /// Whether it's on, for a widget that follows it.
+  static bool shown(BuildContext context) => AccountScope.maybeOf(context)?.autoSkip ?? false;
+
   static void set(BuildContext context, bool v) {
     on = v;
     AccountScope.read(context).autoSkip = v;
@@ -35,7 +38,7 @@ class AutoSkipButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = AccountScope.of(context).autoSkip;
+    final on = AutoSkip.shown(context);
     return ToonButton(
       key: const Key('auto skip'),
       color: Toon.red,
@@ -70,7 +73,7 @@ class StopSkippingCorner extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     children: [
       Positioned.fill(child: child),
-      if (show && AccountScope.of(context).autoSkip)
+      if (show && AutoSkip.shown(context))
         const Positioned(right: 6, top: 2, child: AutoSkipButton(size: 12)),
     ],
   );
@@ -83,7 +86,7 @@ class AutoSkipPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = AccountScope.of(context).autoSkip;
+    final on = AutoSkip.shown(context);
     final color = on ? Toon.on(Toon.red) : Toon.red;
     return Tooltip(
       message: on ? 'Bots take their time again' : 'Always hurry the bots',

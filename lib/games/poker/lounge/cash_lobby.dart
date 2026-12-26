@@ -4,6 +4,9 @@ import 'dart:math';
 import 'package:duel_engine/poker/cash.dart';
 import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
+import '../../../core/table/entrance.dart';
+import '../../../core/theme/poker_room.dart';
+import '../../tile_art.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/avatars/faces.dart';
@@ -186,7 +189,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     // Your other device follows the referee: it isn't to open this one too.
     Seats.opening = 'cash:${doc['stake']}';
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      TableRoute<void>(
+        game: 'holdem',
+        color: PokerRoom.mix(Toon.green, Toon.red),
+        art: (_) => const LoungeArt(),
         builder: (_) => DoingMark(
           doing: DoingNow('cash', game: 'holdem', id: '${doc['stake'] ?? ''}'),
           child: CashScreen.online(service: _service!, doc: doc, pace: widget.pace),
@@ -254,7 +260,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
     if (!mounted) return;
     account.cashIn(pips);
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      TableRoute<void>(
+        game: 'holdem',
+        color: PokerRoom.mix(Toon.green, Toon.red),
+        art: (_) => const LoungeArt(),
         builder: (_) => DoingMark(
           doing: DoingNow('cash', game: 'holdem', id: table.stake.name),
           child: CashScreen(table: table, buyIn: pips, seat: seat, pace: widget.pace),

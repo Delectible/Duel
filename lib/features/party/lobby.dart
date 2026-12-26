@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../core/table/entrance.dart';
 
 import '../../core/online/party.dart';
 import '../../core/session/away.dart';
@@ -382,7 +383,11 @@ void openGame(BuildContext context, PartyService party) {
 /// nothing would open it again).
 Future<void> pushGame(NavigatorState nav, PartyService party, Widget Function(PartyService) open) {
   var built = false;
-  final route = MaterialPageRoute<void>(
+  final game = gameById(party.match?['game']) ?? games.first;
+  final route = TableRoute<void>(
+    game: game.id,
+    color: game.color,
+    art: game.art,
     builder: (_) {
       built = true;
       return open(party);

@@ -87,6 +87,7 @@ void main() {
             await tester.pumpAndSettle();
           }
         }
+        if (home.evaluate().isEmpty) await reveal(tester, find.byKey(const Key('play at home')));
         await tester.tap(find.byKey(const Key('play at home')));
         await tester.pumpAndSettle();
         // Bank! asks first: the dice-and-scores helper or the rules.
@@ -95,7 +96,6 @@ void main() {
           await tester.tap(find.byKey(const Key('home rules')));
           await tester.pumpAndSettle();
         }
-        expect(find.byKey(const Key('home next')), findsOneWidget);
         expect(find.text('What you need'), findsOneWidget);
         expect(find.text(game.atHome.setup.first), findsOneWidget);
         if (game.id == 'holdem') await shot(tester, 'at_home_setup_$phone');

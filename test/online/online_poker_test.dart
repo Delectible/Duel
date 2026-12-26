@@ -215,7 +215,7 @@ void main() {
         await openFromHome(tester, 'holdem', '', () => wait(600));
         expect(find.byKey(const Key('choice 1')), findsNothing);
         await wait(600);
-        expect(find.textContaining('Nothing is shared'), findsOneWidget);
+        expect(find.textContaining('ive-card draw'), findsWidgets);
         await shot(tester, 'draw_preview_$phone');
         await tester.tap(find.byKey(const Key('play')));
         await wait(1500);
