@@ -1,6 +1,7 @@
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/hearts/hearts.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Hearts, from the event log (every
@@ -115,6 +116,57 @@ class HeartsNotes extends GameNotes {
         ),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => [
+    // (Shooting the moon takes all of them, on purpose.)
+    if ((traits['moons'] ?? 0) == 0)
+      Measure(
+        'points',
+        'Points a hand',
+        of: const ['points'],
+        per: const ['hands'],
+        high: Hearts.allPoints / players,
+        top: 20,
+        percent: false,
+        tooHigh: const Fix(
+          'Play under',
+          'In a trick with points, play your highest card that still loses it.',
+        ),
+      ),
+    Measure(
+      'queen',
+      'Hands you took the Queen',
+      of: const ['queens', '-moons'],
+      per: const ['hands'],
+      high: 1 / players,
+      least: 2,
+      tooHigh: const Fix(
+        'Mind the Queen',
+        'Pass the Queen, King and Ace of spades unless you hold four low ones.',
+      ),
+    ),
+    const Measure(
+      'clean',
+      'Hands with no points',
+      of: ['clean'],
+      per: ['hands'],
+      low: 0.25,
+      least: 3,
+      weight: 0.8,
+      tooLow: Fix('Empty a suit', 'Pass your last clubs or diamonds, so you can throw hearts on them later.'),
+    ),
+    const Measure(
+      'led',
+      'High hearts you led',
+      of: ['ledHigh'],
+      per: ['hands'],
+      high: 0.4,
+      least: 2,
+      weight: 0.7,
+      tooHigh: Fix('Lead hearts low', 'When you lead a heart, lead your lowest.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

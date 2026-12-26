@@ -878,8 +878,9 @@ Map<int, String> pickQuotes(List<PlayerReads> players, {required Iterable<int> s
   return out;
 }
 
-/// The end-of-game board: everyone in finishing order, a line about how
-/// they played, what each bot really was (bot games), and your numbers.
+/// Poker's end-of-game board: everyone in finishing order with a line about
+/// how they played and what each bot really was (bot games), your numbers,
+/// the story, and what to work on next.
 class GameSummary extends StatelessWidget {
   const GameSummary({super.key, required this.c, this.footer});
 
@@ -887,6 +888,15 @@ class GameSummary extends StatelessWidget {
 
   /// Under the lineup (online: "The others are still playing…").
   final Widget? footer;
+
+  /// Into Improve your game, with the hand of the game (on its side the end
+  /// card shows it on the left).
+  static Widget? improve(PokerController c) {
+    final recap = c.recap;
+    if (recap == null) return null;
+    final hand = c.handOfGame;
+    return ImproveTeaser(recap, best: hand.best, worst: hand.worst);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -909,142 +919,60 @@ class GameSummary extends StatelessWidget {
         ],
       ),
     );
-    return Column(
-      key: const Key('summary'),
-      children: [
-        const SizedBox(height: 12),
-        Container(
-          key: const Key('your numbers'),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          decoration: Toon.box(Toon.card, radius: 12, shadow: 2),
-          child: Row(
+    final recap = c.recap;
+    return RecordGame(
+      recap,
+      child: Column(
+        key: const Key('summary'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (recap != null) RunLine(recap),
+          StandingsHead(onTap: () => showLeaderboard(context, 'holdem', 'Poker', notes: const PokerNotes())),
+          Column(
+            key: const Key('lineup'),
             children: [
-              number('${me.handsWon}', 'hands won'),
-              number(me.biggestPot == 0 ? '–' : chips(me.biggestPot), 'biggest pot'),
-              number(me.bestBluff == 0 ? '–' : chips(me.bestBluff), 'best bluff'),
-              number(_pct(me.vpipRate), 'hands played'),
+              for (final p in lineup)
+                () {
+                  final seat = seatOf[p.who] ?? 0;
+                  return StandingRow(
+                    who: p.who,
+                    you: p.you,
+                    place: p.place,
+                    tag: c.styles[seat]?.label,
+                    note: quotes[seat],
+                    quote: true,
+                    person: !c.isBotSeat(seat),
+                  );
+                }(),
             ],
           ),
-        ),
-        const SizedBox(height: 8),
-        if (c.recap case final r?) RunLine(r),
-        RecordGame(
-          c.recap,
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ToonButton(
-                key: const Key('improve'),
-                color: Toon.blue,
-                radius: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                onPressed: () => showCoach(context, me, players: lineup.length, draw: c.isDraw),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.school_rounded, size: 20),
-                    const SizedBox(width: 6),
-                    Text('Improve your game', style: Toon.text(15)),
-                  ],
-                ),
-              ),
-              ToonButton(
-                key: const Key('leaderboard'),
-                color: Toon.card,
-                radius: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                onPressed: () =>
-                    showLeaderboard(context, 'holdem', "Texas Hold'em", notes: const PokerNotes()),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.leaderboard_rounded, size: 20),
-                    const SizedBox(width: 6),
-                    Text('Leaderboard', style: Toon.text(15)),
-                  ],
-                ),
-              ),
-            ],
+          ?footer,
+          const SizedBox(height: 6),
+          Container(
+            key: const Key('your numbers'),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            decoration: Toon.box(Toon.card, radius: 12, shadow: 2),
+            child: Row(
+              children: [
+                number('${me.handsWon}', 'hands won'),
+                number(me.biggestPot == 0 ? '–' : chips(me.biggestPot), 'biggest pot'),
+                number(me.bestBluff == 0 ? '–' : chips(me.bestBluff), 'best bluff'),
+                number(_pct(me.vpipRate), 'hands played'),
+              ],
+            ),
           ),
-        ),
-        if (c.decisions.isNotEmpty || c.events.isNotEmpty) ...[const SizedBox(height: 10), _StoryBox(c: c)],
-        const SizedBox(height: 10),
-        Column(
-          key: const Key('lineup'),
-          children: [
-            for (final p in lineup)
-              () {
-                final seat = seatOf[p.who] ?? 0;
-                final style = c.styles[seat];
-                final bg = p.you ? Toon.yellow : (p.place == 1 ? Toon.green.withValues(alpha: 0.35) : null);
-                final fg = p.you ? Toon.inkLight : null;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 36,
-                        child: Text(
-                          _ordinal(p.place),
-                          style: Toon.text(15, weight: FontWeight.w700, color: fg),
-                        ),
-                      ),
-                      Face(p.who, size: 28),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    p.you ? 'You' : p.who.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Toon.text(15, color: fg),
-                                  ),
-                                ),
-                                if (style != null) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                                    decoration: Toon.box(Toon.paper, radius: 8, shadow: 0),
-                                    child: Text(style.label, style: Toon.text(11, weight: FontWeight.w700)),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            if (quotes[seat] case final q?)
-                              Text(
-                                '“$q”',
-                                style: Toon.text(
-                                  12,
-                                  weight: FontWeight.w500,
-                                  color: fg ?? Toon.muted,
-                                ).copyWith(fontStyle: FontStyle.italic),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }(),
-          ],
-        ),
-        ?footer,
-      ],
+          if (recap != null) ...[HighlightLine(recap), EarnedFeats(recap)],
+          if (c.decisions.isNotEmpty || c.events.isNotEmpty) ...[_StoryBox(c: c), const SizedBox(height: 10)],
+          if (!EndCard.wide(context)) ?improve(c),
+        ],
+      ),
     );
   }
 }
 
-/// Bot games: a few lines on how the game went, and your best and worst
-/// decision.
+/// Bot games: a few lines on how the game went (your best and worst
+/// decision are in Improve your game).
 class _StoryBox extends StatelessWidget {
   const _StoryBox({required this.c});
 
@@ -1053,8 +981,7 @@ class _StoryBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final story = c.story;
-    final hand = c.handOfGame;
-    Widget line(String text, {Color? dot}) => Padding(
+    Widget line(String text) => Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1063,7 +990,7 @@ class _StoryBox extends StatelessWidget {
             width: 8,
             height: 8,
             margin: const EdgeInsets.only(top: 6, right: 8),
-            decoration: BoxDecoration(color: dot ?? Toon.muted, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: Toon.muted, shape: BoxShape.circle),
           ),
           Expanded(
             child: Text(text, style: Toon.text(13, weight: FontWeight.w500)),
@@ -1082,70 +1009,8 @@ class _StoryBox extends StatelessWidget {
           Text('The story', style: Toon.text(15, weight: FontWeight.w700)),
           const SizedBox(height: 4),
           for (final s in story) line(s),
-          if (hand.best != null || hand.worst != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Hand of the game',
-              key: const Key('hand of the game'),
-              style: Toon.text(15, weight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            if (hand.best case final b?) line('Best: $b', dot: Toon.green),
-            if (hand.worst case final w?) line('Worst: $w', dot: Toon.red),
-          ],
         ],
       ),
     );
   }
-}
-
-/// "Improve your game": tips from how you played this game.
-Future<void> showCoach(BuildContext context, PlayerReads me, {required int players, bool draw = false}) {
-  final tips = coachTips(me, players: players, draw: draw);
-  return showToonSheet<void>(
-    context,
-    height: 0.7,
-    builder: (context) => ListView(
-      key: const Key('coach'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: [
-        Text('Improve your game', style: Toon.text(22, weight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(
-          tips.isEmpty
-              ? 'Play a few more hands and there\'ll be tips here.'
-              : 'From the ${me.hands} hands you played this game.',
-          style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
-        ),
-        const SizedBox(height: 12),
-        for (final t in tips)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: Toon.box(Toon.card, radius: 14, shadow: 2),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  t.good ? Icons.thumb_up_alt_rounded : Icons.lightbulb_rounded,
-                  color: t.good ? Toon.green : Toon.orange,
-                  size: 26,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t.title, style: Toon.text(16, weight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text(t.text, style: Toon.text(13.5, weight: FontWeight.w500)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
 }

@@ -1,5 +1,6 @@
 import 'package:duel_engine/bs/bs.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of BS, from what the table saw: 'plays'
@@ -129,6 +130,64 @@ class BsNotes extends GameNotes {
         const CoachTip('Empty hand', 'Every card down and nobody caught the last one: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'calls',
+      'Calls that were right',
+      of: ['callsRight'],
+      per: ['calls'],
+      low: 0.5,
+      least: 2,
+      tooLow: Fix('Pick your calls', 'Only call on three cards or more, or when someone is nearly out.'),
+    ),
+    Measure(
+      'caught',
+      'Lies that got caught',
+      of: ['caught'],
+      per: ['lies'],
+      high: 0.4,
+      least: 2,
+      tooHigh: Fix('Lie early', 'Tell your lies in the first few turns, one card at a time.'),
+    ),
+    Measure(
+      'proven',
+      'Sure lies you called',
+      of: ['provenCalled'],
+      per: ['proven'],
+      low: 1,
+      weight: 1.3,
+      tooLow: Fix(
+        'Count the cards',
+        'Before each play goes by, add the cards claimed to the ones you hold. More than four? Call.',
+      ),
+    ),
+    Measure(
+      'often',
+      'How often you call',
+      of: ['calls'],
+      per: ['answers'],
+      low: 0.05,
+      high: 0.3,
+      least: 8,
+      weight: 0.6,
+      tooLow: Fix('Call now and then', 'Call at least once, while the pile is still small.'),
+      tooHigh: Fix('Let a few go', 'Let one- and two-card plays pass unless your own hand says no.'),
+    ),
+    Measure(
+      'lies',
+      'Plays that were lies',
+      of: ['lies'],
+      per: ['plays'],
+      low: 0.15,
+      high: 0.55,
+      least: 5,
+      weight: 0.6,
+      tooLow: Fix('Tell a small lie', 'Slip one extra card into an honest play while the pile is small.'),
+      tooHigh: Fix('Mix in the truth', 'When you hold the rank that is asked for, play it straight.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

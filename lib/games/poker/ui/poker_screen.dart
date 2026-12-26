@@ -980,150 +980,77 @@ class _GameOver extends StatelessWidget {
                 ? boss.rival.lostToYou[hands % boss.rival.lostToYou.length]
                 : boss.rival.beatYou[hands % boss.rival.beatYou.length],
           );
-    return ColoredBox(
-      color: Toon.ink.withValues(alpha: 0.5),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // The champion's moment.
-          if (tour != null && won) const IgnorePointer(child: RepaintBoundary(child: SuitConfetti())),
-          _card(context, title: title, subtitle: subtitle, tour: tour, won: won, last: last),
-        ],
-      ),
-    );
-  }
-
-  Widget _card(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required TournamentController? tour,
-    required bool won,
-    required (int, String)? last,
-  }) {
-    return Center(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.7, end: 1),
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeOutBack,
-        builder: (context, s, child) => Transform.scale(scale: s, child: child),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: ToonBox(
-              color: Toon.paper,
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Face(c.personas[0], size: 72),
-                  const SizedBox(height: 10),
-                  Text(
-                    title,
-                    key: const Key('over title'),
-                    textAlign: TextAlign.center,
-                    style: Toon.text(30, weight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: Toon.text(16, weight: FontWeight.w500),
-                  ),
-                  Text(
-                    '${c.game.handsPlayed} hand${c.game.handsPlayed == 1 ? '' : 's'}',
-                    style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
-                  ),
-                  if (last case (final seat, final words)) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      key: const Key('last word'),
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Face(c.personas[seat], size: 44),
-                        const SizedBox(width: 8),
-                        // (Not a popping SpeechBubble: the card itself pops.)
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: Toon.box(Toon.cardFace, radius: 12, shadow: 2),
-                            child: Text(
-                              words,
-                              textAlign: TextAlign.center,
-                              style: Toon.text(14, color: Toon.on(Toon.cardFace)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  GameSummary(
-                    c: c,
-                    footer: c is OnlinePokerController
-                        ? _Lineup(c: c as OnlinePokerController)
-                        : tour != null
-                        ? _Podium(c: tour)
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  StakeResult(ticket),
-                  // Out with others still playing: watch the rest, as on TV.
-                  if (tour != null && !won)
-                    ListenableBuilder(
-                      listenable: tour.feed,
-                      builder: (context, _) => tour.tournament.over
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: ToonButton(
-                                  key: const Key('watch rest'),
-                                  color: Toon.red,
-                                  onPressed: () => openTourneyBoard(context, tour.feed, pace: tour.pace),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.live_tv_rounded, color: Colors.white),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'Watch the rest',
-                                        style: Toon.text(17, weight: FontWeight.w700, color: Colors.white),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                    ),
-                  const SizedBox(height: 14),
+    return GameOverCard(
+      face: c.personas[0],
+      title: title,
+      subtitle: '$subtitle $hands hand${hands == 1 ? '' : 's'}.',
+      ticket: ticket,
+      won: won || (boss != null && c.beatRival),
+      onAgain: onAgain,
+      onLeave: onLeave,
+      againLabel: againLabel,
+      leaveLabel: leaveLabel,
+      extra: last == null && (tour == null || won)
+          ? null
+          : Column(
+              children: [
+                if (last case (final seat, final words))
                   Row(
+                    key: const Key('last word'),
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: ToonButton(
-                          key: const Key('over leave'),
-                          color: Toon.card,
-                          onPressed: onLeave,
-                          child: FittedBox(child: Text(leaveLabel, maxLines: 1)),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ToonButton(
-                          key: const Key('again'),
-                          color: Toon.green,
-                          onPressed: onAgain,
-                          child: FittedBox(child: Text(againLabel, maxLines: 1)),
+                      Face(c.personas[seat], size: 44),
+                      const SizedBox(width: 8),
+                      // (Not a popping SpeechBubble: the card itself pops.)
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: Toon.box(Toon.cardFace, radius: 12, shadow: 2),
+                          child: Text(
+                            words,
+                            textAlign: TextAlign.center,
+                            style: Toon.text(14, color: Toon.on(Toon.cardFace)),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
+                // Out with others still playing: watch the rest, as on TV.
+                if (tour != null && !won)
+                  ListenableBuilder(
+                    listenable: tour.feed,
+                    builder: (context, _) => tour.tournament.over
+                        ? const SizedBox.shrink()
+                        : SizedBox(
+                            width: double.infinity,
+                            child: ToonButton(
+                              key: const Key('watch rest'),
+                              color: Toon.red,
+                              onPressed: () => openTourneyBoard(context, tour.feed, pace: tour.pace),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.live_tv_rounded, color: Colors.white),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Watch the rest',
+                                    style: Toon.text(17, weight: FontWeight.w700, color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  ),
+              ],
             ),
-          ),
-        ),
+      teaser: GameSummary.improve(c),
+      board: GameSummary(
+        c: c,
+        footer: c is OnlinePokerController
+            ? _Lineup(c: c as OnlinePokerController)
+            : tour != null
+            ? _Podium(c: tour)
+            : null,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Goofspiel, from the finished rounds
@@ -115,6 +116,66 @@ class GopsNotes extends GameNotes {
       if (won && games == 1) const CoachTip('Most points', 'You took the most points: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => [
+    Measure(
+      'big',
+      'Big prizes you took',
+      of: ['bigWon'],
+      per: ['bigWon', 'bigLost', 'bigTied'],
+      low: players > 2 ? 0.25 : 0.5,
+      least: 3,
+      tooLow: const Fix(
+        'High cards for high prizes',
+        'Keep your King and Queen until a prize of 10 or more turns up.',
+      ),
+    ),
+    const Measure(
+      'small',
+      'Big cards spent on small prizes',
+      of: ['smallSpent'],
+      per: ['games'],
+      high: 0,
+      top: 4,
+      percent: false,
+      weight: 1.2,
+      tooHigh: Fix('Don\'t overpay for small prizes', 'Bid 6 or less on any prize worth 4 or less.'),
+    ),
+    const Measure(
+      'over',
+      'Prizes you overpaid for',
+      of: ['overpaid'],
+      per: ['took'],
+      high: 0.35,
+      least: 3,
+      weight: 0.8,
+      tooHigh: Fix(
+        'Pay just enough',
+        'Check the best card the others have left, and go one higher, no more.',
+      ),
+    ),
+    const Measure(
+      'match',
+      'Bids at the prize\'s own value',
+      of: ['matched'],
+      per: ['rounds'],
+      high: 0.5,
+      least: 6,
+      weight: 0.6,
+      tooHigh: Fix('Be harder to read', 'Give up one middle prize with your lowest card.'),
+    ),
+    const Measure(
+      'ties',
+      'Rounds you tied',
+      of: ['ties'],
+      per: ['rounds'],
+      high: 0.25,
+      least: 6,
+      weight: 0.5,
+      tooHigh: Fix('Mind the ties', 'When you expect a card, bid one above it.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

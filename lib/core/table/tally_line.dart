@@ -9,7 +9,7 @@ import '../theme/toon.dart';
 /// the next day starts afresh. Shown in the lobby, on home while you're in
 /// a party and under each end card. Nothing until a game has finished.
 class TallyLine extends StatelessWidget {
-  const TallyLine({super.key, this.party, this.padding = EdgeInsets.zero, this.boxed = false});
+  const TallyLine({super.key, this.party, this.padding = EdgeInsets.zero, this.boxed = false, this.color});
 
   /// The party (null: the one in scope).
   final PartyService? party;
@@ -17,6 +17,9 @@ class TallyLine extends StatelessWidget {
 
   /// In its own box (menus), or a bare line (inside a card).
   final bool boxed;
+
+  /// The words' colour (null: the page's).
+  final Color? color;
 
   /// As the referee's `PartyNight.nightGap`.
   static const night = Duration(hours: 8);
@@ -64,7 +67,7 @@ class TallyLine extends StatelessWidget {
     final line = Row(
       mainAxisSize: boxed ? MainAxisSize.max : MainAxisSize.min,
       children: [
-        const Icon(Icons.emoji_events_rounded, size: 20, color: Toon.yellow),
+        Icon(Icons.emoji_events_rounded, size: 20, color: color ?? Toon.yellow),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
@@ -72,7 +75,7 @@ class TallyLine extends StatelessWidget {
             key: const Key('tally'),
             maxLines: boxed ? 2 : 1,
             overflow: TextOverflow.ellipsis,
-            style: Toon.text(15, weight: FontWeight.w600),
+            style: Toon.text(15, weight: FontWeight.w600, color: color),
           ),
         ),
         if (boxed) ...[

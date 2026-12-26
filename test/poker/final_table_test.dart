@@ -248,6 +248,7 @@ void main() {
       }
       expect(find.byKey(const Key('over title')), findsOneWidget);
       expect(find.byKey(const Key('last word')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1)); // the card fades in
       await shot(tester, 'finale_over_$phone');
       final rec = account.rivalRecord(FinalTable.record);
       expect(rec.wins + rec.losses, 1);

@@ -169,9 +169,13 @@ class StakeBadge extends StatelessWidget {
 
 /// The money line on a game-over card: "+45 pips", "−10 pips", "Free game".
 class StakeResult extends StatelessWidget {
-  const StakeResult(this.ticket, {super.key});
+  const StakeResult(this.ticket, {super.key, this.on});
 
   final StakeTicket ticket;
+
+  /// On this colour (a win's gold band): in ink, where green and grey
+  /// wouldn't read.
+  final Color? on;
 
   @override
   Widget build(BuildContext context) {
@@ -186,14 +190,18 @@ class StakeResult extends StatelessWidget {
         : ('Stake back: ${ticket.account.money(ticket.stake)}', Toon.muted);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.5, end: 1),
-      duration: const Duration(milliseconds: 500),
+      duration: Motion.of(const Duration(milliseconds: 500)),
       curve: Curves.elasticOut,
       builder: (context, s, child) => Transform.scale(scale: s, child: child),
       child: Text(
         text,
         key: const Key('stake result'),
         textAlign: TextAlign.center,
-        style: Toon.text(ticket.stake == 0 && r <= 0 ? 14 : 26, weight: FontWeight.w700, color: color),
+        style: Toon.text(
+          ticket.stake == 0 && r <= 0 ? 13 : 24,
+          weight: FontWeight.w800,
+          color: on == null ? color : Toon.on(on!),
+        ),
       ),
     );
   }

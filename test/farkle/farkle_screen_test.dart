@@ -67,6 +67,7 @@ void main() {
           }
         }
         expect(has(const Key('again')), isTrue);
+        await tester.pump(const Duration(seconds: 1)); // the card fades in
         await shot(tester, 'farkle_over_${bots}bots_$phone');
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 1));

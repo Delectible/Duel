@@ -272,8 +272,8 @@ abstract final class ProfileMerge {
   }
 
   /// Your record in one game {p, w, s (streak), b (best), h (hard wins),
-  /// t (traits)}: the higher counts; the streak goes with the copy that
-  /// has played more.
+  /// t (traits), n (what to try next)}: the higher counts; the streak and
+  /// what to try go with the copy that has played more.
   static Object? _record(Object? a, Object? b) {
     if (a is! Map || b is! Map) return a ?? b;
     final more = ((b['p'] as int?) ?? 0) >= ((a['p'] as int?) ?? 0) ? b : a;
@@ -285,6 +285,7 @@ abstract final class ProfileMerge {
       'b': _higher(a['b'], b['b']),
       'h': _higher(a['h'], b['h']),
       't': traits,
+      'n': more['n'],
     }..removeWhere((_, v) => v == null || (v is Map && v.isEmpty));
     return out;
   }

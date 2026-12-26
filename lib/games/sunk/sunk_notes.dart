@@ -1,5 +1,6 @@
 import 'package:duel_engine/sunk/sunk.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each diver did in a game of Sunk, from the event log (all public:
@@ -128,6 +129,55 @@ class SunkNotes extends GameNotes {
       if (won && games == 1) const CoachTip('Treasure hunter', 'You brought up the most: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'busts',
+      'Dives that sank',
+      of: ['busts'],
+      per: ['dives'],
+      high: 0.4,
+      least: 3,
+      tooHigh: Fix(
+        'Don\'t gamble a big bag',
+        'With four treasures in the bag, surface unless the drift card fits.',
+      ),
+    ),
+    Measure(
+      'kept',
+      'Points you brought up',
+      of: ['banked'],
+      per: ['banked', 'lost'],
+      low: 0.55,
+      weight: 0.8,
+      tooLow: Fix(
+        'Keep the card with fewer twins',
+        'When you choose, keep the number with fewer left in the sea.',
+      ),
+    ),
+    Measure(
+      'early',
+      'Dives you left early',
+      of: ['early'],
+      per: ['dives'],
+      high: 0.35,
+      least: 3,
+      tooHigh: Fix('Dive while the drift fits', 'If the face-up drift card fits your bag, always take it.'),
+    ),
+    Measure(
+      'deep',
+      'Cards a dive',
+      of: ['draws'],
+      per: ['dives'],
+      low: 2.5,
+      top: 7,
+      percent: false,
+      least: 3,
+      weight: 0.5,
+      tooLow: Fix('Stay down longer', 'Go for a third treasure before you think about coming up.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

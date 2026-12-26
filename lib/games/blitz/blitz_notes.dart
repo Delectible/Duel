@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:duel_engine/blitz/blitz.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Blitz, from the event log (all of it
@@ -178,6 +179,65 @@ class BlitzNotes extends GameNotes {
         const CoachTip('Last castle standing', 'Yours was the one left: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'leader',
+      'Hits at the biggest castle',
+      of: ['atLeader'],
+      per: ['atLeader', 'offLeader'],
+      low: 0.5,
+      least: 2,
+      tooLow: Fix(
+        'Hit the leader',
+        'Before you strike, count the castles and pick the biggest one you can hit.',
+      ),
+    ),
+    Measure(
+      'strikes',
+      'Turns you struck',
+      of: ['strikes'],
+      per: ['turns'],
+      low: 0.4,
+      least: 4,
+      tooLow: Fix(
+        'Strike more, scout less',
+        'If any card in your hand can hit, strike before anything else.',
+      ),
+    ),
+    Measure(
+      'scouts',
+      'Turns spent scouting',
+      of: ['scouts'],
+      per: ['turns'],
+      high: 0.3,
+      least: 4,
+      weight: 0.8,
+      tooHigh: Fix('Strike more, scout less', 'Scout only when you can hit what you turn up next turn.'),
+    ),
+    Measure(
+      'stuck',
+      'Turns with no move',
+      of: ['discards'],
+      per: ['turns'],
+      high: 0.25,
+      least: 4,
+      weight: 0.8,
+      tooHigh: Fix('Pair up to dig', 'Look for a pair first: it swaps for two new cards and costs nothing.'),
+    ),
+    Measure(
+      'blitzes',
+      'Blitzes a game',
+      of: ['blitzes'],
+      per: ['games'],
+      low: 1,
+      top: 3,
+      percent: false,
+      weight: 0.3,
+      tooLow: Fix('Save up for a Blitz', 'Once you hold three of one colour, stop spending that colour.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

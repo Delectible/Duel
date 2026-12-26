@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel_engine/difficulty.dart';
 
 import '../avatars/faces.dart';
+import 'coaching.dart';
 import 'streak.dart' show RunNote;
 
 /// How one player played one game: counts of things they did, named by
@@ -35,10 +36,13 @@ class RecapPlayer {
 
 /// A tip for your game: something to keep doing ([good]) or to work on.
 class CoachTip {
-  const CoachTip(this.title, this.text, {this.good = false});
+  const CoachTip(this.title, this.text, {this.good = false, this.todo});
 
   final String title;
   final String text;
+
+  /// One thing to try next game (see [NextStep]).
+  final String? todo;
   final bool good;
 }
 
@@ -69,6 +73,10 @@ abstract class GameNotes {
 
   /// Improve your game: what you did well and what to work on.
   List<CoachTip> tips(Traits you, {required int players, required bool won});
+
+  /// Your key numbers in the game, each with the range a good player's sits
+  /// in ([traits]: this game's, for what it was played like).
+  List<Measure> measures(Traits traits, {required int players}) => const [];
 
   /// The game's own feats (on top of [standardFeats], if [standard]).
   List<GameFeat> feats(String gameId) => const [];
@@ -113,6 +121,11 @@ class GameRecap {
   /// null until then, so it's only written once).
   List<GameFeat>? earned;
 
+  /// How you played, against your games before this one and the last thing
+  /// to try (both known once it's written down).
+  Coaching get coaching => _coaching ?? Coaching.of(this);
+  Coaching? _coaching;
+
   /// A word on how it's been going (a run of wins), once written down.
   RunNote? note;
 
@@ -149,6 +162,10 @@ class PlayRecord {
   int hardWins = 0;
   Traits traits = {};
 
+  /// What you were last asked to try (Improve your game), till a game shows
+  /// whether you did.
+  Aim? focus;
+
   Map<String, Object?> toJson() => {
     'p': played,
     'w': won,
@@ -156,6 +173,7 @@ class PlayRecord {
     if (best > 0) 'b': best,
     if (hardWins > 0) 'h': hardWins,
     if (traits.isNotEmpty) 't': traits,
+    if (focus case final f?) 'n': f.toJson(),
   };
 
   static PlayRecord fromJson(Map<String, dynamic> j) => PlayRecord()
@@ -164,7 +182,8 @@ class PlayRecord {
     ..streak = j['s'] as int? ?? 0
     ..best = j['b'] as int? ?? 0
     ..hardWins = j['h'] as int? ?? 0
-    ..traits = _traits(j['t']);
+    ..traits = _traits(j['t'])
+    ..focus = Aim.fromJson(j['n']);
 }
 
 /// Someone you've played a game with: your record against them and what
@@ -314,7 +333,12 @@ class Notebook {
     final me = game.you;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (me != null) {
-      final r = record(game.gameId)..played += 1;
+      final r = record(game.gameId);
+      final said = game._coaching = Coaching.of(game, past: {...r.traits}, asked: r.focus);
+      // What you'll be shown to try next; the last one waits if this game
+      // couldn't tell and had nothing to say.
+      if (said.check != null || said.next != null) r.focus = said.next?.focus;
+      r.played += 1;
       _add(r.traits, me.traits, game.notes?.highs);
       if (game.youWon) {
         r

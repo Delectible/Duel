@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import '../../features/friends/add_friend.dart';
 import '../account/account.dart';
 import '../avatars/faces.dart';
+import '../theme/poke.dart';
 import '../theme/sheet.dart';
 import '../theme/toon.dart';
+import 'coach_view.dart';
 import 'recap.dart';
 import 'streak.dart';
+
+export 'coach_view.dart' show ImproveTeaser, showTips;
 
 String _ordinal(int n) => switch (n) {
   1 => '1st',
@@ -15,53 +19,258 @@ String _ordinal(int n) => switch (n) {
   _ => '${n}th',
 };
 
-/// The end of a game, under the result: everyone's place and line with a
-/// note on how they played, feats earned, and buttons for Improve your
-/// game and the game's leaderboard. Writes the game down (once).
-class RecapBoard extends StatefulWidget {
-  const RecapBoard(this.recap, {super.key});
+/// The end of a game, under the result: everyone's place and score with a
+/// note on how they played, your best of the game, feats earned, and what
+/// to work on next (into Improve your game). Writes the game down (once).
+class RecapBoard extends StatelessWidget {
+  const RecapBoard(this.recap, {super.key, this.teaser = true});
+
+  final GameRecap recap;
+
+  /// The way into Improve your game (off: the end card has it elsewhere).
+  final bool teaser;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = recap;
+    return RecordGame(
+      r,
+      child: Column(
+        key: const Key('recap'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RunLine(r),
+          StandingsHead(onTap: () => showLeaderboard(context, r.gameId, r.title, notes: r.notes)),
+          for (final p in r.players)
+            StandingRow(
+              who: p.who,
+              you: p.you,
+              place: p.place,
+              drawn: r.drawn,
+              line: p.line,
+              note: r.notesOn(p).firstOrNull,
+              person: !p.bot,
+            ),
+          const SizedBox(height: 6),
+          HighlightLine(r),
+          EarnedFeats(r),
+          if (teaser) ...[const SizedBox(height: 4), ImproveTeaser(r)],
+        ],
+      ),
+    );
+  }
+}
+
+/// "How it ended", and the way to the game's leaderboard.
+class StandingsHead extends StatelessWidget {
+  const StandingsHead({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text('How it ended', style: Toon.text(15, weight: FontWeight.w800)),
+      ),
+      Tappable(
+        key: const Key('leaderboard'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+          child: Row(
+            children: [
+              Icon(Icons.leaderboard_rounded, size: 17, color: Toon.muted),
+              const SizedBox(width: 4),
+              Text(
+                'Leaderboard',
+                style: Toon.text(13.5, weight: FontWeight.w700, color: Toon.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// One player's end: their place on a medal (gold, silver, bronze), face,
+/// a word on their play, and their score. The winner's row stands out.
+class StandingRow extends StatelessWidget {
+  const StandingRow({
+    super.key,
+    required this.who,
+    required this.you,
+    required this.place,
+    this.drawn = false,
+    this.line = '',
+    this.note,
+    this.tag,
+    this.quote = false,
+    this.person = false,
+  });
+
+  final Persona who;
+  final bool you, drawn;
+  final int place;
+  final String line;
+
+  /// How they played (a [quote]: said about them, in italics).
+  final String? note;
+  final bool quote;
+
+  /// Beside the name (a bot's style).
+  final String? tag;
+
+  /// Someone you can befriend.
+  final bool person;
+
+  static const _medals = [Toon.yellow, Color(0xFFD7DEE8), Color(0xFFD9A06B)];
+
+  @override
+  Widget build(BuildContext context) {
+    final first = place == 1 && !drawn;
+    // Large text: the score goes under the name, so both can be read.
+    final under = MediaQuery.textScalerOf(context).scale(10) > 14;
+    final score = Text(line, style: Toon.text(first ? 15 : 13.5, weight: FontWeight.w800));
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: first ? 7 : 5),
+      decoration: BoxDecoration(
+        color: first ? Toon.yellow.withValues(alpha: Toon.dark ? 0.2 : 0.35) : Toon.card,
+        borderRadius: BorderRadius.circular(12),
+        border: you ? Border.all(color: Toon.fg, width: 2) : null,
+      ),
+      child: Row(
+        children: [
+          Container(
+            constraints: const BoxConstraints(minWidth: 34),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: drawn || place > 3 ? null : _medals[place - 1],
+              borderRadius: BorderRadius.circular(9),
+              border: drawn || place > 3 ? null : Border.all(color: Toon.inkLight, width: 1.5),
+            ),
+            child: Text(
+              drawn ? 'Draw' : _ordinal(place),
+              style: Toon.text(
+                13,
+                weight: FontWeight.w800,
+                color: drawn || place > 3 ? Toon.muted : Toon.inkLight,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Face(who, size: first ? 36 : 28),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        you ? 'You' : who.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Toon.text(first ? 16 : 14.5, weight: FontWeight.w800),
+                      ),
+                    ),
+                    if (tag case final t?) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: Toon.paper,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: Toon.line, width: 1.5),
+                        ),
+                        child: Text(t, style: Toon.text(11, weight: FontWeight.w700)),
+                      ),
+                    ],
+                  ],
+                ),
+                if (line.isNotEmpty && under) score,
+                if (note case final n?)
+                  Text(
+                    quote ? '“$n”' : n,
+                    maxLines: quote ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Toon.text(
+                      12,
+                      weight: FontWeight.w500,
+                      color: Toon.muted,
+                    ).copyWith(fontStyle: quote ? FontStyle.italic : null),
+                  ),
+              ],
+            ),
+          ),
+          if (line.isNotEmpty && !under) ...[const SizedBox(width: 8), score],
+          // Online: people you played with, one tap to be friends.
+          if (!you && person) AddFriendButton(name: who.name, size: 20),
+        ],
+      ),
+    );
+  }
+}
+
+/// Your best of the game ([Coaching.highlight]).
+class HighlightLine extends StatelessWidget {
+  const HighlightLine(this.recap, {super.key});
 
   final GameRecap recap;
 
   @override
-  State<RecapBoard> createState() => _RecapBoardState();
+  Widget build(BuildContext context) {
+    AccountScope.maybeOf(context);
+    final h = recap.coaching.highlight;
+    if (h == null) return const SizedBox.shrink();
+    return Padding(
+      key: const Key('highlight'),
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.star_rounded, color: Toon.orange, size: 24),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Your highlight: ${h.title}', style: Toon.text(14, weight: FontWeight.w800)),
+                Text(
+                  h.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _RecapBoardState extends State<RecapBoard> {
-  List<GameFeat> _earned = const [];
+/// The feats this game earned, and what each paid.
+class EarnedFeats extends StatelessWidget {
+  const EarnedFeats(this.recap, {super.key});
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // After this frame: writing it down changes the account, which
-    // rebuilds whoever's listening.
-    final account = AccountScope.maybeRead(context);
-    if (account == null) return;
-    if (widget.recap.earned == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() => _earned = account.recordGame(widget.recap));
-      });
-    } else {
-      _earned = widget.recap.earned!;
-    }
-  }
+  final GameRecap recap;
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.recap;
     final account = AccountScope.maybeOf(context);
     return Column(
-      key: const Key('recap'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RunLine(r),
-        for (final p in r.players) _Row(p, notes: r.notesOn(p), drawn: r.drawn),
-        for (final f in _earned)
+        for (final f in recap.earned ?? const <GameFeat>[])
           Container(
             key: ValueKey('feat ${f.id}'),
-            margin: const EdgeInsets.only(top: 6),
+            margin: const EdgeInsets.only(bottom: 6),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: Toon.box(Toon.yellow, radius: 12, shadow: 2),
             child: Row(
@@ -81,173 +290,9 @@ class _RecapBoardState extends State<RecapBoard> {
               ],
             ),
           ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: ToonButton(
-                key: const Key('improve'),
-                color: Toon.card,
-                radius: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                onPressed: () => showTips(context, r),
-                child: FittedBox(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.lightbulb_rounded, size: 18),
-                      const SizedBox(width: 4),
-                      Text('Improve your game', style: Toon.text(14, weight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ToonButton(
-                key: const Key('leaderboard'),
-                color: Toon.card,
-                radius: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                onPressed: () => showLeaderboard(context, r.gameId, r.title, notes: r.notes),
-                child: FittedBox(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.leaderboard_rounded, size: 18),
-                      const SizedBox(width: 4),
-                      Text('Leaderboard', style: Toon.text(14, weight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.p, {required this.notes, this.drawn = false});
-
-  final RecapPlayer p;
-  final bool drawn;
-  final List<String> notes;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 4),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: p.you ? Toon.yellow.withValues(alpha: 0.25) : Toon.card,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 34,
-          child: Text(drawn ? 'Draw' : _ordinal(p.place), style: Toon.text(14, weight: FontWeight.w800)),
-        ),
-        Face(p.who, size: 28),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                p.you ? 'You' : p.who.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Toon.text(14, weight: FontWeight.w700),
-              ),
-              if (notes.isNotEmpty)
-                Text(
-                  notes.first,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Toon.text(12, weight: FontWeight.w500, color: Toon.muted),
-                ),
-            ],
-          ),
-        ),
-        if (p.line.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          Text(p.line, style: Toon.text(13, weight: FontWeight.w700)),
-        ],
-        // Online: people you played with, one tap to be friends.
-        if (!p.you && !p.bot) AddFriendButton(name: p.who.name, size: 20),
-      ],
-    ),
-  );
-}
-
-Widget _tipCard(CoachTip t) => Container(
-  margin: const EdgeInsets.only(bottom: 10),
-  padding: const EdgeInsets.all(12),
-  decoration: Toon.box(Toon.card, radius: 14, shadow: 2),
-  child: Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(
-        t.good ? Icons.thumb_up_alt_rounded : Icons.lightbulb_rounded,
-        color: t.good ? Toon.green : Toon.orange,
-        size: 26,
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(t.title, style: Toon.text(16, weight: FontWeight.w800)),
-            const SizedBox(height: 2),
-            Text(t.text, style: Toon.text(13.5, weight: FontWeight.w500)),
-          ],
-        ),
-      ),
-    ],
-  ),
-);
-
-/// Improve your game: this game's tips, then what your games so far say.
-Future<void> showTips(BuildContext context, GameRecap r) {
-  final now = r.tips;
-  final record = AccountScope.maybeRead(context)?.notebook.record(r.gameId) ?? PlayRecord();
-  final me = r.you;
-  final overall = me == null || r.notes == null || record.played < 3
-      ? const <CoachTip>[]
-      : r.notes!
-            .tips(record.traits, players: r.size, won: record.won * 2 >= record.played)
-            .where((t) => !now.any((n) => n.title == t.title))
-            .toList();
-  return showToonSheet<void>(
-    context,
-    height: 0.7,
-    builder: (context) => ListView(
-      key: const Key('tips'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: [
-        Text('Improve your game', style: Toon.text(22, weight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(
-          now.isEmpty && overall.isEmpty
-              ? 'Play a few more games and there\'ll be tips here.'
-              : 'From this game.',
-          style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
-        ),
-        const SizedBox(height: 12),
-        for (final t in now) _tipCard(t),
-        if (overall.isNotEmpty) ...[
-          Text(
-            'Over your ${record.played} games',
-            style: Toon.text(15, weight: FontWeight.w800, color: Toon.muted),
-          ),
-          const SizedBox(height: 8),
-          for (final t in overall) _tipCard(t),
-        ],
-      ],
-    ),
-  );
 }
 
 /// A game's leaderboard: your record, then everyone you've played, best
@@ -423,53 +468,221 @@ class _BoardRow extends StatelessWidget {
   }
 }
 
-/// An end card's insides: [main] (face, title, stake, buttons) with the
-/// [recap] after the [split]-th child; on its side, the recap goes in a
-/// column of its own on the right so the buttons stay on screen.
-class EndCardBody extends StatelessWidget {
-  const EndCardBody({super.key, required this.main, required this.split, this.recap});
+/// An end card: the result on a coloured band ([face], [title],
+/// [subtitle], [under]: the stake), then [board] (standings, highlight, what
+/// to work on), with [buttons] always in reach at the bottom, however long
+/// the rest. On its side the board goes in a column of its own on the right.
+class EndCard extends StatelessWidget {
+  const EndCard({
+    super.key,
+    required this.face,
+    required this.title,
+    required this.subtitle,
+    required this.won,
+    required this.buttons,
+    this.under = const [],
+    this.extra,
+    this.board,
+    this.teaser,
+  });
 
-  final List<Widget> main;
-  final int split;
-  final GameRecap? recap;
+  final Persona face;
+  final String title, subtitle;
+  final bool won;
 
-  /// The card's width: wider on its side with a recap beside.
-  static double maxWidth(BuildContext context, {required bool recap}) {
+  /// On the band, under the words.
+  final List<Widget> under;
+
+  /// Between the band and the board (BS: the awards).
+  final Widget? extra;
+  final Widget? board;
+
+  /// Improve your game, when the card is [wide]: on the left, always in
+  /// view (upright the board ends with it).
+  final Widget? teaser;
+  final Widget buttons;
+
+  /// Two columns: on its side.
+  static bool wide(BuildContext context) {
     final s = MediaQuery.sizeOf(context);
-    return recap && s.width > s.height ? 760 : 400;
+    return s.width > s.height;
   }
+
+  /// The widest it gets: wider on its side with a board beside.
+  static double maxWidth(BuildContext context, {required bool board}) => board && wide(context) ? 820 : 420;
 
   @override
   Widget build(BuildContext context) {
-    final r = recap;
     final s = MediaQuery.sizeOf(context);
-    if (r == null) return Column(mainAxisSize: MainAxisSize.min, children: main);
-    if (s.width <= s.height) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [...main.take(split), const SizedBox(height: 12), RecapBoard(r), ...main.skip(split)],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(mainAxisSize: MainAxisSize.min, children: main),
+    final wide = EndCard.wide(context) && board != null;
+    final low = s.height < 700;
+    final bg = won ? Toon.yellow : Toon.card;
+    final fg = won ? Toon.inkLight : Toon.fg;
+    final band = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(
+          bottom: BorderSide(color: Toon.ink, width: Toon.outline),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: s.height - 90),
-            child: SingleChildScrollView(child: RecapBoard(r)),
-          ),
+      ),
+      padding: EdgeInsets.fromLTRB(16, low ? 10 : 14, 16, low ? 10 : 12),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: fg),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Poke.child(child: Face(face, size: low ? 56 : 68)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        key: const Key('over title'),
+                        style: Toon.text(26, weight: FontWeight.w800, color: fg).copyWith(height: 1.05),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: Toon.text(14.5, weight: FontWeight.w600, color: fg),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            ...under,
+          ],
         ),
-      ],
+      ),
+    );
+    const side = EdgeInsets.fromLTRB(14, 12, 14, 12);
+    final foot = Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 14), child: buttons);
+
+    Widget scroll(Widget child, {EdgeInsets padding = side}) => Flexible(
+      child: SingleChildScrollView(padding: padding, child: child),
+    );
+    final line = Container(height: 2, color: Toon.line);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: Toon.box(Toon.paper),
+      // Inside the outline, so the band's corners don't cover it.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Toon.radius - Toon.outline),
+        child: wide
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              children: [
+                                band,
+                                if (extra case final e?) Padding(padding: side.copyWith(bottom: 0), child: e),
+                                if (teaser case final t?)
+                                  Padding(padding: side.copyWith(bottom: 0), child: t),
+                              ],
+                            ),
+                          ),
+                        ),
+                        foot,
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    flex: 6,
+                    child: SingleChildScrollView(padding: side, child: board),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  band,
+                  if (extra != null || board != null) ...[
+                    scroll(
+                      Column(
+                        children: [
+                          ?extra,
+                          if (extra != null && board != null) const SizedBox(height: 12),
+                          ?board,
+                        ],
+                      ),
+                    ),
+                    line,
+                  ],
+                  foot,
+                ],
+              ),
+      ),
     );
   }
 }
 
-/// Writes [recap] down once it's shown (for end cards that show their own
-/// board, like Hold'em's).
+/// An end card's two buttons: on again (the one to press), and the quiet
+/// way out. [again] null: only the way out.
+class EndButtons extends StatelessWidget {
+  const EndButtons({
+    super.key,
+    required this.onLeave,
+    required this.leaveLabel,
+    required this.onAgain,
+    this.again,
+  });
+
+  final VoidCallback onLeave;
+  final String leaveLabel;
+
+  /// Null greys it out (online: waiting for the others).
+  final VoidCallback? onAgain;
+  final String? again;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        flex: 2,
+        child: ToonButton(
+          key: const Key('over leave'),
+          color: Toon.card,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+          onPressed: onLeave,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(leaveLabel, maxLines: 1, style: Toon.text(15)),
+          ),
+        ),
+      ),
+      if (again case final label?) ...[
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 3,
+          child: ToonButton(
+            key: const Key('again'),
+            color: Toon.green,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            onPressed: onAgain,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1, style: Toon.text(19, weight: FontWeight.w800)),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Writes [recap] down once it's shown.
 class RecordGame extends StatefulWidget {
   const RecordGame(this.recap, {super.key, required this.child});
 

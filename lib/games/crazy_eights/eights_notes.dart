@@ -1,5 +1,6 @@
 import 'package:duel_engine/crazy_eights/crazy_eights.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Crazy Eights, from the event log:
@@ -92,6 +93,53 @@ class EightsNotes extends GameNotes {
       if (won && games == 1) const CoachTip('Hand emptied', 'Out first: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'draws',
+      'Turns you had to draw',
+      of: ['draws'],
+      per: ['turns'],
+      high: 0.35,
+      least: 5,
+      tooHigh: Fix(
+        'Play to your long suit',
+        'Before you name a suit or switch to one, count your hand and pick the suit you hold most of.',
+      ),
+    ),
+    Measure(
+      'early',
+      'Eights played too early',
+      of: ['earlyEights'],
+      per: ['eights'],
+      high: 0.25,
+      tooHigh: Fix('Save your eights', 'Keep your first eight until you have three cards or fewer.'),
+    ),
+    Measure(
+      'suit',
+      'Eights that changed the suit',
+      of: ['switches'],
+      per: ['eights'],
+      low: 0.5,
+      weight: 0.4,
+      tooLow: Fix('Change the suit', 'When you play an eight, name a suit the next player just drew on.'),
+    ),
+    Measure(
+      'left',
+      'Cards left at the end',
+      of: ['left'],
+      per: ['games'],
+      high: 3,
+      top: 10,
+      percent: false,
+      weight: 0.4,
+      tooHigh: Fix(
+        'Get the count down',
+        'When two cards fit, play the one that leaves you another of its suit or number for next turn.',
+      ),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:duel_engine/mahjong/mahjong.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What everyone did in a game of Mahjong, from its events: hands won (and
@@ -115,6 +116,59 @@ class MahjongNotes extends GameNotes {
       if (won) const CoachTip('Top of the table', 'The most points after the last hand: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'wins',
+      'Hands you won',
+      of: ['wins'],
+      per: ['hands'],
+      low: 0.2,
+      least: 2,
+      weight: 0.7,
+      tooLow: Fix(
+        'Pick a line early',
+        'Choose two lines from the card before the Charleston ends, and stick to them.',
+      ),
+    ),
+    Measure(
+      'fed',
+      'Hands you threw the winner',
+      of: ['dealtIn'],
+      per: ['hands'],
+      high: 0.2,
+      tooHigh: Fix(
+        'Watch what they show',
+        'Late in a hand, throw only tiles someone else has thrown before.',
+      ),
+    ),
+    Measure(
+      'calls',
+      'Calls a hand',
+      of: ['calls'],
+      per: ['hands'],
+      low: 0.5,
+      high: 3,
+      top: 5,
+      percent: false,
+      least: 2,
+      weight: 0.5,
+      tooLow: Fix('Call for your groups', 'On an X line, call the first tile that finishes a group.'),
+      tooHigh: Fix('Call less, hide more', 'Let the first call go by unless it finishes a group you need.'),
+    ),
+    Measure(
+      'jokers',
+      'Jokers thrown away',
+      of: ['jokersThrown'],
+      per: ['games'],
+      high: 0,
+      top: 3,
+      percent: false,
+      weight: 1.3,
+      tooHigh: Fix('Keep your jokers', 'Never discard a joker unless your line is all pairs.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

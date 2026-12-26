@@ -1,6 +1,7 @@
 import 'package:duel_engine/poker/coach.dart';
 import 'package:duel_engine/poker/reads.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 import 'ui/table_stats.dart';
 
@@ -92,6 +93,84 @@ class PokerNotes extends GameNotes {
     for (final t in coachTips(pokerReads(you), players: players, draw: (you['draw'] ?? 0) > 0))
       CoachTip(t.title, t.text, good: t.good),
   ];
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) {
+    final draw = (traits['draw'] ?? 0) > 0;
+    final (:tight, :loose) = goodHands(players);
+    return [
+      Measure(
+        'vpip',
+        'Hands you played',
+        of: const ['vpip'],
+        per: const ['hands'],
+        low: tight,
+        high: loose,
+        least: 8,
+        weight: 1.3,
+        tooLow: const Fix(
+          'Play a few more hands',
+          'Once a round, when you act late, raise a hand you\'d usually fold.',
+        ),
+        tooHigh: const Fix(
+          'Play fewer hands',
+          'Before you put chips in, ask: would I raise this? If not, fold.',
+        ),
+      ),
+      const Measure(
+        'push',
+        'Bets and raises, not calls',
+        of: ['bets', 'raises'],
+        per: ['bets', 'raises', 'calls'],
+        low: goodPush,
+        least: 8,
+        tooLow: Fix(
+          'Bet more, call less',
+          'Next time you\'re about to call with a good hand, raise instead.',
+        ),
+      ),
+      Measure(
+        'size',
+        'Your bets, against the pot',
+        of: const ['betShare10'],
+        per: const ['sizedBets'],
+        scale: 0.1,
+        low: goodBet.small,
+        high: goodBet.big,
+        top: 1.6,
+        least: 3,
+        weight: 0.9,
+        tooLow: Fix(
+          draw ? 'Bet bigger after the swap' : 'Bet bigger after the flop',
+          'Tap ½ Pot or more every time you bet.',
+        ),
+        tooHigh: const Fix(
+          'Easy on the huge bets',
+          'Keep your bets at the pot or under, unless you\'re nearly out of chips.',
+        ),
+      ),
+      Measure(
+        'folds',
+        'Folds when someone bets',
+        of: const ['foldsToBet'],
+        per: const ['facedBets'],
+        low: goodFolds.seldom,
+        high: goodFolds.often,
+        least: 6,
+        tooLow: const Fix('Let weak hands go', 'Facing a big bet with less than a pair, fold.'),
+        tooHigh: const Fix('Don\'t fold to every bet', 'With any pair, call the first bet.'),
+      ),
+      const Measure(
+        'showdowns',
+        'Showdowns you won',
+        of: ['showdownsWon'],
+        per: ['showdowns'],
+        low: 0.45,
+        least: 4,
+        weight: 0,
+      ),
+    ];
+  }
 
   /// Hold'em has its own achievements.
   @override

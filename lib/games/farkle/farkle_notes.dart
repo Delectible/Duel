@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:duel_engine/farkle/farkle.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// The chance a roll of n dice (index) scores nothing.
@@ -162,6 +163,65 @@ class FarkleNotes extends GameNotes {
       if (won) const CoachTip('Banked the most', 'Top score at the end: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'farkles',
+      'Turns lost to a Farkle',
+      of: ['farkles'],
+      per: ['turns'],
+      high: 0.4,
+      least: 4,
+      tooHigh: Fix('Know when to stop', 'Bank as soon as you have 300 and three dice or fewer left.'),
+    ),
+    Measure(
+      'hot',
+      'Hot dice you took',
+      of: ['hot'],
+      per: ['hot', 'missedHot'],
+      low: 1,
+      weight: 1.2,
+      tooLow: Fix('Take the hot dice', 'Before you keep, check: does every die score? Then keep them all.'),
+    ),
+    Measure(
+      'bank',
+      'Points a bank',
+      of: ['banked'],
+      per: ['banks'],
+      low: 300,
+      top: 1500,
+      percent: false,
+      least: 3,
+      weight: 0.8,
+      tooLow: Fix(
+        'Don\'t bank small with lots of dice',
+        'With four dice or more to roll and under 300, roll again.',
+      ),
+    ),
+    Measure(
+      'risky',
+      'Turns you risked a good score',
+      of: ['riskyRolls'],
+      per: ['turns'],
+      high: 0.15,
+      least: 4,
+      tooHigh: Fix('Know when to stop', 'With 500 or more kept and one or two dice left, bank.'),
+    ),
+    Measure(
+      'fives',
+      'Turns you kept a spare 5',
+      of: ['looseFives'],
+      per: ['turns'],
+      high: 0.15,
+      least: 4,
+      weight: 0.7,
+      tooHigh: Fix(
+        'Keep only what you need',
+        'When you mean to roll again, keep one scoring die and roll the 5.',
+      ),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

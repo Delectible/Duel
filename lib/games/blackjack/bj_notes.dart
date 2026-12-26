@@ -6,6 +6,7 @@ import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 
 import '../../core/avatars/faces.dart';
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// The catalog's id for Blackjack Tables.
@@ -296,49 +297,58 @@ class BjNotes extends GameNotes {
             'Let the dealer bust',
             'You hit ${times(n)} when the book stands. Stand on 17 or more. With 13 to 16, stand when the dealer '
                 'shows 2 to 6, and with 12 against a 4, 5 or 6: the dealer has to draw and busts often.',
+            todo: 'When the dealer shows 2 to 6, stand on 13 or more.',
           ),
           BjSlip.standShouldHit => CoachTip(
             'Hit your stiffs',
             'You stood ${times(n)} when the book hits. With 12 to 16 against a 7 or higher, the dealer usually '
                 'makes 17 or more, so standing loses more often than hitting. Always hit a soft 17 or less, and a '
                 'soft 18 against a 9, 10 or Ace.',
+            todo: 'Against a 7 or higher, hit until you have 17.',
           ),
           BjSlip.noDouble => CoachTip(
             'Double when you\'re ahead',
             'You missed a double ${times(n)}. Double 11 against anything, 10 against 2 to 9, 9 against 3 to 6, and '
                 'soft hands (an Ace with a 2 to 7) against the dealer\'s weak 4, 5 and 6. That\'s where the money '
                 'is made.',
+            todo: 'Double every 11, and every 10 against a 9 or lower.',
           ),
           BjSlip.badDouble => CoachTip(
             'Double only the good spots',
             'You doubled ${times(n)} when the book doesn\'t. Doubling puts more in for one card: do it with 9, 10 '
                 'or 11, or a soft hand against a weak dealer card, not with 12 or more or against a 10 or an Ace.',
+            todo: 'Double only on 9, 10 or 11.',
           ),
           BjSlip.noSplit => CoachTip(
             'Split the right pairs',
             'You didn\'t split ${times(n)} when the book does. Always split Aces and 8s. Split 2s, 3s and 7s '
                 'against 2 to 7, 6s against 2 to 6, 9s against anything but 7, 10 or Ace.',
+            todo: 'Split every pair of Aces and 8s, whatever the dealer shows.',
           ),
           BjSlip.badSplit => CoachTip(
             'Keep your 10s',
             'You split ${times(n)} when the book doesn\'t. Never split 10s (20 is a winner) or 5s (10 is a '
                 'double). Split only the pairs the book says.',
+            todo: 'Never split 10s or 5s.',
           ),
           BjSlip.noSurrender => CoachTip(
             'Give up the worst hands',
             'You played on ${times(n)} when the book gives up. Hard 16 against a 9, 10 or Ace, and hard 15 against '
                 'a 10, lose about three times in four: half your bet back is better.',
+            todo: 'Give up a hard 16 against a 9, 10 or Ace.',
           ),
           BjSlip.badSurrender => CoachTip(
             'Play it out',
             'You gave up ${times(n)} when the book plays on. Surrender only hard 15 or 16 against the dealer\'s '
                 'strongest cards; anything else is worth playing.',
+            todo: 'Give up only a hard 15 or 16. Play everything else.',
           ),
           null => CoachTip(
             'Skip insurance',
             'You bought insurance ${times(n)}. It pays 2 to 1, but the dealer has blackjack under an Ace less than '
                 'a third of the time, so it loses in the long run. Say no, unless you count cards and the shoe is '
                 'rich in 10s (a true count of +3 or more).',
+            todo: 'Say no to insurance every time.',
           ),
         },
       if (decisions >= 5 && total == 0)
@@ -357,6 +367,31 @@ class BjNotes extends GameNotes {
         const CoachTip('Up on the house', 'You left the table with more than you sat down with.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure('book', 'Moves by the book', of: ['byBook'], per: ['decisions'], low: 0.9, least: 5, weight: 1.3),
+    Measure(
+      'doubles',
+      'Good doubles you took',
+      of: ['doubles', '-badDouble'],
+      per: ['doubles', '-badDouble', 'noDouble'],
+      low: 0.8,
+      least: 2,
+      weight: 0.8,
+      tooLow: Fix('Double when you\'re ahead', 'Double every 11, and every 10 against a 9 or lower.'),
+    ),
+    Measure(
+      'insure',
+      'Insurance bought',
+      of: ['badInsure'],
+      per: ['offered'],
+      high: 0,
+      tooHigh: Fix('Skip insurance', 'Say no to insurance every time.'),
+    ),
+    Measure('busts', 'Hands that went bust', of: ['busts'], per: ['hands'], high: 0.22, least: 5, weight: 0),
+    Measure('won', 'Hands you won', of: ['handsWon'], per: ['hands'], low: 0.4, least: 5, weight: 0),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

@@ -1,5 +1,6 @@
 import 'package:duel_engine/spades/spades.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Spades, hand by hand from the event
@@ -118,6 +119,52 @@ class SpadesNotes extends GameNotes {
         ),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'exact',
+      'Bids right on',
+      of: ['exact'],
+      per: ['bidHands'],
+      low: 0.35,
+      least: 2,
+      weight: 0.7,
+      tooLow: Fix(
+        'Bid what you see',
+        'Say your sure tricks out loud in your head, add one for every two maybes, and bid that.',
+      ),
+    ),
+    Measure(
+      'sets',
+      'Bids missed',
+      of: ['sets'],
+      per: ['bidHands'],
+      high: 0.25,
+      least: 2,
+      weight: 1.3,
+      tooHigh: Fix('Count sure tricks', 'Bid one less than your first idea on a hand full of maybes.'),
+    ),
+    Measure(
+      'bags',
+      'Extra tricks a hand',
+      of: ['over'],
+      per: ['bidHands'],
+      high: 0.9,
+      top: 4,
+      percent: false,
+      least: 2,
+      tooHigh: Fix('Mind the bags', 'Once your bid is made, play your lowest card every time you can.'),
+    ),
+    Measure(
+      'nil',
+      'Nils made',
+      of: ['nilsMade'],
+      per: ['nils'],
+      low: 0.6,
+      tooLow: Fix('Nil needs low cards', 'Bid Nil only with no Ace, no King and three low spades at most.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [
