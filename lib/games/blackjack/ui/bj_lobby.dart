@@ -1565,18 +1565,41 @@ Future<void> showBjSession(BuildContext context, GameRecap r, BjTable t) => show
           children: [
             Expanded(
               flex: 2,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, done]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [...head, ImproveTeaser(r), const SizedBox(height: 12)],
+                      ),
+                    ),
+                  ),
+                  done,
+                ],
+              ),
             ),
             const SizedBox(width: 16),
-            Expanded(flex: 3, child: SingleChildScrollView(child: RecapBoard(r))),
+            Expanded(flex: 3, child: SingleChildScrollView(child: RecapBoard(r, teaser: false))),
           ],
         ),
       );
     }
-    return ListView(
+    // The way back stays in reach under the recap.
+    return Column(
       key: const Key('bj session'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: [...head, RecapBoard(r), const SizedBox(height: 12), done],
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [...head, RecapBoard(r)],
+          ),
+        ),
+        Container(height: 2, color: Toon.line),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), child: done),
+      ],
     );
   },
 );

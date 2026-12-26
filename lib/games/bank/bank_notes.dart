@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:duel_engine/bank/bank.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Bank!, kept as it's played (the
@@ -135,6 +136,54 @@ class BankNotes extends GameNotes {
       if (won) const CoachTip('Top of the bank', 'Most points at the end: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'busts',
+      'Rounds lost to a 7',
+      of: ['busts'],
+      per: ['rounds'],
+      high: 0.5,
+      least: 3,
+      tooHigh: Fix(
+        'Bank sooner',
+        'Pick a number before the round, say 200, and bank the moment you pass it.',
+      ),
+    ),
+    Measure(
+      'roll',
+      'The roll you bank on',
+      of: ['bankRolls'],
+      per: ['banks'],
+      low: 5,
+      high: 10,
+      top: 15,
+      percent: false,
+      least: 2,
+      weight: 0.7,
+      tooLow: Fix('Roll a little longer', 'Stay in for two more rolls than feels right, one round in three.'),
+      tooHigh: Fix('Bank sooner', 'Bank by the tenth roll, whatever the others do.'),
+    ),
+    Measure(
+      'free',
+      'Banks in the safe rolls',
+      of: ['freeBanks'],
+      per: ['banks'],
+      high: 0,
+      weight: 1.3,
+      tooHigh: Fix('Ride the safe rolls', 'Never bank before the third roll is in.'),
+    ),
+    Measure(
+      'kept',
+      'Points you kept',
+      of: ['banked'],
+      per: ['banked', 'lost'],
+      low: 0.45,
+      weight: 0.7,
+      tooLow: Fix('Bank sooner', 'When the bank would double your score, take it.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

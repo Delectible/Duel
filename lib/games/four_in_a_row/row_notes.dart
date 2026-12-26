@@ -1,5 +1,6 @@
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Four in a Row, replayed from its
@@ -123,6 +124,65 @@ class RowNotes extends GameNotes {
         const CoachTip('Four in a row', 'You lined them up: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'wins',
+      'Wins you missed',
+      of: ['missedWins'],
+      per: ['games'],
+      high: 0,
+      top: 3,
+      percent: false,
+      weight: 2,
+      tooHigh: Fix(
+        'Look for your win first',
+        'Before every drop, look for a three of yours with an open end.',
+      ),
+    ),
+    Measure(
+      'blocks',
+      'Their fours you blocked',
+      of: ['blocks'],
+      per: ['blocks', 'missedBlocks'],
+      low: 1,
+      weight: 1.5,
+      tooLow: Fix('Block their three', 'Before every drop, look for a three of theirs, slants too.'),
+    ),
+    Measure(
+      'gifts',
+      'Spaces you gave away',
+      of: ['gifts'],
+      per: ['games'],
+      high: 0,
+      top: 3,
+      percent: false,
+      weight: 1.2,
+      tooHigh: Fix('Don\'t build their step', 'Before you drop, ask what lands on top of your disc.'),
+    ),
+    Measure(
+      'middle',
+      'Discs in the middle',
+      of: ['centre'],
+      per: ['moves'],
+      low: 0.15,
+      least: 6,
+      weight: 0.8,
+      tooLow: Fix('Take the middle', 'Play the middle column for your first two discs.'),
+    ),
+    Measure(
+      'forks',
+      'Double threats made',
+      of: ['doubles'],
+      per: ['games'],
+      low: 1,
+      top: 3,
+      percent: false,
+      weight: 0.3,
+      tooLow: Fix('Make two threats at once', 'Build two threes that share a disc, then drop it.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

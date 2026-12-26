@@ -78,6 +78,7 @@ void main() {
       await shot(tester, 'boss_table_$phone');
       await _play(tester);
       expect(find.byKey(const Key('over title')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1)); // the card fades in
       await shot(tester, 'boss_over_$phone');
       expect(account.loungeGame(), isNull);
       expect(account.stats('bosses').played, 1);
@@ -146,6 +147,7 @@ void main() {
       await _play(tester);
       expect(find.byKey(const Key('over title')), findsOneWidget);
       expect(find.byKey(const Key('podium')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1)); // the card fades in
       await shot(tester, 'tournament_over');
       final rec = account.tourneyRecord('regular');
       expect(rec.played, 1);

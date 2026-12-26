@@ -14,7 +14,6 @@ import '../help/game_guide.dart';
 import '../../features/friends/other_devices.dart';
 import '../../features/settings/sound_controls.dart';
 import '../online/watching.dart';
-import '../theme/poke.dart';
 import '../theme/desktop.dart';
 import '../theme/toon.dart';
 import '../web/desktop.dart';
@@ -654,8 +653,9 @@ Rect? bubbleSpot({
   return best;
 }
 
-/// Win / lose card over the table: the winner's face, the money, and Play
-/// again / Games. Suits burst out when you win.
+/// Win / lose card over the table ([EndCard]): the winner's face, the
+/// money, how everyone did, and Play again / Games. Suits burst out when
+/// you win.
 class GameOverCard extends StatefulWidget {
   const GameOverCard({
     super.key,
@@ -670,6 +670,8 @@ class GameOverCard extends StatefulWidget {
     this.leaveLabel = 'Games',
     this.extra,
     this.recap,
+    this.board,
+    this.teaser,
     this.showAgain = true,
   });
 
@@ -683,6 +685,13 @@ class GameOverCard extends StatefulWidget {
   /// Everyone's place and play, Improve your game and the leaderboard
   /// (written down to the account once shown).
   final GameRecap? recap;
+
+  /// Instead of [recap]'s board (poker's own, with its numbers and story).
+  final Widget? board;
+
+  /// The [board]'s own way into Improve your game, shown on the left when
+  /// the card is on its side ([EndCard.wide]).
+  final Widget? teaser;
 
   final Persona face;
   final String title;
@@ -718,6 +727,8 @@ class _GameOverCardState extends State<GameOverCard> {
   Widget _card(BuildContext context) {
     final GameOverCard(
       :recap,
+      :board,
+      :teaser,
       :extra,
       :face,
       :title,
@@ -730,62 +741,33 @@ class _GameOverCardState extends State<GameOverCard> {
       :leaveLabel,
       :showAgain,
     ) = widget;
+    final wide = EndCard.wide(context);
+    final body = board ?? (recap == null ? null : RecapBoard(recap, teaser: !wide));
     return EndScrim(
       won: won,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: EndCardBody.maxWidth(context, recap: recap != null)),
-          child: ToonBox(
-            color: Toon.paper,
-            padding: const EdgeInsets.all(20),
-            child: EndCardBody(
-              recap: recap,
-              split: extra != null ? 6 : 5,
-              main: [
-                Poke.child(child: Face(face, size: 72)),
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: Toon.text(28, weight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: Toon.text(16, weight: FontWeight.w500),
-                ),
-                if (extra != null) Padding(padding: const EdgeInsets.only(top: 10), child: extra),
-                const SizedBox(height: 10),
-                StakeResult(ticket),
-                // A party's game: how the night stands now.
-                const TallyLine(padding: EdgeInsets.only(top: 10)),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ToonButton(
-                        color: Toon.card,
-                        key: const Key('over leave'),
-                        onPressed: onLeave,
-                        child: FittedBox(child: Text(leaveLabel, maxLines: 1)),
-                      ),
-                    ),
-                    if (showAgain) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ToonButton(
-                          key: const Key('again'),
-                          color: Toon.green,
-                          onPressed: onAgain,
-                          child: FittedBox(child: Text(againLabel, maxLines: 1)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
+          constraints: BoxConstraints(maxWidth: EndCard.maxWidth(context, board: body != null)),
+          child: EndCard(
+            face: face,
+            title: title,
+            subtitle: subtitle,
+            won: won,
+            under: [
+              const SizedBox(height: 8),
+              StakeResult(ticket, on: won ? Toon.yellow : null),
+              // A party's game: how the night stands now.
+              TallyLine(padding: const EdgeInsets.only(top: 6), color: won ? Toon.inkLight : null),
+            ],
+            extra: extra,
+            board: body,
+            teaser: !wide ? null : teaser ?? (recap == null ? null : ImproveTeaser(recap)),
+            buttons: EndButtons(
+              onLeave: onLeave,
+              leaveLabel: leaveLabel,
+              onAgain: onAgain,
+              again: showAgain ? againLabel : null,
             ),
           ),
         ),

@@ -2,7 +2,10 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel/games/poker/ui/poker_screen.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/theme/toon.dart';
-import 'package:duel/games/poker/ui/table_stats.dart';
+import 'package:duel/core/avatars/faces.dart';
+import 'package:duel/core/recap/recap.dart';
+import 'package:duel/core/recap/recap_view.dart';
+import 'package:duel/games/poker/poker_notes.dart';
 import 'package:duel_engine/poker/reads.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,15 +140,18 @@ void main() {
     usePhone(tester, phones['pixel9pro']!);
     await tester.pumpWidget(app(1));
     await play(tester, hands: 400, raise: true);
+    await tester.pump(const Duration(seconds: 1)); // the card fades in
     await shot(tester, 'poker_game_over');
     expect(find.text('Play again'), findsOneWidget);
     // The summary: your numbers, then everyone with a line about their game.
     expect(find.byKey(const Key('your numbers')), findsOneWidget);
     expect(find.byKey(const Key('lineup')), findsOneWidget);
     expect(find.textContaining('“'), findsWidgets);
+    await tester.ensureVisible(find.byKey(const Key('improve')));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.byKey(const Key('improve')));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const Key('coach')), findsOneWidget);
+    expect(find.byKey(const Key('tips')), findsOneWidget);
     await shot(tester, 'poker_coach');
     await tester.tapAt(const Offset(20, 20));
     await tester.pump(const Duration(milliseconds: 600));
@@ -173,7 +179,21 @@ void main() {
             builder: (context) => Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () => showCoach(context, me, players: 6),
+                  onPressed: () => showTips(
+                    context,
+                    GameRecap(
+                      gameId: 'holdem',
+                      title: "Texas Hold'em",
+                      notes: const PokerNotes(),
+                      players: [
+                        RecapPlayer(who: const Persona.you(), place: 2, you: true, traits: pokerTraits(me)),
+                        for (var i = 1; i < 6; i++)
+                          RecapPlayer(who: Persona.bot('Bot $i', Look.cap), place: i == 1 ? 1 : i + 1),
+                      ],
+                    ),
+                    best: 'Hand 4: you bet two pair for value and got paid 320.',
+                    worst: 'Hand 9: you called with 7♣ 2♦, only 12% to win, and lost 400.',
+                  ),
                   child: const Text('go'),
                 ),
               ),
@@ -185,6 +205,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Play fewer hands'), findsOneWidget);
       await shot(tester, 'poker_coach_$phone');
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('worst hand')),
+        150,
+        scrollable: find.descendant(of: find.byKey(const Key('tips')), matching: find.byType(Scrollable)),
+      );
       expect(tester.takeException(), isNull);
     });
   }

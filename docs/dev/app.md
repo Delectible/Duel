@@ -82,14 +82,24 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   with the game's `GameNotes` (`lib/games/<game>/<game>_notes.dart`:
   `notes` about play, `tips` = Improve your game, `feats` paying pips;
   `standardFeats` too unless `standard` is false, as for Hold'em). End
-  cards show it (`GameOverCard(recap:)`, or `EndCardBody` in a custom card:
-  beside the result on its side) via `RecapBoard`, which writes it to the
+  cards show it (`GameOverCard(recap:)`; poker passes its own `board:`. Both
+  are an `EndCard`: result band, standings, pinned buttons; two columns on
+  its side) via `RecapBoard`, which writes it to the
   `Account.notebook` once (`recordGame`: your record and streaks, everyone
   you've met by name with their traits summed, feats). `showLeaderboard`
   (end card and the preview; `GameInfo.notes`). Daily streak:
   `Notebook.checkIn` / `Account.dailyCheckIn`, `features/home/daily_streak.dart`
   (real app only). Hold'em records from `GameSummary` (`RecordGame`,
   `poker_notes.dart` maps `PlayerReads` to traits).
+- **Improve your game (all games, one screen):** `core/recap/coaching.dart`
+  (`Coaching.of`: the one thing to work on, what went well, your numbers)
+  and `coach_view.dart` (`showTips`, `MeasureBar`, the end card's
+  `ImproveTeaser`). A game's `GameNotes.measures` gives 3-5 `Measure`s:
+  traits over traits, the good range, `least` to say anything, `weight`
+  (0 = luck, only shown), and a `Fix` per side (its title = the matching
+  tip's, whose text is then the why). Never use `highs` traits in one. The
+  thing to try is kept as `PlayRecord.focus` (an `Aim`, key `n`), and the
+  next game that can tell says whether you did it.
 - **Small touches:** `core/recap/streak.dart` (`RunLine` at the top of a
   recap: 3 / 5 / 10 wins in a row, from `Notebook`; one kind line at four
   and seven losses; the hour after midnight), `core/table/arrival.dart`
@@ -550,8 +560,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   hands; bots read it, the app shows it; sizing and limps feed the tips;
   `endHand(mucked:)` skips mucked hands, `reveal` adds a shown one;
   `PokerHand.muckable` / `showable` / `ranOut`),
-  `coach.dart` (`coachTips`: "Improve your game" on the end-of-game board,
-  `showCoach` in `table_stats.dart`).
+  `coach.dart` (`coachTips` and the good ranges, `goodHands` etc., shared
+  with `PokerNotes.measures`).
   `dart run tool/poker/simulate.dart [n] [easy|normal|hard]` plays bot-only
   Sit & Gos for tuning.
 - `lib/games/poker/ui/`: `PokerController` (paces the table: deals, bots

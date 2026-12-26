@@ -1,5 +1,6 @@
 import 'package:duel_engine/go_fish/go_fish.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Go Fish, all from what the table saw:
@@ -139,6 +140,49 @@ class FishNotes extends GameNotes {
       if (won && games == 1) const CoachTip('Most books', 'More books than anyone: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => [
+    const Measure(
+      'catch',
+      'Asks that got cards',
+      of: ['catches'],
+      per: ['asks'],
+      low: 0.3,
+      least: 6,
+      tooLow: Fix('Your asks tell', 'Ask for a rank you already hold two or three of.'),
+    ),
+    const Measure(
+      'reads',
+      'Asks from memory',
+      of: ['reads'],
+      per: ['asks'],
+      low: 0.1,
+      least: 6,
+      weight: 1.2,
+      tooLow: Fix('Remember the asks', 'Pick one player and remember every rank they ask for.'),
+    ),
+    const Measure(
+      'dead',
+      'Asks you knew would miss',
+      of: ['deadAsks'],
+      per: ['asks'],
+      high: 0.05,
+      least: 5,
+      tooHigh: Fix('Don\'t ask twice', 'After a "go fish", ask someone else for that rank next time.'),
+    ),
+    if (players > 2)
+      const Measure(
+        'most',
+        'Asks to the biggest hand',
+        of: ['bigAsks'],
+        per: ['asks'],
+        low: 0.5,
+        least: 5,
+        weight: 0.5,
+        tooLow: Fix('Ask the big hands', 'With no better idea, ask whoever holds the most cards.'),
+      ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

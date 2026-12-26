@@ -1,5 +1,6 @@
 import 'package:duel_engine/liars/liars.dart';
 
+import '../../core/recap/coaching.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Liar's Dice. Every finished round's
@@ -133,6 +134,52 @@ class LiarsNotes extends GameNotes {
         const CoachTip('Last cup', 'The last one with dice: a win.', good: true),
     ];
   }
+
+  @override
+  List<Measure> measures(Traits traits, {required int players}) => const [
+    Measure(
+      'calls',
+      'Liar calls that were right',
+      of: ['callsRight'],
+      per: ['calls'],
+      low: 0.5,
+      least: 2,
+      tooLow: Fix('Call less', 'Count your own cup first. If you hold two of the face, raise instead.'),
+    ),
+    Measure(
+      'caught',
+      'Bids that fell short',
+      of: ['caught'],
+      per: ['calledOn'],
+      high: 0.5,
+      least: 2,
+      tooHigh: Fix('Bid on what you hold', 'Raise only the face you have most of.'),
+    ),
+    Measure(
+      'bold',
+      'Bids past the odds',
+      of: ['bold'],
+      per: ['bids'],
+      high: 0.2,
+      least: 4,
+      tooHigh: Fix(
+        'Count the table',
+        'Take a third of the hidden dice, add your own, and don\'t bid past that.',
+      ),
+    ),
+    Measure(
+      'bluffs',
+      'Bids with none in your cup',
+      of: ['bluffs'],
+      per: ['bids'],
+      low: 0.05,
+      high: 0.35,
+      least: 5,
+      weight: 0.6,
+      tooLow: Fix('Slip in a bluff', 'Bid a face you don\'t have once, early, while the count is low.'),
+      tooHigh: Fix('Bid on what you hold', 'Start from a face you have at least one of.'),
+    ),
+  ];
 
   @override
   List<GameFeat> feats(String gameId) => [

@@ -31,17 +31,29 @@ String drawWords(String text) => text
     .replaceAll('a cheap look at the next card', 'a cheap swap')
     .replaceAll('when the cards on the table could have helped you', 'when you kept most of your cards');
 
+/// How many hands a good player plays: more as the table shrinks.
+({double tight, double loose}) goodHands(int players) => switch (players) {
+  <= 2 => (tight: 0.4, loose: 0.8),
+  <= 4 => (tight: 0.2, loose: 0.5),
+  <= 6 => (tight: 0.15, loose: 0.38),
+  _ => (tight: 0.12, loose: 0.3),
+};
+
+/// Bets this big, as a share of the pot, do their job.
+const goodBet = (small: 0.4, big: 1.0);
+
+/// Folding to bets: more than [often] and you're bullied, less than
+/// [seldom] and you pay everyone off.
+const goodFolds = (seldom: 0.25, often: 0.65);
+
+/// Bets and raises among your bets, raises and calls: less is passive.
+const goodPush = 0.38;
+
 List<Tip> _coachTips(PlayerReads r, {required int players}) {
   if (r.hands < 8) return const [];
   final tips = <Tip>[];
   final good = <Tip>[];
-  // How many hands a good player plays grows as the table shrinks.
-  final (loose, tight) = switch (players) {
-    <= 2 => (0.8, 0.4),
-    <= 4 => (0.5, 0.2),
-    <= 6 => (0.38, 0.15),
-    _ => (0.3, 0.12),
-  };
+  final (:tight, :loose) = goodHands(players);
   final vpip = r.vpipRate;
   String pct(double x) => '${(x * 100).round()}%';
 
@@ -109,7 +121,7 @@ List<Tip> _coachTips(PlayerReads r, {required int players}) {
 
   if (r.sizedBets >= 3) {
     final share = r.betShare / r.sizedBets;
-    if (share < 0.35) {
+    if (share < goodBet.small) {
       tips.add(
         Tip(
           'Bet bigger after the flop',
@@ -118,7 +130,7 @@ List<Tip> _coachTips(PlayerReads r, {required int players}) {
           weight: 1.6,
         ),
       );
-    } else if (share > 1.2) {
+    } else if (share > goodBet.big) {
       tips.add(
         Tip(
           'Easy on the huge bets',
@@ -168,7 +180,7 @@ List<Tip> _coachTips(PlayerReads r, {required int players}) {
 
   if (r.facedBets >= 6) {
     final fold = r.foldToBetRate;
-    if (fold > 0.65) {
+    if (fold > goodFolds.often) {
       tips.add(
         Tip(
           'Don\'t fold to every bet',
@@ -177,7 +189,7 @@ List<Tip> _coachTips(PlayerReads r, {required int players}) {
           weight: 1.6,
         ),
       );
-    } else if (fold < 0.25 && r.showdowns >= 3 && r.showdownWinRate < 0.5) {
+    } else if (fold < goodFolds.seldom && r.showdowns >= 3 && r.showdownWinRate < 0.5) {
       tips.add(
         Tip(
           'Let weak hands go',
@@ -220,5 +232,5 @@ List<Tip> _coachTips(PlayerReads r, {required int players}) {
   }
 
   tips.sort((a, b) => b.weight.compareTo(a.weight));
-  return [...tips.take(4), ...good.take(2)];
+  return [...tips.take(5), ...good.take(3)];
 }
