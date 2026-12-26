@@ -31,7 +31,11 @@ const extraHard = GameplayItem(
   id: 'extra_hard',
   name: 'Extra Hard',
   blurb: 'Bots that count, bluff and remember.',
-  points: ['A fourth level, above Hard', 'In every game with bots', 'Yours for good'],
+  points: [
+    'A fourth level, for every game with bots',
+    'Fiercest at Spades, Hearts and Goofspiel',
+    'Close to Hard at Farkle, Mahjong and poker',
+  ],
   price: 10000,
   icon: Icons.local_fire_department_rounded,
   color: Toon.purple,

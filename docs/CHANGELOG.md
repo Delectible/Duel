@@ -932,7 +932,10 @@ Bots first; online with a party comes later (each needs the referee).
   face parts combine, bought together; a face page with Undo and Surprise;
   the part buttons no longer flash on other tabs and Buy all has its own line.
 - [~] **91.10 Extra Hard** (purple, 10,000 pips, Gameplay tab): a fourth
-  level in every game with bots.
+  level in every game with bots, wins pay 2.5×. Measured against Hard: clearly
+  tougher in ten games; a small edge at poker; none shown at Farkle (Hard is
+  already 98% of perfect), Mahjong and Crazy Eights with four (numbers:
+  `dart run tool/balance/extra.dart all`). The level button is a menu now.
 - [~] **91.11 Jump back in only when there's a game to go back to**: leaving
   a bot game offers "Keep for later" (stake still riding); home names that
   game with Continue, and so do lounge games. Its page offers it too; a new
