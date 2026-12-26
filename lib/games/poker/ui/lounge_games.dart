@@ -308,7 +308,7 @@ enum TournamentTier {
 double rivalMemoryWeight(Difficulty d) => switch (d) {
   Difficulty.easy => 0.3,
   Difficulty.normal => 0.6,
-  Difficulty.hard => 1,
+  Difficulty.hard || Difficulty.extraHard => 1,
 };
 
 /// What a rival or boss says about how it remembers you playing (null:

@@ -543,7 +543,7 @@ class BjController extends ChangeNotifier {
     final h = r.current;
     _after(650 + _rng.nextInt(700), () {
       final allowed = r.moves(balance: s.chips);
-      r.act(s.bot!.decide(h, r.upCard, allowed));
+      r.act(s.bot!.decide(h, r.upCard, allowed, trueCount: shoe.trueCount));
       _playBack();
     });
   }
@@ -709,7 +709,14 @@ class BjController extends ChangeNotifier {
       if (s == youSeat || seats[s].bot == null) {
         r.act(BjMove.stand);
       } else {
-        r.act(seats[s].bot!.decide(r.current, r.upCard, r.moves(balance: seats[s].chips)));
+        r.act(
+          seats[s].bot!.decide(
+            r.current,
+            r.upCard,
+            r.moves(balance: seats[s].chips),
+            trueCount: shoe.trueCount,
+          ),
+        );
       }
     }
     if (!r.settled) return;

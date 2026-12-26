@@ -325,6 +325,34 @@ class Blitz {
     _beginTurn(draw: true, extra: false);
   }
 
+  /// This game as a bot might guess it: the same table, with [hands],
+  /// [hidden] (the face-down castle cards, as they lie) and [pile] made up.
+  /// For playing out in its head.
+  Blitz.guess(
+    Blitz g, {
+    required this.hands,
+    required List<PlayingCard> hidden,
+    required List<PlayingCard> pile,
+    required this.rng,
+  }) : players = g.players,
+       wars = g.wars,
+       castleSize = g.castleSize,
+       handSize = g.handSize,
+       origin = g.origin,
+       veil = null {
+    var i = 0;
+    castles = [
+      for (final c in g.castles)
+        [for (final cc in c) CastleCard(cc.faceUp ? cc.card : hidden[i++], faceUp: cc.faceUp, id: cc.id)],
+    ];
+    drawPile.addAll(pile);
+    discard.addAll(g.discard);
+    turn = g.turn;
+    pairUsed = g.pairUsed;
+    places.addAll(g.places);
+    turns = g.turns;
+  }
+
   /// Decks shuffled together: one for up to 4 players, two for 5-6.
   static int decksFor(int players) => players <= 4 ? 1 : 2;
 

@@ -165,12 +165,12 @@ class BjShowdown extends OnlineGame {
     final g = replay(state);
     final b = BjBot(
       style: Showdown.styleFor(state['seed']! as int, seat),
-      difficulty: Difficulty.values.asNameMap()[bot['difficulty']] ?? Difficulty.normal,
+      difficulty: Difficulty.parse(bot['difficulty']),
       rng: rng,
     );
     final r = g.round;
     if (r == null) return {'k': 'bet', 'amount': g.botBet(b, seat)};
-    return {'k': 'move', 'm': b.decide(r.current, r.upCard, g.moves()).name};
+    return {'k': 'move', 'm': b.decide(r.current, r.upCard, g.moves(), trueCount: g.shoe.trueCount).name};
   }
 
   /// The game goes on without them (the host picks a bot or the end).

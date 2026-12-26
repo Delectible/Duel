@@ -69,7 +69,8 @@ void main() {
     for (final n in [2, 3, 6]) {
       test('${d.label} bots finish a $n-player game; all 13 books are made', () {
         final rng = Random(n * 7 + d.index);
-        for (var game = 0; game < 30; game++) {
+        // (Extra Hard thinks: a few games of that are plenty.)
+        for (var game = 0; game < (d == Difficulty.extraHard ? 2 : 30); game++) {
           final g = GoFish(players: n, rng: rng);
           final bots = [for (var p = 0; p < n; p++) FishBot(me: p, difficulty: d, rng: rng)];
           var steps = 0;

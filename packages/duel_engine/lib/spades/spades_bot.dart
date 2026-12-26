@@ -2,8 +2,10 @@ import 'dart:math';
 
 import '../cards.dart';
 import '../difficulty.dart';
+import '../thought.dart';
 import 'spades.dart';
 import 'spades_sim.dart';
+import 'spades_think.dart';
 
 /// A Spades bot.
 /// - Easy: bids a trick off now and then, never Nil, and sometimes plays
@@ -14,6 +16,8 @@ import 'spades_sim.dart';
 ///   the highest left), covers a partner's Nil, and ducks once the bid is
 ///   made so it doesn't collect bags. It bids by playing the hand out in
 ///   its head, minding its bags.
+/// - Extra Hard: plays the hand out in its head before every card too
+///   ([SpadesThink]).
 class SpadesBot {
   SpadesBot({required this.difficulty, required this.rng});
 
@@ -21,7 +25,7 @@ class SpadesBot {
   final Random rng;
 
   bool get _easy => difficulty == Difficulty.easy;
-  bool get _hard => difficulty == Difficulty.hard;
+  bool get _hard => difficulty.sharp;
 
   // --- Drawing hands (games begun before 1.15) -----------------------------------------------------
 
@@ -94,7 +98,21 @@ class SpadesBot {
   static int suggest(List<PlayingCard> hand, int players) =>
       (players == 4 ? estimate(hand) + 0.5 : 4.1 + 0.73 * estimate(hand)).round().clamp(1, 13);
 
+  /// Extra Hard's thinks (the app takes them in steps, see [Thought]).
+  Thought<int> thinkBid(Spades g, int me) => SpadesThink.bid(g, me, rng, _remember(g));
+  Thought<PlayingCard> thinkPlay(Spades g, int me) =>
+      SpadesThink.play(g, me, rng, _remember(g), _usual(g, me, g.legal(me)));
+
+  /// [play] and [bid], as thinks the app can spread over the wait.
+  Thought<PlayingCard> thought(Spades g, int me) =>
+      difficulty == Difficulty.extraHard && g.legal(me).length > 1
+      ? thinkPlay(g, me)
+      : OnTheSpot(() => play(g, me));
+  Thought<int> bidThought(Spades g, int me) =>
+      difficulty == Difficulty.extraHard ? thinkBid(g, me) : OnTheSpot(() => bid(g, me));
+
   int bid(Spades g, int me) {
+    if (difficulty == Difficulty.extraHard) return thinkBid(g, me).finish();
     final hand = g.hands[me];
     // Easy counts roughly: the fair bid, give or take one.
     if (_easy) return (suggest(hand, g.players) + rng.nextInt(3) - 1).clamp(1, 13);
@@ -112,7 +130,12 @@ class SpadesBot {
   PlayingCard play(Spades g, int me) {
     final legal = g.legal(me);
     if (legal.length == 1) return legal.single;
+    if (difficulty == Difficulty.extraHard) return thinkPlay(g, me).finish();
     if (_easy && rng.nextDouble() < (g.players == 2 ? 0.1 : 0.15)) return legal[rng.nextInt(legal.length)];
+    return _usual(g, me, legal);
+  }
+
+  PlayingCard _usual(Spades g, int me, List<PlayingCard> legal) {
     final amNil = g.bids[me] == 0;
     final partner = g.partner(me);
     final partnerNil = partner != null && g.bids[partner] == 0;

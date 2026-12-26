@@ -10,6 +10,7 @@ import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/blackjack/second_chance.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/chip_table/chip_table.dart';
+import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/names.dart';
 import 'package:duel_engine/poker/bot.dart';
 import 'package:duel_engine/poker/tournament.dart' show Tournament;
@@ -358,9 +359,11 @@ class Referee {
     final clean = <Doc>[];
     for (final (i, b) in bots.indexed) {
       if (b is! Map) throw const RefereeError(400, 'Send {name, look, difficulty} for each bot');
-      final difficulty = b['difficulty'];
-      if (!const {'easy', 'normal', 'hard'}.contains(difficulty)) {
-        throw const RefereeError(400, 'Difficulty is easy, normal or hard');
+      // (A level this referee doesn't know yet plays as Hard.)
+      final said = b['difficulty'];
+      final difficulty = Difficulty.parse(said).name;
+      if (said is! String || !RegExp(r'^[a-zA-Z]{1,20}$').hasMatch(said)) {
+        throw const RefereeError(400, 'Difficulty is easy, normal, hard or extraHard');
       }
       clean.add({
         'id': 'bot:$i',

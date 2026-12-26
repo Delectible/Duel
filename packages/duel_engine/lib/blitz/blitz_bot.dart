@@ -2,7 +2,9 @@ import 'dart:math';
 
 import '../cards.dart';
 import '../difficulty.dart';
+import '../thought.dart';
 import 'blitz.dart';
+import 'blitz_think.dart';
 
 /// How a bot plays: knobs per difficulty (open for the balance tools).
 class BlitzSkill {
@@ -26,7 +28,8 @@ class BlitzSkill {
   static BlitzSkill of(Difficulty d) => switch (d) {
     Difficulty.easy => const BlitzSkill(noise: 30, slip: 0.35, crowd: 0.1),
     Difficulty.normal => const BlitzSkill(noise: 12),
-    Difficulty.hard => const BlitzSkill(noise: 3, slip: 0.1, crowd: -0.025, sharp: true),
+    Difficulty.hard ||
+    Difficulty.extraHard => const BlitzSkill(noise: 3, slip: 0.1, crowd: -0.025, sharp: true),
   };
 }
 
@@ -39,18 +42,32 @@ class BlitzSkill {
 /// attack when it sees one, half the time), more so at a crowded table, and
 /// judges loosely; Normal a little loosely; Hard aims harder (always at the
 /// leader), hoards a colour for its next Blitz and saves its Aces, but now
-/// and then slips too.
+/// and then slips too. Extra Hard plays the next rounds out in its head
+/// ([BlitzThink]).
 class BlitzBot {
   BlitzBot({required this.difficulty, required this.rng, BlitzSkill? skill})
     : skill = skill ?? BlitzSkill.of(difficulty);
+
+  /// How everyone plays in Extra Hard's head: Hard without the slips.
+  BlitzBot.quick(this.rng) : difficulty = Difficulty.hard, skill = const BlitzSkill(noise: 6, sharp: true);
 
   final Difficulty difficulty;
   final Random rng;
   final BlitzSkill skill;
 
+  /// Extra Hard's think (the app takes it in steps, see [Thought]).
+  Thought<BlitzMove> think(Blitz g, int me) =>
+      BlitzThink.think(g, me, rng, (g, p, m) => _score(g, p, m, true));
+
+  /// [decide], as a think the app can spread over the wait.
+  Thought<BlitzMove> thought(Blitz g, int me) => difficulty == Difficulty.extraHard && g.moves(me).length > 1
+      ? think(g, me)
+      : OnTheSpot(() => decide(g, me));
+
   BlitzMove decide(Blitz g, int me) {
     final moves = g.moves(me);
     if (moves.length == 1) return moves.single;
+    if (difficulty == Difficulty.extraHard) return think(g, me).finish();
     if (rng.nextDouble() < skill.slip + skill.crowd * (g.players - 2)) {
       final attacks = moves.where((m) => m is Strike || m is BlitzAttack).toList();
       if (attacks.isNotEmpty && rng.nextBool()) return attacks[rng.nextInt(attacks.length)];

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../difficulty.dart';
 import 'mahjong.dart';
+import 'mahjong_think.dart';
 
 /// A line a hand could go for: one way of filling it in, how many tiles
 /// away it is, and a score (lower is better: the distance, how scarce the
@@ -97,7 +98,9 @@ List<double> keepValues(List<MjTarget> targets, List<int> counts) {
 /// spares in the Charleston (blind when it likes its hand); calls a
 /// discard when that brings an exposed line closer; takes jokers from
 /// exposures when it holds the real tile; always takes Mahjong. Hard also
-/// holds back tiles that fit what others have exposed.
+/// holds back tiles that fit what others have exposed. Extra Hard draws
+/// the rest of the hand in its head ([MjOutlook]) to see which tile it
+/// can best do without.
 class MahjongBot {
   MahjongBot({required this.difficulty, required Random rng}) : _rng = rng;
 
@@ -107,15 +110,42 @@ class MahjongBot {
   int get _breadth => switch (difficulty) {
     Difficulty.easy => 2,
     Difficulty.normal => 3,
-    Difficulty.hard => 6,
+    Difficulty.hard || Difficulty.extraHard => 6,
   };
 
   /// How often it throws (or passes) a tile without thinking.
   double get _slips => switch (difficulty) {
     Difficulty.easy => 0.025,
     Difficulty.normal => 0.012,
-    Difficulty.hard => 0,
+    Difficulty.hard || Difficulty.extraHard => 0,
   };
+
+  bool get _extra => difficulty == Difficulty.extraHard;
+
+  /// How many ways of filling the card in Extra Hard keeps an eye on.
+  static int eyes = 70;
+
+  /// How many times it draws the rest of the hand out.
+  static int deals = 60;
+
+  /// What the danger of a tile weighs against how much it slows the hand.
+  static double care = 0.06;
+
+  MjOutlook _outlook(Mahjong g, int p, [List<int>? counts, List<Exposure>? exposed]) => MjOutlook(
+    [
+      for (final t in rankTargets(
+        g.card,
+        counts ?? countsOf(g.concealed[p]),
+        exposed ?? g.exposed[p],
+        unseen: g.unseenBy(p),
+        take: eyes,
+      ))
+        t.instance,
+    ],
+    g.unseenBy(p),
+    _rng,
+    samples: deals,
+  );
 
   String? _key;
   List<MjTarget> _targets = const [];
@@ -174,6 +204,21 @@ class MahjongBot {
     if (g.blindAllowed && difficulty != Difficulty.easy) {
       n = min(n, spares.where((s) => s.$2 < 0.7).length);
     }
+    if (_extra) {
+      // What the hand does best without, one after the other.
+      final outlook = _outlook(g, p);
+      final counts = countsOf(g.concealed[p]);
+      final hand = [...g.concealed[p]]..removeWhere(isJoker);
+      final out = <int>[];
+      while (out.length < n) {
+        final v = outlook.without(counts, g.exposed[p]);
+        final t = hand.reduce((a, b) => v[kindOf(b)]! > v[kindOf(a)]! ? b : a);
+        hand.remove(t);
+        counts[kindOf(t)]--;
+        out.add(t);
+      }
+      return out;
+    }
     return [for (final s in spares.take(n)) s.$1];
   }
 
@@ -216,8 +261,21 @@ class MahjongBot {
 
   int _discard(Mahjong g, int p, List<MjTarget> ts, List<int> counts) {
     final keep = keepValues(ts, counts);
-    final hot = difficulty == Difficulty.hard ? _hot(g, p) : null;
+    final hot = difficulty.sharp ? _hot(g, p) : null;
     final unseen = g.unseenBy(p);
+    if (_extra) {
+      final v = _outlook(g, p).without(counts, g.exposed[p]);
+      double worth(int t) {
+        final k = kindOf(t);
+        return v[k]! -
+            care * (hot?[k] ?? 0) -
+            keep[k] * 0.002 -
+            (k == mjJoker ? 0.01 : 0) -
+            unseen[k] * 0.0002;
+      }
+
+      return g.concealed[p].reduce((a, b) => worth(b) > worth(a) ? b : a);
+    }
     int? pick;
     var least = double.infinity;
     for (final t in g.concealed[p]) {
@@ -265,6 +323,27 @@ class MahjongBot {
     return hot;
   }
 
+  /// Extra Hard: an exposure when the hand is better off for it than
+  /// waiting its turn.
+  MjCall? _calls(Mahjong g, int p, int t) {
+    final kind = kindOf(t);
+    MjCall? pick;
+    var most = -1.0;
+    for (final size in g.exposeSizes(p, kind)) {
+      final counts = countsOf(g.concealed[p]);
+      if (pick == null) most = _outlook(g, p).worth(counts, g.exposed[p]) * 1.02;
+      var need = size - 1;
+      final real = min(need, counts[kind]);
+      counts[kind] -= real;
+      need -= real;
+      counts[mjJoker] -= need;
+      final after = [...g.exposed[p], Exposure(kind, List.filled(size, t))];
+      final v = _outlook(g, p, counts, after).without(counts, after).values.fold(0.0, max);
+      if (v > most) (most, pick) = (v, MjCall.expose(size));
+    }
+    return pick;
+  }
+
   /// What [p] calls on the discard on offer (null: pass).
   MjCall? claim(Mahjong g, int p) {
     final t = g.discard;
@@ -273,6 +352,7 @@ class MahjongBot {
     if (ts.isEmpty) return null;
     final kind = kindOf(t);
     if (ts.any((x) => x.distance <= 1) && g.made(p, withTile: t) != null) return const MjCall.mahjong();
+    if (_extra) return _calls(g, p, t);
     final best = ts.first;
     if (best.line.concealed) return null;
     // For the line it's going for (or one as good), and only if the hand

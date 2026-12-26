@@ -82,6 +82,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('bot 1 difficulty')));
       await tester.tap(find.byKey(const Key('bot 1 difficulty')));
       await wait(600);
+      await tester.tap(find.byKey(const Key('level hard')));
+      await wait(600);
       expect(party.bots.map((b) => b.difficulty), [Difficulty.normal, Difficulty.hard]);
       await shot(tester, 'online_bots_$phone');
 

@@ -132,7 +132,7 @@ class TourneyGame extends ClockedGame {
   static Tournament _t(Doc state) => Tournament.fromJson((state['t']! as Map).cast<String, Object?>());
 
   static PokerBot Function(Entrant e) _bots(Doc state, Random rng) {
-    final d = Difficulty.values.asNameMap()[state['level']] ?? Difficulty.normal;
+    final d = Difficulty.parse(state['level']);
     return (e) => PokerBot(style: e.botStyle, difficulty: d, rng: rng);
   }
 

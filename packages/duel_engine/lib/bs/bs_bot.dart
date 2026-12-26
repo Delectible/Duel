@@ -2,7 +2,9 @@ import 'dart:math';
 
 import '../cards.dart';
 import '../difficulty.dart';
+import '../thought.dart';
 import 'bs.dart';
+import 'bs_think.dart';
 
 /// How a bot likes to play.
 enum BsStyle {
@@ -63,8 +65,20 @@ class BsMemory {
   /// Plays by each player whose truth came out, and how many were lies.
   final List<int> seen, lies;
 
+  /// The same for claims of two cards or more (most players tell the truth
+  /// there: Extra Hard minds who doesn't).
+  late final List<int> bigSeen = List.filled(seen.length, 0), bigLies = List.filled(seen.length, 0);
+
+  void _told(BsPlay play, bool lie) {
+    seen[play.player]++;
+    if (lie) lies[play.player]++;
+    if (play.count < 2) return;
+    bigSeen[play.player]++;
+    if (lie) bigLies[play.player]++;
+  }
+
   bool get _remembers => level != Difficulty.easy;
-  bool get _sharp => level == Difficulty.hard;
+  bool get _sharp => level.sharp;
 
   void _played(BsPlay play) {
     if (play.player == me) {
@@ -89,16 +103,14 @@ class BsMemory {
     final taker = e.taker;
     if (taker == null) return;
     final shown = [for (final c in e.play.cards) ?c];
-    seen[e.play.player]++;
-    if (e.lied!) lies[e.play.player]++;
+    _told(e.play, e.lied!);
     if (pile.isNotEmpty) pile.last = shown;
     if (taker == me) {
       // Every play in it comes to light.
       if (_sharp) {
         for (final pl in e.taken.take(e.taken.length - 1)) {
           if (pl.player == me || !pl.known) continue;
-          seen[pl.player]++;
-          if (!pl.honest) lies[pl.player]++;
+          _told(pl, !pl.honest);
         }
       }
     } else if (_remembers) {
@@ -126,6 +138,7 @@ class BsMemory {
 /// remembers everything, weighs each call by what the pile would cost
 /// either side, always calls a last play (free: true, they've won anyway)
 /// and doesn't pad its honest plays where they're easy to check.
+/// Extra Hard plays its calls and its lies out in its head ([BsThink]).
 class BsBot {
   BsBot({required this.me, required this.difficulty, this.style = BsStyle.honest, Random? rng})
     : rng = rng ?? Random();
@@ -146,8 +159,37 @@ class BsBot {
 
   // --- Playing ----------------------------------------------------------------
 
+  /// Extra Hard's thinks (the app takes them in steps, see [Thought]).
+  Thought<List<PlayingCard>> thinkPlay(BsGame g) {
+    final hand = [for (final c in g.hands[me]) ?c];
+    final real = hand.where((c) => c.rank == g.rank).toList();
+    final junk = _junk(g, hand.where((c) => c.rank != g.rank).toList());
+    if (g.ghostTurn) return Settled(_done([junk.first], lie: false));
+    return Said(
+      BsThink.play(g, me, rng, BsMemory(g, me, difficulty), [
+        // The truth whenever there is one; else one card of the few it's
+        // longest until we could play.
+        if (real.isNotEmpty)
+          real
+        else ...[
+          for (final c in junk.take(3)) [c],
+        ],
+      ]),
+      (cards) => _done(cards, lie: cards.any((c) => c.rank != g.rank)),
+    );
+  }
+
+  Thought<bool> thinkCall(BsGame g) {
+    final memory = BsMemory(g, me, difficulty);
+    return Said(BsThink.call(g, me, rng, memory, lieOdds(g, memory: memory)), (yes) {
+      tempo = 0.15 + rng.nextDouble() * 0.6;
+      return yes;
+    });
+  }
+
   /// The cards to put down now.
   List<PlayingCard> play(BsGame g) {
+    if (difficulty == Difficulty.extraHard) return thinkPlay(g).finish();
     final hand = [for (final c in g.hands[me]) ?c];
     final r = g.rank;
     if (g.ghostTurn) return _done([_junk(g, hand).first], lie: false);
@@ -177,7 +219,7 @@ class BsBot {
     final twoScale = switch (difficulty) {
       Difficulty.easy => 1.6,
       Difficulty.normal => 1.0,
-      Difficulty.hard => smallPile ? 0.8 : 0.25,
+      Difficulty.hard || Difficulty.extraHard => smallPile ? 0.8 : 0.25,
     };
     if ((bigHand || difficulty == Difficulty.easy) && rng.nextDouble() < twoChance * twoScale) n = 2;
     // A lie to go out gets called: keep a card back if there's a choice.
@@ -192,7 +234,7 @@ class BsBot {
     tempo = switch (difficulty) {
       Difficulty.easy => lie ? 0.55 + rng.nextDouble() * 0.45 : 0.1 + rng.nextDouble() * 0.45,
       Difficulty.normal => (lie ? 0.35 : 0.2) + rng.nextDouble() * 0.5,
-      Difficulty.hard => 0.15 + rng.nextDouble() * 0.6,
+      Difficulty.hard || Difficulty.extraHard => 0.15 + rng.nextDouble() * 0.6,
     };
     return cards;
   }
@@ -211,7 +253,7 @@ class BsBot {
     if (difficulty == Difficulty.easy) chance *= 1.3;
     // Hard knows a padded claim is easy to check where hands are big: it
     // only pads at a crowded table (five or six), where each hand is small.
-    if (difficulty == Difficulty.hard) chance *= ((g.players - 4) * 0.5).clamp(0.0, 1.0);
+    if (difficulty.sharp) chance *= ((g.players - 4) * 0.5).clamp(0.0, 1.0);
     return rng.nextDouble() < chance;
   }
 
@@ -230,7 +272,7 @@ class BsBot {
         g.turnsUntil(me, c.rank) * 10.0 -
         copies[c.rank]! * 4 +
         switch (difficulty) {
-          Difficulty.hard => 0,
+          Difficulty.hard || Difficulty.extraHard => 0,
           _ => rng.nextDouble() * 8,
         };
     return [...cards]..sort((a, b) => score(b).compareTo(score(a)));
@@ -260,7 +302,13 @@ class BsBot {
     final unknownR = max(0, 4 - (looks ? mine : 0) - elsewhere - inClaim);
     final needed = c - inClaim;
     // How often they pad an honest play (more if they've been caught).
-    final pad = (0.12 * m.lieRate(q) / 0.33).clamp(0.04, 0.35) * (difficulty == Difficulty.easy ? 0.6 : 1);
+    var pad = (0.12 * m.lieRate(q) / 0.33).clamp(0.04, 0.35) * (difficulty == Difficulty.easy ? 0.6 : 1);
+    var small = 1.0, big = 1.0;
+    if (difficulty == Difficulty.extraHard) {
+      small = 0.6;
+      big = ((m.bigLies[q] + 0.25) / (m.bigSeen[q] + 1.5) * 1.2).clamp(0.05, 1.5);
+      pad = (0.2 * big).clamp(0.01, 0.35);
+    }
     if (needed <= 0) return pad * 0.5;
     if (needed > unknownR) return 1;
     // Cards nobody (this seat) can place: in hands, the pile, or the Ghost's.
@@ -282,7 +330,7 @@ class BsBot {
       final px = _exactly(pool, unknownR, unknownHeld, x);
       if (x == needed) honest += px * (1 - pad);
       if (x == needed - 1 && c >= 2) lie += px * pad;
-      if (x == 0 && inClaim == 0) lie += px * lieCount[min(c, 4)];
+      if (x == 0 && inClaim == 0) lie += px * lieCount[min(c, 4)] * (c == 1 ? small : big);
     }
     if (honest + lie <= 0) return 1;
     return lie / (honest + lie);
@@ -337,15 +385,16 @@ class BsBot {
 
   /// Call BS on the play being answered?
   bool call(BsGame g) {
+    if (difficulty == Difficulty.extraHard) return thinkCall(g).finish();
     final play = g.last!;
     final memory = BsMemory(g, me, difficulty);
     var odds = lieOdds(g, memory: memory);
     odds += _noise(switch (difficulty) {
       Difficulty.easy => 0.3,
       Difficulty.normal => 0.16,
-      Difficulty.hard => 0.06,
+      Difficulty.hard || Difficulty.extraHard => 0.06,
     });
-    if (difficulty == Difficulty.hard) return _weighCall(g, odds);
+    if (difficulty.sharp) return _weighCall(g, odds);
     final n = g.players;
     var bar = switch (n) {
       2 => 0.56,

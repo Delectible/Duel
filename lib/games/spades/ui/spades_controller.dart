@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import 'dart:math';
 
 import '../../../core/session/auto_skip.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/avatars/faces.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/spades/spades.dart';
 import 'package:duel_engine/spades/spades_bot.dart';
 import '../../../core/online/online_link.dart';
@@ -391,6 +393,14 @@ class SpadesController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -423,8 +433,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
         if (_online(p)) return;
         final bot = _bots[p];
         if (bot == null) return;
-        _after(800 + _rng.nextInt(500), () {
-          final tricks = bot.bid(g, p);
+        _think(800 + _rng.nextInt(500), bot.bidThought(g, p), (tricks) {
           g.bid(p, tricks);
           _record({'p': p, 'kind': 'bid', 'tricks': tricks});
           _step();
@@ -436,7 +445,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
         if (_online(p)) return;
         final bot = _bots[p];
         if (bot == null) return;
-        _after(650 + _rng.nextInt(450), () => _played(p, bot.play(g, p)));
+        _think(650 + _rng.nextInt(450), bot.thought(g, p), (card) => _played(p, card));
     }
   }
 

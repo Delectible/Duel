@@ -142,7 +142,7 @@ abstract class SeededCardGame<G> extends OnlineGame {
   @override
   Doc botMove(Doc state, int seat, Doc bot, Random rng) {
     final g = replay(state)!;
-    final difficulty = Difficulty.values.asNameMap()[bot['difficulty']] ?? Difficulty.normal;
+    final difficulty = Difficulty.parse(bot['difficulty']);
     return this.bot(g, order(state)!.indexOf(seat), difficulty, rng);
   }
 

@@ -690,7 +690,7 @@ class PokerController extends ChangeNotifier {
     if (place == 1 && (game.isOver || game.players.where((p) => p.place == null).length == 1)) {
       _found(Achievement.firstWin);
       if (personas.length == 6) _found(Achievement.fullTable);
-      if (difficulty == Difficulty.hard) _found(Achievement.hardWin);
+      if (difficulty.sharp) _found(Achievement.hardWin);
       if (_lowBlinds <= 2) _found(Achievement.comeback);
     }
   }

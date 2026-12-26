@@ -271,7 +271,7 @@ List<GameFeat> standardFeats(String gameId, String title, [GameNotes? notes]) =>
     'Beat the best',
     '${_winOne(notes, title)} ${notes?.atHard ?? 'against Hard bots'}.',
     100,
-    (g, _) => g.youWon && g.difficulty == Difficulty.hard,
+    (g, _) => g.youWon && (g.difficulty?.sharp ?? false),
   ),
   GameFeat(
     '$gameId.streak',
@@ -344,7 +344,7 @@ class Notebook {
         r
           ..won += 1
           ..streak += 1;
-        if (game.difficulty == Difficulty.hard) r.hardWins++;
+        if (game.difficulty?.sharp ?? false) r.hardWins++;
       } else {
         r.streak = 0;
       }

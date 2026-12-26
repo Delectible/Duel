@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import 'dart:math';
 
 import '../../../core/session/auto_skip.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/avatars/faces.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/go_fish/fish_bot.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
 import '../../../core/online/online_link.dart';
@@ -243,6 +245,14 @@ class FishController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -289,14 +299,8 @@ class FishController extends ChangeNotifier implements Resumable {
     }
     final bot = _bots[p];
     if (bot == null) return; // you
-    _after(800 + _rng.nextInt(500), () {
-      if (game.mustFish) {
-        _fish(p);
-      } else {
-        final (t, r) = bot.decide(game);
-        _ask(p, t, r);
-      }
-    });
+    if (game.mustFish) return _after(800 + _rng.nextInt(500), () => _fish(p));
+    _think(800 + _rng.nextInt(500), bot.thought(game), (ask) => _ask(p, ask.$1, ask.$2));
   }
 
   /// Tap a rank in your hand. Heads-up there's only one player to ask.

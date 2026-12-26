@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import 'package:duel_engine/difficulty.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/sound/sound.dart';
 import '../../core/theme/desktop.dart';
 import '../../core/theme/toon.dart';
 import '../party/party_call.dart';
 import '../party/party_screen.dart';
+import '../store/difficulty_pick.dart';
 import '../../core/web/desktop.dart';
 import '../../core/session/places.dart';
 
@@ -45,7 +45,14 @@ class ConnectionBar extends StatelessWidget {
                 ? Row(
                     key: const ValueKey('bots'),
                     children: [
-                      Expanded(child: _DifficultyButton(setup: setup)),
+                      Expanded(
+                        child: DifficultyButton(
+                          value: setup.difficulty,
+                          narrow: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          onChanged: (d) => setup.difficulty = d,
+                        ),
+                      ),
                       const SizedBox(width: 6),
                       _BotCount(setup: setup),
                     ],
@@ -138,28 +145,6 @@ class _ModeSwitch extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DifficultyButton extends StatelessWidget {
-  const _DifficultyButton({required this.setup});
-
-  final PlaySetup setup;
-
-  static const _colors = {
-    Difficulty.easy: Toon.green,
-    Difficulty.normal: Toon.yellow,
-    Difficulty.hard: Toon.red,
-  };
-
-  @override
-  Widget build(BuildContext context) => ToonButton(
-    color: _colors[setup.difficulty]!,
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-    tooltip: 'Bot difficulty',
-    onPressed: () =>
-        setup.difficulty = Difficulty.values[(setup.difficulty.index + 1) % Difficulty.values.length],
-    child: FittedBox(child: Text(setup.difficulty.label, style: Toon.text(16))),
-  );
 }
 
 /// − 3 bots +

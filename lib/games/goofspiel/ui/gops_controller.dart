@@ -1,8 +1,10 @@
 import 'dart:async';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 import 'package:duel_engine/goofspiel/gops_bot.dart';
 import '../../../core/session/auto_skip.dart';
@@ -202,6 +204,14 @@ class GopsController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   // --- Online ----------------------------------------------------------------
 
   /// Every finished round's bids from the server, in seats here (you at 0).
@@ -336,10 +346,13 @@ class GopsController extends ChangeNotifier implements Resumable {
     // A breath before the cards turn; longer when a lot is riding on it.
     final worth = game.potWorth;
     if (worth >= 20) Sound.play(Sfx.tension);
-    _after(worth >= 20 ? 1300 : 700, _reveal);
+    final wait = worth >= 20 ? 1300 : 700;
+    if (link != null) return _after(wait, _reveal);
+    _think(wait, Together([for (var p = 1; p < players; p++) _bots[p]!.thought(game)]), _reveal);
   }
 
-  void _reveal() {
+  /// The cards turn (the bots' [bids]; online they come with the round).
+  void _reveal([List<int> bids = const []]) {
     final pot = game.potWorth;
     GopsRound? r;
     if (link != null) {
@@ -350,7 +363,7 @@ class GopsController extends ChangeNotifier implements Resumable {
       }
     } else {
       for (var p = 0; p < players; p++) {
-        final v = p == 0 ? yourBid! : _bots[p]!.decide(game);
+        final v = p == 0 ? yourBid! : bids[p - 1];
         r = game.bid(p, v);
       }
     }

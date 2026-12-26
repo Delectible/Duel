@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import '../difficulty.dart';
+import '../thought.dart';
+import 'row_search.dart';
 
 /// Four in a Row on the classic 7 x 6 board. Players are 0 (you, red) and
 /// 1 (the bot, yellow). Row 0 is the bottom.
@@ -123,7 +125,8 @@ class RowSkill {
   static RowSkill of(Difficulty d) => switch (d) {
     Difficulty.easy => const RowSkill(depth: 2, seeWin: 0.9, seeBlock: 0.7, slip: 0.05, noise: 30),
     Difficulty.normal => const RowSkill(depth: 4, seeBlock: 0.97, slip: 0.05, noise: 40),
-    Difficulty.hard => const RowSkill(depth: 7, seeBlock: 0.98, slip: 0.04, noise: 35, shallow: 0.4),
+    Difficulty.hard ||
+    Difficulty.extraHard => const RowSkill(depth: 7, seeBlock: 0.98, slip: 0.04, noise: 35, shallow: 0.4),
   };
 }
 
@@ -134,6 +137,7 @@ class RowSkill {
 ///   threat or plays without looking ahead.
 /// - Hard: 7 moves ahead (sometimes 4), judges more tightly, very rarely
 ///   careless: hard to beat, but not a wall.
+/// - Extra Hard: a wall ([RowSearch]).
 class RowBot {
   RowBot({required this.difficulty, required this.rng, this.me = 1, RowSkill? skill})
     : skill = skill ?? RowSkill.of(difficulty);
@@ -151,7 +155,11 @@ class RowBot {
   /// are 32-bit there), which broke the search in the browser.
   static const _inf = 1099511627776; // 2^40
 
+  /// Extra Hard's think (the app takes it in steps, see [Thought]).
+  Thought<int> think(FourInARow game) => RowSearch(game, rng: rng);
+
   int decide(FourInARow game) {
+    if (difficulty == Difficulty.extraHard) return think(game).finish();
     final plan = _plan(game);
     if (plan.pick != null) return plan.pick!;
     final board = plan.board;
@@ -182,6 +190,16 @@ class RowBot {
     required Future<void> Function() pause,
     Duration slice = const Duration(milliseconds: 8),
   }) async {
+    if (difficulty == Difficulty.extraHard) {
+      final thought = think(game);
+      final clock = Stopwatch()..start();
+      while (thought.step()) {
+        if (clock.elapsed < slice) continue;
+        await pause();
+        clock.reset();
+      }
+      return thought.best;
+    }
     final plan = _plan(game);
     if (plan.pick != null) return plan.pick!;
     final board = plan.board;

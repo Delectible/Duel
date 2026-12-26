@@ -833,7 +833,7 @@ void main() {
           '${(100 * walls / games).toStringAsFixed(1)}% wall games, ${(turns / games).toStringAsFixed(1)} discards a '
           'hand, ${(100 * selfDrawn / won).toStringAsFixed(0)}% of wins self-drawn, $jokerless jokerless, '
           '${(calls / games).toStringAsFixed(2)} calls and ${(swaps / games).toStringAsFixed(2)} joker swaps a hand. '
-          'Wins per seat: ${[for (final l in Difficulty.values) '${l.name} ${(100 * (wins[l] ?? 0) / seats[l]!).toStringAsFixed(1)}%'].join(', ')}. '
+          'Wins per seat: ${[for (final l in seats.keys) '${l.name} ${(100 * (wins[l] ?? 0) / seats[l]!).toStringAsFixed(1)}%'].join(', ')}. '
           'Lines won: ${lines.length} of ${duelCard.lines.length}; never: ${never.isEmpty ? 'none' : never.join(', ')}. '
           'Most: ${(lines.entries.toList()..sort((a, b) => b.value - a.value)).take(5).map((e) => '${e.key} ${e.value}').join(', ')}.',
         );

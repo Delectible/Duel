@@ -19,7 +19,7 @@ import 'package:duel_engine/sunk/sunk_bot.dart';
 import 'games.dart';
 import 'store.dart';
 
-Difficulty _level(Object? name) => Difficulty.values.asNameMap()[name] ?? Difficulty.normal;
+Difficulty _level(Object? name) => Difficulty.parse(name);
 
 Result _top(List<int> winners, int players) {
   if (winners.length == players) return const Result(draw: true);
@@ -248,9 +248,11 @@ class BankOnline extends OnlineGame {
     moves.add({'p': seat, 'k': 'roll', 'a': a, 'b': b});
     // The bots have their say.
     final levels = (state['levels']! as List).cast<String?>();
-    for (var p = 0; p < g.players && !g.roundOver; p++) {
-      final level = levels[p];
+    // (Extra Hard waits to see who else banks: a second look for it.)
+    for (var k = 0; k < g.players * 2 && !g.roundOver; k++) {
+      final p = k % g.players, level = levels[p];
       if (level == null || !g.canBank(p)) continue;
+      if (k >= g.players && _level(level) != Difficulty.extraHard) continue;
       final bot = BankBot(
         me: p,
         style: BankStyle.values[(seed + p) % 3],

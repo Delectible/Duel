@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import '../difficulty.dart';
+import '../thought.dart';
 import 'goofspiel.dart';
+import 'gops_think.dart';
 
 /// How a bot bids: knobs per difficulty (open for the balance tools).
 class GopsSkill {
@@ -41,7 +43,8 @@ class GopsSkill {
     // Mostly the rough way; otherwise weighs bids up, loosely.
     Difficulty.easy => const GopsSkill(noise: 0.4, cost: 0.8, temper: 3, blunder: 0.6),
     Difficulty.normal => const GopsSkill(noise: 0.18, cost: 0.8, temper: 1, blunder: 0.05),
-    Difficulty.hard => const GopsSkill(noise: 0.08, cost: 0.9, temper: 0.7, reads: true, lean: 0.15),
+    Difficulty.hard ||
+    Difficulty.extraHard => const GopsSkill(noise: 0.08, cost: 0.9, temper: 0.7, reads: true, lean: 0.15),
   };
 }
 
@@ -52,7 +55,8 @@ class GopsSkill {
 /// the pot carries on), against what it could win later. Hard also reads how
 /// each player has been bidding, and with three players each Hard seat has
 /// its own temperament. Only public things are used: the prizes and the
-/// cards each player has left (every bid is shown once all are in).
+/// cards each player has left (every bid is shown once all are in). Extra
+/// Hard plays each bid on to the end in its head ([GopsThink]).
 class GopsBot {
   GopsBot({required this.me, required this.difficulty, Random? rng, GopsSkill? skill})
     : skill = skill ?? GopsSkill.of(difficulty),
@@ -69,7 +73,21 @@ class GopsBot {
     return rest.length == 1 ? 1.0 : rest.indexOf(worth) / (rest.length - 1);
   }
 
+  /// Extra Hard's think (the app takes it in steps, see [Thought]).
+  Thought<int> think(Goofspiel g) => GopsThink.think(g, me, _rng);
+
+  /// [decide], as a think the app can spread over the wait.
+  Thought<int> thought(Goofspiel g) =>
+      difficulty == Difficulty.extraHard ? think(g) : OnTheSpot(() => decide(g));
+
+  /// How likely [me] is to bid each card of its hand (low to high).
+  List<double> mix(Goofspiel g) {
+    final hand = g.hands[me].toList()..sort();
+    return hand.length == 1 ? const [1] : _chances(g, hand, place(g, g.potWorth));
+  }
+
   int decide(Goofspiel g) {
+    if (difficulty == Difficulty.extraHard) return think(g).finish();
     final hand = g.hands[me].toList()..sort();
     if (hand.length == 1) return hand.single;
     final q = place(g, g.potWorth);

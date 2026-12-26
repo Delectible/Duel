@@ -17,6 +17,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/online/join_link.dart';
 import '../../core/online/online.dart';
 import '../moderator/report.dart';
+import '../store/difficulty_pick.dart';
 import '../friends/add_friend.dart';
 import '../friends/link_device.dart' show QrPicture;
 import '../tabletop/helpers.dart';
@@ -618,6 +619,8 @@ class _PartyScreenState extends State<PartyScreen> {
     final bots = party.bots;
     if (bots.isEmpty && !party.isHost) return const [];
     void save(List<PartyBot> next) async => _say(await party.setBots(next));
+    void level(int i, Difficulty d) =>
+        save([for (final (k, x) in party.bots.indexed) k == i ? x.copyWith(difficulty: d) : x]);
     return [
       const SizedBox(height: 6),
       Text('Bots', style: Toon.text(18, weight: FontWeight.w700)),
@@ -631,18 +634,14 @@ class _PartyScreenState extends State<PartyScreen> {
             child: ContextMenuRegion(
               items: () => [
                 if (party.isHost) ...[
-                  for (final d in Difficulty.values)
-                    if (d != b.difficulty)
-                      ContextItem(
-                        'Make it ${d.label}',
-                        key: Key('menu bot ${d.name}'),
-                        icon: Icons.tune_rounded,
-                        onTap: party.busy
-                            ? null
-                            : () => save([
-                                for (final (k, x) in bots.indexed) k == i ? x.copyWith(difficulty: d) : x,
-                              ]),
-                      ),
+                  ...difficultyItems(
+                    context,
+                    selected: b.difficulty,
+                    all: false,
+                    label: (d) => 'Make it ${d.label}',
+                    keyed: 'menu bot',
+                    onPick: party.busy ? null : (d) => level(i, d),
+                  ),
                   ContextItem(
                     'Remove ${b.name}',
                     key: const Key('menu bot remove'),
@@ -660,20 +659,12 @@ class _PartyScreenState extends State<PartyScreen> {
                     Padding(padding: const EdgeInsets.only(left: 4), child: Face(b.persona, size: 44)),
                     const SizedBox(width: 12),
                     Expanded(child: Text(b.name, style: Toon.text(18))),
-                    _DifficultyChip(
+                    DifficultyButton(
                       key: Key('bot $i difficulty'),
-                      difficulty: b.difficulty,
-                      onTap: party.isHost && !party.busy
-                          ? () => save([
-                              for (final (k, x) in bots.indexed)
-                                k == i
-                                    ? x.copyWith(
-                                        difficulty: Difficulty
-                                            .values[(x.difficulty.index + 1) % Difficulty.values.length],
-                                      )
-                                    : x,
-                            ])
-                          : null,
+                      value: b.difficulty,
+                      radius: 10,
+                      size: 14,
+                      onChanged: party.isHost && !party.busy ? (d) => level(i, d) : null,
                     ),
                     if (party.isHost) ...[
                       const SizedBox(width: 6),
@@ -729,30 +720,6 @@ class _PartyScreenState extends State<PartyScreen> {
       const SizedBox(height: 12),
     ];
   }
-}
-
-/// Easy / Normal / Hard, tap to change (host).
-class _DifficultyChip extends StatelessWidget {
-  const _DifficultyChip({super.key, required this.difficulty, required this.onTap});
-
-  final Difficulty difficulty;
-  final VoidCallback? onTap;
-
-  static const _colors = {
-    Difficulty.easy: Toon.green,
-    Difficulty.normal: Toon.yellow,
-    Difficulty.hard: Toon.red,
-  };
-
-  @override
-  Widget build(BuildContext context) => ToonButton(
-    color: _colors[difficulty]!,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    radius: 10,
-    tooltip: onTap == null ? null : 'Bot difficulty',
-    onPressed: onTap ?? () {},
-    child: Text(difficulty.label, style: Toon.text(14, color: Toon.inkLight)),
-  );
 }
 
 /// A face, with a little crown on the host's.

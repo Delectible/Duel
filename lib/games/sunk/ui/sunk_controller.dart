@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/sunk/sunk.dart';
 import 'package:duel_engine/sunk/sunk_bot.dart';
 import '../../../core/session/auto_skip.dart';
@@ -11,6 +12,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../sunk_notes.dart';
@@ -338,6 +340,14 @@ class SunkController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -413,13 +423,13 @@ class SunkController extends ChangeNotifier implements Resumable {
       return;
     }
     final bot = _bots[p]!;
-    final choice = bot.decide(game);
+    final choice = bot.difficulty == Difficulty.extraHard ? bot.think(game) : Settled(bot.decide(game));
     thinking = p;
     _notify();
-    final ms = choice.kind == 'pick'
+    final ms = game.offer != null
         ? 500 + (bot.tempo(game) * 700).round()
         : 550 + (bot.tempo(game) * 1300).round();
-    _after(ms, () {
+    _think(ms, choice, (choice) {
       thinking = null;
       if (choice.kind == 'surface' && game.worth(p) >= 18 && _rng.nextDouble() < 0.5) {
         _speak(p, _pick(['I\'m out!', 'Up I go.', 'Enough for me.', 'Air!']));

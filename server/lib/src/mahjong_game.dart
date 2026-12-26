@@ -294,10 +294,7 @@ class MahjongOnline extends OnlineGame {
   @override
   Doc botMove(Doc state, int seat, Doc bot, Random rng) {
     final g = replay(state);
-    final b = MahjongBot(
-      difficulty: Difficulty.values.asNameMap()[bot['difficulty']] ?? Difficulty.normal,
-      rng: rng,
-    );
+    final b = MahjongBot(difficulty: Difficulty.parse(bot['difficulty']), rng: rng);
     if (g.phase == MjPhase.turn) return b.turn(g, seat);
     final c = _choice(g, seat, b, rng);
     return switch (g.phase) {

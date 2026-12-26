@@ -4,6 +4,7 @@ import '../cards.dart';
 import '../difficulty.dart';
 import 'hand_eval.dart';
 import 'poker_hand.dart';
+import 'quick_eval.dart';
 import 'reads.dart';
 
 part 'draw_bot.dart';
@@ -13,48 +14,52 @@ part 'draw_bot.dart';
 /// outlast, so the levels sit closer together at a big table.
 extension on Difficulty {
   /// Monte Carlo deals per decision: more = a sharper read of its hand.
-  int get simulations => const [80, 220, 450][index];
+  int get simulations => const [80, 220, 450, 800][index];
 
   /// How far off its read of its own hand can be (equity points).
-  (double, double) get misread => const [(0.3, 0.2), (0.05, 0.05), (0.0, 0.0)][index];
+  (double, double) get misread => const [(0.3, 0.2), (0.05, 0.05), (0.0, 0.0), (0.0, 0.0)][index];
 
   /// How much it reads opponents' bets (narrowing their likely hands) and
   /// learns from what it has seen this game: 0 not at all, 1 fully (even a
   /// beginner sees that a bet into five people means something).
-  (double, double) get reading => const [(0.0, 0.4), (0.75, 0.75), (1.0, 1.0)][index];
+  (double, double) get reading => const [(0.0, 0.4), (0.75, 0.75), (1.0, 1.0), (1.0, 1.0)][index];
 
   /// Leaks on top of the style: plays too many hands, calls too much.
-  double get leak => const [0.10, 0.03, 0.0][index];
+  double get leak => const [0.10, 0.03, 0.0, 0.0][index];
 
   /// How much it plays its seat: fewer hands up front, more on the button,
   /// bluffs when it acts last (0: the same hands from anywhere).
-  (double, double) get position => const [(0.0, 0.7), (0.85, 0.85), (1.0, 1.0)][index];
+  (double, double) get position => const [(0.0, 0.7), (0.85, 0.85), (1.0, 1.0), (1.0, 1.0)][index];
 
   /// How often it takes the lead with a good hand rather than checking and
   /// calling it (Easy bots are passive).
-  (double, double) get initiative => const [(0.6, 0.85), (0.9, 0.9), (1.0, 1.0)][index];
+  (double, double) get initiative => const [(0.6, 0.85), (0.9, 0.9), (1.0, 1.0), (1.0, 1.0)][index];
 
   /// Extra pull to call with a draw, whatever the price.
-  (double, double) get chases => const [(0.12, 0.05), (0.03, 0.03), (0.0, 0.0)][index];
+  (double, double) get chases => const [(0.12, 0.05), (0.03, 0.03), (0.0, 0.0), (0.0, 0.0)][index];
 
   /// How much it plays the person rather than the cards: learns from what
   /// it sees even if its style doesn't care to, bets thinner for value
   /// against players who call too much and bluffs those who fold too much.
-  (double, double) get exploits => const [(0.0, 0.0), (0.8, 0.2), (0.8, 0.8)][index];
+  (double, double) get exploits => const [(0.0, 0.0), (0.8, 0.2), (0.8, 0.8), (0.8, 0.8)][index];
+
+  /// Plays the numbers whatever its style: short stacks by what a shove
+  /// wins against the hands that call it, any bet size, no tells.
+  bool get exact => this == Difficulty.extraHard;
 
   /// Reads hands line by line, on the board as it was at each bet.
-  bool get sharpReads => this == Difficulty.hard;
+  bool get sharpReads => sharp;
 
   /// Bets by what a bet would win: value when the hands that call are
   /// worse, a check when only better ones would.
-  bool get plansBets => this == Difficulty.hard;
+  bool get plansBets => sharp;
 
   /// How far its style's habits lean towards solid play (a Hard fish is
   /// still a fish, just a better one) ...
-  (double, double) get discipline => const [(0.0, 0.0), (0.15, 0.15), (0.75, 0.2)][index];
+  (double, double) get discipline => const [(0.0, 0.0), (0.15, 0.15), (0.75, 0.2), (1.0, 1.0)][index];
 
   /// ... or towards a loose, passive, sticky beginner's.
-  (double, double) get sloppiness => const [(0.8, 0.0), (0.0, 0.0), (0.0, 0.0)][index];
+  (double, double) get sloppiness => const [(0.8, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)][index];
 }
 
 /// Style habits, by [BotStyle]'s fields, for [_Spot.habit]: what a solid
@@ -533,6 +538,22 @@ class PokerBot {
   }
 }
 
+/// Extra Hard's knobs (open for the balance tools).
+abstract final class ExtraPoker {
+  /// How much wider than the usual it opens.
+  static double loose = 0.03;
+
+  /// How wide it reckons people call a shove, and up to how many big
+  /// blinds it thinks in shoves.
+  static double calls = 1.3, short = 14;
+
+  /// How often it re-raises as a bluff.
+  static double three = 0.12;
+
+  /// How much it minds going out before someone shorter.
+  static double tax = 0.5;
+}
+
 /// One decision's working-out.
 class _Spot {
   _Spot(this.bot, this.h, this.reads, this.seats)
@@ -574,7 +595,8 @@ class _Spot {
     l = habit(l, _solid.loose, _sloppy.loose);
     a = habit(a, _solid.aggression, _sloppy.aggression);
     b = habit(b, _solid.bluff, _sloppy.bluff);
-    loose = l + mood * 0.12 + bot.difficulty.leak;
+    if (bot.difficulty.exact) (l, a) = (ExtraPoker.loose, 0.75);
+    loose = l + (bot.difficulty.exact ? 0 : mood * 0.12) + bot.difficulty.leak;
     aggression = ((a + mood * 0.25) * _bySize(bot.difficulty.initiative)).clamp(0.0, 1.0);
     bluff = b + mood * 0.12;
     sticky = habit(style.sticky, _solid.sticky, _sloppy.sticky);
@@ -634,8 +656,104 @@ class _Spot {
   /// What the hand amounts to now.
   Made read() => classify(me.hole, h.board);
 
+  /// How many hands someone calls off [stack] big blinds with (the best
+  /// share of them): heads-up about what's worth it, fewer with more
+  /// people about, more or fewer by how they've been folding.
+  double _callsOff(int k, double stack) {
+    final r = reads?.players[seats[k]];
+    final conf = r == null ? 0.0 : min(1.0, r.facedBets / 15) * 0.5;
+    final folds = (1 - conf) + conf * (1 - (r?.foldToBetRate ?? 0.45)) / 0.55;
+    final n = opponents.length;
+    final usual = ExtraPoker.calls * pow(max(1.5, stack), -0.63) * (n == 1 ? 1 : (n == 2 ? 0.8 : 0.65));
+    return (usual * folds).clamp(0.05, 1.0);
+  }
+
+  List<double> _best(double width) => [
+    for (final rank in _comboRank) rank <= width ? 1.0 : exp(-(rank - width) / 0.03),
+  ];
+
+  /// The hand all in against what [callers] would have (the best share of
+  /// hands each), and against those [ks] who've bet already.
+  double _vsBest(List<double> callers, int sims) =>
+      equityVsRanges(me.hole, h.board, [for (final w in callers) _best(w)], sims, rng);
+  double _vsBets(List<int> ks, int sims) =>
+      equityVsRanges(me.hole, h.board, [for (final k in ks) _range(k)], sims, rng);
+
+  /// Shove, call or fold by what each wins on average, once stacks are
+  /// short or someone's all in. Null: there's still a game to play.
+  Move? _exactPreflop(double rank) {
+    final mine = me.stack + me.bet;
+    final live = [
+      for (final k in opponents)
+        if (h.players[k].stack > 0 || h.players[k].bet > 0) k,
+    ];
+    if (live.isEmpty) return null;
+    final biggest = live.map((k) => h.players[k].stack + h.players[k].bet).reduce(max);
+    final eff = min(mine, biggest) / bb;
+    final off = legal.callAmount >= me.stack * 0.45 || live.every((k) => h.players[k].stack == 0);
+    if (eff > ExtraPoker.short && !off) return null;
+    double tax(num risk) => max(0, _icmTax(risk.round())) * ExtraPoker.tax;
+
+    var best = 0.0;
+    var move = legal.canCheck ? const Move.check() : const Move.fold();
+    // (A free look at the flop is worth its share of the pot.)
+    if (legal.canCheck) {
+      strength = _equity(sims: 200);
+      best = strength * pot * 0.85;
+    } else {
+      // The call, against those who've put money in willingly.
+      final bettors = [
+        for (final k in opponents)
+          if (_preflopActs(k).isNotEmpty && h.players[k].bet > 0) k,
+      ];
+      if (bettors.isNotEmpty) {
+        final eq = _vsBets(bettors, 400);
+        strength = eq;
+        final call = min(legal.callAmount, me.stack);
+        final realize = off ? 1.0 : (_actsLast() ? 0.9 : 0.78);
+        final ev = (eq * realize - tax(call)) * (pot + call) - call;
+        if (ev > best) (best, move) = (ev, const Move.call());
+      }
+    }
+    if (!legal.canRaise) return move;
+    // All in: they fold, or the best of what they'd have calls.
+    var folds = 1.0, called = 0.0;
+    final callers = <double>[];
+    for (final k in opponents) {
+      final p = h.players[k];
+      final stack = min(mine, p.stack + p.bet) / bb;
+      final acted = _preflopActs(k).isNotEmpty;
+      final had = acted ? _preflopWidth(k) : 1.0;
+      final price = (min(mine, p.stack + p.bet) - p.bet) / max(1, pot + mine);
+      var width = _callsOff(k, stack);
+      // Already in for a good part: the rest is cheap.
+      if (price < 0.3) width = max(width, 0.7);
+      width = min(width, had);
+      final c = p.stack == 0 ? 1.0 : (width / had).clamp(0.0, 1.0);
+      folds *= 1 - c;
+      called += c * (min(mine, p.stack + p.bet) - p.bet);
+      callers.add(p.stack == 0 ? had : width);
+    }
+    if (callers.isNotEmpty) {
+      // (Usually one of them: whoever's likeliest to.)
+      final eq = _vsBest([callers.reduce(max)], 400);
+      final some = 1 - folds;
+      final cost = min(me.stack, biggest - me.bet);
+      final won = pot + cost + (some <= 0 ? 0 : min(called / some, cost * 1.0));
+      final ev = folds * pot + some * ((eq - tax(cost)) * won - cost);
+      if (ev > best) {
+        strength = max(strength == 0.5 ? 0 : strength, eq);
+        (best, move) = (ev, _shove(bluffed: eq < 0.4));
+      }
+    }
+    return move;
+  }
+
   Move preflop() {
     final rank = handRank();
+    if (bot.difficulty.exact && h.toPlay == 0) {
+      if (_exactPreflop(rank) case final move?) return move;
+    }
     strength = 1 - rank;
     final n = h.players.length;
     final behind = _playersBehind();
@@ -708,14 +826,23 @@ class _Spot {
     final price = call / (pot + call);
     final threeBetTo = h.currentBet * 3 + (pot - h.currentBet) ~/ 2;
     if (rank <= width * 0.3 && roll < aggression + 0.2) return _raiseTo(threeBetTo);
-    if (rank > width * 0.3 && rank <= width * 1.2 && behind <= 3 && roll < bluff * 0.5) {
+    if (rank > width * 0.3 &&
+        rank <= width * 1.2 &&
+        behind <= 3 &&
+        roll < (bot.difficulty.exact ? ExtraPoker.three : bluff * 0.5)) {
       bluffing = true;
       return _raiseTo(threeBetTo);
     }
     // Equity on paper overstates a call: out of position, dominated, more
     // to pay later. Closing the action from the big blind is cheapest.
     final realize = i == h.bigBlindIndex ? 0.05 : (behind > 0 ? 0.16 : 0.11);
-    final needed = price + realize + _icmTax(call) - loose * 0.15 - sticky * 0.08 - _suspicion(raiser) * 0.05;
+    final needed =
+        price +
+        realize +
+        _icmTax(call) * (bot.difficulty.exact ? ExtraPoker.tax : 1) -
+        loose * 0.15 -
+        sticky * 0.08 -
+        _suspicion(raiser) * 0.05;
     if (eq >= needed) return const Move.call();
     return const Move.fold();
   }
@@ -768,7 +895,10 @@ class _Spot {
         }
         if (bestSize > 0) {
           // A monster may still lay a trap, its style's way.
-          if (h.street != Street.river && read.index >= Made.strong.index && roll < slowplay) {
+          if (h.street != Street.river &&
+              read.index >= Made.strong.index &&
+              roll < slowplay &&
+              !bot.difficulty.exact) {
             return const Move.check();
           }
           bluffing = bestEq < 0.4;
@@ -868,7 +998,7 @@ class _Spot {
     var (best, move) = (max(0.0, callEv), callEv > 0 ? const Move.call() : const Move.fold());
     if (legal.canRaise) {
       final opp = h.players[_lastRaiser() ?? opponents.first];
-      for (final f in const [0.6, 1.0]) {
+      for (final f in bot.difficulty.exact ? const [0.5, 1.0, 1.8] : const [0.6, 1.0]) {
         final to = min(legal.maxRaiseTo, max(legal.minRaiseTo, h.currentBet * 2 + (pot * f * 0.6).round()));
         final mine = to - me.bet;
         final theirs = min(to, opp.bet + opp.stack) - opp.bet;
@@ -882,7 +1012,13 @@ class _Spot {
       }
     }
     // A monster may just call to spring a trap later, its style's way.
-    if (move.kind == MoveKind.raise && !bluffing && !river && roll < slowplay * 0.6) return const Move.call();
+    if (move.kind == MoveKind.raise &&
+        !bluffing &&
+        !river &&
+        !bot.difficulty.exact &&
+        roll < slowplay * 0.6) {
+      return const Move.call();
+    }
     if (move.kind != MoveKind.raise) bluffing = false;
     return move;
   }
@@ -891,14 +1027,16 @@ class _Spot {
 
   /// The bet sizes (fractions of the pot) a Hard bot picks from, its
   /// style's way: for [value], or as a bluff.
-  List<double> _sizes(bool value) => switch (style.sizing) {
-    Sizing.honest => value ? const [0.7, 1.0, 1.4] : const [0.35, 0.5],
-    Sizing.balanced => const [0.5, 0.75],
-    Sizing.wild => const [0.5, 1.0, 1.5],
-    Sizing.tiny => const [0.3, 0.45],
-    Sizing.trappy => value ? const [0.35, 0.5] : const [0.7, 0.85],
-    Sizing.big => const [0.9, 1.25],
-  };
+  List<double> _sizes(bool value) => bot.difficulty.exact
+      ? const [0.33, 0.55, 0.8, 1.2]
+      : switch (style.sizing) {
+          Sizing.honest => value ? const [0.7, 1.0, 1.4] : const [0.35, 0.5],
+          Sizing.balanced => const [0.5, 0.75],
+          Sizing.wild => const [0.5, 1.0, 1.5],
+          Sizing.tiny => const [0.3, 0.45],
+          Sizing.trappy => value ? const [0.35, 0.5] : const [0.7, 0.85],
+          Sizing.big => const [0.9, 1.25],
+        };
 
   Move _bet({required bool value, bool small = false}) {
     final f = _fraction(value: value, small: small);
@@ -1028,7 +1166,7 @@ class _Spot {
   double tempo(Move move) {
     final easy = move.kind == MoveKind.check && strength < 0.5;
     final big = !legal.canCheck && legal.callAmount >= (me.stack + legal.callAmount) * 0.5;
-    var t = switch (style.tell) {
+    var t = switch (bot.difficulty.exact ? Tell.random : style.tell) {
       Tell.classic => bluffing ? 0.85 : (strength > 0.7 ? 0.12 : 0.45),
       Tell.steady => move.kind == MoveKind.fold ? 0.15 : 0.45,
       Tell.random => rng.nextDouble(),
@@ -1393,30 +1531,37 @@ enum Made { air, draw, weakPair, goodPair, strong, monster }
 
 /// [hole] on [board] (3-5 cards): a quick read of how good it is.
 Made classify(List<PlayingCard> hole, List<PlayingCard> board) {
-  final v = evaluateHand([...hole, ...board]);
-  final top = board.map((c) => c.rank).reduce(max);
-  final holeRanks = hole.map((c) => c.rank).toSet();
-  switch (v.category) {
-    case HandCategory.straightFlush || HandCategory.quads || HandCategory.fullHouse:
+  final x = hole[0], y = hole[1];
+  final v = quickScore(hole, board), kind = v >> 20;
+  int rank(int shift) => ((v >> shift) & 15) + 2;
+  bool holds(int r) => x.rank == r || y.rank == r;
+  final pocket = x.rank == y.rank;
+  switch (kind) {
+    case 8 || 7 || 6:
       return Made.monster;
-    case HandCategory.flush || HandCategory.straight:
+    case 5 || 4:
       // Only if a hole card is part of it.
-      return v.cards.any(hole.contains) ? Made.monster : Made.weakPair;
-    case HandCategory.trips:
-      return holeRanks.contains(v.ranks.first)
-          ? (hole[0].rank == hole[1].rank ? Made.monster : Made.strong)
-          : Made.weakPair;
-    case HandCategory.twoPair:
-      final both = v.ranks.take(2).where(holeRanks.contains).length;
+      return evaluateHand([...hole, ...board]).cards.any(hole.contains) ? Made.monster : Made.weakPair;
+    case 3:
+      return holds(rank(13)) ? (pocket ? Made.monster : Made.strong) : Made.weakPair;
+    case 2:
+      final both = (holds(rank(8)) ? 1 : 0) + (holds(rank(4)) ? 1 : 0);
       return both == 2 ? Made.strong : (both == 1 ? Made.goodPair : Made.weakPair);
-    case HandCategory.pair:
-      final pr = v.ranks.first;
-      if (!holeRanks.contains(pr)) return _draw(hole, board) ? Made.draw : Made.air;
-      final pocket = hole[0].rank == hole[1].rank;
+    case 1:
+      final pr = rank(13);
+      if (!holds(pr)) return _draw(hole, board) ? Made.draw : Made.air;
+      var top = 0;
+      for (final c in board) {
+        top = max(top, c.rank);
+      }
       if (pocket && pr > top) return Made.strong; // overpair
-      if (pr == top) return holeRanks.any((r) => r != pr && r >= 10) || pocket ? Made.strong : Made.goodPair;
+      if (pr == top) {
+        return pocket || (x.rank != pr && x.rank >= 10) || (y.rank != pr && y.rank >= 10)
+            ? Made.strong
+            : Made.goodPair;
+      }
       return _draw(hole, board) ? Made.draw : (pr >= _second(board) ? Made.goodPair : Made.weakPair);
-    case HandCategory.highCard:
+    default:
       return _draw(hole, board) ? Made.draw : Made.air;
   }
 }
@@ -1430,17 +1575,25 @@ int _second(List<PlayingCard> board) {
 /// the river).
 bool _draw(List<PlayingCard> hole, List<PlayingCard> board) {
   if (board.length >= 5) return false;
-  final all = [...hole, ...board];
-  for (final s in Suit.values) {
-    if (all.where((c) => c.suit == s).length == 4 && hole.any((c) => c.suit == s)) return true;
+  // Ranks as bits (the Ace low as well as high), and each suit's cards.
+  var all = 0, mine = 0, suits = 0;
+  for (final c in board) {
+    all |= 1 << c.rank;
+    suits += 1 << (c.suit.index * 4);
   }
-  final ranks = {for (final c in all) c.rank, if (all.any((c) => c.rank == 14)) 1};
+  for (final c in hole) {
+    mine |= 1 << c.rank;
+    suits += 1 << (c.suit.index * 4);
+  }
+  all |= mine;
+  for (final c in hole) {
+    if ((suits >> (c.suit.index * 4)) & 15 == 4) return true;
+  }
+  if (all & (1 << 14) != 0) all |= 2;
+  if (mine & (1 << 14) != 0) mine |= 2;
   for (var lo = 1; lo <= 10; lo++) {
-    final run = [for (var r = lo; r < lo + 4; r++) r];
-    if (run.every(ranks.contains) &&
-        run.any((r) => hole.any((c) => c.rank == r || (r == 1 && c.rank == 14)))) {
-      return true;
-    }
+    final run = 15 << lo;
+    if (all & run == run && mine & run != 0) return true;
   }
   return false;
 }
@@ -1614,11 +1767,11 @@ double equityVsRanges(
       left[j] = t;
     }
     final full = [...board, ...left.take(need)];
-    final mine = evaluateHand([...hole, ...full]).score;
+    final mine = quickScore(hole, full);
     var ties = 0;
     var beaten = false;
     for (final o in hands) {
-      final theirs = evaluateHand([...o, ...full]).score;
+      final theirs = quickScore(o, full);
       if (theirs > mine) {
         beaten = true;
         break;

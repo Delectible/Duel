@@ -62,7 +62,7 @@ class Challenge {
         ChallengeKind.playAny => gameId == 'blackjack' ? 0 : 1,
         ChallengeKind.winAny => won && gameId != 'blackjack' ? 1 : 0,
         ChallengeKind.winStaked => won && stake > 0 && gameId != 'blackjack' ? 1 : 0,
-        ChallengeKind.winHard => won && difficulty == Difficulty.hard ? 1 : 0,
+        ChallengeKind.winHard => won && (difficulty?.sharp ?? false) ? 1 : 0,
         ChallengeKind.variety => 0, // counted from the games played today
       };
 

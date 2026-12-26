@@ -1,8 +1,10 @@
 import 'dart:async';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/liars/liars.dart';
 import 'package:duel_engine/liars/liars_bot.dart';
 import '../../../core/session/auto_skip.dart';
@@ -209,6 +211,14 @@ class LiarsController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -357,6 +367,14 @@ class LiarsController extends ChangeNotifier implements Resumable {
       _yourTurn();
       _notify();
       return;
+    }
+    if (_bots[p]!.difficulty == Difficulty.extraHard) {
+      _thinking = p;
+      _notify();
+      return _think(1200 + _rng.nextInt(1500), _bots[p]!.think(game), (move) {
+        _thinking = null;
+        _apply(p, move.toJson());
+      });
     }
     final move = _bots[p]!.decide(game);
     _thinking = p;

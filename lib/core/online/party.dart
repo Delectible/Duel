@@ -119,7 +119,7 @@ class PartyBot {
   static PartyBot fromJson(Map<Object?, Object?> j) => PartyBot(
     name: '${j['name'] ?? 'Bot'}',
     look: Look.values.asNameMap()[j['look']] ?? Look.cap,
-    difficulty: Difficulty.values.asNameMap()[j['difficulty']] ?? Difficulty.normal,
+    difficulty: Difficulty.parse(j['difficulty']),
   );
 
   PartyBot copyWith({Difficulty? difficulty}) =>

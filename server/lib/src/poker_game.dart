@@ -282,7 +282,7 @@ class PokerGame extends OnlineGame {
   @override
   Doc botMove(Doc state, int seat, Doc bot, Random rng) {
     final t = replay(state);
-    final difficulty = Difficulty.values.asNameMap()[bot['difficulty']] ?? Difficulty.normal;
+    final difficulty = Difficulty.parse(bot['difficulty']);
     final d = PokerBot(
       style: styleAt(state, seat, bot),
       difficulty: difficulty,

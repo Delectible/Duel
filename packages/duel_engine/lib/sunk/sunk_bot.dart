@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import '../difficulty.dart';
+import '../thought.dart';
 import 'sunk.dart';
+import 'sunk_think.dart';
 
 /// How a bot dives.
 enum SunkStyle {
@@ -45,10 +47,17 @@ class SunkChoice {
 /// and leaves the next diver a card that's no use to them; on the last
 /// round it plays for the win. Normal weighs the same things by feel, with
 /// a rougher count. Easy comes up once its bag feels big enough and keeps
-/// the bigger treasure.
+/// the bigger treasure. Extra Hard plays the round out in its head
+/// ([SunkThink]).
 class SunkBot {
   SunkBot({required this.me, required this.difficulty, required this.style, Random? rng})
     : _rng = rng ?? Random();
+
+  /// How everyone dives in Extra Hard's head: as Hard does.
+  SunkBot.quick({required this.me, required Random rng})
+    : difficulty = Difficulty.hard,
+      style = SunkStyle.steady,
+      _rng = rng;
 
   final int me;
   final Difficulty difficulty;
@@ -80,10 +89,14 @@ class SunkBot {
   static double roughWeight = 0.5;
   static double roughNoise = 0.5;
 
-  bool get _hard => difficulty == Difficulty.hard;
+  bool get _hard => difficulty.sharp;
   bool get _easy => difficulty == Difficulty.easy;
 
+  /// Extra Hard's think (the app takes it in steps, see [Thought]).
+  Thought<SunkChoice> think(SunkGame g) => SunkThink.think(g, me, _rng);
+
   SunkChoice decide(SunkGame g) {
+    if (difficulty == Difficulty.extraHard) return think(g).finish();
     if (g.offer != null) return SunkChoice.pick(drift: _keepDrift(g));
     return wantsToDive(g) ? const SunkChoice.dive() : const SunkChoice.surface();
   }

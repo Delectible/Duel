@@ -60,7 +60,9 @@ enum BjStyle {
 }
 
 /// A bot player: its moves and its bets. Hard bots count cards (Hi-Lo)
-/// and bet more when the shoe is rich in 10s.
+/// and bet more when the shoe is rich in 10s. Extra Hard never slips from
+/// the book whatever its style, leaves it where the count says so, and
+/// bets big only when the shoe is on its side.
 class BjBot {
   BjBot({required this.style, required this.difficulty, Random? rng}) : _rng = rng ?? Random();
 
@@ -72,10 +74,65 @@ class BjBot {
   double get _slip => switch (difficulty) {
     Difficulty.easy => 0.25,
     Difficulty.normal => 0.1,
-    Difficulty.hard => 0.02,
+    Difficulty.hard || Difficulty.extraHard => 0.02,
   };
 
-  BjMove decide(BjHand h, PlayingCard up, List<BjMove> allowed) {
+  /// The book, but for what the count changes (the best-known plays: a
+  /// shoe rich in 10s makes 16 stand up to a 10, and 12 to a 3).
+  static BjMove counted(BjHand h, PlayingCard up, List<BjMove> allowed, double count) {
+    final book = basicStrategy(h, up, allowed);
+    final t = h.total, d = bjValue(up) == 11 ? 11 : bjValue(up);
+    if (allowed.contains(BjMove.surrender) && !h.soft && book != BjMove.split) {
+      final from = switch ((t, d)) {
+        (16, 10) => -3.0,
+        (16, 9) => -1.0,
+        (16, 11) => -1.0,
+        (15, 10) => 0.0,
+        (15, 9) => 2.0,
+        (15, 11) => 2.0,
+        (14, 10) => 3.0,
+        _ => double.infinity,
+      };
+      if (count >= from) return BjMove.surrender;
+    }
+    if (h.soft || book == BjMove.split) return book;
+    if (allowed.contains(BjMove.split) && t == 20 && ((d == 5 && count >= 5) || (d == 6 && count >= 4))) {
+      return BjMove.split;
+    }
+    if (allowed.contains(BjMove.double)) {
+      final from = switch ((t, d)) {
+        (11, 11) => 1.0,
+        (10, 10) => 4.0,
+        (10, 11) => 4.0,
+        (9, 2) => 1.0,
+        (9, 7) => 3.0,
+        (8, 6) => 2.0,
+        _ => double.infinity,
+      };
+      if (count >= from) return BjMove.double;
+      if (t == 11 && d == 11) return BjMove.hit;
+    }
+    // Stand from this count on.
+    final stand = switch ((t, d)) {
+      (16, 10) => 0.0,
+      (16, 9) => 5.0,
+      (15, 10) => 4.0,
+      (12, 2) => 3.0,
+      (12, 3) => 2.0,
+      (12, 4) => 0.0,
+      (12, 5) => -2.0,
+      (12, 6) => -1.0,
+      (13, 2) => -1.0,
+      (13, 3) => -2.0,
+      _ => null,
+    };
+    if (stand == null) return book;
+    return count >= stand ? BjMove.stand : BjMove.hit;
+  }
+
+  /// [trueCount]: the shoe's, for those who count ([Shoe.trueCount]).
+  BjMove decide(BjHand h, PlayingCard up, List<BjMove> allowed, {double trueCount = 0}) {
+    if (difficulty == Difficulty.extraHard) return counted(h, up, allowed, trueCount);
     // Late surrender by the book: hard 16 against 9, 10 or an Ace, hard 15
     // against a 10. The timid give up a little more often.
     if (allowed.contains(BjMove.surrender) && !h.soft) {
@@ -111,9 +168,9 @@ class BjBot {
 
   /// Takes insurance? Only counters, when the shoe is rich in 10s (it's a
   /// bad bet otherwise); now and then a timid bot buys it out of fear.
-  bool insure(double trueCount) =>
-      (difficulty == Difficulty.hard && trueCount >= 3) ||
-      (style == BjStyle.timid && _rng.nextDouble() < 0.3);
+  bool insure(double trueCount) => difficulty == Difficulty.extraHard
+      ? trueCount >= 3
+      : (difficulty.sharp && trueCount >= 3) || (style == BjStyle.timid && _rng.nextDouble() < 0.3);
 
   /// Its bet for the next round, between [min] and [max], from [chips].
   int bet({required int min, required int max, required int chips, required double trueCount}) {
@@ -123,6 +180,10 @@ class BjBot {
       BjStyle.cowboy => 3 + _rng.nextInt(4),
       BjStyle.gut => 1 + _rng.nextInt(5),
     };
+    if (difficulty == Difficulty.extraHard) {
+      // The house has the edge until about one.
+      units = trueCount < 1 ? 1 : (2 * trueCount.floor() + 2).clamp(2, 12);
+    }
     // Counting: a shoe full of 10s and Aces is worth betting into.
     if (difficulty == Difficulty.hard && trueCount >= 2) units *= trueCount.floor().clamp(2, 5);
     final b = (min * units).clamp(min, max);

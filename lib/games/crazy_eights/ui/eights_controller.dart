@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import 'dart:math';
 
 import '../../../core/session/auto_skip.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import '../../../core/avatars/faces.dart';
 import 'package:duel_engine/crazy_eights/crazy_eights.dart';
 import 'package:duel_engine/crazy_eights/eights_bot.dart';
@@ -225,6 +227,14 @@ class EightsController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -256,8 +266,8 @@ class EightsController extends ChangeNotifier implements Resumable {
     }
     final bot = _bots[p];
     if (bot == null) return; // your turn
-    _after(700 + _rng.nextInt(600), () {
-      final m = switch (bot.decide(game, p)) {
+    _think(700 + _rng.nextInt(600), bot.thought(game, p), (move) {
+      final m = switch (move) {
         PlayCard(:final card, :final suit) => {'p': p, 'kind': 'play', 'card': '$card', 'suit': ?suit?.index},
         DrawCard() => {'p': p, 'kind': 'draw'},
         PassTurn() => {'p': p, 'kind': 'pass'},

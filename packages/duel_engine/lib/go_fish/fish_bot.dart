@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import '../difficulty.dart';
+import '../thought.dart';
+import 'fish_think.dart';
 import 'go_fish.dart';
 
 /// What a bot remembers of the table, rebuilt from the public events each
@@ -86,6 +88,13 @@ class FishReads {
   /// [p] is known to hold [rank].
   bool has(int p, int rank) => _has[p][rank] > 0;
 
+  /// How many of [rank] [p] is known to hold, at least.
+  int known(int p, int rank) => _has[p][rank];
+
+  /// How many cards nobody saw [p] has picked up since saying "go fish" to
+  /// [rank] (-1: never said it).
+  int since(int p, int rank) => _lacks[p][rank];
+
   /// [p] said "go fish" to [rank] and hasn't picked up a card since.
   bool lacks(int p, int rank) => _lacks[p][rank] == 0;
 
@@ -121,6 +130,7 @@ class FishReads {
 /// - Hard: remembers as long (longer with two or three players), and works
 ///   out who most likely holds what from the cards unaccounted for, going
 ///   for the ranks it nearly has a book of and not giving its hand away.
+/// - Extra Hard: plays every ask out in its head ([FishThink]).
 class FishBot {
   FishBot({required this.me, required this.difficulty, required this.rng});
 
@@ -133,7 +143,7 @@ class FishBot {
   static int memory(Difficulty d, int players) => switch (d) {
     Difficulty.easy => players == 2 ? 2 : players,
     Difficulty.normal => players == 2 ? 3 : players + 2,
-    Difficulty.hard => players == 2 ? 1 << 30 : players + (players == 3 ? 3 : 2),
+    Difficulty.hard || Difficulty.extraHard => players == 2 ? 1 << 30 : players + (players == 3 ? 3 : 2),
   };
 
   /// How often Easy acts on what it remembers (else it chases its biggest
@@ -144,12 +154,20 @@ class FishBot {
     _ => 0.8,
   };
 
+  /// Extra Hard's think (the app takes it in steps, see [Thought]).
+  Thought<(int, int)> think(GoFish g) => FishThink.think(g, me, rng);
+
+  /// [decide], as a think the app can spread over the wait.
+  Thought<(int, int)> thought(GoFish g) =>
+      difficulty == Difficulty.extraHard ? think(g) : OnTheSpot(() => decide(g));
+
   /// (target, rank) to ask for.
   (int, int) decide(GoFish g) {
+    if (difficulty == Difficulty.extraHard) return think(g).finish();
     final ranks = g.askable(me).toList()..shuffle(rng);
     final targets = g.targets(me)..shuffle(rng);
     final reads = FishReads(g, me, window: memory(difficulty, g.players));
-    if (difficulty == Difficulty.hard) return _best(g, reads, ranks, targets);
+    if (difficulty.sharp) return _best(g, reads, ranks, targets);
     // Most copies first.
     ranks.sort((a, b) => g.count(me, b).compareTo(g.count(me, a)));
     if (difficulty == Difficulty.easy && rng.nextDouble() >= easyRecall(g.players)) {

@@ -186,6 +186,30 @@ class SunkGame {
     }
   }
 
+  /// [g] as a bot might guess it, with the [sea] in this order: for
+  /// playing out in its head.
+  SunkGame.guess(SunkGame g, List<SunkCard> sea)
+    : players = g.players,
+      rounds = g.rounds,
+      first = g.first,
+      track = false,
+      sea = [...sea],
+      scores = [...g.scores],
+      bags = [
+        for (final b in g.bags) [...b],
+      ],
+      air = [...g.air],
+      state = [...g.state],
+      drift = g.drift,
+      offer = g.offer,
+      round = g.round,
+      starter = g.starter,
+      turn = g.turn {
+    left.addAll(g.left);
+    discard.addAll(g.discard);
+    _started = g._started;
+  }
+
   final int players;
   final int rounds;
   final int first;

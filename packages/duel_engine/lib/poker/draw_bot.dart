@@ -380,6 +380,19 @@ class _DrawSpot extends _Spot {
   bool get _done => h.street == Street.river;
 
   @override
+  double _vsBest(List<double> callers, int sims) => drawEquity(
+    me.hole,
+    [for (final w in callers) DrawRead(width: w)],
+    done: false,
+    rng: rng,
+    simulations: sims,
+  ).eq;
+
+  @override
+  double _vsBets(List<int> ks, int sims) =>
+      drawEquity(me.hole, [for (final k in ks) _readOf(k)], done: false, rng: rng, simulations: sims).eq;
+
+  @override
   double _equity({required int sims}) =>
       drawEquity(me.hole, _readAll(), done: _done, rng: rng, simulations: sims).eq;
 

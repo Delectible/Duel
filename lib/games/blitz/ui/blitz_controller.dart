@@ -1,11 +1,13 @@
 import 'dart:async';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import 'dart:math';
 
 import 'package:duel_engine/blitz/blitz.dart';
 import 'package:duel_engine/blitz/blitz_bot.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
@@ -306,6 +308,14 @@ class BlitzController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -314,9 +324,10 @@ class BlitzController extends ChangeNotifier implements Resumable {
     fighting = false;
     if (this.link == null && game.isOut(0) && !game.isOver) {
       // You're out: the bots settle the rest at once (for the final order).
+      final quick = BlitzBot.quick(_rng);
       while (!game.isOver) {
-        final p = game.turn;
-        _apply(_bots[p]!.decide(game, p));
+        final p = game.turn, bot = _bots[p]!;
+        _apply((bot.difficulty == Difficulty.extraHard ? quick : bot).decide(game, p));
       }
     }
     if (game.isOver) {
@@ -347,8 +358,8 @@ class BlitzController extends ChangeNotifier implements Resumable {
     }
     final bot = _bots[p];
     if (bot == null) return; // your turn
-    _after(800 + _rng.nextInt(700), () {
-      _play(bot.decide(game, p));
+    _think(800 + _rng.nextInt(700), bot.thought(game, p), (move) {
+      _play(move);
       // A pair or a Blitz: the same bot goes again after a beat.
       _after((game.isOver ? 900 : 1100) + _warPause, _step);
     });

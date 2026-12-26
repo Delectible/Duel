@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import 'dart:math';
 
 import 'package:duel_engine/bs/bs.dart';
@@ -9,6 +10,7 @@ import 'package:duel_engine/bs/bs_phone.dart';
 import 'package:duel_engine/bs/bs_talk.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
@@ -375,6 +377,14 @@ class BsController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -475,16 +485,29 @@ class BsController extends ChangeNotifier implements Resumable {
     if (p == 0) return _yourTurn();
     final bot = _bots[p]!;
     final feed = feeding;
-    final cards = bot.play(game);
-    final last = cards.length == game.hands[p].length;
-    final line = feed ? null : bsClaimLine(bot, lied: bot.bluffed, last: last, rng: _rng);
-    thinking = p;
-    _notify();
-    _after((feed ? 700 : 1000) + (bot.tempo * 2600).round(), () {
+    void put(List<PlayingCard> cards, int? line) {
       thinking = null;
       _play(p, cards);
       _shown(p, line);
-    });
+    }
+
+    int? lineFor(List<PlayingCard> cards) => feed
+        ? null
+        : bsClaimLine(bot, lied: bot.bluffed, last: cards.length == game.hands[p].length, rng: _rng);
+    if (bot.difficulty == Difficulty.extraHard) {
+      thinking = p;
+      _notify();
+      return _think(
+        (feed ? 700 : 1000) + _rng.nextInt(1500),
+        bot.thinkPlay(game),
+        (cards) => put(cards, lineFor(cards)),
+      );
+    }
+    final cards = bot.play(game);
+    final line = lineFor(cards);
+    thinking = p;
+    _notify();
+    _after((feed ? 700 : 1000) + (bot.tempo * 2600).round(), () => put(cards, line));
   }
 
   void _stepOnline(OnlineLink l) {
@@ -562,15 +585,32 @@ class BsController extends ChangeNotifier implements Resumable {
     _answered = false;
     _trim();
     _notify();
-    _after(650, _step);
+    if (link != null || difficulty != Difficulty.extraHard || game.phase != BsPhase.answer) {
+      return _after(650, _step);
+    }
+    // Whether to call takes some thinking: while the cards fly.
+    final on = [
+      for (final q in game.waitingOn)
+        if (q != 0) q,
+    ];
+    _think(650, Together([for (final q in on) _bots[q]!.thinkCall(game)]), (calls) {
+      for (final (i, q) in on.indexed) {
+        _verdicts[q] = calls[i];
+      }
+      _step();
+    });
   }
+
+  /// What the bots made of the play on the table (Extra Hard).
+  final Map<int, bool> _verdicts = {};
 
   /// Answers to the play: the bots' here (secret till everyone's in), and
   /// yours if it isn't your play.
   void _answers() {
     for (final p in game.waitingOn) {
-      if (p != 0) _answerFor(p, _bots[p]!.call(game));
+      if (p != 0) _answerFor(p, _verdicts[p] ?? _bots[p]!.call(game));
     }
+    _verdicts.clear();
     if (game.phase == BsPhase.answer && game.canAnswer(0)) {
       _openWindow();
       _notify();

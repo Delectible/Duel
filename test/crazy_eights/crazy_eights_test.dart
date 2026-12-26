@@ -110,7 +110,7 @@ void main() {
     g.draw(1); // 5c: doesn't fit
     final slots = EightsReads(g).slotsFor(1, 3);
     expect(slots, hasLength(3));
-    for (final m in slots) {
+    for (final (m, _) in slots) {
       expect(EightsReads.allows(m, c('Ah').id), isFalse);
       expect(EightsReads.allows(m, c('7s').id), isFalse);
       expect(EightsReads.allows(m, c('8c').id), isFalse);

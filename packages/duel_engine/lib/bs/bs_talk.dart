@@ -38,9 +38,9 @@ int bsClaimLine(BsBot bot, {required bool lied, required bool last, required Ran
       ? switch (bot.difficulty) {
           Difficulty.easy => 0.5,
           Difficulty.normal => 0.22,
-          Difficulty.hard => 0.1,
+          Difficulty.hard || Difficulty.extraHard => 0.1,
         }
-      : (bot.difficulty == Difficulty.hard ? 0.1 : 0.12);
+      : (bot.difficulty.sharp ? 0.1 : 0.12);
   final roll = rng.nextDouble();
   if (roll < protest) return pick(_protest);
   if (bot.style == BsStyle.bold && roll < protest + 0.15) return pick(_dare);

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../difficulty.dart';
 import 'farkle.dart';
+import 'farkle_think.dart';
 
 /// How a bot pushes its luck.
 enum FarkleStyle { careful, steady, reckless }
@@ -20,7 +21,8 @@ class FarkleChoice {
 /// die. Easy just wants a big turn, however few dice are left. Hard plays
 /// the lines straight, keeps fewer dice to roll more when it pays, chases
 /// the leader, and reaching the target, rolls on until its lead is safe
-/// enough (everyone else gets one last turn to beat it).
+/// enough (everyone else gets one last turn to beat it). Extra Hard works
+/// the odds out exactly ([FarkleTable]).
 class FarkleBot {
   FarkleBot({required this.me, required this.difficulty, required this.style, Random? rng})
     : _rng = rng ?? Random();
@@ -33,7 +35,7 @@ class FarkleBot {
   static const _line = {1: 300, 2: 300, 3: 400, 4: 700, 5: 2000, 6: 1 << 30};
 
   /// Hard plays the lines as they are; the others lean by style.
-  double get _nerve => difficulty == Difficulty.hard
+  double get _nerve => difficulty.sharp
       ? 1.0
       : switch (style) {
           FarkleStyle.careful => 0.7,
@@ -47,7 +49,7 @@ class FarkleBot {
     final beat = g.toBeat;
     if (beat != null && g.closer != me) return score + points <= beat;
     var line = _line[dice]! * _nerve;
-    if (difficulty == Difficulty.hard) {
+    if (difficulty.sharp) {
       // Behind: push; near the target: take it.
       final leader = [
         for (var p = 0; p < g.players; p++)
@@ -107,6 +109,10 @@ class FarkleBot {
 
   FarkleChoice decide(FarkleGame g) {
     final dice = g.rolled;
+    if (difficulty == Difficulty.extraHard) {
+      final (keep, rollOn) = FarkleTable(g, me).choose(dice);
+      return FarkleChoice(keep, rollOn: rollOn);
+    }
     final (best, bestScore) = farkleBestKeep(dice);
     final left = dice.length - best.length;
     // Hot dice: keep everything, roll six again (unless the line is passed).
@@ -114,7 +120,7 @@ class FarkleBot {
       return FarkleChoice(best, rollOn: _rollsOn(g, g.turnPoints + bestScore, 6));
     }
     final rollOn = _rollsOn(g, g.turnPoints + bestScore, left);
-    if (rollOn && difficulty == Difficulty.hard) {
+    if (rollOn && difficulty.sharp) {
       // Rolling on: keep fewer dice when the points given up are small.
       final (few, fewScore) = farkleBestKeep(dice, fewest: true);
       final extra = best.length - few.length;

@@ -8,13 +8,27 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `engine/x.dart` means `packages/duel_engine/lib/<game>/x.dart`; import it
   as `package:duel_engine/<game>/x.dart`. Never import Flutter there.
 
+- **Extra Hard** (`Difficulty.extraHard`, bought once: `Account.hasExtraHard`):
+  each bot works its move out in a `Thought` (`thought.dart`: small steps,
+  `best` so far, `finish()` for the referee), mostly `Playouts` over deals
+  that fit what a player could know (`<game>/<game>_think.dart`;
+  `tricks.dart` for trick games). A bot's `thought(…)` is what the app
+  asks for; controllers wait with `ThinkAhead` (`core/session/think_ahead.dart`),
+  which thinks in 4 ms slices during the bot's pause, so no frame is
+  missed. Names from newer apps go through `Difficulty.parse` (unknown =
+  Hard). Test `d.sharp`, not `== hard`, for "Hard or above". How strong it
+  is: `dart run tool/balance/extra.dart <game|all> [games] [me:them] [players]`
+  (the duels are in `tool/balance/duels.dart`; small seeded samples run in
+  `test/extra_hard_test.dart`). The picker and its lock:
+  `features/store/difficulty_pick.dart`.
+
 - `lib/main.dart`: `DuelApp` (loads the `Account`, applies light / dark,
   `AccountScope` + `PlaySetupScope`).
 - `lib/core/account/`: `Account` (name, avatar, pips balance (may go
   negative: debt; synced with the server's wallet, see Online), currency display, theme, per-game stats; saved by
   `PrefsStore`), `stake.dart` (`StakeTicket`: the stake is taken at Play!
   and settled once per game; `StakeBadge`, `StakeResult`, `confirmLeave`
-  forfeits). Win = stake back + stake x opponents x difficulty rate (0.6 / 1.25 / 1.75).
+  forfeits). Win = stake back + stake x opponents x difficulty rate (0.6 / 1.25 / 1.75 / 2.5).
 - `lib/core/avatars/faces.dart`: `Avatar` (skin, head, eyes, nose,
   mouth, hat (hair and hats), extra; all open for now; `withPart` /
   `partValue` by `FacePart`; `Avatar.random`, `Avatar.forName` (online

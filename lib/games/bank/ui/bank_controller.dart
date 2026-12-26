@@ -420,6 +420,17 @@ class BankController extends ChangeNotifier implements Resumable {
         }),
       );
     }
+    // Someone who waits to see what the others do looks once more.
+    for (final p in order) {
+      if (!_bots[p]!.thinksAgain) continue;
+      t += 200;
+      _quick.add(
+        GameTimer(Duration(milliseconds: (t * pace).round()), () {
+          if (_disposed || game.roundOver || !game.canBank(p)) return;
+          if (_bots[p]!.wantsToBank(game)) _bank(p);
+        }),
+      );
+    }
     _after(t + 700, _nextRoll);
   }
 

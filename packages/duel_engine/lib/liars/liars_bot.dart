@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import '../difficulty.dart';
+import '../thought.dart';
 import 'liars.dart';
+import 'liars_think.dart';
 
 /// How a bot plays its cup.
 enum LiarsStyle {
@@ -74,7 +76,8 @@ class LiarsReads {
 /// their cups (trusting liars less; Hard bots fully, Normal less, Easy
 /// least); Normal and Hard bots call "spot on" when the count looks likely
 /// to be just right. Easy bots go more by feel, and give away their bluffs
-/// by thinking longer.
+/// by thinking longer. Extra Hard plays the round out in its head
+/// ([LiarsThink]).
 class LiarsBot {
   LiarsBot({required this.me, required this.difficulty, required this.style, Random? rng, LiarsReads? reads})
     : _rng = rng ?? Random(),
@@ -108,7 +111,7 @@ class LiarsBot {
   double _hintWeight(LiarsGame g) => switch (difficulty) {
     Difficulty.easy => _bySize(g, 0.35, 0.85),
     Difficulty.normal => 0.65,
-    Difficulty.hard => _bySize(g, 1.0, 0.9),
+    Difficulty.hard || Difficulty.extraHard => _bySize(g, 1.0, 0.9),
   };
 
   /// [two] heads-up, [six] at a full table, in between for the rest: skill
@@ -164,10 +167,15 @@ class LiarsBot {
   double _noise(LiarsGame g) => switch (difficulty) {
     Difficulty.easy => _bySize(g, 0.18, 0.12),
     Difficulty.normal => 0.08,
-    Difficulty.hard => 0.03,
+    Difficulty.hard || Difficulty.extraHard => 0.03,
   };
 
+  /// Extra Hard's think (the app takes it in steps, see [Thought]).
+  Thought<LiarsMove> think(LiarsGame g) =>
+      Said(LiarsThink.think(g, me, _rng, reads), (m) => m..tempo = 0.25 + _rng.nextDouble() * 0.5);
+
   LiarsMove decide(LiarsGame g) {
+    if (difficulty == Difficulty.extraHard) return think(g).finish();
     final standing = g.bid;
     double jitter() => (_rng.nextDouble() * 2 - 1) * _noise(g);
     // Raise: the most believable bid one or two steps up, leaning towards
@@ -188,7 +196,7 @@ class LiarsBot {
       // Spot on: only when the count looks just right (it's a gamble).
       if (g.rules.spotOn && g.counts[me] < g.rules.dice && difficulty != Difficulty.easy) {
         final exact = believe(g, standing, exact: true);
-        if (exact > (difficulty == Difficulty.hard ? 0.4 : 0.5) && exact > 1 - odds) {
+        if (exact > (difficulty.sharp ? 0.4 : 0.5) && exact > 1 - odds) {
           return LiarsMove.call(LiarsCall.spotOn)..tempo = 0.7;
         }
       }
@@ -228,7 +236,7 @@ class LiarsBot {
     final tell = switch (difficulty) {
       Difficulty.easy => 0.45,
       Difficulty.normal => 0.2,
-      Difficulty.hard => 0.0,
+      Difficulty.hard || Difficulty.extraHard => 0.0,
     };
     final tempo = (0.25 + _rng.nextDouble() * 0.4 + (bluff ? tell : 0) + (1 - odds) * 0.15).clamp(0.0, 1.0);
     return LiarsMove.raise(pick)..tempo = tempo;

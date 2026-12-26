@@ -2,7 +2,9 @@ import 'dart:math';
 
 import '../cards.dart';
 import '../difficulty.dart';
+import '../thought.dart';
 import 'hearts.dart';
+import 'hearts_think.dart';
 
 /// A Hearts bot. It looks at its own hand, the cards played and the three
 /// it passed, never at anyone else's cards.
@@ -14,6 +16,7 @@ import 'hearts.dart';
 ///   (so it knows which leads are safe), hunts the Queen, empties a short
 ///   suit, goes for the moon on a hand that can, and takes a point off
 ///   anyone else who's close to it.
+/// - Extra Hard: plays every card out in its head first ([HeartsThink]).
 class HeartsBot {
   HeartsBot({required this.difficulty, required this.rng});
 
@@ -21,12 +24,37 @@ class HeartsBot {
   final Random rng;
 
   bool get _easy => difficulty == Difficulty.easy;
-  bool get _hard => difficulty == Difficulty.hard;
+  bool get _hard => difficulty.sharp;
 
   // --- Passing -----------------------------------------------------------------
 
+  /// Extra Hard's think about what to pass, and what to play (the app
+  /// takes them in steps, see [Thought]).
+  Thought<List<PlayingCard>> thinkPass(Hearts g, int me) {
+    final hand = [...g.hands[me]];
+    final order = <PlayingCard>[];
+    while (order.length < 8) {
+      final left = hand.where((c) => !order.contains(c)).toList();
+      order.add(left.reduce((a, b) => _danger(b, left) > _danger(a, left) ? b : a));
+    }
+    return HeartsThink.pass(g, me, rng, _usualPass(g, me), order);
+  }
+
+  Thought<PlayingCard> thinkPlay(Hearts g, int me) => HeartsThink.play(g, me, rng);
+
+  /// [play] and [pass], as thinks the app can spread over the wait.
+  Thought<PlayingCard> thought(Hearts g, int me) =>
+      difficulty == Difficulty.extraHard && g.legal(me).length > 1
+      ? thinkPlay(g, me)
+      : OnTheSpot(() => play(g, me));
+  Thought<List<PlayingCard>> passThought(Hearts g, int me) =>
+      difficulty == Difficulty.extraHard ? thinkPass(g, me) : OnTheSpot(() => pass(g, me));
+
   /// The three cards to pass on.
-  List<PlayingCard> pass(Hearts g, int me) {
+  List<PlayingCard> pass(Hearts g, int me) =>
+      difficulty == Difficulty.extraHard ? thinkPass(g, me).finish() : _usualPass(g, me);
+
+  List<PlayingCard> _usualPass(Hearts g, int me) {
     final hand = [...g.hands[me]]..shuffle(rng);
     if (_easy) {
       hand.sort((a, b) => b.rank.compareTo(a.rank));
@@ -77,6 +105,7 @@ class HeartsBot {
   PlayingCard play(Hearts g, int me) {
     final legal = g.legal(me);
     if (legal.length == 1) return legal.single;
+    if (difficulty == Difficulty.extraHard) return thinkPlay(g, me).finish();
     if (_easy && rng.nextDouble() < 0.25) return legal[rng.nextInt(legal.length)];
     final t = _Table(g, me, counts: _hard);
     if (_hard && t.canShoot) return _shoot(g, t, legal);

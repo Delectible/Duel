@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/hearts/hearts.dart';
 import 'package:duel_engine/hearts/hearts_bot.dart';
 import '../../../core/session/auto_skip.dart';
@@ -12,6 +13,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/session/away.dart';
+import '../../../core/session/think_ahead.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/banter.dart';
@@ -328,6 +330,14 @@ class HeartsController extends ChangeNotifier implements Resumable {
     });
   }
 
+  /// [_after], with [thought] worked out meanwhile.
+  void _think<M>(int ms, Thought<M> thought, void Function(M) f) {
+    _timer?.cancel();
+    _timer = ThinkAhead(thought, Duration(milliseconds: (_rush(ms) * pace).round()), (m) {
+      if (!_disposed) f(m);
+    });
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -413,7 +423,7 @@ class HeartsController extends ChangeNotifier implements Resumable {
         }
         final bot = _bots[p];
         if (bot == null) return;
-        _after(650 + _rng.nextInt(450), () => _played(p, bot.play(g, p)));
+        _think(650 + _rng.nextInt(450), bot.thought(g, p), (card) => _played(p, card));
     }
   }
 
@@ -489,7 +499,11 @@ class HeartsController extends ChangeNotifier implements Resumable {
       });
       return _notify();
     }
-    _swap([cards, for (var p = 1; p < players; p++) _bots[p]!.pass(game, p)]);
+    final others = [for (var p = 1; p < players; p++) _bots[p]!.passThought(game, p)];
+    if (difficulty != Difficulty.extraHard) return _swap([cards, for (final t in others) t.finish()]);
+    sent = cards;
+    _notify();
+    _think(300, Together(others), (rest) => _swap([cards, ...rest]));
   }
 
   void _swap(List<List<PlayingCard>> cards) {

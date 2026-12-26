@@ -1341,6 +1341,7 @@ class Account extends ChangeNotifier {
       Difficulty.easy => 0.6,
       Difficulty.normal => 1.25,
       Difficulty.hard => 1.75,
+      Difficulty.extraHard => 2.5,
     };
     // 2^40 as a literal: `1 << 40` is 0 on the web.
     return (stake * opponents * rate).floor().clamp(1, 1099511627776);

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../cards.dart';
 import '../difficulty.dart';
+import '../thought.dart';
 import 'crazy_eights.dart';
 import 'eights_search.dart';
 
@@ -34,6 +35,8 @@ class PassTurn extends EightsMove {
 /// - Hard: never overlooks a card; reads what the table has shown (who
 ///   drew on what) and looks ahead ([EightsSearch]) to pick the card or
 ///   suit that wins most often.
+/// - Extra Hard: the same look-ahead over every move there is (an eight
+///   while something else still fits, too), many times as thorough.
 class EightsBot {
   EightsBot({required this.difficulty, required this.rng});
 
@@ -46,10 +49,39 @@ class EightsBot {
   static double missRate(Difficulty d, int players) => switch (d) {
     Difficulty.easy => players == 2 ? 0.65 : 0.5,
     Difficulty.normal => players == 2 ? 0.3 : 0.4,
-    Difficulty.hard => 0,
+    Difficulty.hard || Difficulty.extraHard => 0,
   };
 
+  /// Extra Hard's think (the app takes it in steps, see [Thought]).
+  Thought<EightsMove> think(CrazyEights g, int me) {
+    final options = g.playable(me);
+    if (options.isEmpty) return Settled(g.canDraw ? const DrawCard() : const PassTurn());
+    final moves = <({PlayingCard? card, Suit? suit})>[
+      for (final c in options)
+        if (c.rank != 8) (card: c, suit: null),
+    ];
+    final eight = options.where((c) => c.rank == 8).firstOrNull;
+    if (eight != null) {
+      for (final s in Suit.values) {
+        moves.add((card: eight, suit: s));
+      }
+    }
+    moves.add((card: null, suit: null)); // keep it, or draw though something fits
+    if (g.drawn == null && !g.canDraw) moves.removeLast();
+    return Said(
+      EightsSearch(rng: rng).think(g, me, moves),
+      (m) => m.card == null
+          ? (g.drawn == null ? const DrawCard() : const PassTurn())
+          : PlayCard(m.card!, suit: m.suit),
+    );
+  }
+
+  /// [decide], as a think the app can spread over the wait.
+  Thought<EightsMove> thought(CrazyEights g, int me) =>
+      difficulty == Difficulty.extraHard ? think(g, me) : OnTheSpot(() => decide(g, me));
+
   EightsMove decide(CrazyEights g, int me) {
+    if (difficulty == Difficulty.extraHard) return think(g, me).finish();
     var options = g.playable(me);
     final miss = missRate(difficulty, g.players);
     if (miss > 0 && g.drawn == null && rng.nextDouble() < miss) {
@@ -58,7 +90,7 @@ class EightsBot {
     if (options.isEmpty) return g.canDraw ? const DrawCard() : const PassTurn();
     final hand = g.hands[me];
 
-    if (difficulty == Difficulty.hard) return _search(g, me, options);
+    if (difficulty.sharp) return _search(g, me, options);
 
     if (difficulty == Difficulty.easy) {
       final card = options[rng.nextInt(options.length)];

@@ -47,10 +47,16 @@ void main() {
     );
     await expectLater(
       ref.setBots(luca, id, [
-        {'name': 'X', 'difficulty': 'silly'},
+        {'name': 'X', 'difficulty': 7},
       ]),
       throwsA(isA<RefereeError>()),
     );
+    // A level from a newer app plays as Hard here.
+    final newer = await ref.setBots(luca, id, [
+      {'name': 'X', 'difficulty': 'extraHard'},
+      {'name': 'Y', 'difficulty': 'nightmare'},
+    ]);
+    expect((newer['bots']! as List).map((b) => (b as Map)['difficulty']), ['extraHard', 'hard']);
     final p = await ref.setBots(luca, id, bots);
     expect((p['bots']! as List).map((b) => (b as Map)['difficulty']), ['easy', 'hard']);
     expect((p['bots']! as List).map((b) => (b as Map)['id']), ['bot:0', 'bot:1']);
