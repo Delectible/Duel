@@ -212,6 +212,11 @@ however often it happens.
   (`firestore_emulator_test.dart`, group "round trips"). The deploy's
   live check (`tool/online/smoke.py`) exercises it on the way out.
 
+- **Home's strip (1.17)** asks `/v1/friends` when home shows, at most every
+  5 min and only outside a party: 3 reads plus one per friend. Presents add
+  no reads for anyone who doesn't give one (they ride on the player's own
+  document); giving is 4 reads, 2 writes, plus the notification.
+
 ## In files this audit didn't own
 
 - `mod_password.dart`: `AttemptLimiter` counts in memory, per instance

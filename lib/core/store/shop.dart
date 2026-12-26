@@ -1,3 +1,5 @@
+import 'package:duel_engine/hash.dart';
+import 'package:duel_engine/shop_prices.dart';
 import 'package:flutter/material.dart';
 
 import '../avatars/faces.dart';
@@ -5,11 +7,11 @@ import '../sound/sound.dart';
 import 'cosmetics.dart';
 
 /// What a store item is.
-enum ItemKind { face, back, felt, music }
+enum ItemKind { face, back, felt, dice, chips, music }
 
-/// One thing in the store: a face part, a card back, a table felt or a
-/// music track. [id]s are saved in the account: `hat.crown`, `back.ghost`,
-/// `felt.ocean`, `music.lateDeal`.
+/// One thing in the store: a face part, a card back, a table felt, dice,
+/// chips or a music track. [id]s are saved in the account: `hat.crown`,
+/// `back.ghost`, `felt.ocean`, `dice.gold`, `chips.stars`, `music.lateDeal`.
 class ShopItem {
   const ShopItem._(
     this.id,
@@ -20,6 +22,8 @@ class ShopItem {
     this.value,
     this.back,
     this.felt,
+    this.dice,
+    this.chips,
     this.track,
   });
 
@@ -33,27 +37,44 @@ class ShopItem {
   final Enum? value;
   final CardBack? back;
   final TableFelt? felt;
+  final DiceStyle? dice;
+  final ChipStyle? chips;
   final Track? track;
 
   bool get free => price == 0;
 
+  /// Its name on its own, away from its shelf: "Star chips".
+  String get fullName => switch (kind) {
+    ItemKind.back => '$name card back',
+    ItemKind.felt => '$name felt',
+    ItemKind.dice => '$name dice',
+    ItemKind.chips => '$name chips',
+    ItemKind.face || ItemKind.music => name,
+  };
+
   static ShopItem face(FacePart part, Enum value) => ShopItem._(
     faceId(part, value),
     _title(value.name),
-    Shop.facePrices[part]?[value.name] ?? 0,
+    Shop.price(faceId(part, value)),
     ItemKind.face,
     part: part,
     value: value,
   );
 
   static ShopItem ofBack(CardBack b) =>
-      ShopItem._('back.${b.name}', b.label, Shop.backPrices[b] ?? 0, ItemKind.back, back: b);
+      ShopItem._('back.${b.name}', b.label, Shop.price('back.${b.name}'), ItemKind.back, back: b);
 
   static ShopItem ofFelt(TableFelt f) =>
-      ShopItem._('felt.${f.name}', f.label, Shop.feltPrices[f] ?? 0, ItemKind.felt, felt: f);
+      ShopItem._('felt.${f.name}', f.label, Shop.price('felt.${f.name}'), ItemKind.felt, felt: f);
+
+  static ShopItem ofDice(DiceStyle d) =>
+      ShopItem._('dice.${d.name}', d.label, Shop.price('dice.${d.name}'), ItemKind.dice, dice: d);
+
+  static ShopItem ofChips(ChipStyle c) =>
+      ShopItem._('chips.${c.name}', c.label, Shop.price('chips.${c.name}'), ItemKind.chips, chips: c);
 
   static ShopItem ofTrack(Track t) =>
-      ShopItem._('music.${t.name}', t.label, Shop.trackPrices[t] ?? 0, ItemKind.music, track: t);
+      ShopItem._('music.${t.name}', t.label, Shop.price('music.${t.name}'), ItemKind.music, track: t);
 
   static String faceId(FacePart part, Enum value) => '${part.name}.${value.name}';
 
@@ -85,57 +106,11 @@ class Collection {
   final int prize;
 }
 
-/// Prices, sets and lookups. Everyday parts are free; the fun ones cost
-/// pips. Prices are a first guess.
+/// Prices ([shopPrices], shared with the referee), sets and lookups.
+/// Everyday parts are free; the fun ones cost pips.
 abstract final class Shop {
-  static const facePrices = <FacePart, Map<String, int>>{
-    FacePart.color: {
-      'mint': 100, 'lilac': 100, 'sky': 100, 'pink': 100, 'coral': 100, //
-      'lime': 150, 'aqua': 150, 'grape': 150,
-    },
-    FacePart.eyes: {
-      'wink': 100, 'worried': 100, 'angry': 100, 'big': 100, //
-      'shiny': 150, 'hearts': 250, 'dizzy': 250,
-    },
-    FacePart.nose: {'piggy': 150, 'clown': 200},
-    FacePart.mouth: {
-      'tongue': 100, 'wavy': 100, 'laugh': 100, 'whistle': 100, //
-      'buck': 150, 'fangs': 250,
-    },
-    FacePart.hat: {
-      'headphones': 150, 'bow': 150, 'flower': 150, 'party': 200, 'chef': 250, //
-      'cowboy': 300, 'bunny': 300, 'cat': 300, 'propeller': 400, 'pirate': 400,
-      'viking': 500, 'topHat': 500, 'wizard': 600, 'horns': 600, 'halo': 800, 'crown': 1000,
-    },
-    FacePart.extra: {
-      'bandage': 80, 'tear': 80, 'earrings': 120, 'mustache': 150, 'beard': 150, //
-      'goatee': 150, 'scar': 150, 'shades': 200, 'star': 200, 'eyepatch': 300, 'monocle': 400,
-    },
-  };
-
-  static const backPrices = {
-    CardBack.navy: 100,
-    CardBack.stripes: 200,
-    CardBack.polka: 200,
-    CardBack.stars: 300,
-    CardBack.ghost: 400,
-    CardBack.royal: 600,
-  };
-
-  static const feltPrices = {
-    TableFelt.ocean: 200,
-    TableFelt.berry: 200,
-    TableFelt.teal: 300,
-    TableFelt.desert: 300,
-    TableFelt.plum: 300,
-    TableFelt.midnight: 500,
-  };
-
-  /// The first five tracks are free; Duel's own tracks cost 1,500 each.
-  static final trackPrices = {
-    for (final t in Track.values)
-      if (t.index >= Track.lateDeal.index) t: 1500,
-  };
+  /// What [id] costs (0: free, everyone's).
+  static int price(String id) => shopPrices[id] ?? 0;
 
   static const collections = [
     Collection('pirate', 'Pirate', Icons.sailing_rounded, Color(0xFF2E9BFF), [
@@ -174,6 +149,12 @@ abstract final class Shop {
       'back.royal',
       'felt.berry',
     ], 400),
+    Collection('roller', 'High roller', Icons.casino_rounded, Color(0xFFD8343C), [
+      'dice.gold',
+      'chips.royal',
+      'extra.shades',
+      'felt.midnight',
+    ], 500),
   ];
 
   /// Face parts the store shows (the profile's tabs, Head aside: all free).
@@ -202,6 +183,8 @@ abstract final class Shop {
       for (final v in valuesOf(part)) ShopItem.face(part, v),
     for (final b in CardBack.values) ShopItem.ofBack(b),
     for (final f in TableFelt.values) ShopItem.ofFelt(f),
+    for (final d in DiceStyle.values) ShopItem.ofDice(d),
+    for (final c in ChipStyle.values) ShopItem.ofChips(c),
     for (final t in Track.values) ShopItem.ofTrack(t),
   ];
 
@@ -212,6 +195,26 @@ abstract final class Shop {
     for (final i in all)
       if (i.kind == kind && !i.free && (part == null || i.part == part)) i,
   ];
+
+  /// There's a deal of the day (off in tests, which run on any date).
+  static bool deals = true;
+
+  /// How much the day's deal takes off (percent).
+  static const dealOff = 40;
+
+  /// [item]'s price as the day's deal: rounded to a neat 10.
+  static int dealPrice(ShopItem item) => (item.price * (100 - dealOff) / 1000).round() * 10;
+
+  /// The deal for [day] ("2026-12-26"): something you don't have yet,
+  /// cheaper until midnight. The same all day, whatever you buy (the
+  /// account keeps it). Null: you have it all.
+  static ShopItem? dealFor(String day, bool Function(ShopItem) owns) {
+    final left = [
+      for (final i in all)
+        if (!i.free && !owns(i)) i,
+    ];
+    return left.isEmpty ? null : left[fnv1a32('deal $day') % left.length];
+  }
 
   /// The ids of [avatar]'s parts (owned by whoever wears them).
   static Iterable<String> idsOf(Avatar avatar) => [

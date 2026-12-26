@@ -207,72 +207,78 @@ class _RecordOnShelf extends StatelessWidget {
     // Out of its sleeve when picked: the same room either way.
     final left = (width - s * 1.36) / 2;
     final d = Motion.of(Motion.slow);
-    final tile = GestureDetector(
-      key: Key('item ${item.id}'),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: s + 20,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedPositioned(
-                  duration: d,
-                  curve: Motion.ease,
-                  left: left + s * (on ? 0.42 : 0.17),
-                  bottom: s * 0.03,
-                  child: SpinningRecord(color: Color(track.color), size: s * 0.94, playing: playing),
-                ),
-                AnimatedPositioned(
-                  duration: d,
-                  curve: Motion.ease,
-                  left: left,
-                  bottom: on ? 3 : 0,
-                  child: AnimatedContainer(
-                    duration: d,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(s * 0.05 + 3),
-                      border: Border.all(
-                        color: on ? Toon.yellow : Toon.yellow.withValues(alpha: 0),
-                        width: 3,
-                        strokeAlign: BorderSide.strokeAlignOutside,
+    final tile =
+        GestureDetector(
+          key: Key('item ${item.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: s + 20,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedPositioned(
+                      duration: d,
+                      curve: Motion.ease,
+                      left: left + s * (on ? 0.42 : 0.17),
+                      bottom: s * 0.03,
+                      child: SpinningRecord(color: Color(track.color), size: s * 0.94, playing: playing),
+                    ),
+                    AnimatedPositioned(
+                      duration: d,
+                      curve: Motion.ease,
+                      left: left,
+                      bottom: on ? 3 : 0,
+                      child: AnimatedContainer(
+                        duration: d,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(s * 0.05 + 3),
+                          border: Border.all(
+                            color: on ? Toon.yellow : Toon.yellow.withValues(alpha: 0),
+                            width: 3,
+                            strokeAlign: BorderSide.strokeAlignOutside,
+                          ),
+                        ),
+                        child: Sleeve(track: track, size: s),
                       ),
                     ),
-                    child: Sleeve(track: track, size: s),
-                  ),
+                    Positioned(
+                      left: left - 7,
+                      bottom: s - 13,
+                      child: Transform.rotate(
+                        angle: -0.09,
+                        child: account.wearing(item)
+                            ? const PriceTag(text: 'Playing', icon: Icons.volume_up_rounded, owned: true)
+                            : PriceTag(
+                                text: owned ? 'Yours' : account.money(account.priceOf(item)),
+                                owned: owned,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
-                Positioned(
-                  left: left - 7,
-                  bottom: s - 13,
-                  child: Transform.rotate(
-                    angle: -0.09,
-                    child: account.wearing(item)
-                        ? const PriceTag(text: 'Playing', icon: Icons.volume_up_rounded, owned: true)
-                        : PriceTag(text: owned ? 'Yours' : account.money(item.price), owned: owned),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 43,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 3),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _line(item.name, 14, FontWeight.w700, on ? Toon.yellow : Toon.cardFace),
-                  _line(track.blurb, 11, FontWeight.w600, Toon.cardFace),
-                ],
               ),
-            ),
+              SizedBox(
+                height: 43,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 3),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _line(item.name, 14, FontWeight.w700, on ? Toon.yellow : Toon.cardFace),
+                      _line(track.blurb, 11, FontWeight.w600, Toon.cardFace),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    ).clickable.named(owned ? '${item.name}, yours' : '${item.name}, ${account.money(item.price)}');
+        ).clickable.named(
+          owned ? '${item.name}, yours' : '${item.name}, ${account.money(account.priceOf(item))}',
+        );
     final m = menu;
     return m == null ? tile : ContextMenuRegion(items: () => m(item), child: tile);
   }

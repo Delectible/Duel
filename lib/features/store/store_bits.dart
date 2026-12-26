@@ -1,10 +1,15 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/store/cosmetics.dart';
 import '../../core/store/shop.dart';
+import '../../core/theme/sleeve.dart';
 import '../../core/theme/toon.dart';
+import '../../games/bank/dice.dart';
+import '../../games/poker/ui/chips.dart' show paintChip;
 
 /// One of [SlotTabs].
 class SlotTab<T> {
@@ -163,7 +168,104 @@ const partNames = {
   FacePart.extra: 'Extras',
 };
 
-int priceOf(Iterable<ShopItem> items) => items.fold(0, (sum, i) => sum + i.price);
+/// Anything the store sells, drawn in a square [size] wide: a face part on
+/// [face], a felt with a card in [back] on it.
+class ItemArt extends StatelessWidget {
+  const ItemArt({super.key, required this.item, required this.size, required this.face, required this.back});
+
+  final ShopItem item;
+  final double size;
+  final Avatar face;
+  final CardBack back;
+
+  @override
+  Widget build(BuildContext context) => switch (item.kind) {
+    ItemKind.face => PartArt(on: face, part: item.part!, value: item.value!, size: size * 0.86),
+    ItemKind.back => BackFan(back: item.back!, width: size * 0.46),
+    ItemKind.felt => SizedBox(
+      width: size,
+      height: size * 0.82,
+      child: FeltSwatch(
+        felt: item.felt!,
+        radius: size * 0.3,
+        rail: max(3, size * 0.07),
+        child: Center(
+          child: BackSwatch(back: back, width: size * 0.2),
+        ),
+      ),
+    ),
+    ItemKind.dice => DicePair(style: item.dice!, size: size * 0.42),
+    ItemKind.chips => ChipStacks(style: item.chips!, width: size * 0.44),
+    ItemKind.music => Sleeve(track: item.track!, size: size * 0.86),
+  };
+}
+
+/// Two dice in [style], as they'd land.
+class DicePair extends StatelessWidget {
+  const DicePair({super.key, required this.style, required this.size});
+
+  final DiceStyle style;
+
+  /// One die's size.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size * 2.15,
+    height: size * 1.5,
+    child: Stack(
+      children: [
+        Align(
+          alignment: Alignment.topLeft,
+          child: Die(1, size: size, angle: -0.35, style: style),
+        ),
+        Align(
+          alignment: Alignment.bottomRight,
+          child: Die(5, size: size, angle: 0.2, style: style),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Three stacks of chips stamped with [style].
+class ChipStacks extends StatelessWidget {
+  const ChipStacks({super.key, required this.style, required this.width});
+
+  final ChipStyle style;
+
+  /// One chip's width.
+  final double width;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size(width * 2, width * 1.55), painter: _StacksPainter(style, width));
+}
+
+class _StacksPainter extends CustomPainter {
+  const _StacksPainter(this.style, this.w);
+
+  final ChipStyle style;
+  final double w;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = w * 0.17;
+    void stack(double x, double y, Color color, int n) {
+      for (var i = 0; i < n; i++) {
+        paintChip(canvas, Offset(x, y - i * t), color, top: i == n - 1, w: w, t: t, style: style);
+      }
+    }
+
+    // The two behind, then the one in front.
+    stack(w * 0.52, size.height - w * 0.62, Toon.blue, 4);
+    stack(size.width - w * 0.52, size.height - w * 0.62, Toon.cardFace, 3);
+    stack(size.width / 2, size.height - w * 0.25 - t - 1, Toon.red, 2);
+  }
+
+  @override
+  bool shouldRepaint(_StacksPainter old) => old.style != style || old.w != w;
+}
 
 /// A face part drawn on [on]'s face: a close-up for the small ones.
 class PartArt extends StatelessWidget {

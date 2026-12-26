@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/account/profile_merge.dart';
 import 'package:duel/core/avatars/faces.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/sound/sound.dart';
@@ -9,6 +12,7 @@ import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/profile/face_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/shop_prices.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,7 +56,7 @@ void main() {
     expect(a.music, Track.lateDeal);
     expect(a.wearing(deal), isTrue);
     expect(a.buy(Shop.byId['music.penthouse']!), isNull, reason: 'no credit');
-    expect(Shop.forSale(ItemKind.music), hasLength(Shop.trackPrices.length));
+    expect(Shop.forSale(ItemKind.music), hasLength(Track.values.where((t) => t.onShelf).length));
   });
 
   test('card backs and felts change what the tables draw', () {
@@ -70,6 +74,66 @@ void main() {
     expect(again.cardBack, CardBack.stars);
     expect(CardBack.chosen, CardBack.stars);
     expect(again.owns(Shop.byId['back.stars']!), isTrue);
+  });
+
+  test('dice, chips and saved looks: worn, saved and back, and off again', () {
+    addTearDown(() {
+      DiceStyle.chosen = DiceStyle.classic;
+      ChipStyle.chosen = ChipStyle.classic;
+    });
+    final store = MemoryStore();
+    final a = Account(store: store)..setBalance(5000);
+    a.buy(Shop.byId['dice.cherry']!);
+    a.buy(Shop.byId['chips.suits']!);
+    a.saveLook(1, a.avatar);
+    expect(DiceStyle.chosen, DiceStyle.cherry);
+    expect(ChipStyle.chosen, ChipStyle.suits);
+    DiceStyle.chosen = DiceStyle.classic;
+    final again = Account(store: store);
+    expect(again.dice, DiceStyle.cherry);
+    expect(DiceStyle.chosen, DiceStyle.cherry);
+    expect(again.chipStyle, ChipStyle.suits);
+    expect(again.look(1), a.avatar);
+    expect(again.look(0), isNull);
+    // And they follow you to another device.
+    final other = ProfileMerge.of(jsonDecode(store.data!) as Map<String, Object?>);
+    expect(other['dice'], 'cherry');
+    expect(other['chips'], 'suits');
+    expect(other['looks'], isNotNull);
+    again.wear(Shop.byId['dice.classic']!);
+    expect(DiceStyle.chosen, DiceStyle.classic);
+  });
+
+  test('every price is an item, every item has the price the referee knows', () {
+    for (final MapEntry(:key, :value) in shopPrices.entries) {
+      expect(Shop.byId[key]?.price, value, reason: key);
+    }
+    expect(Shop.all.where((i) => !i.free).length, shopPrices.length);
+  });
+
+  test('the deal: something you lack, cheaper all day, gone tomorrow', () {
+    Shop.deals = true;
+    addTearDown(() => Shop.deals = false);
+    final store = MemoryStore();
+    final a = Account(store: store)..setBalance(5000);
+    final deal = a.deal!;
+    expect(deal.free, isFalse);
+    expect(a.priceOf(deal), Shop.dealPrice(deal));
+    expect(a.priceOf(deal), lessThan(deal.price));
+    final other = Shop.all.firstWhere((i) => !i.free && i != deal);
+    expect(a.priceOf(other), other.price);
+    final before = a.balance;
+    final sets = a.buy(deal)!;
+    expect(sets, isEmpty);
+    expect(a.balance, before - Shop.dealPrice(deal));
+    // Bought: the same one is on the card all day, next launch too.
+    expect(a.deal, deal);
+    expect(Account(store: store).deal, deal);
+    // Every day picks something; having it all, nothing.
+    final picks = {for (var d = 10; d < 28; d++) Shop.dealFor('2026-12-$d', a.owns)};
+    expect(picks.length, greaterThan(8));
+    expect(picks.contains(deal), isFalse);
+    expect(Shop.dealFor('2026-12-26', (_) => true), isNull);
   });
 
   test('what you wore before the store opened is yours', () {

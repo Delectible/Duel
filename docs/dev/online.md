@@ -436,7 +436,12 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   not. Invites also wait in `invites/{uid}` (5 min standing, kept an hour:
   a second invite into the same party is `Push.inboxOnly`, no second
   notification); `/v1/friends` answers `invites`, shown in Friends
-  (`PendingInvite`, Join); `openInvite` refuses one older than 5 min. `players/{uid}.party` (set on create / join, checked by hello)
+  (`PendingInvite`, Join). **Presents** (`gifts.dart`, `/v1/gift`,
+  `/v1/gift/take`): on the receiver's `players/{uid}.gifts`, which
+  `Social._watchGone` follows already; prices in the engine's
+  `shop_prices.dart`; the giver's `wallets/{uid}.gave` holds the day's ids
+  (sent twice, paid once); app: `FriendsService.give` / `open`,
+  `Account.receive`, `features/store/gifts.dart`. `openInvite` refuses one older than 5 min. `players/{uid}.party` (set on create / join, checked by hello)
   lets a player's other devices `adopt` their party; devices keep their
   own `doing` (`standAside` skips when another device plays the match). App: `identity.dart`
   (`IdentityBackend`: restore on a changed uid, `PrefsIdentityStore`;

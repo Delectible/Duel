@@ -9,7 +9,7 @@ part of 'referee.dart';
 /// 2. `players/{uid}` (name, face, devices and their push tokens, restore
 ///    hashes, friend code, block list), `friendCodes/{CODE}`,
 ///    `wallets/{uid}`, `profiles/{uid}`, `friends/{uid}` and their entry in
-///    each friend's list, `invites/{uid}`, `inbox/{uid}`, `limits/{uid}`,
+///    each friend's list (and on presents still wrapped), `invites/{uid}`, `inbox/{uid}`, `limits/{uid}`,
 ///    a link or move code in progress, `mods/{uid}`, `backups/{link}` (what
 ///    ties them to Play Games or Game Center);
 /// 3. reports they sent and reports about them (when a [lister] is set:
@@ -58,6 +58,8 @@ extension Deletion on Referee {
     await store.transaction((tx) async {
       final now = await tx.get('players/$uid');
       final theirs = {for (final o in others) o: await tx.get('friends/$o')};
+      // (A present of theirs still wrapped stays, from nobody.)
+      final given = {for (final o in others) o: await tx.get('players/$o')};
       await Backups.dropLinks(tx, uid, {...Backups.linksOf(player).values, ...Backups.linksOf(now).values});
       for (final path in const ['players', 'wallets', 'profiles', 'friends', 'invites', 'inbox', 'limits']) {
         tx.delete('$path/$uid');
@@ -74,6 +76,20 @@ extension Deletion on Referee {
           tx.set('friends/$o', {
             ...d!,
             'list': {...list}..remove(uid),
+          });
+        }
+      }
+      for (final MapEntry(key: o, value: d) in given.entries) {
+        final waiting = Gifts._waiting(d);
+        final from = {
+          for (final MapEntry(:key, :value) in waiting.entries)
+            if (value is Map && value['uid'] == uid)
+              key: {'item': value['item'], 'name': 'A friend', 'at': value['at']},
+        };
+        if (from.isNotEmpty) {
+          tx.set('players/$o', {
+            ...d!,
+            'gifts': {...waiting, ...from},
           });
         }
       }

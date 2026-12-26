@@ -566,7 +566,10 @@ class Social extends ChangeNotifier {
     var seen = false;
     _feeds.add(
       party.backend.watch('players/$uid').listen((d) {
-        if (party.uid == uid) Blocks.of(party)?.heard(d);
+        if (party.uid == uid) {
+          Blocks.of(party)?.heard(d);
+          friends.heard(d);
+        }
         if (d != null) {
           seen = true;
         } else if (seen && party.uid == uid) {
@@ -583,6 +586,8 @@ class Social extends ChangeNotifier {
     friends
       ..list = const []
       ..code = null
+      ..gifts = const []
+      ..at = null
       ..loaded = false;
     await party.restart();
     await profile.restart();

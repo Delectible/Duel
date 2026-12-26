@@ -251,7 +251,7 @@ class _MusicPickerState extends State<MusicPicker> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  account.money(item.price),
+                  account.money(account.priceOf(item)),
                   style: Toon.text(13, weight: FontWeight.w700, color: Toon.muted),
                 ),
                 const SizedBox(width: 4),

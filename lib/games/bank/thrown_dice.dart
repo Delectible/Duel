@@ -170,10 +170,7 @@ class ThrownDice extends StatelessWidget {
                     )
                   : null,
               child: RepaintBoundary(
-                child: CustomPaint(
-                  size: Size.square(size),
-                  painter: CubePainter(turn, color ?? Toon.cardFace),
-                ),
+                child: CustomPaint(size: Size.square(size), painter: CubePainter(turn, color)),
               ),
             ),
           ),

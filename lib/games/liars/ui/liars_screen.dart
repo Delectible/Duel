@@ -13,6 +13,7 @@ import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/store/cosmetics.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import '../../bank/dice.dart';
@@ -735,7 +736,7 @@ class _Cup extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Die(gained ? 6 : 1, size: width * 0.34, color: gained ? Toon.cardFace : Tavern.lost),
+                Die(gained ? 6 : 1, size: width * 0.34, color: gained ? null : Tavern.lost),
                 const SizedBox(width: 2),
                 Text(
                   gained ? '+1' : '−1',
@@ -1301,21 +1302,25 @@ class LiarsCup extends StatelessWidget {
 /// A die seen from straight above: the face only, pips easy to read
 /// (pickers and small labels).
 class FlatDie extends StatelessWidget {
-  const FlatDie(this.value, {super.key, this.size = 24});
+  const FlatDie(this.value, {super.key, this.size = 24, this.style});
+
+  /// Null: your dice.
+  final DiceStyle? style;
 
   final int value;
   final double size;
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(size: Size.square(size), painter: _FlatDiePainter(value)),
+    child: CustomPaint(size: Size.square(size), painter: _FlatDiePainter(value, style ?? DiceStyle.chosen)),
   );
 }
 
 class _FlatDiePainter extends CustomPainter {
-  const _FlatDiePainter(this.value);
+  const _FlatDiePainter(this.value, this.style);
 
   final int value;
+  final DiceStyle style;
 
   static const _spots = {
     1: [(0.5, 0.5)],
@@ -1330,7 +1335,7 @@ class _FlatDiePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width;
     final r = RRect.fromRectAndRadius(Rect.fromLTWH(1, 1, s - 2, s - 2), Radius.circular(s * 0.22));
-    canvas.drawRRect(r, Paint()..color = Toon.cardFace);
+    canvas.drawRRect(r, Paint()..color = style.color);
     canvas.drawRRect(
       r,
       Paint()
@@ -1338,14 +1343,14 @@ class _FlatDiePainter extends CustomPainter {
         ..strokeWidth = max(1.2, s * 0.06)
         ..color = Toon.ink,
     );
-    final pip = Paint()..color = value == 1 ? Toon.red : Toon.inkLight;
+    final pip = Paint()..color = value == 1 ? style.one : style.pip;
     for (final (x, y) in _spots[value] ?? const <(double, double)>[]) {
       canvas.drawCircle(Offset(x * s, y * s), s * (value == 1 ? 0.13 : 0.095), pip);
     }
   }
 
   @override
-  bool shouldRepaint(_FlatDiePainter old) => old.value != value;
+  bool shouldRepaint(_FlatDiePainter old) => old.value != value || old.style != style;
 }
 
 /// A greyed-out button, tapped while someone else is playing.

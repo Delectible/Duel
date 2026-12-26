@@ -1,5 +1,4 @@
 import '../../core/table/tally_line.dart';
-import '../party/crew.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -51,6 +50,7 @@ import 'connection_bar.dart';
 import 'daily_streak.dart';
 import 'device_follow.dart';
 import 'get_the_app.dart';
+import 'home_strip.dart';
 import 'party_game_card.dart';
 import '../../core/web/desktop.dart';
 import '../../core/session/places.dart';
@@ -130,8 +130,9 @@ class _HomePage extends StatelessWidget {
       // In a party: how the night stands, across its games.
       if (setup.mode == PlayMode.friends && setup.party != null)
         TallyLine(party: setup.party, boxed: true, padding: const EdgeInsets.only(top: 12)),
-      // In none: the people from the last one, one tap away.
-      const CrewRow(),
+      // One line for what's going on: a present, an invite, a friend who's
+      // on, the people from your last party, your next boss.
+      HomeStrip(setup: setup),
       // The games you left open, one tap away.
       JumpBackIn(account: account, setup: setup),
       const SizedBox(height: 18),

@@ -139,6 +139,8 @@ class Account extends ChangeNotifier {
     _markSaved();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    DiceStyle.chosen = _dice;
+    ChipStyle.chosen = _chips;
     PokerRoom.chosen = _poker;
     // The app closed at a cash table: those chips come back now (unless
     // the table's reopened: a bot game picked up again).
@@ -480,6 +482,8 @@ class Account extends ChangeNotifier {
     _tips.removeAll(_phoneTips);
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    DiceStyle.chosen = _dice;
+    ChipStyle.chosen = _chips;
     PokerRoom.chosen = _poker;
     _markSaved();
     _save();
@@ -494,6 +498,8 @@ class Account extends ChangeNotifier {
     _read();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    DiceStyle.chosen = _dice;
+    ChipStyle.chosen = _chips;
     PokerRoom.chosen = _poker;
     _markSaved();
     _save();
@@ -539,6 +545,8 @@ class Account extends ChangeNotifier {
     _read();
     CardBack.chosen = _back;
     TableFelt.chosen = _felt;
+    DiceStyle.chosen = _dice;
+    ChipStyle.chosen = _chips;
     PokerRoom.chosen = _poker;
     _markSaved();
     _save();
@@ -621,6 +629,10 @@ class Account extends ChangeNotifier {
     _owned.clear();
     _back = CardBack.classic;
     _felt = TableFelt.classic;
+    _dice = DiceStyle.classic;
+    _chips = ChipStyle.classic;
+    _looks.clear();
+    _deal = null;
     _poker = PokerVariant.holdem;
     _setsDone.clear();
     _day = null;
@@ -1034,6 +1046,8 @@ class Account extends ChangeNotifier {
   final Set<String> _owned = {};
   CardBack _back = CardBack.classic;
   TableFelt _felt = TableFelt.classic;
+  DiceStyle _dice = DiceStyle.classic;
+  ChipStyle _chips = ChipStyle.classic;
   final Set<String> _setsDone = {};
 
   bool owns(ShopItem item) => item.free || _owned.contains(item.id);
@@ -1043,13 +1057,42 @@ class Account extends ChangeNotifier {
   }
 
   /// Enough pips (no buying on credit).
-  bool canAfford(ShopItem item) => balance >= item.price;
+  bool canAfford(ShopItem item) => balance >= priceOf(item);
+
+  /// Today's deal, picked the first time it's looked at and kept all day.
+  String? _deal;
+
+  /// Something you don't have, cheaper until midnight (null: you have
+  /// everything). Still there once bought.
+  ShopItem? get deal {
+    if (!Shop.deals) return null;
+    _rollDay();
+    return Shop.byId[_deal ??= Shop.dealFor(_day!, owns)?.id];
+  }
+
+  /// What [item] costs you today.
+  int priceOf(ShopItem item) => item.free || item != deal ? item.price : Shop.dealPrice(item);
+
+  /// What [items] cost you together.
+  int priceOfAll(Iterable<ShopItem> items) => items.fold(0, (sum, i) => sum + priceOf(i));
 
   CardBack get cardBack => _back;
   TableFelt get felt => _felt;
 
   set cardBack(CardBack b) => _change(() => CardBack.chosen = _back = b);
   set felt(TableFelt f) => _change(() => TableFelt.chosen = _felt = f);
+
+  DiceStyle get dice => _dice;
+  ChipStyle get chipStyle => _chips;
+  set dice(DiceStyle d) => _change(() => DiceStyle.chosen = _dice = d);
+  set chipStyle(ChipStyle c) => _change(() => ChipStyle.chosen = _chips = c);
+
+  /// Faces put away to wear again: [lookSlots] places, null where empty.
+  static const lookSlots = 3;
+  final Map<int, Avatar> _looks = {};
+  Avatar? look(int slot) => _looks[slot];
+  void saveLook(int slot, Avatar? face) =>
+      _change(() => face == null ? _looks.remove(slot) : _looks[slot] = face);
 
   /// The poker the lounge plays (all four ways in): Hold'em or five-card
   /// draw, as you left it.
@@ -1072,9 +1115,17 @@ class Account extends ChangeNotifier {
   /// finished (their prizes paid), or null if it can't be bought.
   List<Collection>? buy(ShopItem item, {bool wear = true}) {
     if (owns(item) || !canAfford(item)) return null;
+    final price = priceOf(item);
+    final done = _own(item, price);
+    if (wear) this.wear(item);
+    return done;
+  }
+
+  /// [item] is yours, for [price]; the sets it finishes pay out.
+  List<Collection> _own(ShopItem item, int price) {
     final done = <Collection>[];
     _change(() {
-      _unsynced -= item.price;
+      _unsynced -= price;
       _owned.add(item.id);
       for (final c in Shop.collections) {
         if (!_setsDone.contains(c.id) && c.items.every(ownsId)) {
@@ -1084,8 +1135,20 @@ class Account extends ChangeNotifier {
         }
       }
     });
-    if (wear) this.wear(item);
     return done;
+  }
+
+  /// A present a friend sent ([gift]: its id), kept at once; not put on.
+  /// Answers whether you had it already (then the giver's pips go back):
+  /// the same answer however often it's asked, so a present whose thanks
+  /// got lost on the way is neither kept twice nor paid back wrongly.
+  bool receive(ShopItem item, String gift) {
+    if (sawTip('gift.$gift')) return false;
+    if (sawTip('gifthad.$gift')) return true;
+    final had = owns(item);
+    tipShown(had ? 'gifthad.$gift' : 'gift.$gift');
+    if (!had) _own(item, 0);
+    return had;
   }
 
   /// The Gameplay shelf: bought once, kept with everything else you own.
@@ -1115,6 +1178,10 @@ class Account extends ChangeNotifier {
         cardBack = item.back!;
       case ItemKind.felt:
         felt = item.felt!;
+      case ItemKind.dice:
+        dice = item.dice!;
+      case ItemKind.chips:
+        chipStyle = item.chips!;
       case ItemKind.music:
         music = item.track;
     }
@@ -1125,6 +1192,8 @@ class Account extends ChangeNotifier {
     ItemKind.face => _avatar.partValue(item.part!) == item.value,
     ItemKind.back => _back == item.back,
     ItemKind.felt => _felt == item.felt,
+    ItemKind.dice => _dice == item.dice,
+    ItemKind.chips => _chips == item.chips,
     ItemKind.music => _music == item.track,
   };
 
@@ -1139,6 +1208,7 @@ class Account extends ChangeNotifier {
     final today = _today();
     if (_day == today) return;
     _day = today;
+    _deal = null;
     _dailyProgress = [0, 0, 0];
     _dailyClaimed.clear();
     _dailyPlayed.clear();
@@ -1449,12 +1519,21 @@ class Account extends ChangeNotifier {
       }
       _back = CardBack.values.asNameMap()[j['back']] ?? CardBack.classic;
       _felt = TableFelt.values.asNameMap()[j['felt']] ?? TableFelt.classic;
+      _dice = DiceStyle.values.asNameMap()[j['dice']] ?? DiceStyle.classic;
+      _chips = ChipStyle.values.asNameMap()[j['chips']] ?? ChipStyle.classic;
+      if (j['looks'] case final Map<String, Object?> looks) {
+        for (final MapEntry(:key, :value) in looks.entries) {
+          final slot = int.tryParse(key);
+          if (slot != null && value is Map<String, dynamic>) _looks[slot] = Avatar.fromJson(value);
+        }
+      }
       _poker = PokerVariant.values.asNameMap()[j['poker']] ?? PokerVariant.holdem;
       final sets = j['sets'];
       if (sets is List) _setsDone.addAll(sets.whereType<String>());
       final day = j['daily'];
       if (day is Map && day['d'] is String) {
         _day = day['d'] as String;
+        _deal = day['s'] as String?;
         final p = day['p'];
         if (p is List && p.length == 3 && p.every((x) => x is int)) _dailyProgress = p.cast<int>().toList();
         _dailyClaimed.addAll((day['c'] as List? ?? const []).whereType<int>());
@@ -1590,6 +1669,9 @@ class Account extends ChangeNotifier {
     'owned': [..._owned],
     if (_back != CardBack.classic) 'back': _back.name,
     if (_felt != TableFelt.classic) 'felt': _felt.name,
+    if (_dice != DiceStyle.classic) 'dice': _dice.name,
+    if (_chips != ChipStyle.classic) 'chips': _chips.name,
+    if (_looks.isNotEmpty) 'looks': {for (final e in _looks.entries) '${e.key}': e.value.toJson()},
     if (_poker != PokerVariant.holdem) 'poker': _poker.name,
     if (_setsDone.isNotEmpty) 'sets': [..._setsDone],
     if (_day != null)
@@ -1598,6 +1680,7 @@ class Account extends ChangeNotifier {
         'p': _dailyProgress,
         'c': [..._dailyClaimed],
         'g': [..._dailyPlayed],
+        's': ?_deal,
       },
     'balance': _base,
     if (_unsynced != 0) 'unsynced': _unsynced,

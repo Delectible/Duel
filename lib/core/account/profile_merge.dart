@@ -18,6 +18,9 @@ abstract final class ProfileMerge {
     'face',
     'back',
     'felt',
+    'dice',
+    'chips',
+    'looks',
     'currency',
     'theme',
     'party',
@@ -242,6 +245,8 @@ abstract final class ProfileMerge {
       'p': _higherEach(a['p'], b['p']),
       'c': _union(a['c'], b['c']) ?? const [],
       'g': _union(a['g'], b['g']) ?? const [],
+      // The day's deal: one for all your devices, the server's.
+      's': ?(b['s'] ?? a['s']),
     };
   }
 

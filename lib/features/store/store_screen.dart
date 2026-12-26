@@ -14,6 +14,10 @@ import '../../core/theme/desktop.dart';
 import '../../core/theme/toon.dart';
 import '../../core/web/desktop.dart';
 import '../../core/theme/context_menu.dart';
+import '../../core/online/friends_service.dart';
+import '../../core/online/party.dart';
+import '../../core/online/social.dart';
+import 'gifts.dart';
 import 'record_shop.dart';
 import 'store_bits.dart';
 
@@ -22,7 +26,7 @@ enum StoreTab {
   daily('Daily', Icons.today_rounded),
   face('Face', Icons.face_rounded),
   backs('Backs', Icons.style_rounded),
-  felts('Felts', Icons.table_restaurant_rounded),
+  felts('Table', Icons.table_restaurant_rounded),
   music('Music', Icons.album_rounded),
   gameplay('Gameplay', Icons.local_fire_department_rounded),
   sets('Sets', Icons.collections_bookmark_rounded);
@@ -35,7 +39,11 @@ enum StoreTab {
   /// Something here can be tried on (the preview shows).
   bool get tries => this != daily && this != gameplay;
 
-  /// What this shelf sells (none: nothing, or a bit of everything).
+  /// Its things can be given to a friend.
+  bool get gives => kind != null;
+
+  /// What this shelf sells (none: nothing, or a bit of everything). The
+  /// Table shelf has three: see [tableKinds].
   ItemKind? get kind => switch (this) {
     face => ItemKind.face,
     backs => ItemKind.back,
@@ -45,13 +53,21 @@ enum StoreTab {
   };
 }
 
-/// Spend your pips: face parts, card backs, table felts and music (try
+/// What the Table shelf is split into.
+const tableKinds = {ItemKind.felt: 'Felts', ItemKind.dice: 'Dice', ItemKind.chips: 'Chips'};
+
+/// Spend your pips: face parts, card backs, felts, dice, chips and music (try
 /// anything on before you buy: Listen plays a track for [previewTime]),
-/// sets that pay a prize and a badge when finished,
-/// and three small daily challenges that pay pips. Your face is still put
+/// sets that pay a prize and a badge when finished, one thing cheaper every
+/// day, and three small daily challenges that pay pips. Anything can be
+/// given to a friend instead ([giveGift]). Your face is still put
 /// together in the profile; this is where the fancy parts come from.
 class StoreScreen extends StatefulWidget {
-  const StoreScreen({super.key, this.tab, this.item});
+  const StoreScreen({super.key, this.tab, this.item, this.giftTo});
+
+  /// Here to choose a present for this friend: only what can be given, and
+  /// Give in place of Buy.
+  final Friend? giftTo;
 
   /// The shelf to open on. None: a daily challenge waiting to be
   /// collected, else the shelf you were last at.
@@ -70,14 +86,21 @@ const previewTime = Duration(seconds: 30);
 class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStateMixin {
   late StoreTab _tab = () {
     final account = AccountScope.read(context);
+    if (widget.giftTo != null) return widget.tab ?? StoreTab.face;
     return widget.tab ??
+        _tabOf(widget.item?.kind) ??
         (account.dailyReady > 0 ? null : StoreTab.values.asNameMap()[account.lastTab('store')]) ??
         StoreTab.daily;
   }();
 
+  /// The shelf [kind] is on.
+  static StoreTab? _tabOf(ItemKind? kind) => tableKinds.containsKey(kind)
+      ? StoreTab.felts
+      : StoreTab.values.where((t) => kind != null && t.kind == kind).firstOrNull;
+
   void _show(StoreTab t) {
     if (t == _tab) return;
-    AccountScope.read(context).rememberTab('store', t.name);
+    if (widget.giftTo == null) AccountScope.read(context).rememberTab('store', t.name);
     if (t != StoreTab.music) _stopListening();
     setState(() => _tab = t);
     // A new shelf starts at its top.
@@ -87,6 +110,24 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   void _showPart(FacePart p) {
     setState(() => _part = p);
     if (_shelf.hasClients) _shelf.jumpTo(0);
+  }
+
+  /// The part of the Table shelf on show.
+  late var _table = tableKinds.containsKey(widget.item?.kind) ? widget.item!.kind : ItemKind.felt;
+
+  void _showTable(ItemKind k) {
+    setState(() => _table = k);
+    if (_shelf.hasClients) _shelf.jumpTo(0);
+  }
+
+  /// What's on the shelf on show.
+  ItemKind? get _kind => _tab == StoreTab.felts ? _table : _tab.kind;
+
+  Future<void> _give(ShopItem item) async {
+    _stopListening();
+    if (await giveGift(context, item, to: widget.giftTo) && widget.giftTo != null && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   final _shelf = ScrollController();
@@ -100,11 +141,15 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   /// it, else what you have on now.
   ShopItem? _shown(Account account) {
     final p = _picked;
-    final kind = _tab.kind;
+    final kind = _kind;
     if (p != null && (kind == null || p.kind == kind)) return p;
     return switch (_tab) {
       StoreTab.backs => ShopItem.ofBack(account.cardBack),
-      StoreTab.felts => ShopItem.ofFelt(account.felt),
+      StoreTab.felts => switch (_table) {
+        ItemKind.dice => ShopItem.ofDice(account.dice),
+        ItemKind.chips => ShopItem.ofChips(account.chipStyle),
+        _ => ShopItem.ofFelt(account.felt),
+      },
       StoreTab.music => ShopItem.ofTrack(account.music ?? Track.lateDeal),
       _ => null,
     };
@@ -252,7 +297,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   List<ShopItem> get _shelfItems => switch (_tab) {
     StoreTab.face => Shop.forSale(ItemKind.face, part: _part),
     StoreTab.backs => Shop.forSale(ItemKind.back),
-    StoreTab.felts => Shop.forSale(ItemKind.felt),
+    StoreTab.felts => Shop.forSale(_table),
     StoreTab.music => Shop.forSale(ItemKind.music),
     StoreTab.daily || StoreTab.gameplay || StoreTab.sets => const [],
   };
@@ -260,7 +305,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
   /// Buys everything on the shelf you don't have yet, after asking. What
   /// you're wearing (and the music playing) stays as it is.
   Future<void> _buyAll(Account account, List<ShopItem> items, String what) async {
-    final total = items.fold(0, (sum, i) => sum + i.price);
+    final total = account.priceOfAll(items);
     final sure = await showToonDialog<bool>(
       context: context,
       builder: (context) => ToonDialog(
@@ -304,12 +349,12 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
       for (final i in items)
         if (!account.owns(i)) i,
     ];
-    final total = priceOf(left);
+    final total = account.priceOfAll(left);
     final short = total - account.balance;
     final what = switch (_tab) {
       StoreTab.face => partNames[_part]!.toLowerCase(),
       StoreTab.backs => 'card backs',
-      StoreTab.felts => 'felts',
+      StoreTab.felts => tableKinds[_table]!.toLowerCase(),
       _ => 'records',
     };
     return SizedBox(
@@ -324,7 +369,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
               style: Toon.text(15, weight: FontWeight.w600, color: Toon.muted),
             ),
           ),
-          if (left.isNotEmpty)
+          if (left.isNotEmpty && widget.giftTo == null)
             ToonButton(
               key: const Key('buy all'),
               color: Toon.green,
@@ -379,8 +424,14 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
 
   /// A right click on an item (a mouse): look at it, buy it or use it.
   List<ContextItem> _menuFor(Account account, ShopItem item) {
-    final short = item.price - account.balance;
+    final short = account.priceOf(item) - account.balance;
     final on = account.owns(item) && account.wearing(item);
+    final gift = ContextItem(
+      widget.giftTo == null ? 'Give it to a friend' : 'Give it to ${widget.giftTo!.name}',
+      key: const Key('menu give'),
+      icon: Icons.card_giftcard_rounded,
+      onTap: () => _give(item),
+    );
     return [
       ContextItem(
         'Look at it',
@@ -388,7 +439,9 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
         icon: Icons.visibility_rounded,
         onTap: () => _pick(item),
       ),
-      if (account.owns(item))
+      if (widget.giftTo != null)
+        gift
+      else if (account.owns(item))
         ContextItem(
           on ? 'In use' : (item.kind == ItemKind.face ? 'Wear it' : 'Use it'),
           key: const Key('menu wear'),
@@ -397,13 +450,17 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
         )
       else
         ContextItem(
-          short > 0 ? 'Need ${account.money(short)} more' : 'Buy for ${account.money(item.price)}',
+          short > 0 ? 'Need ${account.money(short)} more' : 'Buy for ${account.money(account.priceOf(item))}',
           key: const Key('menu buy'),
           icon: Icons.shopping_bag_rounded,
           onTap: short > 0 ? null : () => _buy(account, item),
         ),
+      if (widget.giftTo == null && _canGive && !item.free) gift,
     ];
   }
+
+  /// There are friends to give to (not offline).
+  bool get _canGive => Social.of(PartyScope.read(context)) != null;
 
   void _toast(String text, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -432,7 +489,10 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: OneLine('Store', style: Toon.text(26, weight: FontWeight.w700)),
+          child: OneLine(
+            widget.giftTo == null ? 'Store' : 'For ${widget.giftTo!.name}',
+            style: Toon.text(26, weight: FontWeight.w700),
+          ),
         ),
         _Balance(account: account),
       ],
@@ -443,22 +503,35 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
       onChanged: _show,
       tabs: [
         for (final t in StoreTab.values)
-          SlotTab(
-            t,
-            t.label,
-            icon: t.icon,
-            badge: t == StoreTab.daily ? account.dailyReady : 0,
-            key: Key('store ${t.name}'),
-          ),
+          if (widget.giftTo == null || t.gives)
+            SlotTab(
+              t,
+              t.label,
+              icon: t.icon,
+              badge: t == StoreTab.daily ? account.dailyReady : 0,
+              key: Key('store ${t.name}'),
+            ),
       ],
     );
-    // A face's parts: a row of their own, out of the shelf that fades.
-    final parts = SlotTabs<FacePart>(
-      value: _part,
-      color: Toon.blue,
-      onChanged: _showPart,
-      tabs: [for (final p in Shop.faceParts) SlotTab(p, partNames[p]!, key: Key('shelf ${p.name}'))],
-    );
+    // A face's parts (and what's on a table): a row of their own, out of
+    // the shelf that fades.
+    final split = _tab == StoreTab.face || _tab == StoreTab.felts;
+    final Widget parts = _tab == StoreTab.felts
+        ? SlotTabs<ItemKind>(
+            value: _table,
+            color: Toon.blue,
+            onChanged: _showTable,
+            tabs: [
+              for (final MapEntry(:key, :value) in tableKinds.entries)
+                SlotTab(key, value, key: Key('shelf ${key.name}')),
+            ],
+          )
+        : SlotTabs<FacePart>(
+            value: _part,
+            color: Toon.blue,
+            onChanged: _showPart,
+            tabs: [for (final p in Shop.faceParts) SlotTab(p, partNames[p]!, key: Key('shelf ${p.name}'))],
+          );
     Widget grid(List<ShopItem> items) => _Grid(
       account: account,
       look: _look,
@@ -473,13 +546,31 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
       // One shelf eases out as the next comes in.
       Swap(
         child: KeyedSubtree(
-          key: ValueKey('shelf ${_tab.name}${_tab == StoreTab.face ? ' ${_part.name}' : ''}'),
+          key: ValueKey(
+            'shelf ${_tab.name}${switch (_tab) {
+              StoreTab.face => ' ${_part.name}',
+              StoreTab.felts => ' ${_table.name}',
+              _ => '',
+            }}',
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_shelfItems.isNotEmpty) ...[_shelfHead(account), const SizedBox(height: 6)],
               switch (_tab) {
-                StoreTab.daily => _Daily(account: account),
+                StoreTab.daily => _Daily(
+                  account: account,
+                  onDeal: (i) {
+                    Sound.play(Sfx.tap);
+                    _show(_tabOf(i.kind)!);
+                    setState(() {
+                      if (i.part case final p?) _part = p;
+                      if (tableKinds.containsKey(i.kind)) _table = i.kind;
+                      _picked = i;
+                      if (i.kind == ItemKind.face) _look.add(i);
+                    });
+                  },
+                ),
                 StoreTab.face => grid(Shop.forSale(ItemKind.face, part: _part)),
                 StoreTab.backs => grid([
                   for (final i in Shop.all)
@@ -487,7 +578,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                 ]),
                 StoreTab.felts => grid([
                   for (final i in Shop.all)
-                    if (i.kind == ItemKind.felt) i,
+                    if (i.kind == _table) i,
                 ]),
                 StoreTab.music => RecordShop(
                   account: account,
@@ -519,6 +610,9 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
       onBuyLook: () => _buyLook(account),
       onTakeOff: _takeOff,
       faceShelf: _tab == StoreTab.face,
+      tableShelf: _tab == StoreTab.felts,
+      giftTo: widget.giftTo,
+      onGive: _canGive ? _give : null,
       art: art,
       hearing: _hearing,
       clip: _clip,
@@ -555,7 +649,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                           child: Column(
                             children: [
                               nav,
-                              if (_tab == StoreTab.face) ...[const SizedBox(height: 10), parts],
+                              if (split) ...[const SizedBox(height: 10), parts],
                             ],
                           ),
                         ),
@@ -588,7 +682,7 @@ class _StoreScreenState extends State<StoreScreen> with SingleTickerProviderStat
                         const SizedBox(height: 11),
                         preview(box.maxHeight < 700 ? 88 : (box.maxHeight < 780 ? 104 : 128)),
                       ],
-                      if (_tab == StoreTab.face) ...[const SizedBox(height: 6), parts],
+                      if (split) ...[const SizedBox(height: 6), parts],
                     ],
                   ),
                 ),
@@ -637,6 +731,9 @@ class _Preview extends StatelessWidget {
     required this.onBuyLook,
     required this.onTakeOff,
     required this.faceShelf,
+    required this.tableShelf,
+    required this.giftTo,
+    required this.onGive,
     required this.art,
     required this.hearing,
     required this.clip,
@@ -654,8 +751,13 @@ class _Preview extends StatelessWidget {
   final TryOn look;
   final VoidCallback onBuyLook, onTakeOff;
 
-  /// The Face shelf is on show.
-  final bool faceShelf;
+  /// The Face shelf is on show; the Table one.
+  final bool faceShelf, tableShelf;
+
+  /// Choosing for a friend, and giving something (null: no friends to give
+  /// to here).
+  final Friend? giftTo;
+  final ValueChanged<ShopItem>? onGive;
 
   /// The track Listen is playing, how far into its preview, and the button.
   final Track? hearing;
@@ -668,10 +770,13 @@ class _Preview extends StatelessWidget {
     // On the face's own shelf (or a face part from a set) it takes the
     // middle, wearing everything tried on; elsewhere it's your own.
     final face = faceShelf || i?.kind == ItemKind.face;
+    final table = tableShelf || tableKinds.containsKey(i?.kind);
     final avatar = face ? look.over(account) : account.avatar;
     final track = i?.track;
     final toBuy = look.toBuy(account);
-    final short = priceOf(toBuy) - account.balance;
+    final total = account.priceOfAll(toBuy);
+    final short = total - account.balance;
+    final gives = onGive != null && giftTo == null && i != null && !i.free;
     return ToonBox(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -688,14 +793,25 @@ class _Preview extends StatelessWidget {
                     children: [
                       // A table in the felt, cards in the back, your face.
                       Positioned.fill(child: FeltSwatch(felt: i?.felt ?? account.felt, radius: 20)),
+                      // (Dice and chips on the table with them, on their shelf.)
                       Align(
-                        alignment: Alignment(face ? -0.86 : -0.62, 0),
+                        alignment: Alignment(face ? -0.86 : (table ? -0.8 : -0.62), 0),
                         child: BackFan(back: i?.back ?? account.cardBack, width: art * (face ? 0.3 : 0.44)),
                       ),
-                      Align(
-                        alignment: Alignment(face ? 0.12 : 0.72, 0),
-                        child: FaceFrame(avatar: avatar, size: art * (face ? 0.76 : 0.62)),
-                      ),
+                      if (table) ...[
+                        Align(
+                          alignment: const Alignment(0.04, 0),
+                          child: DicePair(style: i?.dice ?? account.dice, size: art * 0.36),
+                        ),
+                        Align(
+                          alignment: const Alignment(0.86, 0),
+                          child: ChipStacks(style: i?.chips ?? account.chipStyle, width: art * 0.42),
+                        ),
+                      ] else
+                        Align(
+                          alignment: Alignment(face ? 0.12 : 0.72, 0),
+                          child: FaceFrame(avatar: avatar, size: art * (face ? 0.76 : 0.62)),
+                        ),
                       if (face && !look.isEmpty)
                         Positioned(
                           right: 12,
@@ -710,7 +826,7 @@ class _Preview extends StatelessWidget {
                             child: const Icon(Icons.replay_rounded, size: 18),
                           ),
                         ),
-                      if (face && toBuy.length > 1)
+                      if (face && toBuy.length > 1 && giftTo == null)
                         Positioned(
                           right: 12,
                           bottom: 11,
@@ -721,10 +837,10 @@ class _Preview extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             tooltip: short > 0
                                 ? 'Need ${account.money(short)} more'
-                                : 'Buy all ${toBuy.length} parts for ${account.money(priceOf(toBuy))}',
+                                : 'Buy all ${toBuy.length} parts for ${account.money(total)}',
                             onPressed: short > 0 ? null : onBuyLook,
                             child: Text(
-                              'Buy all ${toBuy.length}\n${account.money(priceOf(toBuy))}',
+                              'Buy all ${toBuy.length}\n${account.money(total)}',
                               textAlign: TextAlign.center,
                               style: Toon.text(12, weight: FontWeight.w700),
                             ),
@@ -756,21 +872,76 @@ class _Preview extends StatelessWidget {
                               Flexible(
                                 child: OneLine(i.name, style: Toon.text(19, weight: FontWeight.w700)),
                               ),
-                              Text(
-                                account.owns(i) ? 'Yours' : account.money(i.price),
-                                style: Toon.text(15, weight: FontWeight.w700, color: Toon.muted),
-                              ),
+                              _Cost(account: account, item: i, gift: giftTo != null),
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         if (i.track != null) ...[
                           _ListenButton(on: hearing == i.track, clip: clip, onTap: () => onListen(i.track!)),
                           const SizedBox(width: 8),
                         ],
-                        _BuyButton(account: account, item: i, onBuy: onBuy),
+                        if (gives) ...[
+                          ToonButton(
+                            key: const Key('give'),
+                            color: Toon.purple,
+                            padding: const EdgeInsets.all(9),
+                            tooltip: 'Give it to a friend',
+                            onPressed: () => onGive!(i),
+                            child: Icon(Icons.card_giftcard_rounded, size: 22, color: Toon.on(Toon.purple)),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (giftTo == null)
+                          _BuyButton(account: account, item: i, onBuy: onBuy)
+                        else
+                          ToonButton(
+                            key: const Key('give'),
+                            color: Toon.green,
+                            onPressed: i.free || i.price > account.balance ? null : () => onGive!(i),
+                            child: Text(
+                              i.price > account.balance
+                                  ? 'Need ${account.money(i.price - account.balance)} more'
+                                  : 'Give',
+                              style: Toon.text(i.price > account.balance ? 14 : 18, weight: FontWeight.w700),
+                            ),
+                          ),
                       ],
                     ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What it costs you (the day's deal: the old price struck through).
+class _Cost extends StatelessWidget {
+  const _Cost({required this.account, required this.item, this.gift = false});
+
+  final Account account;
+  final ShopItem item;
+
+  /// For a friend: the full price, whether or not you have it yourself.
+  final bool gift;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Toon.text(15, weight: FontWeight.w700, color: Toon.muted);
+    if (!gift && account.owns(item)) return Text('Yours', style: style);
+    final price = gift ? item.price : account.priceOf(item);
+    if (price == item.price) return OneLine(account.money(price), style: style);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        children: [
+          Text(account.money(price), style: style.copyWith(color: Toon.fg)),
+          const SizedBox(width: 6),
+          Text(
+            account.money(item.price),
+            style: style.copyWith(fontSize: 13, decoration: TextDecoration.lineThrough),
           ),
         ],
       ),
@@ -852,7 +1023,7 @@ class _BuyButton extends StatelessWidget {
         }, style: Toon.text(18, weight: FontWeight.w700)),
       );
     }
-    final short = item.price - account.balance;
+    final short = account.priceOf(item) - account.balance;
     return ToonButton(
       key: const Key('buy'),
       color: Toon.green,
@@ -958,21 +1129,7 @@ class _Tile extends StatelessWidget {
               width: art,
               height: art * 0.86,
               child: Center(
-                child: switch (item.kind) {
-                  ItemKind.face => PartArt(on: face, part: item.part!, value: item.value!, size: art * 0.86),
-                  ItemKind.back => BackFan(back: item.back!, width: art * 0.46),
-                  _ => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: FeltSwatch(
-                      felt: item.felt!,
-                      radius: art * 0.3,
-                      rail: 6,
-                      child: Center(
-                        child: BackSwatch(back: account.cardBack, width: art * 0.2),
-                      ),
-                    ),
-                  ),
-                },
+                child: ItemArt(item: item, size: art, face: face, back: account.cardBack),
               ),
             ),
             const SizedBox(height: 3),
@@ -985,7 +1142,11 @@ class _Tile extends StatelessWidget {
               height: 20,
               child: account.wearing(item)
                   ? const PriceTag(text: 'On now', owned: true)
-                  : PriceTag(text: owned ? 'Yours' : account.money(item.price), owned: owned),
+                  : PriceTag(
+                      text: owned ? 'Yours' : account.money(account.priceOf(item)),
+                      owned: owned,
+                      icon: !owned && account.priceOf(item) < item.price ? Icons.local_offer_rounded : null,
+                    ),
             ),
           ],
         ),
@@ -1162,7 +1323,7 @@ class _SetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final have = account.ownedIn(set);
     final done = account.collectionsDone.contains(set);
-    final rest = priceOf([
+    final rest = account.priceOfAll([
       for (final id in set.items)
         if (!account.ownsId(id)) Shop.byId[id]!,
     ]);
@@ -1271,6 +1432,8 @@ class _SetPiece extends StatelessWidget {
                     ),
                     ItemKind.back => BackSwatch(back: item.back!, width: box.maxHeight / 1.45),
                     ItemKind.felt => FeltSwatch(felt: item.felt!, radius: 8),
+                    ItemKind.dice => DicePair(style: item.dice!, size: box.maxWidth * 0.42),
+                    ItemKind.chips => ChipStacks(style: item.chips!, width: box.maxWidth * 0.44),
                     ItemKind.music => Sleeve(track: item.track!, size: box.maxHeight * 0.9),
                   },
                 ),
@@ -1310,11 +1473,14 @@ class SetBadge extends StatelessWidget {
   );
 }
 
-/// Today's three challenges: play, collect the pips. New ones tomorrow.
+/// The day's deal, then today's three challenges: play, collect the pips. New ones tomorrow.
 class _Daily extends StatelessWidget {
-  const _Daily({required this.account});
+  const _Daily({required this.account, required this.onDeal});
 
   final Account account;
+
+  /// The day's deal tapped: over to its shelf, tried on.
+  final ValueChanged<ShopItem> onDeal;
 
   static String get _untilTomorrow {
     final now = DateTime.now();
@@ -1325,9 +1491,14 @@ class _Daily extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final today = account.daily;
+    final deal = account.deal;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (deal != null) ...[
+          _Deal(account: account, item: deal, onTap: () => onDeal(deal)),
+          const SizedBox(height: 14),
+        ],
         Text(
           'Three small goals a day. New ones in $_untilTomorrow.',
           style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
@@ -1380,6 +1551,83 @@ class _Daily extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// One thing cheaper until midnight.
+class _Deal extends StatelessWidget {
+  const _Deal({required this.account, required this.item, required this.onTap});
+
+  final Account account;
+  final ShopItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final owned = account.owns(item);
+    return Tappable(
+      key: const Key('deal'),
+      onTap: onTap,
+      radius: 16,
+      label: 'Today’s deal: ${item.name}',
+      child: ToonBox(
+        color: Toon.yellow,
+        padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+        shadow: 3,
+        child: Row(
+          children: [
+            Container(
+              width: 74,
+              height: 74,
+              alignment: Alignment.center,
+              decoration: Toon.box(Toon.cardFace, radius: 14, shadow: 0),
+              child: ItemArt(item: item, size: 62, face: account.avatar, back: account.cardBack),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    owned ? 'Today’s deal' : 'Today’s deal · ${Shop.dealOff}% off',
+                    style: Toon.text(13, weight: FontWeight.w700, color: Toon.inkLight),
+                  ),
+                  OneLine(
+                    item.fullName,
+                    style: Toon.text(20, weight: FontWeight.w700, color: Toon.inkLight),
+                  ),
+                  if (owned)
+                    Text(
+                      'Yours! Another one tomorrow.',
+                      style: Toon.text(14, weight: FontWeight.w600, color: Toon.inkLight),
+                    )
+                  else
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        Text(
+                          account.money(account.priceOf(item)),
+                          key: const Key('deal price'),
+                          style: Toon.text(16, weight: FontWeight.w700, color: Toon.inkLight),
+                        ),
+                        Text(
+                          account.money(item.price),
+                          style: Toon.text(
+                            14,
+                            weight: FontWeight.w600,
+                            color: Toon.inkLight,
+                          ).copyWith(decoration: TextDecoration.lineThrough),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Toon.inkLight),
+          ],
+        ),
+      ),
     );
   }
 }

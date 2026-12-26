@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/store/cosmetics.dart';
 import '../../../core/theme/toon.dart';
 
 /// Chip values and their colours, biggest first (casino style: yellow
@@ -121,23 +122,26 @@ void paintChip(
   bool top = true,
   double w = ChipPile.chipWidth,
   double t = ChipPile._thick,
-}) => _ChipsPainter._chip(canvas, c, color, top: top, w: w, t: t);
+  ChipStyle? style,
+}) => _ChipsPainter._chip(canvas, c, color, top: top, w: w, t: t, style: style);
 
 class _ChipsPainter extends CustomPainter {
   _ChipsPainter(this.piles);
 
   final List<List<Color>> piles;
+  final style = ChipStyle.chosen;
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final (s, pile) in piles.indexed) {
       for (final (i, color) in pile.indexed) {
-        _chip(canvas, ChipPile._chipAt(size, s, i), color, top: i == pile.length - 1);
+        _chip(canvas, ChipPile._chipAt(size, s, i), color, top: i == pile.length - 1, style: style);
       }
     }
   }
 
   /// One chip whose top face is centred at [c], [w] wide and [t] thick.
+  /// Stamped with [style] (null: your chips).
   static void _chip(
     Canvas canvas,
     Offset c,
@@ -145,7 +149,9 @@ class _ChipsPainter extends CustomPainter {
     required bool top,
     double w = ChipPile.chipWidth,
     double t = ChipPile._thick,
+    ChipStyle? style,
   }) {
+    final look = style ?? ChipStyle.chosen;
     final e = w * 0.5;
     final face = Rect.fromCenter(center: c, width: w, height: e);
     final ink = Paint()
@@ -153,7 +159,7 @@ class _ChipsPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
     final light = color.computeLuminance() > 0.6;
-    final stripe = light ? Toon.red : Colors.white;
+    final stripe = look.ink(color);
     // The edge: a band below the face, darker.
     final side = Path()
       ..moveTo(face.left, c.dy)
@@ -164,15 +170,19 @@ class _ChipsPainter extends CustomPainter {
     canvas.drawPath(side, Paint()..color = Color.lerp(color, Colors.black, light ? 0.18 : 0.3)!);
     // Edge stripes, the casino way.
     final stripes = Paint()..color = stripe;
-    for (final a in [0.35, 0.95, 1.55, 2.15, 2.75]) {
+    final (n, wide) = look.edge;
+    for (var k = 0; k < n; k++) {
+      final a = 0.35 + k * 2.4 / (n - 1);
       final x = c.dx - cos(a) * w / 2 * 0.98;
       final y = c.dy + sin(a) * e / 2;
-      canvas.drawRect(Rect.fromLTWH(x - w * 0.055, y + 0.4, w * 0.11, t - 0.8), stripes);
+      canvas.drawRect(Rect.fromLTWH(x - w * wide / 2, y + 0.4, w * wide, t - 0.8), stripes);
     }
     canvas.drawPath(side, ink);
     // The face.
     canvas.drawOval(face, Paint()..color = color);
-    if (top) {
+    if (top && look != ChipStyle.classic) {
+      look.paintFace(canvas, c, w, color);
+    } else if (top) {
       // Rim dashes and an inlay ring.
       for (var k = 0; k < 6; k++) {
         final a = k * pi / 3 + 0.3;
@@ -203,6 +213,7 @@ class _ChipsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChipsPainter old) =>
+      old.style != style ||
       old.piles.length != piles.length ||
       Iterable<int>.generate(piles.length).any((i) => !listEquals(old.piles[i], piles[i]));
 }

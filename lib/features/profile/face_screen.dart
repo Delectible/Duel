@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../../core/account/surprise_face.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/sound/sound.dart';
 import '../../core/store/shop.dart';
+import '../../core/theme/context_menu.dart';
 import '../../core/theme/desktop.dart' show OneLine, TextCap;
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
@@ -233,7 +235,7 @@ class _FaceScreenState extends State<FaceScreen> {
   /// The face on its stage, and under it what's being tried on.
   Widget _stage(Account account, Avatar face, double size) {
     final toBuy = _look.toBuy(account);
-    final total = priceOf(toBuy), short = total - account.balance;
+    final total = account.priceOfAll(toBuy), short = total - account.balance;
     return ToonBox(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -244,8 +246,19 @@ class _FaceScreenState extends State<FaceScreen> {
             child: FeltSwatch(
               felt: account.felt,
               radius: 20,
-              child: Center(
-                child: FaceFrame(avatar: face, size: size * 0.86),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  FaceFrame(avatar: face, size: size * 0.86),
+                  Positioned(
+                    right: 8,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 5,
+                      children: [for (var i = 0; i < Account.lookSlots; i++) _slot(account, i, size)],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -305,6 +318,92 @@ class _FaceScreenState extends State<FaceScreen> {
     );
   }
 
+  /// A look put away: tap an empty place to keep the face you have on, a
+  /// kept one to put it on again; hold (or right-click) to change it.
+  Widget _slot(Account account, int i, double size) {
+    final kept = account.look(i);
+    final on = kept != null && _look.isEmpty && kept == account.avatar;
+    final d = ((size + 28 - 14 - 20) / 3).clamp(30.0, 44.0);
+    void keep() {
+      account.saveLook(i, account.avatar);
+      Haptics.confirm();
+      Sound.play(Sfx.tap);
+      toonSnack(
+        context,
+        Desktop.words(
+          Desktop.hints
+              ? 'Look ${i + 1} saved. Click it to wear it again, right-click to change it.'
+              : 'Look ${i + 1} saved. Tap it to wear it again, hold it to change it.',
+        ),
+      );
+    }
+
+    final slot = Tappable(
+      key: Key('look $i'),
+      radius: d / 2,
+      selected: on,
+      label: kept == null ? 'Save this look' : 'Look ${i + 1}',
+      onTap: () {
+        if (kept == null) return keep();
+        Haptics.tick();
+        Sound.play(Sfx.tap, gain: 0.5);
+        setState(() {
+          _look.clear();
+          _wear(account, kept);
+        });
+      },
+      child: Container(
+        width: d,
+        height: d,
+        decoration: BoxDecoration(
+          color: kept == null ? Colors.black.withValues(alpha: 0.22) : Toon.cardFace,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: on
+                ? Toon.yellow
+                : kept == null
+                ? Colors.white54
+                : Toon.inkLight,
+            width: on ? 3 : 2,
+          ),
+        ),
+        child: Center(
+          child: kept == null
+              ? Icon(Icons.add_rounded, size: d * 0.6, color: Colors.white70)
+              : Face.of(kept, size: d * 0.78),
+        ),
+      ),
+    );
+    if (kept == null) return slot;
+    List<ContextItem> menu() => [
+      ContextItem(
+        'Keep this face here instead',
+        key: const Key('look replace'),
+        icon: Icons.save_rounded,
+        onTap: account.avatar == kept ? null : keep,
+      ),
+      ContextItem(
+        'Clear',
+        key: const Key('look clear'),
+        icon: Icons.delete_rounded,
+        danger: true,
+        onTap: () => account.saveLook(i, null),
+      ),
+    ];
+    return ContextMenuRegion(
+      items: menu,
+      child: Builder(
+        builder: (context) => GestureDetector(
+          onLongPress: () {
+            Haptics.confirm();
+            unawaited(showMenuBy(context, menu()));
+          },
+          child: slot,
+        ),
+      ),
+    );
+  }
+
   Widget _option(Account account, Avatar face, ShopItem item, double size) {
     final part = item.part!, v = item.value!;
     final on = face.partValue(part) == v;
@@ -323,7 +422,7 @@ class _FaceScreenState extends State<FaceScreen> {
         child: Semantics(
           button: true,
           selected: on,
-          label: locked ? '${item.name}, ${account.money(item.price)}' : item.name,
+          label: locked ? '${item.name}, ${account.money(account.priceOf(item))}' : item.name,
           child: ExcludeSemantics(
             child: Stack(
               alignment: Alignment.center,
@@ -336,7 +435,7 @@ class _FaceScreenState extends State<FaceScreen> {
                   Positioned(
                     bottom: 0,
                     height: 18,
-                    child: PriceTag(text: chips(item.price), icon: Icons.lock_rounded, size: 11),
+                    child: PriceTag(text: chips(account.priceOf(item)), icon: Icons.lock_rounded, size: 11),
                   ),
                 if (v.name == 'none')
                   Positioned(

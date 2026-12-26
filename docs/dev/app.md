@@ -255,6 +255,15 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `test/tabletop/shared_tools_test.dart`.
 - `lib/features/profile/`, `lib/features/settings/`, `lib/features/store/`:
   the buttons atop home (Profile, Store, Settings).
+- **Home's strip** (`features/home/home_strip.dart`): the lines by priority;
+  who's online is refetched at most every 5 min when home shows
+  (`FriendsService.freshen`) and believed for 10. `CrewKeeper` remembers
+  the last party's people.
+- **Store, 1.17**: prices are `shopPrices` in the engine (the referee's too);
+  show `Account.priceOf(item)`, never `item.price` (the day's deal; off in
+  tests: `Shop.deals`). `DiceStyle` / `ChipStyle` (`cosmetics.dart`) apply
+  wherever dice or chips are drawn without a colour of their own. Saved
+  looks: `Account.look`. A new item: its enum value and its price.
 - **Store** (`core/store/`: `shop.dart` `Shop` prices per face part /
   `CardBack` / `TableFelt` (0 = free), `ShopItem` ids like `hat.crown`,
   `Collection` sets (prize + `SetBadge` on the profile); `cosmetics.dart`

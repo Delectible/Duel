@@ -22,6 +22,8 @@ import 'store.dart';
 /// - GET or POST /v1/friends                             -> {code, friends}
 /// - POST /v1/friends/add    {code} | {uid, party?, match?, ticket?} -> {friend}
 /// - POST /v1/friends/remove {uid}                       -> {}
+/// - POST /v1/gift            {to, item, id}               -> {wallet}
+/// - POST /v1/gift/take       {id, had?}                   -> {taken}
 /// - POST /v1/invite         {to, party?, mode?, name, avatar} -> {party}
 /// - POST /v1/games/look    {proof}                      -> {ticket, service, player?} (see [Backups])
 /// - POST /v1/games/keep    {ticket}                     -> {service, link}
@@ -146,6 +148,18 @@ void socialRoutes(
     ..post(
       '/v1/friends/remove',
       (Request q) => call(q, (p, b) => referee.removeFriend(p, '${b['uid'] ?? ''}')),
+    )
+    ..post(
+      '/v1/gift',
+      (Request q) => call(
+        q,
+        (p, b) =>
+            referee.sendGift(p, to: '${b['to'] ?? ''}', item: '${b['item'] ?? ''}', id: '${b['id'] ?? ''}'),
+      ),
+    )
+    ..post(
+      '/v1/gift/take',
+      (Request q) => call(q, (p, b) => referee.takeGift(p, '${b['id'] ?? ''}', had: b['had'] == true)),
     )
     ..post(
       '/v1/invite',

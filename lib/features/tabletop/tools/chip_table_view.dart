@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/online/screen_kind.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/store/cosmetics.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
 import '../../../games/poker/ui/chips.dart';
@@ -58,6 +59,7 @@ class ChipPilePainter extends CustomPainter {
 
   final List<(Color, int)> columns;
   final double chipWidth;
+  final style = ChipStyle.chosen;
 
   double get thick => chipWidth * 0.17;
 
@@ -83,7 +85,8 @@ class ChipPilePainter extends CustomPainter {
   // toString, so every pile would read the same and a recoloured chip
   // wouldn't repaint.
   @override
-  bool shouldRepaint(ChipPilePainter old) => !listEquals(old.columns, columns) || old.chipWidth != chipWidth;
+  bool shouldRepaint(ChipPilePainter old) =>
+      !listEquals(old.columns, columns) || old.chipWidth != chipWidth || old.style != style;
 }
 
 /// [amount] as up to [maxColumns] columns of chips, at most [perColumn]

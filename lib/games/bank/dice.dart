@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../core/store/cosmetics.dart';
 import '../../core/theme/toon.dart';
 
 /// A 3 x 3 rotation (row-major), enough to turn a die in space.
@@ -63,18 +64,21 @@ Turn faceUp(int value) => switch (value) {
 /// a little in front (top, front and a side face, lit from the top left),
 /// in the cartoon look. [angle] turns it on the table.
 class Die extends StatelessWidget {
-  const Die(this.value, {super.key, this.size = 40, this.angle = 0, this.color = Toon.cardFace});
+  const Die(this.value, {super.key, this.size = 40, this.angle = 0, this.color, this.style});
 
   final int value;
   final double size;
   final double angle;
-  final Color color;
+
+  /// A colour of its own (null: your dice, or [style]'s).
+  final Color? color;
+  final DiceStyle? style;
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: CustomPaint(
       size: Size.square(size),
-      painter: CubePainter(Turn.yaw(angle + 0.45) * faceUp(value), color),
+      painter: CubePainter(Turn.yaw(angle + 0.45) * faceUp(value), color, style),
     ),
   );
 }
@@ -82,10 +86,14 @@ class Die extends StatelessWidget {
 /// Paints a die turned by [turn] (world: x right, y away, z up), filling
 /// about [Size.width] across.
 class CubePainter extends CustomPainter {
-  CubePainter(this.turn, this.color);
+  /// In your dice's colours, unless given a [color] (or a [style]) of its own.
+  CubePainter(this.turn, [Color? color, DiceStyle? style])
+    : color = color ?? (style ?? DiceStyle.chosen).color,
+      pip = color == null ? (style ?? DiceStyle.chosen).pip : Toon.inkLight,
+      one = color == null ? (style ?? DiceStyle.chosen).one : Toon.red;
 
   final Turn turn;
-  final Color color;
+  final Color color, pip, one;
 
   // The camera looks down at the table, tilted this far from straight down.
   static final _ct = cos(0.62), _st = sin(0.62);
@@ -158,7 +166,7 @@ class CubePainter extends CustomPainter {
         const Radius.circular(0.2),
       );
       canvas.drawRRect(rr, Paint()..color = face);
-      final pip = Paint()..color = Color.lerp(v == 1 ? Toon.red : ink, Colors.black, (1 - lit) * 0.3)!;
+      final pip = Paint()..color = Color.lerp(v == 1 ? one : this.pip, Colors.black, (1 - lit) * 0.3)!;
       for (final (x, y) in _pips[v]!) {
         canvas.drawCircle(Offset(0.22 + x * 0.28, 0.22 + y * 0.28), v == 1 ? 0.14 : 0.095, pip);
       }
@@ -197,7 +205,7 @@ class CubePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CubePainter old) => !_same(old.turn.m, turn.m) || old.color != color;
+  bool shouldRepaint(CubePainter old) => !_same(old.turn.m, turn.m) || old.color != color || old.pip != pip;
 
   static bool _same(List<double> a, List<double> b) {
     for (var i = 0; i < 9; i++) {

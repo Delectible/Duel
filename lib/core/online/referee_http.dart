@@ -84,7 +84,7 @@ class RefereeHttp {
       r'/v1/cash/[^/]+/(tick|move)',
       r'/v1/bj',
       r'/v1/bj/[^/]+/(tick|move)',
-      r'/v1/(hello|wallet|friends|devices|profile/get)',
+      r'/v1/(hello|wallet|gift|gift/take|friends|devices|profile/get)',
     ])
       RegExp('^$p\$'),
   ];

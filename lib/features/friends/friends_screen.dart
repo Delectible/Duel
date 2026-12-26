@@ -16,6 +16,7 @@ import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
 import '../party/party_screen.dart';
+import '../store/store_screen.dart';
 import '../tabletop/helpers.dart';
 import 'backup.dart';
 import 'invites.dart';
@@ -365,24 +366,30 @@ class _FriendTile extends StatelessWidget {
   final void Function(String?) say;
 
   @override
-  Widget build(BuildContext context) => ContextMenuRegion(
-    items: () => [
-      ContextItem(
-        'Invite ${friend.name}',
-        key: const Key('menu invite'),
-        icon: Icons.send_rounded,
-        onTap: social.friends.busy ? null : () => _invite(context),
-      ),
-      ContextItem(
-        'Remove',
-        key: const Key('menu remove'),
-        icon: Icons.person_remove_rounded,
-        danger: true,
-        onTap: () => _remove(context),
-      ),
-    ],
-    child: _tile(context),
-  );
+  Widget build(BuildContext context) => ContextMenuRegion(items: () => _menu(context), child: _tile(context));
+
+  List<ContextItem> _menu(BuildContext context) => [
+    ContextItem(
+      'Invite ${friend.name}',
+      key: const Key('menu invite'),
+      icon: Icons.send_rounded,
+      onTap: social.friends.busy ? null : () => _invite(context),
+    ),
+    ContextItem(
+      'Give a present',
+      key: const Key('menu gift'),
+      icon: Icons.card_giftcard_rounded,
+      onTap: () =>
+          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StoreScreen(giftTo: friend))),
+    ),
+    ContextItem(
+      'Remove',
+      key: const Key('menu remove'),
+      icon: Icons.person_remove_rounded,
+      danger: true,
+      onTap: () => _remove(context),
+    ),
+  ];
 
   Widget _tile(BuildContext context) => ToonBox(
     key: Key('friend ${friend.name}'),
@@ -435,33 +442,12 @@ class _FriendTile extends StatelessWidget {
             style: Toon.text(15, weight: FontWeight.w700, color: Toon.on(Toon.green)),
           ),
         ),
-        IconButton(
-          key: Key('remove ${friend.name}'),
-          tooltip: 'Remove',
-          icon: Icon(Icons.more_vert_rounded, color: Toon.muted),
-          onPressed: () => _remove(context),
-        ),
+        MoreButton(key: Key('friend menu ${friend.name}'), items: () => _menu(context)),
       ],
     ),
   );
 
-  Future<void> _invite(BuildContext context) async {
-    final error = await social.friends.invite(friend.uid, mode: social.party.inParty ? null : mode);
-    if (error != null) return say(error);
-    say(
-      social.friends.reminded
-          ? 'Reminded ${friend.name} (no second notification).'
-          : 'Invited ${friend.name}. They get a notification to join you.',
-    );
-    if (!context.mounted) return;
-    // Over to your party, to wait for them: a jump (back from the party
-    // goes home, not back here; from the party's own Invite friends, back
-    // to it).
-    final nav = Navigator.of(context);
-    unawaited(
-      jump(nav, Place.party, open: () => nav.push(placeRoute(Place.party, (_) => const PartyScreen()))),
-    );
-  }
+  Future<void> _invite(BuildContext context) => inviteFriend(context, social, friend, say: say, mode: mode);
 
   Future<void> _remove(BuildContext context) async {
     final sure = await showToonDialog<bool>(
@@ -488,6 +474,32 @@ class _FriendTile extends StatelessWidget {
     );
     if (sure == true) say(await social.friends.remove(friend.uid));
   }
+}
+
+/// Asks [friend] to your party (one is made if you're in none), then over to
+/// it to wait for them.
+Future<void> inviteFriend(
+  BuildContext context,
+  Social social,
+  Friend friend, {
+  required void Function(String?) say,
+  String? mode,
+}) async {
+  final error = await social.friends.invite(friend.uid, mode: social.party.inParty ? null : mode);
+  if (error != null) return say(error);
+  say(
+    social.friends.reminded
+        ? 'Reminded ${friend.name} (no second notification).'
+        : 'Invited ${friend.name}. They get a notification to join you.',
+  );
+  if (!context.mounted) return;
+  // Over to your party, to wait for them: a jump (back from the party
+  // goes home, not back here; from the party's own Invite friends, back
+  // to it).
+  final nav = Navigator.of(context);
+  unawaited(
+    jump(nav, Place.party, open: () => nav.push(placeRoute(Place.party, (_) => const PartyScreen()))),
+  );
 }
 
 /// A friend's invite, still standing: Join.

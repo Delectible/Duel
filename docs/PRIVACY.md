@@ -1,6 +1,6 @@
 # Duel privacy policy
 
-_Last updated: 25 December 2026_
+_Last updated: 26 December 2026_
 
 Duel is an app for playing card games against other people online or
 against a bot. To run online games it keeps a small amount of data about
@@ -34,6 +34,8 @@ friends. We keep:
 - a **friend code** and your **friends list** (their account IDs, names
   and faces). Friends see your name, face, whether you're online and
   which game you're in; nobody else does;
+- a **present** you give a friend: what it is, your name, face and account
+  ID, kept with their player until they open it;
 - your **devices**: for each phone, tablet or browser playing as you, a
   random **install ID**, a short name ("Android phone", "iPad",
   "Browser"), its platform, when it was added and last open, and its
@@ -130,7 +132,7 @@ your phone gives us a notification token so we can send them through
 Google's Firebase Cloud Messaging (and, on iPhone, Apple's push service).
 In a browser, the token comes from the browser's own push service. The
 message says who and which game; it goes nowhere else. Your latest
-invite or new friend is also kept for a day, so the app shows it while
+invite, present or new friend is also kept for a day, so the app shows it while
 it's open even without notifications. You can turn them off in your
 phone's or browser's settings; a token that stops working is deleted.
 

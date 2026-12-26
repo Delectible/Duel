@@ -186,8 +186,10 @@ void main() {
     expect(find.byType(PartyScreen), findsNothing);
     expect(find.byType(HomeScreen), findsOneWidget);
     await go(const FriendsScreen());
-    await tester.tap(find.byKey(const Key('remove Sam')));
-    await wait();
+    await tester.tap(find.byKey(const Key('friend menu Sam')));
+    await wait(600);
+    await tester.tap(find.byKey(const Key('menu remove')));
+    await wait(600);
     await tester.tap(find.byKey(const Key('confirm remove')));
     await wait(600);
     expect(find.byKey(const Key('friend Sam')), findsNothing);

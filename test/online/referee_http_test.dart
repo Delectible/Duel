@@ -62,6 +62,8 @@ void main() {
       '/v1/bj/t1/move',
       '/v1/hello',
       '/v1/wallet',
+      '/v1/gift',
+      '/v1/gift/take',
       '/v1/friends',
       '/v1/devices',
       '/v1/profile/get',

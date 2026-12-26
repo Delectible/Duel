@@ -940,6 +940,21 @@ Bots first; online with a party comes later (each needs the referee).
   a bot game offers "Keep for later" (stake still riding); home names that
   game with Continue, and so do lounge games. Its page offers it too; a new
   one ends it, after asking.
+- [~] **91.12 Home's status strip** ("add the home screen status strip"):
+  one line for what matters most now: a present, an invite, a finished
+  challenge, the people from your last party, a friend who's on, a
+  challenge under way, your next boss. Swipe or tap the dots for the rest;
+  it never turns by itself. It took the "Last table" row's place. In a
+  party: presents and finished challenges only.
+- [~] **91.13 Presents for friends** ("gifts for friends"): Give, beside Buy
+  in the Store or from a friend's menu. The giver pays the full price at
+  once; it waits, wrapped, on the friend's home. Had it already: the pips
+  go back to the giver. Friends only, ten a day.
+- [~] **91.14 Dice colours and chip designs**: eight dice, six chips, on every
+  table (chips keep the colours that say what they're worth). The Store's
+  Felts shelf is now Table: Felts, Dice, Chips. A new set, High roller.
+- [~] **91.15 Saved looks and a daily deal**: three faces kept beside yours on
+  the Face page; one thing you don't have 40% off, a new one every day.
 
 ### 90. Coming back to a poker game (requested 2026-12-26)
 

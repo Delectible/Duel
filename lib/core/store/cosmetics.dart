@@ -56,6 +56,166 @@ enum TableFelt {
   }
 }
 
+/// Dice from the store: every die on every table is thrown in the colour you
+/// pick (Bank!, Farkle, Liar's Dice, Mahjong, the dice tray).
+enum DiceStyle {
+  classic('Classic', Toon.cardFace, Toon.inkLight, Toon.red),
+  cherry('Cherry', Color(0xFFD8343C), Colors.white),
+  ocean('Ocean', Color(0xFF2E86D1), Colors.white),
+  mint('Mint', Color(0xFF7FD9B0), Color(0xFF17402F)),
+  tangerine('Tangerine', Color(0xFFFF9A3D), Color(0xFF4A2408)),
+  bubblegum('Bubblegum', Color(0xFFFF9CC8), Color(0xFF7A1650)),
+  grape('Grape', Color(0xFF7A4FD0), Color(0xFFF3E6FF)),
+  midnight('Midnight', Color(0xFF2A2D4C), Color(0xFFF2C14E)),
+  gold('Solid gold', Color(0xFFE9B93C), Color(0xFF4A3208));
+
+  const DiceStyle(this.label, this.color, this.pip, [this._one]);
+
+  final String label;
+  final Color color, pip;
+  final Color? _one;
+
+  /// The lone pip on a one.
+  Color get one => _one ?? pip;
+
+  /// What the dice wear now (the account sets it).
+  static DiceStyle chosen = classic;
+}
+
+/// Chip designs from the store, for poker, Blackjack and the chip bank. The
+/// colours stay what they're worth; only what's stamped on them changes.
+enum ChipStyle {
+  classic('Classic'),
+  candy('Candy stripe'),
+  dots('Dotty'),
+  diamonds('Diamond'),
+  suits('Suited'),
+  stars('Star'),
+  royal('Royal');
+
+  const ChipStyle(this.label);
+
+  final String label;
+
+  static const _gold = Color(0xFFF2C14E);
+
+  /// What the chips wear now (the account sets it).
+  static ChipStyle chosen = classic;
+
+  /// Stripes round a chip's edge (on the half you see), and how wide each
+  /// is (of the chip's width).
+  (int, double) get edge => switch (this) {
+    candy => (9, 0.07),
+    dots => (7, 0.06),
+    royal => (3, 0.16),
+    _ => (5, 0.11),
+  };
+
+  /// What the edge and rim are stamped in, on a chip of [color].
+  Color ink(Color color) => this == royal
+      ? (color == Toon.yellow ? Toon.inkLight : _gold)
+      : (color.computeLuminance() > 0.6 ? Toon.red : Colors.white);
+
+  /// The face of a chip [w] wide seen from a little above, centred at [c]
+  /// (half as tall as it's wide): the rim, and what's in the middle.
+  void paintFace(Canvas canvas, Offset c, double w, Color color) {
+    final stamp = Paint()..color = ink(color);
+    canvas.save();
+    // (Drawn round, squashed to the angle it's seen from.)
+    canvas.translate(c.dx, c.dy);
+    canvas.scale(w, w * 0.5);
+    void rim(int n, void Function(Offset p, double a) mark) {
+      for (var k = 0; k < n; k++) {
+        final a = k * 2 * pi / n + 0.3;
+        mark(Offset(cos(a) * 0.4, sin(a) * 0.4), a);
+      }
+    }
+
+    void spin(Offset p, double a, VoidCallback draw) {
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(a);
+      draw();
+      canvas.restore();
+    }
+
+    void ring(double r, double width, [double alpha = 1]) => canvas.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..color = stamp.color.withValues(alpha: alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width,
+    );
+
+    switch (this) {
+      case classic:
+        break;
+      case candy:
+        rim(
+          12,
+          (p, a) => spin(p, a, () => canvas.drawRect(const Rect.fromLTRB(-0.09, -0.045, 0.09, 0.045), stamp)),
+        );
+        canvas.drawCircle(Offset.zero, 0.15, stamp);
+      case dots:
+        rim(9, (p, _) => canvas.drawCircle(p, 0.052, stamp));
+        ring(0.2, 0.05);
+      case diamonds:
+        rim(6, (p, a) => spin(p, a, () => canvas.drawPath(_diamond(0.085, 0.06), stamp)));
+        canvas.drawPath(_diamond(0.2, 0.16), stamp);
+      case suits:
+        rim(
+          4,
+          (p, a) => spin(p, a, () => canvas.drawRect(const Rect.fromLTRB(-0.07, -0.1, 0.07, 0.1), stamp)),
+        );
+        canvas.drawCircle(Offset.zero, 0.27, stamp);
+        canvas.drawPath(_spade, Paint()..color = Color.lerp(color, Colors.black, 0.55)!);
+      case stars:
+        rim(5, (p, _) => canvas.drawPath(_starAt(p, 0.075), stamp));
+        canvas.drawPath(_starAt(Offset.zero, 0.24), stamp);
+      case royal:
+        ring(0.42, 0.07);
+        ring(0.29, 0.025, 0.8);
+        canvas.drawPath(_crown, stamp);
+    }
+    canvas.restore();
+  }
+
+  static Path _diamond(double w, double h) => Path()
+    ..moveTo(-w, 0)
+    ..lineTo(0, -h)
+    ..lineTo(w, 0)
+    ..lineTo(0, h)
+    ..close();
+
+  static Path _starAt(Offset c, double r) => Path()
+    ..addPolygon([
+      for (var i = 0; i < 10; i++) c + Offset.fromDirection(-pi / 2 + i * pi / 5, i.isEven ? r : r * 0.45),
+    ], true);
+
+  static final _spade = Path()
+    ..moveTo(0, -0.19)
+    ..cubicTo(0.03, -0.08, 0.17, -0.03, 0.17, 0.06)
+    ..cubicTo(0.17, 0.14, 0.06, 0.14, 0.02, 0.08)
+    ..lineTo(0.06, 0.19)
+    ..lineTo(-0.06, 0.19)
+    ..lineTo(-0.02, 0.08)
+    ..cubicTo(-0.06, 0.14, -0.17, 0.14, -0.17, 0.06)
+    ..cubicTo(-0.17, -0.03, -0.03, -0.08, 0, -0.19)
+    ..close();
+
+  static final _crown = Path()
+    ..addPolygon(const [
+      Offset(-0.18, 0.13),
+      Offset(-0.2, -0.1),
+      Offset(-0.09, 0),
+      Offset(0, -0.17),
+      Offset(0.09, 0),
+      Offset(0.2, -0.1),
+      Offset(0.18, 0.13),
+    ], true);
+}
+
 /// A card back's pattern, inside its border.
 class BackPatternPainter extends CustomPainter {
   BackPatternPainter(this.back, {this.gold = false});

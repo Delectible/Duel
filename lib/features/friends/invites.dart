@@ -14,6 +14,7 @@ import '../party/arrival.dart';
 import '../party/lobby.dart';
 import '../party/party_screen.dart';
 import '../party/rematch_notice.dart';
+import '../store/gifts.dart';
 import '../tabletop/helper_session.dart';
 import '../tabletop/helpers.dart';
 import 'friends_screen.dart';
@@ -48,6 +49,7 @@ class _SocialWatcherState extends State<SocialWatcher> {
     _social = social;
     if (social == null) return;
     social.addListener(_changed);
+    social.friends.addListener(_opened);
     _subs
       ..add(social.opened.listen((data) => unawaited(_open(data))))
       ..add(social.received.listen(_show));
@@ -60,8 +62,20 @@ class _SocialWatcherState extends State<SocialWatcher> {
     });
   }
 
+  /// Presents waiting when last looked. Once they're all open, their
+  /// banner has nothing more to say.
+  var _wrapped = 0;
+  void _opened() {
+    final n = _social?.friends.gifts.length ?? 0;
+    if (n == 0 && _wrapped > 0 && _bannerKind == 'gift') _hideBanner();
+    _wrapped = n;
+  }
+
+  String? _bannerKind;
+
   void _unwatch() {
     _social?.removeListener(_changed);
+    _social?.friends.removeListener(_opened);
     for (final s in _subs) {
       unawaited(s.cancel());
     }
@@ -109,6 +123,13 @@ class _SocialWatcherState extends State<SocialWatcher> {
         await openInvite(context, party, data);
       case 'friend':
         _jump(Place.friends, const FriendsScreen());
+      case 'gift':
+        // Right here, over whatever's on (a game stays where it is). Just
+        // launched: the present may still be on its way.
+        if (_social?.friends.gifts.isEmpty ?? true) {
+          await Future<void>.delayed(const Duration(seconds: 2));
+        }
+        if (mounted) await openGifts(context);
       case 'start' || 'turn' || 'rematch':
         // In that party: its game opens by itself (home's watcher); the
         // host's rematch notice shows there by itself.
@@ -144,6 +165,7 @@ class _SocialWatcherState extends State<SocialWatcher> {
         onClose: _hideBanner,
       ),
     );
+    _bannerKind = kind;
     overlay.insert(_banner!);
     _bannerTimer = Timer(const Duration(seconds: 10), _hideBanner);
   }
@@ -174,7 +196,8 @@ class InviteBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final invite = note.data['kind'] == 'invite';
     // The party was ended: nothing to open.
-    final ended = note.data['kind'] == 'ended' || note.data['kind'] == 'test';
+    final ended = const {'ended', 'test', 'giftback'}.contains(note.data['kind']);
+    final gift = note.data['kind'] == 'gift';
     return Positioned(
       top: 0,
       left: 0,
@@ -196,6 +219,8 @@ class InviteBanner extends StatelessWidget {
                       Icon(
                         invite
                             ? Icons.celebration_rounded
+                            : gift || note.data['kind'] == 'giftback'
+                            ? Icons.card_giftcard_rounded
                             : ended
                             ? Icons.waving_hand_rounded
                             : Icons.person_add_alt_1_rounded,
@@ -227,10 +252,17 @@ class InviteBanner extends StatelessWidget {
                       if (!ended)
                         ToonButton(
                           key: const Key('banner open'),
-                          color: invite ? Toon.green : Toon.card,
+                          color: invite || gift ? Toon.green : Toon.card,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           onPressed: onOpen,
-                          child: Text(invite ? 'Join' : 'See', style: Toon.text(16, weight: FontWeight.w700)),
+                          child: Text(
+                            invite
+                                ? 'Join'
+                                : gift
+                                ? 'Open'
+                                : 'See',
+                            style: Toon.text(16, weight: FontWeight.w700),
+                          ),
                         ),
                       IconButton(
                         key: const Key('banner close'),

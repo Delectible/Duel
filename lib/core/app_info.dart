@@ -27,7 +27,8 @@ class AppInfo {
       'One switch turns the whole poker lounge to five-card draw. '
       'Extra Hard bots, if you dare. '
       'Improve your game picks one thing to work on, and every game ends in style. '
-      'The store has a record shop, and you can try on a whole new face. '
+      'The store has a record shop, dice, chips, a daily deal and presents for friends. '
+      'Home shows who is on and what is next. '
       'Auto Skip hurries the bots. Leave a game and keep it for later. '
       'Every game has its own way in. '
       'Poker bots sometimes show their cards, and remember you when you return.';
@@ -40,7 +41,7 @@ class AppInfo {
         'Five-card draw all over the lounge',
         'Extra Hard',
         'One thing to work on after every game',
-        'A record shop',
+        'A record shop, presents, dice and chips',
         'Auto Skip',
         'Keep a game for later',
         'A way in for every game',

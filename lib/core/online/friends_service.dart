@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../avatars/faces.dart';
+import '../store/shop.dart';
 import 'party.dart';
 
 /// A friend, as the referee last heard from their phone.
@@ -97,6 +100,45 @@ class PendingInvite {
   }
 }
 
+/// A present from a friend, still wrapped (on your own player document,
+/// which the app follows).
+@immutable
+class Gift {
+  const Gift({
+    required this.id,
+    required this.item,
+    required this.from,
+    required this.at,
+    this.uid,
+    this.avatar = const Avatar(),
+  });
+
+  final String id;
+  final ShopItem item;
+
+  /// Who gave it (no [uid]: they've deleted their data since).
+  final String from;
+  final String? uid;
+  final Avatar avatar;
+  final DateTime at;
+
+  /// Null: something this version of Duel doesn't know (it waits for the
+  /// update).
+  static Gift? fromJson(String id, Map<Object?, Object?> j) {
+    final item = Shop.byId['${j['item']}'];
+    if (item == null) return null;
+    final face = j['face'], at = j['at'];
+    return Gift(
+      id: id,
+      item: item,
+      from: '${j['name'] ?? 'A friend'}',
+      uid: j['uid'] as String?,
+      avatar: face is Map && face.isNotEmpty ? Avatar.fromJson(face.cast<String, dynamic>()) : const Avatar(),
+      at: DateTime.fromMillisecondsSinceEpoch(at is int ? at : 0),
+    );
+  }
+}
+
 /// Your friends: the list (with who's online), adding by code or from a
 /// party, removing, and inviting a friend into your party. All through the
 /// referee (nobody reads anyone else's documents).
@@ -141,6 +183,69 @@ class FriendsService extends ChangeNotifier {
     'avatar': party.account.avatar.toJson(),
   };
 
+  /// Presents still wrapped, oldest first.
+  List<Gift> gifts = const [];
+
+  /// Your own player document has changed ([d]): the presents on it.
+  void heard(Doc? d) {
+    final waiting = d?['gifts'];
+    final next = [
+      if (waiting is Map)
+        for (final MapEntry(:key, :value) in waiting.entries)
+          if (value is Map && !_taking.contains('$key')) ?Gift.fromJson('$key', value),
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    if (listEquals([for (final g in next) g.id], [for (final g in gifts) g.id])) return;
+    gifts = next;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Presents opened here, while the referee hears about it.
+  final _taking = <String>{};
+
+  /// Opens [gift]: it's yours (true: you had it already, so its pips go
+  /// back to them). Kept on this phone first; no connection only means the
+  /// referee hears about it the next time.
+  bool open(Gift gift) {
+    final had = party.account.receive(gift.item, gift.id);
+    _taking.add(gift.id);
+    gifts = [
+      for (final g in gifts)
+        if (g.id != gift.id) g,
+    ];
+    notifyListeners();
+    party.backend
+        .call('/v1/gift/take', {'id': gift.id, 'had': had})
+        .then(
+          (_) {},
+          onError: (Object _) {
+            // Still there next time, and opening it again changes nothing.
+            _taking.remove(gift.id);
+          },
+        );
+    return had;
+  }
+
+  /// Gives friend [uid] the [item], from your pips. [id] is this present's
+  /// own: the same one again (after an error) is never paid twice.
+  Future<String?> give(String uid, ShopItem item, String id) => _run(() async {
+    await party.signedIn();
+    // What bot games won since the last report counts too.
+    await party.syncWallet();
+    final r = await party.backend.call('/v1/gift', {..._me, 'to': uid, 'item': item.id, 'id': id});
+    if (r['wallet'] case final Map<Object?, Object?> w) party.account.walletHeard(w.cast());
+  });
+
+  /// When the list was last fetched: who's online is only as true as this.
+  DateTime? at;
+
+  /// Fetches the list if it's older than [age].
+  void freshen([Duration age = const Duration(minutes: 5)]) {
+    final last = at;
+    if (party.uid == null || (last != null && DateTime.now().difference(last) < age)) return;
+    at = DateTime.now();
+    unawaited(refresh());
+  }
+
   /// Fetches the list. Returns an error to show, or null.
   Future<String?> refresh() => _run(() async {
     await party.signedIn();
@@ -149,6 +254,7 @@ class FriendsService extends ChangeNotifier {
     code = r['code'] as String? ?? code;
     _invites = [for (final i in (r['invites'] as List?) ?? const []) PendingInvite.fromJson(i as Map)];
     loaded = true;
+    at = DateTime.now();
     _added.removeWhere((uid) => list.any((f) => f.uid == uid));
   }, quiet: true);
 

@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:duel/core/store/shop.dart';
 import 'package:flutter/services.dart';
 
 /// Tests measure and draw text with the real fonts: the bundled Fredoka and
 /// the Material icons from the Flutter SDK running the tests. Layout checks
 /// then catch overflows the phone would show.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  // The day's deal changes with the date: prices stay put here.
+  Shop.deals = false;
   final fredoka = FontLoader('Fredoka');
   for (final w in ['Medium', 'SemiBold', 'Bold']) {
     final f = File('assets/fonts/Fredoka-$w.ttf');

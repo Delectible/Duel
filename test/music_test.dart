@@ -74,7 +74,7 @@ void main() {
 
   test('the first five tracks are free, the rest 1,500', () {
     for (final t in Track.values) {
-      expect(Shop.trackPrices[t] ?? 0, t.index < Track.lateDeal.index ? 0 : 1500, reason: t.name);
+      expect(ShopItem.ofTrack(t).price, t.index < Track.lateDeal.index ? 0 : 1500, reason: t.name);
     }
   });
 }
