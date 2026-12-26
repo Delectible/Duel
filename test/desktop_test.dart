@@ -16,6 +16,7 @@ import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/friends/friends_screen.dart';
 import 'package:duel/features/home/home_screen.dart';
 import 'package:duel/features/party/party_screen.dart';
+import 'package:duel/features/profile/face_screen.dart';
 import 'package:duel/features/profile/profile_screen.dart';
 import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
@@ -138,6 +139,10 @@ void main() {
           ('settings', const SettingsScreen()),
           ('performance', const PerformanceScreen()),
           ('store', const StoreScreen(tab: StoreTab.face)),
+          ('store_records', const StoreScreen(tab: StoreTab.music)),
+          ('store_gameplay', const StoreScreen(tab: StoreTab.gameplay)),
+          ('store_sets', const StoreScreen(tab: StoreTab.sets)),
+          ('face', const FaceScreen()),
           ('store_music', const StoreScreen(tab: StoreTab.music)),
           ('lounge', const LoungeScreen()),
           ('cash_lobby', CashLobbyScreen(now: () => 0)),

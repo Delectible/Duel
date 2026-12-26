@@ -5,6 +5,7 @@ import 'package:duel/core/theme/toon.dart';
 import 'package:duel/core/sound/sound.dart';
 import 'package:duel/core/store/shop.dart';
 import 'package:duel/features/profile/profile_screen.dart';
+import 'package:duel/features/profile/face_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
 import 'package:duel/features/settings/settings_screen.dart';
 import 'package:duel/core/web/desktop.dart';
@@ -44,7 +45,17 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // Every part has a tab with every option.
+      await shot(tester, 'profile_top_$phone');
+      await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      await shot(tester, 'profile_$phone');
+      await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+
+      // Your face, on a page of its own: every part has a tab with every
+      // option.
+      await tap('change face');
+      expect(find.byType(FaceScreen), findsOneWidget);
       for (final part in FacePart.values) {
         await tap('tab ${part.name}');
         expect(find.byKey(Key('grid ${part.name}')), findsOneWidget);
@@ -75,37 +86,53 @@ void main() {
       );
       await shot(tester, 'profile_picker_$phone');
       expect(a.persona.avatar, a.avatar);
-      await tester.drag(find.byType(ListView).first, const Offset(0, 1000));
-      await tester.pumpAndSettle();
-      await shot(tester, 'profile_top_$phone');
-
-      await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
-      await tester.pumpAndSettle();
-      await shot(tester, 'profile_$phone');
+      expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('a locked part opens the store on it', (tester) async {
-    usePhone(tester, phones.values.first);
-    final a = Account();
-    await tester.pumpWidget(_wrap(const ProfileScreen(), a));
+  testWidgets('parts you do not own: tried on together, bought together, or taken off', (tester) async {
+    usePhone(tester, phones['small']!);
+    final a = Account()..setBalance(1250);
+    await tester.pumpWidget(_wrap(const FaceScreen(), a));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('tab hat')));
-    await tester.tap(find.byKey(const Key('tab hat')));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('pick hat crown')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('pick hat crown')));
-    await tester.pumpAndSettle();
-    expect(find.byType(StoreScreen), findsOneWidget);
-    expect(a.avatar.hat, isNot(Hat.crown));
-    expect(find.text('Crown'), findsOneWidget);
+    final was = a.avatar;
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('tab hat');
+    await tap('pick hat crown');
+    expect(a.avatar, was, reason: 'only tried on');
+    expect(find.text('Buy'), findsOneWidget);
+    await tap('tab extra');
+    await tap('pick extra monocle');
+    expect(find.text('Crown, Monocle'), findsOneWidget);
+    expect(find.text('Need 150 pips more'), findsOneWidget);
+    await shot(tester, 'face_try_small');
+    await tap('pick extra shades');
+    expect(find.text('Buy all 2'), findsOneWidget);
+    await tap('buy look');
+    expect(a.avatar.hat, Hat.crown);
+    expect(a.avatar.extra, Extra.shades);
+    expect(a.balance, 50);
+    // Undo: the face from before (they stay yours).
+    await tap('undo face');
+    expect(a.avatar, was);
+    expect(a.owns(Shop.byId['hat.crown']!), isTrue);
+    // Undo with something tried on only takes it off.
+    await tap('pick extra monocle');
+    await tap('undo face');
+    expect(find.byKey(const Key('buy look')), findsNothing);
+    expect(tester.widget<ToonButton>(find.byKey(const Key('undo face'))).onPressed, isNull);
   });
 
   testWidgets('Surprise me changes the face', (tester) async {
     usePhone(tester, phones.values.first);
     final a = Account();
-    await tester.pumpWidget(_wrap(const ProfileScreen(), a));
+    await tester.pumpWidget(_wrap(const FaceScreen(), a));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('surprise me')));
     await tester.pumpAndSettle();

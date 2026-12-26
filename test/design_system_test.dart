@@ -242,12 +242,11 @@ void main() {
     await tester.pumpWidget(_app(const StoreScreen(key: Key('again')), a));
     await tester.pumpAndSettle();
     expect(find.text('Buy all 0'), findsNothing);
-    expect(find.textContaining('felts'), findsNothing);
-    expect(tester.widget<ToonChoice>(find.byKey(const Key('store felts'))).on, isTrue);
+    expect(tester.widget<Tappable>(find.byKey(const Key('store felts'))).selected, isTrue);
     // Sent to a shelf (a locked part): that one, whatever was last.
     await tester.pumpWidget(_app(const StoreScreen(key: Key('sent'), tab: StoreTab.music), a));
     await tester.pumpAndSettle();
-    expect(tester.widget<ToonChoice>(find.byKey(const Key('store music'))).on, isTrue);
+    expect(tester.widget<Tappable>(find.byKey(const Key('store music'))).selected, isTrue);
   });
 
   testWidgets('a small phone: the difficulty keeps room for its word; the tools have one short line', (

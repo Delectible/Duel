@@ -6,6 +6,7 @@ import 'package:duel/core/store/cosmetics.dart';
 import 'package:duel/core/store/daily.dart';
 import 'package:duel/core/store/shop.dart';
 import 'package:duel/core/theme/toon.dart';
+import 'package:duel/features/profile/face_screen.dart';
 import 'package:duel/features/store/store_screen.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
@@ -152,6 +153,15 @@ void main() {
       await tap('store face');
       await tap('shelf hat');
       await tap('item hat.cowboy');
+      await tap('shelf extra');
+      await tap('item extra.shades');
+      expect(find.byKey(const Key('buy look')), findsOneWidget);
+      await shot(tester, 'store_look_$phone');
+      await tap('item extra.shades');
+      expect(find.byKey(const Key('buy look')), findsNothing, reason: 'tapped again: off');
+      await tap('shelf hat');
+      await tap('item hat.cowboy');
+      await tap('item hat.cowboy');
       // Tried on, not bought.
       expect(a.avatar.hat, isNot(Hat.cowboy));
       await tester.ensureVisible(find.byKey(const Key('buy')));
@@ -169,6 +179,8 @@ void main() {
       await tap('store felts');
       await tap('item felt.midnight');
       await shot(tester, 'store_felts_$phone');
+      await tap('store gameplay');
+      await shot(tester, 'store_gameplay_$phone');
       await tap('store sets');
       await shot(tester, 'store_sets_$phone');
 
@@ -182,6 +194,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(a.music, isNot(Track.ghostLight));
       expect(find.byTooltip('Listen'), findsOneWidget);
+      await shot(tester, 'store_shop_$phone');
+      await tester.ensureVisible(find.byKey(const Key('listen')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('listen')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byTooltip('Stop'), findsOneWidget);
@@ -235,6 +250,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(Shop.forSale(ItemKind.music).every(a.owns), isTrue);
     expect(a.music, music);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('leaving Face shows none of its part buttons on the next shelf; nothing moves', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final a = Account()..setBalance(1000000);
+    await tester.pumpWidget(_wrap(const StoreScreen(tab: StoreTab.face), a));
+    await tester.pumpAndSettle();
+    final parts = tester.getRect(find.byKey(const Key('shelf hat')));
+    final nav = tester.getRect(find.byKey(const Key('store daily')));
+    // Everything on the shelf bought: the parts stay where they were.
+    await tester.tap(find.byKey(const Key('buy all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('buy all yes')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('buy all')), findsNothing);
+    expect(tester.getRect(find.byKey(const Key('shelf hat'))), parts);
+    await tester.tap(find.byKey(const Key('shelf eyes')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('buy all')), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('shelf hat'))), parts);
+    await tester.tap(find.byKey(const Key('store daily')));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byKey(const Key('shelf hat')), findsNothing);
+      expect(tester.getRect(find.byKey(const Key('store daily'))), nav);
+    }
+  });
+
+  testWidgets('Extra Hard: bought once, kept, and merged like everything you own', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final store = MemoryStore();
+    final a = Account(store: store)..setBalance(9000);
+    await tester.pumpWidget(_wrap(const StoreScreen(tab: StoreTab.gameplay), a));
+    await tester.pumpAndSettle();
+    expect(find.text('1,000 pips to go'), findsOneWidget);
+    expect(a.buyExtraHard(), isFalse);
+    a.setBalance(10500);
+    await tester.pumpAndSettle();
+    await shot(tester, 'store_gameplay_afford');
+    await tester.tap(find.byKey(const Key('buy extra_hard')));
+    await tester.pumpAndSettle();
+    expect(a.hasExtraHard, isFalse, reason: 'asks first');
+    await tester.tap(find.byKey(const Key('buy extra_hard yes')));
+    await tester.pumpAndSettle();
+    expect(a.hasExtraHard, isTrue);
+    expect(a.balance, 500);
+    expect(Account(store: store).hasExtraHard, isTrue);
+  });
+
+  testWidgets('a set finished in one go', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final a = Account()..setBalance(5000);
+    await tester.pumpWidget(_wrap(const StoreScreen(tab: StoreTab.sets), a));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('finish pirate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('buy all yes')));
+    await tester.pumpAndSettle();
+    expect(a.collectionsDone.map((c) => c.id), ['pirate']);
+    expect(find.byKey(const Key('finish pirate')), findsNothing);
+  });
+
+  testWidgets('dark, and a desktop window', (tester) async {
+    addTearDown(() => Toon.dark = false);
+    for (final (name, size, dark) in [
+      ('dark', phones['pixel9pro']!, true),
+      ('desktop', const Size(1440, 900), false),
+    ]) {
+      usePhone(tester, size);
+      Toon.dark = dark;
+      final a = Account()..setBalance(3000);
+      for (final t in [StoreTab.face, StoreTab.music, StoreTab.gameplay, StoreTab.sets]) {
+        await tester.pumpWidget(_wrap(StoreScreen(key: ValueKey('$name$t'), tab: t), a));
+        await tester.pumpAndSettle();
+        await shot(tester, 'store_${name}_${t.name}');
+      }
+      await tester.pumpWidget(_wrap(FaceScreen(key: ValueKey(name)), a));
+      await tester.pumpAndSettle();
+      await shot(tester, 'store_${name}_faces');
+      expect(tester.takeException(), isNull);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 
