@@ -213,7 +213,6 @@ class OnlineCashController extends PokerController {
       }
       final k = inHand?.indexOf(s) ?? -1;
       final stack = inHand == null ? seat.stack : (k >= 0 ? stacks![k] : 0);
-      final was = personas[l];
       final persona = l == 0
           ? you
           : seat.bot
@@ -223,7 +222,7 @@ class OnlineCashController extends PokerController {
               look: Look.headband,
               avatar: seat.avatar == null ? Avatar.forName(seat.name) : Avatar.fromJson(seat.avatar!),
             );
-      if (was.name != persona.name) reads.players[l] = PlayerReads();
+      _sitReads(l, persona.name);
       personas[l] = persona;
       table.sit(l, persona.name, stack);
     }
@@ -906,7 +905,7 @@ class OnlineCashController extends PokerController {
   void _moveTo(int at) {
     _mySeat = at;
     for (var l = 0; l < cashSeats; l++) {
-      reads.players[l] = PlayerReads();
+      _sitReads(l, '');
     }
     _cursor = 0;
     _played = null;

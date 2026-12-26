@@ -207,12 +207,12 @@ class _TiersState extends State<_Tiers> {
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    final busy = account.loungeGame != null;
+    final busy = account.loungeGame('tournament') != null;
     final mainOpen = account.tourneyRecord(TournamentTier.regular.name).cashes > 0;
     return Column(
       key: const Key('tournament tiers'),
       children: [
-        ContinueLoungeGame(pace: pace),
+        ContinueLoungeGame('tournament', pace: pace),
         // Hold'em or five-card draw: the same switch as the Sit & Go's.
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -308,12 +308,12 @@ class _LadderState extends State<_Ladder> {
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    final busy = account.loungeGame != null;
+    final busy = account.loungeGame('bosses') != null;
     final finale = FinalTable.open(account.bossesBeaten);
     return Column(
       key: const Key('boss ladder'),
       children: [
-        ContinueLoungeGame(pace: pace),
+        ContinueLoungeGame('bosses', pace: pace),
         // Just unlocked: a word of warning (once), pointing the way.
         if (finale && !account.sawTip(FinalTable.tip))
           _FinaleTip(
@@ -481,14 +481,17 @@ class _FinaleTip extends StatelessWidget {
 /// "Continue" for the lounge game left mid-way (the app closed): on the
 /// lounge and on its mode's page.
 class ContinueLoungeGame extends StatelessWidget {
-  const ContinueLoungeGame({super.key, this.pace = 1});
+  const ContinueLoungeGame(this.kind, {super.key, this.pace = 1});
+
+  /// `bosses` or `tournament`: each page offers its own only.
+  final String kind;
 
   final double pace;
 
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    final game = LoungeGame.fromSave(account.loungeGame);
+    final game = LoungeGame.fromSave(account.loungeGame(kind));
     if (game == null) return const SizedBox.shrink();
     final left = game.tier != null && game.saved != null ? Tournament.fromJson(game.saved!).left : null;
     return Container(

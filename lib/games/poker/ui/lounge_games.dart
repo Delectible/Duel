@@ -128,6 +128,23 @@ class Boss {
           'Dang. Should\'ve folded that one.',
           'Next time, partner.',
         ],
+        again: [
+          "Well look who it is! Lady Luck asked about you.",
+          "Pull up a chair, partner. I'm feelin' it tonight.",
+        ],
+        back: [
+          "There you are! I didn't peek. Much.",
+          "Lady Luck held your seat, partner.",
+          "Deal 'em! I've been sittin' on a feelin'.",
+        ],
+        backAhead: [
+          "Look at this pile! And I ain't folded once.",
+          "Luck kept my chips warm while you were out.",
+        ],
+        backBehind: [
+          "You left with my chips, partner. I noticed.",
+          "I'm behind, but my card's comin'. Always is.",
+        ],
       ),
       quirk: Quirk.callsRivers,
       habit: 'Calls every river. Never folds a draw.',
@@ -155,6 +172,20 @@ class Boss {
           'You remind me of my late husband.',
           'Oh my. Good for you.',
         ],
+        again: ["There you are, dear. The kettle's on.", "Sit, sit. You look thin. Have a biscuit."],
+        back: [
+          "Welcome back, dear. Your tea went cold.",
+          "I knitted a whole sleeve while you were gone.",
+          "Now then, where were we, dear?",
+        ],
+        backAhead: [
+          "I tidied my chips, dear. There are rather a lot.",
+          "No hurry, dear. I'm quite comfortable.",
+        ],
+        backBehind: [
+          "My, what a lot of chips you have, dear.",
+          "You're doing well, dear. Don't get careless.",
+        ],
       ),
       quirk: Quirk.trapsNeverBluffs,
       habit: 'Never bluffs, but traps with monsters.',
@@ -177,6 +208,14 @@ class Boss {
             : 'YOU! ${y > 0 ? 'You sank me last time. Revenge!' : 'Back to walk the plank?'}',
         beatYou: ['Overboard with ye!', 'CHAOS REIGNS!', 'Raise, raise, and RAISE!'],
         lostToYou: ['Blast! Sunk by a landlubber!', 'Mutiny! Rematch!', 'Arr... fair winds.'],
+        again: ["ALL HANDS! The landlubber's back!", "I smell chips! YOUR chips! RAISE!"],
+        back: [
+          "BACK TO YER STATION!",
+          "I raised FOUR times while ye were gone!",
+          "Man overboard, and back aboard! DEAL!",
+        ],
+        backAhead: ["The treasure's MINE! Come and get it!", "Me hold is full o' yer chips! HAR!"],
+        backBehind: ["That's MY treasure ye're sittin' on!", "I be sinkin'? NEVER! RAISE!"],
       ),
       quirk: Quirk.raisesEverything,
       habit: 'Raises almost every hand.',
@@ -196,6 +235,10 @@ class Boss {
         hello: (t, y) => t + y == 0 ? '…' : '… (tips an invisible hat)',
         beatYou: ['… (waves goodbye)', '… (bows deeply)', '… (mimes a tiny violin)'],
         lostToYou: ['… (wipes away a tear)', '… (claps silently)', '… (mimes a wall, then walks into it)'],
+        again: ["… (pulls out an invisible chair for you)", "… (polishes an invisible coin)"],
+        back: ["… (taps an invisible watch)", "… (unfreezes)", "… (mimes dusting off your seat)"],
+        backAhead: ["… (hugs a very large, real pile of chips)", "… (strains to lift an invisible trophy)"],
+        backBehind: ["… (peers at your chips through invisible binoculars)", "… (turns out empty pockets)"],
       ),
       quirk: Quirk.noTells,
       habit: 'No tells at all: always takes the same time.',
@@ -217,6 +260,17 @@ class Boss {
             : 'Welcome back. ${y > 0 ? 'You won once. I have studied that game.' : 'I know you better every time.'}',
         beatYou: ['As I foresaw.', 'Your cards told me everything.', 'The cards never lie to me.'],
         lostToYou: ['This… I did not foresee.', 'Remarkable. You have changed.', 'The student surpasses me.'],
+        again: ["You are four minutes late. As I foresaw.", "Sit. I have dreamt of this hand."],
+        back: [
+          "I knew you would return. At this very moment.",
+          "I went over your last hands. Twice.",
+          "Where were we? Do not tell me. I know.",
+        ],
+        backAhead: [
+          "Your chips are still with me. They like it here.",
+          "I have seen how this ends. You may still play.",
+        ],
+        backBehind: ["You lead. The cards say it will not last.", "Enjoy those chips. I am only waiting."],
       ),
       quirk: Quirk.studiesYou,
       habit: 'Studies how you play and adapts mid-game.',
@@ -256,13 +310,49 @@ double rivalMemoryWeight(Difficulty d) => switch (d) {
 
 /// What a rival or boss says about how it remembers you playing (null:
 /// it hasn't seen enough of you yet).
-String? memoryLine(ReadMemory memory) {
+/// [rng] picks one of a few ways to say it (null: the first).
+String? memoryLine(ReadMemory memory, [Random? rng]) {
+  String say(List<String> ways) => ways[rng?.nextInt(ways.length) ?? 0];
   if (memory.hands < 12) return null;
   final r = memory.reads;
-  if (r.facedBets >= 8 && r.foldToBetRate > 0.6) return 'Still folding when someone bets? I remember.';
-  if (r.aggressiveShowdowns >= 3 && r.bluffRate > 0.35) return "I haven't forgotten your bluffs.";
-  if (r.vpipRate > 0.45) return 'Still playing every hand, I see.';
-  if (r.vpipRate < 0.18) return 'Waiting for aces again? I know your game.';
-  if (r.aggression > 2.5) return 'You like to push people around. Not me.';
-  return "I've been studying how you play.";
+  if (r.facedBets >= 8 && r.foldToBetRate > 0.6) {
+    return say(const [
+      'Still folding when someone bets? I remember.',
+      'One good bet and you run. I remember.',
+      'You fold too easily, you know.',
+    ]);
+  }
+  if (r.aggressiveShowdowns >= 3 && r.bluffRate > 0.35) {
+    return say(const [
+      "I haven't forgotten your bluffs.",
+      "I won't believe every bet this time.",
+      'You bluff more than you think.',
+    ]);
+  }
+  if (r.vpipRate > 0.45) {
+    return say(const [
+      'Still playing every hand, I see.',
+      'Any two cards will do for you, right?',
+      'You never could sit a hand out.',
+    ]);
+  }
+  if (r.vpipRate < 0.18) {
+    return say(const [
+      'Waiting for aces again? I know your game.',
+      'When you play, I run. I know you.',
+      'So patient. It gives you away.',
+    ]);
+  }
+  if (r.aggression > 2.5) {
+    return say(const [
+      'You like to push people around. Not me.',
+      'Bet, bet, bet. I know how you work.',
+      "Push all you like. I'll push back.",
+    ]);
+  }
+  return say(const [
+    "I've been studying how you play.",
+    "You're hard to read. I'm working on it.",
+    'I took notes last time.',
+  ]);
 }

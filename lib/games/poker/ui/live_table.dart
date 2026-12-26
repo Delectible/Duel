@@ -159,7 +159,7 @@ class LiveTableController extends PokerController implements TourneyView {
         continue;
       }
       final persona = feed.persona(e);
-      if (personas[l].name != persona.name) reads.players[l] = PlayerReads();
+      _sitReads(l, persona.name);
       personas[l] = persona;
       _table.sit(l, e.name, lh == null ? stack! : lh.stacks[k]);
     }

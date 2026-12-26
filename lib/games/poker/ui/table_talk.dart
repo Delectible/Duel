@@ -46,6 +46,12 @@ enum Talk {
   /// Its own bluff was called, and the cards are on the table.
   caught,
 
+  /// Everyone folded to it and it shows them: it had nothing.
+  showBluff,
+
+  /// The same, with a big hand.
+  showStrong,
+
   /// You were down to your last few blinds, and look at you now.
   comeback,
 
@@ -420,7 +426,67 @@ const _rareLines = <BotStyle, Map<Talk, List<String>>>{
   },
 };
 
+/// Turning their cards up when they didn't have to, in each voice.
+const _showLines = <BotStyle, Map<Talk, List<String>>>{
+  BotStyle.rookie: {
+    Talk.showBluff: ["I had nothing! Is that allowed?", "I can't believe that worked!"],
+    Talk.showStrong: ["See? I really had it!", "I just wanted you to see them."],
+  },
+  BotStyle.rock: {
+    Talk.showBluff: ["Once a year.", "Don't get used to it."],
+    Talk.showStrong: ["I had it.", "As always."],
+  },
+  BotStyle.shark: {
+    Talk.showBluff: ["You folded to this.", "Read it and weep."],
+    Talk.showStrong: ["You got off lightly.", "Good fold. For once."],
+  },
+  BotStyle.maniac: {
+    Talk.showBluff: ["HAHA! NOTHING! I had NOTHING!", "Look at this garbage! I WON!"],
+    Talk.showStrong: ["And you thought I was kidding!", "BOOM! Real ones!"],
+  },
+  BotStyle.grinder: {
+    Talk.showBluff: ["The numbers liked it.", "It only has to work one time in three."],
+    Talk.showStrong: ["For your notes.", "Standard."],
+  },
+  BotStyle.fish: {
+    Talk.showBluff: ["Oops, wrong hand!", "I thought that was a flush."],
+    Talk.showStrong: ["Look, pretty ones!", "Why did you all go?"],
+  },
+  BotStyle.trapper: {
+    Talk.showBluff: ["Did I look nervous?", "The other kind of trap."],
+    Talk.showStrong: ["You nearly walked in.", "Next time, stay a while."],
+  },
+  BotStyle.bully: {
+    Talk.showBluff: ["That's all it took. Pathetic.", "I didn't even look at them."],
+    Talk.showStrong: ["Smart. Stay scared.", "You don't want any of this."],
+  },
+  BotStyle.sheriff: {
+    Talk.showBluff: ["Case closed. No evidence.", "I'd have arrested me for that."],
+    Talk.showStrong: ["The evidence.", "All above board, folks."],
+  },
+  BotStyle.nit: {
+    Talk.showBluff: ["I need to lie down.", "Please forget you saw that."],
+    Talk.showStrong: ["I waited two hours for these.", "And nobody paid me."],
+  },
+  BotStyle.gambler: {
+    Talk.showBluff: ["The house always bluffs!", "Double or nothing? I had nothing!"],
+    Talk.showStrong: ["Jackpot, and no customers!", "You'd have lost the farm."],
+  },
+  BotStyle.copycat: {
+    Talk.showBluff: ["Learned that one from you.", "Your trick. Works nicely."],
+    Talk.showStrong: ["Even I get my own cards sometimes.", "You'd have shown them too."],
+  },
+  BotStyle.wildcard: {
+    Talk.showBluff: ["Huh. So that's what I had.", "Surprise! To me as well."],
+    Talk.showStrong: ["Oh, these are good, aren't they?", "Didn't see that coming, did you?"],
+  },
+};
+
 String talkLine(BotStyle style, Talk talk, Random rng) {
-  final options = _lines[style]?[talk] ?? _rareLines[style]?[talk] ?? _tourneyLines[style]![talk]!;
+  final options =
+      _lines[style]?[talk] ??
+      _rareLines[style]?[talk] ??
+      _showLines[style]?[talk] ??
+      _tourneyLines[style]![talk]!;
   return options[rng.nextInt(options.length)];
 }

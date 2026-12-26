@@ -522,6 +522,16 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
 - `lib/features/preview/`: every game tile opens `GamePreviewScreen`
   (rules, time, sample board, Play! / Nevermind). Only Play! counts; in a
   party it will be the vote / pick, browsing never is.
+- **A poker game left mid-way**: `snapshot()` is the table, `notes()` /
+  `takeNotes()` what it has seen (reads by name, history, decisions, story,
+  the boss's last lines), kept apart in `Account.tableNotes` (this device
+  only, last four tables; the save carries its `id`). Saved by `afterHand`,
+  which also runs in `start()` before the first hand. `Account.loungeGame(
+  kind)` holds one `bosses` and one `tournament`. Where people come and go,
+  `_sitReads(seat, name)` hands each their own read.
+- **Bots showing off**: `duel_engine/poker/show_off.dart` (`showOffChance` by
+  style, cards, pot). Offline `_showOff`; online the referee decides and
+  sends it as `showed`, like a person's.
 - **Five-card draw**: `PokerVariant.draw` through the same engine
   (`PokerHand.drawing`, `Move.swap(mask)`, streets preflop → swap → river),
   bots in `draw_bot.dart`, `PokerController.isDraw / yourSwap / yourOrder`,

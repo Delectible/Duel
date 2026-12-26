@@ -47,8 +47,8 @@ class LoungeScreen extends StatelessWidget {
       // Who you're playing with, as on home (it keeps its own colours).
       const ConnectionBar(),
       const SizedBox(height: 18),
-      // A boss or tournament left mid-way.
-      const ContinueLoungeGame(),
+      // A boss table and a tournament left mid-way.
+      for (final kind in const ['bosses', 'tournament']) ContinueLoungeGame(kind),
       const LoungeHeading('Tables'),
       _Modes(holdem: holdem, setup: setup),
       const SizedBox(height: 18),

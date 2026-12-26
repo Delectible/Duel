@@ -460,6 +460,7 @@ class Account extends ChangeNotifier {
     'seatedAt',
     'partyScreen',
     'botGame',
+    'notes',
   };
 
   /// One-time tips that belong to the phone (asked about notifications).
@@ -612,7 +613,8 @@ class Account extends ChangeNotifier {
     _invited.clear();
     _crew.clear();
     _crewParty = null;
-    _loungeGame = null;
+    _loungeGames.clear();
+    _tableNotes.clear();
     _botGame = null;
     _tips.clear();
     _bosses = 0;
@@ -828,15 +830,48 @@ class Account extends ChangeNotifier {
 
   // --- The lounge: Boss Tables and tournaments --------------------------------
 
-  /// A boss or tournament game in progress (saved after every hand), so
-  /// closing the app doesn't lose it.
-  Map<String, Object?>? _loungeGame;
+  /// The boss table and the tournament in progress (`bosses`,
+  /// `tournament`; saved after every hand), so closing the app doesn't lose
+  /// them. One of each: a boss waiting doesn't keep you out of a tournament.
+  final _loungeGames = <String, Map<String, Object?>>{};
 
-  Map<String, Object?>? get loungeGame => _loungeGame;
+  /// The game of [kind] left mid-way; without one, whichever there is.
+  Map<String, Object?>? loungeGame([String? kind]) =>
+      kind == null ? _loungeGames['bosses'] ?? _loungeGames['tournament'] : _loungeGames[kind];
 
-  /// Saves (or with null clears) the lounge game in progress.
-  void saveLoungeGame(Map<String, Object?>? game) {
-    _loungeGame = game;
+  /// Saves (or with null clears) the [kind] of lounge game in progress.
+  void saveLoungeGame(String kind, Map<String, Object?>? game) {
+    game == null ? _loungeGames.remove(kind) : _loungeGames[kind] = game;
+    _save();
+  }
+
+  /// As saved: one game by itself (as it always was), a tournament beside a
+  /// boss table inside it.
+  Map<String, Object?>? get _loungeJson {
+    final boss = _loungeGames['bosses'], tourney = _loungeGames['tournament'];
+    return boss == null || tourney == null ? boss ?? tourney : {...boss, 'tourney': tourney};
+  }
+
+  void _readLounge(Map<String, Object?> j) {
+    final tourney = (j['tourney'] as Map?)?.cast<String, Object?>();
+    _loungeGames[j['tier'] == null ? 'bosses' : 'tournament'] = {...j}..remove('tourney');
+    if (tourney != null) _loungeGames['tournament'] = tourney;
+  }
+
+  /// What poker tables have noted (everyone's reads, the last hands), by
+  /// the game's or table's key: with a game picked up again. Stays on this
+  /// device; the last few tables only.
+  final _tableNotes = <String, Map<String, Object?>>{};
+  static const _tablesNoted = 4;
+
+  Map<String, Object?>? tableNotes(String key) => _tableNotes[key];
+
+  void noteTable(String key, Map<String, Object?>? notes) {
+    _tableNotes.remove(key);
+    if (notes != null) _tableNotes[key] = notes;
+    while (_tableNotes.length > _tablesNoted) {
+      _tableNotes.remove(_tableNotes.keys.first);
+    }
     _save();
   }
 
@@ -1390,7 +1425,10 @@ class Account extends ChangeNotifier {
       final memory = j['memory'] as Map<String, dynamic>? ?? {};
       memory.forEach((k, v) => _memory[k] = ReadMemory.fromJson(v));
       final lounge = j['lounge'];
-      if (lounge is Map<String, dynamic>) _loungeGame = lounge;
+      if (lounge is Map<String, dynamic>) _readLounge(lounge);
+      ((j['notes'] as Map?) ?? const {}).forEach(
+        (k, v) => _tableNotes['$k'] = (v as Map).cast<String, Object?>(),
+      );
       final bot = j['botGame'];
       if (bot is Map<String, dynamic>) _botGame = bot;
       ((j['tools'] as Map?) ?? const {}).forEach((k, v) {
@@ -1441,7 +1479,8 @@ class Account extends ChangeNotifier {
     final j = _toJson()
       ..remove('cashChips')
       ..remove('cashIn')
-      ..remove('botGame');
+      ..remove('botGame')
+      ..remove('notes');
     return Account(store: MemoryStore()..data = jsonEncode(j));
   }
 
@@ -1495,7 +1534,8 @@ class Account extends ChangeNotifier {
         for (final e in _rivals.entries) e.key: [e.value.wins, e.value.losses],
       },
     if (_memory.isNotEmpty) 'memory': {for (final e in _memory.entries) e.key: e.value.toJson()},
-    'lounge': ?_loungeGame,
+    'lounge': ?_loungeJson,
+    if (_tableNotes.isNotEmpty) 'notes': _tableNotes,
     'botGame': ?_botGame,
     if (_boards.isNotEmpty) 'boards': _boards,
     if (_tools.isNotEmpty) 'tools': _tools,

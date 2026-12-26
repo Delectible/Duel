@@ -3,6 +3,7 @@ import 'dart:math';
 import '../cards.dart';
 import 'hand_eval.dart';
 import 'poker_hand.dart';
+import 'reads.dart';
 
 /// One of your decisions in a game against bots, kept for "Hand of the
 /// game": what you did, how good your cards were then, and (once the hand
@@ -50,6 +51,30 @@ class YourDecision {
 
   /// The hand went to a showdown with you in it.
   bool showdown = false;
+
+  List<Object?> toJson() => [
+    hand, street.index, action.index, cardsToJson(hole), cardsToJson(board), //
+    (equity * 1000).round() / 1000, toCall, pot, bigBlind, against, net, wouldHaveWon, showdown,
+  ];
+
+  factory YourDecision.fromJson(Object? j) {
+    final v = j! as List;
+    return YourDecision(
+        hand: v[0] as int,
+        street: Street.values[v[1] as int],
+        action: ActionLabel.values[v[2] as int],
+        hole: cardsFromJson(v[3]),
+        board: cardsFromJson(v[4]),
+        equity: (v[5] as num).toDouble(),
+        toCall: v[6] as int,
+        pot: v[7] as int,
+        bigBlind: v[8] as int,
+        against: v[9] as String?,
+      )
+      ..net = v[10] as int
+      ..wouldHaveWon = v[11] as bool?
+      ..showdown = v[12] as bool;
+  }
 
   /// The price of calling: the share of the final pot your call is.
   double get potOdds => toCall == 0 ? 0 : toCall / (pot + toCall * 2);
@@ -123,6 +148,33 @@ class YourDecision {
 /// Something worth telling after the game.
 sealed class StoryEvent {
   const StoryEvent();
+
+  /// Null: one that can't be read.
+  static StoryEvent? fromJson(Object? j) {
+    final v = j! as List;
+    return switch (v[0]) {
+      'pot' => BigPot(v[1] as int, v[2] as int, v[3] as String?, v[4] as int),
+      'beat' => BadBeat(v[1] as int, v[2] as int, (v[3] as num).toDouble()),
+      'out' => KnockOut(v[1] as int, v[2] as int?, v[3] as int),
+      'bluff' => Bluff(v[1] as int, v[2] as int),
+      'back' => Comeback((v[1] as num).toDouble()),
+      _ => null,
+    };
+  }
+
+  List<Object?> toJson() => switch (this) {
+    BigPot(:final winner, :final amount, :final hand, :final handNumber) => [
+      'pot',
+      winner,
+      amount,
+      hand,
+      handNumber,
+    ],
+    BadBeat(:final winner, :final loser, :final chance) => ['beat', winner, loser, chance],
+    KnockOut(:final out, :final by, :final handNumber) => ['out', out, by, handNumber],
+    Bluff(:final seat, :final amount) => ['bluff', seat, amount],
+    Comeback(:final low) => ['back', low],
+  };
 }
 
 /// [winner] won the biggest pot with [hand] (null: everyone folded).

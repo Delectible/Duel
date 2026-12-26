@@ -899,6 +899,29 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 90. Coming back to a poker game (requested 2026-12-26)
+
+- [~] **90.1 Fix: your reads came back at 0 hands** ("opponent read is reset
+  back to 0 hands seen and stats are reset"): what the table has seen
+  (everyone's read, the last hands, your decisions, the story) is now kept
+  after every hand and comes back with the game: Sit & Go, bosses, the
+  Final Table, tournaments, cash tables, the party tournament. It also goes
+  into what a boss or rival remembers of you, which had been losing it too.
+- [~] **90.2 The boss has something new to say when you're back** ("always
+  the same"): seven lines each, by who has more chips, never one of the last
+  few. New hellos too once you've met, and more ways to say what they
+  remember of you. A boss already out no longer greets you.
+- [~] **90.3 Each page offers its own game** ("when going into tournament
+  mode it is recommending I continue my boss table game"): Tournament shows
+  only a tournament left mid-way, Boss Tables only a boss. They're saved
+  apart, so one waiting no longer locks the other.
+- [~] **90.4 Bots show their cards now and then** ("the more aggressive cocky
+  players should do it more often"): when everybody folded to them. The
+  Maniac and the Bully about 1 in 4 or 5 times, often a bluff; the quiet
+  ones 1 in 20 to 1 in 90, and only to prove they had it. Each says a line,
+  and it counts in your read of them. Bot games, party Sit & Go, shared cash
+  tables; not in the party tournament (its clock leaves no time).
+
 ### 89. More games with friends, and no silent waits (requested 2026-12-25)
 
 - [x] **89.1 Mahjong with friends** ("get mahjong online while we're

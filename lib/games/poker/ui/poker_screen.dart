@@ -188,7 +188,9 @@ class _PokerScreenState extends State<PokerScreen> {
           account: _account,
           gameId: widget.lounge?.gameId ?? 'holdem',
           // A game picked up again: its stake was taken when it began.
-          stake: widget.lounge == null ? 0 : LoungeGame.savedStake(_account.loungeGame),
+          stake: widget.lounge == null
+              ? 0
+              : LoungeGame.savedStake(_account.loungeGame(widget.lounge!.gameId)),
           opponents: widget.bots,
           difficulty: widget.difficulty,
         );
@@ -311,13 +313,30 @@ class _PokerScreenState extends State<PokerScreen> {
       saved: (saved?['table'] as Map?)?.cast<String, Object?>(),
     );
     // Saved after every hand, to pick up again if the app closes.
-    void save() => _slot?.keep(_ticket, {'rival': rival.name, 'bounty': bounty, 'table': c.snapshot()});
+    _takeNotes(c, saved?['id']);
     c
-      ..afterHand = save
+      ..afterHand = () {
+        final id = _noteId!;
+        // (Without a slot, a table by itself: nothing to come back to.)
+        if (_slot case final slot? when !_ticket.settled) {
+          _account.noteTable(id, c.notes());
+          slot.keep(_ticket, {'id': id, 'rival': rival.name, 'bounty': bounty, 'table': c.snapshot()});
+        }
+      }
       ..addListener(_settle)
+      // (Saves it too, before the first hand.)
       ..start();
-    save();
     return c;
+  }
+
+  /// The key this game's notes are kept under ([Account.tableNotes]).
+  String? _noteId;
+
+  /// Everything the table had noted when the game was left ([id]: its
+  /// notes; null: a new game, or one saved before they were kept).
+  void _takeNotes(PokerController c, Object? id) {
+    _noteId = id is String ? id : 'bots ${DateTime.now().microsecondsSinceEpoch}';
+    if (id is String) c.takeNotes(_account.tableNotes(id));
   }
 
   /// Your tournament's over: win only for first place. Along the way:
@@ -435,14 +454,20 @@ class _PokerScreenState extends State<PokerScreen> {
         rng: r,
       );
     }
-    void save() => _account.saveLoungeGame(lounge.save(c.snapshot(), _ticket.stake));
+    _takeNotes(c, saved == null ? null : _account.loungeGame(lounge.gameId)?['id']);
+    void save() {
+      _account
+        ..noteTable(_noteId!, c.notes())
+        ..saveLoungeGame(lounge.gameId, {...lounge.save(c.snapshot(), _ticket.stake), 'id': _noteId});
+    }
+
     c
       ..afterHand = save
       ..addListener(_settle);
     // A new tournament: the seat draw first, then shuffle up and deal.
     _draw = c is TournamentController && saved == null ? c : null;
-    if (_draw == null) c.start();
-    save();
+    // (Starting saves it, before the first hand.)
+    _draw == null ? c.start() : save();
     return c;
   }
 
@@ -472,12 +497,17 @@ class _PokerScreenState extends State<PokerScreen> {
     ];
   }
 
+  /// The lounge game's done with: nothing to come back to.
+  void _dropLounge() => _account
+    ..noteTable(_noteId!, null)
+    ..saveLoungeGame(widget.lounge!.gameId, null);
+
   /// A lounge game's over: the prize, the ladder or the tournament record,
   /// achievements, and what the boss (or rivals) remember of you.
   void _settleLounge() {
     if (_c.phase != TablePhase.finished || _ticket.settled) return;
     final lounge = widget.lounge!;
-    _account.saveLoungeGame(null);
+    _dropLounge();
     if (lounge.finale) {
       // Last one standing, or nothing. Every boss saw how you played.
       final won = _c.wonFinale;
@@ -550,7 +580,7 @@ class _PokerScreenState extends State<PokerScreen> {
     }
     if (_c.phase == TablePhase.finished || await confirmLeave(context, _ticket)) {
       // Leaving a lounge game for good: you're out.
-      if (widget.lounge != null && _c.phase != TablePhase.finished) _account.saveLoungeGame(null);
+      if (widget.lounge != null && _c.phase != TablePhase.finished) _dropLounge();
       if (mounted) Navigator.of(context).pop();
     }
   }

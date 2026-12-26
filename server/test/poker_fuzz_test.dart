@@ -12,6 +12,7 @@ void main() {
     {'name': 'Finn', 'look': 'fin', 'difficulty': 'hard'},
   ];
 
+  var shows = 0;
   for (var seed = 0; seed < 40; seed++) {
     test('random play, seed $seed', () async {
       final store = MemoryStore();
@@ -53,6 +54,17 @@ void main() {
         now = now.add(const Duration(seconds: 3));
       }
       expect(m['status'], 'over');
+      // A bot showing off: only the one everybody folded to, cards and all.
+      for (final hand in (((m['state']! as Map)['hands']) as List).cast<Map<Object?, Object?>>()) {
+        for (final s in ((hand['showed'] as List?) ?? const []).cast<int>()) {
+          if ((m['bots']! as List)[s] == null) continue;
+          shows++;
+          expect((hand['shown']! as Map).keys, ['$s']);
+          expect((hand['shown']! as Map)['$s'], hasLength(2));
+        }
+      }
     });
   }
+
+  test('bots did show off now and then', () => expect(shows, inInclusiveRange(1, 200)));
 }

@@ -219,7 +219,7 @@ class TournamentController extends PokerController implements TourneyView {
       final e = tournament.at(_home, _tournamentSeat(l));
       if (identical(e, _at[l])) continue;
       _at[l] = e;
-      reads.players[l] = PlayerReads();
+      _sitReads(l, e?.name ?? '');
       if (e == null) {
         table.clear(l);
         personas[l] = CashController._open;

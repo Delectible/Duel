@@ -727,7 +727,7 @@ extension CashTables on Referee {
     return min(ms, 30000);
   }
 
-  static void _publishBoard(Doc doc, PokerHand h, CashGame g, CashTableState t) {
+  void _publishBoard(Doc doc, PokerHand h, CashGame g, CashTableState t) {
     final hand = {...(_hand(doc)!).cast<String, Object?>()};
     hand['board'] = [for (final c in h.board) '$c'];
     final r = h.result;
@@ -743,6 +743,16 @@ extension CashTables on Referee {
           if (t.seats[g.handSeats[k]] case final s? when !s.bot) g.handSeats[k],
       ];
       if (mucked.isNotEmpty) hand['mucked'] = mucked;
+      // A bot everyone folded to turns its cards up now and then.
+      if (h.showable case final i?) {
+        final seat = g.handSeats[i];
+        if (t.seats[seat] case final s? when s.bot && _rng.nextDouble() < showOffChance(s.botStyle, h, i)) {
+          hand['shown'] = {
+            '$seat': [for (final c in h.players[i].hole) '$c'],
+          };
+          hand['showed'] = [seat];
+        }
+      }
     }
     doc['hand'] = hand;
   }

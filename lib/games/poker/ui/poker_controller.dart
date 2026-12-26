@@ -13,6 +13,7 @@ import 'package:duel_engine/poker/hand_eval.dart';
 import 'package:duel_engine/poker/odds.dart';
 import 'package:duel_engine/poker/poker_hand.dart';
 import 'package:duel_engine/poker/reads.dart';
+import 'package:duel_engine/poker/show_off.dart';
 import 'package:duel_engine/poker/sit_and_go.dart';
 import 'package:duel_engine/poker/story.dart';
 import 'package:duel_engine/poker/tournament.dart';
@@ -247,6 +248,87 @@ class PokerController extends ChangeNotifier {
 
   /// Called after every hand, between hands (the screen saves the game).
   VoidCallback? afterHand;
+
+  // --- What the table has noted, kept with a game to pick up again ------------
+
+  /// Whose read each seat of [reads] is (tables where people come and go).
+  late final List<String> _readsOf = [for (final p in personas) p.name];
+
+  /// Reads of players who aren't at the table now, by name.
+  final _awayReads = <String, PlayerReads>{};
+
+  /// [name] sits in [seat]: their read so far, or a fresh one.
+  void _sitReads(int seat, String name) {
+    final was = _readsOf[seat];
+    if (was == name) return;
+    if (was.isNotEmpty) _awayReads[was] = reads.players[seat];
+    reads.players[seat] = _awayReads.remove(name) ?? PlayerReads();
+    _readsOf[seat] = name;
+  }
+
+  /// Lines a rival or boss opened with lately (never the same again soon).
+  final _openers = <String>[];
+
+  /// Everything the table has seen so far (reads, the last hands, your
+  /// decisions, the story), to go with a saved game.
+  Map<String, Object?> notes() => {
+    'names': [for (final p in personas) p.name],
+    'reads': [for (final p in reads.players) p.toJson()],
+    'history': [for (final h in reads.history) h.toJson()],
+    if (_openers.isNotEmpty) 'said': [..._openers],
+    if (_offline) ...{
+      'decisions': [for (final d in decisions) d.toJson()],
+      'events': [for (final e in events) e.toJson()],
+      if (_lowBlinds.isFinite) 'low': _lowBlinds,
+      if (_comebackNoted) 'comeback': true,
+    },
+  };
+
+  /// Carries on from [notes] (before [start]): everyone who's still here
+  /// keeps their read, whichever seat they're in now.
+  void takeNotes(Map<String, Object?>? j) {
+    if (j == null) return;
+    try {
+      final names = (j['names']! as List).cast<String>();
+      final seen = [for (final r in j['reads']! as List) PlayerReads.fromJson(r)];
+      final hands = [
+        for (final h in j['history']! as List) HandRecord.fromJson((h as Map).cast<Object?, Object?>()),
+      ];
+      final told = [for (final e in (j['events'] as List?) ?? const []) ?StoryEvent.fromJson(e)];
+      final chose = [for (final d in (j['decisions'] as List?) ?? const []) YourDecision.fromJson(d)];
+      reads.players[0] = seen[0];
+      for (var i = 1; i < names.length; i++) {
+        if (names[i].isNotEmpty) _awayReads[names[i]] = seen[i];
+      }
+      for (var l = 1; l < personas.length; l++) {
+        if (_awayReads.remove(personas[l].name) case final r?) reads.players[l] = r;
+      }
+      // (The history goes by seat: only hands whose players still sit there.)
+      bool here(int s) => s == 0 || (s < names.length && s < personas.length && names[s] == personas[s].name);
+      reads.history.insertAll(0, hands.where((h) => h.holes.keys.every(here)));
+      events.insertAll(0, told);
+      decisions.insertAll(0, chose);
+      _openers.addAll(((j['said'] as List?) ?? const []).cast<String>());
+      if (j['low'] case final num low) _lowBlinds = low.toDouble();
+      _comebackNoted = j['comeback'] == true;
+    } on Object {
+      // Notes that can't be read: the game goes on without them.
+    }
+  }
+
+  /// One of [lines], not one of the last few it opened with.
+  String _opener(List<String> lines) {
+    final fresh = [
+      for (final l in lines)
+        if (!_openers.contains(l)) l,
+    ];
+    final from = fresh.isEmpty ? lines : fresh;
+    // (Not the table's own dice: they shuffle the cards.)
+    final line = from[Random().nextInt(from.length)];
+    _openers.add(line);
+    if (_openers.length > 4) _openers.removeAt(0);
+    return line;
+  }
 
   /// A notice for the next hand ("Final table!"), unless the blinds go up.
   String? _nextBanner;
@@ -869,18 +951,50 @@ class PokerController extends ChangeNotifier {
       final known = memoryLine(_memoryOf(FinalTable.at(FinalTable.madame).name));
       _script(
         _resumed
-            ? FinalTable.resumed
+            ? _finaleBack()
             : FinalTable.intro(finaleRecord.yours, finaleRecord.theirs, remembered: known),
       );
       if (!_resumed) _nextBanner = 'Last one standing wins';
       if (!truce) _truceOff = true;
     }
-    if (rival case final r?) {
-      // Hello, and (once it knows you) what it remembers of how you play.
-      final known = rivalMemory == null ? null : memoryLine(rivalMemory!);
-      _sayLine(rivalSeat, [r.hello(rivalRecord.theirs, rivalRecord.yours), ?known].join(' '));
+    if (rival case final r? when game.players[rivalSeat].place == null) {
+      if (_resumed) {
+        // Back at the same table: about the game, not hello all over again.
+        final ahead = game.players[rivalSeat].stack > game.players[0].stack;
+        _sayLine(rivalSeat, _opener([...r.back, ...ahead ? r.backAhead : r.backBehind]));
+      } else {
+        // Hello, and (once it knows you) what it remembers of how you play.
+        final met = rivalRecord.theirs + rivalRecord.yours > 0;
+        final hello = r.hello(rivalRecord.theirs, rivalRecord.yours);
+        final known = rivalMemory == null ? null : memoryLine(rivalMemory!, Random());
+        _sayLine(
+          rivalSeat,
+          [
+            met ? _opener([hello, ...r.again]) : hello,
+            ?known,
+          ].join(' '),
+        );
+      }
     }
+    // Saved from the start (and with what was just said).
+    afterHand?.call();
     _newHand();
+  }
+
+  /// Two bosses still in, about where you all were.
+  List<(int, String)> _finaleBack() {
+    final left = [
+      for (final p in game.players)
+        if (p.seat != 0 && p.place == null) p.seat,
+    ]..shuffle(Random());
+    return [
+      for (final seat in left.take(2))
+        () {
+          final r = FinalTable.at(seat).rival;
+          final ahead = game.players[seat].stack > game.players[0].stack;
+          return (seat, _opener([...r.back, ...ahead ? r.backAhead : r.backBehind]));
+        }(),
+    ];
   }
 
   void _after(int ms, VoidCallback f) {
@@ -1302,6 +1416,11 @@ class PokerController extends ChangeNotifier {
         return;
       }
       _notify();
+      if (_showOff(h) case final i?) {
+        // A bot can't resist: a beat, then its cards go up.
+        _after(900, () => _othersShowed(h, i));
+        return;
+      }
       // Online: someone else may still turn theirs up; give them the time.
       _after(_othersMayShow(h) ? showWindow + 1500 : 1500, _endHand);
       _atPayout();
@@ -1477,6 +1596,15 @@ class PokerController extends ChangeNotifier {
   /// (milliseconds, at normal pace).
   static const showWindow = 5000;
 
+  /// The bot everybody folded to, if it feels like showing what it had
+  /// (its place in the hand). Online the referee says.
+  int? _showOff(PokerHand h) {
+    final i = h.showable;
+    if (i == null) return null;
+    final style = _bots[game.handSeats[i]]?.style;
+    return style != null && _rng.nextDouble() < showOffChance(style, h, i) ? i : null;
+  }
+
   /// Online: another person (not a bot) won with everyone folding and
   /// may still show; the table waits for them.
   bool _othersMayShow(PokerHand h) => false;
@@ -1489,6 +1617,15 @@ class PokerController extends ChangeNotifier {
     revealed.add(seat);
     reads.reveal(h, game.handSeats, i);
     Sound.play(Sfx.place);
+    if (h.showable == i && isBotSeat(seat)) {
+      switch (heldAtEnd(h, i)) {
+        case Held.nothing:
+          _say(seat, Talk.showBluff, chance: 0.85);
+        case Held.monster:
+          _say(seat, Talk.showStrong, chance: 0.7);
+        case Held.something:
+      }
+    }
     if (phase != TablePhase.payout) return _notify();
     if (waitingForYou && secondsLeft != null) {
       // The showdown's countdown: time to see them before it moves on.

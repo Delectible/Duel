@@ -141,24 +141,40 @@ class CashScreen extends StatefulWidget {
 
 class _CashScreenState extends State<CashScreen> {
   late final Account _account = AccountScope.maybeRead(context) ?? Account();
-  late final PokerController _c =
-      (widget.service == null
-            ? CashController.sit(
-                table: widget.table,
-                buyIn: widget.buyIn,
-                seat: widget.seat,
-                you: _account.persona,
-                pace: widget.pace,
-                rng: widget.seed == null ? null : Random(widget.seed),
-                onChips: _account.cashChips,
-              )
-            : OnlineCashController.forTable(
-                widget.service!,
-                widget.doc!,
-                you: _account.persona,
-                pace: widget.pace,
-              ))
-        ..start();
+  late final PokerController _c = (widget.service == null
+      ? CashController.sit(
+          table: widget.table,
+          buyIn: widget.buyIn,
+          seat: widget.seat,
+          you: _account.persona,
+          pace: widget.pace,
+          rng: widget.seed == null ? null : Random(widget.seed),
+          onChips: _account.cashChips,
+        )
+      : OnlineCashController.forTable(
+          widget.service!,
+          widget.doc!,
+          you: _account.persona,
+          pace: widget.pace,
+        ));
+
+  /// What the table has seen of everyone, kept while you're at it: closing
+  /// the app doesn't make you start reading them again.
+  void _notes() {
+    final key = '${_onlineTable ? 'cash' : 'local'}:${stake.name}';
+    final kept = _account.tableNotes(key);
+    final bot = _account.botGame;
+    final back = _onlineTable
+        ? DateTime.now().millisecondsSinceEpoch - (kept?['at'] as int? ?? 0) < _remembered.inMilliseconds
+        : bot?['game'] == 'cash' && bot?['stake'] == stake.name;
+    if (back) _c.takeNotes(kept);
+    _c.afterHand = () =>
+        _account.noteTable(key, {..._c.notes(), 'at': DateTime.now().millisecondsSinceEpoch});
+  }
+
+  /// A shared table: how long after your last hand there it's still the
+  /// same evening.
+  static const _remembered = Duration(hours: 2);
 
   CashStake get stake => widget.table.stake;
 
@@ -174,6 +190,8 @@ class _CashScreenState extends State<CashScreen> {
   @override
   void initState() {
     super.initState();
+    _notes();
+    _c.start();
     // One seat at a time: what takes you elsewhere (your party's game)
     // cashes you out here first.
     Seats.hold(

@@ -74,12 +74,12 @@ void main() {
       expect(find.byKey(const Key('over title')), findsNothing);
       expect(find.byType(PokerScreen), findsOneWidget);
       expect(account.balance, 800, reason: 'the stake');
-      expect(account.loungeGame, isNotNull, reason: 'saved from the start');
+      expect(account.loungeGame(), isNotNull, reason: 'saved from the start');
       await shot(tester, 'boss_table_$phone');
       await _play(tester);
       expect(find.byKey(const Key('over title')), findsOneWidget);
       await shot(tester, 'boss_over_$phone');
-      expect(account.loungeGame, isNull);
+      expect(account.loungeGame(), isNull);
       expect(account.stats('bosses').played, 1);
       final beat = account.bossesBeaten == 1;
       // Achievements pay too.
@@ -105,9 +105,9 @@ void main() {
     await _play(
       tester,
       shove: false,
-      done: () => ((account.loungeGame?['game'] as Map?)?['hands'] as int? ?? 0) >= 3,
+      done: () => ((account.loungeGame()?['game'] as Map?)?['hands'] as int? ?? 0) >= 3,
     );
-    final saved = account.loungeGame!;
+    final saved = account.loungeGame()!;
     final stacks = (saved['game']! as Map)['stacks'];
     // The app closes.
     await tester.pumpWidget(const SizedBox());
@@ -160,7 +160,7 @@ void main() {
       // underdog, say).
       final earned = account.earned.keys.fold(0, (s, a) => s + a.reward);
       expect(account.balance, 500 + prize + earned);
-      expect(account.loungeGame, isNull);
+      expect(account.loungeGame(), isNull);
       expect(tester.takeException(), isNull);
       // Back in the lobby: the freeroll, then it's gone for the day.
       await tester.ensureVisible(find.byKey(const Key('over leave')));
@@ -194,7 +194,7 @@ void main() {
       tester,
       shove: false,
       done: () {
-        final g = account.loungeGame?['game'] as Map?;
+        final g = account.loungeGame()?['game'] as Map?;
         if (g != null) fewest = min(fewest, Tournament.fromJson(g.cast<String, Object?>()).liveTables.length);
         joined |= find.textContaining('your table').evaluate().isNotEmpty;
         return false;

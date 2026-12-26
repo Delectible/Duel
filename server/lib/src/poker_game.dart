@@ -5,6 +5,7 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/poker/bot.dart';
 import 'package:duel_engine/poker/poker_hand.dart';
 import 'package:duel_engine/poker/reads.dart';
+import 'package:duel_engine/poker/show_off.dart';
 import 'package:duel_engine/poker/sit_and_go.dart';
 
 import 'games.dart';
@@ -53,6 +54,8 @@ class PokerGame extends OnlineGame {
       'button': first,
       'humans': (humans.toList()..sort()),
       'gone': <int>[],
+      // (Not a game already going when this came: its hands stay as seen.)
+      'showOff': true,
       'styles': [for (var i = 0; i < players; i++) deck[i % deck.length].name],
       'hands': [<List<int>>[]],
       if (options['game'] == PokerVariant.draw.name) 'game': PokerVariant.draw.name,
@@ -124,7 +127,10 @@ class PokerGame extends OnlineGame {
           if (!shows.contains((number, seatOf[k]))) k,
       };
       final showed =
-          winner != null && allowed.contains(seatOf[winner]) && shows.contains((number, seatOf[winner]));
+          winner != null &&
+          (allowed.contains(seatOf[winner])
+              ? shows.contains((number, seatOf[winner]))
+              : _showsOff(state, h, winner, seatOf[winner], number));
       if (h.result != null) {
         reads.endHand(h, seatOf, number: number + 1, mucked: mucked);
         if (showed) reads.reveal(h, seatOf, winner);
@@ -145,6 +151,15 @@ class PokerGame extends OnlineGame {
       if (h.result != null) g.finishHand();
     }
     return PokerTable(g, h, state, history, holes, drawn, reads, canShow);
+  }
+
+  /// A bot everyone folded to turns its cards up now and then (the same on
+  /// every replay; the shuffle's seed keeps it a surprise).
+  static bool _showsOff(Doc state, PokerHand h, int i, int seat, int number) {
+    final style = BotStyle.values.asNameMap()[((state['styles'] as List?) ?? const []).elementAtOrNull(seat)];
+    if (style == null || state['showOff'] != true) return false;
+    final roll = Random((state['seed']! as int) ^ (number * 7919 + seat * 131 + 17)).nextDouble();
+    return roll < showOffChance(style, h, i);
   }
 
   static Move toMove(MoveKind kind, int amount) => switch (kind) {

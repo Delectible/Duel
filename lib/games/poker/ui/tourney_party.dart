@@ -373,7 +373,12 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
       nudge: link.nudge,
       pace: widget.pace,
     )..addListener(_place);
-    next.start();
+    // What you've seen of them so far (this seat, this tournament).
+    final key = 'tourney:$_matchId:${me.table}:${me.seat}';
+    next
+      ..takeNotes(_account.tableNotes(key))
+      ..afterHand = (() => _account.noteTable(key, next.notes()))
+      ..start();
     if (mounted && c != null) setState(() {});
   }
 

@@ -20,6 +20,14 @@ class ActionRecord {
   final int pot;
 }
 
+/// Cards as a save keeps them ([PlayingCard.id], face down: below 0).
+List<int> cardsToJson(List<PlayingCard> cards) => [for (final c in cards) c.id];
+
+List<PlayingCard> cardsFromJson(Object? j) => [
+  for (final n in (j! as List).cast<int>())
+    n < 0 ? PlayingCard.hidden : PlayingCard(n ~/ 4 + 2, Suit.values[n % 4]),
+];
+
 /// A finished hand, for the hand history.
 class HandRecord {
   HandRecord({
@@ -49,6 +57,39 @@ class HandRecord {
 
   /// "Two pair, Kings and Sevens", when it went to a showdown.
   final String? winningHand;
+
+  Map<String, Object?> toJson() => {
+    'n': number,
+    'a': [
+      for (final a in actions) [a.seat, a.street.index, a.label.index, a.to, a.pot],
+    ],
+    'b': cardsToJson(board),
+    'h': {for (final e in holes.entries) '${e.key}': cardsToJson(e.value)},
+    's': [...shown],
+    'w': {for (final e in won.entries) '${e.key}': e.value},
+    'p': pot,
+    'v': ?winningHand,
+  };
+
+  factory HandRecord.fromJson(Map<Object?, Object?> j) => HandRecord(
+    number: j['n']! as int,
+    actions: [
+      for (final a in (j['a']! as List).cast<List<Object?>>())
+        ActionRecord(
+          a[0]! as int,
+          Street.values[a[1]! as int],
+          ActionLabel.values[a[2]! as int],
+          a[3]! as int,
+          a[4]! as int,
+        ),
+    ],
+    board: cardsFromJson(j['b']),
+    holes: {for (final e in (j['h']! as Map).entries) int.parse('${e.key}'): cardsFromJson(e.value)},
+    shown: {...(j['s']! as List).cast<int>()},
+    won: {for (final e in (j['w']! as Map).entries) int.parse('${e.key}'): e.value as int},
+    pot: j['p']! as int,
+    winningHand: j['v'] as String?,
+  );
 }
 
 /// What the table has seen one player do this game. Everything here is
@@ -148,6 +189,26 @@ class PlayerReads {
     limps = n();
     openBlinds = v[k++].toDouble();
     betShare = v[k++].toDouble();
+  }
+
+  /// Everything seen this game, to pick it up again ([PlayerReads.fromJson]).
+  List<num> toJson() => [
+    for (final n in [..._counts, handsWon, biggestPot, chipsWon, tilts, bluffWins, bestBluff, tilt])
+      n is int ? n : (n * 1000).round() / 1000,
+  ];
+
+  static PlayerReads fromJson(Object? j) {
+    final v = (j! as List).cast<num>();
+    final r = PlayerReads().._setCounts(v);
+    final k = r._counts.length;
+    return r
+      ..handsWon = v[k].round()
+      ..biggestPot = v[k + 1].round()
+      ..chipsWon = v[k + 2].round()
+      ..tilts = v[k + 3].round()
+      ..bluffWins = v[k + 4].round()
+      ..bestBluff = v[k + 5].round()
+      ..tilt = v[k + 6].toDouble();
   }
 
   /// This game's read with [memory] added in at [weight] (0 forgets it,

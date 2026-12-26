@@ -214,7 +214,7 @@ void main() {
       }
       expect(find.byType(PokerScreen), findsOneWidget);
       expect(account.balance, 60000 - FinalTable.stake);
-      expect(account.loungeGame?['finale'], isTrue);
+      expect(account.loungeGame()?['finale'], isTrue);
       Finder atTable(String text) => find.descendant(of: find.byType(PokerScreen), matching: find.text(text));
       expect(atTable(FinalTable.name), findsOneWidget);
       for (final b in Boss.ladder) {
@@ -251,7 +251,7 @@ void main() {
       await shot(tester, 'finale_over_$phone');
       final rec = account.rivalRecord(FinalTable.record);
       expect(rec.wins + rec.losses, 1);
-      expect(account.loungeGame, isNull);
+      expect(account.loungeGame(), isNull);
       expect(account.memoryOf('Captain Chaos').hands, greaterThan(0), reason: 'every boss remembers you');
       final won = rec.wins == 1;
       expect(account.earned.containsKey(Achievement.finalTable), won);
@@ -299,7 +299,7 @@ void main() {
     }
     for (var i = 0; i < 20000; i++) {
       await tester.pump(const Duration(milliseconds: 20));
-      if (((account.loungeGame?['game'] as Map?)?['hands'] as int? ?? 0) >= 2) break;
+      if (((account.loungeGame()?['game'] as Map?)?['hands'] as int? ?? 0) >= 2) break;
       if (await shuffleAndDeal(tester)) continue;
       if (yourTurn()) {
         await settleButtons(tester);
@@ -308,7 +308,7 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
-    final game = LoungeGame.fromSave(account.loungeGame);
+    final game = LoungeGame.fromSave(account.loungeGame());
     expect(game?.finale, isTrue);
     expect(game?.label, FinalTable.name);
     await tester.pumpWidget(_app(account, const BossTablesScreen(pace: 0.05, seed: 5)));

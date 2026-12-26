@@ -125,12 +125,6 @@ abstract final class FinalTable {
     ];
   }
 
-  /// A game picked up again (the app closed).
-  static const resumed = [
-    (madame, 'Where were we? Ah, yes. You were losing.'),
-    (chaos, 'BACK TO YOUR STATIONS!'),
-  ];
-
   /// Two bosses chatting between hands: (first, line, second, answer).
   static const banter = [
     (chaos, 'Raise it, Granny! Live a little!', granny, "I'm 83, dear. I live exactly as much as I like."),
