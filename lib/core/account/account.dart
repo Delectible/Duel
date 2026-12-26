@@ -229,22 +229,6 @@ class Account extends ChangeNotifier {
     if (!_pinned.remove(gameId)) _pinned.insert(0, gameId);
   });
 
-  /// The games you last started, newest first (home's "Jump back in").
-  List<String> get recentGames => List.unmodifiable(_recent);
-  final List<String> _recent = [];
-  static const _recentKept = 4;
-
-  /// You started [gameId] (Play! in its preview, or its tile). Saved
-  /// quietly: home shows it the next time it builds, not under your finger.
-  void startedGame(String gameId) {
-    if (_recent.firstOrNull == gameId) return;
-    _recent
-      ..remove(gameId)
-      ..insert(0, gameId);
-    if (_recent.length > _recentKept) _recent.removeRange(_recentKept, _recent.length);
-    _save();
-  }
-
   /// Where you last were in a screen with tabs (the Store's shelf, the
   /// profile's face part), by screen: it opens there next time. Quiet.
   String? lastTab(String screen) => _lastTabs[screen];
@@ -290,7 +274,6 @@ class Account extends ChangeNotifier {
     if (_fourColours) 'suits4': true,
     if (_marks) 'marks': true,
     if (_pinned.isNotEmpty) 'pins': _pinned,
-    if (_recent.isNotEmpty) 'recent': _recent,
     if (_lastTabs.isNotEmpty) 'tabs': _lastTabs,
     if (_notes.isNotEmpty) 'notes': {..._notes},
   };
@@ -313,7 +296,6 @@ class Account extends ChangeNotifier {
     _fourColours = false;
     _marks = false;
     _pinned.clear();
-    _recent.clear();
     _lastTabs.clear();
     _notes.clear();
     _opened = null;
@@ -333,7 +315,6 @@ class Account extends ChangeNotifier {
     _fourColours = j['suits4'] == true;
     _marks = j['marks'] == true;
     _pinned.addAll(((j['pins'] as List?) ?? const []).whereType<String>());
-    _recent.addAll(((j['recent'] as List?) ?? const []).whereType<String>());
     ((j['tabs'] as Map?) ?? const {}).forEach((k, v) {
       if (v is String) _lastTabs['$k'] = v;
     });
@@ -463,6 +444,7 @@ class Account extends ChangeNotifier {
     'seatedAt',
     'partyScreen',
     'botGame',
+    'kept',
     'notes',
   };
 
@@ -622,6 +604,7 @@ class Account extends ChangeNotifier {
     _loungeGames.clear();
     _tableNotes.clear();
     _botGame = null;
+    _kept.clear();
     _tips.clear();
     _bosses = 0;
     _tourneys.clear();
@@ -905,6 +888,51 @@ class Account extends ChangeNotifier {
     if (game == null && _botGame == null) return;
     _botGame = game;
     _save();
+  }
+
+  /// Games against bots you left for later, by game (newest last), each as
+  /// [botGame] had it, its stake still riding. Home's "Jump back in" and
+  /// the game's own page offer them. This device only, as [botGame].
+  Map<String, Map<String, Object?>> get kept => Map.unmodifiable(_kept);
+  final _kept = <String, Map<String, Object?>>{};
+
+  /// The game in progress goes on the shelf for later ([kept]). False:
+  /// there's none of [gameId] to keep.
+  bool keepBotGame(String gameId) {
+    final save = _botGame;
+    if (save == null || save['game'] != gameId) return false;
+    _change(() {
+      _kept
+        ..remove(gameId)
+        ..[gameId] = save;
+      _botGame = null;
+    });
+    return true;
+  }
+
+  /// Takes the kept [gameId] back off the shelf, as the game in progress.
+  bool takeUpKept(String gameId) {
+    final save = _kept[gameId];
+    if (save == null) return false;
+    _change(() {
+      _kept.remove(gameId);
+      _botGame = save;
+    });
+    return true;
+  }
+
+  /// Ends the kept [gameId] without finishing it: a loss, like leaving.
+  void dropKept(String gameId) {
+    final save = _kept[gameId];
+    if (save == null) return;
+    _change(() => _kept.remove(gameId));
+    settle(
+      gameId: gameId,
+      stake: save['stake'] as int? ?? 0,
+      outcome: Outcome.loss,
+      opponents: save['opponents'] as int? ?? 1,
+      difficulty: Difficulty.values.asNameMap()[save['difficulty']] ?? Difficulty.normal,
+    );
   }
 
   /// A game settled: it's no longer one to pick up again.
@@ -1462,6 +1490,9 @@ class Account extends ChangeNotifier {
       );
       final bot = j['botGame'];
       if (bot is Map<String, dynamic>) _botGame = bot;
+      ((j['kept'] as Map?) ?? const {}).forEach((k, v) {
+        if (v is Map<String, dynamic>) _kept['$k'] = v;
+      });
       ((j['tools'] as Map?) ?? const {}).forEach((k, v) {
         if (v is Map<String, dynamic>) _tools['$k'] = v;
       });
@@ -1511,6 +1542,7 @@ class Account extends ChangeNotifier {
       ..remove('cashChips')
       ..remove('cashIn')
       ..remove('botGame')
+      ..remove('kept')
       ..remove('notes');
     return Account(store: MemoryStore()..data = jsonEncode(j));
   }
@@ -1571,6 +1603,7 @@ class Account extends ChangeNotifier {
       'loungeDraw': {for (final k in _drawGames) k: ?_loungeGames[k]},
     if (_tableNotes.isNotEmpty) 'notes': _tableNotes,
     'botGame': ?_botGame,
+    if (_kept.isNotEmpty) 'kept': _kept,
     if (_boards.isNotEmpty) 'boards': _boards,
     if (_tools.isNotEmpty) 'tools': _tools,
     if (_invited.isNotEmpty) 'invited': _invited,

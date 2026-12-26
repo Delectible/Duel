@@ -429,6 +429,108 @@ void launchTests() {
     expect(find.text('Pick a game'), findsOneWidget);
   });
 
+  testWidgets('left for later: home offers that very game, and it goes on where it was', (tester) async {
+    usePhone(tester, phones['pixel9pro']!);
+    final store = MemoryStore();
+    final account = Account(store: store);
+    await tester.pumpWidget(launch(account));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('jump back in')), findsNothing);
+    Future<void> start() async {
+      await openFromHome(tester, 'connect4', 'Four in a Row');
+      await tester.tap(find.byKey(const Key('stake 10')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('play')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> drop() async {
+      for (
+        var i = 0;
+        i < 40 && ((account.botGame?['data'] as Map?)?['moves'] as List? ?? const []).length < 2;
+        i++
+      ) {
+        await tester.tap(find.byKey(const Key('col 3')), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    final before = account.balance;
+    await start();
+    await drop();
+    await tester.tap(find.byTooltip('Leave game'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'keep_for_later');
+    await tester.tap(find.byKey(const Key('keep for later')));
+    await tester.pumpAndSettle();
+    expect(find.byType(RowScreen), findsNothing);
+    expect(account.botGame, isNull);
+    expect(account.stats('connect4').played, 0, reason: 'not over');
+    expect(account.balance, before - 10, reason: 'the stake still rides');
+    final moves = [...((account.kept['connect4']!['data']! as Map)['moves']! as List)];
+    expect(moves, isNotEmpty);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('jump back in')), findsOneWidget);
+    await shot(tester, 'jump_back_in');
+    // Kept through a restart, and not opened by itself: you chose to leave.
+    expect(Account(store: store).kept, contains('connect4'));
+
+    // Its page offers it first; a new one asks (this one ends).
+    await openFromHome(tester, 'connect4', 'Four in a Row');
+    expect(find.byKey(const Key('continue kept')), findsOneWidget);
+    await shot(tester, 'preview_kept');
+    await tester.tap(find.byKey(const Key('play')));
+    await tester.pumpAndSettle();
+    expect(find.text('Start a new one?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stay')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('continue kept')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(RowScreen), findsOneWidget);
+    expect(account.balance, before - 10, reason: 'not taken twice');
+    expect(account.kept, isEmpty);
+    expect(((account.botGame!['data']! as Map)['moves']! as List).take(moves.length), moves);
+
+    // Kept again, then home's own button.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.byTooltip('Leave game'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('keep for later')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('continue connect4')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(RowScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.byTooltip('Leave game'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('keep for later')));
+    await tester.pumpAndSettle();
+
+    // A new one after all: the open one counts as a loss, once.
+    await openFromHome(tester, 'connect4', 'Four in a Row');
+    await tester.tap(find.byKey(const Key('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('leave')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(RowScreen), findsOneWidget);
+    expect(account.stats('connect4').lost, 1);
+    expect(account.balance, before - 10);
+    expect(account.kept, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  });
+
   testWidgets("in a party, the bot game waits: it isn't the party's", (tester) async {
     usePhone(tester, phones['pixel9pro']!);
     final account = Account()..partyId = 'p1';

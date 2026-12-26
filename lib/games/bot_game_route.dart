@@ -117,3 +117,21 @@ void reopenBotGame(BuildContext context) {
   if (screen == null) return;
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 }
+
+/// Back into the game of [gameId] you kept for later.
+void openKept(BuildContext context, String gameId) {
+  final account = AccountScope.read(context);
+  // Another one still open (the app closed on it, and it never came back
+  // up): on the shelf with it first.
+  if (account.botGame?['game'] case final String other when other != gameId) account.keepBotGame(other);
+  if (account.takeUpKept(gameId)) reopenBotGame(context);
+}
+
+/// Where a kept game stands, for the button that opens it again: who
+/// you're up against and what's riding on it.
+String keptLine(Account account, Map<String, Object?> save) {
+  final bots = save['bots'] as int? ?? 1, stake = save['stake'] as int? ?? 0;
+  final level = Difficulty.values.asNameMap()[save['difficulty']]?.label;
+  return '${bots == 1 ? '1 bot' : '$bots bots'}${level == null ? '' : ' · $level'}'
+      '${stake > 0 ? ' · ${account.money(stake)} riding' : ''}';
+}

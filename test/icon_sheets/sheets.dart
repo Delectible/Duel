@@ -332,8 +332,10 @@ Future<void> home(WidgetTester tester, String name, Size size, double dpr) async
   for (final dark in [false, true]) {
     Toon.dark = dark;
     final account = Account();
-    for (final id in ['gops', 'liars', 'blackjack', 'holdem']) {
-      account.startedGame(id);
+    for (final id in ['gops', 'liars', 'holdem']) {
+      account
+        ..saveBotGame({'game': id, 'bots': 2, 'stake': 0, 'opponents': 2, 'difficulty': 'normal'})
+        ..keepBotGame(id);
     }
     await tester.pumpWidget(
       AccountScope(

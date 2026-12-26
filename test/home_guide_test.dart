@@ -95,7 +95,7 @@ void main() {
           await tester.tap(find.byKey(const Key('home rules')));
           await tester.pumpAndSettle();
         }
-        expect(find.text('Play at home'), findsOneWidget);
+        expect(find.byKey(const Key('home next')), findsOneWidget);
         expect(find.text('What you need'), findsOneWidget);
         expect(find.text(game.atHome.setup.first), findsOneWidget);
         if (game.id == 'holdem') await shot(tester, 'at_home_setup_$phone');

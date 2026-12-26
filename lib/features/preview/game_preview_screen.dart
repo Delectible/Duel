@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,12 +14,16 @@ import '../party/party_call.dart';
 import '../tabletop/helpers.dart';
 import '../../core/session/play_setup.dart';
 import '../../core/recap/recap_view.dart';
-import '../../core/theme/poker_room.dart';
+import '../../core/avatars/faces.dart';
+import '../../core/table/felts.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
+import '../../games/poker/lounge/lounge_kit.dart';
+import '../../games/poker/lounge/lounge_modes.dart';
+import '../../games/poker/lounge/lounge_room.dart';
 import '../../core/web/desktop.dart';
 
 /// What you see when you tap a game: the basics, how long it takes for
@@ -68,6 +75,8 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
     if (counts != null && !counts.contains(players)) {
       players = counts.reduce((a, b) => (a - players).abs() <= (b - players).abs() ? a : b);
     }
+    final lounge = game.id == 'holdem';
+    final said = lounge ? Lounge.dim : Toon.muted;
     final color = _page?.color ?? game.color;
     final header = PageHeader(_page?.name ?? game.name, subtitle: _page?.blurb ?? game.blurb, size: 28);
     final chips = Wrap(
@@ -102,53 +111,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           color: Toon.yellow,
           radius: 12,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          onPressed: () async {
-            // A game with a helper for playing in person: rules or helper.
-            final helper = game.companion;
-            final pick = helper == null
-                ? 'rules'
-                : await showToonSheet<String>(
-                    context,
-                    fit: true,
-                    builder: (context) => SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text('Play ${game.name} at home', style: Toon.text(22, weight: FontWeight.w700)),
-                            const SizedBox(height: 12),
-                            ToonButton(
-                              key: const Key('home helper'),
-                              color: Toon.green,
-                              onPressed: () => Navigator.pop(context, 'helper'),
-                              child: const Text('Start a game: dice and scores'),
-                            ),
-                            const SizedBox(height: 10),
-                            ToonButton(
-                              key: const Key('home rules'),
-                              color: Toon.card,
-                              onPressed: () => Navigator.pop(context, 'rules'),
-                              child: const Text('Read the rules'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-            if (pick == null || !context.mounted) return;
-            if (pick == 'helper') return openHelper(context, helper!);
-            await Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (context) => HomeGuideScreen(
-                  name: _page?.name ?? game.name,
-                  color: color,
-                  guide: _page?.atHome ?? game.atHome,
-                ),
-              ),
-            );
-          },
+          onPressed: () => _atHome(color),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -194,173 +157,213 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           ),
         ),
     ];
-    final paper = game.id == 'holdem' ? PokerRoom.paper : Toon.paper;
+    final foot = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Left for later: straight back to it.
+        if (!online && account.kept[game.id] != null) ...[
+          SizedBox(
+            width: double.infinity,
+            child: ToonButton(
+              key: const Key('continue kept'),
+              color: Toon.yellow,
+              onPressed: () {
+                final nav = Navigator.of(context);
+                // This page goes; the game opens over what's under it.
+                final under = nav.context;
+                nav.pop();
+                openKept(under, game.id);
+              },
+              child: FittedBox(
+                child: Text(
+                  'Continue your game · ${keptLine(account, account.kept[game.id]!)}',
+                  maxLines: 1,
+                  style: Toon.text(16, weight: FontWeight.w700, color: Toon.inkLight),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        // A direct game's choice is for its party game (Blackjack's Showdown).
+        if (game.choice != null && game.choice!.saved == null && (online || !game.direct)) ...[
+          _ChoicePicker(choice: game.choice!, value: _choice!, onChanged: (v) => setState(() => _choice = v)),
+          const SizedBox(height: 8),
+        ],
+        if (blocked == null && (game.staked || online)) ...[
+          _StakePicker(
+            stake: _stake,
+            account: account,
+            opponents: game.opponents(setup.players),
+            lounge: lounge,
+            difficulty: online ? Difficulty.normal : setup.difficulty,
+            onChanged: (v) => setState(() => _stake = v),
+          ),
+          const SizedBox(height: 10),
+        ],
+        // A party that votes: who's voted so far.
+        if (online && blocked == null && party.mode == 'vote') ...[
+          Text(
+            party.myVote == game.id
+                ? 'You voted for this. ${party.votes.length} of ${party.members.length} voted.'
+                : '${party.votes.length} of ${party.members.length} voted. When everyone has, the most votes wins.',
+            key: const Key('votes'),
+            textAlign: TextAlign.center,
+            style: Toon.text(15, weight: FontWeight.w500, color: said),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (blocked != null) ...[
+          Text(
+            Desktop.words(blocked.$2),
+            textAlign: TextAlign.center,
+            style: Toon.text(15, weight: FontWeight.w500, color: said),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: ToonButton(
+                key: const Key('nevermind'),
+                color: Toon.card,
+                onPressed: () => Navigator.of(context).pop(),
+                child: const FittedBox(child: Text('Never mind', maxLines: 1)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: here
+                  ? ToonButton(
+                      key: Key(party.leftGame ? 'rejoin' : 'in progress'),
+                      color: Toon.green,
+                      onPressed: party.busy
+                          ? null
+                          : party.leftGame
+                          ? () async {
+                              // Home opens the game once you're back.
+                              if (await rejoin(context, party) && context.mounted) {
+                                closePreview(context);
+                              }
+                            }
+                          : party.inGame || party.watching
+                          ? () => openGame(context, party)
+                          : null,
+                      child: FittedBox(
+                        child: Text(
+                          party.inGame
+                              ? 'Back to the game'
+                              : party.leftGame
+                              ? 'Rejoin'
+                              : party.watching
+                              ? 'Watch'
+                              : 'Game in progress',
+                          maxLines: 1,
+                          style: Toon.text(18, weight: FontWeight.w700),
+                        ),
+                      ),
+                    )
+                  : ToonButton(
+                      key: const Key('play'),
+                      color: Toon.green,
+                      // Play! is the only thing that counts: it starts the game
+                      // here, and will be your vote / pick in a party.
+                      onPressed: blocked != null || (online && party.busy)
+                          ? null
+                          : online
+                          ? () async {
+                              // Starts on every phone; each takes the stake.
+                              // A party that votes: this is your vote.
+                              final options = game.choice?.optionsFor(_choice!) ?? const <String, Object?>{};
+                              // A helper open for the party closes as the game starts.
+                              final open = helperById(party.helper?.kind);
+                              if (open != null &&
+                                  open.gameLike &&
+                                  party.mode != 'vote' &&
+                                  !await askToon(
+                                    context,
+                                    title: 'Close ${open.called} for everyone?',
+                                    body: 'Your party moves on to ${game.name}.',
+                                    no: 'Not yet',
+                                    yes: 'Play ${game.name}',
+                                  )) {
+                                return;
+                              }
+                              if (!context.mounted) return;
+                              final error = party.mode == 'vote'
+                                  ? await party.vote(game.id, stake: _stake, options: options)
+                                  : await party.start(game.id, stake: _stake, options: options);
+                              if (!context.mounted) return;
+                              if (error != null) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(SnackBar(content: Text(error)));
+                              } else {
+                                closePreview(context);
+                              }
+                            }
+                          : () async {
+                              // Against bots in a party: it asks, then
+                              // leaves the party (and its game) first.
+                              if (!await playWithoutParty(context) || !context.mounted) return;
+                              // One of these is still open: it ends first.
+                              if (account.kept[game.id] case final kept?) {
+                                final riding = kept['stake'] as int? ?? 0;
+                                if (!await askToon(
+                                      context,
+                                      title: 'Start a new one?',
+                                      body: riding > 0
+                                          ? 'Your open ${game.name} game ends, and its ${account.money(riding)} stake goes.'
+                                          : 'Your open ${game.name} game ends.',
+                                      no: 'Not yet',
+                                      yes: 'New game',
+                                    ) ||
+                                    !context.mounted) {
+                                  return;
+                                }
+                                account.dropKept(game.id);
+                              }
+                              // The stake is taken now; the game settles it.
+                              final ticket = StakeTicket(
+                                account: account,
+                                gameId: game.id,
+                                stake: account.placeStake(game.staked ? _stake : 0),
+                                opponents: game.opponents(setup.players),
+                                difficulty: setup.difficulty,
+                              );
+                              Navigator.of(context).pushReplacement(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => botGameScreen(game, setup, ticket, _choice),
+                                ),
+                              );
+                            },
+                      child: Text(
+                        online && party.mode == 'vote'
+                            ? (party.myVote == game.id ? 'Voted' : 'Vote')
+                            : 'Play!',
+                        style: Toon.text(20, weight: FontWeight.w700),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ],
+    );
+    // Poker's Sit & Go is one of the lounge's rooms, and looks it.
+    if (lounge) {
+      return _sitGo(account, party: online ? party : null, players: players, foot: foot);
+    }
     final bar = Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       decoration: BoxDecoration(
-        color: paper,
+        color: Toon.paper,
         border: Border(top: BorderSide(color: Toon.ink.withValues(alpha: 0.15), width: 2)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // A direct game's choice is for its party game (Blackjack's Showdown).
-          if (game.choice != null && game.choice!.saved == null && (online || !game.direct)) ...[
-            _ChoicePicker(
-              choice: game.choice!,
-              value: _choice!,
-              onChanged: (v) => setState(() => _choice = v),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (blocked == null && (game.staked || online)) ...[
-            _StakePicker(
-              stake: _stake,
-              account: account,
-              opponents: game.opponents(setup.players),
-              difficulty: online ? Difficulty.normal : setup.difficulty,
-              onChanged: (v) => setState(() => _stake = v),
-            ),
-            const SizedBox(height: 10),
-          ],
-          // A party that votes: who's voted so far.
-          if (online && blocked == null && party.mode == 'vote') ...[
-            Text(
-              party.myVote == game.id
-                  ? 'You voted for this. ${party.votes.length} of ${party.members.length} voted.'
-                  : '${party.votes.length} of ${party.members.length} voted. When everyone has, the most votes wins.',
-              key: const Key('votes'),
-              textAlign: TextAlign.center,
-              style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (blocked != null) ...[
-            Text(
-              Desktop.words(blocked.$2),
-              textAlign: TextAlign.center,
-              style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Row(
-            children: [
-              Expanded(
-                child: ToonButton(
-                  key: const Key('nevermind'),
-                  color: Toon.card,
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const FittedBox(child: Text('Never mind', maxLines: 1)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: here
-                    ? ToonButton(
-                        key: Key(party.leftGame ? 'rejoin' : 'in progress'),
-                        color: Toon.green,
-                        onPressed: party.busy
-                            ? null
-                            : party.leftGame
-                            ? () async {
-                                // Home opens the game once you're back.
-                                if (await rejoin(context, party) && context.mounted) {
-                                  closePreview(context);
-                                }
-                              }
-                            : party.inGame || party.watching
-                            ? () => openGame(context, party)
-                            : null,
-                        child: FittedBox(
-                          child: Text(
-                            party.inGame
-                                ? 'Back to the game'
-                                : party.leftGame
-                                ? 'Rejoin'
-                                : party.watching
-                                ? 'Watch'
-                                : 'Game in progress',
-                            maxLines: 1,
-                            style: Toon.text(18, weight: FontWeight.w700),
-                          ),
-                        ),
-                      )
-                    : ToonButton(
-                        key: const Key('play'),
-                        color: Toon.green,
-                        // Play! is the only thing that counts: it starts the game
-                        // here, and will be your vote / pick in a party.
-                        onPressed: blocked != null || (online && party.busy)
-                            ? null
-                            : online
-                            ? () async {
-                                // Starts on every phone; each takes the stake.
-                                // A party that votes: this is your vote.
-                                final options =
-                                    game.choice?.optionsFor(_choice!) ?? const <String, Object?>{};
-                                // A helper open for the party closes as the game starts.
-                                final open = helperById(party.helper?.kind);
-                                if (open != null &&
-                                    open.gameLike &&
-                                    party.mode != 'vote' &&
-                                    !await askToon(
-                                      context,
-                                      title: 'Close ${open.called} for everyone?',
-                                      body: 'Your party moves on to ${game.name}.',
-                                      no: 'Not yet',
-                                      yes: 'Play ${game.name}',
-                                    )) {
-                                  return;
-                                }
-                                if (!context.mounted) return;
-                                final error = party.mode == 'vote'
-                                    ? await party.vote(game.id, stake: _stake, options: options)
-                                    : await party.start(game.id, stake: _stake, options: options);
-                                if (!context.mounted) return;
-                                if (error != null) {
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(SnackBar(content: Text(error)));
-                                } else {
-                                  account.startedGame(game.id);
-                                  closePreview(context);
-                                }
-                              }
-                            : () async {
-                                // Against bots in a party: it asks, then
-                                // leaves the party (and its game) first.
-                                if (!await playWithoutParty(context) || !context.mounted) return;
-                                account.startedGame(game.id);
-                                // The stake is taken now; the game settles it.
-                                final ticket = StakeTicket(
-                                  account: account,
-                                  gameId: game.id,
-                                  stake: account.placeStake(game.staked ? _stake : 0),
-                                  opponents: game.opponents(setup.players),
-                                  difficulty: setup.difficulty,
-                                );
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => botGameScreen(game, setup, ticket, _choice),
-                                  ),
-                                );
-                              },
-                        child: Text(
-                          online && party.mode == 'vote'
-                              ? (party.myVote == game.id ? 'Voted' : 'Vote')
-                              : 'Play!',
-                          style: Toon.text(20, weight: FontWeight.w700),
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      child: foot,
     );
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: Toon.paper,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
@@ -435,6 +438,139 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           },
         ),
       ),
+    );
+  }
+
+  /// Follow along with your own cards.
+  Future<void> _atHome(Color color) async {
+    // A game with a helper for playing in person: rules or helper.
+    final helper = game.companion;
+    final pick = helper == null
+        ? 'rules'
+        : await showToonSheet<String>(
+            context,
+            fit: true,
+            builder: (context) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Play ${game.name} at home', style: Toon.text(22, weight: FontWeight.w700)),
+                    const SizedBox(height: 12),
+                    ToonButton(
+                      key: const Key('home helper'),
+                      color: Toon.green,
+                      onPressed: () => Navigator.pop(context, 'helper'),
+                      child: const Text('Start a game: dice and scores'),
+                    ),
+                    const SizedBox(height: 10),
+                    ToonButton(
+                      key: const Key('home rules'),
+                      color: Toon.card,
+                      onPressed: () => Navigator.pop(context, 'rules'),
+                      child: const Text('Read the rules'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+    if (pick == null || !mounted) return;
+    if (pick == 'helper') return openHelper(context, helper!);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => HomeGuideScreen(
+          name: _page?.name ?? game.name,
+          color: color,
+          guide: _page?.atHome ?? game.atHome,
+        ),
+      ),
+    );
+  }
+
+  /// The Sit & Go's page: a room of the Poker Lounge like the other three.
+  /// With a party the table shows who's in it.
+  Widget _sitGo(Account account, {required PartyService? party, required int players, required Widget foot}) {
+    final draw = account.poker == PokerVariant.draw;
+    final people = [
+      for (final m in party?.members ?? const <PartyMember>[])
+        if (!m.you) m.persona,
+    ];
+    final faces = <(Persona, Color?)?>[
+      (account.persona, Lounge.gold),
+      if (party != null)
+        for (final p in people.take(5)) (p, Toon.green)
+      else
+        for (final p in Persona.bots(players - 1, Random(4))) (p, null),
+    ];
+    // You at the bottom, the others spread round the table.
+    final seats = List<(Persona, Color?)?>.filled(6, null);
+    const spread = [
+      [0],
+      [0, 3],
+      [0, 2, 4],
+      [0, 2, 3, 5],
+      [0, 1, 2, 4, 5],
+      [0, 1, 2, 3, 4, 5],
+    ];
+    for (final (i, at) in spread[faces.length - 1].indexed) {
+      seats[at] = faces[i];
+    }
+    return LoungeRoom(
+      key: const Key('mode sitgo'),
+      title: LoungeMode.sitAndGo.name,
+      line: LoungeMode.sitAndGo.line,
+      steps: LoungeMode.sitAndGo.steps,
+      onHow: () => openHow(context, LoungeMode.sitAndGo, how: _page?.rules ?? game.rules),
+      bar: foot,
+      offers: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LoungeOffer(
+              picture: LoungeTable(
+                felt: draw ? Felt.draw : Felt.green,
+                draw: draw,
+                board: 1,
+                pot: 640,
+                seats: seats,
+              ),
+              name: party != null ? 'Your party\'s table' : 'Your table',
+              line: party != null
+                  ? 'You and ${people.length} ${people.length == 1 ? 'friend' : 'friends'}, winner takes all.'
+                  : 'You and ${players - 1} ${players == 2 ? 'bot' : 'bots'}, winner takes all.',
+              facts: [
+                (Icons.groups_rounded, game.playersLabel),
+                (Icons.timer_outlined, 'About ${game.minutesFor(players, _choice)} min'),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: LoungeCornerButton(
+                    key: const Key('preview leaderboard'),
+                    icon: Icons.leaderboard_rounded,
+                    label: 'Leaderboard',
+                    onTap: () => showLeaderboard(context, game.id, game.name, notes: game.notes),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LoungeCornerButton(
+                    key: const Key('play at home'),
+                    icon: Icons.home_rounded,
+                    label: 'Play at home',
+                    onTap: () => _atHome(_page?.color ?? game.color),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -541,7 +677,11 @@ class _StakePicker extends StatefulWidget {
     required this.opponents,
     required this.difficulty,
     required this.onChanged,
+    this.lounge = false,
   });
+
+  /// On the Poker Lounge's dark.
+  final bool lounge;
 
   final int stake;
   final Account account;
@@ -575,6 +715,7 @@ class _StakePickerState extends State<_StakePicker> {
   Widget build(BuildContext context) {
     final stake = widget.stake, account = widget.account, onChanged = widget.onChanged;
     final opponents = widget.opponents, difficulty = widget.difficulty;
+    final fg = widget.lounge ? Lounge.cream : Toon.fg, dim = widget.lounge ? Lounge.dim : Toon.muted;
     final max = account.maxStake;
     final broke = account.balance <= 0;
     final (low, high) = account.stakeSuggestions;
@@ -596,9 +737,12 @@ class _StakePickerState extends State<_StakePicker> {
         // What this row is: your stake, what you have, and the rules.
         Row(
           children: [
-            Icon(Icons.toll_rounded, size: 20, color: Toon.fg),
+            Icon(Icons.toll_rounded, size: 20, color: fg),
             const SizedBox(width: 6),
-            Text('Your stake', style: Toon.text(16, weight: FontWeight.w700)),
+            Text(
+              'Your stake',
+              style: Toon.text(16, weight: FontWeight.w700, color: fg),
+            ),
             const SizedBox(width: 2),
             IconButton(
               key: const Key('stake info'),
@@ -607,14 +751,18 @@ class _StakePickerState extends State<_StakePicker> {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               onPressed: () => showStakeRules(context),
-              icon: Icon(Icons.info_outline_rounded, size: 20, color: Toon.muted),
+              icon: Icon(Icons.info_outline_rounded, size: 20, color: dim),
             ),
             const Spacer(),
             Text(
               account.inDebt
                   ? 'Debt ${account.money(-account.balance)}'
                   : 'You have ${account.money(account.balance)}',
-              style: Toon.text(13, weight: FontWeight.w600, color: account.inDebt ? Toon.red : Toon.muted),
+              style: Toon.text(
+                13,
+                weight: FontWeight.w600,
+                color: account.inDebt ? (widget.lounge ? Lounge.loss : Toon.red) : dim,
+              ),
             ),
           ],
         ),
@@ -681,7 +829,7 @@ class _StakePickerState extends State<_StakePicker> {
                     '${difficulty == Difficulty.normal ? '' : ' (${difficulty.label} bots pay ${difficulty == Difficulty.easy ? 'less' : 'more'})'}',
           key: const Key('stake line'),
           textAlign: TextAlign.center,
-          style: Toon.text(14, weight: FontWeight.w600, color: stake == 0 ? Toon.muted : Toon.fg),
+          style: Toon.text(14, weight: FontWeight.w600, color: stake == 0 ? dim : fg),
         ),
       ],
     );

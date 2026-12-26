@@ -15,14 +15,13 @@ import '../../../core/online/where_switch.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/session/seats.dart';
-import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
 import '../../../features/party/party_call.dart';
 import '../../../features/party/version_notice.dart';
 import '../ui/cash_screen.dart';
 import 'cash_table_card.dart';
-import 'lounge_kit.dart';
 import 'lounge_modes.dart';
+import 'lounge_room.dart';
 import '../../../core/web/desktop.dart';
 
 /// The cash tables as this phone sees them when it can't reach the shared
@@ -286,213 +285,65 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
       for (final m in PlaySetupScope.of(context).party?.members ?? const <PartyMember>[])
         if (!m.you) m.uid,
     };
-    return Scaffold(
-      backgroundColor: Lounge.navy,
-      body: DecoratedBox(
-        // The lamp over the room, as in the lounge.
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(0, -1.1),
-            radius: 1.3,
-            colors: [Lounge.glow, Lounge.navy, Lounge.night],
-            stops: const [0, 0.55, 1],
-          ),
-        ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final top = [
-                LoungeHeader(
-                  title: 'Cash Games',
-                  subtitle: _game == PokerVariant.draw ? 'Five-card draw' : "Texas Hold'em",
-                  balance: account.money(account.balance),
-                  backKey: const Key('lobby back'),
-                  balanceKey: const Key('lobby balance'),
-                  trailing: _closed
-                      ? null
-                      : KeyedSubtree(
-                          key: Key(
-                            _finding
-                                ? 'finding'
-                                : _online
-                                ? 'online tables'
-                                : 'local tables',
-                          ),
-                          child: WhereSwitch(online: _want, onChanged: _switch),
-                        ),
-                ),
-                const SizedBox(height: 12),
-                _Welcome(online: _want),
-                const SizedBox(height: 14),
-                if (_problem != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: Text(
-                      _problem!,
-                      key: const Key('online problem'),
-                      style: Toon.text(14, weight: FontWeight.w600, color: Lounge.gold),
-                    ),
-                  ),
-              ];
-              Widget tables(double room) {
-                if (_finding) {
-                  return Padding(
-                    key: const Key('finding tables'),
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Column(
-                      children: [
-                        const ToonSpinner(),
-                        const SizedBox(height: 12),
-                        Text(
-                          _waking ? 'Waking the tables…' : 'Finding the tables…',
-                          style: Toon.text(15, color: Lounge.dim),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                final cols = room >= 640 ? 2 : 1;
-                return Wrap(
-                  spacing: 14,
-                  runSpacing: 16,
-                  children: [
-                    for (final t in _tables)
-                      SizedBox(
-                        width: (room - (cols - 1) * 14) / cols,
-                        child: CashTableCard(
-                          table: t,
-                          balance: account.balance,
-                          yours: _online && _mine == t.stake.name,
-                          friends: friends,
-                          onSit: () => _sit(t),
-                        ),
-                      ),
-                  ],
-                );
-              }
-
-              // A phone on its side: what it is on the left, the tables on
-              // the right, each scrolling by itself.
-              if (box.maxWidth > box.maxHeight * 1.15 && box.maxWidth >= 560 && box.maxHeight < 560) {
-                final side = gutter(box.maxWidth, 980);
-                final left = (box.maxWidth - 2 * side) * 0.42;
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: side + left,
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(side, 10, 8, 16),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: top),
-                      ),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: const Key('cash lobby'),
-                        padding: EdgeInsets.fromLTRB(8, 12, side, 20),
-                        child: tables(box.maxWidth - 2 * side - left - 16),
-                      ),
-                    ),
-                  ],
-                );
-              }
-              final side = gutter(box.maxWidth, 980);
-              return SingleChildScrollView(
-                key: const Key('cash lobby'),
-                padding: EdgeInsets.fromLTRB(side, 12, side, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [...top, tables(box.maxWidth - 2 * side)],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// What to expect, in a breath: sit down, play, cash out. The rest is
-/// behind "How it works".
-class _Welcome extends StatelessWidget {
-  const _Welcome({required this.online});
-
-  final bool online;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget step(IconData icon, String title, String line) => Expanded(
-      child: Column(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Lounge.gold,
-              shape: BoxShape.circle,
-              border: Border.all(color: Lounge.night, width: 2.5),
-            ),
-            child: Icon(icon, size: 21, color: Lounge.night),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Toon.text(14, weight: FontWeight.w700, color: Lounge.cream),
-          ),
-          Text(
-            line,
-            textAlign: TextAlign.center,
-            style: Toon.text(12, weight: FontWeight.w500, color: Lounge.dim),
-          ),
-        ],
-      ),
-    );
-    return LoungePanel(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      child: Column(
-        children: [
-          Text(
-            online
-                ? 'Poker for as long as you like, at tables that never close. Anyone can pull up a chair.'
-                : 'Poker for as long as you like, at tables that never close.',
-            textAlign: TextAlign.center,
-            style: Toon.text(15, weight: FontWeight.w600, color: Lounge.cream),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              step(Icons.event_seat_rounded, 'Sit down', 'Your balance is your chips'),
-              const SizedBox(width: 8),
-              step(Icons.style_rounded, 'Play', 'As many hands as you want'),
-              const SizedBox(width: 8),
-              step(Icons.payments_rounded, 'Cash out', 'Keep what\'s in front of you'),
-            ],
-          ),
-          Tappable(
-            key: const Key('cash info'),
-            radius: 10,
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => const LoungeModeScreen(mode: LoungeMode.cash))),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'How it works',
-                    style: Toon.text(14, weight: FontWeight.w700, color: Lounge.gold),
-                  ),
-                  const Icon(Icons.chevron_right_rounded, size: 20, color: Lounge.gold),
-                ],
+    return LoungeRoom(
+      title: 'Cash Games',
+      listKey: const Key('cash lobby'),
+      backKey: const Key('lobby back'),
+      balanceKey: const Key('lobby balance'),
+      trailing: _closed
+          ? null
+          : KeyedSubtree(
+              key: Key(
+                _finding
+                    ? 'finding'
+                    : _online
+                    ? 'online tables'
+                    : 'local tables',
               ),
+              child: WhereSwitch(online: _want, onChanged: _switch),
+            ),
+      line: _want
+          ? 'Poker for as long as you like, at tables that never close. Anyone can pull up a chair.'
+          : 'Poker for as long as you like, at tables that never close.',
+      steps: LoungeMode.cash.steps,
+      howKey: const Key('cash info'),
+      onHow: () => openHow(context, LoungeMode.cash),
+      under: [
+        if (_problem != null)
+          Text(
+            _problem!,
+            key: const Key('online problem'),
+            style: Toon.text(14, weight: FontWeight.w600, color: Lounge.gold),
+          ),
+      ],
+      above: [
+        if (_finding)
+          Padding(
+            key: const Key('finding tables'),
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Column(
+              children: [
+                const ToonSpinner(),
+                const SizedBox(height: 12),
+                Text(
+                  _waking ? 'Waking the tables…' : 'Finding the tables…',
+                  style: Toon.text(15, color: Lounge.dim),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+      ],
+      offers: [
+        if (!_finding)
+          for (final t in _tables)
+            CashTableCard(
+              table: t,
+              balance: account.balance,
+              yours: _online && _mine == t.stake.name,
+              friends: friends,
+              onSit: () => _sit(t),
+            ),
+      ],
     );
   }
 }

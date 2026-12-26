@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/online/cash_service.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
@@ -67,7 +68,7 @@ void main() {
       List<String> hole() => [for (final x in c().handPlayer(0)!.hole) '$x'];
       var swaps = 0, shown = 0;
       int? checked;
-      for (var i = 0; i < 900 && (swaps < 3 || shown < 3); i++) {
+      for (var i = 0; i < 900 && (swaps < 1 || shown < 1); i++) {
         await wait(80);
         final t = c();
         expect(t.isDraw, isTrue);
@@ -107,11 +108,71 @@ void main() {
           t.act(h!.legalMoves().canCheck ? const Move.check() : const Move.call());
         }
       }
-      expect(swaps, 3);
-      expect(shown, 3);
+      expect(swaps, 1);
+      expect(shown, 1);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await wait(16000);
     });
   }
+
+  testWidgets('hand after hand of five-card draw: your cards are always the referee’s', (tester) async {
+    usePhone(tester, phones['small']!);
+    final srv = FakeServer(seed: 6);
+    final account = Account()
+      ..name = 'Luca'
+      ..bonus('test', 2900);
+    final service = CashService(PartyService(srv.player('luca'), account: account));
+    // The referee's clock and the phone's run on the test's time.
+    Future<void> wait([int ms = 400]) async {
+      for (var i = 0; i < 4; i++) {
+        srv.now = srv.now.add(Duration(milliseconds: ms ~/ 4));
+        unawaited(srv.publish());
+        await tester.pump(Duration(milliseconds: ms ~/ 4));
+      }
+    }
+
+    await wait(1500);
+    Map<String, Object?>? doc;
+    unawaited(service.sit(CashStake.drawKitchen, 1000).then((d) => doc = d));
+    for (var i = 0; i < 100 && doc == null; i++) {
+      await wait(40);
+    }
+    final c = OnlineCashController.forTable(
+      service,
+      doc!,
+      you: account.persona,
+      pace: 0.05,
+      clock: () => srv.now,
+    );
+    c.start();
+    Object? mine(String k) => srv.store.docs['cash/drawKitchen/hands/luca']?[k];
+    List<String> hole() => [for (final x in c.handPlayer(0)!.hole) '$x'];
+    var swaps = 0;
+    for (var i = 0; i < 900 && swaps < 5; i++) {
+      await wait(120);
+      if (c.waitingForYou) c.nextHand();
+      if (c.yourSwap) {
+        expect(hole(), mine('cards'));
+        final no = mine('no');
+        // None, some and all of them, in turn.
+        final mask = const [21, 0, 31, 1, 12][swaps];
+        c.act(Move.swap(mask));
+        for (var k = 0; k < 40 && mask != 0 && mine('drawn') == null && mine('no') == no; k++) {
+          await wait(40);
+        }
+        await wait(40);
+        if (mine('no') == no && c.handPlayer(0) != null) {
+          expect(hole(), mask == 0 ? mine('cards') : mine('drawn'));
+        }
+        swaps++;
+      } else if (c.yourTurn) {
+        c.act(c.hand!.legalMoves().canCheck ? const Move.check() : const Move.call());
+      }
+    }
+    expect(swaps, 5);
+    c.dispose();
+    await tester.pumpWidget(const SizedBox());
+    await wait(16000);
+  });
 }

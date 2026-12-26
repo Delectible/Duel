@@ -64,7 +64,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('lounge sitgo')));
       await tester.pumpAndSettle();
-      expect(find.text('Poker Sit & Go'), findsWidgets);
+      expect(find.byKey(const Key('mode sitgo')), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 

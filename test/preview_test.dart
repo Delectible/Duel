@@ -59,8 +59,13 @@ void main() {
         final players = max(2, game.minPlayers); // (Hearts needs a third)
         await tester.pumpWidget(DuelApp(setup: PlaySetup()..botCount = players - 1));
         await openPreview(tester, game);
-        expect(find.text('How to play'), findsOneWidget);
-        expect(find.textContaining('About ${game.minutes(players)} min · $players players'), findsOneWidget);
+        // (Poker's is a room of the lounge, with its own words.)
+        final poker = game.id == 'holdem';
+        expect(find.text(poker ? 'How it works' : 'How to play'), findsOneWidget);
+        expect(
+          find.textContaining('About ${game.minutes(players)} min${poker ? '' : ' · $players players'}'),
+          findsOneWidget,
+        );
         expect(playOn(tester), game.available);
         if (!game.available) expect(find.text('${game.name} is coming soon.'), findsOneWidget);
         await shot(tester, 'preview_${game.id}_$phone');
@@ -79,7 +84,7 @@ void main() {
     usePhone(tester, phones['pixel9pro']!);
     await tester.pumpWidget(DuelApp(setup: PlaySetup()..botCount = 3));
     await openPreview(tester, games.first);
-    expect(find.textContaining('About 20 min · 4 players'), findsOneWidget);
+    expect(find.textContaining('About 20 min'), findsOneWidget);
     await tester.tap(find.byKey(const Key('play')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));

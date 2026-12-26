@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../theme/sheet.dart';
 import '../theme/toon.dart';
+import '../session/bot_game_save.dart';
 import 'account.dart';
 
 /// The staking rules, in plain words (the preview's (i) and Settings).
@@ -103,6 +104,9 @@ class StakeTicket {
   int? result;
 
   bool get settled => result != null;
+
+  /// Left for later: the game goes on another time.
+  bool kept = false;
 
   /// What a win would pay on top of the stake.
   int get winnings => Account.winnings(stake, opponents, difficulty);
@@ -206,8 +210,18 @@ Future<bool> askToon(
   required String body,
   String no = 'Stay',
   String yes = 'Leave',
+}) async => await _ask(context, title: title, body: body, no: no, yes: yes) == true;
+
+/// Yes (true), no (false), [later] (null, or closed: false).
+Future<bool?> _ask(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String no,
+  required String yes,
+  String? later,
 }) async {
-  final answer = await showToonDialog<bool>(
+  final answer = await showToonDialog<String>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
@@ -229,13 +243,25 @@ Future<bool> askToon(
               style: Toon.text(16, weight: FontWeight.w500),
             ),
             const SizedBox(height: 16),
+            if (later != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: ToonButton(
+                  key: const Key('keep for later'),
+                  color: Toon.green,
+                  onPressed: () => Navigator.pop(context, 'later'),
+                  child: FittedBox(child: Text(later, maxLines: 1)),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Row(
               children: [
                 Expanded(
                   child: ToonButton(
                     key: const Key('stay'),
                     color: Toon.card,
-                    onPressed: () => Navigator.pop(context, false),
+                    onPressed: () => Navigator.pop(context, 'no'),
                     child: FittedBox(child: Text(no, maxLines: 1)),
                   ),
                 ),
@@ -244,7 +270,7 @@ Future<bool> askToon(
                   child: ToonButton(
                     key: const Key('leave'),
                     color: Toon.red,
-                    onPressed: () => Navigator.pop(context, true),
+                    onPressed: () => Navigator.pop(context, 'yes'),
                     child: FittedBox(child: Text(yes, maxLines: 1)),
                   ),
                 ),
@@ -255,17 +281,50 @@ Future<bool> askToon(
       ),
     ),
   );
-  return answer == true;
+  return switch (answer) {
+    'yes' => true,
+    'later' => null,
+    _ => false,
+  };
 }
 
-/// The leave-game question; with a stake it says what leaving costs.
-Future<bool> confirmLeave(BuildContext context, StakeTicket ticket, {String? online}) async {
+/// The leave-game question; with a stake it says what leaving costs. A
+/// game against bots can be kept for later instead ([canKeep]: a game that
+/// keeps itself, like the lounge's; else its [BotGameSlot]): home offers
+/// it again, stake and all.
+Future<bool> confirmLeave(
+  BuildContext context,
+  StakeTicket ticket, {
+  String? online,
+  bool canKeep = false,
+}) async {
   final cost = leaveCost(ticket, online: online != null);
-  final leave = await askToon(
+  final keeps =
+      canKeep ||
+      (online == null &&
+          !ticket.settled &&
+          BotGameSlot.of(context) != null &&
+          ticket.account.botGame?['game'] == ticket.gameId);
+  final leave = await _ask(
     context,
     title: 'Leave the game?',
-    body: online == null ? cost : '$online $cost',
+    body: online != null
+        ? '$online $cost'
+        : keeps
+        ? 'Keep it, and it waits on the home screen just as it is. ${ticket.stake > 0 ? 'End it, and you lose your '
+                        '${ticket.account.money(ticket.stake)} stake.' : ''}'
+              .trim()
+        : cost,
+    no: 'Stay',
+    yes: keeps ? 'End it' : 'Leave',
+    later: keeps ? 'Keep for later' : null,
   );
+  // Kept: gone from the table, nothing settled.
+  if (leave == null) {
+    ticket.kept = true;
+    if (!canKeep) ticket.account.keepBotGame(ticket.gameId);
+    return true;
+  }
   if (leave) ticket.forfeit();
   return leave;
 }

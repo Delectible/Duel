@@ -7,6 +7,7 @@ import 'package:duel/core/theme/toon.dart';
 import 'package:duel/games/poker/lounge/cash_lobby.dart';
 import 'package:duel/games/poker/lounge/lounge_modes.dart';
 import 'package:duel/games/poker/lounge/lounge_play.dart';
+import 'package:duel/games/poker/lounge/lounge_room.dart';
 import 'package:duel/games/poker/lounge/lounge_screen.dart';
 import 'package:duel/games/poker/ui/cash_screen.dart';
 import 'package:duel/games/poker/ui/lounge_games.dart';
@@ -200,6 +201,57 @@ void main() {
     expect(tester.takeException(), isNull);
     await away(tester);
   });
+
+  for (final phone in ['pixel9pro', 'small', 'small_land', 'pixel9pro_land']) {
+    testWidgets('$phone: the four rooms are laid out alike; "How it works" is a few short lines', (
+      tester,
+    ) async {
+      usePhone(tester, phones[phone]!);
+      final account = Account()..bonus('test', 9000000);
+      for (var r = 0; r < Boss.ladder.length; r++) {
+        account.bossBeaten(r);
+      }
+      await tester.pumpWidget(app(account, const LoungeScreen()));
+      await tester.pump(const Duration(milliseconds: 400));
+      for (final (id, mode) in [
+        ('sitgo', LoungeMode.sitAndGo),
+        ('cash', LoungeMode.cash),
+        ('tournament', LoungeMode.tournament),
+        ('bosses', LoungeMode.bosses),
+      ]) {
+        await tester.ensureVisible(find.byKey(Key('lounge $id')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('lounge $id')));
+        await tester.pumpAndSettle();
+        expect(find.byType(LoungeRoom), findsOneWidget);
+        expect(find.byType(LoungeOffer), findsWidgets);
+        await shot(tester, 'room_${id}_$phone');
+        if (id == 'bosses') {
+          await tester.ensureVisible(find.byKey(const Key('play finale')));
+          await tester.pumpAndSettle();
+          await shot(tester, 'room_finale_$phone');
+          await tester.ensureVisible(find.text('How it works'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('How it works'));
+        await tester.pumpAndSettle();
+        await shot(tester, 'how_${id}_$phone');
+        for (final line in mode.how) {
+          expect(line.length, lessThan(110), reason: line);
+        }
+        await tester.tap(find.byKey(const Key('how back')));
+        await tester.pumpAndSettle();
+        final back = find.byTooltip('Back').first;
+        await tester.ensureVisible(back);
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(find.byType(LoungeRoom), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+      await away(tester);
+    });
+  }
 
   test('a five-card tournament saved by 1.16 finds its own place', () {
     final store = MemoryStore()

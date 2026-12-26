@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
@@ -8,6 +10,7 @@ import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/online/doing.dart';
 import '../../../core/sound/sound.dart';
+import '../../../core/table/felts.dart';
 import 'package:duel_engine/difficulty.dart';
 
 import '../../../core/table/table_bits.dart';
@@ -17,6 +20,7 @@ import '../ui/final_table.dart';
 import '../ui/lounge_games.dart';
 import '../ui/poker_screen.dart';
 import 'lounge_modes.dart';
+import 'lounge_room.dart';
 
 /// Opens a lounge game: a new one ([stake] taken now), or the saved one.
 /// Bots only: in a party it asks, then leaves the party first.
@@ -60,191 +64,65 @@ class TournamentScreen extends StatelessWidget {
   final int? seed;
 
   @override
-  Widget build(BuildContext context) => LoungeModeScreen(
-    mode: LoungeMode.tournament,
-    play: _Tiers(pace: pace, seed: seed),
-  );
-}
-
-/// The Boss Tables page: the ladder.
-class BossTablesScreen extends StatelessWidget {
-  const BossTablesScreen({super.key, this.pace = 1, this.seed});
-
-  final double pace;
-
-  /// Fixed shuffles (tests).
-  final int? seed;
-
-  @override
-  Widget build(BuildContext context) => LoungeModeScreen(
-    mode: LoungeMode.bosses,
-    play: _Ladder(pace: pace, seed: seed),
-  );
-}
-
-TextStyle _text(double size, {FontWeight weight = FontWeight.w600, Color color = Lounge.cream}) =>
-    TextStyle(fontFamily: 'Fredoka', fontSize: size, fontWeight: weight, color: color, height: 1.3);
-
-/// A row to pick: a face or icon, name and details, and its button (or why
-/// not).
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.id,
-    required this.leading,
-    required this.name,
-    required this.lines,
-    required this.button,
-    required this.onPlay,
-    this.locked = false,
-    this.done = false,
-    this.color = Lounge.gold,
-    this.background,
-  });
-
-  final String id;
-  final Widget leading;
-  final String name;
-  final List<String> lines;
-  final String button;
-  final VoidCallback? onPlay;
-  final bool locked, done;
-  final Color color;
-  final Color? background;
-
-  /// The Final Table's row: its own red.
-  bool get finale => color == FinaleColors.blood;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    key: Key('lounge row $id'),
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(
-      color: background ?? Lounge.night,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: done ? Lounge.gold : color.withValues(alpha: locked ? 0.25 : 0.6), width: 2),
-    ),
-    child: Row(
-      children: [
-        Opacity(opacity: locked ? 0.45 : 1, child: leading),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // The trophy follows the name, wrapped or not.
-              Text.rich(
-                TextSpan(
-                  text: name,
-                  children: [
-                    if (done)
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: Icon(
-                            Icons.emoji_events_rounded,
-                            size: 18,
-                            color: color == FinaleColors.blood ? FinaleColors.ember : Lounge.gold,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                style: _text(17, weight: FontWeight.w700, color: locked ? Lounge.dim : Lounge.lamp),
-              ),
-              for (final l in lines)
-                Text(
-                  l,
-                  style: _text(13, weight: FontWeight.w500, color: Lounge.dim),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 120),
-          // Can't play it now: why, in words (a grey button doesn't read).
-          child: onPlay == null
-              ? Text(
-                  button,
-                  key: Key('play $id'),
-                  textAlign: TextAlign.center,
-                  style: _text(13, weight: FontWeight.w700, color: locked ? Lounge.dim : Lounge.lamp),
-                )
-              : ToonButton(
-                  key: Key('play $id'),
-                  color: finale ? FinaleColors.blood : Lounge.gold,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  onPressed: onPlay,
-                  child: Text(
-                    button,
-                    textAlign: TextAlign.center,
-                    style: _text(14, weight: FontWeight.w700, color: finale ? Lounge.cream : Lounge.night),
-                  ),
-                ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Tiers extends StatelessWidget {
-  const _Tiers({required this.pace, this.seed});
-
-  final double pace;
-  final int? seed;
-
-  @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
+    final draw = account.poker == PokerVariant.draw;
     final busy = account.loungeGame(LoungeGame.slot('tournament', account.poker)) != null;
     final mainOpen = account.tourneyRecord(TournamentTier.regular.name).cashes > 0;
-    return Column(
-      key: const Key('tournament tiers'),
-      children: [
-        ContinueLoungeGame('tournament', pace: pace),
+    return LoungeRoom(
+      key: const Key('mode tournament'),
+      listKey: const Key('tournament tiers'),
+      title: LoungeMode.tournament.name,
+      line: LoungeMode.tournament.line,
+      steps: LoungeMode.tournament.steps,
+      onHow: () => openHow(context, LoungeMode.tournament),
+      above: [ContinueLoungeGame('tournament', pace: pace)],
+      offers: [
         for (final tier in TournamentTier.values)
           () {
             final rec = account.tourneyRecord(tier.name);
             final locked = tier == TournamentTier.main && !mainOpen;
             final today = tier == TournamentTier.freeroll && account.freerollPlayed;
-            final short = account.balance < tier.buyIn;
             final why = locked
                 ? 'Cash in a Regular first'
                 : busy
                 ? 'Finish your game first'
                 : today
                 ? 'Back tomorrow'
-                : short
+                : account.balance < tier.buyIn
                 ? 'Not enough ${account.currency.noun}'
                 : null;
-            return _Row(
-              id: tier.name,
-              color: Lounge.sky,
+            return LoungeOffer(
+              key: Key('lounge row ${tier.name}'),
+              playKey: Key('play ${tier.name}'),
+              picture: LoungeHero(
+                felt: (draw ? Felt.drawStakes : Felt.stakes)[tier.index + (tier.index == 2 ? 1 : 0)],
+                hero: (size) => TrophyArt(
+                  size: size,
+                  color: const [Lounge.bronze, Lounge.silver, Lounge.gold][tier.index],
+                ),
+                company: Persona.bots(6, Random(31 + tier.index)),
+                draw: draw,
+              ),
               locked: locked,
               done: rec.wins > 0,
-              leading: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Lounge.sky,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Lounge.night, width: 2.5),
-                ),
-                child: Icon(Icons.emoji_events_rounded, color: Lounge.night),
-              ),
               name: tier.label,
-              lines: [
-                '${tier.buyIn == 0 ? 'Free' : 'Buy-in ${account.money(tier.buyIn)}'} · pool ${account.money(tier.pool)}',
-                'Top 3: ${[for (var p = 1; p <= 3; p++) account.money(Tournament.prize(tier.pool, p))].join(' / ')}',
-                if (rec.played > 0)
-                  'Played ${rec.played} · in the money ${rec.cashes} · best ${_ordinal(rec.best)}'
-                else if (tier == TournamentTier.freeroll)
-                  'Once a day'
-                else if (locked)
-                  'Unlocks once you finish top 3 in a Regular',
+              line: switch (tier) {
+                TournamentTier.freeroll => 'Free to enter, once a day.',
+                TournamentTier.regular => 'Something to lose this time.',
+                TournamentTier.main => 'The big one.',
+              },
+              facts: [
+                (
+                  Icons.confirmation_number_rounded,
+                  tier.buyIn == 0 ? 'Free' : 'Buy-in ${account.money(tier.buyIn)}',
+                ),
+                (Icons.emoji_events_rounded, 'First gets ${account.money(Tournament.prize(tier.pool, 1))}'),
+                (Icons.smart_toy_rounded, '${tier.difficulty.label} bots'),
               ],
+              footer: rec.played > 0
+                  ? 'Played ${rec.played} · in the money ${rec.cashes} · best ${_ordinal(rec.best)}'
+                  : null,
               button: why ?? (tier.buyIn == 0 ? 'Play free' : 'Buy in'),
               onPlay: why != null
                   ? null
@@ -262,24 +140,20 @@ class _Tiers extends StatelessWidget {
   }
 }
 
-/// The Final Table's colours: near-black plum, blood red.
-abstract final class FinaleColors {
-  static const plum = Color(0xFF1C1022);
-  static const blood = Color(0xFFD0414F);
-  static const ember = Color(0xFFFF8A80);
-}
-
-class _Ladder extends StatefulWidget {
-  const _Ladder({required this.pace, this.seed});
+/// The Boss Tables page: the ladder.
+class BossTablesScreen extends StatefulWidget {
+  const BossTablesScreen({super.key, this.pace = 1, this.seed});
 
   final double pace;
+
+  /// Fixed shuffles (tests).
   final int? seed;
 
   @override
-  State<_Ladder> createState() => _LadderState();
+  State<BossTablesScreen> createState() => _BossTablesScreenState();
 }
 
-class _LadderState extends State<_Ladder> {
+class _BossTablesScreenState extends State<BossTablesScreen> {
   final _finale = GlobalKey();
 
   double get pace => widget.pace;
@@ -288,11 +162,17 @@ class _LadderState extends State<_Ladder> {
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
+    final draw = account.poker == PokerVariant.draw;
     final busy = account.loungeGame(LoungeGame.slot('bosses', account.poker)) != null;
     final finale = FinalTable.open(account.bossesBeaten);
-    return Column(
-      key: const Key('boss ladder'),
-      children: [
+    return LoungeRoom(
+      key: const Key('mode bosses'),
+      listKey: const Key('boss ladder'),
+      title: LoungeMode.bosses.name,
+      line: LoungeMode.bosses.line,
+      steps: LoungeMode.bosses.steps,
+      onHow: () => openHow(context, LoungeMode.bosses),
+      above: [
         ContinueLoungeGame('bosses', pace: pace),
         // Just unlocked: a word of warning (once), pointing the way.
         if (finale && !account.sawTip(FinalTable.tip))
@@ -309,34 +189,39 @@ class _LadderState extends State<_Ladder> {
               });
             },
           ),
+      ],
+      offers: [
         for (final b in Boss.ladder)
           () {
             final rec = account.rivalRecord(b.name);
             final beaten = account.bossesBeaten > b.rung;
             final locked = b.rung > account.bossesBeaten;
-            final short = account.balance < b.stake;
             final why = locked
-                ? 'Locked'
+                ? 'Beat ${Boss.ladder[b.rung - 1].name} first'
                 : busy
                 ? 'Finish your game first'
-                : short
+                : account.balance < b.stake
                 ? 'Not enough ${account.currency.noun}'
                 : null;
-            return _Row(
-              id: 'boss ${b.rung}',
-              color: Lounge.ruby,
+            return LoungeOffer(
+              key: Key('lounge row boss ${b.rung}'),
+              playKey: Key('play boss ${b.rung}'),
+              picture: LoungeHero(
+                felt: (draw ? Felt.drawStakes : Felt.stakes)[const [0, 1, 1, 2, 3][b.rung]],
+                hero: (size) => Face(b.rival.persona, size: size),
+                company: Persona.bots(2, Random(7 + b.rung)),
+                draw: draw,
+                pot: b.stake,
+              ),
               locked: locked,
               done: beaten,
-              leading: Face(b.rival.persona, size: 46),
-              name: '${b.rung + 1}. ${b.name}',
-              lines: [
-                account.poker == PokerVariant.draw ? b.drawHabit : b.habit,
-                'Stake ${account.money(b.stake)} · beat them for ${account.money(b.prize)}',
-                if (rec.wins + rec.losses > 0)
-                  'You ${rec.wins}–${rec.losses} ${b.name}'
-                else if (locked)
-                  'Beat ${Boss.ladder[b.rung - 1].name} to unlock',
+              name: b.name,
+              line: draw ? b.drawHabit : b.habit,
+              facts: [
+                (Icons.toll_rounded, 'Stake ${account.money(b.stake)}'),
+                (Icons.emoji_events_rounded, 'Win ${account.money(b.prize)}'),
               ],
+              footer: rec.wins + rec.losses > 0 ? 'You ${rec.wins}–${rec.losses} ${b.name}' : null,
               button: why ?? (beaten ? 'Rematch' : 'Challenge'),
               onPlay: why != null
                   ? null
@@ -359,22 +244,30 @@ class _LadderState extends State<_Ladder> {
                 : null;
             return KeyedSubtree(
               key: _finale,
-              child: _Row(
-                id: 'finale',
-                color: FinaleColors.blood,
+              child: LoungeOffer(
+                key: const Key('lounge row finale'),
+                playKey: const Key('play finale'),
+                accent: FinaleColors.blood,
                 background: FinaleColors.plum,
+                picture: LoungeHero(
+                  felt: Felt.finale,
+                  hero: (size) => Face(Boss.ladder.last.rival.persona, size: size),
+                  company: [
+                    for (final k in const [2, 3, 0, 1]) Boss.ladder[k].rival.persona,
+                  ],
+                  draw: draw,
+                  pot: FinalTable.stake,
+                ),
                 done: rec.wins > 0,
-                leading: const _BossCrowd(),
                 name: FinalTable.name,
-                lines: [
-                  'All five bosses at once, ${chips(FinalTable.bossStack)} chips each to your 1,500. '
-                      'Last one standing wins.',
-                  'Stake ${account.money(FinalTable.stake)} · win it for ${account.money(FinalTable.prize)}',
-                  if (rec.wins + rec.losses > 0)
-                    'Tried ${rec.wins + rec.losses} · won ${rec.wins}'
-                  else
-                    'They have been expecting you.',
+                line: 'All five at once, with more chips than you.',
+                facts: [
+                  (Icons.toll_rounded, 'Stake ${account.money(FinalTable.stake)}'),
+                  (Icons.emoji_events_rounded, 'Win ${account.money(FinalTable.prize)}'),
                 ],
+                footer: rec.wins + rec.losses > 0
+                    ? 'Tried ${rec.wins + rec.losses} · won ${rec.wins}'
+                    : 'They have been expecting you.',
                 button: why ?? (rec.wins > 0 ? 'Rematch' : 'Sit down'),
                 onPlay: why != null
                     ? null
@@ -391,6 +284,43 @@ class _LadderState extends State<_Ladder> {
       ],
     );
   }
+}
+
+/// A trophy in its light (bronze, silver, gold).
+class TrophyArt extends StatelessWidget {
+  const TrophyArt({super.key, required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(colors: [color.withValues(alpha: 0.5), color.withValues(alpha: 0)]),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // An outline under it, as everything drawn here has.
+          Icon(Icons.emoji_events_rounded, size: size * 1.02, color: Toon.inkLight),
+          Icon(Icons.emoji_events_rounded, size: size * 0.88, color: color),
+        ],
+      ),
+    ),
+  );
+}
+
+TextStyle _text(double size, {FontWeight weight = FontWeight.w600, Color color = Lounge.cream}) =>
+    TextStyle(fontFamily: 'Fredoka', fontSize: size, fontWeight: weight, color: color, height: 1.3);
+
+/// The Final Table's colours: near-black plum, blood red.
+abstract final class FinaleColors {
+  static const plum = Color(0xFF1C1022);
+  static const blood = Color(0xFFD0414F);
+  static const ember = Color(0xFFFF8A80);
 }
 
 /// The five bosses huddled together (the Final Table's face).

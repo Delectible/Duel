@@ -207,22 +207,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(a.pinned, isEmpty);
 
-      // Played Spades, then Go Fish: both offered, newest first.
+      // Left open: a Spades game and a boss table. Both offered, by name.
       a
-        ..startedGame('spades')
-        ..startedGame('gofish')
+        ..saveBotGame({
+          'game': 'spades',
+          'bots': 3,
+          'difficulty': 'hard',
+          'stake': 10,
+          'opponents': 1,
+          'data': const <String, Object?>{},
+        })
+        ..keepBotGame('spades')
+        ..saveLoungeGame('bosses', {'boss': 'Lucky Lou', 'stake': 200, 'game': const <String, Object?>{}})
         ..togglePin('mahjong');
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('jump back in')), findsOneWidget);
-      final fish = tester.getRect(find.byKey(const Key('recent gofish')));
-      final spades = tester.getRect(find.byKey(const Key('recent spades')));
-      expect(fish.left, lessThan(spades.left));
+      expect(find.text('3 bots · Hard · 10 pips riding'), findsOneWidget);
+      expect(find.text('vs Lucky Lou'), findsOneWidget);
       await shot(tester, 'design_home_$phone');
-      await tester.tap(find.byKey(const Key('recent spades')));
-      await tester.pumpAndSettle();
-      expect(find.text('Play!'), findsOneWidget, reason: "Spades' preview");
       expect(tester.takeException(), isNull);
     });
   }

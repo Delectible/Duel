@@ -586,9 +586,12 @@ class _PokerScreenState extends State<PokerScreen> {
       if (mounted) await toParty(context);
       return;
     }
-    if (_c.phase == TablePhase.finished || await confirmLeave(context, _ticket)) {
-      // Leaving a lounge game for good: you're out.
-      if (widget.lounge != null && _c.phase != TablePhase.finished) _dropLounge();
+    // (A boss table or tournament saves itself between hands.)
+    final lounge = widget.lounge;
+    final canKeep = lounge != null && AccountScope.read(context).loungeGame(lounge.saveKey) != null;
+    if (_c.phase == TablePhase.finished || await confirmLeave(context, _ticket, canKeep: canKeep)) {
+      // Ending a lounge game for good: you're out.
+      if (lounge != null && _c.phase != TablePhase.finished && !_ticket.kept) _dropLounge();
       if (mounted) Navigator.of(context).pop();
     }
   }

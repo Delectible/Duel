@@ -3,6 +3,7 @@ import '../party/crew.dart';
 import 'dart:async';
 import 'dart:math';
 
+import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
@@ -24,8 +25,10 @@ import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
 import '../../games/poker/lounge/lounge_modes.dart';
+import '../../games/poker/lounge/lounge_play.dart';
 import '../../games/poker/lounge/lounge_screen.dart';
 import '../../games/poker/lounge/poker_switch.dart';
+import '../../games/poker/ui/poker_screen.dart' show LoungeGame;
 import '../../games/poker/ui/tourney_party.dart';
 import '../friends/backup.dart';
 import '../friends/link_device.dart';
@@ -129,7 +132,7 @@ class _HomePage extends StatelessWidget {
         TallyLine(party: setup.party, boxed: true, padding: const EdgeInsets.only(top: 12)),
       // In none: the people from the last one, one tap away.
       const CrewRow(),
-      // The games you last played, one tap away.
+      // The games you left open, one tap away.
       JumpBackIn(account: account, setup: setup),
       const SizedBox(height: 18),
       Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
@@ -742,7 +745,6 @@ class GameTile extends StatelessWidget {
 /// Lounge against bots.
 void openGameFromHome(BuildContext context, GameInfo game, PlaySetup setup) {
   final bots = setup.mode != PlayMode.friends;
-  if (game.direct && game.open != null && bots) AccountScope.read(context).startedGame(game.id);
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => game.id == 'holdem' && bots
@@ -764,8 +766,9 @@ void openGameFromHome(BuildContext context, GameInfo game, PlaySetup setup) {
   );
 }
 
-/// "Jump back in": the games you last started, as a row of small tiles
-/// that open them as home's own tiles do. Nothing until you've played.
+/// "Jump back in": the games you left open against bots, each picking up
+/// just where it was: kept for later, or a boss table or tournament in the
+/// Poker Lounge. Nothing here when nothing's open.
 class JumpBackIn extends StatelessWidget {
   const JumpBackIn({super.key, required this.account, required this.setup});
 
@@ -774,61 +777,105 @@ class JumpBackIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recent = [
-      for (final id in account.recentGames)
-        if (gameById(id) case final g? when g.available) g,
-    ].take(3).toList();
-    if (recent.isEmpty) return const SizedBox.shrink();
+    // With a party it's the party's games that matter here.
+    if (setup.mode == PlayMode.friends) return const SizedBox.shrink();
+    final holdem = gameById('holdem')!;
+    final open = [
+      // One the app closed on that couldn't come back up by itself (you
+      // were in a party).
+      if (account.botGame case final save?)
+        if (gameById(save['game'] == 'cash' ? 'holdem' : '${save['game']}') case final g?)
+          (
+            id: '${save['game']}',
+            game: g,
+            name: save['game'] == 'cash' ? 'Poker cash table' : g.name,
+            line: save['bots'] is int ? keptLine(account, save) : 'Your seat is still yours',
+            go: () => reopenBotGame(context),
+          ),
+      for (final MapEntry(:key, :value) in account.kept.entries.toList().reversed)
+        if (gameById(key) case final g?)
+          (
+            id: key,
+            game: g,
+            name: key == 'holdem' ? 'Poker Sit & Go' : g.name,
+            line: keptLine(account, value),
+            go: () => openKept(context, key),
+          ),
+      for (final kind in const ['tournament', 'tournament.draw', 'bosses', 'bosses.draw'])
+        if (LoungeGame.fromSave(account.loungeGame(kind)) case final g?)
+          (
+            id: kind,
+            game: holdem,
+            name: g.boss != null ? 'vs ${g.label}' : g.label,
+            line: g.variant == PokerVariant.draw ? 'Five-card draw' : "Texas Hold'em",
+            go: () {
+              // (The room's lit for the game you're going back to.)
+              account.poker = g.variant;
+              openLoungeGame(context, g);
+            },
+          ),
+    ];
+    if (open.isEmpty) return const SizedBox.shrink();
+    Widget card(int i) {
+      final o = open[i];
+      return ToonButton(
+        key: Key('continue ${o.id}'),
+        color: Toon.card,
+        radius: 16,
+        padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
+        onPressed: o.go,
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 44,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: o.game.color,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: Toon.ink, width: 2),
+              ),
+              child: FittedBox(child: o.game.art(context)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  OneLine(o.name, style: Toon.text(16, weight: FontWeight.w700)),
+                  OneLine(
+                    o.line,
+                    style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: Toon.box(Toon.green, radius: 11, shadow: 2),
+              child: Text(
+                'Continue',
+                style: Toon.text(14, weight: FontWeight.w700, color: Toon.on(Toon.green)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Column(
         key: const Key('jump back in'),
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             'Jump back in',
             style: Toon.text(15, weight: FontWeight.w700, color: Toon.muted),
           ),
           const SizedBox(height: 6),
-          MouseDragScroll(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              child: Row(
-                children: [
-                  for (final g in recent)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ToonButton(
-                        key: Key('recent ${g.id}'),
-                        color: Toon.card,
-                        radius: 14,
-                        padding: const EdgeInsets.fromLTRB(5, 5, 12, 5),
-                        onPressed: () => openGameFromHome(context, g, setup),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 32,
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: g.color,
-                                borderRadius: BorderRadius.circular(9),
-                                border: Border.all(color: Toon.ink, width: 2),
-                              ),
-                              child: FittedBox(child: g.art(context)),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(g.id == 'holdem' ? 'Poker' : g.name, style: Toon.text(15)),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          for (var i = 0; i < open.length; i++) ...[if (i > 0) const SizedBox(height: 8), card(i)],
         ],
       ),
     );

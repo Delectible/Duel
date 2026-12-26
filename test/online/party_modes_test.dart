@@ -225,6 +225,7 @@ void main() {
     await wait(600);
     expect(find.byKey(const Key('party tourney setup')), findsOneWidget);
     expect(find.byKey(const Key('start tourney')), findsOneWidget);
+    await shot(tester, 'room_party_tourney');
     await tester.tap(find.byKey(const Key('mode back')));
     await wait(600);
     await tester.tap(find.byKey(const Key('poker lounge')));
@@ -232,7 +233,9 @@ void main() {
     await tester.tap(find.byKey(const Key('lounge sitgo')));
     await wait(600);
     expect(find.byType(GamePreviewScreen), findsOneWidget);
-    expect(find.text('Poker Sit & Go'), findsOneWidget);
+    expect(find.byKey(const Key('mode sitgo')), findsOneWidget);
+    expect(find.text("Your party's table"), findsOneWidget);
+    await shot(tester, 'room_party_sitgo');
     expect(find.byKey(const Key('play')), findsOneWidget);
     // On Bots (out of the party) it's the lounge again.
     await tester.tap(find.byKey(const Key('nevermind')));

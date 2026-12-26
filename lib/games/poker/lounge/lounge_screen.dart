@@ -115,8 +115,7 @@ class _Modes extends StatelessWidget {
                         'sitgo' => GamePreviewScreen(game: holdem),
                         'cash' => const CashLobbyScreen(),
                         'tournament' => const TournamentScreen(),
-                        'bosses' => const BossTablesScreen(),
-                        _ => LoungeModeScreen(mode: m),
+                        _ => const BossTablesScreen(),
                       },
                     ),
                   );

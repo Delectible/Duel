@@ -47,7 +47,7 @@ class FirstGameScreen extends StatelessWidget {
   }
 
   void _play(BuildContext context, GameInfo game) {
-    final account = AccountScope.read(context)..startedGame(game.id);
+    final account = AccountScope.read(context);
     if (game.id == 'blackjack') {
       // The floor under it, for afterwards; the table's what opens.
       return _go(

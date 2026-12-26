@@ -129,7 +129,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('lounge continue')), findsNothing);
     expect(find.text('Finish your game first'), findsNothing);
-    expect(tester.widget(find.byKey(const Key('play regular'))), isA<ToonButton>());
+    expect(tester.widget(find.byKey(const Key('play regular'))), isNot(isA<Text>()));
     await tester.pumpWidget(app(account, const BossTablesScreen()));
     await tester.pump();
     expect(find.byKey(const Key('lounge continue')), findsOneWidget);

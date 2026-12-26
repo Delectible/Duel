@@ -24,6 +24,7 @@ import '../../../features/party/party_call.dart';
 import '../../../features/settings/sound_controls.dart';
 import '../../catalog.dart';
 import '../lounge/lounge_modes.dart';
+import '../lounge/lounge_room.dart';
 import '../lounge/poker_switch.dart';
 import 'action_bar.dart';
 import 'poker_controller.dart';
@@ -854,18 +855,18 @@ const partyTourneyMode = LoungeMode(
   icon: Icons.emoji_events_rounded,
   color: Lounge.sky,
   open: true,
+  line: 'Your party in a bigger field. Outlast everyone, friends included.',
+  steps: [
+    (Icons.groups_rounded, 'Fill the seats', 'Bots take the empty ones'),
+    (Icons.trending_up_rounded, 'Survive', 'Blinds rise every 3 minutes'),
+    (Icons.payments_rounded, 'Get paid', 'The top places share the pool'),
+  ],
   how: [
-    'Everyone in the party takes a seat in a field of 12, 18 or 27 (bots fill the rest), two to five tables '
-        'of six. Everyone starts with 1,500 chips; the blinds go up every three minutes at every table.',
-    'Seating: the draw spreads you around the tables at random, as on TV; Together puts the party at one '
-        'table.',
-    'Every table plays at once. Tap LIVE for the board: every table, the chip counts, the prizes. Out of '
-        'it? Watch any table with every card face up.',
-    'Tables break up as players go, and the last six meet at the final table.',
-    'With a buy-in, everyone pays it (the bots\' from the bank) and the top three are paid (four of 27): '
-        'half, 30% and 20% of the pool.',
-    'Your time runs out, or you leave? You sit out: your hands fold and the blinds eat your chips, but you '
-        'can come back, and still finish in the money.',
+    'A field of 12, 18 or 27 at tables of six, everyone on 1,500 chips. Bots fill the empty seats.',
+    'The draw spreads your party around the tables. Together puts you all at one.',
+    'Tap LIVE for every table and the chip counts. Once you\'re out, watch any table with the cards up.',
+    'With a buy-in, the top three share the pool (the top four of 27).',
+    'If you leave or run out of time, your hands fold. Come back whenever you like.',
   ],
 );
 
@@ -878,9 +879,13 @@ class PartyTourneyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PokerRoomLight(
     child: Builder(
-      builder: (_) => LoungeModeScreen(
-        mode: partyTourneyMode,
-        play: PartyTourneySetup(party: party),
+      builder: (context) => LoungeRoom(
+        key: const Key('mode party tourney'),
+        title: partyTourneyMode.name,
+        line: partyTourneyMode.line,
+        steps: partyTourneyMode.steps,
+        onHow: () => openHow(context, partyTourneyMode),
+        offers: [PartyTourneySetup(party: party)],
       ),
     ),
   );

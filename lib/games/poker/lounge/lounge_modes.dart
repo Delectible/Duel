@@ -2,11 +2,11 @@ import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:flutter/material.dart';
 
 import '../../../core/account/account.dart';
-import '../../../core/avatars/characters.dart';
-import '../../../core/avatars/faces.dart';
+import '../../../core/theme/desktop.dart';
 import '../../../core/theme/poker_room.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
+import 'lounge_kit.dart';
 
 /// The Poker Lounge's own look: the back room of Duel. Deep navy and felt
 /// green under a warm lamp, gold trim; the same chunky buttons and font.
@@ -46,8 +46,8 @@ class LoungeMode {
     required this.icon,
     required this.color,
     required this.how,
-    this.tableTitle,
-    this.table = const [],
+    this.line = '',
+    this.steps = const [],
     this.open = false,
   });
 
@@ -60,9 +60,9 @@ class LoungeMode {
   /// How it works, a few lines.
   final List<String> how;
 
-  /// A table of what's on offer (stakes, bosses), with its heading.
-  final String? tableTitle;
-  final List<({String name, String detail, String note})> table;
+  /// What to expect, on its page: a sentence and three steps.
+  final String line;
+  final List<(IconData, String, String)> steps;
 
   /// Playable now.
   final bool open;
@@ -74,6 +74,12 @@ class LoungeMode {
     icon: Icons.style_rounded,
     color: Lounge.gold,
     open: true,
+    line: 'One table, even chips. Play until somebody has them all.',
+    steps: [
+      (Icons.event_seat_rounded, 'Sit down', '1,500 chips each'),
+      (Icons.trending_up_rounded, 'Hold on', 'The blinds keep going up'),
+      (Icons.emoji_events_rounded, 'Win', 'Last one with chips'),
+    ],
     how: [],
   );
 
@@ -84,45 +90,19 @@ class LoungeMode {
     icon: Icons.paid_rounded,
     color: Lounge.gold,
     open: true,
-    how: [
-      'One table at each stake, always running with bots, shared by everyone with Duel: anyone can sit '
-          'down at any time, so you can join your friends (the lobby shows who\'s at each table).',
-      'Sit down in an open seat, or a bot gets up for you. Bots come and go, and keep playing while you\'re '
-          'away: come back later and the table has moved on.',
-      'Your balance is your chips. Sit down with 50 to 100 big blinds from it (no credit here), and '
-          'top up between hands.',
-      'The Kitchen Table plays house rules: no blinds. Everyone is dealt in for free; before the flop, put '
-          'in 5 to play the hand (or raise), else fold. If nobody else stays in, you take your 5 back.',
-      'Cash out whenever you like and your chips go straight back to your balance. Mid-hand, what you\'ve '
-          'already bet stays in the pot.',
-      'No house cut: everything you win comes from another player or a bot, and everything you lose goes to '
-          'one.',
-      'A table unlocks once your balance covers its full buy-in. The bots get tougher as the stakes rise.',
-      'No connection? The tables play right here instead (marked Local): everything works, but friends '
-          'can\'t join you there.',
+    line: 'Poker for as long as you like, at tables that never close.',
+    steps: [
+      (Icons.event_seat_rounded, 'Sit down', 'Your balance is your chips'),
+      (Icons.style_rounded, 'Play', 'As many hands as you want'),
+      (Icons.payments_rounded, 'Cash out', 'Keep what\'s in front of you'),
     ],
-    tableTitle: 'The tables',
-    table: [
-      (
-        name: 'Kitchen Table',
-        detail: 'No blinds, 5 to play · buy in {500}–{1000} · easy bots',
-        note: 'Open to everyone',
-      ),
-      (
-        name: 'Back Room',
-        detail: 'Blinds 25 / 50 · buy in {2500}–{5000} · normal bots',
-        note: 'Unlocks at {5000}',
-      ),
-      (
-        name: 'High Rollers',
-        detail: 'Blinds 100 / 200 · buy in {10000}–{20000} · hard bots',
-        note: 'Unlocks at {20000}',
-      ),
-      (
-        name: 'The Penthouse',
-        detail: 'Blinds 500 / 1,000 · buy in {50000}–{100000} · hard bots',
-        note: 'Unlocks at {100000}',
-      ),
+    how: [
+      'One table at each stake, always running. Anyone with Duel can sit down, so friends can join you.',
+      'You play with your own balance: 50 to 100 big blinds to sit down, and you can top up between hands.',
+      'The Kitchen Table has no blinds. Everyone is dealt in; before the flop, put in 5 to play the hand.',
+      'Cash out whenever you like. What you\'ve bet in a hand stays in the pot.',
+      'A table opens once your balance covers its full buy-in. Higher stakes, tougher bots.',
+      'No connection? The tables play on this phone instead (Local).',
     ],
   );
 
@@ -133,25 +113,18 @@ class LoungeMode {
     icon: Icons.emoji_events_rounded,
     color: Lounge.sky,
     open: true,
-    how: [
-      'Pay the buy-in and take a seat: you and 17 bots across three tables of six.',
-      'Everyone starts with the same stack. The blinds go up together at every table.',
-      'As players go out, tables break up and players move to fill the empty seats, until the last six '
-          'meet at the final table.',
-      'The top three are paid from the prize pool: 50%, 30% and 20%. The bots pay their buy-ins too (from '
-          'the bank), so the pool is worth chasing.',
-      'The other tables play on in the background; between hands you can see the standings and how many '
-          'are left.',
-      'Leave and you\'re out (your chips are blinded away), as in a real tournament. Close the app and '
-          'you pick up where you left off.',
-      'About 20 to 30 minutes if you go all the way. The Freeroll\'s bots are easy, the Regular\'s normal, '
-          'the Main Event\'s hard.',
+    line: 'Eighteen players, three tables, one champion.',
+    steps: [
+      (Icons.confirmation_number_rounded, 'Buy in', 'Everyone gets the same chips'),
+      (Icons.trending_up_rounded, 'Survive', 'Tables break up as players go'),
+      (Icons.payments_rounded, 'Get paid', 'The top three share the pool'),
     ],
-    tableTitle: 'Buy-ins',
-    table: [
-      (name: 'Daily Freeroll', detail: 'Free · prize pool from the bank', note: 'Once a day'),
-      (name: 'Regular', detail: 'Buy-in {500} · pool {9000}', note: 'Any time'),
-      (name: 'Main Event', detail: 'Buy-in {5000} · pool {90000}', note: 'Unlocks after a Regular cash'),
+    how: [
+      'You and 17 bots at three tables of six. The blinds go up together at every table.',
+      'As players go out, tables break up. The last six meet at the final table.',
+      'First gets half the pool, second 30%, third 20%.',
+      'Leave and your chips are blinded away. Close the app and you pick up where you left off.',
+      'Going all the way takes 20 to 30 minutes.',
     ],
   );
 
@@ -162,214 +135,98 @@ class LoungeMode {
     icon: Icons.local_fire_department_rounded,
     color: Lounge.ruby,
     open: true,
-    how: [
-      'A ladder of five bosses, each a named shark with a quirk you can learn to beat.',
-      'Each boss table is a Sit & Go: the boss plus a few bots. Finish ahead of the boss to beat them and '
-          'unlock the next.',
-      'Every boss has a stake to sit down and a prize for beating them (three times the stake, five for the '
-          'final boss; win the whole table for one more), a trophy on your lounge shelf and an achievement. '
-          'Lose and it just costs the stake: try again any time.',
-      'Bosses talk: they taunt you before the game and remember how you beat them.',
-      'They remember how you play, too, from game to game, and the higher up the ladder, the more they use '
-          'it. Their habits get subtler as you climb.',
+    line: 'Five sharks, one ladder. Each has a habit you can learn to beat.',
+    steps: [
+      (Icons.local_fire_department_rounded, 'Challenge', 'Pay the stake to sit down'),
+      (Icons.visibility_rounded, 'Outlast', 'Finish ahead of the boss'),
+      (Icons.emoji_events_rounded, 'Move up', 'Get paid, meet the next one'),
     ],
-    tableTitle: 'The bosses',
-    table: [
-      (name: 'Lucky Lou', detail: 'Calls every river. Never folds a draw.', note: 'Boss 1'),
-      (name: 'Granny Gold', detail: 'Never bluffs, but traps with monsters.', note: 'Boss 2'),
-      (name: 'Captain Chaos', detail: 'Raises almost every hand.', note: 'Boss 3'),
-      (name: 'The Mime', detail: 'No tells at all: always takes the same time.', note: 'Boss 4'),
-      (name: 'Madame Nine', detail: 'Studies how you play and adapts mid-game.', note: 'Final boss'),
+    how: [
+      'It\'s a Sit & Go: the boss, a few bots and you. Finish ahead of the boss to beat them.',
+      'Beating one pays three times the stake, five for the last. Win the whole table for one more.',
+      'They remember how you play. The higher up the ladder, the more they use it.',
+      'Lose and it only costs the stake. Try again any time.',
     ],
   );
 
   static const all = [sitAndGo, cash, tournament, bosses];
 }
 
-/// A mode's page: how it works and what's on offer, in the lounge's
-/// colours; [play] (the tables, the ladder) goes on top when it's built,
-/// else "Coming soon".
-class LoungeModeScreen extends StatelessWidget {
-  const LoungeModeScreen({super.key, required this.mode, this.play});
+/// Amounts written {5000} in the text, in your currency.
+String _inCurrency(String text, Account account) =>
+    text.replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) => account.money(int.parse(m[1]!)));
+
+/// The same words for five-card draw, where they talk of the flop.
+String _said(String line) => PokerRoom.playing == PokerVariant.draw
+    ? line.replaceAll('before the flop', 'before the swap').replaceAll('One table', 'One five-card table')
+    : line;
+
+/// "How it works": the rest of a room's rules, a few plain lines ([how]:
+/// other lines than the mode's own).
+void openHow(BuildContext context, LoungeMode mode, {List<String>? how}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => LoungeHowScreen(mode: mode, how: how ?? mode.how),
+  ),
+);
+
+class LoungeHowScreen extends StatelessWidget {
+  const LoungeHowScreen({super.key, required this.mode, required this.how});
 
   final LoungeMode mode;
-
-  /// What you pick to play (in place of the table of what's on offer).
-  final Widget? play;
-
-  /// Amounts written {5000} in the text, in your currency ("5,000 pips",
-  /// "\$5,000"); a range {500}–{1000} says the unit once for pips.
-  static String inCurrency(String text, Account account) => text
-      .replaceAllMapped(
-        RegExp(r'\{(\d+)\}–\{(\d+)\}'),
-        (m) => account.currency == CurrencyChoice.pips
-            ? '${chips(int.parse(m[1]!))}–${chips(int.parse(m[2]!))} pips'
-            : '${account.money(int.parse(m[1]!))}–${account.money(int.parse(m[2]!))}',
-      )
-      .replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) => account.money(int.parse(m[1]!)));
-
-  /// The same words for five-card draw, where they talk of the flop.
-  static String _said(String line) => PokerRoom.playing == PokerVariant.draw
-      ? line
-            .replaceAll('before the flop', 'before the swap')
-            .replaceAll('One table at each stake', 'One five-card table at each stake')
-      : line;
+  final List<String> how;
 
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.maybeRead(context) ?? Account();
-    String m(String t) => inCurrency(t, account);
-    TextStyle text(double size, {FontWeight weight = FontWeight.w600, Color color = Lounge.cream}) =>
-        TextStyle(fontFamily: 'Fredoka', fontSize: size, fontWeight: weight, color: color, height: 1.3);
-    Widget panel({required List<Widget> children}) => Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Lounge.panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Lounge.gold.withValues(alpha: 0.6), width: 2),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-    );
     return Scaffold(
       backgroundColor: Lounge.navy,
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: Key('mode ${mode.id}'),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final side = gutter(box.maxWidth, 620);
+            return ListView(
+              key: Key('how ${mode.id}'),
+              padding: EdgeInsets.fromLTRB(side, 12, side, 24),
               children: [
-                Row(
-                  children: [
-                    IconButton(
-                      key: const Key('mode back'),
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back_rounded, color: Lounge.cream, size: 28),
-                    ),
-                    const Spacer(),
-                    if (!mode.open)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Lounge.gold,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'Coming soon',
-                          style: text(13, weight: FontWeight.w700, color: Lounge.night),
-                        ),
-                      ),
-                  ],
+                LoungeHeader(
+                  title: mode.name,
+                  subtitle: 'How it works',
+                  balance: account.money(account.balance),
+                  backKey: const Key('how back'),
+                  balanceKey: const Key('how balance'),
+                  backTip: 'Back',
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: mode.color,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Lounge.night, width: 3),
-                      ),
-                      child: Icon(mode.icon, size: 36, color: Lounge.night),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 14),
+                for (final (i, line) in how.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: LoungePanel(
+                      child: Row(
                         children: [
-                          Text(
-                            mode.name,
-                            style: text(30, weight: FontWeight.w700, color: Lounge.gold),
+                          Container(
+                            width: 30,
+                            height: 30,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: Lounge.gold, shape: BoxShape.circle),
+                            child: Text(
+                              '${i + 1}',
+                              style: Toon.text(16, weight: FontWeight.w700, color: Lounge.night),
+                            ),
                           ),
-                          Text(mode.tagline, style: text(15, color: Lounge.dim)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _inCurrency(Desktop.words(_said(line)), account),
+                              style: Toon.text(15, weight: FontWeight.w500, color: Lounge.cream),
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                ?play,
-                panel(
-                  children: [
-                    Text('How it works', style: text(19, weight: FontWeight.w700)),
-                    const SizedBox(height: 8),
-                    for (final line in mode.how)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              margin: const EdgeInsets.only(top: 7, right: 10),
-                              decoration: BoxDecoration(color: mode.color, shape: BoxShape.circle),
-                            ),
-                            Expanded(
-                              child: Text(
-                                m(Desktop.words(_said(line))),
-                                style: text(15, weight: FontWeight.w500),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-                if (mode.table.isNotEmpty && play == null)
-                  panel(
-                    children: [
-                      Text(mode.tableTitle ?? '', style: text(19, weight: FontWeight.w700)),
-                      const SizedBox(height: 8),
-                      for (final row in mode.table)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Lounge.night,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              if (CharacterFaces.byName[row.name] case final face?) ...[
-                                Face(Persona(name: row.name, look: Look.cap, avatar: face), size: 40),
-                                const SizedBox(width: 10),
-                              ],
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      row.name,
-                                      style: text(16, weight: FontWeight.w700, color: Lounge.lamp),
-                                    ),
-                                    Text(
-                                      m(row.detail),
-                                      style: text(13, weight: FontWeight.w500, color: Lounge.dim),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                m(row.note),
-                                textAlign: TextAlign.right,
-                                style: text(12, color: mode.color),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
                   ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

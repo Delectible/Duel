@@ -189,6 +189,7 @@ class LoungeHeader extends StatelessWidget {
     this.balanceKey = const Key('lounge balance'),
     this.subtitleKey,
     this.subtitleColor,
+    this.backTip = 'Back to the games',
   });
 
   final String title, subtitle, balance;
@@ -199,6 +200,7 @@ class LoungeHeader extends StatelessWidget {
   final Color? subtitleColor;
   final LoungeSkin skin;
   final Key backKey, balanceKey;
+  final String backTip;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -225,7 +227,7 @@ class LoungeHeader extends StatelessWidget {
             key: backKey,
             color: skin.panel,
             padding: const EdgeInsets.all(8),
-            tooltip: 'Back to the games',
+            tooltip: backTip,
             onPressed: () => Navigator.of(context).pop(),
             child: Icon(Icons.arrow_back_rounded, size: 24, color: skin.cream),
           ),
