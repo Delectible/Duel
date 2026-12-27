@@ -901,83 +901,102 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
 
-- [~] **91.1 Improve your game, overhauled**: one screen for all 15 games
+- [x] **91.1 Improve your game, overhauled**: one screen for all 15 games
   (`lib/core/recap/coaching.dart`, `coach_view.dart`): one thing to work on
   next, with your number on a bar and the good range, what to try next game,
   what went well, your key numbers. The next game says whether you did it.
-- [~] **91.2 End of every game**: one card (`EndCard`): the result, places
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.2 End of every game**: one card (`EndCard`): the result, places
   with medals, your highlight, achievements, the tip by name. Play again is
   always on screen, both ways round. Also: the tournament story names who
   you knocked out (seats change hands; it left blanks and repeats).
-- [~] **91.3 Fix: a fold sent their bet to the middle and back**: a bet that
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.3 Fix: a fold sent their bet to the middle and back**: a bet that
   wins with nothing in the middle goes straight to its winner.
-- [~] **91.4 Five-card draw is one switch in the lounge**: the whole lounge
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.4 Five-card draw is one switch in the lounge**: the whole lounge
   eases from blue to red, stays so on every poker screen, is remembered, and
   all four modes and Play at home follow it. Cash tables have their five-card
   twins (rules 2 on the referee).
-- [~] **91.5 Cash games**: Local / Online is a small switch by the title;
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.5 Cash games**: Local / Online is a small switch by the title;
   what to expect in a line; each table drawn whole, its facts under it.
-- [~] **91.6 The four rooms alike** ("all 4 screens should be unified"):
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.6 The four rooms alike** ("all 4 screens should be unified"):
   `LoungeRoom` for Sit & Go, Tournament, Boss Tables and Cash; short words;
   Sit & Go with a party too.
-- [~] **91.7 A way in to every table** ("very short but clean animation"):
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.7 A way in to every table** ("very short but clean animation"):
   `TableRoute`, 0.8 s: the game's colour covers the page its own way (a
   spade grows, water rises, discs drop, tile walls shut), its art lands, it
   opens on the table. The table is built once covered. Off with Reduce motion.
-- [~] **91.8 Auto Skip**: red, beside Skip in poker and Blackjack; on, it
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.8 Auto Skip**: red, beside Skip in poker and Blackjack; on, it
   takes its place as "Stop Skipping". Other games against bots have it on the
   commentary strip. Kept per device. Your turns, deals and results keep their
   time; in Bank! it waits until you've banked.
-- [~] **91.9 The store**: a record shop with drawn covers and a turntable;
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.9 The store**: a record shop with drawn covers and a turntable;
   face parts combine, bought together; a face page with Undo and Surprise;
   the part buttons no longer flash on other tabs and Buy all has its own line.
-- [~] **91.10 Extra Hard** (purple, 10,000 pips, Gameplay tab): a fourth
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.10 Extra Hard** (purple, 10,000 pips, Gameplay tab): a fourth
   level in every game with bots, wins pay 2.5×. Measured against Hard: clearly
   tougher in ten games; a small edge at poker; none shown at Farkle (Hard is
   already 98% of perfect), Mahjong and Crazy Eights with four (numbers:
   `dart run tool/balance/extra.dart all`). The level button is a menu now.
-- [~] **91.11 Jump back in only when there's a game to go back to**: leaving
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.11 Jump back in only when there's a game to go back to**: leaving
   a bot game offers "Keep for later" (stake still riding); home names that
   game with Continue, and so do lounge games. Its page offers it too; a new
   one ends it, after asking.
-- [~] **91.12 Home's status strip** ("add the home screen status strip"):
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.12 Home's status strip** ("add the home screen status strip"):
   one line for what matters most now: a present, an invite, a finished
   challenge, the people from your last party, a friend who's on, a
   challenge under way, your next boss. Swipe or tap the dots for the rest;
   it never turns by itself. It took the "Last table" row's place. In a
   party: presents and finished challenges only.
-- [~] **91.13 Presents for friends** ("gifts for friends"): Give, beside Buy
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.13 Presents for friends** ("gifts for friends"): Give, beside Buy
   in the Store or from a friend's menu. The giver pays the full price at
   once; it waits, wrapped, on the friend's home. Had it already: the pips
   go back to the giver. Friends only, ten a day.
-- [~] **91.14 Dice colours and chip designs**: eight dice, six chips, on every
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.14 Dice colours and chip designs**: eight dice, six chips, on every
   table (chips keep the colours that say what they're worth). The Store's
   Felts shelf is now Table: Felts, Dice, Chips. A new set, High roller.
-- [~] **91.15 Saved looks and a daily deal**: three faces kept beside yours on
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **91.15 Saved looks and a daily deal**: three faces kept beside yours on
   the Face page; one thing you don't have 40% off, a new one every day.
+  → 1.17.0 · 2026-12-27 · 27a96ab
 
 ### 90. Coming back to a poker game (requested 2026-12-26)
 
-- [~] **90.1 Fix: your reads came back at 0 hands** ("opponent read is reset
+- [x] **90.1 Fix: your reads came back at 0 hands** ("opponent read is reset
   back to 0 hands seen and stats are reset"): what the table has seen
   (everyone's read, the last hands, your decisions, the story) is now kept
   after every hand and comes back with the game: Sit & Go, bosses, the
   Final Table, tournaments, cash tables, the party tournament. It also goes
   into what a boss or rival remembers of you, which had been losing it too.
-- [~] **90.2 The boss has something new to say when you're back** ("always
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **90.2 The boss has something new to say when you're back** ("always
   the same"): seven lines each, by who has more chips, never one of the last
   few. New hellos too once you've met, and more ways to say what they
   remember of you. A boss already out no longer greets you.
-- [~] **90.3 Each page offers its own game** ("when going into tournament
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **90.3 Each page offers its own game** ("when going into tournament
   mode it is recommending I continue my boss table game"): Tournament shows
   only a tournament left mid-way, Boss Tables only a boss. They're saved
   apart, so one waiting no longer locks the other.
-- [~] **90.4 Bots show their cards now and then** ("the more aggressive cocky
+  → 1.17.0 · 2026-12-27 · 27a96ab
+- [x] **90.4 Bots show their cards now and then** ("the more aggressive cocky
   players should do it more often"): when everybody folded to them. The
   Maniac and the Bully about 1 in 4 or 5 times, often a bluff; the quiet
   ones 1 in 20 to 1 in 90, and only to prove they had it. Each says a line,
   and it counts in your read of them. Bot games, party Sit & Go, shared cash
   tables; not in the party tournament (its clock leaves no time).
+  → 1.17.0 · 2026-12-27 · 27a96ab
 
 ### 89. More games with friends, and no silent waits (requested 2026-12-25)
 
