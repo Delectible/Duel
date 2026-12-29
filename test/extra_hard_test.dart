@@ -212,8 +212,15 @@ void main() {
     await tester.pumpWidget(_app(const Scaffold(body: ConnectionBar()), Account(), setup));
     final button = find.byType(DifficultyButton);
     final height = tester.getSize(button).height;
+    // What's drawn, not what's asked for.
     Color colour() =>
-        tester.widget<ToonButton>(find.descendant(of: button, matching: find.byType(ToonButton))).color;
+        (tester
+                    .widget<AnimatedContainer>(
+                      find.descendant(of: button, matching: find.byType(AnimatedContainer)).first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color!;
     final was = colour();
     setup.difficulty = Difficulty.extraHard;
     await tester.pump();
@@ -231,6 +238,38 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
     expect(colour(), difficultyColor(Difficulty.easy));
+  });
+
+  testWidgets('every button rolls to a new word; a number in it just counts', (tester) async {
+    usePhone(tester, phones['small']!);
+    var word = 'Start';
+    late StateSetter set;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, s) {
+              set = s;
+              return ToonButton(
+                onPressed: () {},
+                child: FittedBox(child: Text(word)),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    set(() => word = 'Deal · 40');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('Start'), findsOneWidget, reason: 'on its way out');
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsNothing);
+    set(() => word = 'Deal · 1,250');
+    await tester.pump();
+    expect(find.text('Deal · 40'), findsNothing);
+    expect(find.text('Deal · 1,250'), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('another player without it: the bar is not left on Extra Hard', (tester) async {

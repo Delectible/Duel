@@ -306,6 +306,8 @@ class ToonBox extends StatelessWidget {
 /// A chunky button that sinks into its shadow when pressed. Null [onPressed]
 /// greys it out. With [repeat], holding it fires again and again, faster.
 class ToonButton extends StatefulWidget {
+  // A button that turns into another (Start / Pause, a pick going yellow)
+  // rolls there: the colour runs over, a new word comes up ([RollWord]).
   const ToonButton({
     super.key,
     required this.child,
@@ -429,28 +431,34 @@ class _ToonButtonState extends State<ToonButton> {
       onSecondaryTap: widget.onLongPress,
       child: Padding(
         padding: const EdgeInsets.only(bottom: _depth),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 70),
-          transform: Matrix4.translationValues(0, _down ? _depth : 0, 0),
-          padding: widget.padding,
-          decoration: Toon.box(color, radius: widget.radius, shadow: _down ? 0 : _depth),
-          // Reached with Tab (a keyboard): a blue ring.
-          // Under a mouse: a little lighter.
-          foregroundDecoration: _focused
-              ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(widget.radius),
-                  border: Border.all(color: Toon.blue, width: 3),
-                )
-              : BoxDecoration(
-                  borderRadius: BorderRadius.circular(widget.radius),
-                  color: Toon.white.withValues(alpha: _hover && _enabled && !_down ? 0.16 : 0),
-                ),
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: color),
+          duration: Motion.of(Motion.normal),
+          curve: Motion.ease,
+          builder: (context, shown, child) => AnimatedContainer(
+            duration: const Duration(milliseconds: 70),
+            transform: Matrix4.translationValues(0, _down ? _depth : 0, 0),
+            padding: widget.padding,
+            decoration: Toon.box(shown ?? color, radius: widget.radius, shadow: _down ? 0 : _depth),
+            // Reached with Tab (a keyboard): a blue ring.
+            // Under a mouse: a little lighter.
+            foregroundDecoration: _focused
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(widget.radius),
+                    border: Border.all(color: Toon.blue, width: 3),
+                  )
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(widget.radius),
+                    color: Toon.white.withValues(alpha: _hover && _enabled && !_down ? 0.16 : 0),
+                  ),
+            child: child,
+          ),
           child: DefaultTextStyle.merge(
             style: Toon.text(17, color: _enabled ? Toon.on(color) : Toon.muted),
             textAlign: TextAlign.center,
             child: IconTheme.merge(
               data: IconThemeData(color: _enabled ? Toon.on(color) : Toon.muted),
-              child: Center(widthFactor: 1, heightFactor: 1, child: widget.child),
+              child: Center(widthFactor: 1, heightFactor: 1, child: RollWord.within(widget.child)),
             ),
           ),
         ),
@@ -478,6 +486,76 @@ class _ToonButtonState extends State<ToonButton> {
       triggerMode: widget.repeat ? TooltipTriggerMode.manual : null,
       child: semantic,
     );
+  }
+}
+
+/// A word that changes: the new one comes up as the old one leaves, and the
+/// width follows. Numbers in it just count ("Deal · 40" to "Deal · 50"): a
+/// bet or a countdown never rolls. Every [ToonButton] with a plain [Text]
+/// does this by itself.
+class RollWord extends StatelessWidget {
+  const RollWord(this.word, {super.key, required this.child, this.grow = true});
+
+  /// Which word [child] is.
+  final Object word;
+  final Widget child;
+
+  /// The width follows (false: it's given).
+  final bool grow;
+
+  static final _numbers = RegExp(r'[0-9][0-9,.]*');
+
+  /// [child] rolling, if it's a plain text (or one made to fit).
+  static Widget within(Widget child) => switch (child) {
+    Text(:final data?) => RollWord(data.replaceAll(_numbers, '#'), child: child),
+    FittedBox(:final fit, :final alignment, child: Text(:final data?) && final text) => FittedBox(
+      key: child.key,
+      fit: fit,
+      alignment: alignment,
+      child: RollWord(data.replaceAll(_numbers, '#'), child: text),
+    ),
+    _ => child,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final rolling = AnimatedSwitcher(
+      duration: Motion.of(Motion.normal),
+      switchInCurve: Motion.ease,
+      switchOutCurve: Motion.exit,
+      // The new word sets the size; the old one leaves over it.
+      layoutBuilder: (now, before) => Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          for (final w in before)
+            Positioned.fill(
+              child: ExcludeSemantics(
+                child: OverflowBox(maxWidth: double.infinity, child: w),
+              ),
+            ),
+          ?now,
+        ],
+      ),
+      transitionBuilder: (child, t) => FadeTransition(
+        opacity: t,
+        child: SlideTransition(
+          position: t.drive(
+            Tween(begin: Offset(0, child.key == ValueKey(word) ? 0.45 : -0.45), end: Offset.zero),
+          ),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(key: ValueKey(word), child: child),
+    );
+    return grow
+        ? AnimatedSize(
+            duration: Motion.of(Motion.normal),
+            curve: Motion.ease,
+            clipBehavior: Clip.none,
+            child: rolling,
+          )
+        : rolling;
   }
 }
 

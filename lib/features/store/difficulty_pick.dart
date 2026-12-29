@@ -66,8 +66,7 @@ Future<void> _unlock(BuildContext context, Account account, ValueChanged<Difficu
 }
 
 /// A bot level as a coloured button; tapping it drops the levels down.
-/// A new level rolls in: the colour runs over to it, its word comes up as
-/// the old one leaves, and the button gives a little. The same height
+/// A new level rolls in ([RollWord]) and the button gives a little. The same height
 /// whatever the word (two of them, where it's narrow).
 class DifficultyButton extends StatefulWidget {
   const DifficultyButton({
@@ -117,7 +116,6 @@ class _DifficultyButtonState extends State<DifficultyButton> with SingleTickerPr
     final value = widget.value, color = Toon.on(difficultyColor(value));
     final stacked = widget.narrow && value.label.contains(' ');
     return FittedBox(
-      key: ValueKey(value),
       child: Text(
         stacked ? value.label.replaceAll(' ', '\n') : value.label,
         textAlign: TextAlign.center,
@@ -136,54 +134,19 @@ class _DifficultyButtonState extends State<DifficultyButton> with SingleTickerPr
     return AnimatedBuilder(
       animation: _give,
       builder: (context, child) => Transform.scale(scale: 1 - 0.07 * sin(pi * _give.value), child: child),
-      child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: difficultyColor(widget.value)),
-        duration: Motion.of(Motion.slow),
-        curve: Motion.ease,
-        builder: (context, color, child) => ToonButton(
-          color: color ?? difficultyColor(widget.value),
-          padding: widget.padding.copyWith(top: widget.padding.top - 4, bottom: widget.padding.bottom - 4),
-          radius: widget.radius,
-          tooltip: onChanged == null ? null : 'Bot difficulty',
-          onPressed: onChanged == null
-              ? () {}
-              : () => unawaited(
-                  showMenuBy(context, difficultyItems(context, selected: widget.value, onPick: onChanged)),
-                ),
-          child: child!,
-        ),
-        child: AnimatedSize(
-          duration: Motion.of(Motion.normal),
-          curve: Motion.ease,
-          child: SizedBox(
-            height: line + 8,
-            child: AnimatedSwitcher(
-              duration: Motion.of(Motion.normal),
-              switchInCurve: Motion.ease,
-              switchOutCurve: Motion.exit,
-              // The new word sets the width; the old one leaves over it.
-              layoutBuilder: (now, before) => Stack(
-                alignment: Alignment.center,
-                children: [
-                  for (final w in before) Positioned.fill(child: Center(child: w)),
-                  ?now,
-                ],
+      child: ToonButton(
+        color: difficultyColor(widget.value),
+        padding: widget.padding.copyWith(top: widget.padding.top - 4, bottom: widget.padding.bottom - 4),
+        radius: widget.radius,
+        tooltip: onChanged == null ? null : 'Bot difficulty',
+        onPressed: onChanged == null
+            ? () {}
+            : () => unawaited(
+                showMenuBy(context, difficultyItems(context, selected: widget.value, onPick: onChanged)),
               ),
-              transitionBuilder: (word, t) => FadeTransition(
-                opacity: t,
-                child: SlideTransition(
-                  position: t.drive(
-                    Tween(
-                      begin: Offset(0, word.key == ValueKey(widget.value) ? 0.45 : -0.45),
-                      end: Offset.zero,
-                    ),
-                  ),
-                  child: word,
-                ),
-              ),
-              child: _word(),
-            ),
-          ),
+        child: SizedBox(
+          height: line + 8,
+          child: RollWord(widget.value, child: _word()),
         ),
       ),
     );

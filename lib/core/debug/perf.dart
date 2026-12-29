@@ -362,22 +362,15 @@ class _DebugSheetState extends State<_DebugSheet> {
           const SizedBox(height: 18),
           const _DeviceInfo(),
           const SizedBox(height: 18),
-          // Anyone can find this page (hold About): pips for nothing and the
-          // shop's conditions waved through are for moderators.
-          if (kDebugMode || (AccountScope.maybeOf(context)?.moderator ?? false)) ...[
-            Text('Money', style: Toon.text(18, weight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            const _SetMoney(),
-            const SizedBox(height: 18),
-            Text('Gameplay shop', style: Toon.text(18, weight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            const _StoreGrants(),
-          ] else
-            Text(
-              'Pips and the shop: for moderators (the purple button).',
-              key: const Key('debug locked'),
-              style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
-            ),
+          // (For anyone who knows the hold on About, on purpose: Luca's
+          // family and friends give themselves pips here.)
+          Text('Money', style: Toon.text(18, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          const _SetMoney(),
+          const SizedBox(height: 18),
+          Text('Gameplay shop', style: Toon.text(18, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          const _StoreGrants(),
         ],
       ),
     );

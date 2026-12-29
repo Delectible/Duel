@@ -274,6 +274,10 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   who's online is refetched at most every 5 min when home shows
   (`FriendsService.freshen`) and believed for 10. `CrewKeeper` remembers
   the last party's people.
+- **Buttons roll, 1.18**: `ToonButton` runs its colour over and a changed
+  word comes up (`RollWord`, for a plain `Text` or one in a `FittedBox`;
+  numbers in it just count). In a test, `pumpAndSettle` before looking for
+  the old word to be gone.
 - **Store, 1.17**: prices are `shopPrices` in the engine (the referee's too);
   show `Account.priceOf(item)`, never `item.price` (the day's deal; off in
   tests: `Shop.deals`). `DiceStyle` / `ChipStyle` (`cosmetics.dart`) apply

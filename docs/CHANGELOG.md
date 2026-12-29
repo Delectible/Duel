@@ -952,8 +952,10 @@ Bots first; online with a party comes later (each needs the referee).
   tables**: neither is for a party. Come into a party while in one and it
   takes you home, once the table or dialog you're at is closed
   (`lib/features/party/without_party.dart`).
-- [~] **92.15 Debug's pips and Gameplay shop are for moderators**: anyone
-  could hold About for them.
+- [~] **92.15 Every button that changes its word or colour rolls to it**,
+  like the level button (Luca: "see if any other buttons need the same
+  treatment to be consistent"). Debug's pips stay for anyone who knows the
+  hold: family and friends use them.
 
 ### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
 
