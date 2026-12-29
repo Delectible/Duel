@@ -141,7 +141,7 @@ void main() {
   });
 
   test('the store: conditions before pips, a secret until found, and the debug switch', () {
-    final a = Account()..setBalance(50000);
+    final a = Account()..setBalance(150000);
     expect(a.meets(extraHard), isTrue);
     expect(a.buyGameplay(afterHours), isFalse);
     expect(a.buyGameplay(rankings), isFalse);

@@ -967,7 +967,11 @@ class JumpBackIn extends StatelessWidget {
                 final w = open.length == 2 ? (box.maxWidth - 10) / 2 : (box.maxWidth - 20) / 2.25;
                 return SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
+                  // Upright they run on to the screen's edge; on its side the games
+                  // are right there.
+                  clipBehavior: MediaQuery.orientationOf(context) == Orientation.landscape
+                      ? Clip.hardEdge
+                      : Clip.none,
                   physics: open.length == 2 ? const NeverScrollableScrollPhysics() : null,
                   child: Row(
                     spacing: 10,
