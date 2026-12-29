@@ -92,7 +92,7 @@ void main() {
 
   testWidgets('parts you do not own: tried on together, bought together, or taken off', (tester) async {
     usePhone(tester, phones['small']!);
-    final a = Account()..setBalance(1250);
+    final a = Account()..setBalance(5850);
     await tester.pumpWidget(_wrap(const FaceScreen(), a));
     await tester.pumpAndSettle();
     final was = a.avatar;
@@ -117,7 +117,7 @@ void main() {
     await tap('buy look');
     expect(a.avatar.hat, Hat.crown);
     expect(a.avatar.extra, Extra.shades);
-    expect(a.balance, 50);
+    expect(a.balance, 450);
     // Undo: the face from before (they stay yours).
     await tap('undo face');
     expect(a.avatar, was);
