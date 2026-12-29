@@ -8,9 +8,10 @@
 // blinds won per 100 hands (many more hands in the same time, so what a
 // habit is worth shows).
 //
-// `plain`: only the rows that know nothing.
+// `plain`: only the rows that know nothing. `new` (with `duel`): only the
+// After Hours habit, known and not.
 //
-//   dart run tool/poker/after_hours.dart [games or hands per row] [rung 0-4 or all] [draw] [duel] [plain]
+//   dart run tool/poker/after_hours.dart [games or hands per row] [rung 0-4 or all] [draw] [duel] [plain] [new]
 import 'dart:isolate';
 import 'dart:math';
 
@@ -228,12 +229,17 @@ Move knowing(Quirk? quirk, Move m, PokerHand h, List<int> seats, TableReads read
       return m.kind == MoveKind.fold && !before && made >= 1 ? const Move.call() : m;
     case Quirk.overAdjusts:
       if (mine.length < 3) return m;
-      if (mine.every((a) => !a.any(put) && a.any((x) => x.label == ActionLabel.fold))) {
+      if (!mine.any((a) => a.any(put)) &&
+          mine.where((a) => a.any((x) => x.label == ActionLabel.fold)).length >= 2) {
         if (before) return theirBet && rank < 0.6 ? to(h.currentBet * 3) : m;
         return alone && made < 2 ? (legal.canCheck ? bet(0.6) : to(h.currentBet * 2.6)) : m;
       }
-      if (mine.where((a) => a.any(put)).length >= 2 && alone && !before) {
-        if (legal.canCheck) return made >= 2 ? bet(1) : const Move.check();
+      if (mine.where((a) => a.any(put)).length >= 2) {
+        // She'll pay: raise bigger with good cards, bet every made hand,
+        // and never bluff.
+        if (before) return m.kind == MoveKind.raise && rank < 0.35 ? to(h.currentBet * 4) : m;
+        if (!alone) return m;
+        if (legal.canCheck) return made >= 2 ? bet(1) : (made == 1 && !last ? bet(0.6) : const Move.check());
         return m.kind == MoveKind.raise && made < 2 ? const Move.call() : m;
       }
       return m;
@@ -366,6 +372,7 @@ Future<void> main(List<String> args) async {
         ('after hours, knows the new', b, b.quirk),
         ('after hours, plays on the old', b, a.quirk),
       ]) {
+        if (args.contains('new') && (row != b || knows == a.quirk)) continue;
         final parts = await Future.wait([
           for (var c = 0; c < 2; c++) Isolate.run(() => duel(row, knows, games ~/ 2, 100 * r + c, draw)),
         ]);
