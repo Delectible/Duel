@@ -20,7 +20,7 @@ import '../screens.dart';
 /// An account that owns After Hours.
 Account _late() {
   Developer.grantAll.value = true;
-  final a = Account()..setBalance(100000);
+  final a = Account()..setBalance(200000);
   expect(a.buyGameplay(afterHours), isTrue);
   Developer.grantAll.value = false;
   return a;
