@@ -72,9 +72,9 @@ void main() {
     });
   });
 
-  test('the first five tracks are free, the rest 1,500', () {
+  test('the first five tracks are free, the rest 2,500', () {
     for (final t in Track.values) {
-      expect(ShopItem.ofTrack(t).price, t.index < Track.lateDeal.index ? 0 : 1500, reason: t.name);
+      expect(ShopItem.ofTrack(t).price, t.index < Track.lateDeal.index ? 0 : 2500, reason: t.name);
     }
   });
 }

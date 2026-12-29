@@ -29,7 +29,7 @@ void main() {
       usePhone(tester, size);
       Shop.deals = true;
       addTearDown(() => Shop.deals = false);
-      final a = Account()..setBalance(5000);
+      final a = Account()..setBalance(20000);
       await tester.pumpWidget(wrap(const FaceScreen(), a));
       await tester.pumpAndSettle();
       final first = a.avatar;
