@@ -1,6 +1,7 @@
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Four in a Row, replayed from its
@@ -182,6 +183,98 @@ class RowNotes extends GameNotes {
       weight: 0.3,
       tooLow: Fix('Make two threats at once', 'Build two threes that share a disc, then drop it.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.total('Block 2 fours', 'blocks', 2),
+      Tasks.total('Have a four waiting to be dropped, 3 times', 'threats', 3),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Play the middle column 10 times', 'centre', 10),
+      Tasks.games(
+        'Win with every four of theirs blocked',
+        (g, t) => g.youWon && (t['missedBlocks'] ?? 0) == 0,
+      ),
+    ],
+    [
+      Tasks.win('Win 3 games', 3),
+      Tasks.total('Win with a diagonal four', 'diagonal', 1),
+      Tasks.total('Block 8 fours', 'blocks', 8),
+    ],
+    [
+      Tasks.winAt('Win against Normal bots or better', 1, 1),
+      Tasks.total('Win 2 games with four across', 'across', 2),
+      Tasks.games(
+        'Win 2 games without giving away a space',
+        (g, t) => g.youWon && (t['gifts'] ?? 0) == 0,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Normal bots or better', 1, 4),
+      Tasks.total('Leave two fours waiting at once', 'doubles', 1),
+      Tasks.games(
+        'Win in 12 of your own moves or fewer',
+        (g, t) => g.youWon && (t['four'] ?? 0) > 0 && (t['moves'] ?? 99) <= 12,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 3 games in a row', 3),
+      Tasks.games('Win 2 games going second', (g, t) => g.youWon && (t['first'] ?? 0) == 0, n: 2),
+      Tasks.games(
+        'Beat Normal bots or better with a diagonal four, twice',
+        (g, t) => Tasks.beat(g, 1) && (t['diagonal'] ?? 0) > 0,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.winAt('Win against Hard bots or better', 2, 1),
+      Tasks.games(
+        'Block 4 fours or more in a game you don\'t lose',
+        (g, t) => (g.youWon || g.drawn) && (t['blocks'] ?? 0) >= 4,
+      ),
+      Tasks.games(
+        'Win in 9 of your own moves or fewer',
+        (g, t) => g.youWon && (t['four'] ?? 0) > 0 && (t['moves'] ?? 99) <= 9,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Hard bots or better', 2, 4),
+      Tasks.games(
+        'Beat Hard bots with two fours waiting at once',
+        (g, t) => Tasks.beat(g, 2) && (t['doubles'] ?? 0) > 0,
+      ),
+      Tasks.games('Beat Hard bots going second', (g, t) => Tasks.beat(g, 2) && (t['first'] ?? 0) == 0),
+    ],
+    [
+      Tasks.winsInARow('Win 3 in a row against Hard bots or better', 3, level: 2),
+      Tasks.games(
+        'Beat Hard bots 5 times without giving away a space',
+        (g, t) => Tasks.beat(g, 2) && (t['gifts'] ?? 0) == 0,
+        n: 5,
+      ),
+      Tasks.games(
+        'Beat Hard bots in 9 of your own moves or fewer',
+        (g, t) => Tasks.beat(g, 2) && (t['four'] ?? 0) > 0 && (t['moves'] ?? 99) <= 9,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 4 in a row against Hard bots or better', 4, level: 2),
+      Tasks.games(
+        'Beat Hard bots 5 times going second',
+        (g, t) => Tasks.beat(g, 2) && (t['first'] ?? 0) == 0,
+        n: 5,
+      ),
+      Tasks.games(
+        'Beat Hard bots twice with two fours waiting at once',
+        (g, t) => Tasks.beat(g, 2) && (t['doubles'] ?? 0) > 0,
+        n: 2,
+      ),
+    ],
   ];
 
   @override

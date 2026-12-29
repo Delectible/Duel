@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/study.dart';
 
 import '../avatars/faces.dart';
 import 'coaching.dart';
@@ -125,6 +126,8 @@ class GameRecap {
     this.drawn = false,
     this.skill,
     this.weight = 1,
+    this.study,
+    this.learned,
   });
 
   /// How well you played, as a rank of its own, and how much this game says
@@ -134,6 +137,14 @@ class GameRecap {
 
   /// How much of a game it was, for the rank (1 = a whole one).
   final double weight;
+
+  /// What the Extra Hard bots know of how you play, this game included
+  /// (BS, Liar's Dice, Goofspiel): kept once it's written down.
+  final StudyNotes? study;
+
+  /// The one thing they've picked up, after a game at Extra Hard (null:
+  /// nothing that stands out).
+  final String? learned;
 
   /// What it did for your mastery, once written down.
   MasteryStep? mastery;

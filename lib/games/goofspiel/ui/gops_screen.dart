@@ -15,7 +15,9 @@ import '../../../core/account/stake.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/player_card.dart';
 import '../../../core/table/table_bits.dart';
+import '../gops_notes.dart';
 import '../../../core/theme/toon.dart';
 import 'gops_controller.dart';
 import '../../../core/web/desktop.dart';
@@ -115,6 +117,7 @@ class _GopsScreenState extends State<GopsScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    studied: () => _account.study('gops'),
     saved: _slot?.take(),
   )..addListener(_settle);
 
@@ -580,9 +583,19 @@ class _Opponent extends StatelessWidget {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FaceRing(c.personas[player], size: 38, color: c.ready.contains(player) ? Toon.green : null),
-            const SizedBox(height: 2),
-            NamePlate(c.personas[player].name, line: '${g.scores[player]} pts'),
+            PlayerTap(
+              table: _info(c),
+              who: c.personas[player],
+              bot: c.link?.isBot(player) ?? true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FaceRing(c.personas[player], size: 38, color: c.ready.contains(player) ? Toon.green : null),
+                  const SizedBox(height: 2),
+                  NamePlate(c.personas[player].name, line: '${g.scores[player]} pts'),
+                ],
+              ),
+            ),
             // What they say, under their name (clear of the bids).
             SizedBox(
               height: 40,
@@ -758,3 +771,12 @@ class _RoundPop extends StatelessWidget {
     },
   );
 }
+
+/// The game, for a tap on a face ([PlayerTap]).
+TableInfo _info(GopsController c) => TableInfo(
+  gameId: 'gops',
+  title: 'Goofspiel',
+  notes: const GopsNotes(),
+  difficulty: c.link != null ? null : c.difficulty,
+  color: Toon.yellow,
+);

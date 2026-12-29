@@ -66,13 +66,13 @@ class Rating {
 }
 
 /// How one game's numbers are spread: how much a better player really wins
-/// ([spread]: 400 is chess's, more = more luck) and what bots of each
-/// level are worth in it. Measured, not guessed: `tool/balance/ratings.dart`
+/// ([spread]: 400 is chess's, more = more luck; [duel] with just the two of
+/// you, when that's different) and what bots of each level are worth in it. Measured, not guessed: `tool/balance/ratings.dart`
 /// plays the bots against each other and prints this table.
 class RatingScale {
-  const RatingScale(this.spread, this.bots);
+  const RatingScale(this.spread, this.bots, {double? duel}) : duel = duel ?? spread;
 
-  final double spread;
+  final double spread, duel;
 
   /// Easy, Normal, Hard, Extra Hard.
   final List<int> bots;
@@ -95,18 +95,38 @@ abstract final class Ratings {
 
   static const _usual = RatingScale(900, [800, 1000, 1200, 1300]);
 
-  static const scales = <String, RatingScale>{};
+  // (Extra Hard is never put above 1500 nor below Hard, and no spread above
+  // 2000: `ratings.dart` says why.)
+  static const scales = <String, RatingScale>{
+    'spades': RatingScale(390, [800, 1050, 1200, 1500], duel: 790),
+    'hearts': RatingScale(960, [800, 1020, 1200, 1290]),
+    'gofish': RatingScale(1290, [800, 1030, 1200, 1260], duel: 1200),
+    'bs': RatingScale(2000, [800, 1060, 1200, 1250], duel: 660),
+    'crazy8': RatingScale(2000, [800, 1040, 1200, 1270], duel: 660),
+    'gops': RatingScale(2000, [800, 1010, 1200, 1500], duel: 1010),
+    'blitz': RatingScale(2000, [800, 1030, 1200, 1500], duel: 700),
+    'bank': RatingScale(2000, [800, 1090, 1200, 1500], duel: 1030),
+    'farkle': RatingScale(960, [800, 1050, 1200, 1200], duel: 920),
+    'liars': RatingScale(1730, [800, 1070, 1200, 1350], duel: 810),
+    'sunk': RatingScale(450, [800, 1100, 1200, 1270], duel: 300),
+    'mahjong': RatingScale(710, [800, 1070, 1200, 1260]),
+    'connect4': RatingScale(660, [800, 1040, 1200, 1500]),
+  };
 
   static RatingScale scale(String gameId) => scales[gameId] ?? _usual;
 
   /// What a bot of level [d] is worth in [gameId].
   static int bot(String gameId, Difficulty d) => scale(gameId).bot(d);
 
-  /// The share of points [mine] should take off [theirs].
-  static double expected(String gameId, double mine, double theirs) =>
-      1 / (1 + pow(10, (theirs - mine) / scale(gameId).spread));
+  /// The share of points [mine] should take off [theirs] ([duel]: with
+  /// nobody else at the table).
+  static double expected(String gameId, double mine, double theirs, {bool duel = false}) {
+    final s = scale(gameId);
+    return 1 / (1 + pow(10, (theirs - mine) / (duel ? s.duel : s.spread)));
+  }
 
-  /// How far one game can move it.
+  /// How far one game can move it. (Tried out by `ratings.dart settle`:
+  /// bigger steps early on only swing more, smaller ones take too long.)
   static double step(int games) => games < placing
       ? 56
       : games < 30
@@ -124,7 +144,7 @@ abstract final class Ratings {
     if (others.isEmpty) return;
     var sum = 0.0;
     for (final o in others) {
-      sum += o.score - expected(gameId, r.value, o.rating);
+      sum += o.score - expected(gameId, r.value, o.rating, duel: others.length == 1);
     }
     r.moveTo(r.value + step(r.games) * weight * sum / others.length);
   }

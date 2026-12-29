@@ -7,6 +7,8 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/liars/liars.dart';
 import 'package:duel_engine/liars/liars_bot.dart';
+import 'package:duel_engine/liars/liars_study.dart';
+import 'package:duel_engine/study.dart';
 import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
@@ -41,6 +43,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
     this.you = const Persona.you(),
     Random? rng,
     this.link,
+    this.studied,
     Map<String, Object?>? saved,
   }) : _rng = rng ?? Random() {
     final l = link;
@@ -145,13 +148,21 @@ class LiarsController extends ChangeNotifier implements Resumable {
           'first': _first,
           'styles': [for (final b in _bots) b?.style.name],
           'moves': [..._moves],
+          if (difficulty == Difficulty.extraHard) 'study': _study.toJson(),
         };
+
+  /// What the bots know of how you play, from the games before this one
+  /// (bot games; it only changes how Extra Hard plays). Asked for at each
+  /// new game; a saved game keeps its own.
+  final StudyNotes Function()? studied;
+  StudyNotes _study = StudyNotes();
 
   void _start([Map<String, Object?>? saved]) {
     _first = saved?['first'] as int? ?? _rng.nextInt(personas.length);
     final styles = (saved?['styles'] as List?) ?? const [];
     game = LiarsGame(players: personas.length, rules: rulesNow, first: _first);
     _reads = LiarsReads(personas.length);
+    _study = StudyNotes.fromJson(saved?['study']) ?? studied?.call() ?? StudyNotes();
     _bots = [
       for (var p = 0; p < personas.length; p++)
         p == 0
@@ -164,6 +175,7 @@ class LiarsController extends ChangeNotifier implements Resumable {
                     : LiarsStyle.values[(p + _rng.nextInt(3)) % 3],
                 rng: _rng,
                 reads: _reads,
+                study: difficulty == Difficulty.extraHard ? _study : null,
               ),
     ];
     _botSeats = {for (var p = 1; p < personas.length; p++) p};
@@ -253,12 +265,15 @@ class LiarsController extends ChangeNotifier implements Resumable {
       if (e is LiarsOut) outIn[e.player] = round;
     }
     _recapOf = game;
+    final study = online ? null : LiarsStudy.learn(studied?.call() ?? _study, game);
     return _recap = GameRecap(
       gameId: 'liars',
       title: 'Liar\'s Dice',
       difficulty: online ? null : difficulty,
       online: online,
       notes: const LiarsNotes(),
+      study: study,
+      learned: study != null && difficulty == Difficulty.extraHard ? LiarsStudy.words(study) : null,
       players: [
         for (final (i, p) in order.indexed)
           RecapPlayer(

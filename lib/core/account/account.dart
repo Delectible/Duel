@@ -16,6 +16,7 @@ import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/poker/reads.dart';
+import 'package:duel_engine/study.dart';
 import '../sound/sound.dart';
 import '../theme/poker_room.dart';
 import '../store/cosmetics.dart';
@@ -614,6 +615,7 @@ class Account extends ChangeNotifier {
       ..lastDay = null;
     _rivals.clear();
     _memory.clear();
+    _study.clear();
     _boards.clear();
     _tools.clear();
     _invited.clear();
@@ -699,7 +701,10 @@ class Account extends ChangeNotifier {
   List<GameFeat> recordGame(GameRecap game) {
     if (game.earned case final done?) return done;
     late List<GameFeat> earned;
-    _change(() => earned = notebook.write(game, also: game.allFeats));
+    _change(() {
+      earned = notebook.write(game, also: game.allFeats);
+      if (game.study case final s?) _study[game.gameId] = s;
+    });
     game.earned = earned;
     if (game.you != null) {
       game.note =
@@ -722,6 +727,12 @@ class Account extends ChangeNotifier {
     if (reward case final r?) bonus('daily', r);
     return reward;
   }
+
+  final Map<String, StudyNotes> _study = {};
+
+  /// What the Extra Hard bots have noticed about how you play [gameId]
+  /// (BS, Liar's Dice and Goofspiel; empty at first).
+  StudyNotes study(String gameId) => _study[gameId] ?? StudyNotes();
 
   final Map<String, ({int wins, int losses})> _rivals = {};
 
@@ -1626,6 +1637,9 @@ class Account extends ChangeNotifier {
       });
       final memory = j['memory'] as Map<String, dynamic>? ?? {};
       memory.forEach((k, v) => _memory[k] = ReadMemory.fromJson(v));
+      ((j['study'] as Map?) ?? const {}).forEach((k, v) {
+        if (StudyNotes.fromJson(v) case final s?) _study['$k'] = s;
+      });
       final lounge = j['lounge'];
       if (lounge is Map<String, dynamic>) _readLounge(lounge);
       final draws = j['loungeDraw'];
@@ -1751,6 +1765,7 @@ class Account extends ChangeNotifier {
         for (final e in _rivals.entries) e.key: [e.value.wins, e.value.losses],
       },
     if (_memory.isNotEmpty) 'memory': {for (final e in _memory.entries) e.key: e.value.toJson()},
+    if (_study.isNotEmpty) 'study': {for (final e in _study.entries) e.key: e.value.toJson()},
     'lounge': ?_loungeJson,
     if (_drawGames.any(_loungeGames.containsKey))
       'loungeDraw': {for (final k in _drawGames) k: ?_loungeGames[k]},

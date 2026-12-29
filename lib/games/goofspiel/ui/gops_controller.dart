@@ -7,6 +7,8 @@ import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/thought.dart';
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 import 'package:duel_engine/goofspiel/gops_bot.dart';
+import 'package:duel_engine/goofspiel/gops_study.dart';
+import 'package:duel_engine/study.dart';
 import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
 
@@ -33,6 +35,7 @@ class GopsController extends ChangeNotifier implements Resumable {
     this.pace = 1,
     this.you = const Persona.you(),
     this.link,
+    this.studied,
     this._saved,
   }) : _rng = rng ?? Random(),
        assert(link != null || (bots >= 1 && bots <= 2)) {
@@ -66,7 +69,14 @@ class GopsController extends ChangeNotifier implements Resumable {
           'personas': personasToJson(personas),
           'prizes': _prizeOrder,
           'bids': [for (final r in game.history) r.bids],
+          if (difficulty == Difficulty.extraHard) 'study': _study.toJson(),
         };
+
+  /// What the bots know of how you play, from the games before this one
+  /// (bot games; it only changes how Extra Hard plays). Asked for at each
+  /// new game; a saved game keeps its own.
+  final StudyNotes Function()? studied;
+  StudyNotes _study = StudyNotes();
 
   /// With your party, online: the referee keeps the bids; this table plays
   /// each prize out as its bids come in.
@@ -131,6 +141,7 @@ class GopsController extends ChangeNotifier implements Resumable {
     final places = placesFrom(g.scores);
     final seats = [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b]));
     _recapOf = g;
+    final study = link != null ? null : GopsStudy.learn(studied?.call() ?? _study, g);
     return _recap = GameRecap(
       gameId: 'gops',
       title: 'Goofspiel',
@@ -138,6 +149,8 @@ class GopsController extends ChangeNotifier implements Resumable {
       online: link != null,
       drawn: g.winners.length > 1,
       notes: const GopsNotes(),
+      study: study,
+      learned: study != null && difficulty == Difficulty.extraHard ? GopsStudy.words(study) : null,
       players: [
         for (final p in seats)
           RecapPlayer(
@@ -170,9 +183,17 @@ class GopsController extends ChangeNotifier implements Resumable {
     } else {
       game = _online(_serverRounds);
     }
+    _study = StudyNotes.fromJson(saved?['study']) ?? studied?.call() ?? StudyNotes();
     _bots = [
       for (var p = 0; p < personas.length; p++)
-        p == 0 || l != null ? null : GopsBot(me: p, difficulty: difficulty, rng: _rng),
+        p == 0 || l != null
+            ? null
+            : GopsBot(
+                me: p,
+                difficulty: difficulty,
+                rng: _rng,
+                study: difficulty == Difficulty.extraHard ? _study : null,
+              ),
     ];
     selected = null;
     yourBid = null;

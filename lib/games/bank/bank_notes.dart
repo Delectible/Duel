@@ -3,11 +3,13 @@ import 'dart:math';
 import 'package:duel_engine/bank/bank.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Bank!, kept as it's played (the
 /// engine keeps the rolls, not who banked when): rolls, banks (how much,
-/// on which roll), rounds lost to a 7 and what they lost.
+/// on which roll), rounds lost to a 7 and what they lost, rounds nobody
+/// banked more in ('topBanks'), banks right before the 7 ('justInTime').
 class BankTally {
   BankTally(int players) : traits = [for (var p = 0; p < players; p++) <String, int>{}];
 
@@ -16,11 +18,31 @@ class BankTally {
   void _add(int p, String k, [int n = 1]) => traits[p][k] = (traits[p][k] ?? 0) + n;
   void _max(int p, String k, int v) => traits[p][k] = max(traits[p][k] ?? 0, v);
 
+  /// Who has banked since the last roll.
+  final Set<int> _lately = {};
+
+  /// The round's done: whoever banked the most.
+  void _top(BankGame g) {
+    final most = g.bankedAt.fold(0, (m, b) => max(m, b ?? 0));
+    if (most == 0) return;
+    for (var p = 0; p < g.players; p++) {
+      if (g.bankedAt[p] == most) _add(p, 'topBanks');
+    }
+  }
+
   /// [r] was just rolled in [g] by [roller].
   void rolled(BankGame g, int roller, BankRoll r) {
     _add(roller, 'rolls');
     if (r.kind == BankRollKind.doubled) _add(roller, 'doubles');
-    if (r.kind != BankRollKind.bust) return;
+    if (r.kind != BankRollKind.bust) {
+      _lately.clear();
+      return;
+    }
+    for (final p in _lately) {
+      _add(p, 'justInTime');
+    }
+    _lately.clear();
+    _top(g);
     _add(roller, 'sevens');
     final last = g.round >= g.rounds;
     for (final p in g.stillIn) {
@@ -50,6 +72,8 @@ class BankTally {
     if (g.rolls < bankSafeRolls) _add(p, 'freeBanks');
     if (g.rolls >= 8) _add(p, 'lateBanks');
     if (g.stillIn.isEmpty && g.players > 1) _add(p, 'lastIn');
+    _lately.add(p);
+    if (g.stillIn.isEmpty) _top(g);
     // The last round: banked short of someone who's already banked more
     // (they can't lose it), so the game's gone.
     if (g.round >= g.rounds) {
@@ -66,7 +90,21 @@ class BankTally {
     final w = g.winners;
     return [
       for (var p = 0; p < g.players; p++)
-        {...traits[p], 'rounds': g.rounds, 'games': 1, if (w.length == 1 && w.single == p) 'wins': 1},
+        {
+          ...traits[p],
+          'rounds': g.rounds,
+          'games': 1,
+          'score': g.scores[p],
+          if (w.length == 1 && w.single == p) ...{
+            'wins': 1,
+            'ahead':
+                g.scores[p] -
+                [
+                  for (var q = 0; q < g.players; q++)
+                    if (q != p) g.scores[q],
+                ].fold(0, max),
+          },
+        },
     ];
   }
 }
@@ -75,7 +113,7 @@ class BankNotes extends GameNotes {
   const BankNotes();
 
   @override
-  Set<String> get highs => const {'bestBank', 'latest'};
+  Set<String> get highs => const {'bestBank', 'latest', 'score', 'ahead'};
 
   @override
   List<String> notes(Traits t, {required int players}) {
@@ -183,6 +221,75 @@ class BankNotes extends GameNotes {
       weight: 0.7,
       tooLow: Fix('Bank sooner', 'When the bank would double your score, take it.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.total('Bank in 5 rounds', 'banks', 5),
+      Tasks.inOne('Bank 200 or more in one go', 'bestBank', 200),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Bank the most in 8 rounds', 'topBanks', 8),
+      Tasks.games(
+        'Play a game without banking in the three safe rolls',
+        (g, t) => (t['banks'] ?? 0) >= 3 && (t['freeBanks'] ?? 0) == 0,
+      ),
+    ],
+    [
+      Tasks.winAt('Win against Normal bots or better', 1, 1),
+      Tasks.inOne('Bank 400 or more in one go', 'bestBank', 400),
+      Tasks.total('Bank on the last roll before a 7, twice', 'justInTime', 2),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Normal bots or better', 1, 3),
+      Tasks.inOne('Bank the most in 4 rounds of one game', 'topBanks', 4),
+      Tasks.total('Be the last one in and still bank, 6 times', 'lastIn', 6),
+    ],
+    [
+      Tasks.winsInARow('Win 2 games in a row', 2),
+      Tasks.inOne('Bank 800 or more in one go', 'bestBank', 800),
+      Tasks.games(
+        'Bank in 5 rounds of a game, never in the three safe rolls',
+        (g, t) => (t['banks'] ?? 0) >= 5 && (t['freeBanks'] ?? 0) == 0,
+      ),
+    ],
+    [
+      Tasks.winAt('Win against Hard bots or better', 2, 1),
+      Tasks.inOne('Bank just before a 7 twice in one game', 'justInTime', 2),
+      Tasks.games('Win by 500 or more', (g, t) => g.youWon && (t['ahead'] ?? 0) >= 500),
+    ],
+    [
+      Tasks.winAt('Win 5 games against Hard bots or better', 2, 5),
+      Tasks.inOne('Bank the most in 5 rounds of one game', 'topBanks', 5),
+      Tasks.inOne('Finish a game with 2,000 points or more', 'score', 2000),
+    ],
+    [
+      Tasks.winsInARow('Win 2 in a row against Hard bots or better', 2, level: 2),
+      Tasks.inOne('Bank 1,000 or more in one go', 'bestBank', 1000),
+      Tasks.games(
+        'Beat Hard bots with 2,000 points or more',
+        (g, t) => Tasks.beat(g, 2) && (t['score'] ?? 0) >= 2000,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 12 games against Hard bots or better', 2, 12),
+      Tasks.games('Beat Hard bots by 800 or more', (g, t) => Tasks.beat(g, 2) && (t['ahead'] ?? 0) >= 800),
+      Tasks.inOne('Bank 1,250 or more in one go', 'bestBank', 1250),
+    ],
+    [
+      Tasks.winsInARow('Win 4 in a row against Hard bots or better', 4, level: 2),
+      Tasks.games(
+        'Beat Hard bots with 2,500 points or more',
+        (g, t) => Tasks.beat(g, 2) && (t['score'] ?? 0) >= 2500,
+      ),
+      Tasks.games(
+        'Beat three Hard bots or more, banking the most 4 times',
+        (g, t) => g.size >= 4 && Tasks.beat(g, 2) && (t['topBanks'] ?? 0) >= 4,
+      ),
+    ],
   ];
 
   @override

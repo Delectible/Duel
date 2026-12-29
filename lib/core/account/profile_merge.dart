@@ -55,6 +55,7 @@ abstract final class ProfileMerge {
     'ach',
     'rivals',
     'memory',
+    'study',
     'boards',
     'bosses',
     'tips',
@@ -152,6 +153,7 @@ abstract final class ProfileMerge {
     put('ach', _byKey(mine['ach'], theirs['ach'], _earlier));
     put('rivals', _byKey(mine['rivals'], theirs['rivals'], _higherEach));
     put('memory', _byKey(mine['memory'], theirs['memory'], _memory));
+    put('study', _byKey(mine['study'], theirs['study'], _memory));
     put('boards', _boards(mine['boards'], theirs['boards']));
     put('bosses', _higher(mine['bosses'], theirs['bosses']));
     put('tourneys', _byKey(mine['tourneys'], theirs['tourneys'], _tourney));
@@ -220,7 +222,8 @@ abstract final class ProfileMerge {
     };
   }
 
-  /// What a bot remembers of you: the copy with more hands in it.
+  /// What a bot remembers of you: the copy with more hands (or games: what
+  /// the Extra Hard bots have studied) in it.
   static Object? _memory(Object? a, Object? b) {
     if (a is! List || b is! List) return a ?? b;
     num hands(List<Object?> l) => l.isEmpty ? 0 : (l.first as num? ?? 0);

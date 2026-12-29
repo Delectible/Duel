@@ -12,7 +12,9 @@ import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/player_card.dart';
 import '../../../core/table/table_bits.dart';
+import '../farkle_notes.dart';
 import '../../../core/theme/toon.dart';
 import '../../bank/dice.dart';
 import '../../bank/thrown_dice.dart';
@@ -427,40 +429,46 @@ class _Player extends StatelessWidget {
       clipBehavior: Clip.none,
       alignment: Alignment.topCenter,
       children: [
-        AnimatedContainer(
-          duration: Motion.of(const Duration(milliseconds: 200)),
-          padding: const EdgeInsets.fromLTRB(4, 4, 4, 5),
-          decoration: Toon.box(turn ? Tray.gold : Toon.card, radius: 12, shadow: turn ? 3 : 1),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FaceRing(c.personas[p], size: GameLayout.wide(context) ? 22 : 26),
-              const SizedBox(height: 2),
-              FittedBox(
-                child: Text(
-                  c.isYou(p) ? 'You' : c.personas[p].name,
-                  maxLines: 1,
-                  style: Toon.text(11, weight: FontWeight.w600, color: turn ? Toon.inkLight : null),
+        PlayerTap(
+          table: _info(c),
+          who: c.personas[p],
+          you: c.isYou(p),
+          bot: c.isBot(p),
+          child: AnimatedContainer(
+            duration: Motion.of(const Duration(milliseconds: 200)),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 5),
+            decoration: Toon.box(turn ? Tray.gold : Toon.card, radius: 12, shadow: turn ? 3 : 1),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FaceRing(c.personas[p], size: GameLayout.wide(context) ? 22 : 26),
+                const SizedBox(height: 2),
+                FittedBox(
+                  child: Text(
+                    c.isYou(p) ? 'You' : c.personas[p].name,
+                    maxLines: 1,
+                    style: Toon.text(11, weight: FontWeight.w600, color: turn ? Toon.inkLight : null),
+                  ),
                 ),
-              ),
-              FittedBox(
-                child: Text(
-                  chips(g.scores[p]) + (turn && g.turnPoints > 0 ? ' +${g.turnPoints}' : ''),
-                  maxLines: 1,
-                  style: Toon.text(13, weight: FontWeight.w700, color: turn ? Toon.inkLight : null),
+                FittedBox(
+                  child: Text(
+                    chips(g.scores[p]) + (turn && g.turnPoints > 0 ? ' +${g.turnPoints}' : ''),
+                    maxLines: 1,
+                    style: Toon.text(13, weight: FontWeight.w700, color: turn ? Toon.inkLight : null),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: (g.scores[p] / g.target).clamp(0.0, 1.0),
-                  minHeight: 4,
-                  backgroundColor: Colors.black12,
-                  valueColor: AlwaysStoppedAnimation(g.closer == p ? Toon.red : Toon.green),
+                const SizedBox(height: 2),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: (g.scores[p] / g.target).clamp(0.0, 1.0),
+                    minHeight: 4,
+                    backgroundColor: Colors.black12,
+                    valueColor: AlwaysStoppedAnimation(g.closer == p ? Toon.red : Toon.green),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         if (last != null && last.player == p && last.end == FarkleEnd.banked)
@@ -628,3 +636,12 @@ class _Controls extends StatelessWidget {
     );
   }
 }
+
+/// The game, for a tap on a face ([PlayerTap]).
+TableInfo _info(FarkleController c) => TableInfo(
+  gameId: 'farkle',
+  title: 'Farkle',
+  notes: const FarkleNotes(),
+  difficulty: c.online ? null : c.difficulty,
+  color: const Color(0xFF2BA58A),
+);

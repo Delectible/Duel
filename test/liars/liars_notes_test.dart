@@ -38,6 +38,9 @@ void main() {
       [2, 2, 1, 2, 1, 2],
     );
     expect(t[1]['callsRight'], isNull);
+    // Both of theirs were called.
+    expect(t[1]['bluffsSafe'], isNull);
+    expect([t[0]['outs'], t[1]['outs'], t[0]['left'], t[0]['lastDie']], [1, null, 2, null]);
     expect(t[0]['wins'], 1);
 
     final recap = GameRecap(

@@ -96,10 +96,15 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   GameRecap? get recap {
     if (!over || matchId == null) return null;
     if (_recap != null && _recapOf == matchId) return _recap;
+    _recapOf = matchId;
+    return _recap = rowRecap(this, online: true, otherBot: otherBot);
+  }
+
+  /// The other side is one of the party's bots.
+  bool get otherBot {
     final bots = (_m?['bots'] as List?) ?? const [];
     final other = 1 - _seat;
-    _recapOf = matchId;
-    return _recap = rowRecap(this, online: true, otherBot: other < bots.length && bots[other] is Map);
+    return other < bots.length && bots[other] is Map;
   }
 
   /// Milliseconds left on the turn (below 0: over time), as the party

@@ -1,6 +1,10 @@
+import 'dart:math';
+
 import 'package:duel/games/bs/bs_notes.dart';
 import 'package:duel_engine/bs/bs.dart';
+import 'package:duel_engine/bs/bs_bot.dart';
 import 'package:duel_engine/cards.dart';
+import 'package:duel_engine/difficulty.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -35,6 +39,40 @@ void main() {
     expect(tips, isNot(contains('Count the cards')));
     final missed = const BsNotes().tips({...t[0], 'provenCalled': 0}, players: 3, won: false);
     expect(missed.map((c) => c.title), contains('Count the cards'));
+  });
+
+  test('last plays stopped, big piles called and picked up: as the table saw them', () {
+    final rng = Random(6);
+    var stops = 0;
+    for (var game = 0; game < 12; game++) {
+      final n = 2 + game % 3;
+      final g = BsGame.deal(n, BsGame.shuffled(rng), first: game % n);
+      final bots = [for (var p = 0; p < n; p++) BsBot(me: p, difficulty: Difficulty.hard, rng: rng)];
+      final stopped = List.filled(n, 0), big = List.filled(n, 0), worst = List.filled(n, 0);
+      while (!g.isOver) {
+        if (g.phase == BsPhase.play) {
+          g.play(g.turn, bots[g.turn].play(g));
+          continue;
+        }
+        final had = [for (final h in g.hands) h.length], play = g.last!, at = g.events.length;
+        for (final p in g.waitingOn) {
+          if (g.phase == BsPhase.answer) g.answer(p, call: bots[p].call(g));
+        }
+        final e = g.events.skip(at).whereType<BsResolved>().single;
+        if (!e.called) continue;
+        final taker = e.taker!, pile = e.taken.fold(0, (s, x) => s + x.count);
+        worst[taker] = max(worst[taker], pile);
+        if (play.honest) continue;
+        if (had[play.player] == 0) stopped[e.callers.first]++;
+        if (pile >= 8) big[e.callers.first]++;
+      }
+      final t = bsTraits(g);
+      expect([for (final x in t) x['stopped'] ?? 0], stopped, reason: 'game $game');
+      expect([for (final x in t) x['bigCalls'] ?? 0], big, reason: 'game $game');
+      expect([for (final x in t) x['worst'] ?? 0], worst, reason: 'game $game');
+      stops += stopped.fold(0, (a, b) => a + b);
+    }
+    expect(stops, greaterThan(0));
   });
 
   test('notes read rates, summed over games', () {

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel_engine/farkle/farkle.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// The chance a roll of n dice (index) scores nothing.
@@ -12,13 +13,18 @@ const farkleOdds = [0.0, 0.667, 0.444, 0.278, 0.157, 0.077, 0.023];
 /// rolls, Farkles (and on how few dice), hot dice, banks and how big, and
 /// keeps that cost dice (a loose 5 kept to roll on, hot dice passed up).
 class FarkleTally {
-  FarkleTally(int players) : traits = [for (var p = 0; p < players; p++) <String, int>{}];
+  FarkleTally(int players)
+    : traits = [for (var p = 0; p < players; p++) <String, int>{}],
+      _behind = List.filled(players, 0);
 
   final List<Traits> traits;
 
   /// The keep waiting to see whether its player rolls on: who, and what
   /// it gave away.
   ({int p, bool looseFive, bool missedHot})? _kept;
+
+  /// The furthest behind the leader each has been.
+  final List<int> _behind;
 
   /// Hot dice this turn.
   int _hot = 0;
@@ -31,6 +37,9 @@ class FarkleTally {
     final p = g.turn;
     if (g.turnPoints == 0 && g.rolled.isEmpty && g.diceLeft == 6) {
       _add(p, 'turns');
+      for (var q = 0; q < g.players; q++) {
+        _behind[q] = max(_behind[q], g.scores.reduce(max) - g.scores[q]);
+      }
       _hot = 0;
     }
     _add(p, 'rolls');
@@ -82,15 +91,31 @@ class FarkleTally {
     _add(p, 'banks');
     _add(p, 'banked', pts);
     _max(p, 'bestTurn', pts);
+    if (pts >= 1000) _add(p, 'thousands');
     if (g.hotDice) _add(p, 'hotBanked');
     if (!g.hotDice && g.diceLeft >= 4 && pts < 300) _add(p, 'timidBanks');
   }
 
   List<Traits> finish(FarkleGame g) {
     final w = g.winners;
+    int next(int p) => [
+      for (var q = 0; q < g.players; q++)
+        if (q != p) g.scores[q],
+    ].fold(0, max);
     return [
       for (var p = 0; p < g.players; p++)
-        {...traits[p], 'games': 1, if (w.length == 1 && w.single == p) 'wins': 1},
+        {
+          ...traits[p],
+          'games': 1,
+          if (w.length == 1 && w.single == p) ...{
+            'wins': 1,
+            // How far ahead, how far behind you'd been, and whether someone
+            // else had set the score to beat.
+            'ahead': g.scores[p] - next(p),
+            'behind': _behind[p],
+            if (g.closer != p) 'chased': 1,
+          },
+        },
     ];
   }
 }
@@ -99,7 +124,7 @@ class FarkleNotes extends GameNotes {
   const FarkleNotes();
 
   @override
-  Set<String> get highs => const {'bestTurn', 'hotTurn'};
+  Set<String> get highs => const {'bestTurn', 'hotTurn', 'ahead', 'behind'};
 
   @override
   List<String> notes(Traits t, {required int players}) {
@@ -221,6 +246,79 @@ class FarkleNotes extends GameNotes {
         'When you mean to roll again, keep one scoring die and roll the 5.',
       ),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.inOne('Bank 500 or more in one turn', 'bestTurn', 500),
+      Tasks.total('Get hot dice', 'hot', 1),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.inOne('Bank 1,500 or more in one turn', 'bestTurn', 1500),
+      Tasks.games(
+        'Finish a game with no bank under 300 with 4 dice or more left',
+        (g, t) => (t['banks'] ?? 0) >= 3 && (t['timidBanks'] ?? 0) == 0,
+      ),
+    ],
+    [
+      Tasks.winAt('Win against Normal bots or better', 1, 1),
+      Tasks.total('Get hot dice 6 times', 'hot', 6),
+      Tasks.games(
+        'Play 2 games without passing up hot dice',
+        (g, t) => (t['hot'] ?? 0) > 0 && (t['missedHot'] ?? 0) == 0,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Normal bots or better', 1, 3),
+      Tasks.total('Bank 1,000 or more 12 times', 'thousands', 12),
+      Tasks.games(
+        'Finish a game with a Farkle in a quarter of your turns or fewer',
+        (g, t) => (t['turns'] ?? 0) >= 6 && (t['farkles'] ?? 0) * 4 <= (t['turns'] ?? 0),
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 2 games in a row', 2),
+      Tasks.inOne('Bank 2,500 or more in one turn', 'bestTurn', 2500),
+      Tasks.inOne('Get hot dice twice in one turn', 'hotTurn', 2),
+    ],
+    [
+      Tasks.winAt('Win against Hard bots or better', 2, 1),
+      Tasks.games('Win after being 2,000 or more behind', (g, t) => g.youWon && (t['behind'] ?? 0) >= 2000),
+      Tasks.inOne('Bank 1,000 or more 5 times in one game', 'thousands', 5),
+    ],
+    [
+      Tasks.winAt('Win 5 games against Hard bots or better', 2, 5),
+      Tasks.games('Win by 3,000 or more', (g, t) => g.youWon && (t['ahead'] ?? 0) >= 3000),
+      Tasks.inOne('Bank 3,000 or more in one turn', 'bestTurn', 3000),
+    ],
+    [
+      Tasks.winsInARow('Win 2 in a row against Hard bots or better', 2, level: 2),
+      Tasks.games(
+        'Win on the last turn, past a score someone else set',
+        (g, t) => g.youWon && (t['chased'] ?? 0) > 0,
+      ),
+      Tasks.games('Beat Hard bots by 4,000 or more', (g, t) => Tasks.beat(g, 2) && (t['ahead'] ?? 0) >= 4000),
+    ],
+    [
+      Tasks.winAt('Win 12 games against Hard bots or better', 2, 12),
+      Tasks.inOne('Get hot dice three times in one turn', 'hotTurn', 3),
+      Tasks.games(
+        'Beat Hard bots after being 3,000 or more behind',
+        (g, t) => Tasks.beat(g, 2) && (t['behind'] ?? 0) >= 3000,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 4 in a row against Hard bots or better', 4, level: 2),
+      Tasks.inOne('Bank 4,000 or more in one turn', 'bestTurn', 4000),
+      Tasks.games(
+        'Beat Hard bots with one Farkle at most',
+        (g, t) => Tasks.beat(g, 2) && (t['turns'] ?? 0) >= 6 && (t['farkles'] ?? 0) <= 1,
+      ),
+    ],
   ];
 
   @override

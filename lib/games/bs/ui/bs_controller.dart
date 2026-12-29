@@ -7,9 +7,11 @@ import 'dart:math';
 import 'package:duel_engine/bs/bs.dart';
 import 'package:duel_engine/bs/bs_bot.dart';
 import 'package:duel_engine/bs/bs_phone.dart';
+import 'package:duel_engine/bs/bs_study.dart';
 import 'package:duel_engine/bs/bs_talk.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/study.dart';
 import 'package:duel_engine/thought.dart';
 import '../../../core/session/auto_skip.dart';
 import 'package:flutter/foundation.dart';
@@ -63,6 +65,7 @@ class BsController extends ChangeNotifier implements Resumable {
     Random? rng,
     this.link,
     this.wantsIntro,
+    this.studied,
     Map<String, Object?>? saved,
   }) : _rng = rng ?? Random() {
     final l = link;
@@ -104,10 +107,19 @@ class BsController extends ChangeNotifier implements Resumable {
           'personas': personasToJson(personas),
           'styles': [for (final b in _bots) b?.style.name],
           'moves': [..._moves],
+          if (difficulty == Difficulty.extraHard) 'study': _study.toJson(),
         };
+
+  /// What the bots know of how you play, from the games before this one
+  /// (bot games; it only changes how Extra Hard plays). Asked for at each
+  /// new game; a saved game keeps its own.
+  final StudyNotes Function()? studied;
+  StudyNotes _study = StudyNotes();
+  BsStudy _watch = BsStudy();
 
   void _play(int p, List<PlayingCard> cards) {
     game.play(p, cards);
+    _watch.follow(game);
     _record({
       'p': p,
       'kind': 'play',
@@ -117,6 +129,7 @@ class BsController extends ChangeNotifier implements Resumable {
 
   void _answerFor(int p, bool call) {
     game.answer(p, call: call);
+    _watch.follow(game);
     _record({'p': p, 'kind': 'answer', 'call': call});
   }
 
@@ -210,12 +223,15 @@ class BsController extends ChangeNotifier implements Resumable {
     final left = [for (final h in game.hands) h.length];
     final places = placesFrom(left, lowWins: true, winner: game.winner);
     _recapOf = game;
+    final study = online ? null : _watch.learn(studied?.call() ?? _study);
     return _recap = GameRecap(
       gameId: 'bs',
       title: 'BS',
       difficulty: online ? null : difficulty,
       online: online,
       notes: const BsNotes(),
+      study: study,
+      learned: study != null && difficulty == Difficulty.extraHard ? BsStudy.words(study) : null,
       players: [
         for (final p in [for (var p = 0; p < players; p++) p]..sort((a, b) => places[a].compareTo(places[b])))
           RecapPlayer(
@@ -258,6 +274,8 @@ class BsController extends ChangeNotifier implements Resumable {
     _seed = saved?['seed'] as int? ?? newSeed(_rng);
     _first = saved?['first'] as int? ?? _rng.nextInt(personas.length);
     final styles = (saved?['styles'] as List?) ?? const [];
+    _study = StudyNotes.fromJson(saved?['study']) ?? studied?.call() ?? StudyNotes();
+    _watch = BsStudy();
     game = BsGame.deal(personas.length, BsGame.shuffled(Random(_seed)), first: _first);
     _bots = [
       for (var p = 0; p < personas.length; p++)
@@ -270,6 +288,7 @@ class BsController extends ChangeNotifier implements Resumable {
                     ? BsStyle.values.asNameMap()[styles[p]] ?? BsStyle.values[p % 3]
                     : BsStyle.values[(p + _rng.nextInt(3)) % 3],
                 rng: _rng,
+                study: difficulty == Difficulty.extraHard ? _study : null,
               ),
     ];
     _botSeats = {for (var p = 1; p < personas.length; p++) p};

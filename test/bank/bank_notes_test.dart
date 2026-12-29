@@ -50,6 +50,9 @@ void main() {
     expect(t[1]['threwWin'], isNull);
     expect(t[0]['wins'], 1);
     expect(t[0]['rounds'], 2);
+    expect([t[0]['topBanks'], t[1]['topBanks']], [1, null], reason: 'round 2: nobody banked');
+    expect([t[0]['score'], t[0]['ahead'], t[1]['score'], t[1]['ahead']], [156, 86, 70, null]);
+    expect(t[0]['justInTime'], isNull);
     expect(t[0]['rolls']! + t[1]['rolls']!, 8);
     final tips = const BankNotes().tips(t[1], players: 2, won: false).map((c) => c.title);
     expect(tips, containsAll(['Ride the safe rolls']));
@@ -57,6 +60,25 @@ void main() {
       const BankNotes().tips(t[0], players: 2, won: true).map((c) => c.title),
       contains('Play to the scores'),
     );
+  });
+
+  test('a bank on the last roll before the 7', () {
+    final x = _Play(2, 2);
+    x.roll(1, 1);
+    x.roll(2, 1);
+    x.bank(1);
+    x.roll(3, 3);
+    x.bank(0);
+    final t = x.tally.finish(x.g);
+    expect([t[0]['justInTime'], t[1]['justInTime']], [null, null], reason: 'no 7 came');
+    x.g.nextRound();
+    x.roll(1, 1);
+    x.roll(2, 1);
+    x.roll(3, 3);
+    x.bank(0);
+    x.roll(1, 6);
+    final u = x.tally.finish(x.g);
+    expect([u[0]['justInTime'], u[1]['justInTime'], u[0]['topBanks']], [1, null, 2]);
   });
 
   test('banking short of someone who has banked more in the last round locks in the loss', () {
