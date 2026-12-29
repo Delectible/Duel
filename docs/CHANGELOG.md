@@ -907,7 +907,7 @@ Bots first; online with a party comes later (each needs the referee).
   your own face at the table, and on the end card when a game moved them.
   Replaces the feats list (feats are still recorded, for Play Games and
   Game Center). `lib/core/recap/mastery.dart`, `mastery_view.dart`.
-- [~] **92.2 Rankings** (store, 5,000 and a win over Hard bots at every
+- [~] **92.2 Rankings** (store, 15,000 and a win over Hard bots at every
   game): an Elo number per game, kept from now on and shown once bought.
   Bots' numbers and each game's luck are measured by playing them against
   each other; poker cash goes by big blinds won, Blackjack by how close to
@@ -917,7 +917,7 @@ Bots first; online with a party comes later (each needs the referee).
   between you, how they play, and their rank. `player_card.dart`.
 - [~] **92.4 Your games, reworked**: the profile's list shows the mastery
   ring, title, record and rank of each game; a tap opens the whole record.
-- [~] **92.5 After Hours** (store, 10,000 and the Final Table won): a second
+- [~] **92.5 After Hours** (store, 100,000 and the Final Table won): a second
   ladder with the five bosses, their old habit mended, a smaller one left.
   What it is stays a mystery until the Final Table has been found.
 - [~] **92.6 They study you** (Extra Hard; BS, Liar's Dice, Goofspiel): the
@@ -928,12 +928,7 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **92.8 Debug**: "Meet every condition" for the store's Gameplay shelf,
   and putting a bought item back.
 
-- [~] **92.9 Full speed for everyone in the browser** (Luca, through the
-  hub: "default to the 120hz screen rate and implement fallbacks, the same
-  way TONIGHT does"): the trial of 83.1 is on by default in Chrome on
-  Android. New fallbacks: a phone that keeps coming late goes back to 60 on
-  the spot and tries again after two weeks; a browser that can't store
-  anything no longer risks starting over and over. `web/frames.js`.
+- 92.9 went out by itself, as 93.1.
 
 - [~] **92.10 Extra Hard for a whole party**: a host who owns it can set the
   bots to it and everyone faces them; nobody else needs it. It belongs to
@@ -956,6 +951,15 @@ Bots first; online with a party comes later (each needs the referee).
   like the level button (Luca: "see if any other buttons need the same
   treatment to be consistent"). Debug's pips stay for anyone who knows the
   hold: family and friends use them.
+
+### 93. Full speed for everyone in the browser (requested 2026-12-29)
+
+- [~] **93.1 The screen's own rate by default** (Luca, through the hub:
+  "default to the 120hz screen rate and implement fallbacks, the same way
+  TONIGHT does"): the trial of 83.1 is on by default in Chrome on Android.
+  New fallbacks: a phone that keeps coming late goes back to 60 on the spot
+  and tries again after two weeks; a browser that can't store anything no
+  longer risks starting over and over. `web/frames.js`.
 
 ### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
 

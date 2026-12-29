@@ -60,7 +60,7 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   deep linking hands the path over as a route); `assetlinks.json` needs
   Play's app signing SHA-256 (in). Referee CORS: `server/lib/src/cors.dart`.
 
-## Full speed in Chrome on Android (a trial in 1.14.7, for everyone since 1.18)
+## Full speed in Chrome on Android (a trial in 1.14.7, for everyone since 1.17.1)
 
 Chrome on Android sends a page 60 frames a second at most, on any screen
 (`kThrottleMainFrameTo60Hz` in Chromium's `cc/base/features.cc`, on by

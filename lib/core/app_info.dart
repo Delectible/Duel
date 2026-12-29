@@ -26,10 +26,10 @@ class AppInfo {
   static const latest =
       'Every game now has ten layers of Mastery: three tasks at a time, from first games to truly hard. '
       'Tap any face at the table to see who you are up against. '
-      'New in the store for strong players: Rankings, a number for how good you are at each game, '
+      'New in the store: Rankings, a number for how good you are at each game, '
       'and something the poker lounge would rather not talk about. '
-      'Extra Hard bots now learn your habits, and at poker you play from memory. '
-      'Your games in the profile show it all at a glance.';
+      'Extra Hard bots learn your habits, and a host who owns it can bring it to the whole party. '
+      'A calmer home, and new prices and rewards.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
