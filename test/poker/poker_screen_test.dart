@@ -132,6 +132,7 @@ void main() {
       expect(label(), isNot(before));
       await tester.tap(find.byKey(const Key('quick All-in')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400)); // (the word rolls)
       expect(label(), startsWith('All-in '));
     });
   }
