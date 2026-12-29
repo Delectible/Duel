@@ -972,3 +972,20 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   with the real fonts (`test/flutter_test_config.dart`); `SHOTS=dir flutter
   test` saves PNGs of the screens (`test/screens.dart`) to check layouts
   without a phone.
+
+## Mastery, ranks and the study (1.18)
+
+- Every seat's face is a `PlayerTap` (`core/recap/player_card.dart`); pass
+  `on: false` while a tap on it is a move, and wrap a plate that cards are
+  dealt over in `OnceDealt`.
+- A game's thirty tasks are its `GameNotes.mastery`, worded with `Tasks`.
+  A game in a party counts by who was in it: people always, bots by their
+  own level (`RecapPlayer.level`, `OnlineLink.levelOf`).
+- After changing a bot or a task, measure again: `tool/balance/ratings.dart`
+  (the rank table, `Ratings.scales`), `tool/poker/rank.dart`,
+  `tool/balance/blackjack_rating.dart`, `tool/balance/mastery.dart` and
+  `mastery_cards.dart` (games per task; `WALK=1` climbs all ten layers).
+- Extra Hard in BS, Liar's Dice and Goofspiel studies you (`StudyNotes`,
+  `Account.study`); a kept game carries its own copy. Measure with
+  `tool/balance/study.dart`.
+- After Hours: `Boss.lateLadder`, measured with `tool/poker/after_hours.dart`.

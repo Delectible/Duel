@@ -18,3 +18,10 @@ First guesses and loose ends. Update a line when Luca settles it.
 - Tournament and Boss Tables are bots only (friends later).
 - Play's Data safety form still needs the online pips balance (App
   activity > Other actions) and User IDs as required.
+- 1.18's measured limits: a rank is right to about 95 after 30 two-player
+  games of skill, 150 at the luckiest full tables. Farkle's Extra Hard is no
+  better than Hard with four players. The study clearly beats players with a
+  strong habit (never call, overbid), barely a steady one. Blitz and Crazy
+  Eights' last mastery layers are the longest (some 80 games a task).
+- `test/online/idle_online_test.dart` now and then (1 in 14) sees some 20 to
+  40 frames asked for in 5 s of waiting: something short moves; not found yet.
