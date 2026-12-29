@@ -301,8 +301,26 @@ abstract final class ProfileMerge {
       'h': _higher(a['h'], b['h']),
       't': traits,
       'n': more['n'],
+      // The rank with more games in it; the mastery that's further.
+      'e': _further(a['e'], b['e'], (l) => [l[1]]),
+      'ma': _further(
+        a['ma'],
+        b['ma'],
+        (l) => [l[0], l.skip(1).whereType<int>().fold<int>(0, (s, x) => s + x)],
+      ),
     }..removeWhere((_, v) => v == null || (v is Map && v.isEmpty));
     return out;
+  }
+
+  /// Whichever list is further by [how] (compared in order; level: [b]).
+  static Object? _further(Object? a, Object? b, List<Object?> Function(List<Object?> l) how) {
+    if (a is! List || b is! List || a.length < 4 || b.length < 4) return b ?? a;
+    final x = how(a), y = how(b);
+    for (var i = 0; i < x.length; i++) {
+      final p = x[i], q = y[i];
+      if (p is num && q is num && p != q) return p > q ? a : b;
+    }
+    return b;
   }
 
   /// People met in one game (name -> {g, y, x, at, …}): each person from

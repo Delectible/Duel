@@ -17,6 +17,7 @@ import '../online/party.dart';
 import '../online/social.dart';
 import '../sound/web_sfx.dart';
 import '../startup/launch_curtain.dart';
+import '../store/gameplay.dart';
 import 'developer.dart';
 import 'diagnostics.dart';
 import 'frames.dart';
@@ -364,6 +365,10 @@ class _DebugSheetState extends State<_DebugSheet> {
           Text('Money', style: Toon.text(18, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           const _SetMoney(),
+          const SizedBox(height: 18),
+          Text('Gameplay shop', style: Toon.text(18, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          const _StoreGrants(),
         ],
       ),
     );
@@ -504,6 +509,58 @@ class _SetMoneyState extends State<_SetMoney> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The store's Gameplay items, for testing: what they ask for counts as
+/// done, and each can be given or put back.
+class _StoreGrants extends StatelessWidget {
+  const _StoreGrants();
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.maybeOf(context);
+    if (account == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<bool>(
+      valueListenable: Developer.grantAll,
+      builder: (context, on, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ToonButton(
+            key: const Key('debug grant'),
+            color: on ? Toon.green : Toon.yellow,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            onPressed: () {
+              final most = gameplayItems.fold(0, (a, i) => a + (account.ownsGameplay(i) ? 0 : i.price));
+              Developer.grantAll.value = !on;
+              if (!on && account.balance < most) account.setBalance(most);
+            },
+            child: Text(on ? 'Everything can be bought' : 'Meet every condition'),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Until the app closes, and enough ${account.currency.noun} to buy them all.',
+            style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final i in gameplayItems)
+                if (account.ownsGameplay(i))
+                  ToonButton(
+                    key: Key('debug give back ${i.id}'),
+                    color: Toon.card,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    onPressed: () => account.giveBack(i),
+                    child: Text('Put back ${i.name}', style: Toon.text(14)),
+                  ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

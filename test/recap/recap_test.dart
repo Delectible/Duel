@@ -40,13 +40,13 @@ void main() {
     expect(placesFrom([0, 2, 1], lowWins: true, winner: 0), [1, 3, 2]);
   });
 
-  test('a game is written down once: record, streak, who you met, feats paid', () {
+  test('a game is written down once: record, streak, who you met, feats kept', () {
     final a = Account();
     final start = a.balance;
     final g = game(myPlace: 1, d: Difficulty.hard);
     final earned = a.recordGame(g);
     expect(earned.map((f) => f.id), containsAll(['crazy8.win', 'crazy8.hard']));
-    expect(a.balance, start + earned.fold(0, (s, f) => s + f.reward));
+    expect(a.balance, start + (g.mastery?.reward ?? 0), reason: 'feats are only kept now');
     expect(earned.map((f) => f.id), contains('crazy8.noDraw'), reason: 'never drew');
     expect(a.recordGame(g), same(earned), reason: 'shown twice, written once');
     expect(a.notebook.record('crazy8').played, 1);

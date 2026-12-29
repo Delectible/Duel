@@ -47,7 +47,7 @@ class CashService {
     'buyIn': buyIn,
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
-    'avatar': party.account.avatar.toJson(),
+    'avatar': party.account.shownFace,
     'checksIn': true,
     'rules': cashRules,
   });

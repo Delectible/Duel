@@ -899,6 +899,35 @@ Bots first; online with a party comes later (each needs the referee).
 - [x] **45.4 Consistency**: shared card motions in `table_bits.dart`
   (poker uses them too), noted in CLAUDE.md for every new game.
 
+### 92. A long way up: mastery, ranks, After Hours (requested 2026-12-29)
+
+- [~] **92.1 Mastery**: every game has ten layers of three tasks, from first
+  games to truly hard (30 a game); clearing a layer pays pips and earns a
+  title (Novice … Grandmaster). The three you're on: on the game's page, on
+  your own face at the table, and on the end card when a game moved them.
+  Replaces the feats list (feats are still recorded, for Play Games and
+  Game Center). `lib/core/recap/mastery.dart`, `mastery_view.dart`.
+- [~] **92.2 Rankings** (store, 5,000 and a win over Hard bots at every
+  game): an Elo number per game, kept from now on and shown once bought.
+  Bots' numbers and each game's luck are measured by playing them against
+  each other; poker cash goes by big blinds won, Blackjack by how close to
+  the book you play. Leaving a game counts as losing it.
+  `lib/core/recap/rating.dart`.
+- [~] **92.3 Tap a face, in every game**: who they are, how it stands
+  between you, how they play, and their rank. `player_card.dart`.
+- [~] **92.4 Your games, reworked**: the profile's list shows the mastery
+  ring, title, record and rank of each game; a tap opens the whole record.
+- [~] **92.5 After Hours** (store, 10,000 and the Final Table won): a second
+  ladder with the five bosses, their old habit mended, a smaller one left.
+  What it is stays a mystery until the Final Table has been found.
+- [~] **92.6 They study you** (Extra Hard; BS, Liar's Dice, Goofspiel): the
+  bots remember how you've played before and use it; after a game you see
+  what they've picked up.
+- [~] **92.7 From memory** (Extra Hard poker): no reads, no odds, no hand
+  history; a quiet line says so where they were.
+- [~] **92.8 Debug**: "Meet every condition" for the store's Gameplay shelf,
+  and putting a bought item back.
+
 ### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
 
 - [x] **91.1 Improve your game, overhauled**: one screen for all 15 games

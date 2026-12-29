@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
+import '../../core/debug/developer.dart';
+import '../../core/recap/rating.dart';
 import '../../core/avatars/faces.dart';
 import '../../core/sound/sound.dart';
 import '../../core/store/gameplay.dart';
@@ -1181,6 +1183,10 @@ class _Gameplay extends StatelessWidget {
   Widget _card(GameplayItem i) {
     final owned = account.ownsGameplay(i);
     final short = i.price - account.balance;
+    // What to have done first; [hidden]: it won't say what it is yet.
+    final hidden = owned || Developer.grantAll.value ? null : i.before?.call(account);
+    final needs = owned ? const <StoreNeed>[] : i.needs(account);
+    final met = owned || account.meets(i);
     final deep = Color.lerp(i.color, Toon.inkLight, 0.55)!;
     return Container(
       key: Key('gameplay ${i.id}'),
@@ -1218,11 +1224,11 @@ class _Gameplay extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        i.name,
+                        hidden == null ? i.name : '? ? ?',
                         style: Toon.text(24, weight: FontWeight.w700, color: Toon.cardFace),
                       ),
                       Text(
-                        i.blurb,
+                        hidden?.blurb ?? i.blurb,
                         style: Toon.text(15, weight: FontWeight.w600, color: Toon.cardFace),
                       ),
                     ],
@@ -1237,30 +1243,37 @@ class _Gameplay extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final p in i.points)
+                for (final p in hidden?.points ?? i.points)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Row(
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 19, color: i.color),
+                        Icon(
+                          hidden == null ? Icons.check_circle_rounded : Icons.nights_stay_rounded,
+                          size: 19,
+                          color: i.color,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(child: Text(p, style: Toon.text(15))),
                       ],
                     ),
                   ),
                 const SizedBox(height: 6),
-                if (!owned && short > 0) ...[
+                for (final n in needs) _need(i, n, hidden?.need),
+                if (!owned && met && short > 0) ...[
                   ToonMeter(value: (account.balance / i.price).clamp(0.0, 1.0)),
                   const SizedBox(height: 8),
                 ],
                 ToonButton(
                   key: Key('buy ${i.id}'),
                   color: owned ? Toon.card : Toon.green,
-                  onPressed: owned || short > 0 ? null : () => onBuy(i),
+                  onPressed: owned || !met || short > 0 ? null : () => onBuy(i),
                   child: Center(
                     child: OneLine(
                       owned
                           ? 'Yours'
+                          : !met
+                          ? 'Not yet · ${account.money(i.price)}'
                           : short > 0
                           ? '${account.money(short)} to go'
                           : 'Buy · ${account.money(i.price)}',
@@ -1275,6 +1288,44 @@ class _Gameplay extends StatelessWidget {
       ),
     );
   }
+
+  /// One thing to have done first, and how far it is.
+  Widget _need(GameplayItem i, StoreNeed n, String? instead) => Padding(
+    key: Key('need ${i.id}'),
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(
+              n.done ? Icons.lock_open_rounded : Icons.lock_rounded,
+              size: 19,
+              color: n.done ? Toon.green : Toon.muted,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                instead ?? n.text,
+                style: Toon.text(15, weight: FontWeight.w700, color: n.done ? Toon.muted : Toon.fg),
+              ),
+            ),
+            if (n.of > 1) Text('${n.have}/${n.of}', style: Toon.text(14, weight: FontWeight.w800)),
+          ],
+        ),
+        if (n.of > 1 && !n.done) ...[
+          const SizedBox(height: 6),
+          ToonMeter(value: n.have / n.of, height: 12),
+          const SizedBox(height: 5),
+          Text(
+            'Left: ${[for (final MapEntry(:key, :value) in rankedGames.entries)
+              if (!hardWon(account).contains(key)) value].join(', ')}',
+            style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 /// Sets: own every piece for a prize and a badge on your profile.

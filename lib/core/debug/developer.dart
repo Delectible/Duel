@@ -9,6 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract final class Developer {
   static final unlocked = ValueNotifier(false);
 
+  /// Debug: what the store's Gameplay items ask for counts as done (this
+  /// run of the app only; pips still count).
+  static final grantAll = ValueNotifier(false);
+
   static const _device = MethodChannel('duel/device');
   static const _key = 'duel.developer';
 

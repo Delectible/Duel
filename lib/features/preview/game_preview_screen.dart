@@ -159,6 +159,17 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           ),
         ),
     ];
+    // What to go for next, under the rules.
+    if (game.notes?.mastery.isNotEmpty ?? false) {
+      rules.addAll([
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: Toon.box(Toon.card, radius: 14, shadow: 2),
+          child: MasteryTasks(gameId: game.id, notes: game.notes, color: color),
+        ),
+      ]);
+    }
     final foot = Column(
       mainAxisSize: MainAxisSize.min,
       children: [

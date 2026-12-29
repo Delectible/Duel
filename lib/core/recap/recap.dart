@@ -4,6 +4,8 @@ import 'package:duel_engine/difficulty.dart';
 
 import '../avatars/faces.dart';
 import 'coaching.dart';
+import 'mastery.dart';
+import 'rating.dart';
 import 'streak.dart' show RunNote;
 
 /// How one player played one game: counts of things they did, named by
@@ -20,6 +22,9 @@ class RecapPlayer {
     this.traits = const {},
     this.you = false,
     this.bot = true,
+    this.level,
+    this.rating,
+    this.team,
   });
 
   final Persona who;
@@ -32,6 +37,15 @@ class RecapPlayer {
   final Traits traits;
   final bool you;
   final bool bot;
+
+  /// A bot's own level, where they differ (null: [GameRecap.difficulty]).
+  final Difficulty? level;
+
+  /// Their rank, when it's known better than by [level] (a boss).
+  final double? rating;
+
+  /// Partners share one (Spades with four). Null: everyone for themselves.
+  final int? team;
 }
 
 /// A tip for your game: something to keep doing ([good]) or to work on.
@@ -81,6 +95,10 @@ abstract class GameNotes {
   /// The game's own feats (on top of [standardFeats], if [standard]).
   List<GameFeat> feats(String gameId) => const [];
 
+  /// The game's ten layers of three tasks, easiest first (what most
+  /// people manage in their first games), the last ones truly hard.
+  List<List<MasteryTask>> get mastery => const [];
+
   /// Whether the standard feats apply (Hold'em has its own achievements).
   bool get standard => true;
 
@@ -105,7 +123,23 @@ class GameRecap {
     this.online = false,
     this.notes,
     this.drawn = false,
+    this.skill,
+    this.weight = 1,
   });
+
+  /// How well you played, as a rank of its own, and how much this game says
+  /// about it (Blackjack: how close to the book; winning is mostly luck).
+  /// Null: the rank moves by who finished ahead of whom.
+  final ({double worth, double weight})? skill;
+
+  /// How much of a game it was, for the rank (1 = a whole one).
+  final double weight;
+
+  /// What it did for your mastery, once written down.
+  MasteryStep? mastery;
+
+  /// What it did to your rank, once written down.
+  int? rankChange;
 
   /// Nobody won (Four in a Row's full board): everyone shares 1st, but it
   /// isn't a win.
@@ -162,6 +196,10 @@ class PlayRecord {
   int hardWins = 0;
   Traits traits = {};
 
+  /// Your rank, and how far your mastery is.
+  Rating rating = Rating();
+  Mastery mastery = Mastery();
+
   /// What you were last asked to try (Improve your game), till a game shows
   /// whether you did.
   Aim? focus;
@@ -174,6 +212,8 @@ class PlayRecord {
     if (hardWins > 0) 'h': hardWins,
     if (traits.isNotEmpty) 't': traits,
     if (focus case final f?) 'n': f.toJson(),
+    if (rating.games > 0) 'e': rating.toJson(),
+    if (mastery.layer > 0 || mastery.done.any((x) => x > 0)) 'ma': mastery.toJson(),
   };
 
   static PlayRecord fromJson(Map<String, dynamic> j) => PlayRecord()
@@ -183,7 +223,9 @@ class PlayRecord {
     ..best = j['b'] as int? ?? 0
     ..hardWins = j['h'] as int? ?? 0
     ..traits = _traits(j['t'])
-    ..focus = Aim.fromJson(j['n']);
+    ..focus = Aim.fromJson(j['n'])
+    ..rating = Rating.fromJson(j['e']) ?? Rating()
+    ..mastery = Mastery.fromJson(j['ma']) ?? Mastery();
 }
 
 /// Someone you've played a game with: your record against them and what
@@ -354,6 +396,8 @@ class Notebook {
           ? max(run, 0) + 1
           : min(run, 0) - 1;
       r.best = max(r.best, r.streak);
+      _rate(game, r.rating);
+      game.mastery = masteryAfter(r.mastery, game.notes?.mastery ?? const [], game, r);
     }
     final book = people.putIfAbsent(game.gameId, () => {});
     for (final p in game.players) {
@@ -385,6 +429,51 @@ class Notebook {
       }
     }
     return earned;
+  }
+
+  /// Your rank after [game]: against everyone you weren't partners with.
+  void _rate(GameRecap game, Rating mine) {
+    final id = game.gameId, me = game.you!, was = mine.shown;
+    if (!rankedGames.containsKey(id)) return;
+    double of(RecapPlayer p) =>
+        p.rating ??
+        (p.bot
+                ? Ratings.bot(id, p.level ?? game.difficulty ?? Difficulty.normal)
+                : p.who.avatar.ranks[id] ?? Ratings.start)
+            .toDouble();
+    if (game.skill case final s?) {
+      Ratings.showed(mine, s.worth, weight: s.weight);
+    } else {
+      // Partners: it's the pair that wins, so the pair's rank counts.
+      final partners = [
+        for (final p in game.players)
+          if (!p.you && me.team != null && p.team == me.team) of(p),
+      ];
+      final pair = [mine.value, ...partners].reduce((a, b) => a + b) / (partners.length + 1);
+      Ratings.played(id, mine, weight: game.weight, [
+        for (final p in game.players)
+          if (!p.you && (me.team == null || p.team != me.team))
+            (
+              rating: of(p) + mine.value - pair,
+              score: game.drawn || p.place == me.place
+                  ? 0.5
+                  : me.place < p.place
+                  ? 1.0
+                  : 0.0,
+            ),
+      ]);
+    }
+    game.rankChange = mine.shown - was;
+  }
+
+  /// You left a game against [bots] of level [d] before its end: for the
+  /// rank, everyone finished ahead of you.
+  void walkedOut(String gameId, {required int bots, required Difficulty d}) {
+    if (!rankedGames.containsKey(gameId) || gameId == 'blackjack') return;
+    final theirs = Ratings.bot(gameId, d).toDouble();
+    Ratings.played(gameId, record(gameId).rating, [
+      for (var i = 0; i < max(1, bots); i++) (rating: theirs, score: 0.0),
+    ]);
   }
 
   /// The first open of a new day: the streak goes on (or starts again

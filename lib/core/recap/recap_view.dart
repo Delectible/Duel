@@ -7,10 +7,13 @@ import '../theme/poke.dart';
 import '../theme/sheet.dart';
 import '../theme/toon.dart';
 import 'coach_view.dart';
+import 'mastery_view.dart';
+import 'rating.dart';
 import 'recap.dart';
 import 'streak.dart';
 
 export 'coach_view.dart' show ImproveTeaser, showTips;
+export 'mastery_view.dart' show GameGains, MasteryTasks;
 
 String _ordinal(int n) => switch (n) {
   1 => '1st',
@@ -20,8 +23,8 @@ String _ordinal(int n) => switch (n) {
 };
 
 /// The end of a game, under the result: everyone's place and score with a
-/// note on how they played, your best of the game, feats earned, and what
-/// to work on next (into Improve your game). Writes the game down (once).
+/// note on how they played, your best of the game, what it did for your
+/// mastery and rank, and what to work on next (into Improve your game). Writes the game down (once).
 class RecapBoard extends StatelessWidget {
   const RecapBoard(this.recap, {super.key, this.teaser = true});
 
@@ -54,7 +57,7 @@ class RecapBoard extends StatelessWidget {
             ),
           const SizedBox(height: 6),
           HighlightLine(r),
-          EarnedFeats(r),
+          GameGains(r),
           if (teaser) ...[const SizedBox(height: 4), ImproveTeaser(r)],
         ],
       ),
@@ -256,45 +259,6 @@ class HighlightLine extends StatelessWidget {
   }
 }
 
-/// The feats this game earned, and what each paid.
-class EarnedFeats extends StatelessWidget {
-  const EarnedFeats(this.recap, {super.key});
-
-  final GameRecap recap;
-
-  @override
-  Widget build(BuildContext context) {
-    final account = AccountScope.maybeOf(context);
-    return Column(
-      children: [
-        for (final f in recap.earned ?? const <GameFeat>[])
-          Container(
-            key: ValueKey('feat ${f.id}'),
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: Toon.box(Toon.yellow, radius: 12, shadow: 2),
-            child: Row(
-              children: [
-                const Icon(Icons.emoji_events_rounded, color: Toon.inkLight, size: 20),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    f.title,
-                    style: Toon.text(14, weight: FontWeight.w800, color: Toon.inkLight),
-                  ),
-                ),
-                Text(
-                  '+${account?.money(f.reward) ?? f.reward}',
-                  style: Toon.text(14, weight: FontWeight.w800, color: Toon.inkLight),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 /// A game's leaderboard: your record, then everyone you've played, best
 /// record against you first, with what's been noticed about their play.
 Future<void> showLeaderboard(BuildContext context, String gameId, String title, {GameNotes? notes}) =>
@@ -341,6 +305,20 @@ class Leaderboard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+        if (account.hasRanks && rankedGames.containsKey(gameId)) ...[
+          _RankCard(gameId: gameId, rating: mine.rating),
+          const SizedBox(height: 14),
+        ],
+        if (notes?.mastery.isNotEmpty ?? false) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: Toon.box(Toon.card, radius: 14, shadow: 2),
+            child: MasteryTasks(gameId: gameId, notes: notes, color: Toon.yellow),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Text('Everyone you\'ve played', style: Toon.text(18, weight: FontWeight.w800)),
+        const SizedBox(height: 8),
         if (met.isEmpty)
           Text(
             'Everyone you play will show up here, with how they play.',
@@ -348,42 +326,49 @@ class Leaderboard extends StatelessWidget {
           )
         else
           for (final (i, r) in rows.indexed) _BoardRow(rank: i + 1, row: r, notes: notes),
-        if (featsFor(gameId, title, notes) case final feats when feats.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text('Feats', style: Toon.text(18, weight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          for (final f in feats)
-            Padding(
-              key: ValueKey('feat ${f.id}'),
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  Icon(
-                    book.feats.containsKey(f.id) ? Icons.emoji_events_rounded : Icons.lock_outline_rounded,
-                    color: book.feats.containsKey(f.id) ? Toon.orange : Toon.muted,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(f.title, style: Toon.text(14, weight: FontWeight.w800)),
-                        Text(
-                          f.text,
-                          style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text('+${account.money(f.reward)}', style: Toon.text(13, weight: FontWeight.w700)),
-                ],
-              ),
-            ),
-        ],
       ],
     );
   }
+}
+
+/// Your rank in a game, in words, with where it has been.
+class _RankCard extends StatelessWidget {
+  const _RankCard({required this.gameId, required this.rating});
+
+  final String gameId;
+  final Rating rating;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('rank card'),
+    padding: const EdgeInsets.all(12),
+    decoration: Toon.box(Toon.card, radius: 14, shadow: 2),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Rank', style: Toon.text(17, weight: FontWeight.w800)),
+                  Text(
+                    rating.placed
+                        ? '${Ratings.words(gameId, rating.shown)} · best ${rating.best}'
+                        : 'Shows after ${Ratings.placing} games (${rating.games} so far)',
+                    style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (rating.placed) RankBadge(rating, change: rating.lastChange, size: 26),
+          ],
+        ),
+        if (rating.placed && rating.past.length > 2) ...[const SizedBox(height: 8), RankLine(rating.past)],
+      ],
+    ),
+  );
 }
 
 class _Stat extends StatelessWidget {

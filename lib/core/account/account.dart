@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../debug/developer.dart';
 import '../avatars/faces.dart';
 import '../recap/recap.dart';
 import '../recap/streak.dart';
@@ -693,8 +694,8 @@ class Account extends ChangeNotifier {
 
   final notebook = Notebook();
 
-  /// Writes a finished game down (your record, the players' notes) and
-  /// pays any feats it earned. Returns them, to show off.
+  /// Writes a finished game down (your record, rank and mastery, the
+  /// players' notes) and pays for a mastery layer it cleared.
   List<GameFeat> recordGame(GameRecap game) {
     if (game.earned case final done?) return done;
     late List<GameFeat> earned;
@@ -707,9 +708,9 @@ class Account extends ChangeNotifier {
     }
     // (A win with friends may be the moment to ask for a rating.)
     RateMoment.finished(this, game);
-    for (final f in earned) {
-      bonus(game.gameId, f.reward);
-    }
+    // (Feats are only kept for Play Games and Game Center now; what a game
+    // is worth beyond its stake is its mastery.)
+    bonus(game.gameId, game.mastery?.reward ?? 0);
     return earned;
   }
 
@@ -946,7 +947,10 @@ class Account extends ChangeNotifier {
   void dropKept(String gameId) {
     final save = _kept[gameId];
     if (save == null) return;
-    _change(() => _kept.remove(gameId));
+    _change(() {
+      _kept.remove(gameId);
+      _walkedOut(save);
+    });
     settle(
       gameId: gameId,
       stake: save['stake'] as int? ?? 0,
@@ -1156,7 +1160,7 @@ class Account extends ChangeNotifier {
 
   /// Buys [item]; false if it's yours already or you're short.
   bool buyGameplay(GameplayItem item) {
-    if (ownsGameplay(item) || balance < item.price) return false;
+    if (ownsGameplay(item) || balance < item.price || !meets(item)) return false;
     _change(() {
       _unsynced -= item.price;
       _owned.add(item.key);
@@ -1166,6 +1170,45 @@ class Account extends ChangeNotifier {
 
   /// The Extra Hard bots are yours.
   bool get hasExtraHard => ownsGameplay(extraHard);
+
+  /// The second round of bosses ([afterHours]), and ranks on show
+  /// ([rankings]: kept from the first game, seen once it's bought).
+  bool get hasAfterHours => ownsGameplay(afterHours);
+  bool get hasRanks => ownsGameplay(rankings);
+
+  /// Whether [item] can be bought, pips aside.
+  bool meets(GameplayItem item) => Developer.grantAll.value || item.needs(this).every((n) => n.done);
+
+  /// Debug: [item] goes back on the shelf.
+  void giveBack(GameplayItem item) => _change(() => _owned.remove(item.key));
+
+  /// Your face as others get it: your ranks come along, once they're yours
+  /// to show.
+  Map<String, Object?> get shownFace => {
+    ..._avatar.toJson(),
+    if (hasRanks)
+      'ranks': {
+        for (final MapEntry(:key, :value) in notebook.records.entries)
+          if (value.rating.placed) key: value.rating.shown,
+      },
+  };
+
+  /// You left a bot game before its end ([game]: its save, if it had got
+  /// going): a loss for the rank too.
+  void _walkedOut(Map<String, Object?>? game) {
+    if (game == null) return;
+    notebook.walkedOut(
+      '${game['game']}',
+      bots: game['opponents'] as int? ?? 1,
+      d: Difficulty.values.asNameMap()[game['difficulty']] ?? Difficulty.normal,
+    );
+  }
+
+  /// Leaving the game in progress (before its stake is settled).
+  void walkOut(String gameId) {
+    if (_botGame?['game'] == gameId) _walkedOut(_botGame);
+  }
+
   bool buyExtraHard() => buyGameplay(extraHard);
 
   /// Puts on an item you own.

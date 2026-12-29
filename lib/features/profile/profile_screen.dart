@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
+import '../../core/recap/mastery.dart';
+import '../../core/recap/mastery_view.dart';
+import '../../core/recap/rating.dart';
+import '../../core/recap/recap_view.dart';
+import '../../core/theme/desktop.dart';
 import '../../core/theme/split_page.dart';
 import '../../core/theme/toon.dart';
 import '../../games/catalog.dart';
@@ -100,7 +105,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ..._record(account),
           const SizedBox(height: 12),
           Text(
-            "Achievements, rivals and your poker record: in the Poker Lounge.",
+            'Achievements and rivals: in the Poker Lounge.',
             style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
           ),
         ],
@@ -128,7 +133,8 @@ List<Widget> _record(Account account) {
           line: 'Play one and your record starts here.',
         ),
       ),
-    for (final g in played) _StatsRow(game: g, stats: account.stats(g.id), account: account),
+    if (played.isNotEmpty) _Totals(account: account, all: all),
+    for (final g in played) _GameCard(game: g, stats: account.stats(g.id), account: account),
     if (played.isNotEmpty && rest.isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 2),
@@ -173,8 +179,10 @@ class _Wallet extends StatelessWidget {
   }
 }
 
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.game, required this.stats, required this.account});
+/// One game: its mastery ring, how it has gone, and your rank once ranks
+/// are yours. A tap opens its whole record.
+class _GameCard extends StatelessWidget {
+  const _GameCard({required this.game, required this.stats, required this.account});
 
   final GameInfo game;
   final GameStats stats;
@@ -182,40 +190,166 @@ class _StatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final record = account.notebook.record(game.id);
+    final m = record.mastery;
     final rate = stats.played == 0 ? '–' : '${(100 * stats.won / stats.played).round()}%';
+    final ranked = account.hasRanks && rankedGames.containsKey(game.id);
+    final tasks = game.notes?.mastery ?? const [];
+    final done = m.complete || tasks.isEmpty
+        ? 0
+        : [for (final (i, t) in tasks[m.layer].indexed) m.done[i] >= t.need].where((x) => x).length;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: ToonBox(
-        padding: const EdgeInsets.all(10),
-        shadow: 3,
-        child: Row(
-          children: [
-            Container(
-              width: 12,
-              height: 40,
-              decoration: BoxDecoration(color: game.color, borderRadius: BorderRadius.circular(6)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(game.name, style: Toon.text(16, weight: FontWeight.w700)),
-                  Text(
-                    '${stats.played} played · ${stats.won} won${stats.tied > 0 ? ' · ${stats.tied} tied' : ''} · $rate',
-                    style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+      child: Tappable(
+        key: Key('record ${game.id}'),
+        radius: Toon.radius,
+        onTap: () => showLeaderboard(context, game.id, game.name, notes: game.notes),
+        child: ToonBox(
+          padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
+          shadow: 3,
+          child: Row(
+            children: [
+              if (tasks.isEmpty)
+                SizedBox(
+                  width: 50,
+                  child: Center(
+                    child: Container(
+                      width: 12,
+                      height: 40,
+                      decoration: BoxDecoration(color: game.color, borderRadius: BorderRadius.circular(6)),
+                    ),
                   ),
+                )
+              else
+                MasteryRing(m, color: game.color, size: 50),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            game.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Toon.text(16.5, weight: FontWeight.w800),
+                          ),
+                        ),
+                        if (m.layer > 0) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: game.color,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              Mastery.title(m.layer),
+                              style: Toon.text(11.5, weight: FontWeight.w800, color: Toon.on(game.color)),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      '${stats.won} won of ${stats.played} · $rate'
+                      '${stats.net == 0 ? '' : ' · ${stats.net > 0 ? '+' : ''}${account.money(stats.net)}'}',
+                      style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                    ),
+                    if (tasks.isNotEmpty && !m.complete)
+                      Text(
+                        '$done of 3 done for ${Mastery.names[m.layer]}',
+                        style: Toon.text(13, weight: FontWeight.w600),
+                      ),
+                  ],
+                ),
+              ),
+              if (ranked) ...[
+                const SizedBox(width: 8),
+                Column(
+                  children: [
+                    Text(
+                      record.rating.placed ? '${record.rating.shown}' : '–',
+                      style: Toon.text(20, weight: FontWeight.w800).copyWith(height: 1.1),
+                    ),
+                    Text(
+                      'Rank',
+                      style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted),
+                    ),
+                  ],
+                ),
+              ] else
+                Icon(Icons.chevron_right_rounded, color: Toon.muted, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Everything at once: games, wins and how many of all the mastery layers
+/// are cleared.
+class _Totals extends StatelessWidget {
+  const _Totals({required this.account, required this.all});
+
+  final Account account;
+  final List<GameInfo> all;
+
+  @override
+  Widget build(BuildContext context) {
+    var played = 0, won = 0, layers = 0, of = 0;
+    for (final g in all) {
+      final s = account.stats(g.id);
+      played += s.played;
+      won += s.won;
+      if (g.notes?.mastery.isNotEmpty ?? false) {
+        of += Mastery.layers;
+        layers += account.notebook.record(g.id).mastery.layer;
+      }
+    }
+    Widget stat(String value, String label) => Expanded(
+      child: Column(
+        children: [
+          OneLine(value, style: Toon.text(22, weight: FontWeight.w800)),
+          Text(
+            label,
+            style: Toon.text(12.5, weight: FontWeight.w600, color: Toon.muted),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      key: const Key('record totals'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ToonBox(
+        shadow: 3,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                stat('$played', 'played'),
+                stat('$won', 'won'),
+                stat(played == 0 ? '–' : '${(100 * won / played).round()}%', 'win rate'),
+              ],
+            ),
+            if (of > 0) ...[
+              const SizedBox(height: 9),
+              Row(
+                children: [
+                  const Icon(Icons.workspace_premium_rounded, size: 20, color: Toon.orange),
+                  const SizedBox(width: 6),
+                  Text('Mastery', style: Toon.text(14, weight: FontWeight.w800)),
+                  const SizedBox(width: 10),
+                  Expanded(child: ToonMeter(value: layers / of, height: 12)),
+                  const SizedBox(width: 10),
+                  Text('$layers of $of', style: Toon.text(13, weight: FontWeight.w700)),
                 ],
               ),
-            ),
-            Text(
-              stats.net == 0 ? '–' : '${stats.net > 0 ? '+' : ''}${account.money(stats.net)}',
-              style: Toon.text(
-                15,
-                weight: FontWeight.w700,
-                color: stats.net > 0 ? Toon.green : (stats.net < 0 ? Toon.red : Toon.muted),
-              ),
-            ),
+            ],
           ],
         ),
       ),

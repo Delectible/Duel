@@ -962,7 +962,7 @@ class GameSummary extends StatelessWidget {
               ],
             ),
           ),
-          if (recap != null) ...[HighlightLine(recap), EarnedFeats(recap)],
+          if (recap != null) ...[HighlightLine(recap), GameGains(recap)],
           if (c.decisions.isNotEmpty || c.events.isNotEmpty) ...[_StoryBox(c: c), const SizedBox(height: 10)],
           if (!EndCard.wide(context)) ?improve(c),
         ],

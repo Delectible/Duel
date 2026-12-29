@@ -412,7 +412,7 @@ class PartyService extends ChangeNotifier {
 
   Doc get _me => {
     'name': account.name == 'You' ? 'Player' : account.name,
-    'avatar': account.avatar.toJson(),
+    'avatar': account.shownFace,
     'version': AppInfo.version,
     'screen': ScreenKind.here.name,
   };

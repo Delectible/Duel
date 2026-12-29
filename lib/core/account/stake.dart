@@ -127,7 +127,9 @@ class StakeTicket {
 
   /// Leaving before the end counts as a loss.
   void forfeit() {
-    if (!settled) settle(Outcome.loss);
+    if (settled) return;
+    account.walkOut(gameId);
+    settle(Outcome.loss);
   }
 
   /// Another game at the same stake (capped at what you can stake now).

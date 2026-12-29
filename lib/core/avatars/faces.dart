@@ -108,6 +108,7 @@ class Avatar {
     this.mouth = Mouth.smile,
     this.hat = Hat.headband,
     this.extra = Extra.none,
+    this.ranks = const {},
   });
 
   final AvatarColor color;
@@ -117,6 +118,11 @@ class Avatar {
   final Mouth mouth;
   final Hat hat;
   final Extra extra;
+
+  /// Someone else's ranks by game, sent along with their face
+  /// (`Account.shownFace`). Not part of the face: never saved, never
+  /// compared.
+  final Map<String, int> ranks;
 
   Avatar copyWith({
     AvatarColor? color,
@@ -134,6 +140,7 @@ class Avatar {
     mouth: mouth ?? this.mouth,
     hat: hat ?? this.hat,
     extra: extra ?? this.extra,
+    ranks: ranks,
   );
 
   /// [part] set to [value] (one of that part's enum values).
@@ -219,6 +226,11 @@ class Avatar {
       mouth: named(Mouth.values, 'mouth') ?? old.mouth,
       hat: named(Hat.values, 'hat') ?? Hat.headband,
       extra: named(Extra.values, 'extra') ?? old.extra,
+      ranks: {
+        if (j['ranks'] case final Map<Object?, Object?> r)
+          for (final MapEntry(:key, :value) in r.entries)
+            if (key is String && value is int && value > 0 && value < 10000) key: value,
+      },
     );
   }
 

@@ -47,7 +47,7 @@ class BjService {
   Future<Doc> sit(String table, {int? seat, HomeSetup? home}) => backend.call('/v1/bj/$table/sit', {
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
-    'avatar': party.account.avatar.toJson(),
+    'avatar': party.account.shownFace,
     'checksIn': true,
     'home': ?home?.toJson(),
   });
