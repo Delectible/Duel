@@ -1,13 +1,16 @@
 import 'dart:math';
 
-import 'package:duel_engine/blackjack/bj_bot.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/difficulty.dart';
 
 import '../../core/avatars/faces.dart';
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
+import 'bj_book.dart';
+
+export 'bj_book.dart';
 
 /// The catalog's id for Blackjack Tables.
 const bjGameId = 'blackjack';
@@ -15,14 +18,9 @@ const bjGameId = 'blackjack';
 /// Rounds you play at a table before leaving writes the session down.
 const bjSessionRounds = 5;
 
-/// The book's move: basic strategy, plus late surrender (hard 16 against
-/// 9, 10 or an Ace; hard 15 against a 10) where the house allows it.
-BjMove bjBook(BjHand h, PlayingCard up, List<BjMove> allowed) {
-  final book = basicStrategy(h, up, allowed);
-  if (book == BjMove.split || !allowed.contains(BjMove.surrender) || h.soft) return book;
-  final d = bjValue(up), t = h.total;
-  return (t == 16 && d >= 9) || (t == 15 && d == 10) ? BjMove.surrender : book;
-}
+/// Rounds at a Hard table before leaving up counts as beating it (five
+/// would be a good hand or two).
+const bjHardRounds = 20;
 
 /// How a move strayed from the book (each a trait key).
 enum BjSlip {
@@ -49,9 +47,6 @@ BjSlip? bjSlip(BjHand h, PlayingCard up, List<BjMove> allowed, BjMove chosen) {
   if (book == BjMove.double) return BjSlip.noDouble;
   return chosen == BjMove.hit ? BjSlip.hitShouldStand : BjSlip.standShouldHit;
 }
-
-/// Insurance only pays with a true count of +3 or more.
-const bjInsureCount = 3;
 
 /// Every move made in [r], with the hand as it stood: replayed from the
 /// round's events (splits included).
@@ -108,14 +103,32 @@ class BjSession {
 
   int get rounds => you['rounds'] ?? 0;
 
+  /// How well you've played, luck left out (for your rank).
+  final tally = BjTally();
+
+  /// The furthest down you've been, and your bets so far, all told.
+  int _low = 0, _staked = 0, _betRounds = 0;
+
   static void _add(Traits t, String k, [int n = 1]) => t[k] = (t[k] ?? 0) + n;
 
   /// You chose [m] for [h] against [up] with [allowed] open.
-  void decided(BjHand h, PlayingCard up, List<BjMove> allowed, BjMove m) {
+  /// [count]: the shoe's (0: unknown, online).
+  void decided(
+    BjHand h,
+    PlayingCard up,
+    List<BjMove> allowed,
+    BjMove m, {
+    double count = 0,
+    BjRules rules = const BjRules(),
+  }) {
+    tally.decided(h, up, allowed, m, count: count, rules: rules);
     _add(you, 'decisions');
     final slip = bjSlip(h, up, allowed, m);
     if (slip == null) {
       _add(you, 'byBook');
+      if (h.soft) _add(you, 'softRight');
+      if (!h.soft && h.total >= 12 && h.total <= 16 && bjValue(up) >= 7) _add(you, 'stiffRight');
+      if (m == BjMove.split) _add(you, 'splitRight');
     } else {
       _add(you, slip.name);
       _add(you, 'slips');
@@ -126,14 +139,26 @@ class BjSession {
   /// Your answer to insurance; [trueCount] is the shoe's (null: unknown,
   /// online).
   void insured(bool yes, {double? trueCount}) {
+    tally.insured(yes, trueCount ?? 0);
     _add(you, 'offered');
-    if (!yes) return;
+    if (!yes) {
+      _add(you, 'noInsure');
+      return;
+    }
     _add(you, 'insured');
     if ((trueCount ?? 0) < bjInsureCount) {
       _add(you, 'badInsure');
       _add(you, 'slips');
       _slipped = true;
     }
+  }
+
+  /// You bet [amount], with the shoe's true count at [count] (0: unknown).
+  void yourBet(int amount, double count) {
+    tally.bet(amount, count);
+    if (_betRounds >= 5 && count >= 2 && amount * _betRounds >= _staked * 2) _add(you, 'timedBets');
+    _staked += amount;
+    _betRounds++;
   }
 
   /// A bet of [amount] at the start of a round ([who] null: you), at a
@@ -184,9 +209,12 @@ class BjSession {
         if (h.result == BjResult.blackjack) _add(t, 'blackjacks');
         if (h.result == BjResult.win || h.result == BjResult.blackjack) _add(t, 'handsWon');
         if (h.cards.length >= 5 && h.total == 21) _add(t, 'fiveCard21');
+        if (h.doubled && h.result == BjResult.win) _add(t, 'doublesWon');
       }
+      if (r.hands[s].length > 1 && r.hands[s].every((h) => h.result == BjResult.win)) _add(t, 'splitsWon');
       if (s == youSeat) {
         net += r.net(s);
+        _low = min(_low, net);
       } else {
         others[seats[s]!.who.name]!.net += r.net(s);
       }
@@ -223,7 +251,7 @@ class BjSession {
         who: me,
         place: places[0],
         line: line(net),
-        traits: {...you, 'games': 1, if (net > 0) 'wins': 1},
+        traits: {...you, ...ending, 'games': 1, if (net > 0) 'wins': 1},
         you: true,
         bot: false,
       ),
@@ -243,7 +271,18 @@ class BjSession {
       online: online,
       notes: const BjNotes(),
       players: players,
+      skill: (worth: tally.worth, weight: tally.weight),
+      beatHard: net > 0 && rounds >= bjHardRounds,
     );
+  }
+
+  /// How the sitting ended, for the mastery tasks.
+  Traits get ending {
+    final bet = max(1, _betRounds == 0 ? 0 : _staked ~/ _betRounds);
+    return {
+      if (net > 0 && _betRounds > 0) 'betsUp': net ~/ bet,
+      if (net > 0 && _betRounds > 0 && _low <= -3 * bet) 'cameBack': 1,
+    };
   }
 }
 
@@ -260,7 +299,7 @@ class BjNotes extends GameNotes {
   String winMany(String title, String n) => 'Leave a table up $n times';
 
   @override
-  String get atHard => 'at a Hard table';
+  String get atHard => 'over $bjHardRounds rounds at a Hard table';
 
   @override
   List<String> notes(Traits t, {required int players}) {
@@ -392,6 +431,91 @@ class BjNotes extends GameNotes {
     Measure('busts', 'Hands that went bust', of: ['busts'], per: ['hands'], high: 0.22, least: 5, weight: 0),
     Measure('won', 'Hands you won', of: ['handsWon'], per: ['hands'], low: 0.4, least: 5, weight: 0),
   ];
+
+  static bool _up(GameRecap g, {int level = 0, int rounds = 0}) =>
+      Tasks.beat(g, level) && (g.you!.traits['wins'] ?? 0) > 0 && (g.you!.traits['rounds'] ?? 0) >= rounds;
+
+  static int _slips(Traits t) => t['slips'] ?? 0;
+
+  // Measured with `tool/balance/blackjack_mastery.dart`.
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 sittings of 5 rounds or more', 2),
+      Tasks.total('Win 8 hands', 'handsWon', 8),
+      Tasks.total('Make 20 decisions by the book', 'byBook', 20),
+    ],
+    [
+      Tasks.games('Leave a table up', (g, _) => _up(g)),
+      Tasks.total('Win 2 hands you doubled', 'doublesWon', 2),
+      Tasks.inOne('Play 8 rounds in a row by the book', 'bookRun', 8),
+    ],
+    [
+      Tasks.total('Win 30 hands', 'handsWon', 30),
+      Tasks.total('Say no to insurance 4 times', 'noInsure', 4),
+      Tasks.total('Split 2 pairs the book says to split', 'splitRight', 2),
+    ],
+    [
+      Tasks.games('Leave a Normal table up, or better, twice', (g, _) => _up(g, level: 1), n: 2),
+      Tasks.inOne('Play 12 rounds in a row by the book', 'bookRun', 12),
+      Tasks.total('Play 12 to 16 against a 7 or higher right, 15 times', 'stiffRight', 15),
+    ],
+    [
+      Tasks.games('Leave up after 15 rounds or more, 3 times', (g, _) => _up(g, rounds: 15), n: 3),
+      Tasks.total('Play 20 soft hands by the book', 'softRight', 20),
+      Tasks.games(
+        'Play 25 rounds with 2 slips at most, twice',
+        (_, t) => (t['rounds'] ?? 0) >= 25 && _slips(t) <= 2,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.games(
+        'Leave a Hard table up after 10 rounds, 3 times',
+        (g, _) => _up(g, level: 2, rounds: 10),
+        n: 3,
+      ),
+      Tasks.total('Win 15 hands you doubled', 'doublesWon', 15),
+      Tasks.total('Win every hand of a split, 3 times', 'splitsWon', 3),
+    ],
+    [
+      Tasks.inOne('Play 20 rounds in a row by the book, 3 times', 'bookRun', 20, times: 3),
+      Tasks.inOne('Fall 3 average bets behind and still leave up', 'cameBack', 1),
+      Tasks.inOne('Leave up by 5 of your average bets, twice', 'betsUp', 5, times: 2),
+    ],
+    [
+      Tasks.total('Win 250 hands', 'handsWon', 250),
+      Tasks.inOne('Play 30 rounds in a row by the book, twice', 'bookRun', 30, times: 2),
+      MasteryTask.inARow(
+        'Leave a Hard table up after 15 rounds, twice in a row',
+        (g, _) => _up(g, level: 2, rounds: 15) ? 1 : 0,
+        need: 2,
+      ),
+    ],
+    [
+      Tasks.total('Bet double your average at a count of +2, 25 times', 'timedBets', 25),
+      Tasks.games(
+        'Play 40 rounds at a Hard table without a slip, twice',
+        (g, t) => _hard(g) && (t['rounds'] ?? 0) >= 40 && _slips(t) == 0,
+        n: 2,
+      ),
+      Tasks.inOne('Leave up by 8 of your average bets, twice', 'betsUp', 8, times: 2),
+    ],
+    [
+      MasteryTask.inARow(
+        'Leave a Hard table up after 25 rounds, 3 times in a row',
+        (g, _) => _up(g, level: 2, rounds: 25) ? 1 : 0,
+        need: 3,
+      ),
+      Tasks.games(
+        'Leave a Hard table up by 10 of your average bets',
+        (g, t) => _up(g, level: 2) && (t['betsUp'] ?? 0) >= 10,
+      ),
+      Tasks.inOne('Play 75 rounds in a row by the book', 'bookRun', 75),
+    ],
+  ];
+
+  static bool _hard(GameRecap g) => g.difficulty == null || g.difficulty!.sharp;
 
   @override
   List<GameFeat> feats(String gameId) => [

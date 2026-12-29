@@ -11,6 +11,7 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/reconnecting.dart';
+import '../../../core/recap/recap_view.dart';
 import '../../../core/session/away.dart';
 import '../../../core/session/screen_awake.dart';
 import '../../../core/table/away_note.dart';
@@ -807,39 +808,43 @@ class _Finished extends StatelessWidget {
     // Stopped early, the host's say: "Ask for a rematch" (it's the host's).
     final again = party.rematchButton(m);
     final ended = (m?['result'] as Map?)?['reason'] == 'ended';
-    return GameOverCard(
-      face: face,
-      won: place == 1,
-      title: place == 1
-          ? 'Champion!'
-          : place == null
-          ? 'It\'s over'
-          : 'You finished ${ordinal(place)}',
-      subtitle: ended
-          ? 'The tournament was stopped: places as the chips stood.'
-          : place == 1
-          ? 'You beat all ${t.field} players.'
-          : '${champ?.name ?? 'Someone'} won the tournament.',
-      ticket: ticket,
-      extra: Column(
-        key: const Key('podium'),
-        children: [
-          for (final (k, e) in standings.take(t.shares.length).indexed)
-            Text(
-              '${ordinal(e.place ?? k + 1)}  ${e.name}'
-              '${feed.pool > 0 ? '  ${account.money(t.prizeFor(feed.pool, e.place ?? k + 1))}' : ''}',
-              style: Toon.text(
-                15,
-                weight: e.id == party.uid ? FontWeight.w700 : FontWeight.w500,
-                color: e.id == party.uid ? Toon.fg : Toon.muted,
+    return RecordGame(
+      // (Stopped early isn't a result.)
+      me == null || ended ? null : feed.recap ??= tourneyRecap(feed, me),
+      child: GameOverCard(
+        face: face,
+        won: place == 1,
+        title: place == 1
+            ? 'Champion!'
+            : place == null
+            ? 'It\'s over'
+            : 'You finished ${ordinal(place)}',
+        subtitle: ended
+            ? 'The tournament was stopped: places as the chips stood.'
+            : place == 1
+            ? 'You beat all ${t.field} players.'
+            : '${champ?.name ?? 'Someone'} won the tournament.',
+        ticket: ticket,
+        extra: Column(
+          key: const Key('podium'),
+          children: [
+            for (final (k, e) in standings.take(t.shares.length).indexed)
+              Text(
+                '${ordinal(e.place ?? k + 1)}  ${e.name}'
+                '${feed.pool > 0 ? '  ${account.money(t.prizeFor(feed.pool, e.place ?? k + 1))}' : ''}',
+                style: Toon.text(
+                  15,
+                  weight: e.id == party.uid ? FontWeight.w700 : FontWeight.w500,
+                  color: e.id == party.uid ? Toon.fg : Toon.muted,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
+        onAgain: again.press,
+        againLabel: again.label == 'Rematch' ? 'Play again' : again.label,
+        leaveLabel: 'Back to party',
+        onLeave: onLeave,
       ),
-      onAgain: again.press,
-      againLabel: again.label == 'Rematch' ? 'Play again' : again.label,
-      leaveLabel: 'Back to party',
-      onLeave: onLeave,
     );
   }
 }

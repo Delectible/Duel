@@ -95,7 +95,13 @@ abstract final class Ratings {
 
   static const _usual = RatingScale(900, [800, 1000, 1200, 1300]);
 
-  static const scales = <String, RatingScale>{};
+  static const scales = <String, RatingScale>{
+    // `tool/poker/rank.dart table`: alone and six at a table.
+    'holdem': RatingScale(1100, [800, 1080, 1200, 1260]),
+    // `tool/balance/blackjack_rating.dart`: nobody plays anybody, so only
+    // what bots of each level are worth when they play by the book.
+    'blackjack': RatingScale(900, [800, 1000, 1200, 1350]),
+  };
 
   static RatingScale scale(String gameId) => scales[gameId] ?? _usual;
 
@@ -134,6 +140,21 @@ abstract final class Ratings {
   /// play is worth, by [weight] (0..1).
   static void showed(Rating r, double worth, {required double weight}) =>
       r.moveTo(r.value + (worth - r.value) * weight.clamp(0.0, 1.0));
+
+  /// How much better a rank wins at poker's cash tables: big blinds a hand
+  /// for each point, and how far one hand swings either way. Measured by
+  /// `tool/poker/rank.dart cash`.
+  static const cashEdge = 0.0025, cashSwing = 17.0;
+
+  /// [hands] at a cash table, [won] big blinds each on average, against
+  /// others worth [table]. A lucky evening counts for little: the more
+  /// hands, the more it says.
+  static void sat(Rating r, {required double won, required int hands, required double table}) {
+    // Where you might truly be, either side of the number you have.
+    final unsure = r.placed ? 120.0 : 220.0;
+    final says = hands * pow(cashEdge * unsure / cashSwing, 2);
+    showed(r, table + (won / cashEdge).clamp(-600.0, 600.0), weight: says / (1 + says));
+  }
 
   /// The number in words: the strongest bots you're level with.
   static String words(String gameId, int rating) {

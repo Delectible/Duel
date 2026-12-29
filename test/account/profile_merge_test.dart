@@ -197,6 +197,7 @@ void main() {
             'Bob': [3, 1],
           },
           'bosses': 2,
+          'late': 4,
           'bj': [4, 100],
           'tourneys': {
             'gold': [5, 2, 1, 1],
@@ -210,6 +211,7 @@ void main() {
             'Ann': [1, 0],
           },
           'bosses': 3,
+          'late': 1,
           'bj': [6, 50],
           'tourneys': {
             'gold': [6, 1, 0, 3],
@@ -223,6 +225,7 @@ void main() {
         'Ann': [1, 0],
       });
       expect(m['bosses'], 3);
+      expect(m['late'], 4);
       expect(m['bj'], [6, 100]);
       expect(m['tourneys'], {
         'gold': [6, 2, 1, 1],

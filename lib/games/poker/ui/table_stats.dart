@@ -10,6 +10,8 @@ import 'package:duel_engine/poker/poker_hand.dart';
 import 'package:duel_engine/poker/reads.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/cards/card_view.dart';
+import '../../../core/account/account.dart';
+import '../../../core/recap/player_card.dart' show NoHelpNote, RankPanel;
 import '../../../core/recap/recap_view.dart';
 import '../../../core/recap/streak.dart';
 import '../../../core/theme/toon.dart';
@@ -143,14 +145,22 @@ class TableInfo extends StatelessWidget {
       color: Toon.card,
       radius: 10,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      tooltip: 'Hand history',
-      onPressed: c.reads.history.isEmpty ? null : () => showHandHistory(context, c),
+      tooltip: c.fromMemory ? 'Past hands are off at Extra Hard' : 'Hand history',
+      onPressed: c.fromMemory
+          ? () => _noHands(context)
+          : c.reads.history.isEmpty
+          ? null
+          : () => showHandHistory(context, c),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.history_rounded, size: 18),
+          Icon(
+            c.fromMemory ? Icons.visibility_off_rounded : Icons.history_rounded,
+            size: 18,
+            color: c.fromMemory ? Toon.muted : null,
+          ),
           const SizedBox(width: 3),
-          Text('Hands', style: Toon.text(13)),
+          Text('Hands', style: Toon.text(13, color: c.fromMemory ? Toon.muted : null)),
         ],
       ),
     );
@@ -212,6 +222,18 @@ class TableInfo extends StatelessWidget {
     );
   }
 }
+
+/// Extra Hard: why there are no past hands to look at.
+Future<void> _noHands(BuildContext context) => showToonSheet<void>(
+  context,
+  fit: true,
+  builder: (context) => const SafeArea(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: NoHelpNote('Past hands are off at Extra Hard. They come back when the game is over.'),
+    ),
+  ),
+);
 
 // --- Read cards ----------------------------------------------------------------
 
@@ -359,6 +381,8 @@ const readNotesMax = 7;
 Future<void> showReadCard(BuildContext context, PokerController c, int seat) => showToonSheet<void>(
   context,
   height: 0.7,
+  // (From memory there's little on it.)
+  fit: c.fromMemory,
   builder: (context) => ListenableBuilder(
     listenable: c,
     builder: (context, _) => _ReadCard(c: c, seat: seat),
@@ -376,6 +400,9 @@ class _ReadCard extends StatelessWidget {
     final r = c.reads.players[seat];
     final persona = c.personas[seat];
     final you = seat == 0;
+    final account = AccountScope.maybeRead(context) ?? Account();
+    // Extra Hard: who they are, and nothing you should have noticed.
+    final blind = c.fromMemory;
     final bb = c.game.blinds.$2;
     final p = c.handPlayer(seat);
     final stack = p == null ? c.game.players[seat].stack : p.stack + p.committed;
@@ -398,6 +425,7 @@ class _ReadCard extends StatelessWidget {
       ),
     );
     return ListView(
+      shrinkWrap: blind,
       key: Key('read card $seat'),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
@@ -411,7 +439,9 @@ class _ReadCard extends StatelessWidget {
                 children: [
                   Text(you ? 'You' : persona.name, style: Toon.text(24, weight: FontWeight.w700)),
                   Text(
-                    you
+                    blind
+                        ? _between(account, seat)
+                        : you
                         ? 'What the table has seen of you (the bots are reading it too)'
                         : 'Your read on them',
                     style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
@@ -428,6 +458,16 @@ class _ReadCard extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: ReportLink(uid: uid, persona: persona, met: (kind: 'cash', id: online.stake.name)),
             ),
+        if (account.hasRanks && !c.spectating) ...[
+          const SizedBox(height: 12),
+          RankPanel(
+            gameId: 'holdem',
+            who: persona,
+            rating: you ? account.notebook.record('holdem').rating : null,
+            bot: c.isBotSeat(seat),
+            level: c.levelOf(seat),
+          ),
+        ],
         // What the marks by their name mean.
         for (final b in _badges(c, seat))
           Container(
@@ -453,71 +493,89 @@ class _ReadCard extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            stat(
-              'Stack',
-              chips(stack),
-              hint: c.game.toPlay > 0
-                  ? '${stack ~/ c.game.toPlay} times the ${chips(c.game.toPlay)} to play'
-                  : '${(stack / bb).toStringAsFixed(1)} big blinds',
+        if (blind)
+          NoHelpNote(
+            you
+                ? 'How you play shows when the game is over.'
+                : 'At Extra Hard you keep your own notes on people.',
+          )
+        else ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              stat(
+                'Stack',
+                chips(stack),
+                hint: c.game.toPlay > 0
+                    ? '${stack ~/ c.game.toPlay} times the ${chips(c.game.toPlay)} to play'
+                    : '${(stack / bb).toStringAsFixed(1)} big blinds',
+              ),
+              stat(
+                'Hands seen',
+                '${r.hands}',
+                hint: r.hands < readHands ? 'a read in ~${readHands - r.hands} more' : 'won ${r.handsWon}',
+              ),
+              stat('Plays', _pct(r.vpipRate), hint: 'hands they put chips in'),
+              stat(
+                'Raises first',
+                _pct(r.pfrRate),
+                hint: c.isDraw ? 'raised before the swap' : 'raised before the flop',
+              ),
+              stat('Aggression', r.aggression.toStringAsFixed(1), hint: 'bets + raises per call'),
+              stat(
+                'Folds to bets',
+                r.facedBets == 0 ? '–' : _pct(r.foldToBetRate),
+                hint: c.isDraw ? 'after the swap' : 'after the flop',
+              ),
+              stat('Showdowns won', '${r.showdownsWon} / ${r.showdowns}', hint: 'cards turned up'),
+              stat('Biggest pot', r.biggestPot == 0 ? '–' : chips(r.biggestPot)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(you ? 'How you come across' : 'Notes', style: Toon.text(18, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          for (final n in readNotes(
+            r,
+            players: c.game.players.where((p) => !p.empty && p.stack > 0).length,
+            draw: c.isDraw,
+          ))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 3),
+                    child: Icon(Icons.visibility_rounded, size: 16),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(n, style: Toon.text(15, weight: FontWeight.w500)),
+                  ),
+                ],
+              ),
             ),
-            stat(
-              'Hands seen',
-              '${r.hands}',
-              hint: r.hands < readHands ? 'a read in ~${readHands - r.hands} more' : 'won ${r.handsWon}',
+          if (!you) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Watch how long they think, too: some take ages with a monster, some with a bluff.',
+              style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
             ),
-            stat('Plays', _pct(r.vpipRate), hint: 'hands they put chips in'),
-            stat(
-              'Raises first',
-              _pct(r.pfrRate),
-              hint: c.isDraw ? 'raised before the swap' : 'raised before the flop',
-            ),
-            stat('Aggression', r.aggression.toStringAsFixed(1), hint: 'bets + raises per call'),
-            stat(
-              'Folds to bets',
-              r.facedBets == 0 ? '–' : _pct(r.foldToBetRate),
-              hint: c.isDraw ? 'after the swap' : 'after the flop',
-            ),
-            stat('Showdowns won', '${r.showdownsWon} / ${r.showdowns}', hint: 'cards turned up'),
-            stat('Biggest pot', r.biggestPot == 0 ? '–' : chips(r.biggestPot)),
           ],
-        ),
-        const SizedBox(height: 16),
-        Text(you ? 'How you come across' : 'Notes', style: Toon.text(18, weight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        for (final n in readNotes(
-          r,
-          players: c.game.players.where((p) => !p.empty && p.stack > 0).length,
-          draw: c.isDraw,
-        ))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 3),
-                  child: Icon(Icons.visibility_rounded, size: 16),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(n, style: Toon.text(15, weight: FontWeight.w500)),
-                ),
-              ],
-            ),
-          ),
-        if (!you) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Watch how long they think, too: some take ages with a monster, some with a bluff.',
-            style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
-          ),
         ],
       ],
     );
+  }
+
+  /// "An Extra Hard bot · you 3 – 2 them".
+  String _between(Account account, int seat) {
+    if (seat == 0) return 'Your seat';
+    final level = c.levelOf(seat)?.label;
+    final name = c.personas[seat].name;
+    final met = account.notebook.acquaintance('holdem', name);
+    return '${level ?? 'A'} bot'
+        '${met == null || met.games == 0 ? ' · your first game together' : ' · you ${met.yours} – ${met.theirs} them'}';
   }
 }
 

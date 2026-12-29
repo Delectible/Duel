@@ -18,6 +18,7 @@ import '../../../core/online/bj_service.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/reconnecting.dart';
+import '../../../core/recap/player_card.dart' show PlayerTap;
 import '../../../core/recap/recap.dart';
 import '../../../core/session/seats.dart';
 import '../../../core/table/away_note.dart';
@@ -1293,17 +1294,8 @@ class _BotSeat extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          GestureDetector(
-            // A real person at a shared table: their card (add, report).
-            onTap: person == null
-                ? null
-                : () => showPlayerCard(
-                    context,
-                    uid: person.$1,
-                    persona: s.persona,
-                    met: (kind: 'bj', id: person.$2),
-                  ),
-            child: Row(
+          () {
+            final plate = Row(
               key: person == null ? null : Key('person $seat'),
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1317,8 +1309,28 @@ class _BotSeat extends StatelessWidget {
                 const SizedBox(width: 4),
                 Flexible(child: NamePlate(s.persona.name, line: chips(s.chips), maxWidth: 100)),
               ],
-            ),
-          ),
+            );
+            if (person != null) {
+              // A real person at a shared table: their card (add, report).
+              return GestureDetector(
+                onTap: () => showPlayerCard(
+                  context,
+                  uid: person.$1,
+                  persona: s.persona,
+                  met: (kind: 'bj', id: person.$2),
+                ),
+                child: plate,
+              );
+            }
+            return PlayerTap(
+              key: Key('about seat $seat'),
+              table: c.about,
+              who: s.persona,
+              bot: !s.person,
+              level: s.person || c is ShowdownController ? null : c.table.difficulty,
+              child: plate,
+            );
+          }(),
         ],
       ),
     );

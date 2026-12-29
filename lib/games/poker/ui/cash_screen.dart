@@ -193,6 +193,7 @@ class _CashScreenState extends State<CashScreen> {
   void initState() {
     super.initState();
     _notes();
+    _c.onCashHand = _account.cashHand;
     _c.start();
     // One seat at a time: what takes you elsewhere (your party's game)
     // cashes you out here first.
@@ -260,6 +261,7 @@ class _CashScreenState extends State<CashScreen> {
   /// the hand you're in).
   Future<void> _standUp() async {
     Seats.release(this);
+    _c.leaving();
     if (_online case final online?) {
       _account.seatedAt = null;
       await online.leave();
@@ -328,6 +330,7 @@ class _CashScreenState extends State<CashScreen> {
       return;
     }
     Seats.release(this);
+    _c.leaving();
     final net = _account.cashOut(_chips);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();

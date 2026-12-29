@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:duel/core/account/account.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
 import 'package:duel/core/cards/card_view.dart';
+import 'package:duel/core/recap/player_card.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/games/blackjack/ui/bj_controller.dart';
 import 'package:duel/games/blackjack/ui/bj_lobby.dart';
@@ -123,6 +124,54 @@ void main() {
       await shot(tester, 'bj_leaderboard_$phone');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
+    });
+  }
+
+  for (final phone in ['pixel9pro', 'small_land']) {
+    testWidgets('$phone: a tap on a face at the table says who it is; the lobby shows your tasks', (
+      tester,
+    ) async {
+      usePhone(tester, phones[phone]!);
+      await tester.pumpWidget(
+        AccountScope(
+          account: Account()..setBalance(1000),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: Toon.theme(),
+            home: BjLobby(pace: 0.05, seed: 2, now: () => 0),
+          ),
+        ),
+      );
+      await tester.pump();
+      final sit = find.byKey(const Key('sit 10')), tasks = find.byKey(const Key('mastery tasks'));
+      // (Upright it's one long page; on its side, two that scroll apart.)
+      if (tasks.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(tasks, 200, scrollable: find.byType(Scrollable).first);
+      }
+      await tester.ensureVisible(tasks);
+      await tester.pumpAndSettle();
+      await shot(tester, 'bj_mastery_$phone');
+      if (sit.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(sit, -120, scrollable: find.byType(Scrollable).first);
+      }
+      await tester.ensureVisible(sit);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sit 10')));
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final faces = find.byType(PlayerTap);
+      expect(faces, findsWidgets);
+      final who = tester.widget<PlayerTap>(faces.first).who.name;
+      await tester.tap(faces.first);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.descendant(of: find.byType(PlayerCard), matching: find.text(who)), findsOneWidget);
+      await shot(tester, 'bj_card_$phone');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.takeException(), isNull);
     });
   }
 

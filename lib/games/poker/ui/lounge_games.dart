@@ -19,6 +19,9 @@ import 'rivals.dart';
 ///
 /// Up the ladder the bosses get harder: tougher play, their habit showing
 /// less often, and more of what they remember of you put to use.
+///
+/// [lateLadder]: the same five After Hours (from the store), each cured of
+/// the old habit and left with a smaller one, among better company.
 class Boss {
   const Boss({
     required this.rung,
@@ -30,10 +33,14 @@ class Boss {
     required this.multiple,
     required this.quirkStrength,
     required this.memoryWeight,
-    required this.achievement,
+    this.achievement,
     this.stack = 1500,
     this.deference = 1,
+    this.late = false,
   });
+
+  /// One of the After Hours ladder's.
+  final bool late;
 
   /// Across the table from you, at the top.
   static const seat = 2;
@@ -87,6 +94,9 @@ class Boss {
 
   /// The habit at a five-card draw table, where there's no river.
   String get drawHabit => habit.replaceAll('every river', 'every last bet');
+
+  /// What your record against them is kept under: each ladder its own.
+  String get record => late ? '$name after hours' : name;
   final Difficulty difficulty;
 
   /// To sit down; beating them pays [multiple] times it (all of it back).
@@ -98,7 +108,9 @@ class Boss {
 
   /// How much of what they remember of you they use (0..1).
   final double memoryWeight;
-  final Achievement achievement;
+
+  /// (After Hours: none of its own.)
+  final Achievement? achievement;
 
   String get name => rival.name;
 
@@ -108,12 +120,17 @@ class Boss {
   /// Winning the whole table too: another stake on top.
   int get tableBonus => stake;
 
-  /// The three bots alongside: beginners, whatever the boss.
-  Difficulty get tableDifficulty => Difficulty.easy;
+  /// The three bots alongside: beginners, whatever the boss. After Hours
+  /// only people who can play are still up.
+  Difficulty get tableDifficulty => late ? Difficulty.hard : Difficulty.easy;
 
-  bool get last => rung == ladder.length - 1;
+  /// Everyone on the same ladder, bottom up.
+  List<Boss> get all => late ? lateLadder : ladder;
 
-  static Boss? byName(String name) => ladder.where((b) => b.name == name).firstOrNull;
+  bool get last => rung == all.length - 1;
+
+  static Boss? byName(String name, {bool late = false}) =>
+      (late ? lateLadder : ladder).where((b) => b.name == name).firstOrNull;
 
   static final ladder = [
     Boss(
@@ -283,6 +300,193 @@ class Boss {
       quirkStrength: 0.65,
       memoryWeight: 1,
       achievement: Achievement.bossMadame,
+    ),
+  ];
+
+  /// After Hours: the lounge is shut and the five play on. Higher stakes,
+  /// nobody below Hard, and the habit you beat each of them by is mended.
+  /// What's left of it comes of the mending (measured by
+  /// tool/poker/after_hours.dart).
+  static final lateLadder = [
+    Boss(
+      late: true,
+      rung: 0,
+      rival: Rival(
+        'Lucky Lou',
+        Look.cap,
+        BotStyle.gambler,
+        hello: (t, y) => t + y == 0
+            ? "Evenin', partner. Luck went home. Just me now."
+            : (y > 0
+                  ? "You again. I been countin' my chips slower since."
+                  : "Sit down. I fold now, you know."),
+        beatYou: [
+          "That weren't luck, partner.",
+          'I learned that one from you.',
+          'Used to be I needed a card for that.',
+        ],
+        lostToYou: [
+          'Folded myself right out of it.',
+          "Well. I'd have won that the old way.",
+          "Fair and square. I hate those.",
+        ],
+        again: ['Lights are low. Stakes ain\'t.', "Pull up a chair. Quiet, folks are losin'."],
+        back: [
+          "Took your time. I didn't mind.",
+          'Still my table. Still your seat.',
+          'I folded twice while you were out. Felt good.',
+        ],
+        backAhead: ["I'm ahead, and I know why this time.", 'Look at that. Kept every one of them.'],
+        backBehind: ["You're ahead. I can wait now.", "I've been further down than this."],
+      ),
+      quirk: Quirk.foldsToBigBets,
+      habit: 'Has learned to fold. He is still working out when.',
+      difficulty: Difficulty.hard,
+      stake: 1000,
+      multiple: 3,
+      quirkStrength: 0.95,
+      memoryWeight: 0.6,
+      deference: 0.6,
+    ),
+    Boss(
+      late: true,
+      rung: 1,
+      rival: Rival(
+        'Granny Gold',
+        Look.headband,
+        BotStyle.rock,
+        hello: (t, y) => t + y == 0
+            ? 'You are up late, dear. So am I. I have taken up a new hobby.'
+            : (y > 0 ? 'Hello, dear. I practised.' : 'Hello, dear. The biscuits are finished.'),
+        beatYou: [
+          'You believed me, dear. They all do.',
+          'One should always learn new things.',
+          'Do take a coat, dear. It is cold out.',
+        ],
+        lostToYou: [
+          'You looked straight through me, dear.',
+          'I shall have to think of another one.',
+          'Quite right. I had nothing.',
+        ],
+        again: ['Come in, dear. Mind the step.', 'There you are. I had just stopped telling the truth.'],
+        back: [
+          'I kept your place, dear. And your chips.',
+          'Nothing happened while you were gone. Probably.',
+          'Sit, dear. I have finished the sleeve.',
+        ],
+        backAhead: ['I seem to be winning, dear.', 'Do not hurry. It is all quite safe with me.'],
+        backBehind: ['You are ahead, dear. How nice for you.', 'I have been behind before, dear. Briefly.'],
+      ),
+      quirk: Quirk.bluffsQuietPots,
+      habit: 'Bluffs these days. She likes things done just so.',
+      difficulty: Difficulty.hard,
+      stake: 2500,
+      multiple: 3,
+      quirkStrength: 0.9,
+      memoryWeight: 0.7,
+      deference: 0.6,
+    ),
+    Boss(
+      late: true,
+      rung: 2,
+      rival: Rival(
+        'Captain Chaos',
+        Look.spiky,
+        BotStyle.grinder,
+        hello: (t, y) => t + y == 0
+            ? 'Evening. I am told I used to shout.'
+            : (y > 0 ? 'Ye again. I have thought about ye a good deal.' : 'Back aboard. Mind the calm.'),
+        beatYou: [
+          'The sea is patient. So am I, now.',
+          'No shouting. Just the chips.',
+          'Down ye go. Quietly.',
+        ],
+        lostToYou: [
+          'Hm. I should have raised.',
+          'I waited all night for that hand.',
+          'Sunk in calm water. Arr.',
+        ],
+        again: ['Sit. Speak low. I be concentrating.', 'A fine still night for it.'],
+        back: [
+          'I have not raised once since ye left. Nearly.',
+          'Back to yer station. If ye please.',
+          'The tide waited for ye. Only just.',
+        ],
+        backAhead: ['The hold is full. I did it by waiting.', 'I be ahead, and I never raised my voice.'],
+        backBehind: ['I be behind. I can sit here all night.', 'Keep it dry for me, that treasure.'],
+      ),
+      quirk: Quirk.raisesLimpers,
+      habit: 'Waits for his hands now. Most of the time.',
+      difficulty: Difficulty.hard,
+      stake: 5000,
+      multiple: 3,
+      quirkStrength: 0.9,
+      memoryWeight: 0.8,
+      stack: 1800,
+    ),
+    Boss(
+      late: true,
+      rung: 3,
+      rival: Rival(
+        'The Mime',
+        Look.shades,
+        BotStyle.shark,
+        hello: (t, y) => t + y == 0
+            ? '… (bows, as if to a full house)'
+            : (y > 0 ? '… (points at you, then at his heart)' : '… (raises an invisible curtain)'),
+        beatYou: ['… (takes a second bow)', '… (lowers the curtain)', '… (accepts invisible flowers)'],
+        lostToYou: ['… (dies, at some length)', '… (looks for his lines)', '… (removes an invisible mask)'],
+        again: ['… (dims an invisible lamp)', '… (shows you to the front row)'],
+        back: ['… (resumes his pose)', '… (holds up a card reading: Act Two)', '… (had not moved at all)'],
+        backAhead: ['… (counts his chips, very slowly)', '… (fans himself with an invisible fortune)'],
+        backBehind: ['… (searches both sleeves)', '… (weighs one last chip in his hand)'],
+      ),
+      quirk: Quirk.overActs,
+      habit: 'Has taken up acting. He gives it his time.',
+      difficulty: Difficulty.extraHard,
+      stake: 10000,
+      multiple: 3,
+      quirkStrength: 0.85,
+      memoryWeight: 0.9,
+      stack: 1800,
+    ),
+    Boss(
+      late: true,
+      rung: 4,
+      rival: Rival(
+        'Madame Nine',
+        Look.fin,
+        BotStyle.shark,
+        hello: (t, y) => t + y == 0
+            ? 'You came after all. I had stopped looking ahead. Now I look at you.'
+            : (y > 0 ? 'You won. I have thought of little else.' : 'Sit where I can see your hands.'),
+        beatYou: [
+          'You did it again. I knew you would.',
+          'Three hands. It is all I ever need.',
+          'You are a habit, my dear. So am I.',
+        ],
+        lostToYou: [
+          'You let me watch. I see that now.',
+          'I knew you too well.',
+          'There is nothing left to teach you.',
+        ],
+        again: ['I have kept a page for you.', 'You played your last hand at eleven. Oddly.'],
+        back: [
+          'I remember exactly where you stopped.',
+          'You paused before you left. I noted it.',
+          'Go on. As you were.',
+        ],
+        backAhead: ['I am ahead because you repeat yourself.', 'Your chips say a good deal about you.'],
+        backBehind: ['You lead. I am reading faster.', 'You have changed again. Give me a hand or two.'],
+      ),
+      quirk: Quirk.overAdjusts,
+      habit: 'Takes your last few hands very seriously.',
+      difficulty: Difficulty.extraHard,
+      stake: 25000,
+      multiple: 5,
+      quirkStrength: 0.8,
+      memoryWeight: 1,
+      stack: 2100,
     ),
   ];
 }

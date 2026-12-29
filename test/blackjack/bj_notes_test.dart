@@ -106,4 +106,59 @@ void main() {
     expect(s.you['badInsure'], 1);
     expect(const BjNotes().tips(s.you, players: 3, won: false).first.title, 'Skip insurance');
   });
+
+  test('your rank goes by what your decisions give away, not by the cards', () {
+    BjTally play(BjMove Function(BjHand h, PlayingCard up, List<BjMove> can) choose, {int rounds = 60}) {
+      final shoe = Shoe(Random(3)), t = BjTally();
+      for (var i = 0; i < rounds; i++) {
+        if (shoe.due) shoe.shuffle();
+        final r = BjRound(shoe: shoe, bets: [10], rules: const BjRules(insurance: false));
+        while (r.playing) {
+          final m = choose(r.current, r.upCard, r.moves());
+          t.decided(r.current, r.upCard, r.moves(), m);
+          r.act(m);
+        }
+      }
+      return t;
+    }
+
+    final book = play(bjBook);
+    expect(book.lost, 0);
+    expect(book.worth, closeTo(1290, 1));
+    // Never busting is a real leak; mimicking the dealer another.
+    final timid = play((h, up, can) => h.total >= 12 ? BjMove.stand : BjMove.hit);
+    expect(timid.worth, lessThan(900));
+    expect(play(bjBook, rounds: 5).weight, lessThan(0.12), reason: 'five rounds say little');
+    expect(book.weight, greaterThan(0.45));
+  });
+
+  test('a slip costs what it\'s worth: a crumb, or half a bet', () {
+    double cost(String hand, String up, BjMove m) {
+      final h = BjHand(10)..cards.addAll(c(hand));
+      final t = BjTally()
+        ..decided(h, c(up).single, BjMove.values.where((x) => x != BjMove.split).toList(), m);
+      return t.lost;
+    }
+
+    // 12 against a 3: hit or stand, nearly the same.
+    expect(cost('Ts 2d', '3c', BjMove.stand), inInclusiveRange(0.0, 0.04));
+    // Hitting a made 20: no.
+    expect(cost('Ts Kd', '6c', BjMove.hit), greaterThan(1));
+    // Not doubling 11 against a 6.
+    expect(cost('6s 5d', '6c', BjMove.hit), inInclusiveRange(0.2, 0.45));
+  });
+
+  test('beating a Hard table takes twenty rounds and leaving up', () {
+    GameRecap sitting(int rounds, {required bool up}) {
+      final s = BjSession();
+      s.you['rounds'] = rounds;
+      s.net = up ? 50 : -50;
+      return s.recap(me: const Persona.you(), money: (n) => '$n', difficulty: Difficulty.hard)!;
+    }
+
+    int hard(GameRecap g) => (Notebook()..write(g)).record('blackjack').hardWins;
+    expect(hard(sitting(bjHardRounds, up: true)), 1);
+    expect(hard(sitting(bjHardRounds - 1, up: true)), 0);
+    expect(hard(sitting(40, up: false)), 0);
+  });
 }

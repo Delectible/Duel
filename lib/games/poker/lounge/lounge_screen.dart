@@ -6,6 +6,7 @@ import '../../../core/account/achievements.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/help/home_guide.dart';
 import '../../../core/online/wake.dart';
+import '../../../core/recap/recap_view.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/desktop.dart';
@@ -14,6 +15,7 @@ import '../../../core/theme/toon.dart';
 import '../../../features/home/connection_bar.dart';
 import '../../../features/preview/game_preview_screen.dart';
 import '../../catalog.dart';
+import '../poker_notes.dart';
 import '../ui/final_table.dart';
 import '../ui/hand_chart.dart';
 import '../ui/rivals.dart';
@@ -65,6 +67,17 @@ class LoungeScreen extends StatelessWidget {
     final right = [
       const LoungeHeading('Your poker'),
       _Record(account: account),
+      const SizedBox(height: 18),
+      const LoungeHeading('Mastery'),
+      LoungePanel(
+        child: MasteryTasks(
+          gameId: 'holdem',
+          notes: const PokerNotes(),
+          color: Lounge.gold,
+          ink: Lounge.cream,
+          faint: Lounge.dim,
+        ),
+      ),
       const SizedBox(height: 18),
       const LoungeHeading('Trophies'),
       const TrophyShelf(),

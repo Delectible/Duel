@@ -482,6 +482,31 @@ enum Quirk {
   /// Studies the person at the table and plays against their habits
   /// (Madame Nine).
   studiesYou,
+
+  // After Hours: the same five, each cured of the old habit and left with
+  // a smaller one that comes of the cure.
+
+  /// Has learned to fold the river to a big bet, too well; a small one
+  /// still gets paid whatever he holds (Lucky Lou).
+  foldsToBigBets,
+
+  /// Has learned to bluff, always in the same spot: the last bet, after a
+  /// round that nobody bet. With a real hand there she only checks
+  /// (Granny Gold).
+  bluffsQuietPots,
+
+  /// Waits for good hands, but can't leave a pot of callers alone: raises
+  /// it with anything (Captain Chaos).
+  raisesLimpers,
+
+  /// Has learned to act: always thinks long over a very good hand, and
+  /// never over anything else (The Mime).
+  overActs,
+
+  /// Plays your last three hands back at you: folded them all, and she
+  /// bets at you and believes you if you bet; bet in two of them, and she
+  /// calls you down (Madame Nine).
+  overAdjusts,
 }
 
 class PokerBot {
@@ -530,8 +555,12 @@ class PokerBot {
       if (c is _DrawSpot && hand.drawing) return c.swap();
       var move = hand.street == Street.preflop ? c.preflop() : c.postflop();
       if (quirk != null) move = c.quirked(move);
-      final steady = quirk == Quirk.noTells && rng.nextDouble() < quirkStrength;
-      return Decision(move, steady ? 0.4 : c.tempo(move));
+      if (quirk == Quirk.noTells || quirk == Quirk.overActs) {
+        final shows = rng.nextDouble() < quirkStrength;
+        if (quirk == Quirk.overActs) return Decision(move, shows && c.proud(move) ? 0.95 : 0.4);
+        if (shows) return Decision(move, 0.4);
+      }
+      return Decision(move, c.tempo(move));
     } finally {
       if (remembered) reads.players[memorySeat] = now!;
     }
@@ -1154,12 +1183,96 @@ class _Spot {
             often()) {
           return const Move.call();
         }
+      case Quirk.foldsToBigBets:
+        if (h.street != Street.river || legal.canCheck) return move;
+        final size = legal.callAmount / max(1, pot - legal.callAmount);
+        if (size >= 0.6 && strength < 0.85 && move.kind != MoveKind.fold && often()) {
+          return const Move.fold();
+        }
+        if (size <= 0.4 && move.kind == MoveKind.fold && often()) return const Move.call();
+      case Quirk.bluffsQuietPots:
+        if (h.street != Street.river || !legal.canCheck || !legal.canRaise || !_quiet()) return move;
+        if (strength < 0.45 && often()) {
+          bluffing = true;
+          return _raiseTo(h.currentBet + max(bb, (pot * 0.7).round()));
+        }
+        if (strength >= 0.45 && move.kind == MoveKind.raise && often()) return const Move.check();
+      case Quirk.raisesLimpers:
+        if (h.street != Street.preflop || h.currentBet > bb || !legal.canRaise || stackBB < 8) return move;
+        final callers = [
+          for (final k in opponents)
+            if (_preflopActs(k).contains(ActionLabel.call)) k,
+        ].length;
+        if (callers > 0 && often()) {
+          bluffing = strength < 0.4;
+          return _raiseTo((3 + callers) * bb);
+        }
+      case Quirk.overAdjusts:
+        final you = seats.indexOf(bot.memorySeat);
+        if (you < 0 || you == i || h.players[you].folded || reads == null) return move;
+        final (:bold, :folded) = _lately(bot.memorySeat);
+        final yours = _lastRaiser() == you && !legal.canCheck && h.players[you].bet >= h.currentBet;
+        if (folded == 3) {
+          // "You've given up": bets at you with anything, and believes you
+          // when you bet back.
+          if (yours && h.currentBet > bb && move.kind != MoveKind.fold && strength < 0.8 && often()) {
+            return const Move.fold();
+          }
+          if (h.street != Street.preflop && legal.canCheck && move.kind == MoveKind.check && often()) {
+            bluffing = strength < 0.4;
+            return _bet(value: strength >= 0.6, small: true);
+          }
+        } else if (bold >= 2) {
+          // "You can't have it every time": calls you down.
+          if (yours && move.kind == MoveKind.fold && strength > 0.15 && often()) return const Move.call();
+        }
       case Quirk.noTells:
+      case Quirk.overActs:
       case null:
         break;
     }
     return move;
   }
+
+  /// Nobody bet the round before this one (five-card draw has only the one
+  /// before the swap, always bet: there it's enough that nobody has yet).
+  bool _quiet() {
+    if (h.currentBet > 0) return false;
+    final before = h.variant == PokerVariant.draw ? h.street : Street.values[h.street.index - 1];
+    return !(reads?.actions ?? const <ActionRecord>[]).any(
+      (a) =>
+          a.street == before &&
+          a.label != ActionLabel.check &&
+          a.label != ActionLabel.fold &&
+          a.label != ActionLabel.swap,
+    );
+  }
+
+  /// Their last three hands: how many they bet or raised in, and how many
+  /// they folded without.
+  ({int bold, int folded}) _lately(int seat) {
+    var bold = 0, folded = 0, n = 0;
+    for (final r in (reads?.history ?? const <HandRecord>[]).reversed) {
+      if (!r.holes.containsKey(seat)) continue;
+      final theirs = [
+        for (final a in r.actions)
+          if (a.seat == seat) a.label,
+      ];
+      if (theirs.any((l) => l == ActionLabel.bet || l == ActionLabel.raise || l == ActionLabel.allIn)) {
+        bold++;
+      } else if (theirs.contains(ActionLabel.fold)) {
+        folded++;
+      }
+      if (++n == 3) break;
+    }
+    return (bold: bold, folded: folded);
+  }
+
+  /// A very good hand it's putting chips in with: something to ponder over.
+  bool proud(Move move) =>
+      move.kind != MoveKind.fold &&
+      move.kind != MoveKind.check &&
+      strength >= (h.street == Street.preflop ? 0.94 : 0.75);
 
   // --- Thinking time ---------------------------------------------------------
 

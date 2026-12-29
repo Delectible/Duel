@@ -125,7 +125,17 @@ class GameRecap {
     this.drawn = false,
     this.skill,
     this.weight = 1,
+    this.field = const [],
+    this.beatHard = true,
   });
+
+  /// A win here against Hard bots counts as beating them (false: too short
+  /// a sitting to say, at blackjack).
+  final bool beatHard;
+
+  /// Others in the same game who weren't at your table (a tournament's):
+  /// what they're worth and whether you outlasted them, for the rank.
+  final List<({double rating, double score})> field;
 
   /// How well you played, as a rank of its own, and how much this game says
   /// about it (Blackjack: how close to the book; winning is mostly luck).
@@ -200,6 +210,9 @@ class PlayRecord {
   Rating rating = Rating();
   Mastery mastery = Mastery();
 
+  /// Hands at cash tables your rank hasn't taken in yet.
+  CashRun cash = const CashRun();
+
   /// What you were last asked to try (Improve your game), till a game shows
   /// whether you did.
   Aim? focus;
@@ -214,6 +227,7 @@ class PlayRecord {
     if (focus case final f?) 'n': f.toJson(),
     if (rating.games > 0) 'e': rating.toJson(),
     if (mastery.layer > 0 || mastery.done.any((x) => x > 0)) 'ma': mastery.toJson(),
+    if (cash.hands > 0) 'c': cash.toJson(),
   };
 
   static PlayRecord fromJson(Map<String, dynamic> j) => PlayRecord()
@@ -225,7 +239,38 @@ class PlayRecord {
     ..traits = _traits(j['t'])
     ..focus = Aim.fromJson(j['n'])
     ..rating = Rating.fromJson(j['e']) ?? Rating()
-    ..mastery = Mastery.fromJson(j['ma']) ?? Mastery();
+    ..mastery = Mastery.fromJson(j['ma']) ?? Mastery()
+    ..cash = CashRun.fromJson(j['c']);
+}
+
+/// Hands played at cash tables: how many, big blinds won over them, and the
+/// others' ranks added up.
+class CashRun {
+  const CashRun({this.hands = 0, this.won = 0, this.table = 0, this.last});
+
+  /// Hands it takes to say anything (about as much poker as a Sit & Go).
+  static const block = 50;
+
+  final int hands;
+  final double won, table;
+
+  /// The last hand counted (online).
+  final String? last;
+
+  CashRun add(double won, double table, String? id) =>
+      CashRun(hands: hands + 1, won: this.won + won, table: this.table + table, last: id ?? last);
+
+  List<Object?> toJson() => [hands, (won * 100).round() / 100, table.round(), ?last];
+
+  static CashRun fromJson(Object? j) =>
+      j is List && j.length >= 3 && j[0] is int && j[1] is num && j[2] is num
+      ? CashRun(
+          hands: j[0] as int,
+          won: (j[1] as num).toDouble(),
+          table: (j[2] as num).toDouble(),
+          last: j.length > 3 && j[3] is String ? j[3] as String : null,
+        )
+      : const CashRun();
 }
 
 /// Someone you've played a game with: your record against them and what
@@ -386,7 +431,7 @@ class Notebook {
         r
           ..won += 1
           ..streak += 1;
-        if (game.difficulty?.sharp ?? false) r.hardWins++;
+        if (game.beatHard && (game.difficulty?.sharp ?? false)) r.hardWins++;
       } else {
         r.streak = 0;
       }
@@ -461,9 +506,23 @@ class Notebook {
                   ? 1.0
                   : 0.0,
             ),
+        ...game.field,
       ]);
     }
     game.rankChange = mine.shown - was;
+  }
+
+  /// A hand of yours at a cash table ([won] big blinds against people
+  /// worth [table]). Every [CashRun.block] of them, whichever tables and
+  /// evenings they came from, move your rank: getting up early hides
+  /// nothing. ([id]: the same hand isn't counted twice.)
+  void cashHand(String gameId, double won, double table, {String? id}) {
+    final r = record(gameId);
+    if (id != null && id == r.cash.last) return;
+    final c = r.cash = r.cash.add(won, table, id);
+    if (c.hands < CashRun.block) return;
+    Ratings.sat(r.rating, won: c.won / c.hands, hands: c.hands, table: c.table / c.hands);
+    r.cash = CashRun(last: c.last);
   }
 
   /// You left a game against [bots] of level [d] before its end: for the

@@ -624,7 +624,7 @@ class Account extends ChangeNotifier {
     _botGame = null;
     _kept.clear();
     _tips.clear();
-    _bosses = 0;
+    _bosses = _late = 0;
     _tourneys.clear();
     _freeroll = null;
     _owned.clear();
@@ -713,6 +713,14 @@ class Account extends ChangeNotifier {
     bonus(game.gameId, game.mastery?.reward ?? 0);
     return earned;
   }
+
+  /// A hand at a poker cash table, for your rank ([Notebook.cashHand]).
+  void cashHand(double won, double table, String? id) =>
+      _change(() => notebook.cashHand('holdem', won, table, id: id));
+
+  /// Leaving a lounge game for good, still in it: everyone finished ahead.
+  void leftLounge({required int bots, required Difficulty d}) =>
+      _change(() => notebook.walkedOut('holdem', bots: bots, d: d));
 
   /// Opening the app on a new day: the daily streak's reward (paid), or
   /// null if already had today.
@@ -988,6 +996,13 @@ class Account extends ChangeNotifier {
   /// You beat boss [rung] (0 = the first): the next one unlocks.
   void bossBeaten(int rung) {
     if (rung + 1 > _bosses) _change(() => _bosses = rung + 1);
+  }
+
+  /// The same for the second ladder ([afterHours]).
+  int _late = 0;
+  int get lateBossesBeaten => _late;
+  void lateBossBeaten(int rung) {
+    if (rung + 1 > _late) _change(() => _late = rung + 1);
   }
 
   final Map<String, ({int played, int cashes, int wins, int best})> _tourneys = {};
@@ -1656,6 +1671,7 @@ class Account extends ChangeNotifier {
         if (b is Map<String, dynamic>) _boards.add(b);
       }
       _bosses = j['bosses'] as int? ?? 0;
+      _late = j['late'] as int? ?? 0;
       _tips.addAll(((j['tips'] as List?) ?? const []).whereType<String>());
       final tourneys = j['tourneys'] as Map<String, dynamic>? ?? {};
       tourneys.forEach((k, v) {
@@ -1766,6 +1782,7 @@ class Account extends ChangeNotifier {
         'who': [for (final m in _crew) m.toJson()],
       },
     if (_bosses > 0) 'bosses': _bosses,
+    if (_late > 0) 'late': _late,
     if (_tips.isNotEmpty) 'tips': [..._tips],
     if (_tourneys.isNotEmpty)
       'tourneys': {

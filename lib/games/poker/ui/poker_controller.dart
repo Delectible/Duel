@@ -24,6 +24,7 @@ import '../../../core/online/blocks.dart';
 import '../../../core/online/cash_service.dart';
 import '../../../core/online/party.dart';
 import '../../../core/online/table_beat.dart';
+import '../../../core/recap/rating.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/table/left_table.dart';
 import '../../../core/table/table_bits.dart' show readMs;
@@ -449,6 +450,8 @@ class PokerController extends ChangeNotifier {
         difficulty: online ? null : difficulty,
         online: online,
         notes: const PokerNotes(),
+        weight: pokerWeight(fieldSize),
+        field: _beyond,
         players: [
           for (final p in lineup)
             if (seatOf[p.who] case final seat?)
@@ -456,13 +459,94 @@ class PokerController extends ChangeNotifier {
                 who: p.who,
                 place: p.place,
                 line: _ordinal(p.place),
-                traits: pokerTraits(reads.players[seat], draw: isDraw),
+                traits: {
+                  ...pokerTraits(reads.players[seat], draw: isDraw),
+                  if (p.you) ..._yourTraits(p.place),
+                },
                 you: p.you,
                 bot: isBotSeat(seat),
+                level: p.you || online ? null : levelOf(seat),
               ),
         ],
       );
     }();
+  }
+
+  /// How well the bot in [seat] plays (a boss: its own level; null: a
+  /// person, or a bot of the party's).
+  Difficulty? levelOf(int seat) => !isBotSeat(seat)
+      ? null
+      : finale
+      ? FinalTable.level
+      : bossAt(seat)?.difficulty ?? difficulty;
+
+  /// What you did this game, for the mastery tasks: counted from what the
+  /// table wrote down (so a game picked up again has it all).
+  Traits _yourTraits(int place) => {
+    'knockouts': [
+      for (final e in events)
+        if (e is KnockOut && e.by == 0) e,
+    ].length,
+    'bluffs': reads.players[0].bluffWins,
+    'riverCalls': [
+      for (final d in decisions)
+        if (d.street == Street.river && d.action == ActionLabel.call && d.showdown && d.net > 0) d,
+    ].length,
+    'riverFolds': [
+      for (final d in decisions)
+        if (d.street == Street.river && d.action == ActionLabel.fold && d.wouldHaveWon == false) d,
+    ].length,
+    if (boss case final b? when beatRival) ...{'bossBeat': 1, 'bossRung': b.rung + (b.late ? 6 : 1)},
+    if (finale && place == 1) 'finale': 1,
+    if (place == 1 && _lowBlinds <= 8) 'fromLow': 1,
+    // How many were in it (your table can be down to two by the end).
+    'field': fieldSize,
+    ..._gameTraits(place),
+  };
+
+  /// More of them from the kind of game (tournaments).
+  Traits _gameTraits(int place) => const {};
+
+  /// Players of the same game who weren't at your table at the end
+  /// (tournaments): your rank counts them too.
+  List<({double rating, double score})> get _beyond => const [];
+
+  /// Everything's from memory: at Extra Hard the table gives no odds, no
+  /// reads and no past hands, until your game is over. (Your bots only, and
+  /// a level you picked: a boss's table keeps its help.)
+  bool get fromMemory =>
+      !online &&
+      !spectating &&
+      boss == null &&
+      !finale &&
+      difficulty == Difficulty.extraHard &&
+      yourPlace == null;
+
+  /// A hand of yours at a cash table is done ([won]: big blinds, less than
+  /// none if it cost you; [table]: what the others there are worth), for
+  /// your rank. [id]: which hand online, where one can be shown twice.
+  void Function(double won, double table, String? id)? onCashHand;
+
+  void _cashHand(int chips, {String? id}) {
+    final theirs = [
+      for (final p in game.players)
+        if (p.seat != 0 && !p.empty)
+          isBotSeat(p.seat)
+              ? Ratings.bot('holdem', difficulty).toDouble()
+              : (personas[p.seat].avatar.ranks['holdem'] ?? Ratings.start).toDouble(),
+    ];
+    if (theirs.isEmpty) return;
+    onCashHand?.call(chips / game.blinds.$2, theirs.fold(0.0, (a, b) => a + b) / theirs.length, id);
+  }
+
+  /// Which hand this is, online.
+  String? get _handId => null;
+
+  /// Getting up in the middle of a hand: what you put in stays in the pot,
+  /// and in the reckoning.
+  void leaving() {
+    final p = handPlayer(0);
+    if (isCash && p != null && hand?.result == null) _cashHand(p.stack - p.startStack, id: _handId);
   }
 
   /// Between two hands (cash tables: comings and goings, top-ups).
@@ -1695,6 +1779,9 @@ class PokerController extends ChangeNotifier {
 
   void _endHand() {
     final h = hand!;
+    if (isCash && !spectating) {
+      if (handPlayer(0) case final p?) _cashHand(p.stack - p.startStack, id: _handId);
+    }
     justBusted = game.finishHand();
     // (The Final Table's bosses have their own words: _finaleTalk.)
     for (final seat in justBusted) {
