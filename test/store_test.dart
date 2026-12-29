@@ -33,23 +33,23 @@ void main() {
   });
 
   test('buying takes the pips, owns and wears the item; no credit', () {
-    final a = Account()..setBalance(250);
+    final a = Account()..setBalance(500);
     final crown = Shop.byId['hat.crown']!;
     expect(a.owns(crown), isFalse);
     expect(a.buy(crown), isNull, reason: 'not enough pips');
     final cowboy = Shop.byId['hat.cowboy']!;
     expect(a.buy(Shop.byId['hat.bow']!), isEmpty);
-    expect(a.balance, 100);
+    expect(a.balance, 200);
     expect(a.avatar.hat, Hat.bow);
     expect(a.buy(cowboy), isNull);
     expect(a.buy(Shop.byId['hat.bow']!), isNull, reason: 'already yours');
   });
 
-  test('music: the first five are free, Duel\'s own cost 1,500 and play once bought', () {
-    final a = Account(store: MemoryStore())..setBalance(2000);
+  test('music: the first five are free, Duel\'s own cost 2,500 and play once bought', () {
+    final a = Account(store: MemoryStore())..setBalance(3000);
     expect(a.owns(ShopItem.ofTrack(Track.tiki)), isTrue);
     final deal = Shop.byId['music.lateDeal']!;
-    expect(deal.price, 1500);
+    expect(deal.price, 2500);
     expect(a.owns(deal), isFalse);
     expect(a.buy(deal), isEmpty);
     expect(a.balance, 500);
@@ -60,7 +60,7 @@ void main() {
   });
 
   test('card backs and felts change what the tables draw', () {
-    final a = Account()..setBalance(1000);
+    final a = Account()..setBalance(1500);
     a.buy(Shop.byId['back.ghost']!);
     a.buy(Shop.byId['felt.ocean']!);
     expect(CardBack.chosen, CardBack.ghost);
@@ -197,7 +197,7 @@ void main() {
   for (final MapEntry(key: phone, value: size) in phones.entries) {
     testWidgets('store on $phone: try on, buy, wear; every shelf', (tester) async {
       usePhone(tester, size);
-      final a = Account()..setBalance(1200);
+      final a = Account()..setBalance(1650);
       await tester.pumpWidget(_wrap(const StoreScreen(), a));
       await tester.pumpAndSettle();
       await shot(tester, 'store_daily_$phone');
@@ -250,7 +250,7 @@ void main() {
 
       // Music: picking a track is quiet; Listen plays it (its record turns,
       // so no settling) for previewTime, then stops by itself.
-      a.setBalance(2000);
+      a.setBalance(3000);
       await tap('store music');
       await tester.ensureVisible(find.byKey(const Key('item music.ghostLight')));
       await tester.pump();
@@ -346,12 +346,12 @@ void main() {
   testWidgets('Extra Hard: bought once, kept, and merged like everything you own', (tester) async {
     usePhone(tester, phones['pixel9pro']!);
     final store = MemoryStore();
-    final a = Account(store: store)..setBalance(9000);
+    final a = Account(store: store)..setBalance(24000);
     await tester.pumpWidget(_wrap(const StoreScreen(tab: StoreTab.gameplay), a));
     await tester.pumpAndSettle();
     expect(find.text('1,000 pips to go'), findsOneWidget);
     expect(a.buyExtraHard(), isFalse);
-    a.setBalance(10500);
+    a.setBalance(25500);
     await tester.pumpAndSettle();
     await shot(tester, 'store_gameplay_afford');
     await tester.tap(find.byKey(const Key('buy extra_hard')));

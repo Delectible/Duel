@@ -2,10 +2,13 @@
 
 First guesses and loose ends. Update a line when Luca settles it.
 
-- Store prices, set prizes and daily challenge rewards (owned items are on
-  the phone only, not synced).
-- Bot-game payout rates (`Account.winnings` 0.6 / 1.25 / 1.75), feat
-  rewards, the daily streak ladder (`streakRewards`).
+- Store prices, set prizes, daily challenge rewards, the streak ladder and
+  mastery's rewards, all rescaled in 1.18: a day of light play pays some 700
+  pips (something small a day, a showpiece in a week); the Gameplay shelf is
+  15,000 / 25,000 / 100,000 (the Final Table itself pays 500,000).
+- Bot-game payout rates (`Account.winnings` 0.6 / 1.25 / 1.75 / 2.5).
+- What an app says it owns (Extra Hard, ranks) is believed: the referee has
+  no list of what's bought, so a changed app could claim it.
 - Cash stakes / unlocks, Blackjack table limits and online tables' rules,
   boss stakes / quirks, tournament buy-ins, Blackjack Showdown numbers.
 - The Launch tab's colours (`NumbersTab`): green from half of invited

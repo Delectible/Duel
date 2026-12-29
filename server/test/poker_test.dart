@@ -64,6 +64,33 @@ void main() {
     await expectLater(ref.startMatch(luca, id, 'connect4'), throwsA(isA<RefereeError>()));
   });
 
+  test('Extra Hard is the host\'s own: it goes when the crown does, rematches too', () async {
+    final party = await ref.createParty(luca);
+    final id = party['id']! as String;
+    await ref.joinParty(sam, party['code']! as String);
+    const hard = [
+      {'name': 'X', 'difficulty': 'extraHard'},
+      {'name': 'Y', 'difficulty': 'normal'},
+    ];
+    List<Object?> levels(Object? bots) => [
+      for (final b in bots! as List)
+        if (b != null) (b as Map)['difficulty'],
+    ];
+    await ref.setBots(luca, id, hard);
+    final m = await ref.startMatch(luca, id, 'holdem');
+    expect(levels(m['bots']), unorderedEquals(['extraHard', 'normal']), reason: 'everyone faces them');
+    await ref.leaveParty(luca, id);
+    final after = (await store.get('parties/$id'))!;
+    expect(after['host'], 'sam');
+    expect(levels(after['bots']), ['hard', 'normal'], reason: 'not theirs to bring');
+    // Theirs, if they own it: turned up again by their own app.
+    final own = await ref.setBots(sam, id, hard);
+    expect(levels(own['bots']), ['extraHard', 'normal']);
+    // Back to a game between them, the crown on the way: the rematch is tamed.
+    final bot = <String, Object?>{'difficulty': 'extraHard', 'by': 'luca'}..tame('sam');
+    expect(bot, {'difficulty': 'hard'});
+  });
+
   test('a deal: bots play themselves, a person is to act, cards stay private', () async {
     final m = await table();
     final id = m['id']! as String;

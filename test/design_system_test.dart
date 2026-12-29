@@ -224,7 +224,8 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('jump back in')), findsOneWidget);
-      expect(find.text('3 bots · Hard · 10 pips riding'), findsOneWidget);
+      expect(find.byTooltip('Spades: 3 bots · Hard · 10 pips riding'), findsOneWidget);
+      expect(find.text('Continue'), findsNWidgets(2));
       expect(find.text('vs Lucky Lou'), findsOneWidget);
       await shot(tester, 'design_home_$phone');
       expect(tester.takeException(), isNull);

@@ -26,7 +26,6 @@ import '../../../core/table/felts.dart';
 import '../../../core/cards/card_view.dart' show suitPath;
 import '../../../core/theme/sheet.dart';
 import '../../../core/theme/toon.dart';
-import '../../../features/home/connection_bar.dart';
 import '../../../features/party/party_call.dart';
 import '../../poker/lounge/lounge_kit.dart';
 import '../at_home.dart';
@@ -396,8 +395,8 @@ class _BjLobbyState extends State<BjLobby> {
             : null,
       ),
       const SizedBox(height: 12),
-      // Who you're playing with, as on home (it keeps its own colours).
-      if (PlaySetupScope.read(context) != null) ...[const ConnectionBar(), const SizedBox(height: 18)],
+      // (No connection bar: the tables have their own crowds, and a party
+      // plays Blackjack from home.)
       const LoungeHeading('Tables', skin: Casino.skin),
       if (!_casino)
         _HouseRules(account: account)

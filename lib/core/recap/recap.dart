@@ -337,7 +337,7 @@ String _winMany(GameNotes? n, String title, String count) =>
     n?.winMany(title, count) ?? 'Win $count games of $title';
 
 /// Daily streak rewards: day 1, 2, ... (the last repeats).
-const streakRewards = [25, 50, 75, 100, 150, 200, 300];
+const streakRewards = [50, 75, 100, 150, 200, 300, 500];
 
 /// What the app remembers about play in every game: your record, the
 /// people and bots you've met and how they play, feats earned and the

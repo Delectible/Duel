@@ -271,7 +271,7 @@ class Referee {
     // with their name, so before it goes).
     if (party['host'] == p.uid) {
       _endHelper(party, 'left');
-      party['host'] = members.first;
+      _crown(party, members.first);
     }
     (party['names']! as Map).remove(p.uid);
     (party['avatars']! as Map).remove(p.uid);
@@ -346,8 +346,21 @@ class Referee {
   /// Bot looks the app knows how to draw (each plays its own way).
   static const botLooks = {'cap', 'shades', 'fin', 'spiky'};
 
+  /// [uid] is the party's host from now on. Extra Hard is the host's to
+  /// bring (bought in the store; the app only offers it to someone who has
+  /// it), so the last host's goes with them: those bots play Hard until
+  /// this one turns them up. A game under way plays on as it started.
+  static void _crown(Doc party, String uid) {
+    if (party['host'] == uid) return;
+    party['host'] = uid;
+    party['bots'] = [
+      for (final b in (party['bots'] as List?) ?? const []) (b as Map).cast<String, Object?>()..tame(uid),
+    ];
+  }
+
   /// Host: the bots that sit in with the party (each with its own name,
-  /// look and difficulty). Replaces the list.
+  /// look and difficulty). Replaces the list. An Extra Hard one keeps whose
+  /// it is (`by`), for [_crown] and the next games ([DocTame.tame]).
   Future<Doc> setBots(Player p, String partyId, List<Object?> bots) => store.transaction((tx) async {
     final party = await tx.get('parties/$partyId');
     if (party == null) throw const RefereeError(404, 'No such party');
@@ -372,6 +385,7 @@ class Referee {
         'name': cleanName('${b['name'] ?? 'Bot'}'),
         'look': botLooks.contains(b['look']) ? b['look'] : 'cap',
         'difficulty': difficulty,
+        if (difficulty == Difficulty.extraHard.name) 'by': p.uid,
       });
     }
     party['bots'] = clean;
@@ -784,7 +798,7 @@ class Referee {
       final members = ((party?['members'] as List?) ?? const []).cast<String>().where((m) => m != leaving);
       decider = members.where(playing.contains).firstOrNull ?? seats[people.first];
       if (party != null && party['host'] != decider && (party['members']! as List).contains(decider)) {
-        party['host'] = decider;
+        _crown(party, decider);
         _put(tx, 'parties/${party['id']}', party);
       }
     }
@@ -996,7 +1010,10 @@ class Referee {
         match['party']! as String,
         seats,
         names,
-        [for (final b in bots) b?.cast<String, Object?>()],
+        // (The host has changed since: their Extra Hard bots went with them.)
+        [
+          for (final b in bots) b == null ? null : ({...b.cast<String, Object?>()}..tame('${party['host']}')),
+        ],
         first: first,
         stake: match['stake'] as int? ?? 0,
         options: (match['options'] as Map?)?.cast<String, Object?>() ?? const {},
@@ -1369,5 +1386,14 @@ class Referee {
     match['deadline'] = null;
     match['result'] = {...result.toJson(), 'reason': reason};
     match['version'] = (match['version']! as int) + 1;
+  }
+}
+
+extension DocTame on Doc {
+  /// A bot in a party [host] runs: Extra Hard only if [host] brought it.
+  void tame(String host) {
+    if (this['difficulty'] != Difficulty.extraHard.name || this['by'] == host) return;
+    this['difficulty'] = Difficulty.hard.name;
+    remove('by');
   }
 }

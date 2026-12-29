@@ -118,43 +118,43 @@ abstract final class Shop {
       'extra.eyepatch',
       'extra.scar',
       'felt.ocean',
-    ], 200),
+    ], 500),
     Collection('party', 'Party animal', Icons.celebration_rounded, Color(0xFFFF8A3D), [
       'hat.party',
       'eyes.hearts',
       'mouth.laugh',
       'back.polka',
-    ], 200),
+    ], 500),
     Collection('west', 'Wild West', Icons.landscape_rounded, Color(0xFFC07A3C), [
       'hat.cowboy',
       'extra.mustache',
       'mouth.whistle',
       'felt.desert',
-    ], 250),
+    ], 600),
     Collection('spooky', 'Spooky', Icons.blur_on_rounded, Color(0xFF9B6BFF), [
       'hat.horns',
       'mouth.fangs',
       'eyes.dizzy',
       'back.ghost',
-    ], 300),
+    ], 800),
     Collection('night', 'Night sky', Icons.nights_stay_rounded, Color(0xFF262A44), [
       'hat.wizard',
       'extra.star',
       'back.stars',
       'felt.midnight',
-    ], 350),
+    ], 1000),
     Collection('royal', 'Royalty', Icons.workspace_premium_rounded, Color(0xFFD9A93A), [
       'hat.crown',
       'extra.monocle',
       'back.royal',
       'felt.berry',
-    ], 400),
+    ], 1500),
     Collection('roller', 'High roller', Icons.casino_rounded, Color(0xFFD8343C), [
       'dice.gold',
       'chips.royal',
       'extra.shades',
       'felt.midnight',
-    ], 500),
+    ], 2000),
   ];
 
   /// Face parts the store shows (the profile's tabs, Head aside: all free).

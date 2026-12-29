@@ -75,23 +75,23 @@ class Challenge {
     final (id, name) = picks.first;
     final (id2, name2) = picks.length > 1 ? picks[1] : picks.first;
     Challenge game(String id, String name, bool win) => id == 'blackjack'
-        ? Challenge(win ? ChallengeKind.win : ChallengeKind.play, win ? 3 : 6, win ? 60 : 40, game: id)
+        ? Challenge(win ? ChallengeKind.win : ChallengeKind.play, win ? 3 : 6, win ? 150 : 100, game: id)
         : Challenge(
             win ? ChallengeKind.win : ChallengeKind.play,
             win ? 1 : 2,
-            win ? 60 : 40,
+            win ? 150 : 100,
             game: id,
             gameName: name,
           );
     final hard = [
-      const Challenge(ChallengeKind.winStaked, 1, 75),
-      const Challenge(ChallengeKind.winHard, 1, 100),
-      const Challenge(ChallengeKind.variety, 3, 75),
-      const Challenge(ChallengeKind.winAny, 3, 90),
+      const Challenge(ChallengeKind.winStaked, 1, 200),
+      const Challenge(ChallengeKind.winHard, 1, 250),
+      const Challenge(ChallengeKind.variety, 3, 200),
+      const Challenge(ChallengeKind.winAny, 3, 250),
     ]..shuffle(rng);
     return [
       game(id, name, false),
-      rng.nextBool() ? game(id2, name2, true) : const Challenge(ChallengeKind.playAny, 4, 50),
+      rng.nextBool() ? game(id2, name2, true) : const Challenge(ChallengeKind.playAny, 4, 150),
       hard.first,
     ];
   }

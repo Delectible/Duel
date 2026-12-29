@@ -49,8 +49,9 @@ class LoungeScreen extends StatelessWidget {
         balance: account.money(account.balance),
       ),
       const SizedBox(height: 12),
-      // Who you're playing with, as on home (it keeps its own colours).
-      const ConnectionBar(),
+      // The bots you'd sit down with (it keeps its own colours). No Friend:
+      // the lounge is for you alone, a party plays from home.
+      const ConnectionBar(botsOnly: true),
       const SizedBox(height: 14),
       const PokerSwitch(),
       const SizedBox(height: 16),

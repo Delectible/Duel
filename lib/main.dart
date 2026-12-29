@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'core/session/auto_skip.dart';
+import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -229,6 +230,7 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     widget.account.addListener(_applyTheme);
     widget.account.addListener(_applySound);
     widget.account.addListener(_keepChanged);
+    widget.account.addListener(_levelHeld);
     _applySound();
     // "Are you still here?": any tap or key counts.
     IdleWatch.start();
@@ -255,10 +257,19 @@ class _DuelAppState extends State<DuelApp> with WidgetsBindingObserver {
     widget.account.removeListener(_applyTheme);
     widget.account.removeListener(_applySound);
     widget.account.removeListener(_keepChanged);
+    widget.account.removeListener(_levelHeld);
     IdleWatch.stop();
     _relayout?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// Another player on this device now, without Extra Hard: the bar isn't
+  /// left on it.
+  void _levelHeld() {
+    if (widget.setup.difficulty == Difficulty.extraHard && !widget.account.hasExtraHard) {
+      widget.setup.difficulty = Difficulty.hard;
+    }
   }
 
   Timer? _relayout;

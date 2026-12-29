@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/split_page.dart';
 import '../../../core/theme/toon.dart';
+import '../../../features/party/without_party.dart';
 import 'lounge_modes.dart';
 
 /// A room's colours: the Poker Lounge's evening blues, the Blackjack floor's
@@ -72,7 +73,9 @@ class LoungePage extends StatelessWidget {
   final Widget? behind;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => WithoutParty(child: _page(context));
+
+  Widget _page(BuildContext context) => Scaffold(
     backgroundColor: skin.bg,
     body: DefaultTextStyle.merge(
       style: TextStyle(color: skin.cream),

@@ -526,7 +526,8 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   (`CharacterFaces.byName`: rivals and bosses).
 - **Poker Lounge** (`lib/games/poker/lounge/`): home's first tile opens
   (on Bots; with a party, the Sit & Go preview)
-  `LoungeScreen` (its own evening colours, `Lounge`; connection bar; the
+  `LoungeScreen` (its own evening colours, `Lounge`; the bar with bots only,
+  and home by itself once you're in a party: `WithoutParty`; the
   modes in `LoungeMode`: Sit & Go = the `holdem` game's preview, Cash
   Games = `CashLobbyScreen`, Tournament / Boss Tables = `LoungeModeScreen`
   with a `play` list (`lounge/lounge_play.dart`: `TournamentScreen`,

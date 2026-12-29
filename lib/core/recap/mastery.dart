@@ -39,7 +39,7 @@ class Mastery {
   bool get complete => layer >= layers;
 
   /// What clearing each layer pays.
-  static const rewards = [50, 75, 100, 150, 200, 300, 400, 600, 800, 1500];
+  static const rewards = [100, 150, 250, 400, 600, 900, 1300, 1800, 2500, 4000];
 
   static const names = [
     'Novice',

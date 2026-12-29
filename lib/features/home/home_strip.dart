@@ -22,12 +22,13 @@ import '../party/arrival.dart' show nameList;
 import '../party/crew.dart';
 import '../store/gifts.dart';
 import '../store/store_screen.dart';
-import 'home_screen.dart' show openGameFromHome;
+import 'home_screen.dart' show JumpBackIn, openGameFromHome;
 
 /// One line on home for what's going on, the thing that matters most first:
 /// a present to open, a friend's invite, a finished challenge, the people
-/// from your last party, a friend who's on, a challenge under way, your
-/// next boss. More than one: dots under it, and a swipe (or a tap on the
+/// from your last party, a friend who's on, one of today's challenges,
+/// your next boss (not while Jump back in has something: one game to go to
+/// is enough). More than one: dots under it, and a swipe (or a tap on the
 /// dots) shows the next. It never turns by itself. Nothing to say: nothing
 /// there.
 ///
@@ -179,8 +180,8 @@ class _HomeStripState extends State<HomeStrip> with WidgetsBindingObserver {
               id: 'ready',
               color: Toon.yellow,
               leading: const IconTile(Icons.emoji_events_rounded, Toon.green, size: 40),
-              title: 'Done! +${account.money(today[i].reward)}',
-              line: today[i].title,
+              title: 'Challenge done!',
+              line: '${today[i].title}: ${account.money(today[i].reward)}',
               action: 'Collect',
               onTap: () {
                 if (!account.claimDaily(i)) return;
@@ -225,23 +226,23 @@ class _HomeStripState extends State<HomeStrip> with WidgetsBindingObserver {
             final game = widget.setup.mode == PlayMode.bots ? gameById(c.game) : null;
             return _Line(
               id: 'challenge',
-              leading: const IconTile(Icons.today_rounded, Toon.blue, size: 40),
-              title: 'Today: ${account.dailyProgress(next)} of ${c.goal}, ${account.money(c.reward)}',
-              line: c.title,
-              action: game != null ? 'Play' : 'See',
+              leading: const IconTile(Icons.flag_rounded, Toon.blue, size: 40),
+              title: account.dailyProgress(next) > 0
+                  ? 'Daily challenge ${account.dailyProgress(next)}/${c.goal}'
+                  : 'Daily challenge',
+              line: '${c.title} for ${account.money(c.reward)}',
+              action: game != null ? 'Play' : 'See all',
               onTap: () => game != null
                   ? openGameFromHome(context, game, widget.setup)
                   : _push(const StoreScreen(tab: StoreTab.daily)),
             );
           }(),
         ),
-      // The next boss, once you've played some poker (one you're in the
-      // middle of is in Jump back in).
+      // The next boss, once you've played some poker.
       if (free &&
           boss != null &&
           (account.bossesBeaten > 0 || account.stats('holdem').played > 0) &&
-          account.loungeGame('bosses') == null &&
-          account.loungeGame('bosses.draw') == null)
+          !JumpBackIn.any(account, widget.setup))
         (
           'boss',
           _Line(

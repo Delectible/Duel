@@ -1,15 +1,21 @@
 import 'dart:async';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/avatars/faces.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/home/home_screen.dart';
 import 'package:duel/features/party/lobby.dart';
 import 'package:duel/features/preview/game_preview_screen.dart';
+import 'package:duel/games/blackjack/ui/bj_lobby.dart';
 import 'package:duel/games/crazy_eights/ui/eights_screen.dart';
 import 'package:duel/games/four_in_a_row/ui/row_screen.dart';
+import 'package:duel/games/poker/lounge/cash_lobby.dart';
+import 'package:duel/games/poker/lounge/lounge_play.dart';
+import 'package:duel/games/poker/lounge/lounge_screen.dart';
 import 'package:duel/main.dart';
+import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -359,4 +365,59 @@ void main() {
       });
     }
   }
+
+  testWidgets('in the lounge, then a party: up to home by itself, from the rooms too', (tester) async {
+    final (me, other, setup) = await twoPhones(tester, host: true);
+    expect(await run(me.leave), isNull);
+    setup.mode = PlayMode.bots;
+    await wait(900);
+    for (final room in const [LoungeScreen(), CashLobbyScreen(), BossTablesScreen(), BjLobby()]) {
+      final nav = Navigator.of(tester.element(find.byType(HomeScreen, skipOffstage: false)));
+      unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const LoungeScreen())));
+      await wait(900);
+      expect(find.byKey(const Key('bar friends')), findsNothing, reason: 'no party from in here');
+      expect(find.byTooltip('Bot difficulty'), findsOneWidget);
+      if (room is! LoungeScreen) {
+        unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => room)));
+        await wait(900);
+        expect(find.byKey(const Key('bar friends')), findsNothing);
+      }
+      if (room is LoungeScreen) await shot(tester, 'lounge_bots_only');
+      // A dialog open over it: it waits for that.
+      unawaited(showDialog<void>(context: nav.context, builder: (_) => const Text('hold on')));
+      await wait(900);
+      expect(await run(() => me.join(other.code!)), isNull);
+      await wait(900);
+      expect(find.text('hold on'), findsOneWidget);
+      nav.pop();
+      await wait(900);
+      await wait(900);
+      expect(nav.canPop(), isFalse, reason: '$room');
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.textContaining('in a party: pick a game'), findsOneWidget);
+      expect(await run(me.leave), isNull);
+      setup.mode = PlayMode.bots;
+      await wait(900);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Extra Hard in a party: only the host who has it, everyone faces it', (tester) async {
+    final (me, other, _) = await twoPhones(tester, host: true);
+    const bots = [PartyBot(name: 'Pip', look: Look.cap, difficulty: Difficulty.extraHard)];
+    expect(await run(() => me.setBots(bots)), isNull);
+    await wait();
+    expect(me.bots.single.difficulty, Difficulty.hard, reason: 'not bought');
+    me.account
+      ..setBalance(30000)
+      ..buyExtraHard();
+    expect(await run(() => me.setBots(bots)), isNull);
+    await wait();
+    expect(other.bots.single.difficulty, Difficulty.extraHard);
+    // The host goes: so does it.
+    expect(await run(me.leave), isNull);
+    await wait();
+    expect(other.isHost, isTrue);
+    expect(other.bots.single.difficulty, Difficulty.hard);
+  });
 }

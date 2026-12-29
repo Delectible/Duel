@@ -77,12 +77,12 @@ void main() {
   test('daily streak: grows day by day, once a day, starts again after a miss', () {
     final a = Account();
     final start = a.balance;
-    expect(a.dailyCheckIn(DateTime(2026, 12, 1, 9)), 25);
+    expect(a.dailyCheckIn(DateTime(2026, 12, 1, 9)), 50);
     expect(a.dailyCheckIn(DateTime(2026, 12, 1, 20)), isNull);
-    expect(a.dailyCheckIn(DateTime(2026, 12, 2)), 50);
-    expect(a.dailyCheckIn(DateTime(2026, 12, 3)), 75);
-    expect(a.balance, start + 150);
-    expect(a.dailyCheckIn(DateTime(2026, 12, 5)), 25, reason: 'missed a day');
+    expect(a.dailyCheckIn(DateTime(2026, 12, 2)), 75);
+    expect(a.dailyCheckIn(DateTime(2026, 12, 3)), 100);
+    expect(a.balance, start + 225);
+    expect(a.dailyCheckIn(DateTime(2026, 12, 5)), 50, reason: 'missed a day');
     for (var d = 6; d < 16; d++) {
       a.dailyCheckIn(DateTime(2026, 12, d));
     }

@@ -190,7 +190,7 @@ extension PartyPresence on Referee {
       final here = members.where((m) => !away.contains(m));
       final next = by != null && here.contains(by) ? by : here.firstOrNull;
       if (next != null) {
-        party['host'] = next;
+        Referee._crown(party, next);
         changed = true;
       }
     }

@@ -27,7 +27,7 @@ void main() {
   for (final phone in [phones.keys.first, phones.keys.last]) {
     testWidgets('conditions and the secret on $phone', (tester) async {
       usePhone(tester, phones[phone]!);
-      final a = Account()..setBalance(20000);
+      final a = Account()..setBalance(120000);
       await tester.pumpWidget(_app(a, const StoreScreen(tab: StoreTab.gameplay)));
       await tester.pump(const Duration(seconds: 1));
       final list = find.byType(Scrollable).last;

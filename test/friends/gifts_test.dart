@@ -57,14 +57,14 @@ void main() {
     final account = Account()
       ..theme = dark ? ThemeChoice.dark : ThemeChoice.light
       ..name = 'Luca'
-      ..setBalance(3000);
+      ..setBalance(8000);
     account.setDeviceNote('age', 'yes');
     luca = Phone(srv, account: account);
     sam = Phone(
       srv,
       account: Account()
         ..name = 'Sam'
-        ..setBalance(3000),
+        ..setBalance(8000),
     );
     for (final p in [luca, sam]) {
       p.social.start();
@@ -115,7 +115,7 @@ void main() {
       // Sam gives Luca some dice: on home at once.
       final gold = Shop.byId['dice.gold']!;
       expect(await run(() => sam.social.friends.give(luca.party.uid!, gold, 'gift-from-sam')), isNull);
-      expect(sam.account.balance, 3000 - gold.price);
+      expect(sam.account.balance, 8000 - gold.price);
       await wait(1000);
       expect(find.byKey(const Key('strip gift')), findsOneWidget);
       await shot(tester, 'strip_gift_$name');
@@ -131,7 +131,7 @@ void main() {
       await wait(1000);
       expect(luca.account.dice, DiceStyle.gold);
       expect(find.byKey(const Key('strip gift')), findsNothing);
-      expect(luca.account.balance, 3000, reason: 'a present is never pips');
+      expect(luca.account.balance, 8000, reason: 'a present is never pips');
 
       // Back to Sam, from their tile in Friends.
       await go(const FriendsScreen());
@@ -159,7 +159,7 @@ void main() {
       await tester.tap(find.byKey(const Key('gift yes')));
       await wait(2000);
       expect(find.byType(StoreScreen), findsNothing, reason: 'back where you were');
-      expect(luca.account.balance, 3000 - Shop.byId['chips.stars']!.price);
+      expect(luca.account.balance, 8000 - Shop.byId['chips.stars']!.price);
       expect(luca.account.ownsId('chips.stars'), isFalse);
       expect(sam.social.friends.gifts.single.item.id, 'chips.stars');
       expect(sam.social.friends.open(sam.social.friends.gifts.single), isFalse);
@@ -176,7 +176,7 @@ void main() {
     luca.account.buy(crown);
     await run(luca.party.syncWallet);
     expect(await run(() => sam.social.friends.give(luca.party.uid!, crown, 'gift-again-1')), isNull);
-    expect(sam.account.balance, 2000);
+    expect(sam.account.balance, 3000);
     await wait(1000);
     await tester.tap(find.byKey(const Key('strip gift go')));
     await wait(1000);
@@ -184,8 +184,8 @@ void main() {
     await wait(1200);
     expect(find.textContaining('You have one already'), findsOneWidget);
     await shot(tester, 'gift_had');
-    expect(sam.account.balance, 3000);
-    expect(luca.account.balance, 2000);
+    expect(sam.account.balance, 8000);
+    expect(luca.account.balance, 3000);
     await close();
   });
 
@@ -265,6 +265,43 @@ void main() {
       await tester.tap(find.byKey(const Key('strip friend go')));
       await wait(1500);
       expect(luca.party.inParty, isTrue);
+      expect(tester.takeException(), isNull);
+      await close();
+    });
+  }
+
+  for (final (phone, open_) in [('small', 3), ('pixel9pro', 2), ('pixel9pro', 1), ('pixel9pro_land', 3)]) {
+    testWidgets('$phone: home at its busiest, $open_ to go back to', (tester) async {
+      await open(tester, phones[phone]!);
+      final a = luca.account;
+      a.settle(gameId: 'holdem', stake: 0, outcome: Outcome.loss, opponents: 1, difficulty: Difficulty.easy);
+      for (final id in ['spades', 'hearts', 'crazy8'].take(open_)) {
+        a
+          ..saveBotGame({
+            'game': id,
+            'bots': 3,
+            'difficulty': 'hard',
+            'stake': 10,
+            'opponents': 3,
+            'data': const <String, Object?>{},
+          })
+          ..keepBotGame(id);
+      }
+      await wait(800);
+      expect(find.byKey(const Key('strip friend')), findsOneWidget);
+      expect(find.byKey(const Key('jump back in')), findsOneWidget);
+      await shot(tester, 'busy_${phone}_$open_');
+      // Every game to go back to is on one line, however many.
+      expect(tester.getSize(find.byKey(const Key('jump back in'))).height, lessThan(90));
+      await tester.tap(find.byKey(const Key('strip dots')));
+      await wait(800);
+      expect(find.byKey(const Key('strip challenge')), findsOneWidget);
+      expect(find.textContaining('Daily challenge'), findsOneWidget);
+      await shot(tester, 'busy_challenge_${phone}_$open_');
+      // No boss on top of games to go back to.
+      await tester.tap(find.byKey(const Key('strip dots')));
+      await wait(800);
+      expect(find.byKey(const Key('strip friend')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await close();
     });

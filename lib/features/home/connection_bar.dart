@@ -13,12 +13,16 @@ import '../../core/session/places.dart';
 /// Always at the top: who you're playing with. Bots (with their difficulty
 /// and how many), or a friend (with your party).
 class ConnectionBar extends StatelessWidget {
-  const ConnectionBar({super.key});
+  const ConnectionBar({super.key, this.botsOnly = false});
+
+  /// Just the bots, their level and how many: where friends don't come (the
+  /// Poker Lounge).
+  final bool botsOnly;
 
   @override
   Widget build(BuildContext context) {
     final setup = PlaySetupScope.of(context);
-    final bots = setup.mode == PlayMode.bots;
+    final bots = botsOnly || setup.mode == PlayMode.bots;
     return ToonBox(
       color: Toon.card,
       padding: const EdgeInsets.all(6),
@@ -36,8 +40,14 @@ class ConnectionBar extends StatelessWidget {
   Widget _row(BuildContext context, PlaySetup setup, bool bots, {required bool tight}) {
     return Row(
       children: [
-        _ModeSwitch(setup: setup, tight: tight),
-        const SizedBox(width: 6),
+        if (botsOnly) ...[
+          const SizedBox(width: 8),
+          Icon(Icons.smart_toy_rounded, size: 22, color: Toon.fg),
+          const SizedBox(width: 10),
+        ] else ...[
+          _ModeSwitch(setup: setup, tight: tight),
+          const SizedBox(width: 6),
+        ],
         Expanded(
           child: AnimatedSwitcher(
             duration: Motion.of(Motion.normal),
@@ -48,7 +58,7 @@ class ConnectionBar extends StatelessWidget {
                       Expanded(
                         child: DifficultyButton(
                           value: setup.difficulty,
-                          narrow: true,
+                          narrow: !botsOnly,
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                           onChanged: (d) => setup.difficulty = d,
                         ),

@@ -295,6 +295,7 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         if (!m.you) m.uid,
     };
     return LoungeRoom(
+      alone: true,
       title: 'Cash Games',
       listKey: const Key('cash lobby'),
       backKey: const Key('lobby back'),

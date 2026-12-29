@@ -11,6 +11,7 @@ import '../../../core/sound/sound.dart';
 import '../../../core/table/felts.dart';
 import '../../../core/theme/desktop.dart';
 import '../../../core/theme/toon.dart';
+import '../../../features/party/without_party.dart';
 import '../../../core/web/desktop.dart';
 import '../ui/chips.dart';
 import 'lounge_kit.dart';
@@ -36,7 +37,11 @@ class LoungeRoom extends StatelessWidget {
     this.backKey = const Key('mode back'),
     this.balanceKey = const Key('mode balance'),
     this.bar,
+    this.alone = false,
   });
+
+  /// One of the lounge's own rooms: not for a party ([WithoutParty]).
+  final bool alone;
 
   final String title;
 
@@ -65,7 +70,9 @@ class LoungeRoom extends StatelessWidget {
   static const wide = 640.0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => alone ? WithoutParty(child: _room(context)) : _room(context);
+
+  Widget _room(BuildContext context) {
     final account = AccountScope.of(context);
     return Scaffold(
       backgroundColor: Lounge.navy,

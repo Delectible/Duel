@@ -505,7 +505,15 @@ class PartyService extends ChangeNotifier {
   Future<String?> setBots(List<PartyBot> bots) => _run(() async {
     final id = partyId;
     if (id == null) return;
-    final list = [for (final b in bots) b.toJson()];
+    // Extra Hard is yours to bring, or it isn't: not one left over from
+    // another host (the referee turns those down too).
+    final list = [
+      for (final b in bots)
+        (b.difficulty == Difficulty.extraHard && !account.hasExtraHard
+                ? b.copyWith(difficulty: Difficulty.hard)
+                : b)
+            .toJson(),
+    ];
     await _hoping('bots', (p) => {...p, 'bots': list}, () async {
       final p = await backend.call('/v1/parties/$id/bots', {'bots': list});
       if (p['id'] == id) _heardParty(p);

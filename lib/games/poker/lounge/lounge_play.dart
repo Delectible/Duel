@@ -77,6 +77,7 @@ class TournamentScreen extends StatelessWidget {
     final mainOpen = account.tourneyRecord(TournamentTier.regular.name).cashes > 0;
     return LoungeRoom(
       key: const Key('mode tournament'),
+      alone: true,
       listKey: const Key('tournament tiers'),
       title: LoungeMode.tournament.name,
       line: LoungeMode.tournament.line,
@@ -173,6 +174,7 @@ class _BossTablesScreenState extends State<BossTablesScreen> {
     final finale = FinalTable.open(account.bossesBeaten);
     return LoungeRoom(
       key: const Key('mode bosses'),
+      alone: true,
       listKey: const Key('boss ladder'),
       title: LoungeMode.bosses.name,
       line: LoungeMode.bosses.line,

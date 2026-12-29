@@ -136,17 +136,33 @@ class _HomePage extends StatelessWidget {
       // The games you left open, one tap away.
       JumpBackIn(account: account, setup: setup),
       const SizedBox(height: 18),
-      Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
-      Text(
-        setup.mode == PlayMode.bots
-            ? 'You + ${setup.botCount} ${setup.botCount == 1 ? 'bot' : 'bots'} · ${setup.players} players'
-            : setup.party?.returning ?? false
-            ? 'Getting back to your party… Tap Bots to play without it.'
-            : setup.partySize < 2
-            ? 'Party of ${setup.partySize}: invite a friend to play'
-            : 'Party of ${setup.partySize} · ${setup.party!.isHost ? 'you pick the game' : '${setup.party!.hostName} picks the game'}',
-        style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
-      ),
+      // (Against bots the bar above says most of it: a note on the same line.)
+      if (setup.mode == PlayMode.bots)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OneLine(
+                'You + ${setup.botCount} ${setup.botCount == 1 ? 'bot' : 'bots'} · ${setup.players} players',
+                style: Toon.text(14, weight: FontWeight.w500, color: Toon.muted),
+              ),
+            ),
+          ],
+        )
+      else ...[
+        Text('Pick a game', style: Toon.text(26, weight: FontWeight.w700)),
+        Text(
+          setup.party?.returning ?? false
+              ? 'Getting back to your party… Tap Bots to play without it.'
+              : setup.partySize < 2
+              ? 'Party of ${setup.partySize}: invite a friend to play'
+              : 'Party of ${setup.partySize} · ${setup.party!.isHost ? 'you pick the game' : '${setup.party!.hostName} picks the game'}',
+          style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
+        ),
+      ],
       const SizedBox(height: 12),
     ];
     // Landscape tiles are squarer so two rows fit the short screen.
@@ -769,12 +785,25 @@ void openGameFromHome(BuildContext context, GameInfo game, PlaySetup setup) {
 
 /// "Jump back in": the games you left open against bots, each picking up
 /// just where it was: kept for later, or a boss table or tournament in the
-/// Poker Lounge. Nothing here when nothing's open.
+/// Poker Lounge. One takes a line with its button; more sit side by side on
+/// that same line (swipe for the rest). Nothing here when nothing's open.
 class JumpBackIn extends StatelessWidget {
   const JumpBackIn({super.key, required this.account, required this.setup});
 
   final Account account;
   final PlaySetup setup;
+
+  /// Something is open to go back to (and it shows).
+  static bool any(Account a, PlaySetup setup) =>
+      setup.mode != PlayMode.friends &&
+      (a.botGame != null ||
+          a.kept.isNotEmpty ||
+          const [
+            'tournament',
+            'tournament.draw',
+            'bosses',
+            'bosses.draw',
+          ].any((k) => a.loungeGame(k) != null));
 
   @override
   Widget build(BuildContext context) {
@@ -865,20 +894,88 @@ class JumpBackIn extends StatelessWidget {
       );
     }
 
+    // Several: the whole card is the button, its picture says Play.
+    Widget small(int i) {
+      final o = open[i];
+      return ToonButton(
+        key: Key('continue ${o.id}'),
+        color: Toon.card,
+        radius: 16,
+        padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
+        tooltip: '${o.name}: ${o.line}',
+        onPressed: o.go,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 48,
+              height: 44,
+              child: Stack(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 40,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: o.game.color,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: Toon.ink, width: 2),
+                    ),
+                    child: FittedBox(child: o.game.art(context)),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Toon.green,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Toon.ink, width: 2),
+                      ),
+                      child: Icon(Icons.play_arrow_rounded, size: 17, color: Toon.on(Toon.green)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  OneLine(o.name, style: Toon.text(15, weight: FontWeight.w700)),
+                  Text(
+                    'Continue',
+                    maxLines: 1,
+                    style: Toon.text(13, weight: FontWeight.w600, color: Toon.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Column(
-        key: const Key('jump back in'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Jump back in',
-            style: Toon.text(15, weight: FontWeight.w700, color: Toon.muted),
-          ),
-          const SizedBox(height: 6),
-          for (var i = 0; i < open.length; i++) ...[if (i > 0) const SizedBox(height: 8), card(i)],
-        ],
-      ),
+      key: const Key('jump back in'),
+      padding: const EdgeInsets.only(top: 12),
+      child: open.length == 1
+          ? card(0)
+          : LayoutBuilder(
+              builder: (context, box) {
+                // Two fill the line; of more, the third peeks in.
+                final w = open.length == 2 ? (box.maxWidth - 10) / 2 : (box.maxWidth - 20) / 2.25;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  physics: open.length == 2 ? const NeverScrollableScrollPhysics() : null,
+                  child: Row(
+                    spacing: 10,
+                    children: [for (var i = 0; i < open.length; i++) SizedBox(width: w, child: small(i))],
+                  ),
+                );
+              },
+            ),
     );
   }
 }

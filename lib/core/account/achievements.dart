@@ -34,10 +34,10 @@ enum Achievement {
 
   /// Pips paid the first time.
   int get reward => switch (this) {
-    finalTable => 5000,
-    firstWin || hardWin || fullTable => 50,
-    ladder || mainEvent || royal => 500,
-    bossMadame || tourneyWin || quads => 250,
-    _ => 100,
+    finalTable => 10000,
+    firstWin || hardWin || fullTable => 100,
+    ladder || mainEvent || royal => 1000,
+    bossMadame || tourneyWin || quads => 500,
+    _ => 250,
   };
 }

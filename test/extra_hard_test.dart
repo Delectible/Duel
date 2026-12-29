@@ -4,6 +4,7 @@ import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/session/think_ahead.dart';
+import 'package:duel/core/store/gameplay.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/home/connection_bar.dart';
 import 'package:duel/features/store/difficulty_pick.dart';
@@ -17,6 +18,7 @@ import 'package:duel/games/hearts/ui/hearts_screen.dart';
 import 'package:duel/games/liars/ui/liars_screen.dart';
 import 'package:duel/games/spades/ui/spades_screen.dart';
 import 'package:duel/games/sunk/ui/sunk_screen.dart';
+import 'package:duel/main.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/thought.dart';
 import 'package:flutter/material.dart';
@@ -172,7 +174,7 @@ void main() {
   testWidgets('the picker: locked until it is bought, then purple', (tester) async {
     usePhone(tester, phones['small']!);
     final a = Account(), setup = PlaySetup();
-    a.setBalance(12000);
+    a.setBalance(27000);
     await tester.pumpWidget(_app(const Scaffold(body: ConnectionBar()), a, setup));
     await tester.tap(find.byTooltip('Bot difficulty'));
     await tester.pumpAndSettle();
@@ -198,6 +200,49 @@ void main() {
     await tester.tap(find.byKey(const Key('level easy')));
     await tester.pumpAndSettle();
     expect(setup.difficulty, Difficulty.easy);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('a new level rolls in: never a snap, the same height, still under reduced motion', (
+    tester,
+  ) async {
+    usePhone(tester, phones['small']!);
+    final setup = PlaySetup();
+    await tester.pumpWidget(_app(const Scaffold(body: ConnectionBar()), Account(), setup));
+    final button = find.byType(DifficultyButton);
+    final height = tester.getSize(button).height;
+    Color colour() =>
+        tester.widget<ToonButton>(find.descendant(of: button, matching: find.byType(ToonButton))).color;
+    final was = colour();
+    setup.difficulty = Difficulty.extraHard;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(colour(), isNot(was));
+    expect(colour(), isNot(difficultyColor(Difficulty.extraHard)), reason: 'on its way');
+    expect(tester.getSize(button).height, height);
+    await shot(tester, 'level_rolling');
+    await tester.pumpAndSettle();
+    expect(colour(), difficultyColor(Difficulty.extraHard));
+    expect(tester.getSize(button).height, height);
+    Motion.debugReduce = true;
+    addTearDown(() => Motion.debugReduce = null);
+    setup.difficulty = Difficulty.easy;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(colour(), difficultyColor(Difficulty.easy));
+  });
+
+  testWidgets('another player without it: the bar is not left on Extra Hard', (tester) async {
+    usePhone(tester, phones['small']!);
+    final a = Account()..setBalance(30000), setup = PlaySetup();
+    await tester.pumpWidget(DuelApp(account: a, setup: setup));
+    expect(a.buyExtraHard(), isTrue);
+    setup.difficulty = Difficulty.extraHard;
+    a.name = 'Luca';
+    expect(setup.difficulty, Difficulty.extraHard);
+    a.giveBack(extraHard);
+    expect(setup.difficulty, Difficulty.hard);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });

@@ -935,6 +935,26 @@ Bots first; online with a party comes later (each needs the referee).
   the spot and tries again after two weeks; a browser that can't store
   anything no longer risks starting over and over. `web/frames.js`.
 
+- [~] **92.10 Extra Hard for a whole party**: a host who owns it can set the
+  bots to it and everyone faces them; nobody else needs it. It belongs to
+  the host: if the crown moves on, those bots drop to Hard (rematches too),
+  on the referee and in the app.
+- [~] **92.11 The level button rolls** to its new word and colour with a
+  small give, the same height for one line or two.
+- [~] **92.12 Home, tidied at its busiest**: open games share one line and
+  say Continue; the strip says "Daily challenge" and what it pays; no boss
+  line while a game waits; the player count sits beside "Pick a game".
+- [~] **92.13 Prices and rewards to a new scale**: cosmetics 150 to 5,000,
+  records 2,500, Rankings 15,000, Extra Hard 25,000, After Hours 100,000;
+  daily challenges, the streak, sets, poker achievements and mastery pay
+  about two and a half times what they did.
+- [~] **92.14 No Friend button in the Poker Lounge or at the Blackjack
+  tables**: neither is for a party. Come into a party while in one and it
+  takes you home, once the table or dialog you're at is closed
+  (`lib/features/party/without_party.dart`).
+- [~] **92.15 Debug's pips and Gameplay shop are for moderators**: anyone
+  could hold About for them.
+
 ### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
 
 - [x] **91.1 Improve your game, overhauled**: one screen for all 15 games
