@@ -1,5 +1,5 @@
-// Checks the faster-frames trial (web/frames.js) in a real browser, as
-// Chrome on Android: Duel runs on the worker's beats, looks the same, follows
+// Checks full speed (web/frames.js) in a real browser, as Chrome on Android:
+// on by default there and nowhere else. Duel runs on the worker's beats, looks the same, follows
 // a resize, and copes when the worker stops or breaks. (Whether it beats 60
 // only a phone with a faster screen can say: Performance, Copy.)
 //   flutter build web --release --wasm && node tool/web/frames.cjs [player.json]
@@ -11,7 +11,8 @@ const UA = 'Mozilla/5.0 (Linux; Android 16; Pixel 9 Pro) AppleWebKit/537.36 (KHT
 let bad = 0;
 const say = (ok, what, more = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'BAD ', what, ok ? '' : more); };
 
-async function open(browser, on, ua = UA, change = (js) => js) {
+// [frames]: what's stored about it (null: nothing, as for everyone).
+async function open(browser, frames, ua = UA, change = (js) => js, seed = () => {}) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, userAgent: ua });
   await ctx.route('**/*', (r) => {
     const u = new URL(r.request().url());
@@ -27,17 +28,20 @@ async function open(browser, on, ua = UA, change = (js) => js) {
     sessionStorage.seeded = 1;
     localStorage.setItem('duel.moved', '1');
     for (const k in p) localStorage.setItem(k, p[k]);
-    if (v) localStorage.setItem('duel.frames', 'on');
-  }, [player, on]);
+    if (v) localStorage.setItem('duel.frames', v);
+  }, [player, frames]);
+  await ctx.addInitScript(seed);
   const page = await ctx.newPage(), errors = [];
   // (Firebase is out of reach here.)
   page.on('pageerror', (e) => /firebase/.test(e) || errors.push(String(e)));
+  let starts = 0;
+  page.on('domcontentloaded', () => starts++);
   await page.goto(AT + '/');
   await page.waitForTimeout(8000);
   // Past the day's bonus.
   await page.mouse.click(206, 556);
   await page.waitForTimeout(2500);
-  return { ctx, page, errors, state: () => page.evaluate(() => ({ ...window.duelFrames, set: 0, w: [document, ...[...document.querySelectorAll('*')].map((e) => e.shadowRoot)].map((r) => r?.querySelector('flt-canvas-container canvas')?.width).find(Boolean) })) };
+  return { ctx, page, errors, starts: () => starts, state: () => page.evaluate(() => ({ ...window.duelFrames, set: 0, w: [document, ...[...document.querySelectorAll('*')].map((e) => e.shadowRoot)].map((r) => r?.querySelector('flt-canvas-container canvas')?.width).find(Boolean) })) };
 }
 // How different two pictures are: the share of pixels far apart.
 const apart = (page, a, b) => page.evaluate(async ([a, b]) => {
@@ -52,11 +56,11 @@ const wheel = async (page, by) => { await page.mouse.move(206, 600); for (let i 
 
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
-  const [plain, fast] = await Promise.all([open(browser, false), open(browser, true)]);
+  const [plain, fast] = await Promise.all([open(browser, 'off'), open(browser, null)]);
   let s = await plain.state();
-  say(s.offered && !s.on && s.shown === 0, 'off unless chosen, offered on Android', JSON.stringify(s));
+  say(s.offered && !s.on && s.shown === 0, 'off when chosen, offered on Android', JSON.stringify(s));
   s = await fast.state();
-  say(s.on && s.clock === 'worker' && s.shown > 0 && s.hz > 40, 'on: beats and pictures through the worker', JSON.stringify(s));
+  say(s.on && s.clock === 'worker' && s.shown > 0 && s.hz > 40, 'on by itself: beats and pictures through the worker', JSON.stringify(s));
   let d = await apart(plain.page, await plain.page.screenshot(), await fast.page.screenshot());
   say(d < 0.02, 'home looks the same', d);
   if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, await fast.page.screenshot());
@@ -98,18 +102,37 @@ const wheel = async (page, by) => { await page.mouse.move(206, 600); for (let i 
   await fast.ctx.close();
   await plain.ctx.close();
 
+  const broken = (js) => js.replace('} else if (m.picture) {', '$& throw new Error("broken");');
   // A worker that never beats: the page's own frames take over.
-  const mute = await Promise.all([
-    open(browser, true, UA, (js) => js.replace('postMessage({ t: performance.timeOrigin', 'if (0) $&')),
-    open(browser, true, UA, (js) => js.replace('} else if (m.picture) {', '$& throw new Error("broken");')),
-  ]);
+  const some = [
+    () => open(browser, null, UA, (js) => js.replace('postMessage({ t: performance.timeOrigin', 'if (0) $&')),
+    () => open(browser, null, UA, broken),
+    // Broken, and nothing can be stored: once round, not for ever.
+    () => open(browser, null, UA, broken, () => {
+      Storage.prototype.setItem = () => { throw new Error('full'); };
+    }),
+    // A desktop, and Chrome on Android a day after it couldn't keep up.
+    () => open(browser, null, UA.replace('Linux; Android 16; Pixel 9 Pro', 'X11; Linux x86_64').replace(' Mobile', '')),
+    () => open(browser, 'rest ' + (Date.now() - 864e5)),
+    () => open(browser, 'rest ' + (Date.now() - 30 * 864e5)),
+  ];
+  // (Two at a time: more, and a slow computer hasn't opened them yet.)
+  const mute = [];
+  for (let i = 0; i < some.length; i += 2) mute.push(...(await Promise.all(some.slice(i, i + 2).map((f) => f()))));
   s = await mute[0].state();
   const was = await mute[0].page.screenshot();
   await wheel(mute[0].page, 60);
   d = await apart(mute[0].page, was, await mute[0].page.screenshot());
   say(s.clock === 'page' && d > 0.05, 'a silent worker: the page carries on', JSON.stringify(s) + d);
   s = await mute[1].state();
-  say(!s.on && (await mute[1].page.evaluate(() => localStorage.getItem('duel.frames'))) === 'off', 'a broken worker: off, and Duel starts again', JSON.stringify(s));
+  say(!s.on && (await mute[1].page.evaluate(() => localStorage.getItem('duel.frames'))).startsWith('rest '), 'a broken worker: noted, and Duel starts again without', JSON.stringify(s));
+  s = await mute[2].state();
+  const starts = mute[2].starts();
+  say(!s.on && s.resting && s.w && starts === 2, 'broken with no storage: starts again once', starts + JSON.stringify(s));
+  say(!(await mute[3].state()).on, 'not on a desktop');
+  s = await mute[4].state();
+  say(!s.on && s.resting, 'resting for two weeks after a struggle', JSON.stringify(s));
+  say((await mute[5].state()).on, 'then it tries again');
   await browser.close();
   process.exit(bad ? 1 : 0);
 })();

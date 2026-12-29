@@ -60,13 +60,12 @@ Decisions: `docs/WEB.md`. Read this before touching web or desktop code.
   deep linking hands the path over as a route); `assetlinks.json` needs
   Play's app signing SHA-256 (in). Referee CORS: `server/lib/src/cors.dart`.
 
-## Faster frames (a trial, 1.14.7)
+## Full speed in Chrome on Android (a trial in 1.14.7, for everyone since 1.18)
 
 Chrome on Android sends a page 60 frames a second at most, on any screen
 (`kThrottleMainFrameTo60Hz` in Chromium's `cc/base/features.cc`, on by
 default there); a worker's `requestAnimationFrame` isn't held
-(`kThrottleOffscreenCanvasTo60Hz`, off). `web/frames.js`, when
-`localStorage['duel.frames']` is `on`, stands in for the page's
+(`kThrottleOffscreenCanvasTo60Hz`, off). `web/frames.js` stands in for the page's
 `requestAnimationFrame` and for Flutter's on-screen canvas context, so
 Flutter itself is unchanged; look at both again when Flutter moves
 (`frame_service.dart`, `render_canvas.dart`). It relies on how Chrome
@@ -79,8 +78,13 @@ through `pointerrawupdate`, whose `clientY` is measured from the outer page's
 top when Duel is in an iframe (a Chrome bug, reproduced in 143; the Dingo
 Digital app shows Duel that way): `frames.js` learns the difference from the
 `pointermove` of the same moment. `tool/web/frames_nested.cjs` checks it.
-`tool/web/frames_sim.cjs` runs the real script on a pretend 120 Hz clock and
-measures how even the steps are. Check: `tool/web/frames.cjs`; the real rate only shows on a
+`tool/web/frames_sim.cjs` runs the real script on a pretend 120 Hz clock,
+measures how even the steps are, and plays a minute on phones that can and
+can't keep up. It's on wherever Chrome holds pages, unless
+`localStorage['duel.frames']` is `off` (the switch in Performance). A worker
+that breaks, or a phone that stays late for about ten seconds of moving, goes
+back to 60 and is noted (`rest <ms>`) for two weeks; `on` (chosen by hand) is
+never undone for lateness. Check: `tool/web/frames.cjs`; the real rate only shows on a
 phone (Performance > Copy: "Faster frames" and "drawn at N Hz").
 
 **Inside dingodigital.app** (its installed app shows Duel in an iframe):

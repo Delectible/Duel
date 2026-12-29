@@ -928,6 +928,13 @@ Bots first; online with a party comes later (each needs the referee).
 - [~] **92.8 Debug**: "Meet every condition" for the store's Gameplay shelf,
   and putting a bought item back.
 
+- [~] **92.9 Full speed for everyone in the browser** (Luca, through the
+  hub: "default to the 120hz screen rate and implement fallbacks, the same
+  way TONIGHT does"): the trial of 83.1 is on by default in Chrome on
+  Android. New fallbacks: a phone that keeps coming late goes back to 60 on
+  the spot and tries again after two weeks; a browser that can't store
+  anything no longer risks starting over and over. `web/frames.js`.
+
 ### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
 
 - [x] **91.1 Improve your game, overhauled**: one screen for all 15 games

@@ -1,4 +1,4 @@
-// The faster-frames trial with Duel as a page inside another, 65 px down (as
+// Full speed (web/frames.js) with Duel as a page inside another, 65 px down (as
 // the Dingo Digital app shows it), and on its own: a finger's moves, as
 // Flutter hears them, are where the finger is and never jump at the end (2 px, where it
 // stops dead, is the guess ahead).
