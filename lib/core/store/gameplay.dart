@@ -58,7 +58,8 @@ const extraHard = GameplayItem(
   points: [
     'A fourth level, for every game with bots',
     'Fiercest at Spades, Hearts and Goofspiel',
-    'Close to Hard at Farkle, Mahjong and poker',
+    'Learns your habits at BS, Liar\'s Dice and Goofspiel',
+    'Poker from memory: no reads, no odds',
   ],
   price: 10000,
   icon: Icons.local_fire_department_rounded,

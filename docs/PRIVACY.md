@@ -1,6 +1,6 @@
 # Duel privacy policy
 
-_Last updated: 26 December 2026_
+_Last updated: 29 December 2026_
 
 Duel is an app for playing card games against other people online or
 against a bot. To run online games it keeps a small amount of data about
@@ -26,7 +26,8 @@ friends. We keep:
   report with your balance, for the moderators;
 - the **name and face** you chose in your profile, shown to the people in
   your party, and to anyone looking at a cash table while you sit at it
-  (cash tables are shared by everyone with the app);
+  (cash tables are shared by everyone with the app). If you bought
+  Rankings in the store, your rank in each game goes along with your face;
 - your **app version, platform** (Android / iOS / web), whether the app is
   **open**, **when it was last open** and **what you're doing in it**
   (home, a party, which game), so friends can see you're around and
@@ -139,8 +140,8 @@ phone's or browser's settings; a token that stops working is deleted.
 **Your account on all your devices.** So that your phone, a tablet and
 a browser can all be you, the server keeps a copy of your account: your
 name and face, the things you own, your game record and stats, your
-notebook (records, the people you've played and what they did,
-achievements, streaks), your settings (theme, card back, music and
+notebook (records, ranks and mastery, how you play, the people you've
+played and what they did, achievements, streaks), your settings (theme, card back, music and
 sound, volumes, currency, recent stakes) and a Tournament or Boss Tables
 game in progress. Only you (your devices) can read it. It's saved a few
 seconds after it changes and read when Duel opens. Linking a device uses a

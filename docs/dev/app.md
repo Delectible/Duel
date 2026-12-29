@@ -8,6 +8,21 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
   `engine/x.dart` means `packages/duel_engine/lib/<game>/x.dart`; import it
   as `package:duel_engine/<game>/x.dart`. Never import Flutter there.
 
+- **Mastery** (`core/recap/mastery.dart`, tasks in each `<game>_notes.dart`):
+  ten layers of three tasks per game, counted by `Notebook.write` from the
+  `GameRecap` (traits, place, level); only the layer you're on counts.
+  Shown by `MasteryTasks` / `MasteryRing` (preview, record, your own player
+  card) and `GameGains` (end card). A new game needs its 30 tasks and an
+  entry in `rankedGames`; `test/recap/mastery_rating_test.dart` checks both.
+- **Ranks** (`core/recap/rating.dart`): Elo per game against everyone at
+  the table, always kept, shown once `account.hasRanks`. `Ratings.scales`
+  is measured (`tool/balance/ratings.dart`): redo it when bots change.
+  Yours goes online inside your face (`Account.shownFace`), for show only.
+- **Player card** (`core/recap/player_card.dart`): wrap a seat in
+  `PlayerTap`. Poker has its own (`showReadCard`).
+- **Gameplay store items** (`core/store/gameplay.dart`) can ask for a
+  record (`needs`) and hide what they are (`before`). Debug > Gameplay shop
+  meets every condition.
 - **Extra Hard** (`Difficulty.extraHard`, bought once: `Account.hasExtraHard`):
   each bot works its move out in a `Thought` (`thought.dart`: small steps,
   `best` so far, `finish()` for the referee), mostly `Playouts` over deals
