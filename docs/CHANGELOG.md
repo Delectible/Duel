@@ -954,12 +954,13 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 93. Full speed for everyone in the browser (requested 2026-12-29)
 
-- [~] **93.1 The screen's own rate by default** (Luca, through the hub:
+- [x] **93.1 The screen's own rate by default** (Luca, through the hub:
   "default to the 120hz screen rate and implement fallbacks, the same way
   TONIGHT does"): the trial of 83.1 is on by default in Chrome on Android.
   New fallbacks: a phone that keeps coming late goes back to 60 on the spot
   and tries again after two weeks; a browser that can't store anything no
   longer risks starting over and over. `web/frames.js`.
+  → 1.17.1 · 2026-12-29 · e80d11e
 
 ### 91. The big polish: poker rooms, store, tips, a fourth level (requested 2026-12-26)
 
