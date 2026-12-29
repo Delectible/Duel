@@ -102,9 +102,16 @@ MasteryStep? masteryAfter(Mastery m, List<List<MasteryTask>> all, GameRecap game
 abstract final class Tasks {
   static int _t(GameRecap g, String key) => g.you?.traits[key] ?? 0;
 
-  /// Beat bots of at least [level] (people always count).
-  static bool beat(GameRecap g, int level) =>
-      g.youWon && (g.difficulty == null || g.difficulty!.index >= level);
+  /// Against bots of at least [level]: people always count, and online,
+  /// with only the party's bots there, their own level does.
+  static bool against(GameRecap g, int level) {
+    if (g.difficulty case final d?) return d.index >= level;
+    final others = g.players.where((p) => !p.you);
+    return others.any((p) => !p.bot) || others.every((p) => (p.level?.index ?? 1) >= level);
+  }
+
+  /// Won [against] bots of at least [level].
+  static bool beat(GameRecap g, int level) => g.youWon && against(g, level);
 
   static MasteryTask play(String text, int n) => MasteryTask(text, (_, _) => 1, need: n);
   static MasteryTask win(String text, int n) => MasteryTask(text, (g, _) => g.youWon ? 1 : 0, need: n);
@@ -116,9 +123,9 @@ abstract final class Tasks {
   static MasteryTask winsInARow(String text, int n, {int level = 0}) =>
       MasteryTask.inARow(text, (g, _) => beat(g, level) ? 1 : 0, need: n);
 
-  /// [key] adds up to [n] over games.
-  static MasteryTask total(String text, String key, int n) =>
-      MasteryTask(text, (g, _) => _t(g, key), need: n);
+  /// [key] adds up to [n] over games (against bots of [level]).
+  static MasteryTask total(String text, String key, int n, {int level = 0}) =>
+      MasteryTask(text, (g, _) => against(g, level) ? _t(g, key) : 0, need: n);
 
   /// [key] reaches [least] in one game, [times] over.
   static MasteryTask inOne(String text, String key, int least, {int times = 1}) =>

@@ -213,6 +213,11 @@ class OnlineLink {
     return seat < bots.length && bots[seat] is Map;
   }
 
+  /// The level of the bot at [local] (null: a person).
+  Difficulty? levelOf(int local) => isBot(local)
+      ? Difficulty.parse((((_match?['bots'] as List?)![order![pos(local)]]! as Map)['difficulty']))
+      : null;
+
   List<Map<Object?, Object?>> get moves =>
       ((state['moves'] as List?) ?? const []).cast<Map<Object?, Object?>>();
 

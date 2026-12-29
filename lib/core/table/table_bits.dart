@@ -60,6 +60,22 @@ class DealIn extends StatelessWidget {
   }
 }
 
+/// Takes no taps while cards are dealt in over it, so one meant for a card
+/// still on its way isn't a tap on this. Key it by the deal.
+class OnceDealt extends StatelessWidget {
+  const OnceDealt({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: Motion.of(const Duration(milliseconds: 1000)),
+    builder: (context, t, child) => IgnorePointer(ignoring: t < 1, child: child),
+    child: child,
+  );
+}
+
 /// Pops in with a bounce.
 class Pop extends StatelessWidget {
   const Pop({super.key, required this.child});

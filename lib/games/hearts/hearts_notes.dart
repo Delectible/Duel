@@ -1,43 +1,69 @@
+import 'dart:math';
+
 import 'package:duel_engine/cards.dart';
 import 'package:duel_engine/hearts/hearts.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Hearts, from the event log (every
 /// trick is public): 'hands' played, 'points' taken in tricks, 'hearts'
 /// and 'queens' taken, 'clean' hands (none at all), 'moons' shot, high
 /// hearts led (Jack up, 'ledHigh'), 'given' (Queens thrown on someone
-/// else's trick) and 'under' (moons shot at them).
+/// else's trick) and 'under' (moons shot at them). Also Queens given to
+/// whoever was winning ('givenLead'), clean hands in a row ('cleanRun'),
+/// hands without a single trick ('noTrick'), the score they ended on
+/// ('score') and how far under the next best ('ahead').
 List<Traits> heartsTraits(Hearts g) {
   final n = g.players;
   final t = [for (var p = 0; p < n; p++) <String, int>{}];
   void add(int p, String k, [int by = 1]) => t[p][k] = (t[p][k] ?? 0) + by;
+  final before = List.filled(n, 0), tricks = List.filled(n, 0), run = List.filled(n, 0);
   for (final e in g.events) {
     switch (e) {
       case TrickTaken(:final player, :final cards):
         final (leader, led) = cards.first;
+        tricks[player]++;
         if (led.suit == Suit.hearts && led.rank >= 11) add(leader, 'ledHigh');
         for (final (p, c) in cards) {
           if (c.suit == Suit.hearts) add(player, 'hearts');
           if (c == Hearts.queen) {
             add(player, 'queens');
-            if (p != player) add(p, 'given');
+            if (p != player) {
+              add(p, 'given');
+              final others = [
+                for (var q = 0; q < n; q++)
+                  if (q != p) before[q],
+              ];
+              if (before[player] == others.reduce(min)) add(p, 'givenLead');
+            }
           }
         }
-      case HandScored(:final taken, :final moon):
+      case HandScored(:final taken, :final moon, :final scores):
         for (var p = 0; p < n; p++) {
           add(p, 'hands');
           if (taken[p] > 0) add(p, 'points', taken[p]);
           if (taken[p] == 0) add(p, 'clean');
           if (moon != null) add(p, p == moon ? 'moons' : 'under');
+          run[p] = taken[p] == 0 ? run[p] + 1 : 0;
+          t[p]['cleanRun'] = max(t[p]['cleanRun'] ?? 0, run[p]);
+          if (tricks[p] == 0) add(p, 'noTrick');
         }
+        before.setAll(0, scores);
+        tricks.fillRange(0, n, 0);
       case Passed() || Played() || HeartsBroken() || GameWon():
         break;
     }
   }
   for (var p = 0; p < n; p++) {
     t[p]['games'] = 1;
+    t[p]['score'] = g.scores[p];
+    final next = [
+      for (var q = 0; q < n; q++)
+        if (q != p) g.scores[q],
+    ].reduce(min);
+    t[p]['ahead'] = max(0, next - g.scores[p]);
     if (g.winners?.contains(p) ?? false) t[p]['wins'] = 1;
   }
   return t;
@@ -166,6 +192,75 @@ class HeartsNotes extends GameNotes {
       weight: 0.7,
       tooHigh: Fix('Lead hearts low', 'When you lead a heart, lead your lowest.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.total('Take no points in a hand', 'clean', 1),
+      Tasks.total('Give someone else the Queen of spades', 'given', 1),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Take no points in 4 hands', 'clean', 4),
+      Tasks.games('Finish in the top two, twice', (g, t) => (g.you?.place ?? 9) <= 2, n: 2),
+    ],
+    [
+      Tasks.win('Win 2 games', 2),
+      Tasks.total('Give someone else the Queen of spades 4 times', 'given', 4),
+      Tasks.inOne('Take no points in two hands of one game', 'clean', 2),
+    ],
+    [
+      Tasks.winAt('Win 2 games against Normal bots or better', 1, 2),
+      Tasks.inOne('Take no points in two hands in a row', 'cleanRun', 2),
+      Tasks.games('Finish 2 games without ever taking the Queen', (g, t) => (t['queens'] ?? 0) == 0, n: 2),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Normal bots or better', 1, 3),
+      Tasks.total('Shoot the moon', 'moons', 1),
+      Tasks.total('Give the Queen to whoever is winning, 3 times', 'givenLead', 3),
+    ],
+    [
+      Tasks.winAt('Win 2 games against Hard bots or better', 2, 2),
+      Tasks.inOne('Take no points in three hands of one game', 'clean', 3),
+      Tasks.games(
+        'Win 2 games without ever taking the Queen',
+        (g, t) => g.youWon && (t['queens'] ?? 0) == 0,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win two games in a row against Normal bots or better', 2, level: 1),
+      Tasks.games('Win a game by 10 points or more', (g, t) => g.youWon && (t['ahead'] ?? 0) >= 10),
+      Tasks.total('Get through 4 hands without taking a trick', 'noTrick', 4),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Hard bots or better', 2, 4),
+      Tasks.games('Finish a game with 10 points or fewer', (g, t) => (t['score'] ?? 0) <= 10),
+      Tasks.total('Give the Queen to whoever is winning, 6 times', 'givenLead', 6),
+    ],
+    [
+      Tasks.winAt('Win 6 games against Hard bots or better', 2, 6),
+      Tasks.inOne('Take no points in three hands in a row', 'cleanRun', 3),
+      Tasks.games(
+        'Beat Hard bots or better without ever taking the Queen, twice',
+        (g, t) => Tasks.beat(g, 2) && (t['queens'] ?? 0) == 0,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win two games in a row against Hard bots or better', 2, level: 2),
+      Tasks.games(
+        'Beat Hard bots or better with 10 points or fewer, twice',
+        (g, t) => Tasks.beat(g, 2) && (t['score'] ?? 0) <= 10,
+        n: 2,
+      ),
+      Tasks.games(
+        'Shoot the moon and win against Hard bots or better',
+        (g, t) => Tasks.beat(g, 2) && (t['moons'] ?? 0) > 0,
+      ),
+    ],
   ];
 
   @override

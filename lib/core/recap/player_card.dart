@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../features/friends/add_friend.dart';
 import '../account/account.dart';
 import '../avatars/faces.dart';
+import '../theme/desktop.dart';
 import '../theme/sheet.dart';
 import '../theme/toon.dart';
 import 'mastery_view.dart';
@@ -39,6 +40,8 @@ class PlayerTap extends StatelessWidget {
     this.you = false,
     this.bot = true,
     this.level,
+    this.on = true,
+    this.behavior = HitTestBehavior.opaque,
   });
 
   final TableInfo table;
@@ -47,16 +50,34 @@ class PlayerTap extends StatelessWidget {
 
   /// This bot's own level, where they differ.
   final Difficulty? level;
+
+  /// Off while a tap on this seat means something else (choosing them).
+  final bool on;
+
+  /// [HitTestBehavior.deferToChild]: only what's drawn, for a seat with
+  /// something to tap showing between its parts.
+  final HitTestBehavior behavior;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: you ? 'You' : 'About ${who.name}',
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => showPlayerCard(context, table: table, who: who, you: you, bot: bot, level: level),
-      child: child,
+    button: on ? true : null,
+    label: !on
+        ? null
+        : you
+        ? 'You'
+        : 'About ${who.name}',
+    // (Not `.clickable`: that lets a tap through to what's around it.)
+    child: MouseRegion(
+      cursor: on ? SystemMouseCursors.click : MouseCursor.defer,
+      hitTestBehavior: behavior,
+      child: GestureDetector(
+        behavior: behavior,
+        onTap: on
+            ? () => showPlayerCard(context, table: table, who: who, you: you, bot: bot, level: level)
+            : null,
+        child: child,
+      ),
     ),
   );
 }
@@ -218,7 +239,10 @@ class _RankPanel extends StatelessWidget {
               ],
             ),
           ),
-          Text(number == null ? '–' : '$number', style: Toon.text(24, weight: FontWeight.w800)),
+          TextCap(
+            max: 1.4,
+            child: Text(number == null ? '–' : '$number', style: Toon.text(24, weight: FontWeight.w800)),
+          ),
         ],
       ),
     );

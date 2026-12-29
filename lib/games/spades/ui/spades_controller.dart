@@ -129,10 +129,12 @@ class SpadesController extends ChangeNotifier implements Resumable {
           RecapPlayer(
             who: personas[p],
             place: place[p],
+            team: teams ? game.team(p) : null,
             line: '${game.scores[game.team(p)]} pts',
             traits: traits[p],
             you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
+            level: link?.levelOf(p),
           ),
       ],
     );

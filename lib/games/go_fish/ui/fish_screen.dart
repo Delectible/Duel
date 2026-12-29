@@ -15,6 +15,8 @@ import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/poke.dart';
+import '../../../core/recap/player_card.dart';
+import '../fish_notes.dart';
 import '../../../core/theme/toon.dart';
 import 'package:duel_engine/go_fish/go_fish.dart';
 import 'fish_controller.dart';
@@ -274,6 +276,24 @@ const _opponentSpotsWide = <int, List<Offset>>{
 
 const _pondSpot = Offset(0.5, 0.5);
 const _youSpot = Offset(0.5, 0.94);
+
+/// Seat [p] on the table: a tap says who's there ([PlayerTap]).
+Widget _about(FishController c, int p, Widget child, {bool on = true}) => PlayerTap(
+  table: TableInfo(
+    gameId: 'gofish',
+    title: 'Go Fish',
+    notes: const FishNotes(),
+    difficulty: c.link == null ? c.difficulty : null,
+    color: Toon.blue,
+  ),
+  who: c.personas[p],
+  you: c.isYou(p),
+  bot: c.link?.isBot(p) ?? p != 0,
+  level: c.link?.levelOf(p),
+  on: on,
+  behavior: HitTestBehavior.deferToChild,
+  child: child,
+);
 
 class _Table extends StatelessWidget {
   const _Table({required this.c});
@@ -593,85 +613,90 @@ class _Opponent extends StatelessWidget {
               c.askPlayer(player);
             }
           : null,
-      child: SizedBox(
-        width: 108,
-        height: 132,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.topCenter,
-          children: [
-            Positioned(
-              top: 0,
-              child: SizedBox(
-                width: 108,
-                height: 44,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    for (var i = 0; i < shown; i++)
-                      Transform.translate(
-                        offset: Offset((i - (shown - 1) / 2) * 9, ((i - (shown - 1) / 2).abs()) * 1.5),
-                        child: Transform.rotate(
-                          angle: (i - (shown - 1) / 2) * 0.12,
-                          child: DealIn(
-                            key: ValueKey('o${c.round}-$player-$i'),
-                            delay: i * 90 + player * 30,
-                            child: const CardView(card: null, width: 23, faceUp: false),
+      child: _about(
+        c,
+        player,
+        on: !pickable,
+        SizedBox(
+          width: 108,
+          height: 132,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.topCenter,
+            children: [
+              Positioned(
+                top: 0,
+                child: SizedBox(
+                  width: 108,
+                  height: 44,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      for (var i = 0; i < shown; i++)
+                        Transform.translate(
+                          offset: Offset((i - (shown - 1) / 2) * 9, ((i - (shown - 1) / 2).abs()) * 1.5),
+                          child: Transform.rotate(
+                            angle: (i - (shown - 1) / 2) * 0.12,
+                            child: DealIn(
+                              key: ValueKey('o${c.round}-$player-$i'),
+                              delay: i * 90 + player * 30,
+                              child: const CardView(card: null, width: 23, faceUp: false),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              top: 28,
-              child: AnimatedContainer(
-                duration: Motion.of(const Duration(milliseconds: 200)),
-                padding: EdgeInsets.all(pickable ? 5 : 3),
-                decoration: BoxDecoration(
-                  color: ring,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Toon.ink, width: Toon.outline),
-                  boxShadow: [BoxShadow(color: Toon.ink, offset: const Offset(0, 3))],
-                ),
-                child: Face(c.personas[player], size: 44),
-              ),
-            ),
-            Positioned(
-              top: 86,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: Toon.box(Toon.card, radius: 10, shadow: 2),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(c.personas[player].name, style: Toon.text(12)),
-                    Text(
-                      '$n card${n == 1 ? '' : 's'} · ${g.books[player].length} bk',
-                      style: Toon.text(11, weight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (pickable)
-              Positioned(
-                top: 18,
-                right: -6,
-                child: Pop(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: Toon.box(Toon.yellow, radius: 8, shadow: 2),
-                    child: Text(
-                      // On a desktop: the key that asks them.
-                      Desktop.hints ? 'Ask · $player' : 'Ask',
-                      style: Toon.text(12, weight: FontWeight.w700, color: Toon.inkLight),
-                    ),
+                    ],
                   ),
                 ),
               ),
-          ],
+              Positioned(
+                top: 28,
+                child: AnimatedContainer(
+                  duration: Motion.of(const Duration(milliseconds: 200)),
+                  padding: EdgeInsets.all(pickable ? 5 : 3),
+                  decoration: BoxDecoration(
+                    color: ring,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Toon.ink, width: Toon.outline),
+                    boxShadow: [BoxShadow(color: Toon.ink, offset: const Offset(0, 3))],
+                  ),
+                  child: Face(c.personas[player], size: 44),
+                ),
+              ),
+              Positioned(
+                top: 86,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: Toon.box(Toon.card, radius: 10, shadow: 2),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(c.personas[player].name, style: Toon.text(12)),
+                      Text(
+                        '$n card${n == 1 ? '' : 's'} · ${g.books[player].length} bk',
+                        style: Toon.text(11, weight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (pickable)
+                Positioned(
+                  top: 18,
+                  right: -6,
+                  child: Pop(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: Toon.box(Toon.yellow, radius: 8, shadow: 2),
+                      child: Text(
+                        // On a desktop: the key that asks them.
+                        Desktop.hints ? 'Ask · $player' : 'Ask',
+                        style: Toon.text(12, weight: FontWeight.w700, color: Toon.inkLight),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     ).clickable;
@@ -748,10 +773,14 @@ class _Hand extends StatelessWidget {
                   right: 0,
                   top: -6,
                   child: Center(
-                    child: NamePlate(
-                      c.personas[0].name,
-                      line: '$n card${n == 1 ? '' : 's'}',
-                      color: c.game.turn == 0 && !c.game.isOver ? Toon.yellow : null,
+                    child: _about(
+                      c,
+                      0,
+                      NamePlate(
+                        c.personas[0].name,
+                        line: '$n card${n == 1 ? '' : 's'}',
+                        color: c.game.turn == 0 && !c.game.isOver ? Toon.yellow : null,
+                      ),
                     ),
                   ),
                 ),

@@ -16,6 +16,8 @@ import 'package:duel_engine/cards.dart';
 import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/recap/player_card.dart';
+import '../spades_notes.dart';
 import '../../../core/theme/toon.dart';
 import 'package:duel_engine/spades/spades.dart';
 import 'spades_controller.dart';
@@ -430,6 +432,24 @@ const _spotsWide = <int, List<Offset>>{
   4: [Offset(0.1, 0.46), Offset(0.5, 0.17), Offset(0.9, 0.46)],
 };
 
+/// Seat [p] on the table: a tap says who's there ([PlayerTap]).
+Widget _about(SpadesController c, int p, Widget child) => PlayerTap(
+  table: TableInfo(
+    gameId: 'spades',
+    title: 'Spades',
+    notes: const SpadesNotes(),
+    difficulty: c.link == null ? c.difficulty : null,
+    color: Toon.teal,
+  ),
+  who: c.personas[p],
+  you: c.isYou(p),
+  bot: c.link?.isBot(p) ?? p != 0,
+  level: c.link?.levelOf(p),
+
+  behavior: HitTestBehavior.deferToChild,
+  child: child,
+);
+
 class _Table extends StatelessWidget {
   const _Table({required this.c});
 
@@ -470,7 +490,7 @@ class _Table extends StatelessWidget {
           children.add(
             At(
               px(spots[p - 1]),
-              child: _Seat(c: c, player: p),
+              child: _about(c, p, _Seat(c: c, player: p)),
             ),
           );
         }
@@ -512,7 +532,10 @@ class _Table extends StatelessWidget {
           Positioned(
             left: 14,
             bottom: handHeight + 2,
-            child: _YourTag(c: c),
+            child: OnceDealt(
+              key: ValueKey('tag${c.round}'),
+              child: _about(c, 0, _YourTag(c: c)),
+            ),
           ),
         );
         children.add(

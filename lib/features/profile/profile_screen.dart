@@ -192,8 +192,8 @@ class _GameCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final record = account.notebook.record(game.id);
     final m = record.mastery;
-    final rate = stats.played == 0 ? '–' : '${(100 * stats.won / stats.played).round()}%';
     final ranked = account.hasRanks && rankedGames.containsKey(game.id);
+    final left = Ratings.placing - record.rating.games;
     final tasks = game.notes?.mastery ?? const [];
     final done = m.complete || tasks.isEmpty
         ? 0
@@ -203,7 +203,7 @@ class _GameCard extends StatelessWidget {
       child: Tappable(
         key: Key('record ${game.id}'),
         radius: Toon.radius,
-        onTap: () => showLeaderboard(context, game.id, game.name, notes: game.notes),
+        onTap: () => showLeaderboard(context, game.id, game.name, notes: game.notes, color: game.color),
         child: ToonBox(
           padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
           shadow: 3,
@@ -227,18 +227,12 @@ class _GameCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            game.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Toon.text(16.5, weight: FontWeight.w800),
-                          ),
-                        ),
-                        if (m.layer > 0) ...[
-                          const SizedBox(width: 6),
+                        Text(game.name, style: Toon.text(16.5, weight: FontWeight.w800)),
+                        if (m.layer > 0)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                             decoration: BoxDecoration(
@@ -250,35 +244,44 @@ class _GameCard extends StatelessWidget {
                               style: Toon.text(11.5, weight: FontWeight.w800, color: Toon.on(game.color)),
                             ),
                           ),
-                        ],
                       ],
                     ),
+                    // (The win rate is in the whole record.)
                     Text(
-                      '${stats.won} won of ${stats.played} · $rate'
+                      '${stats.won} won of ${stats.played}'
                       '${stats.net == 0 ? '' : ' · ${stats.net > 0 ? '+' : ''}${account.money(stats.net)}'}',
                       style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
                     ),
-                    if (tasks.isNotEmpty && !m.complete)
-                      Text(
-                        '$done of 3 done for ${Mastery.names[m.layer]}',
-                        style: Toon.text(13, weight: FontWeight.w600),
-                      ),
+                    if (tasks.isNotEmpty && !m.complete) ...[
+                      const SizedBox(height: 2),
+                      _NextLayer(done: done, name: Mastery.names[m.layer]),
+                    ],
                   ],
                 ),
               ),
               if (ranked) ...[
                 const SizedBox(width: 8),
-                Column(
-                  children: [
-                    Text(
-                      record.rating.placed ? '${record.rating.shown}' : '–',
-                      style: Toon.text(20, weight: FontWeight.w800).copyWith(height: 1.1),
-                    ),
-                    Text(
-                      'Rank',
-                      style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted),
-                    ),
-                  ],
+                TextCap(
+                  max: 1.3,
+                  child: Column(
+                    key: Key('rank ${game.id}'),
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (record.rating.placed) ...[
+                        Text(
+                          '${record.rating.shown}',
+                          style: Toon.text(20, weight: FontWeight.w800).copyWith(height: 1.1),
+                        ),
+                        Text('Rank', style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted)),
+                      ] else ...[
+                        Text('Rank in', style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted)),
+                        Text(
+                          '$left game${left == 1 ? '' : 's'}',
+                          style: Toon.text(13, weight: FontWeight.w800, color: Toon.muted),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ] else
                 Icon(Icons.chevron_right_rounded, color: Toon.muted, size: 22),
@@ -288,6 +291,38 @@ class _GameCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The three tasks as three ticks, and the title they lead to.
+class _NextLayer extends StatelessWidget {
+  const _NextLayer({required this.done, required this.name});
+
+  final int done;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$done of 3 tasks done. Next: $name',
+    child: ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var i = 0; i < 3; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: Icon(
+                i < done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                size: 15,
+                color: i < done ? Toon.green : Toon.muted,
+              ),
+            ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text('Next: $name', style: Toon.text(13, weight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Everything at once: games, wins and how many of all the mastery layers

@@ -17,6 +17,8 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/table/table_bits.dart';
+import '../../../core/recap/player_card.dart';
+import '../blitz_notes.dart';
 import '../../../core/theme/toon.dart';
 import 'blitz_controller.dart';
 import '../../../core/web/desktop.dart';
@@ -301,6 +303,24 @@ String _ordinal(int n) => switch (n) {
   3 => '3rd',
   _ => '${n}th',
 };
+
+/// Seat [p] on the table: a tap says who's there ([PlayerTap]).
+Widget _about(BlitzController c, int p, Widget child, {bool on = true}) => PlayerTap(
+  table: TableInfo(
+    gameId: 'blitz',
+    title: 'Blitz',
+    notes: const BlitzNotes(),
+    difficulty: c.link == null ? c.difficulty : null,
+    color: Toon.red,
+  ),
+  who: c.personas[p],
+  you: c.isYou(p),
+  bot: c.link?.isBot(p) ?? p != 0,
+  level: c.link?.levelOf(p),
+  on: on,
+  behavior: HitTestBehavior.deferToChild,
+  child: child,
+);
 
 /// The felt: everyone else's castles (one strip each), then yours with the
 /// deck and the discard pile.
@@ -745,7 +765,8 @@ class _Strip extends StatelessWidget {
           };
     final row = Row(
       children: [
-        who,
+        // (With a Blitz to aim, a tap anywhere on the strip aims it.)
+        _about(c, player, on: !target, who),
         const SizedBox(width: 6),
         Expanded(
           child: out

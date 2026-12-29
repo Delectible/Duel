@@ -131,20 +131,48 @@ class MasteryTasks extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      OneLine(
                         title.isEmpty ? 'Mastery' : title,
                         style: Toon.text(17, weight: FontWeight.w800).copyWith(height: 1.15),
                       ),
                       Text(
                         m.complete
                             ? 'All ${Mastery.layers} layers cleared. Nothing left to prove.'
-                            : '${layerWords(m)} · clears to ${Mastery.names[m.layer]}, '
-                                  '+${account.money(Mastery.rewards[m.layer])}',
+                            : layerWords(m),
                         style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
                       ),
                     ],
                   ),
                 ),
+                // What these three are worth: the next title and its pips.
+                if (!m.complete) ...[
+                  const SizedBox(width: 10),
+                  TextCap(
+                    max: 1.3,
+                    child: Column(
+                      key: const Key('next layer'),
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Next: ${Mastery.names[m.layer]}',
+                          style: Toon.text(13, weight: FontWeight.w800).copyWith(height: 1.3),
+                        ),
+                        const SizedBox(height: 2),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Toon.yellow,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '+${account.money(Mastery.rewards[m.layer])}',
+                            style: Toon.text(12.5, weight: FontWeight.w800, color: Toon.inkLight),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -192,9 +220,12 @@ class TaskLine extends StatelessWidget {
             const SizedBox(width: 8),
             SizedBox(width: 44, child: ToonMeter(value: done / task.need, height: 9)),
             const SizedBox(width: 6),
-            Text(
-              '$done/${task.need}',
-              style: Toon.text(12.5, weight: FontWeight.w700, color: Toon.muted),
+            TextCap(
+              max: 1.4,
+              child: Text(
+                '$done/${task.need}',
+                style: Toon.text(12.5, weight: FontWeight.w700, color: Toon.muted),
+              ),
             ),
           ],
         ],

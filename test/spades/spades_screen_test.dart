@@ -1,4 +1,5 @@
 import 'package:duel_engine/difficulty.dart';
+import 'package:duel/core/recap/recap_view.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/games/spades/ui/spades_screen.dart';
 import 'package:flutter/material.dart';
@@ -71,6 +72,11 @@ void main() {
         expect(hands, greaterThan(0));
         await shot(tester, 'spades_${bots}bots_over_$phone');
         expect(find.byKey(const Key('again')), findsOneWidget);
+        // Partners are one side in the recap (your partner isn't someone you
+        // beat); with two, everyone's alone.
+        final players = tester.widget<RecordGame>(find.byType(RecordGame).first).recap!.players;
+        final you = players.firstWhere((p) => p.you);
+        expect(players.where((p) => p.team != null && p.team == you.team).length, bots == 3 ? 2 : 0);
         expect(tester.takeException(), isNull);
       });
     }
