@@ -11,6 +11,8 @@ import '../../../core/cards/card_view.dart';
 import 'package:duel_engine/cards.dart';
 import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/recap/player_card.dart';
+import '../eights_notes.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
@@ -284,6 +286,24 @@ const _deckSpot = Offset(0.34, 0.55);
 const _pileSpot = Offset(0.64, 0.55);
 const _handSpot = Offset(0.5, 1.02);
 
+/// Seat [p] on the table: a tap says who's there ([PlayerTap]).
+Widget _about(EightsController c, int p, Widget child) => PlayerTap(
+  table: TableInfo(
+    gameId: 'crazy8',
+    title: 'Crazy Eights',
+    notes: const EightsNotes(),
+    difficulty: c.link == null ? c.difficulty : null,
+    color: Toon.orange,
+  ),
+  who: c.personas[p],
+  you: c.isYou(p),
+  bot: c.link?.isBot(p) ?? p != 0,
+  level: c.link?.levelOf(p),
+
+  behavior: HitTestBehavior.deferToChild,
+  child: child,
+);
+
 class _Table extends StatelessWidget {
   const _Table({required this.c});
 
@@ -329,7 +349,7 @@ class _Table extends StatelessWidget {
           children.add(
             _At(
               px(spots[p]),
-              child: _Opponent(c: c, player: p),
+              child: _about(c, p, _Opponent(c: c, player: p)),
             ),
           );
         }
@@ -837,10 +857,14 @@ class _Hand extends StatelessWidget {
                   right: 0,
                   top: -6,
                   child: Center(
-                    child: NamePlate(
-                      c.personas[0].name,
-                      line: '$n card${n == 1 ? '' : 's'}',
-                      color: turn ? Toon.yellow : null,
+                    child: _about(
+                      c,
+                      0,
+                      NamePlate(
+                        c.personas[0].name,
+                        line: '$n card${n == 1 ? '' : 's'}',
+                        color: turn ? Toon.yellow : null,
+                      ),
                     ),
                   ),
                 ),

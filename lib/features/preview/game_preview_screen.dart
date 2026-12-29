@@ -20,6 +20,7 @@ import '../../core/avatars/faces.dart';
 import '../../core/table/felts.dart';
 import '../../core/theme/sheet.dart';
 import '../../core/theme/split_page.dart';
+import '../../core/theme/desktop.dart';
 import '../../core/theme/toon.dart';
 import '../../games/bot_game_route.dart';
 import '../../games/catalog.dart';
@@ -97,7 +98,7 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
           color: Toon.card,
           radius: 12,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          onPressed: () => showLeaderboard(context, game.id, game.name, notes: game.notes),
+          onPressed: () => showLeaderboard(context, game.id, game.name, notes: game.notes, color: game.color),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -398,15 +399,19 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            header,
-                            const SizedBox(height: 10),
-                            chips,
-                            const SizedBox(height: 12),
-                            Expanded(child: board(null)),
-                          ],
+                        // (Its height is all there is: big text stops here.)
+                        child: TextCap(
+                          max: 1.5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              header,
+                              const SizedBox(height: 10),
+                              chips,
+                              const SizedBox(height: 12),
+                              Expanded(child: board(null)),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -572,7 +577,8 @@ class _GamePreviewScreenState extends State<GamePreviewScreen> {
                     key: const Key('preview leaderboard'),
                     icon: Icons.leaderboard_rounded,
                     label: 'Leaderboard',
-                    onTap: () => showLeaderboard(context, game.id, game.name, notes: game.notes),
+                    onTap: () =>
+                        showLeaderboard(context, game.id, game.name, notes: game.notes, color: game.color),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -623,7 +629,7 @@ class _Chip extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: Toon.fg),
         const SizedBox(width: 6),
-        Text(text, style: Toon.text(14)),
+        Flexible(child: Text(text, style: Toon.text(14))),
       ],
     ),
   );
@@ -643,7 +649,10 @@ class _ChoicePicker extends StatelessWidget {
     children: [
       Icon(choice.showValues ? Icons.flag_rounded : Icons.tune_rounded, size: 20, color: Toon.fg),
       const SizedBox(width: 6),
-      Text(choice.label, style: Toon.text(16, weight: FontWeight.w700)),
+      TextCap(
+        max: 1.4,
+        child: Text(choice.label, style: Toon.text(16, weight: FontWeight.w700)),
+      ),
       if (choice.info != null)
         IconButton(
           key: const Key('choice info'),

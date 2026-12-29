@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:duel_engine/spades/spades.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Spades, hand by hand from the event
@@ -8,7 +11,10 @@ import '../../core/recap/recap.dart';
 /// (bids of 1 or more), tricks 'bid' and 'took' on them, 'exact' bids,
 /// 'over' (overtricks: bags) and 'under' (tricks short), 'sets' (your side
 /// missed the contract), Nils ('nils', 'nilsMade'), bag penalties
-/// ('bagHits') and 'made' (your side made its contract).
+/// ('bagHits') and 'made' (your side made its contract). Also bids of five
+/// or more made ('bigMade'), the other side's missed ones ('setThem'), a
+/// partner's Nil made ('covered'), and the furthest behind on points
+/// ('behind').
 List<Traits> spadesTraits(Spades g) {
   final n = g.players;
   final t = [for (var p = 0; p < n; p++) <String, int>{}];
@@ -28,6 +34,11 @@ List<Traits> spadesTraits(Spades g) {
           final team = results.firstWhere((r) => r.team == g.team(p));
           add(p, 'hands');
           if (team.bagPenalty < 0) add(p, 'bagHits');
+          final other = results.firstWhere((r) => r.team != g.team(p));
+          if (!other.made) add(p, 'setThem');
+          final gap = other.score - team.score;
+          if (gap > (t[p]['behind'] ?? 0)) t[p]['behind'] = gap;
+          if (g.partner(p) case final q? when bids[q] == 0 && took[q] == 0) add(p, 'covered');
           if (bid == 0) {
             add(p, 'nils');
             if (took[p] == 0) add(p, 'nilsMade');
@@ -40,6 +51,7 @@ List<Traits> spadesTraits(Spades g) {
           if (took[p] > bid) add(p, 'over', took[p] - bid);
           if (took[p] < bid) add(p, 'under', bid - took[p]);
           add(p, team.made ? 'made' : 'sets');
+          if (bid >= 5 && took[p] >= bid && team.made) add(p, 'bigMade');
         }
         bids.fillRange(0, n, null);
         took.fillRange(0, n, 0);
@@ -49,10 +61,14 @@ List<Traits> spadesTraits(Spades g) {
   }
   for (var p = 0; p < n; p++) {
     t[p]['games'] = 1;
+    t[p]['ahead'] = max(0, g.scores[g.team(p)] - g.scores[1 - g.team(p)]);
     if (g.winner != null && g.team(p) == g.winner) t[p]['wins'] = 1;
   }
   return t;
 }
+
+/// Every bid of yours made, Nils too.
+bool _kept(Traits t) => (t['sets'] ?? 0) == 0 && (t['nils'] ?? 0) == (t['nilsMade'] ?? 0);
 
 class SpadesNotes extends GameNotes {
   const SpadesNotes();
@@ -164,6 +180,81 @@ class SpadesNotes extends GameNotes {
       low: 0.6,
       tooLow: Fix('Nil needs low cards', 'Bid Nil only with no Ace, no King and three low spades at most.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Make your bid in 3 hands', 'made', 3),
+      Tasks.total('Take exactly the tricks you bid', 'exact', 1),
+    ],
+    [
+      Tasks.play('Play 3 games', 3),
+      Tasks.total('Make a bid of 5 or more', 'bigMade', 1),
+      Tasks.total('Make the other side miss a bid', 'setThem', 1),
+    ],
+    [
+      Tasks.winAt('Win 2 games against Normal bots or better', 1, 2),
+      Tasks.total('Take exactly the tricks you bid in 6 hands', 'exact', 6),
+      Tasks.games('Win a game without missing a bid', (g, t) => g.youWon && _kept(t)),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Normal bots or better', 1, 4),
+      Tasks.total('Make a Nil', 'nilsMade', 1),
+      Tasks.total('Make the other side miss 3 bids', 'setThem', 3),
+    ],
+    [
+      Tasks.winsInARow('Win two games in a row against Normal bots or better', 2, level: 1),
+      Tasks.inOne('Take exactly the tricks you bid three times in one game', 'exact', 3),
+      Tasks.total('Make 4 bids of 5 or more', 'bigMade', 4),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Hard bots or better', 2, 3),
+      Tasks.total('Make 2 Nils', 'nilsMade', 2),
+      Tasks.games('Win a game after being 50 points behind', (g, t) => g.youWon && (t['behind'] ?? 0) >= 50),
+    ],
+    [
+      Tasks.winAt('Win 5 games against Hard bots or better', 2, 5),
+      Tasks.games(
+        'Win by 100 points against Hard bots or better, twice',
+        (g, t) => Tasks.beat(g, 2) && (t['ahead'] ?? 0) >= 100,
+        n: 2,
+      ),
+      Tasks.games('Win a game with 2 bags or fewer', (g, t) => g.youWon && (t['over'] ?? 0) <= 2, n: 2),
+    ],
+    [
+      Tasks.winsInARow('Win three games in a row against Hard bots or better', 3, level: 2),
+      Tasks.total('Make 3 Nils', 'nilsMade', 3),
+      Tasks.games(
+        'Beat Hard bots or better without missing a bid, 5 times',
+        (g, t) => Tasks.beat(g, 2) && _kept(t),
+        n: 5,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 10 games against Hard bots or better', 2, 10),
+      Tasks.games(
+        'Beat Hard bots or better after being 100 points behind',
+        (g, t) => Tasks.beat(g, 2) && (t['behind'] ?? 0) >= 100,
+      ),
+      Tasks.games(
+        'Beat Hard bots or better with 1 bag at most',
+        (g, t) => Tasks.beat(g, 2) && (t['over'] ?? 0) <= 1,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win four games in a row against Hard bots or better', 4, level: 2),
+      Tasks.games(
+        'Make a Nil and win against Hard bots or better, 3 times',
+        (g, t) => Tasks.beat(g, 2) && (t['nilsMade'] ?? 0) > 0,
+        n: 3,
+      ),
+      Tasks.games(
+        'Win by 250 points against Hard bots or better',
+        (g, t) => Tasks.beat(g, 2) && (t['ahead'] ?? 0) >= 250,
+      ),
+    ],
   ];
 
   @override

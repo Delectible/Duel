@@ -13,6 +13,8 @@ import '../../../core/online/online_link.dart';
 import '../../../core/session/bot_game_save.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/desktop.dart';
+import '../../../core/recap/player_card.dart';
+import '../mahjong_notes.dart';
 import '../../../core/theme/toon.dart';
 import '../../../core/web/desktop.dart';
 import '../../bank/ui/bank_bits.dart';
@@ -1032,35 +1034,47 @@ class _Seat extends StatelessWidget {
     final held = c.dealtTo(p);
     return Column(
       children: [
-        SizedBox(
-          height: 40,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  FaceRing(c.personas[p], size: 28, color: now ? Toon.yellow : null),
-                  Positioned(
-                    right: -6,
-                    bottom: -4,
-                    child: Tooltip(
-                      message: '${_windNames[g.seatWind(p)]}${g.seatWind(p) == 0 ? ': the dealer' : ''}',
-                      child: WindBadge(wind: g.seatWind(p), size: 17, lit: now),
+        PlayerTap(
+          table: TableInfo(
+            gameId: 'mahjong',
+            title: 'Mahjong',
+            notes: const MahjongNotes(),
+            difficulty: c.online ? null : c.difficulty,
+            color: const Color(0xFF2FA37E),
+          ),
+          who: c.personas[p],
+          bot: c.link?.isBot(p) ?? true,
+          level: c.link?.levelOf(p),
+          child: SizedBox(
+            height: 40,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    FaceRing(c.personas[p], size: 28, color: now ? Toon.yellow : null),
+                    Positioned(
+                      right: -6,
+                      bottom: -4,
+                      child: Tooltip(
+                        message: '${_windNames[g.seatWind(p)]}${g.seatWind(p) == 0 ? ': the dealer' : ''}',
+                        child: WindBadge(wind: g.seatWind(p), size: 17, lit: now),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: NamePlate(
-                  c.personas[p].name,
-                  key: Key('seat $p'),
-                  line: c.hands == 1 ? '$held tiles' : '${MahjongController.signed(s)} · $held',
-                  maxWidth: 84,
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: NamePlate(
+                    c.personas[p].name,
+                    key: Key('seat $p'),
+                    line: c.hands == 1 ? '$held tiles' : '${MahjongController.signed(s)} · $held',
+                    maxWidth: 84,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 2),

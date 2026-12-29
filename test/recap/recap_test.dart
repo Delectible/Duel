@@ -112,6 +112,15 @@ void views() {
           ),
         ),
       );
+      // (Your tasks come first: on a small phone on its side the players are
+      // a scroll away.)
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('board Crumpet')),
+        80,
+        scrollable: find
+            .descendant(of: find.byKey(const Key('leaderboard sheet')), matching: find.byType(Scrollable))
+            .first,
+      );
       expect(find.byKey(const ValueKey('board Crumpet')), findsOneWidget);
       expect(find.text('• Throws eights early'), findsOneWidget);
       await shot(tester, 'leaderboard_$phone');

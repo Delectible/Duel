@@ -3,11 +3,14 @@ import 'dart:math';
 import 'package:duel_engine/mahjong/mahjong.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What everyone did in a game of Mahjong, from its events: hands won (and
 /// how), discards that gave someone Mahjong, calls, joker swaps, the
-/// dearest line.
+/// dearest line. Also lines won from each part of the card ('in.quints'),
+/// lines worth 35 or more ('dear'), and how far clear of the next best
+/// ('ahead').
 List<Traits> mahjongTraits(Mahjong g) {
   final t = [for (var p = 0; p < 4; p++) <String, int>{}];
   void add(int p, String k, [int n = 1]) => t[p][k] = (t[p][k] ?? 0) + n;
@@ -27,6 +30,8 @@ List<Traits> mahjongTraits(Mahjong g) {
         if (result.made!.line.concealed) add(p, 'concealedWins');
         if (result.jokerless) add(p, 'jokerless');
         if (result.made!.line.pairsOnly) add(p, 'pairsWins');
+        add(p, 'in.${result.made!.line.section.name}');
+        if (result.value >= 35) add(p, 'dear');
         t[p]['bestLine'] = max(t[p]['bestLine'] ?? 0, result.value);
         final from = result.from;
         if (from != null) add(from, 'dealtIn');
@@ -37,7 +42,20 @@ List<Traits> mahjongTraits(Mahjong g) {
   final hands = g.results.length;
   return [
     for (var p = 0; p < 4; p++)
-      {...t[p], 'games': 1, 'hands': hands, if (g.leaders.length == 1 && g.leaders.single == p) 'won': 1},
+      {
+        ...t[p],
+        'games': 1,
+        'hands': hands,
+        'ahead': max(
+          0,
+          g.scores[p] -
+              [
+                for (var q = 0; q < 4; q++)
+                  if (q != p) g.scores[q],
+              ].reduce(max),
+        ),
+        if (g.leaders.length == 1 && g.leaders.single == p) 'won': 1,
+      },
   ];
 }
 
@@ -168,6 +186,74 @@ class MahjongNotes extends GameNotes {
       weight: 1.3,
       tooHigh: Fix('Keep your jokers', 'Never discard a joker unless your line is all pairs.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.total('Play 4 hands', 'hands', 4),
+      Tasks.total('Call 3 discards', 'calls', 3),
+      Tasks.games('Finish a game without throwing a joker away', (g, t) => (t['jokersThrown'] ?? 0) == 0),
+    ],
+    [
+      Tasks.total('Win a hand', 'wins', 1),
+      Tasks.total('Swap a tile for a joker', 'swaps', 1),
+      Tasks.games('Finish a game without throwing the winner their tile', (g, t) => (t['dealtIn'] ?? 0) == 0),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Draw the winning tile yourself', 'selfDrawn', 1),
+      Tasks.total('Win 3 hands', 'wins', 3),
+    ],
+    [
+      Tasks.winAt('Win 2 games against Normal bots or better', 1, 2),
+      Tasks.total('Win a hand on a concealed (C) line', 'concealedWins', 1),
+      Tasks.total('Win a hand from Consecutive Run', 'in.runs', 1),
+    ],
+    [
+      Tasks.total('Win 5 hands against Normal bots or better', 'wins', 5, level: 1),
+      Tasks.inOne('Win two hands in one game', 'wins', 2),
+      Tasks.total('Swap tiles for jokers 6 times', 'swaps', 6),
+    ],
+    [
+      Tasks.winAt('Win 2 games against Hard bots or better', 2, 2),
+      Tasks.games(
+        'Win a game without throwing anyone their winning tile',
+        (g, t) => g.youWon && (t['dealtIn'] ?? 0) == 0,
+      ),
+      Tasks.total('Win a hand from Winds & Dragons', 'in.winds', 1),
+    ],
+    [
+      Tasks.games('Win 2 games by 50 points or more', (g, t) => g.youWon && (t['ahead'] ?? 0) >= 50, n: 2),
+      Tasks.total('Draw the winning tile yourself, 5 times', 'selfDrawn', 5),
+      Tasks.total('Win a hand from 369', 'in.threes', 1),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Hard bots or better', 2, 4),
+      Tasks.total('Win 12 hands against Hard bots or better', 'wins', 12, level: 2),
+      Tasks.total('Win 3 hands on concealed (C) lines', 'concealedWins', 3),
+    ],
+    [
+      Tasks.winAt('Win 5 games against Hard bots or better', 2, 5),
+      Tasks.total('Win a hand worth 35 points or more on the card', 'dear', 1),
+      Tasks.games(
+        'Win by 100 points against Hard bots or better, twice',
+        (g, t) => Tasks.beat(g, 2) && (t['ahead'] ?? 0) >= 100,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win two games in a row against Hard bots or better', 2, level: 2),
+      Tasks.games(
+        'Win a hand with no joker in it',
+        (g, t) => (t['jokerless'] ?? 0) + (t['pairsWins'] ?? 0) > 0,
+      ),
+      Tasks.games(
+        'Beat Hard bots or better, never throwing a winning tile, 3 times',
+        (g, t) => Tasks.beat(g, 2) && (t['dealtIn'] ?? 0) == 0,
+        n: 3,
+      ),
+    ],
   ];
 
   @override

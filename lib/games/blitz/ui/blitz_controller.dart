@@ -232,6 +232,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
             traits: traits[p],
             you: isYou(p),
             bot: link == null ? p != 0 : link!.isBot(p),
+            level: link?.levelOf(p),
           ),
       ],
     );

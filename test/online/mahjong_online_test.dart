@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:duel/core/recap/recap_view.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/play_setup.dart';
@@ -237,6 +238,10 @@ void main() {
       await tester.tap(find.byKey(const Key('next hand')));
       await tester.pump(const Duration(seconds: 3));
       await shot(tester, 'online_mahjong_over_$phone');
+      final recap = tester.widget<RecordGame>(find.byType(RecordGame).first).recap!;
+      expect(recap.online, isTrue);
+      expect(recap.difficulty, isNull, reason: 'people have no level');
+      expect(recap.players.where((p) => p.bot && p.level == null), isEmpty, reason: 'its bots do');
       expect(find.text('Back to party'), findsWidgets);
       expect(tester.takeException(), isNull);
       if (away) expect(resets, greaterThan(1));

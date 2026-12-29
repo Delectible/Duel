@@ -261,17 +261,31 @@ class HighlightLine extends StatelessWidget {
 
 /// A game's leaderboard: your record, then everyone you've played, best
 /// record against you first, with what's been noticed about their play.
-Future<void> showLeaderboard(BuildContext context, String gameId, String title, {GameNotes? notes}) =>
-    showToonSheet<void>(
-      context,
-      builder: (context) => Leaderboard(gameId: gameId, title: title, notes: notes),
-    );
+Future<void> showLeaderboard(
+  BuildContext context,
+  String gameId,
+  String title, {
+  GameNotes? notes,
+  Color color = Toon.yellow,
+}) => showToonSheet<void>(
+  context,
+  builder: (context) => Leaderboard(gameId: gameId, title: title, notes: notes, color: color),
+);
 
 class Leaderboard extends StatelessWidget {
-  const Leaderboard({super.key, required this.gameId, required this.title, this.notes});
+  const Leaderboard({
+    super.key,
+    required this.gameId,
+    required this.title,
+    this.notes,
+    this.color = Toon.yellow,
+  });
 
   final String gameId;
   final String title;
+
+  /// The game's, on its mastery ring.
+  final Color color;
   final GameNotes? notes;
 
   @override
@@ -313,7 +327,7 @@ class Leaderboard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: Toon.box(Toon.card, radius: 14, shadow: 2),
-            child: MasteryTasks(gameId: gameId, notes: notes, color: Toon.yellow),
+            child: MasteryTasks(gameId: gameId, notes: notes, color: color),
           ),
           const SizedBox(height: 16),
         ],

@@ -3,19 +3,22 @@ import 'dart:math';
 import 'package:duel_engine/blitz/blitz.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Blitz, from the event log (all of it
 /// public): strikes (and Aces' blind hits), scouts, fortifies, pairs,
 /// Blitzes, cards thrown away, cards lost to strikes and Blitzes, wars won
 /// and lost, castles knocked out, and whether their hits went at the
-/// biggest castle.
+/// biggest castle. Also the smallest their castle got ('low') and castles
+/// knocked down by a Blitz of three cards or more ('bigBlitz').
 List<Traits> blitzTraits(Blitz g) {
   final n = g.players;
   final t = [for (var p = 0; p < n; p++) <String, int>{}];
   void add(int p, String k, [int by = 1]) => t[p][k] = (t[p][k] ?? 0) + by;
   final size = List.filled(n, g.castleSize);
   final out = <int>{};
+  final low = List.filled(n, g.castleSize);
   // The hit that might knock a castle out: (who, target, a Blitz).
   (int, int, bool)? lastHit;
 
@@ -42,6 +45,7 @@ List<Traits> blitzTraits(Blitz g) {
         if (!blind && card.rank == 14) add(player, 'aceUp');
         add(target, 'hits');
         size[target]--;
+        low[target] = min(low[target], size[target]);
         lastHit = (player, target, false);
       case Scouted(:final player):
         add(player, 'scouts');
@@ -55,8 +59,10 @@ List<Traits> blitzTraits(Blitz g) {
         aim(player, target);
         add(player, 'blitzes');
         add(player, 'knocked', knocked);
+        if (knocked >= 3) add(player, 'bigBlitz');
         add(target, 'blitzed');
         size[target] -= knocked;
+        low[target] = min(low[target], size[target]);
         lastHit = (player, target, true);
       case War(:final rank, :final fighters, :final losers, :final before):
         for (final p in fighters) {
@@ -72,6 +78,7 @@ List<Traits> blitzTraits(Blitz g) {
             if (losers.contains(p)) {
               final lost = before[p].where((c) => c.faceUp && c.card.rank == rank).length;
               size[p] -= min(lost, before[p].length - 1);
+              low[p] = min(low[p], size[p]);
             }
           }
         }
@@ -95,6 +102,7 @@ List<Traits> blitzTraits(Blitz g) {
   for (var p = 0; p < n; p++) {
     t[p]['castle'] = g.castles[p].length;
     t[p]['games'] = 1;
+    t[p]['low'] = low[p];
     if (g.winner == p) t[p]['wins'] = 1;
   }
   return t;
@@ -237,6 +245,80 @@ class BlitzNotes extends GameNotes {
       weight: 0.3,
       tooLow: Fix('Save up for a Blitz', 'Once you hold three of one colour, stop spending that colour.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.total('Strike 5 castle cards', 'strikes', 5),
+      Tasks.total('Fortify your castle', 'fortifies', 1),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Land a Blitz', 'blitzes', 1),
+      Tasks.total('Knock a castle out', 'knockouts', 1),
+    ],
+    [
+      Tasks.win('Win 2 games', 2),
+      Tasks.total('Swap a pair for two new cards, 8 times', 'pairs', 8),
+      Tasks.inOne('Fortify twice in one game', 'fortifies', 2),
+    ],
+    [
+      Tasks.winAt('Win 2 games against Normal bots or better', 1, 2),
+      Tasks.inOne('Hit the biggest castle 4 times in one game', 'atLeader', 4),
+      Tasks.total('Land 4 Blitzes', 'blitzes', 4),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Normal bots or better', 1, 4),
+      Tasks.inOne('Land two Blitzes in one game', 'blitzes', 2),
+      Tasks.games(
+        'Win a game with 2 castle cards or more left',
+        (g, t) => g.youWon && (t['castle'] ?? 0) >= 2,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Hard bots or better', 2, 3),
+      Tasks.total('Knock a castle out with a Blitz', 'blitzKO', 1),
+      Tasks.inOne('Knock two castles out in one game', 'knockouts', 2, times: 2),
+    ],
+    [
+      Tasks.winsInARow('Win two games in a row against Normal bots or better', 2, level: 1),
+      Tasks.games(
+        'Win 2 games after being down to your last castle card',
+        (g, t) => g.youWon && (t['low'] ?? 0) == 1,
+        n: 2,
+      ),
+      Tasks.total('Knock three cards down with one Blitz', 'bigBlitz', 1),
+    ],
+    [
+      Tasks.winAt('Win 7 games against Hard bots or better', 2, 7),
+      Tasks.games('Win 3 games against three or more', (g, t) => g.size >= 4 && g.youWon, n: 3),
+      Tasks.total('Knock a castle out with a Blitz, 3 times', 'blitzKO', 3),
+    ],
+    [
+      Tasks.winsInARow('Win three games in a row against Hard bots or better', 3, level: 2),
+      Tasks.inOne('Land three Blitzes in one game', 'blitzes', 3),
+      Tasks.games(
+        'Beat Hard bots or better with 3 castle cards or more left',
+        (g, t) => Tasks.beat(g, 2) && (t['castle'] ?? 0) >= 3,
+      ),
+    ],
+    [
+      MasteryTask.inARow(
+        'Beat three Hard bots or better, two games in a row',
+        (g, _) => g.size >= 4 && Tasks.beat(g, 2) ? 1 : 0,
+        need: 2,
+      ),
+      Tasks.games(
+        'Knock out every other castle yourself, against three or more',
+        (g, t) => g.size >= 4 && (t['knockouts'] ?? 0) >= g.size - 1,
+      ),
+      Tasks.games(
+        'Beat Hard bots or better with 4 castle cards or more left',
+        (g, t) => Tasks.beat(g, 2) && (t['castle'] ?? 0) >= 4,
+      ),
+    ],
   ];
 
   @override

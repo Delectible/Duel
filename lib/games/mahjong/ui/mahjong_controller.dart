@@ -1268,7 +1268,10 @@ class MahjongController extends ChangeNotifier implements Resumable {
     return _recap = GameRecap(
       gameId: 'mahjong',
       title: 'Mahjong',
-      difficulty: difficulty,
+      difficulty: online ? null : difficulty,
+      online: online,
+      // Four wall games: nobody won a thing.
+      drawn: game.scores.every((s) => s == 0),
       notes: const MahjongNotes(),
       players: [
         for (final p in [0, 1, 2, 3]..sort((a, b) => places[a].compareTo(places[b])))
@@ -1279,6 +1282,7 @@ class MahjongController extends ChangeNotifier implements Resumable {
             traits: traits[p],
             you: p == 0,
             bot: online ? link!.isBot(p) : p != 0,
+            level: link?.levelOf(p),
           ),
       ],
     );
