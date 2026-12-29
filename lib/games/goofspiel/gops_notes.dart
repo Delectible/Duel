@@ -1,13 +1,16 @@
 import 'package:duel_engine/goofspiel/goofspiel.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Goofspiel, from the finished rounds
 /// (every bid is public once turned over): prizes taken and points, big
 /// prizes (10+) won and lost, big cards (10+) spent on small prizes (4 or
 /// less) or lost, wins by 4 or more over the next bid, bargains, ties,
-/// bids of the prize's own value.
+/// bids of the prize's own value, prizes won by a single point ('byOne'),
+/// pots carried over from a tie ('carried'; 'pot': the biggest taken), and
+/// how far ahead of the next player you finished ('ahead').
 List<Traits> gopsTraits(Goofspiel g) {
   final n = g.players;
   final t = [for (var p = 0; p < n; p++) <String, int>{}];
@@ -26,6 +29,9 @@ List<Traits> gopsTraits(Goofspiel g) {
       if (mine) {
         add(p, 'took');
         if (bid - next >= 4) add(p, 'overpaid');
+        if (bid - next == 1) add(p, 'byOne');
+        if (r.prizes.length > 1) add(p, 'carried');
+        if (worth > (t[p]['pot'] ?? 0)) t[p]['pot'] = worth;
         if (bid <= worth - 4) add(p, 'cheap');
         if (worth >= 10 && bid <= 5) add(p, 'steal');
       }
@@ -41,13 +47,24 @@ List<Traits> gopsTraits(Goofspiel g) {
     t[p]['points'] = g.scores[p];
     t[p]['royals'] = g.won[p].where((v) => v >= 11).length;
     t[p]['games'] = 1;
-    if (g.isOver && g.winners.length == 1 && g.winners.single == p) t[p]['wins'] = 1;
+    if (g.isOver && g.winners.length == 1 && g.winners.single == p) {
+      t[p]['wins'] = 1;
+      t[p]['ahead'] =
+          g.scores[p] -
+          [
+            for (var q = 0; q < n; q++)
+              if (q != p) g.scores[q],
+          ].reduce((a, b) => a > b ? a : b);
+    }
   }
   return t;
 }
 
 class GopsNotes extends GameNotes {
   const GopsNotes();
+
+  @override
+  Set<String> get highs => const {'pot', 'ahead'};
 
   @override
   List<String> notes(Traits t, {required int players}) {
@@ -175,6 +192,81 @@ class GopsNotes extends GameNotes {
       weight: 0.5,
       tooHigh: Fix('Mind the ties', 'When you expect a card, bid one above it.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.total('Take 5 prizes', 'took', 5),
+      Tasks.total('Win a prize by a single point', 'byOne', 1),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Take 4 prizes worth 10 or more', 'bigWon', 4),
+      Tasks.total('Take 4 prizes with a card 4 or more below their worth', 'cheap', 4),
+    ],
+    [
+      Tasks.winAt('Win against Normal bots or better', 1, 1),
+      Tasks.inOne('Take 3 prizes worth 10 or more in one game', 'bigWon', 3),
+      Tasks.total('Win 8 prizes by a single point', 'byOne', 8),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Normal bots or better', 1, 3),
+      Tasks.total('Take a prize worth 10 or more with a 5 or less', 'steal', 1),
+      Tasks.total('Take 4 pots carried over from a tie', 'carried', 4),
+    ],
+    [
+      Tasks.winsInARow('Win 2 games in a row', 2),
+      Tasks.inOne('Win 3 prizes by a single point in one game', 'byOne', 3),
+      Tasks.games(
+        'Win with 46 points or more, over half of them all',
+        (g, t) => g.youWon && (t['points'] ?? 0) >= 46,
+      ),
+    ],
+    [
+      Tasks.winAt('Win against Hard bots or better', 2, 1),
+      Tasks.inOne('Take the Jack, Queen and King in one game', 'royals', 3),
+      Tasks.games(
+        'Win without overpaying for more than one prize',
+        (g, t) => g.youWon && (t['overpaid'] ?? 0) <= 1,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Hard bots or better', 2, 4),
+      Tasks.inOne('Take a pot worth 25 or more', 'pot', 25),
+      Tasks.games('Win by 20 points or more', (g, t) => g.youWon && (t['ahead'] ?? 0) >= 20),
+    ],
+    [
+      Tasks.winsInARow('Win 2 in a row against Hard bots or better', 2, level: 2),
+      Tasks.games(
+        'Beat Hard bots without overpaying for a single prize',
+        (g, t) => Tasks.beat(g, 2) && (t['overpaid'] ?? 0) == 0,
+      ),
+      Tasks.games(
+        'Beat Hard bots with 50 points or more',
+        (g, t) => Tasks.beat(g, 2) && (t['points'] ?? 0) >= 50,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 10 games against Hard bots or better', 2, 10),
+      Tasks.games(
+        'Beat Hard bots by 25 points or more',
+        (g, t) => Tasks.beat(g, 2) && (t['ahead'] ?? 0) >= 25,
+      ),
+      Tasks.inOne('Win 4 prizes by a single point in one game', 'byOne', 4),
+    ],
+    [
+      Tasks.winsInARow('Win 3 in a row against Hard bots or better', 3, level: 2),
+      Tasks.games(
+        'Beat Hard bots with the Jack, Queen and King prizes',
+        (g, t) => Tasks.beat(g, 2) && (t['royals'] ?? 0) >= 3,
+      ),
+      Tasks.games(
+        'Beat two Hard bots with 50 points or more',
+        (g, t) => g.size >= 3 && Tasks.beat(g, 2) && (t['points'] ?? 0) >= 50,
+      ),
+    ],
   ];
 
   @override

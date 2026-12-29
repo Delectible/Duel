@@ -1,6 +1,7 @@
 import 'package:duel_engine/bs/bs.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of BS, from what the table saw: 'plays'
@@ -11,18 +12,26 @@ import '../../core/recap/recap.dart';
 /// with a lie (the end-of-game stats show everyone's), giving 'lies' and
 /// 'escapes'. [proven]: plays you could prove were lies from your own
 /// hand (more claimed than you left out there); called or not, they
-/// give your 'proven' and 'provenCalled'.
+/// give your 'proven' and 'provenCalled'. Also a last play stopped by a
+/// right call ('stopped'), a right call on a pile of 8 or more ('bigCalls'),
+/// lies let go on one that size ('bigEscapes'), and the most cards picked
+/// up at once ('worst').
 List<Traits> bsTraits(BsGame g, {List<int>? told, Set<BsPlay> proven = const {}}) {
   final n = g.players;
   final t = [for (var p = 0; p < n; p++) <String, int>{}];
   void add(int p, String k, [int by = 1]) => t[p][k] = (t[p][k] ?? 0) + by;
+  // Everyone's cards, counted along.
+  final cards = List.filled(n, bsHandSize(n));
+  var pileSize = 0;
   for (final e in g.events) {
     switch (e) {
       case BsPlayed(:final play):
+        cards[play.player] -= play.count;
         add(play.player, 'plays');
         add(play.player, 'cards', play.count);
         if (play.count >= 3) add(play.player, 'bigPlays');
       case BsFed(:final player):
+        cards[player]--;
         add(player, 'feeds');
       case BsResolved(:final play, :final callers, :final lied, :final taker, :final pile):
         for (var p = 0; p < n; p++) {
@@ -39,12 +48,24 @@ List<Traits> bsTraits(BsGame g, {List<int>? told, Set<BsPlay> proven = const {}}
         if (taker != null) {
           add(taker, 'pickups');
           add(taker, 'picked', pile);
+          cards[taker] += pile;
+          if (pile > (t[taker]['worst'] ?? 0)) t[taker]['worst'] = pile;
+        } else if (!play.honest) {
+          add(play.player, pileSize + play.count >= 8 ? 'bigEscapes' : 'smallEscapes');
+        }
+        pileSize = taker == null ? pileSize + play.count : 0;
+        if (lied == true) {
+          final first = callers.first;
+          if (cards[play.player] == pile) add(first, 'stopped');
+          if (pile >= 8) add(first, 'bigCalls');
         }
         if (lied == true) {
           add(play.player, 'caught');
           if (pile >= 8) add(play.player, 'bigCaught');
         }
-      case BsBooked() || BsWon():
+      case BsBooked(:final player):
+        cards[player] -= 4;
+      case BsWon():
         break;
     }
   }
@@ -61,6 +82,9 @@ List<Traits> bsTraits(BsGame g, {List<int>? told, Set<BsPlay> proven = const {}}
 
 class BsNotes extends GameNotes {
   const BsNotes();
+
+  @override
+  Set<String> get highs => const {'worst'};
 
   @override
   List<String> notes(Traits t, {required int players}) {
@@ -187,6 +211,81 @@ class BsNotes extends GameNotes {
       tooLow: Fix('Tell a small lie', 'Slip one extra card into an honest play while the pile is small.'),
       tooHigh: Fix('Mix in the truth', 'When you hold the rank that is asked for, play it straight.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.total('Call BS on a lie', 'callsRight', 1),
+      Tasks.total('Get 2 lies past the table', 'escapes', 2),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Catch 4 lies', 'callsRight', 4),
+      Tasks.total('Get 5 lies past the table', 'escapes', 5),
+    ],
+    [
+      Tasks.winAt('Win against Normal bots or better', 1, 1),
+      Tasks.inOne('Catch 2 lies in one game', 'callsRight', 2, times: 2),
+      Tasks.games(
+        'Make 3 calls or more in a game, at least half of them right',
+        (g, t) => (t['calls'] ?? 0) >= 3 && (t['callsRight'] ?? 0) >= (t['callsWrong'] ?? 0),
+      ),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Normal bots or better', 1, 3),
+      Tasks.total('Catch 2 lies with 8 cards or more on the pile', 'bigCalls', 2),
+      Tasks.inOne('Get 3 lies past the table in one game', 'escapes', 3),
+    ],
+    [
+      Tasks.winsInARow('Win 2 games in a row', 2),
+      Tasks.total('Stop 2 last plays with a right call', 'stopped', 2),
+      Tasks.games('Win without being caught in a lie', (g, t) => g.youWon && (t['caught'] ?? 0) == 0),
+    ],
+    [
+      Tasks.winAt('Win against Hard bots or better', 2, 1),
+      Tasks.inOne('Catch 4 lies in one game', 'callsRight', 4),
+      Tasks.total('Get 3 lies past on a pile of 8 cards or more', 'bigEscapes', 3),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Hard bots or better', 2, 3),
+      Tasks.games(
+        'Win after picking up 8 cards or more at once',
+        (g, t) => g.youWon && (t['worst'] ?? 0) >= 8,
+      ),
+      Tasks.games(
+        'Make 4 calls or more in a game, at most one of them wrong',
+        (g, t) => (t['calls'] ?? 0) >= 4 && (t['callsWrong'] ?? 0) <= 1,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 2 in a row against Hard bots or better', 2, level: 2),
+      Tasks.inOne('Stop 2 last plays in one game', 'stopped', 2),
+      Tasks.games(
+        'Win against Hard bots or better, never caught lying',
+        (g, t) => Tasks.beat(g, 2) && (t['caught'] ?? 0) == 0,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 8 games against Hard bots or better', 2, 8),
+      Tasks.inOne('Get 4 lies past the table in one game', 'escapes', 4),
+      Tasks.games(
+        'Beat Hard bots after picking up 15 cards at once',
+        (g, t) => Tasks.beat(g, 2) && (t['worst'] ?? 0) >= 15,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 3 in a row against Hard bots or better', 3, level: 2),
+      Tasks.games(
+        'Beat Hard bots with 4 right calls or more, at most one wrong',
+        (g, t) => Tasks.beat(g, 2) && (t['callsRight'] ?? 0) >= 4 && (t['callsWrong'] ?? 0) <= 1,
+      ),
+      Tasks.games(
+        'Beat three Hard bots or more, never caught lying',
+        (g, t) => g.size >= 4 && Tasks.beat(g, 2) && (t['caught'] ?? 0) == 0,
+      ),
+    ],
   ];
 
   @override

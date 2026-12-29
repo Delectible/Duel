@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../difficulty.dart';
+import '../study.dart';
 import '../thought.dart';
 import 'goofspiel.dart';
 import 'gops_think.dart';
@@ -58,14 +59,25 @@ class GopsSkill {
 /// cards each player has left (every bid is shown once all are in). Extra
 /// Hard plays each bid on to the end in its head ([GopsThink]).
 class GopsBot {
-  GopsBot({required this.me, required this.difficulty, Random? rng, GopsSkill? skill})
-    : skill = skill ?? GopsSkill.of(difficulty),
-      _rng = rng ?? Random();
+  GopsBot({
+    required this.me,
+    required this.difficulty,
+    Random? rng,
+    GopsSkill? skill,
+    this.study,
+    this.studied = 0,
+  }) : skill = skill ?? GopsSkill.of(difficulty),
+       _rng = rng ?? Random();
 
   final int me;
   final Difficulty difficulty;
   final GopsSkill skill;
   final Random _rng;
+
+  /// Extra Hard: what's known of how seat [studied] bids, from games before
+  /// this one.
+  final StudyNotes? study;
+  final int studied;
 
   /// How a pot ranks against the prizes still to come (0 low .. 1 high).
   static double place(Goofspiel g, int worth) {
@@ -74,7 +86,7 @@ class GopsBot {
   }
 
   /// Extra Hard's think (the app takes it in steps, see [Thought]).
-  Thought<int> think(Goofspiel g) => GopsThink.think(g, me, _rng);
+  Thought<int> think(Goofspiel g) => GopsThink.think(g, me, _rng, study: study, studied: studied);
 
   /// [decide], as a think the app can spread over the wait.
   Thought<int> thought(Goofspiel g) =>

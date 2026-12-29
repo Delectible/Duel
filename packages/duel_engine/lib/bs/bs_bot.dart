@@ -2,8 +2,10 @@ import 'dart:math';
 
 import '../cards.dart';
 import '../difficulty.dart';
+import '../study.dart';
 import '../thought.dart';
 import 'bs.dart';
+import 'bs_study.dart';
 import 'bs_think.dart';
 
 /// How a bot likes to play.
@@ -140,13 +142,24 @@ class BsMemory {
 /// and doesn't pad its honest plays where they're easy to check.
 /// Extra Hard plays its calls and its lies out in its head ([BsThink]).
 class BsBot {
-  BsBot({required this.me, required this.difficulty, this.style = BsStyle.honest, Random? rng})
-    : rng = rng ?? Random();
+  BsBot({
+    required this.me,
+    required this.difficulty,
+    this.style = BsStyle.honest,
+    Random? rng,
+    this.study,
+    this.studied = 0,
+  }) : rng = rng ?? Random();
 
   final int me;
   final Difficulty difficulty;
   final BsStyle style;
   final Random rng;
+
+  /// Extra Hard: what's known of how seat [studied] plays, from games
+  /// before this one.
+  final StudyNotes? study;
+  final int studied;
 
   /// How long the last decision seemed to take, 0..1 (Easy bots take
   /// longer over a lie: a tell).
@@ -166,25 +179,43 @@ class BsBot {
     final junk = _junk(g, hand.where((c) => c.rank != g.rank).toList());
     if (g.ghostTurn) return Settled(_done([junk.first], lie: false));
     return Said(
-      BsThink.play(g, me, rng, BsMemory(g, me, difficulty), [
-        // The truth whenever there is one; else one card of the few it's
-        // longest until we could play.
-        if (real.isNotEmpty)
-          real
-        else ...[
-          for (final c in junk.take(3)) [c],
+      BsThink.play(
+        g,
+        me,
+        rng,
+        BsMemory(g, me, difficulty),
+        [
+          // The truth whenever there is one; else one card of the few it's
+          // longest until we could play.
+          if (real.isNotEmpty)
+            real
+          else ...[
+            for (final c in junk.take(3)) [c],
+          ],
+          // Someone who lets things go: a bigger lie is worth a thought.
+          if (_shy && junk.isNotEmpty && real.length < bsMaxPlay && (real.isNotEmpty || junk.length > 1))
+            [...real, ...junk.take(real.isEmpty ? 2 : 1)],
         ],
-      ]),
+        study: study,
+        studied: studied,
+      ),
       (cards) => _done(cards, lie: cards.any((c) => c.rank != g.rank)),
     );
   }
 
   Thought<bool> thinkCall(BsGame g) {
     final memory = BsMemory(g, me, difficulty);
-    return Said(BsThink.call(g, me, rng, memory, lieOdds(g, memory: memory)), (yes) {
+    final odds = lieOdds(g, memory: memory);
+    return Said(BsThink.call(g, me, rng, memory, odds, study: study, studied: studied), (yes) {
       tempo = 0.15 + rng.nextDouble() * 0.6;
       return yes;
     });
+  }
+
+  /// The one we've studied hardly calls.
+  bool get _shy {
+    final s = study;
+    return s != null && me != studied && BsStudy.eager(s, count: 2) < 0.6;
   }
 
   /// The cards to put down now.
@@ -308,6 +339,12 @@ class BsBot {
       small = 0.6;
       big = ((m.bigLies[q] + 0.25) / (m.bigSeen[q] + 1.5) * 1.2).clamp(0.05, 1.5);
       pad = (0.2 * big).clamp(0.01, 0.35);
+      if (study case final s? when q == studied) {
+        final more = BsStudy.lies(s, cards: g.hands[q].length + c, count: c);
+        small *= more;
+        big *= more;
+        pad = (pad * more).clamp(0.01, 0.6);
+      }
     }
     if (needed <= 0) return pad * 0.5;
     if (needed > unknownR) return 1;

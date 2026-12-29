@@ -1,9 +1,11 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../study.dart';
 import '../thought.dart';
 import 'liars.dart';
 import 'liars_bot.dart';
+import 'liars_study.dart';
 
 /// Extra Hard's Liar's Dice: rolls the cups it can't see again and again,
 /// the way the bids make them likely, and plays the round out from every
@@ -11,7 +13,15 @@ import 'liars_bot.dart';
 abstract final class LiarsThink {
   static int budget = 3000;
 
-  static Thought<LiarsMove> think(LiarsGame g, int me, Random rng, LiarsReads reads) {
+  /// ([study]: what's known of how seat [studied] plays, from before.)
+  static Thought<LiarsMove> think(
+    LiarsGame g,
+    int me,
+    Random rng,
+    LiarsReads reads, {
+    StudyNotes? study,
+    int studied = 0,
+  }) {
     final moves = <LiarsMove>[
       if (g.canCall) LiarsMove.call(LiarsCall.liar),
       if (g.canCall && g.rules.spotOn) LiarsMove.call(LiarsCall.spotOn),
@@ -27,18 +37,41 @@ abstract final class LiarsThink {
       }
     }
     if (moves.length == 1) return Settled(moves.single);
+    final known = study == null || studied == me || !g.isIn(studied) ? null : LiarsKnown(g, study, studied);
     return Playouts<LiarsSim, LiarsMove>(
       moves: moves,
       budget: budget,
-      deal: () => LiarsSim.guess(g, me, reads, rng),
+      deal: () => LiarsSim.guess(g, me, reads, rng, known),
       play: (world, m) => world.play(me, m),
     );
   }
 }
 
+/// A studied player in this round: how much each face they've bid says
+/// about their cup, and how readily they call.
+class LiarsKnown {
+  LiarsKnown(LiarsGame g, StudyNotes n, this.player)
+    : eager = pow(LiarsStudy.eager(n), 0.7).toDouble(),
+      holds = [
+        for (var f = 0; f <= 6; f++)
+          () {
+            final last = g.bids.lastWhere((b) => b.$1 == player && b.$2.face == f, orElse: () => _none);
+            return identical(last, _none)
+                ? 1.0
+                : LiarsStudy.holds(n, LiarsStudy.height(last.$2, g.totalDice, g.faceChance(f)));
+          }(),
+      ];
+
+  static const _none = (-1, LiarsBid(0, 0));
+
+  final int player;
+  final double eager;
+  final List<double> holds;
+}
+
 /// A round of Liar's Dice for playing out.
 class LiarsSim {
-  LiarsSim._(LiarsGame g, this.me, this.rng)
+  LiarsSim._(LiarsGame g, this.me, this.rng, this.known)
     : n = g.players,
       wild = g.rules.onesWild,
       most = g.rules.dice,
@@ -52,18 +85,19 @@ class LiarsSim {
     bidder0 = g.bidder ?? -1;
     turn0 = g.turn;
     for (final (p, b) in g.bids) {
-      _startHints[b.face] += _says(counts[p]);
+      _startHints[b.face] += _says(counts[p]) * (p == known?.player ? known!.holds[b.face] : 1);
     }
   }
 
-  factory LiarsSim.guess(LiarsGame g, int me, LiarsReads reads, Random rng) {
-    final sim = LiarsSim._(g, me, rng);
+  factory LiarsSim.guess(LiarsGame g, int me, LiarsReads reads, Random rng, [LiarsKnown? known]) {
+    final sim = LiarsSim._(g, me, rng, known);
     for (final d in g.dice[me]) {
       sim.cups[me * 7 + d]++;
     }
     for (var q = 0; q < g.players; q++) {
       if (q == me || !g.isIn(q)) continue;
       final k = g.counts[q];
+      final holds = q == known?.player ? known!.holds : null;
       final times = List.filled(7, 0);
       for (final (p, b) in g.bids) {
         if (p == q) times[b.face]++;
@@ -74,8 +108,17 @@ class LiarsSim {
           if (times[f] == 0) continue;
           final base = g.faceChance(f);
           final extra = times[f] == 1 ? 0.35 + 0.09 * k : 0.45 + 0.17 * k;
-          final hint = (extra * reads.trust(q) / 0.75 / (k * (1 - base))).clamp(0.0, 0.85);
-          if (rng.nextDouble() < hint) {
+          final say = extra * (holds == null ? 1 : holds[f]);
+          final hint = (say * reads.trust(q) / 0.75 / (k * (1 - base))).clamp(0.0, 0.85);
+          if (say < 0) {
+            // They tend not to have it.
+            if (rng.nextDouble() < min(0.95, -say / (k * base))) {
+              do {
+                d = 1 + rng.nextInt(6);
+              } while (d == f || (sim.wild && d == 1));
+              break;
+            }
+          } else if (rng.nextDouble() < hint) {
             d = sim.wild && f != 1 && rng.nextBool() ? 1 : f;
             break;
           }
@@ -87,6 +130,7 @@ class LiarsSim {
     return sim;
   }
 
+  final LiarsKnown? known;
   final int me, n, most, total;
   final bool wild;
   final Random rng;
@@ -172,7 +216,8 @@ class LiarsSim {
           bf = f;
         }
       }
-      if (best < 0 || stands < (1.05 - best).clamp(0.2, 0.55)) {
+      final bar = (1.05 - best).clamp(0.2, 0.55) * (q == known?.player ? known!.eager : 1);
+      if (best < 0 || stands < bar) {
         return _worth(_found(face) >= count ? q : bidder, -1);
       }
       count = bc;

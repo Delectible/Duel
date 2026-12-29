@@ -11,6 +11,7 @@ import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
 import '../../../core/help/game_guide.dart';
 import 'package:duel_engine/difficulty.dart';
+import '../../../core/recap/player_card.dart';
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/sight.dart';
 import '../../../core/theme/toon.dart';
@@ -20,6 +21,7 @@ import '../../../features/party/party_call.dart';
 import '../../../core/online/reconnecting.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/online/watching.dart';
+import '../row_notes.dart';
 import 'online_row.dart';
 import 'row_controller.dart';
 import '../../../core/session/screen_awake.dart';
@@ -352,7 +354,23 @@ class _RowScreenState extends State<RowScreen> {
     return online.secondsLeft / 45;
   }
 
+  /// A tap on a face: who it is.
+  Widget _tap(Widget child, {required bool you}) => PlayerTap(
+    table: TableInfo(
+      gameId: 'connect4',
+      title: 'Four in a Row',
+      notes: const RowNotes(),
+      difficulty: _online == null ? widget.difficulty : null,
+      color: Toon.purple,
+    ),
+    who: you ? _c.you : _c.bot,
+    you: you && !_watching,
+    bot: !you && (_online?.otherBot ?? true),
+    child: child,
+  );
+
   Widget _botRow() => _Player(
+    tap: (child) => _tap(child, you: false),
     persona: _c.bot,
     color: Toon.yellow,
     active: _c.thinking,
@@ -363,6 +381,7 @@ class _RowScreenState extends State<RowScreen> {
   Widget _youRow() {
     final mine = _c.yourTurn || (_online?.live == true && !_c.thinking);
     return _Player(
+      tap: (child) => _tap(child, you: true),
       persona: _c.you,
       color: Toon.red,
       active: mine,
@@ -439,7 +458,17 @@ class _Disc extends StatelessWidget {
 }
 
 class _Player extends StatelessWidget {
-  const _Player({required this.persona, required this.color, required this.active, this.label, this.time});
+  const _Player({
+    required this.tap,
+    required this.persona,
+    required this.color,
+    required this.active,
+    this.label,
+    this.time,
+  });
+
+  /// Makes their face and name something to tap.
+  final Widget Function(Widget child) tap;
 
   final Persona persona;
   final Color color;
@@ -454,40 +483,47 @@ class _Player extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     child: Row(
       children: [
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            AnimatedContainer(
-              duration: Motion.of(const Duration(milliseconds: 200)),
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: active ? color : Toon.card,
-                shape: BoxShape.circle,
-                border: Border.all(color: Toon.ink, width: Toon.outline),
-              ),
-              child: Face(persona, size: 36),
-            ),
-            if (time != null)
-              SizedBox(
-                width: 52,
-                height: 52,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: time!.clamp(0, 1)),
-                  duration: const Duration(milliseconds: 900),
-                  builder: (context, t, _) => CircularProgressIndicator(
-                    value: t,
-                    strokeWidth: 4,
-                    color: t < 0.25 ? Toon.red : Toon.green,
-                    backgroundColor: Colors.transparent,
+        tap(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: Motion.of(const Duration(milliseconds: 200)),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: active ? color : Toon.card,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Toon.ink, width: Toon.outline),
+                    ),
+                    child: Face(persona, size: 36),
                   ),
-                ),
+                  if (time != null)
+                    SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: time!.clamp(0, 1)),
+                        duration: const Duration(milliseconds: 900),
+                        builder: (context, t, _) => CircularProgressIndicator(
+                          value: t,
+                          strokeWidth: 4,
+                          color: t < 0.25 ? Toon.red : Toon.green,
+                          backgroundColor: Colors.transparent,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-          ],
+              const SizedBox(width: 8),
+              _Disc(color: color, size: 20),
+              const SizedBox(width: 6),
+              Text(persona.name, style: Toon.text(16)),
+            ],
+          ),
         ),
-        const SizedBox(width: 8),
-        _Disc(color: color, size: 20),
-        const SizedBox(width: 6),
-        Text(persona.name, style: Toon.text(16)),
         const Spacer(),
         if (label != null)
           Pop(

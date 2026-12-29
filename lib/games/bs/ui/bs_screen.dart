@@ -15,7 +15,9 @@ import '../../../core/avatars/faces.dart';
 import '../../../core/cards/card_view.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/player_card.dart';
 import '../../../core/table/table_bits.dart';
+import '../bs_notes.dart';
 import '../../../core/theme/ghost_mark.dart';
 import '../../../core/theme/toon.dart';
 import 'bs_controller.dart';
@@ -121,6 +123,7 @@ class _BsScreenState extends State<BsScreen> {
     you: _account.persona,
     link: widget.link,
     wantsIntro: (id) => !_account.sawTip('bs.$id'),
+    studied: () => _account.study('bs'),
     saved: _slot?.take(),
   )..addListener(_settle);
 
@@ -1280,56 +1283,61 @@ class _Opponent extends StatelessWidget {
     return SizedBox(
       width: 108,
       height: 132,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.topCenter,
-        children: [
-          Positioned(
-            top: 0,
-            child: SizedBox(
-              width: 108,
-              height: 44,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  for (var i = 0; i < shown; i++)
-                    Transform.translate(
-                      offset: Offset((i - (shown - 1) / 2) * 8, ((i - (shown - 1) / 2).abs()) * 1.4),
-                      child: Transform.rotate(
-                        angle: (i - (shown - 1) / 2) * 0.11,
-                        child: DealIn(
-                          key: ValueKey('o${c.round}-$player-$i'),
-                          delay: c.stage == BsStage.dealing ? i * 90 + player * 30 : 0,
-                          child: const CardView(card: null, width: 23, faceUp: false),
+      child: PlayerTap(
+        table: _info(c),
+        who: c.personas[player],
+        bot: c.isBot(player),
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: [
+            Positioned(
+              top: 0,
+              child: SizedBox(
+                width: 108,
+                height: 44,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    for (var i = 0; i < shown; i++)
+                      Transform.translate(
+                        offset: Offset((i - (shown - 1) / 2) * 8, ((i - (shown - 1) / 2).abs()) * 1.4),
+                        child: Transform.rotate(
+                          angle: (i - (shown - 1) / 2) * 0.11,
+                          child: DealIn(
+                            key: ValueKey('o${c.round}-$player-$i'),
+                            delay: c.stage == BsStage.dealing ? i * 90 + player * 30 : 0,
+                            child: const CardView(card: null, width: 23, faceUp: false),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(top: 28, child: FaceRing(c.personas[player], color: ring)),
-          Positioned(
-            top: 86,
-            child: NamePlate(
-              c.personas[player].name,
-              line: '$n card${n == 1 ? '' : 's'}',
-              lineColor: n <= 2 && n > 0 ? Toon.red : null,
-            ),
-          ),
-          if (done)
-            Positioned(
-              top: 24,
-              right: 14,
-              child: Pop(
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: Toon.box(Toon.green, radius: 10, shadow: 1),
-                  child: const Icon(Icons.check_rounded, size: 14, color: Toon.inkLight),
+                  ],
                 ),
               ),
             ),
-        ],
+            Positioned(top: 28, child: FaceRing(c.personas[player], color: ring)),
+            Positioned(
+              top: 86,
+              child: NamePlate(
+                c.personas[player].name,
+                line: '$n card${n == 1 ? '' : 's'}',
+                lineColor: n <= 2 && n > 0 ? Toon.red : null,
+              ),
+            ),
+            if (done)
+              Positioned(
+                top: 24,
+                right: 14,
+                child: Pop(
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: Toon.box(Toon.green, radius: 10, shadow: 1),
+                    child: const Icon(Icons.check_rounded, size: 14, color: Toon.inkLight),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1566,3 +1574,12 @@ class _Controls extends StatelessWidget {
     );
   }
 }
+
+/// The game, for a tap on a face ([PlayerTap]).
+TableInfo _info(BsController c) => TableInfo(
+  gameId: 'bs',
+  title: 'BS',
+  notes: const BsNotes(),
+  difficulty: c.online ? null : c.difficulty,
+  color: const Color(0xFFE0505E),
+);

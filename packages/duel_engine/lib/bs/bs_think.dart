@@ -2,9 +2,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../cards.dart';
+import '../study.dart';
 import '../thought.dart';
 import 'bs.dart';
 import 'bs_bot.dart';
+import 'bs_study.dart';
 
 /// Extra Hard's BS: deals out the cards it can't place in every way they
 /// could be, and plays each call or each play it could make on for a few
@@ -13,12 +15,21 @@ abstract final class BsThink {
   static int budget = 1500;
 
   /// Call the last play, when it's a lie with chance [odds]?
-  static Thought<bool> call(BsGame g, int me, Random rng, BsMemory memory, double odds) {
+  /// ([study]: what's known of how seat [studied] calls, from before.)
+  static Thought<bool> call(
+    BsGame g,
+    int me,
+    Random rng,
+    BsMemory memory,
+    double odds, {
+    StudyNotes? study,
+    int studied = 0,
+  }) {
     if (odds >= 1 || g.hands[g.last!.player].isEmpty) return Settled(true);
     return Playouts<BsSim, bool>(
       moves: const [false, true],
       budget: budget,
-      deal: () => BsSim.guess(g, me, memory, rng, lie: rng.nextDouble() < odds),
+      deal: () => BsSim.guess(g, me, memory, rng, lie: rng.nextDouble() < odds)..know(study, studied),
       play: (world, yes) => (world.copy()..answered(me, yes)).finish(me),
     );
   }
@@ -29,13 +40,15 @@ abstract final class BsThink {
     int me,
     Random rng,
     BsMemory memory,
-    List<List<PlayingCard>> plays,
-  ) {
+    List<List<PlayingCard>> plays, {
+    StudyNotes? study,
+    int studied = 0,
+  }) {
     if (plays.length == 1) return Settled(plays.single);
     return Playouts<BsSim, List<PlayingCard>>(
       moves: plays,
       budget: budget,
-      deal: () => BsSim.guess(g, me, memory, rng),
+      deal: () => BsSim.guess(g, me, memory, rng)..know(study, studied),
       play: (world, m) => (world.copy()..put(me, [for (final c in m) BsSim.at(c.rank)])).finish(me),
     );
   }
@@ -149,7 +162,9 @@ class BsSim {
         ..piled = piled
         ..by = by
         ..claim = claim
-        ..lied = lied;
+        ..lied = lied
+        .._studied = _studied
+        .._eager = _eager;
 
   final int n;
   final Random rng;
@@ -158,6 +173,21 @@ class BsSim {
   int rank = 0, turn = 0, piled = 0, by = 0, claim = 0, winner = -1;
   bool lied = false;
   int _notThis = -1;
+
+  /// A player whose calling is known: how much more often than anyone they
+  /// call 1, 2, 3, 4 cards, or a play that would win (0).
+  int _studied = -1;
+  List<double>? _eager;
+
+  void know(StudyNotes? study, int player) {
+    if (study == null) return;
+    _studied = player;
+    _eager = _lean[study] ??= [
+      for (var c = 0; c <= 4; c++) BsStudy.eager(study, count: max(1, c), won: c == 0),
+    ];
+  }
+
+  static final _lean = Expando<List<double>>();
 
   void _next() {
     rank = rank == 12 ? 0 : rank + 1;
@@ -208,6 +238,13 @@ class BsSim {
   static final _logs = Float64List.fromList([for (var i = 0; i < 120; i++) log(1 + i)]);
 
   bool _calls(int q) {
+    if (q != _studied) return _would(q);
+    final won = size[by] <= 0, k = _eager![won ? 0 : claim];
+    if (k <= 1) return rng.nextDouble() < k && _would(q);
+    return _would(q) || rng.nextDouble() < (k - 1) * BsStudy.calls(claim, n);
+  }
+
+  bool _would(int q) {
     final out = 4 - held[q * 13 + rank];
     if (claim > out) return true;
     if (size[by] <= 0) return true;

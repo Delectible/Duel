@@ -11,7 +11,9 @@ import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/online_link.dart';
+import '../../../core/recap/player_card.dart';
 import '../../../core/table/table_bits.dart';
+import '../bank_notes.dart';
 import '../../../core/theme/toon.dart';
 import 'bank_bits.dart';
 import 'bank_controller.dart';
@@ -396,31 +398,42 @@ class _Player extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Opacity(
-                opacity: banked ? 0.75 : 1,
-                child: FaceRing(
-                  c.personas[p],
-                  size: 34,
-                  color: rolling ? Toon.yellow : (banked ? Toon.green : null),
+          PlayerTap(
+            table: _info(c),
+            who: c.personas[p],
+            you: c.isYou(p),
+            bot: c.link == null ? p != 0 : c.link!.isBot(p),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    Opacity(
+                      opacity: banked ? 0.75 : 1,
+                      child: FaceRing(
+                        c.personas[p],
+                        size: 34,
+                        color: rolling ? Toon.yellow : (banked ? Toon.green : null),
+                      ),
+                    ),
+                    if (rolling)
+                      const Positioned(
+                        right: -6,
+                        bottom: -4,
+                        child: Icon(Icons.casino_rounded, size: 18, color: Colors.white),
+                      ),
+                  ],
                 ),
-              ),
-              if (rolling)
-                const Positioned(
-                  right: -6,
-                  bottom: -4,
-                  child: Icon(Icons.casino_rounded, size: 18, color: Colors.white),
+                const SizedBox(height: 4),
+                NamePlate(
+                  c.isYou(p) ? 'You' : c.personas[p].name,
+                  line: banked ? '+${g.bankedAt[p]}' : '${g.scores[p]}',
+                  color: banked ? Toon.green : null,
                 ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          NamePlate(
-            c.isYou(p) ? 'You' : c.personas[p].name,
-            line: banked ? '+${g.bankedAt[p]}' : '${g.scores[p]}',
-            color: banked ? Toon.green : null,
+              ],
+            ),
           ),
           if (banked)
             Text(
@@ -499,3 +512,12 @@ class _Controls extends StatelessWidget {
 
   static String _roller(BankController c) => c.isYou(c.game.roller) ? 'You' : c.personas[c.game.roller].name;
 }
+
+/// The game, for a tap on a face ([PlayerTap]).
+TableInfo _info(BankController c) => TableInfo(
+  gameId: 'bank',
+  title: 'Bank!',
+  notes: const BankNotes(),
+  difficulty: c.link != null ? null : c.difficulty,
+  color: Toon.purple,
+);

@@ -11,7 +11,9 @@ import '../../../core/account/stake.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/session/bot_game_save.dart';
+import '../../../core/recap/player_card.dart';
 import '../../../core/table/table_bits.dart';
+import '../sunk_notes.dart';
 import '../../../core/theme/desktop.dart';
 import '../../../core/web/desktop.dart';
 import '../../../core/theme/slow_ticker.dart';
@@ -432,7 +434,7 @@ class _Diver extends StatelessWidget {
       key: Key('diver $p'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        plate,
+        PlayerTap(table: _info(c), who: c.personas[p], bot: c.isBot(p), child: plate),
         if (said != null)
           Padding(
             padding: const EdgeInsets.only(top: 2),
@@ -1261,3 +1263,12 @@ class _MiniBag extends StatelessWidget {
 
 /// A greyed-out button, tapped while someone else is playing.
 const _notYet = 'Not your turn yet';
+
+/// The game, for a tap on a face ([PlayerTap]).
+TableInfo _info(SunkController c) => TableInfo(
+  gameId: 'sunk',
+  title: 'Sunk',
+  notes: const SunkNotes(),
+  difficulty: c.link != null ? null : c.difficulty,
+  color: const Color(0xFF2B8FB3),
+);

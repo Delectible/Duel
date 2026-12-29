@@ -62,7 +62,9 @@ void main() {
       for (var p = 0; p < 3; p++)
         FarkleBot(me: p, difficulty: Difficulty.normal, style: FarkleStyle.values[p % 3], rng: rng),
     ];
+    var behind = 0, thousands = 0; // the first seat's
     while (!g.isOver) {
+      behind = max(behind, g.scores.reduce(max) - g.scores[0]);
       t.rolling(g);
       g.roll(g.rollFor(rng));
       if (g.farkled) {
@@ -75,10 +77,16 @@ void main() {
       g.keep(c.keep);
       if (!c.rollOn && g.canBank) {
         t.banking(g);
+        if (g.turn == 0 && g.turnPoints >= 1000) thousands++;
         g.bank();
       }
     }
     final x = t.finish(g);
+    expect(x[0]['thousands'] ?? 0, thousands);
+    final w = g.winners.single, order = [...g.scores]..sort();
+    expect(x[w]['ahead'], order[2] - order[1]);
+    expect(x[w]['chased'], g.closer == w ? null : 1);
+    if (w == 0) expect(x[0]['behind'], behind);
     for (var p = 0; p < 3; p++) {
       expect(x[p]['turns'], (x[p]['banks'] ?? 0) + (x[p]['farkles'] ?? 0));
       expect(x[p]['banked'] ?? 0, g.scores[p]);

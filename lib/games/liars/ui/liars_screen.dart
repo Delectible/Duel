@@ -14,7 +14,9 @@ import '../../../core/account/stake.dart';
 import '../../../core/help/game_guide.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/store/cosmetics.dart';
+import '../../../core/recap/player_card.dart';
 import '../../../core/table/table_bits.dart';
+import '../liars_notes.dart';
 import '../../../core/theme/toon.dart';
 import '../../bank/dice.dart';
 import 'liars_controller.dart';
@@ -141,6 +143,7 @@ class _LiarsScreenState extends State<LiarsScreen> {
     rng: widget.seed == null ? null : Random(widget.seed),
     you: _account.persona,
     link: widget.link,
+    studied: () => _account.study('liars'),
     saved: _slot?.take(),
   )..addListener(_settle);
 
@@ -545,20 +548,25 @@ class _Seat extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FaceRing(c.personas[p], size: tight ? 24 : 30, color: turn ? Tavern.candle : null),
-              SizedBox(width: tight ? 3 : 4),
-              Flexible(
-                // Six at the table on a small phone's side: a long name is
-                // set a little smaller rather than cut short.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: NamePlate(c.personas[p].name, line: _pips(g.counts[p]), maxWidth: 110),
+          PlayerTap(
+            table: _info(c),
+            who: c.personas[p],
+            bot: c.isBot(p),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FaceRing(c.personas[p], size: tight ? 24 : 30, color: turn ? Tavern.candle : null),
+                SizedBox(width: tight ? 3 : 4),
+                Flexible(
+                  // Six at the table on a small phone's side: a long name is
+                  // set a little smaller rather than cut short.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: NamePlate(c.personas[p].name, line: _pips(g.counts[p]), maxWidth: 110),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           SizedBox(
             height: 30,
@@ -1355,3 +1363,12 @@ class _FlatDiePainter extends CustomPainter {
 
 /// A greyed-out button, tapped while someone else is playing.
 const _notYet = 'Not your turn yet';
+
+/// The game, for a tap on a face ([PlayerTap]).
+TableInfo _info(LiarsController c) => TableInfo(
+  gameId: 'liars',
+  title: 'Liar\'s Dice',
+  notes: const LiarsNotes(),
+  difficulty: c.online ? null : c.difficulty,
+  color: const Color(0xFFD0604C),
+);

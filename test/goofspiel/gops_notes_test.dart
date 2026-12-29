@@ -28,6 +28,10 @@ void main() {
     expect(t[0], containsPair('bigLost', 2));
     expect(t[0], containsPair('ties', 1));
     expect(t[0], containsPair('points', 15));
+    expect(t[1], containsPair('carried', 1));
+    expect(t[1], containsPair('pot', 21));
+    expect(t[1], containsPair('byOne', 1));
+    expect(t[0]['byOne'], isNull);
     expect(t[1], containsPair('steal', 1));
     expect(t[1], containsPair('matched', 2));
     expect(t[1], containsPair('points', 33));

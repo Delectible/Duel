@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../difficulty.dart';
+import '../study.dart';
 import '../thought.dart';
 import 'liars.dart';
 import 'liars_think.dart';
@@ -79,15 +80,27 @@ class LiarsReads {
 /// by thinking longer. Extra Hard plays the round out in its head
 /// ([LiarsThink]).
 class LiarsBot {
-  LiarsBot({required this.me, required this.difficulty, required this.style, Random? rng, LiarsReads? reads})
-    : _rng = rng ?? Random(),
-      reads = reads ?? LiarsReads(8);
+  LiarsBot({
+    required this.me,
+    required this.difficulty,
+    required this.style,
+    Random? rng,
+    LiarsReads? reads,
+    this.study,
+    this.studied = 0,
+  }) : _rng = rng ?? Random(),
+       reads = reads ?? LiarsReads(8);
 
   final int me;
   final Difficulty difficulty;
   final LiarsStyle style;
   final LiarsReads reads;
   final Random _rng;
+
+  /// Extra Hard: what's known of how seat [studied] plays, from games
+  /// before this one.
+  final StudyNotes? study;
+  final int studied;
 
   /// The chance [b] is true as this bot sees it, using the others' bids as
   /// hints. With [exact], the chance the count is just right (spot on).
@@ -171,8 +184,10 @@ class LiarsBot {
   };
 
   /// Extra Hard's think (the app takes it in steps, see [Thought]).
-  Thought<LiarsMove> think(LiarsGame g) =>
-      Said(LiarsThink.think(g, me, _rng, reads), (m) => m..tempo = 0.25 + _rng.nextDouble() * 0.5);
+  Thought<LiarsMove> think(LiarsGame g) => Said(
+    LiarsThink.think(g, me, _rng, reads, study: study, studied: studied),
+    (m) => m..tempo = 0.25 + _rng.nextDouble() * 0.5,
+  );
 
   LiarsMove decide(LiarsGame g) {
     if (difficulty == Difficulty.extraHard) return think(g).finish();

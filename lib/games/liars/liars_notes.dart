@@ -1,6 +1,7 @@
 import 'package:duel_engine/liars/liars.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 
 /// What each player did in a game of Liar's Dice. Every finished round's
@@ -9,7 +10,9 @@ import '../../core/recap/recap.dart';
 /// could expect, by over one die), Liar 'calls' ('callsRight', and
 /// 'riskyCalls' on a bid their own cup said was likely true), 'spotOns'
 /// ('spotOnsRight'), times their bid was called ('calledOn') and came up
-/// short ('caught'), dice 'lost' and 'gained'.
+/// short ('caught'), dice 'lost' and 'gained', bluffs nobody called
+/// ('bluffsSafe'), players put out of the game ('outs'), and a win from the
+/// last die ('lastDie').
 List<Traits> liarsTraits(LiarsGame g) {
   final n = g.players;
   final rules = g.rules;
@@ -19,6 +22,8 @@ List<Traits> liarsTraits(LiarsGame g) {
   int mine(List<int> cup, int face) =>
       cup.where((d) => d == face || (rules.onesWild && d == 1 && face != 1)).length;
   final bids = <(int, LiarsBid)>[];
+  // Who's been down to their last die.
+  final low = <int>{};
   for (final e in g.events) {
     switch (e) {
       case LiarsRolled():
@@ -34,7 +39,10 @@ List<Traits> liarsTraits(LiarsGame g) {
         for (final (p, b) in bids) {
           add(p, 'bids');
           final have = mine(cups[p], b.face);
-          if (have == 0) add(p, 'bluffs');
+          if (have == 0) {
+            add(p, 'bluffs');
+            if (b != reveal.bid || p != reveal.bidder) add(p, 'bluffsSafe');
+          }
           if (b.count > have + (total - cups[p].length) * chance(b.face) + 1) add(p, 'bold');
         }
         final c = reveal.caller, b = reveal.bid;
@@ -55,7 +63,15 @@ List<Traits> liarsTraits(LiarsGame g) {
           add(c, 'spotOns');
           if (reveal.found == b.count) add(c, 'spotOnsRight');
         }
-        if (reveal.loser != null) add(reveal.loser!, 'lost');
+        if (reveal.loser case final out?) {
+          add(out, 'lost');
+          if (cups[out].length == 1) {
+            // Their last die: whoever was on the other side of it.
+            final by = out == c ? reveal.bidder : c;
+            add(by, 'outs');
+          }
+          if (cups[out].length == 2) low.add(out);
+        }
         if (reveal.gainer != null) add(reveal.gainer!, 'gained');
       case LiarsOut():
         break;
@@ -63,7 +79,11 @@ List<Traits> liarsTraits(LiarsGame g) {
   }
   for (var p = 0; p < n; p++) {
     t[p]['games'] = 1;
-    if (g.winner == p) t[p]['wins'] = 1;
+    if (g.counts[p] > 0) t[p]['left'] = g.counts[p];
+    if (g.winner == p) {
+      t[p]['wins'] = 1;
+      if (low.contains(p)) t[p]['lastDie'] = 1;
+    }
   }
   return t;
 }
@@ -179,6 +199,78 @@ class LiarsNotes extends GameNotes {
       tooLow: Fix('Slip in a bluff', 'Bid a face you don\'t have once, early, while the count is low.'),
       tooHigh: Fix('Bid on what you hold', 'Start from a face you have at least one of.'),
     ),
+  ];
+
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Play 2 games', 2),
+      Tasks.total('Call Liar on a bid that falls short', 'callsRight', 1),
+      Tasks.total('Get a bid through on a face you don\'t hold', 'bluffsSafe', 1),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Be right 5 times when you call Liar', 'callsRight', 5),
+      Tasks.total('Call Spot on and be right', 'spotOnsRight', 1),
+    ],
+    [
+      Tasks.winAt('Win against Normal bots or better', 1, 1),
+      Tasks.inOne('Call Liar right 3 times in one game', 'callsRight', 3),
+      Tasks.total('Put 3 players out of the game', 'outs', 3),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Normal bots or better', 1, 3),
+      Tasks.total('Get 8 bids through on a face you don\'t hold', 'bluffsSafe', 8),
+      Tasks.games(
+        'Finish a game with 3 Liar calls or more, all right',
+        (g, t) => (t['calls'] ?? 0) >= 3 && t['callsRight'] == t['calls'],
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 2 games in a row', 2),
+      Tasks.total('Call Spot on right 4 times', 'spotOnsRight', 4),
+      Tasks.games('Win with 3 dice or more left', (g, t) => g.youWon && (t['left'] ?? 0) >= 3),
+    ],
+    [
+      Tasks.winAt('Win against Hard bots or better', 2, 1),
+      Tasks.inOne('Put 2 players out in one game', 'outs', 2),
+      Tasks.inOne('Call Liar right 4 times in one game', 'callsRight', 4),
+    ],
+    [
+      Tasks.winAt('Win 4 games against Hard bots or better', 2, 4),
+      Tasks.inOne('Call Spot on right twice in one game', 'spotOnsRight', 2),
+      Tasks.games(
+        'Finish with 5 Liar calls or more, at most one wrong',
+        (g, t) => (t['calls'] ?? 0) >= 5 && (t['callsRight'] ?? 0) >= (t['calls'] ?? 0) - 1,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 2 in a row against Hard bots or better', 2, level: 2),
+      Tasks.inOne('Call Liar right 5 times in one game', 'callsRight', 5),
+      Tasks.games(
+        'Beat Hard bots with 4 dice or more left',
+        (g, t) => Tasks.beat(g, 2) && (t['left'] ?? 0) >= 4,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 10 games against Hard bots or better', 2, 10),
+      Tasks.inOne('Put 3 players out in one game', 'outs', 3),
+      Tasks.games(
+        'Beat Hard bots after being down to your last die',
+        (g, t) => Tasks.beat(g, 2) && (t['lastDie'] ?? 0) > 0,
+      ),
+    ],
+    [
+      Tasks.winsInARow('Win 3 in a row against Hard bots or better', 3, level: 2),
+      Tasks.games(
+        'Beat Hard bots losing one die at most',
+        (g, t) => Tasks.beat(g, 2) && (t['lost'] ?? 0) <= 1,
+      ),
+      Tasks.games(
+        'Beat three Hard bots or more, putting 3 out yourself',
+        (g, t) => g.size >= 4 && Tasks.beat(g, 2) && (t['outs'] ?? 0) >= 3,
+      ),
+    ],
   ];
 
   @override

@@ -58,6 +58,7 @@ class RecapBoard extends StatelessWidget {
           const SizedBox(height: 6),
           HighlightLine(r),
           GameGains(r),
+          LearnedLine(r),
           if (teaser) ...[const SizedBox(height: 4), ImproveTeaser(r)],
         ],
       ),
@@ -251,6 +252,36 @@ class HighlightLine extends StatelessWidget {
                   style: Toon.text(12.5, weight: FontWeight.w500, color: Toon.muted),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the Extra Hard bots have noticed about you ([GameRecap.learned]).
+class LearnedLine extends StatelessWidget {
+  const LearnedLine(this.recap, {super.key});
+
+  final GameRecap recap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = recap.learned;
+    if (text == null) return const SizedBox.shrink();
+    return Padding(
+      key: const Key('learned'),
+      padding: const EdgeInsets.fromLTRB(9, 2, 6, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.visibility_rounded, size: 18, color: Toon.muted),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              'They\'ve noticed: ${text[0].toLowerCase()}${text.substring(1)}',
+              style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
             ),
           ),
         ],

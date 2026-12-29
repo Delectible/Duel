@@ -38,6 +38,9 @@ void main() {
     final hr = sunkTraits(h);
     expect(hr[1], containsPair('hauls', 1));
     expect(hr[1]['busts'], isNull);
+    expect(hr[1]['bestBank'], h.scores[1]);
+    expect(hr[1]['score'], h.scores[1]);
+    expect(hr[1]['goodBanks'], 1);
 
     // Rejoined online: events before catching up count too.
     final before = [...h.events];
