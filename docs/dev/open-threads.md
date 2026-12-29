@@ -25,3 +25,8 @@ First guesses and loose ends. Update a line when Luca settles it.
   Eights' last mastery layers are the longest (some 80 games a task).
 - `test/online/idle_online_test.dart` now and then (1 in 14) sees some 20 to
   40 frames asked for in 5 s of waiting: something short moves; not found yet.
+- After Hours, a Hard bot in your chair: winning the table fell from 30-54%
+  to 22-26%; outlasting the boss is clearly harder only at Lou's. Not
+  measured in five-card. Blackjack ranks: perfect book play is 1290, a casual
+  player may sit near 600; oddly styled bots show their level's number but
+  play below it.

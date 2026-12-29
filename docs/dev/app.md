@@ -988,4 +988,9 @@ A map of `lib/` and `packages/duel_engine/`, game by game. Read the parts for wh
 - Extra Hard in BS, Liar's Dice and Goofspiel studies you (`StudyNotes`,
   `Account.study`); a kept game carries its own copy. Measure with
   `tool/balance/study.dart`.
-- After Hours: `Boss.lateLadder`, measured with `tool/poker/after_hours.dart`.
+- After Hours: `Boss.lateLadder` (`lounge_games.dart`), habits are `Quirk`s
+  in the engine's `poker/bot.dart`; measure with `tool/poker/after_hours.dart`
+  (`duel` shows what a habit is worth).
+- Poker cash moves the rank every 50 hands (`Notebook.cashHand`), Blackjack
+  by what your decisions give away (`BjTally`, move values in the engine's
+  `bj_value.dart`).
