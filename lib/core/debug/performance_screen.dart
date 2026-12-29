@@ -142,10 +142,11 @@ class _PerformanceScreenState extends State<PerformanceScreen> {
                   switchKey: const Key('faster frames'),
                   icon: Icons.bolt_rounded,
                   tint: Toon.yellow,
-                  label: 'Faster frames (trial)',
-                  note:
-                      'Chrome holds websites to 60 a second. This tries for the screen’s own rate. Duel starts again.',
-                  value: WebInfo.fasterOn,
+                  label: 'Full speed',
+                  note: WebInfo.fasterRests
+                      ? 'Off for now: this phone couldn’t keep up. Turn it on to try again. Duel starts again.'
+                      : 'The screen’s own rate, where Chrome holds websites to 60. Changing it starts Duel again.',
+                  value: WebInfo.fasterOn && !WebInfo.fasterRests,
                   onChanged: (v) {
                     WebInfo.setFaster(v);
                     WebInfo.reload();

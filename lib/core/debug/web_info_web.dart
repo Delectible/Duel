@@ -35,7 +35,7 @@ abstract final class WebInfo {
 
   static int? _colour;
 
-  // --- Faster frames, a trial (web/frames.js) -----------------------------------
+  // --- Full speed in Chrome on Android (web/frames.js) --------------------------
 
   static JSObject? get _frames => globalContext['duelFrames'] as JSObject?;
 
@@ -48,13 +48,17 @@ abstract final class WebInfo {
   /// From the next start: it's chosen before Duel loads.
   static void setFaster(bool on) => _frames?.callMethod('set'.toJS, on.toJS);
 
+  /// It couldn't keep up on this phone, so it's at 60 for two weeks.
+  static bool get fasterRests => _frames?['resting'].dartify() == true;
+
   /// How it's going, for the Performance report. Null: it's off.
   static String? get fasterSays {
     final f = _frames;
+    if (f != null && !fasterOn && fasterRests) return 'resting, it could not keep up here lately';
     if (f == null || !fasterOn) return null;
     num n(String k) => (f[k].dartify() as num?) ?? 0;
     final beat = n('hz') == 0 ? 'rate not known yet' : '${n('hz').round()} beats a second';
-    return 'on, frames from the ${f['clock'].dartify()}, $beat, ${n('shown').round()} pictures shown, '
+    return '${fasterRests ? 'on, but it could not keep up: at 60 now' : 'on'}, frames from the ${f['clock'].dartify()}, $beat, ${n('shown').round()} pictures shown, '
         '${n('slipped').round()} of them a beat late, ${n('moves').round()} finger moves '
         '${n('lag').toStringAsFixed(1)} ms back, early word ${n('early') > 0 ? 'used' : 'not used'}';
   }

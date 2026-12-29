@@ -1,8 +1,7 @@
-// Faster frames (a trial: Settings > Developer > Performance, off unless
-// 'duel.frames' is 'on'). Chrome on Android holds a page to 60 frames a
-// second on any screen (its ThrottleMainFrameTo60Hz): the page's own
-// requestAnimationFrame, and whatever the page puts on a canvas. A worker
-// isn't held, so with the trial on a worker
+// Full speed: the screen's own rate (90, 120) in Chrome on Android, on for
+// everyone there. Chrome holds a page to 60 frames a second on any screen
+// (its ThrottleMainFrameTo60Hz): the page's own requestAnimationFrame, and
+// whatever the page puts on a canvas. A worker isn't held, so a worker
 //   - says when to draw (it stands in for requestAnimationFrame), and
 //   - shows Flutter's finished pictures (it's given the canvas), each a
 //     fixed number of beats after it was asked for: shown as they come, one
@@ -11,19 +10,33 @@
 // gets one, worked out for its own moment (as Android does for its apps).
 // Flutter asks for frames and shows them in one place each
 // (frame_service.dart, render_canvas.dart), so nothing in it is changed.
-// Whatever goes wrong, frames come from the page again; if the pictures
-// can't be shown, the trial turns itself off and the page starts again.
+// What if it doesn't work here:
+//   - no beats for a while: frames come from the page again, at 60;
+//   - the pictures can't be shown: noted, and the page starts again at 60;
+//   - a phone that keeps coming late with its pictures (not one hiccup, and
+//     not a screen at 60 anyway): back to the page's 60 on the spot, noted.
+// A note ('duel.frames': 'rest <when>') holds for two weeks, then it tries
+// again. 'on' and 'off' are a person's own choice (Settings > Developer >
+// Performance): 'on' isn't undone for being late, 'off' is never undone.
 // Tested: tool/web/frames.cjs.
 (function () {
   var KEY = 'duel.frames';
-  var on = false;
-  try { on = localStorage.getItem(KEY) === 'on'; } catch (e) { /* no storage: off */ }
+  var REST = 14 * 24 * 3600 * 1000;
+  var said = null;
+  try { said = localStorage.getItem(KEY); } catch (e) { /* no storage: as new */ }
+  // Broken in this very tab: known without any storage, so a browser that
+  // can't keep the note doesn't start again for ever.
+  var here = window.name === 'duel.rest';
+  var rested = /^rest (\d+)$/.exec(said || '');
+  var resting = here || (!!rested && Math.abs(Date.now() - rested[1]) < REST);
   // Only Chrome on Android is held to 60 (WebInfo asks before offering it).
   var held = /Android/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent);
+  var on = held && said !== 'off' && !resting;
   var can = !!(window.Worker && window.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen);
   var state = window.duelFrames = {
     offered: held && can,
     on: false,
+    resting: resting, // it stopped by itself, here or lately
     clock: 'page',
     hz: 0, // the worker's own rate, once it's known
     shown: 0, // pictures put on screen
@@ -31,8 +44,13 @@
     moves: 0, // finger moves, one a beat
     early: 0, // whether the early word is used
     lag: 8, // ms before the beat a finger's place is worked out for
-    set: function (v) { try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch (e) { /* stays */ } },
+    set: function (v) {
+      if (window.name === 'duel.rest') window.name = '';
+      keep(v ? 'on' : 'off');
+    },
   };
+  function keep(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* only for now */ } }
+  function rest() { state.resting = true; keep('rest ' + Date.now()); }
   if (!on || !can) return;
 
   function work() {
@@ -94,6 +112,7 @@
   var pageFrame = window.requestAnimationFrame.bind(window);
   var pageCancel = window.cancelAnimationFrame.bind(window);
   var waiting = new Map(), ids = 1e9, missed = 0, watch = 0, gaps = [], newest = 0, given = 0;
+  var dead = false; // the worker broke
   var beat = 0, lead = 1, asked = []; // the beats Flutter drew for, oldest first
   state.on = true;
   state.clock = 'worker';
@@ -123,6 +142,28 @@
     while (asked.length && asked[0] < beat - 3) asked.shift();
     return (asked.length ? asked.shift() : beat) + lead;
   }
+  // Is the phone keeping up? Counted every 90 pictures: a third of them
+  // late is a bad stretch, and each good one makes up for a bad one. Six
+  // more bad than good (about ten seconds of moving) is no hiccup. Opening
+  // Duel doesn't count, nor does a screen that's at 60 itself.
+  var struggles = 0, countedAt = null, from = Date.now() + 15000;
+  function judge() {
+    var c = countedAt;
+    if (said === 'on' || state.clock !== 'worker' || document.hidden || state.hz < 70 || Date.now() < from) return (countedAt = null);
+    if (c && state.shown - c.shown < 90) return;
+    if (c) {
+      var bad = state.slipped - c.slipped > (state.shown - c.shown) / 3;
+      struggles = Math.max(0, struggles + (bad ? 1 : -1));
+      if (struggles >= 6) {
+        // (The worker still shows the pictures: the canvas stays its own.)
+        state.clock = 'page';
+        rest();
+        if (waiting.size) byPage();
+        return;
+      }
+    }
+    countedAt = { shown: state.shown, slipped: state.slipped };
+  }
   worker.onmessage = function (e) {
     missed = 0;
     beat = e.data.beat;
@@ -138,6 +179,7 @@
         gaps = [];
       }
     }
+    judge();
     if (state.clock !== 'worker') return;
     var t = e.data.t - performance.timeOrigin;
     fingers(t);
@@ -145,10 +187,13 @@
     run(t);
   };
   worker.onerror = function () {
+    if (dead) return;
+    dead = true;
     state.clock = 'page';
+    rest();
     if (waiting.size) byPage();
     // The canvas went with the worker: only a new page has one.
-    if (given) { state.set(false); location.reload(); }
+    if (given) { window.name = 'duel.rest'; location.reload(); }
   };
   window.requestAnimationFrame = function (f) {
     if (state.clock !== 'worker') return pageFrame(f);
@@ -277,7 +322,7 @@
   var context = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind) {
     var el = this, box = el.parentNode;
-    if (kind !== 'bitmaprenderer' || !box || box.localName !== 'flt-canvas-container') return context.apply(el, arguments);
+    if (dead || kind !== 'bitmaprenderer' || !box || box.localName !== 'flt-canvas-container') return context.apply(el, arguments);
     if (el.duelShown) return el.duelShown;
     var id = ++given, sizes = { width: el.width, height: el.height };
     var off = el.transferControlToOffscreen();
