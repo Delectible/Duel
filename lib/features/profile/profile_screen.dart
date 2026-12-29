@@ -272,9 +272,15 @@ class _GameCard extends StatelessWidget {
                           '${record.rating.shown}',
                           style: Toon.text(20, weight: FontWeight.w800).copyWith(height: 1.1),
                         ),
-                        Text('Rank', style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted)),
+                        Text(
+                          'Rank',
+                          style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted),
+                        ),
                       ] else ...[
-                        Text('Rank in', style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted)),
+                        Text(
+                          'Rank in',
+                          style: Toon.text(11.5, weight: FontWeight.w600, color: Toon.muted),
+                        ),
                         Text(
                           '$left game${left == 1 ? '' : 's'}',
                           style: Toon.text(13, weight: FontWeight.w800, color: Toon.muted),
