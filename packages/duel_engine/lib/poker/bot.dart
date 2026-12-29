@@ -503,7 +503,7 @@ enum Quirk {
   /// never over anything else (The Mime).
   overActs,
 
-  /// Plays your last three hands back at you: folded them all, and she
+  /// Plays your last three hands back at you: mostly folded, and she
   /// bets at you and believes you if you bet; bet in two of them, and she
   /// calls you down (Madame Nine).
   overAdjusts,
@@ -1212,7 +1212,7 @@ class _Spot {
         if (you < 0 || you == i || h.players[you].folded || reads == null) return move;
         final (:bold, :folded) = _lately(bot.memorySeat);
         final yours = _lastRaiser() == you && !legal.canCheck && h.players[you].bet >= h.currentBet;
-        if (folded == 3) {
+        if (folded >= 2 && bold == 0) {
           // "You've given up": bets at you with anything, and believes you
           // when you bet back.
           if (yours && h.currentBet > bb && move.kind != MoveKind.fold && strength < 0.8 && often()) {
