@@ -166,7 +166,7 @@ class PlayerCard extends StatelessWidget {
         ),
         if (account.hasRanks && rankedGames.containsKey(id)) ...[
           const SizedBox(height: 12),
-          _RankPanel(gameId: id, who: who, rating: you ? mine.rating : null, bot: bot, level: d),
+          RankPanel(gameId: id, who: who, rating: you ? mine.rating : null, bot: bot, level: d),
         ],
         if (you && notes != null && notes.mastery.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -189,8 +189,11 @@ class PlayerCard extends StatelessWidget {
   }
 }
 
-class _RankPanel extends StatelessWidget {
-  const _RankPanel({
+/// Someone's rank in a game, as the player card shows it (poker's read card
+/// too).
+class RankPanel extends StatelessWidget {
+  const RankPanel({
+    super.key,
     required this.gameId,
     required this.who,
     required this.rating,

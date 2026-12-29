@@ -79,6 +79,7 @@ class LoungeGame {
   Map<String, Object?> save(Map<String, Object?> game, int stake) => {
     'kind': gameId,
     if (boss != null) 'boss': boss!.name,
+    if (boss?.late ?? false) 'late': true,
     if (finale) 'finale': true,
     if (tier != null) 'tier': tier!.name,
     'stake': stake,
@@ -91,7 +92,7 @@ class LoungeGame {
     final game = (j['game'] as Map?)?.cast<String, Object?>();
     if (game == null) return null;
     final variant = PokerVariant.values.asNameMap()[game['game']] ?? PokerVariant.holdem;
-    if (Boss.byName('${j['boss']}') case final b?) {
+    if (Boss.byName('${j['boss']}', late: j['late'] == true) case final b?) {
       return LoungeGame.boss(b, saved: game, variant: variant);
     }
     if (j['finale'] == true) return LoungeGame.finale(saved: game, variant: variant);
@@ -103,7 +104,11 @@ class LoungeGame {
   static int savedStake(Map<String, Object?>? j) => j?['stake'] as int? ?? 0;
 
   /// "Lucky Lou" / "Regular tournament", for the Continue button.
-  String get label => finale ? FinalTable.name : boss?.name ?? '${tier!.label} tournament';
+  String get label => finale
+      ? FinalTable.name
+      : boss != null
+      ? '${boss!.name}${boss!.late ? ', after hours' : ''}'
+      : '${tier!.label} tournament';
 }
 
 /// A poker Sit & Go (Hold'em or five-card draw) against [bots] bots.
@@ -364,7 +369,7 @@ class _PokerScreenState extends State<PokerScreen> {
     final rival = _c.rival;
     if (rival != null && !_rivalDone && _c.phase == TablePhase.finished) {
       _rivalDone = true;
-      _account.rivalResult(rival.name, won: _c.beatRival);
+      _account.rivalResult(_c.boss?.record ?? rival.name, won: _c.beatRival);
       _account.remember(rival.name, _c.reads.players[0]);
       if (_c.beatRival && _c.boss == null) _c.found.add(Achievement.rival);
     }
@@ -428,7 +433,7 @@ class _PokerScreenState extends State<PokerScreen> {
         variant: lounge.variant,
       );
     } else if (lounge.boss case final b?) {
-      final record = _account.rivalRecord(b.name);
+      final record = _account.rivalRecord(b.record);
       _rivalDone = false;
       c = _c = PokerController(
         bots: widget.bots,
@@ -532,9 +537,13 @@ class _PokerScreenState extends State<PokerScreen> {
       final won = _c.beatRival;
       _ticket.settlePrize(won ? b.prize + (_c.yourPlace == 1 ? b.tableBonus : 0) : 0);
       if (won) {
-        _account.bossBeaten(b.rung);
-        _c.found.add(b.achievement);
-        if (_account.bossesBeaten >= Boss.ladder.length) _c.found.add(Achievement.ladder);
+        if (b.late) {
+          _account.lateBossBeaten(b.rung);
+        } else {
+          _account.bossBeaten(b.rung);
+          if (_account.bossesBeaten >= Boss.ladder.length) _c.found.add(Achievement.ladder);
+        }
+        if (b.achievement case final a?) _c.found.add(a);
       }
       return;
     }
@@ -592,7 +601,10 @@ class _PokerScreenState extends State<PokerScreen> {
     final canKeep = lounge != null && AccountScope.read(context).loungeGame(lounge.saveKey) != null;
     if (_c.phase == TablePhase.finished || await confirmLeave(context, _ticket, canKeep: canKeep)) {
       // Ending a lounge game for good: you're out.
-      if (lounge != null && _c.phase != TablePhase.finished && !_ticket.kept) _dropLounge();
+      if (lounge != null && _c.phase != TablePhase.finished && !_ticket.kept) {
+        _dropLounge();
+        _account.leftLounge(bots: widget.bots, d: widget.difficulty);
+      }
       if (mounted) Navigator.of(context).pop();
     }
   }
@@ -978,7 +990,11 @@ class _GameOver extends StatelessWidget {
               : 'You went out ${_ordinal(place)} of $players. They\'ll be waiting for you.')
         : boss != null
         ? 'You finished ${_ordinal(place)} of $players.'
-              '${c.beatRival && boss.last ? ' The whole ladder is yours!' : ''}'
+              '${!c.beatRival || !boss.last
+                  ? ''
+                  : boss.late
+                  ? ' That was the last of them. You can put the lights out.'
+                  : ' The whole ladder is yours!'}'
         : tour != null
         ? (won
               ? 'You beat all $players players.'

@@ -101,12 +101,18 @@ class MasteryTasks extends StatelessWidget {
     required this.notes,
     this.color = Toon.yellow,
     this.slim = false,
+    this.ink,
+    this.faint,
   });
 
   final String gameId;
   final GameNotes? notes;
   final Color color;
   final bool slim;
+
+  /// The words' colours on a wall that isn't paper (the lounge, the
+  /// casino).
+  final Color? ink, faint;
 
   @override
   Widget build(BuildContext context) {
@@ -133,13 +139,13 @@ class MasteryTasks extends StatelessWidget {
                     children: [
                       OneLine(
                         title.isEmpty ? 'Mastery' : title,
-                        style: Toon.text(17, weight: FontWeight.w800).copyWith(height: 1.15),
+                        style: Toon.text(17, weight: FontWeight.w800, color: ink).copyWith(height: 1.15),
                       ),
                       Text(
                         m.complete
                             ? 'All ${Mastery.layers} layers cleared. Nothing left to prove.'
                             : layerWords(m),
-                        style: Toon.text(13, weight: FontWeight.w500, color: Toon.muted),
+                        style: Toon.text(13, weight: FontWeight.w500, color: faint ?? Toon.muted),
                       ),
                     ],
                   ),
@@ -155,7 +161,7 @@ class MasteryTasks extends StatelessWidget {
                       children: [
                         Text(
                           'Next: ${Mastery.names[m.layer]}',
-                          style: Toon.text(13, weight: FontWeight.w800).copyWith(height: 1.3),
+                          style: Toon.text(13, weight: FontWeight.w800, color: ink).copyWith(height: 1.3),
                         ),
                         const SizedBox(height: 2),
                         Container(
@@ -177,7 +183,7 @@ class MasteryTasks extends StatelessWidget {
             ),
           ),
         if (!m.complete)
-          for (final (i, t) in all[m.layer].indexed) TaskLine(t, done: m.done[i]),
+          for (final (i, t) in all[m.layer].indexed) TaskLine(t, done: m.done[i], ink: ink, faint: faint),
       ],
     );
   }
@@ -185,17 +191,18 @@ class MasteryTasks extends StatelessWidget {
 
 /// One task: a tick once it's done, else how far it is.
 class TaskLine extends StatelessWidget {
-  const TaskLine(this.task, {super.key, required this.done, this.moved = false});
+  const TaskLine(this.task, {super.key, required this.done, this.moved = false, this.ink, this.faint});
 
   final MasteryTask task;
   final int done;
 
   /// This game moved it (the end card).
   final bool moved;
+  final Color? ink, faint;
 
   @override
   Widget build(BuildContext context) {
-    final whole = done >= task.need;
+    final whole = done >= task.need, faint = this.faint ?? Toon.muted;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -203,7 +210,7 @@ class TaskLine extends StatelessWidget {
           Icon(
             whole ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
             size: 19,
-            color: whole ? Toon.green : Toon.muted,
+            color: whole ? Toon.green : faint,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -212,7 +219,7 @@ class TaskLine extends StatelessWidget {
               style: Toon.text(
                 14,
                 weight: moved ? FontWeight.w700 : FontWeight.w500,
-                color: whole ? Toon.muted : Toon.fg,
+                color: whole ? faint : ink ?? Toon.fg,
               ),
             ),
           ),
@@ -224,7 +231,7 @@ class TaskLine extends StatelessWidget {
               max: 1.4,
               child: Text(
                 '$done/${task.need}',
-                style: Toon.text(12.5, weight: FontWeight.w700, color: Toon.muted),
+                style: Toon.text(12.5, weight: FontWeight.w700, color: faint),
               ),
             ),
           ],

@@ -1258,7 +1258,7 @@ class _BotSeat extends StatelessWidget {
                   winning: winning,
                   deal: deal,
                   seat: seat,
-                  chance: c.odds[seat],
+                  chance: c.fromMemory ? null : c.odds[seat],
                   // Cards turned up above the seat: the chance over them,
                   // clear of the seat's badges.
                   chanceAbove:
@@ -1437,7 +1437,7 @@ class _YourSeat extends StatelessWidget {
     final r = c.hand?.result;
     final winner = c.phase == TablePhase.payout && r != null && (r.winnings[c.handIndex(0) ?? -1] ?? 0) > 0;
     final winning = c.phase == TablePhase.payout ? c.winningCards() : const <PlayingCard>{};
-    final helped = AccountScope.maybeRead(context)?.pokerOdds ?? true;
+    final helped = !c.fromMemory && (AccountScope.maybeRead(context)?.pokerOdds ?? true);
     final name = _handName(context, c);
 
     return SizedBox(
@@ -1697,7 +1697,7 @@ Widget? _handName(BuildContext context, PokerController c) {
   final folded = c.handPlayer(0)?.folded ?? false;
   final yourName = folded ? null : c.yourHandName();
   if (yourName == null) return null;
-  final helped = AccountScope.maybeRead(context)?.pokerOdds ?? true;
+  final helped = !c.fromMemory && (AccountScope.maybeRead(context)?.pokerOdds ?? true);
   final name = helped ? yourName : 'Hands';
   return ToonButton(
     key: const Key('hand chart'),

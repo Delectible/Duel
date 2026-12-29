@@ -19,10 +19,12 @@ import '../../../core/online/online_link.dart';
 import '../../../core/online/reconnecting.dart' show namesOf;
 import '../../../core/online/party.dart';
 import '../../../core/online/table_beat.dart';
+import '../../../core/recap/player_card.dart' show TableInfo;
+import '../../../core/recap/rating.dart';
 import '../../../core/recap/recap.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/table/left_table.dart';
-import '../../../core/theme/toon.dart' show chips;
+import '../../../core/theme/toon.dart' show Toon, chips;
 import '../bj_notes.dart';
 import 'bj_tables.dart';
 import 'bj_talk.dart';
@@ -177,6 +179,15 @@ class BjController extends ChangeNotifier {
   /// This sitting: what everyone did and how your play matched the book.
   final session = BjSession();
   GameRecap? _sessionRecap;
+
+  /// The table, for the card a tap on a face opens.
+  TableInfo get about => TableInfo(
+    gameId: bjGameId,
+    title: 'Blackjack',
+    notes: const BjNotes(),
+    difficulty: _local ? table.difficulty : null,
+    color: Toon.green,
+  );
 
   /// Leaving: the session as one game for the recap, once you've played
   /// [bjSessionRounds] rounds (made once).
@@ -385,6 +396,7 @@ class BjController extends ChangeNotifier {
         rng: _rng,
       ),
     );
+    if (you.bet case final b?) session.yourBet(b, shoe.trueCount);
     round = BjRound(shoe: shoe, bets: bets, rules: rules);
     shown = [for (final h in round!.hands) List.filled(h.length, 0, growable: true)];
     dealerShown = 0;
@@ -578,7 +590,7 @@ class BjController extends ChangeNotifier {
   /// Your move.
   void act(BjMove m) {
     if (!moves.contains(m)) return;
-    session.decided(round!.current, round!.upCard, moves, m);
+    session.decided(round!.current, round!.upCard, moves, m, count: shoe.trueCount, rules: rules);
     round!.act(m);
     _notify();
     _playBack();

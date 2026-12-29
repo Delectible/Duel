@@ -58,6 +58,7 @@ abstract final class ProfileMerge {
     'study',
     'boards',
     'bosses',
+    'late',
     'tips',
     'tourneys',
     'freeroll',
@@ -156,6 +157,7 @@ abstract final class ProfileMerge {
     put('study', _byKey(mine['study'], theirs['study'], _memory));
     put('boards', _boards(mine['boards'], theirs['boards']));
     put('bosses', _higher(mine['bosses'], theirs['bosses']));
+    put('late', _higher(mine['late'], theirs['late']));
     put('tourneys', _byKey(mine['tourneys'], theirs['tourneys'], _tourney));
     put('freeroll', _later(mine['freeroll'], theirs['freeroll']));
     put('book', _book(mine['book'], theirs['book']));
@@ -304,8 +306,10 @@ abstract final class ProfileMerge {
       'h': _higher(a['h'], b['h']),
       't': traits,
       'n': more['n'],
-      // The rank with more games in it; the mastery that's further.
+      // The rank with more games in it (and the cash hands on their way into
+      // it); the mastery that's further.
       'e': _further(a['e'], b['e'], (l) => [l[1]]),
+      'c': more['c'],
       'ma': _further(
         a['ma'],
         b['ma'],

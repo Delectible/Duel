@@ -84,6 +84,9 @@ class TourneyFeed extends ChangeNotifier {
     return h.holes ?? (holeNo[table] == no ? holes[table] : null);
   }
 
+  /// The finished tournament, once written down ([tourneyRecap]).
+  GameRecap? recap;
+
   final _personas = <String, Persona>{};
 
   /// [e]'s face: yours, a rival's, a bot's or a friend's.
@@ -103,6 +106,43 @@ class TourneyFeed extends ChangeNotifier {
     _disposed = true;
     super.dispose();
   }
+}
+
+/// An online tournament for your record and rank: the whole field, from
+/// [feed]'s final standings.
+GameRecap tourneyRecap(TourneyFeed feed, Entrant me) {
+  final t = feed.t, order = t.standings;
+  int placeOf(Entrant e) => e.place ?? order.indexOf(e) + 1;
+  final place = placeOf(me);
+  return GameRecap(
+    gameId: 'holdem',
+    title: 'Tournament',
+    online: true,
+    notes: const PokerNotes(),
+    weight: pokerWeight(t.field),
+    // (The bots count for the rank; they aren't people you've met.)
+    field: [
+      for (final e in order)
+        if (!e.person)
+          (
+            rating: Ratings.bot('holdem', Difficulty.normal).toDouble(),
+            score: placeOf(e) > place ? 1.0 : 0.0,
+          ),
+    ],
+    players: [
+      for (final e in order.where((e) => e.person))
+        RecapPlayer(
+          who: identical(e, me) ? feed.you : personaOf(e),
+          place: placeOf(e),
+          line: _ordinal(placeOf(e)),
+          you: identical(e, me),
+          bot: false,
+          traits: identical(e, me)
+              ? {'tourneys': 1, if (place <= t.shares.length) 'cashes': 1, if (place == 1) 'tourneyWins': 1}
+              : const {},
+        ),
+    ],
+  );
 }
 
 /// [e]'s face: a rival's own, a bot's look, a person's avatar.
@@ -368,6 +408,25 @@ class TournamentController extends PokerController implements TourneyView {
     ];
     return [for (final x in here) (place: x.e.place ?? order.indexOf(x.e) + 1, who: x.who, you: x.you)]
       ..sort((a, b) => a.place.compareTo(b.place));
+  }
+
+  @override
+  Traits _gameTraits(int place) => {
+    'tourneys': 1,
+    if (place <= tournament.shares.length) 'cashes': 1,
+    if (place == 1) 'tourneyWins': 1,
+    if (place == 1 && tier == TournamentTier.main) 'mainWins': 1,
+  };
+
+  @override
+  List<({double rating, double score})> get _beyond {
+    final order = tournament.standings, me = order.indexWhere((e) => e.you);
+    final here = {for (var l = 0; l < tournamentSeats; l++) ?_at[l]};
+    final theirs = Ratings.bot('holdem', difficulty).toDouble();
+    return [
+      for (final (k, e) in order.indexed)
+        if (k != me && !here.contains(e)) (rating: theirs, score: k > me ? 1.0 : 0.0),
+    ];
   }
 
   /// To pick it up again (between hands).

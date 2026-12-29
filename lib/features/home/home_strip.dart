@@ -143,7 +143,10 @@ class _HomeStripState extends State<HomeStrip> with WidgetsBindingObserver {
       double share(int i) => account.dailyProgress(i) / today[i].goal;
       if (next == null || share(i) > share(next)) next = i;
     }
-    final boss = Boss.ladder.elementAtOrNull(account.bossesBeaten);
+    // (After Hours, once that's yours and the first ladder's done.)
+    final boss =
+        Boss.ladder.elementAtOrNull(account.bossesBeaten) ??
+        (account.hasAfterHours ? Boss.lateLadder.elementAtOrNull(account.lateBossesBeaten) : null);
     return [
       if (gifts.isNotEmpty)
         (
@@ -248,10 +251,10 @@ class _HomeStripState extends State<HomeStrip> with WidgetsBindingObserver {
           _Line(
             id: 'boss',
             leading: Face(boss.rival.persona, size: 40),
-            title: 'Next boss: ${boss.name}',
+            title: '${boss.late ? 'After Hours' : 'Next boss'}: ${boss.name}',
             line: 'Beat them for ${account.money(boss.prize)}',
             action: 'Go',
-            onTap: () => _push(const BossTablesScreen()),
+            onTap: () => _push(BossTablesScreen(late: boss.late)),
           ),
         ),
     ];

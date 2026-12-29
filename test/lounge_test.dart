@@ -68,13 +68,17 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
+      // The mastery tasks and the trophies come first, further up.
+      for (final k in ['mastery tasks', 'trophy shelf']) {
+        await tester.scrollUntilVisible(find.byKey(Key(k)), 150, scrollable: find.byType(Scrollable).last);
+        expect(find.byKey(Key(k)), findsOneWidget);
+      }
       await tester.scrollUntilVisible(
         find.byKey(const Key('achievement firstWin')),
         300,
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.byKey(const Key('lounge rivals')), findsOneWidget);
-      expect(find.byKey(const Key('trophy shelf')), findsOneWidget);
       expect(find.text('1–0'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -149,6 +149,16 @@ class LoungeMode {
     ],
   );
 
+  /// The boss ladder After Hours (once it's bought): its own line and how.
+  static const lateLine = 'The same five, once the doors are shut. They have been practising.';
+  static const lateHow = [
+    'It\'s a Sit & Go: the boss, three Hard bots and you. Finish ahead of the boss to beat them.',
+    'Beating one pays three times the stake, five for the last. Win the whole table for one more.',
+    'The habits you beat them by are gone. Each has a new one, smaller, that came of losing the old.',
+    'Watch the same spots you used to beat them in.',
+    'They remember how you play, from both ladders.',
+  ];
+
   static const all = [sitAndGo, cash, tournament, bosses];
 }
 

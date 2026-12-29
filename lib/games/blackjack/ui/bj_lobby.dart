@@ -468,24 +468,24 @@ class _BjLobbyState extends State<BjLobby> {
       const LoungeHeading('Blackjack corner', skin: Casino.skin),
       const _Corner(),
     ];
-    final feats = featsFor(bjGameId, 'Blackjack Tables', const BjNotes());
-    final earned = feats.where((f) => account.notebook.feats.containsKey(f.id)).length;
     final right = <Widget>[
       const LoungeHeading('Your blackjack', skin: Casino.skin),
       _Record(account: account),
       const SizedBox(height: 18),
+      const LoungeHeading('Mastery', skin: Casino.skin),
+      const LoungePanel(
+        skin: Casino.skin,
+        child: MasteryTasks(
+          gameId: bjGameId,
+          notes: BjNotes(),
+          color: Casino.gold,
+          ink: Casino.cream,
+          faint: Casino.dim,
+        ),
+      ),
+      const SizedBox(height: 18),
       const LoungeHeading('Trophies', skin: Casino.skin),
       _Trophies(account: account),
-      const SizedBox(height: 18),
-      LoungeHeading('Achievements  $earned / ${feats.length}', skin: Casino.skin),
-      for (final f in feats)
-        LoungeAchievement(
-          key: Key('feat ${f.id}'),
-          title: f.title,
-          text: '${f.text} ${account.money(f.reward)}.',
-          earned: account.notebook.feats.containsKey(f.id),
-          skin: Casino.skin,
-        ),
     ];
     return LoungePage(
       skin: Casino.skin,

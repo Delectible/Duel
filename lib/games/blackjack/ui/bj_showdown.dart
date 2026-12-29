@@ -295,6 +295,7 @@ class ShowdownController extends BjController {
       final b = s.bet;
       if (b == null || s.open) continue;
       session.betMade(i == youSeat ? null : s.persona, b, table.max);
+      if (i == youSeat) session.yourBet(b, 0);
     }
     _idle = true;
     _resting = true;
@@ -319,7 +320,7 @@ class ShowdownController extends BjController {
   void act(BjMove m) {
     if (_sending || !moves.contains(m)) return;
     final r = round!, allowed = moves;
-    session.decided(r.current, r.upCard, allowed, m);
+    session.decided(r.current, r.upCard, allowed, m, rules: rules);
     _sentMove = m;
     _send({'k': 'move', 'm': m.name});
   }
@@ -403,6 +404,7 @@ class ShowdownController extends BjController {
       title: 'Blackjack Showdown',
       online: true,
       notes: const ShowdownNotes(),
+      skill: _skill(places),
       players: [
         for (final i in order)
           RecapPlayer(
@@ -410,7 +412,9 @@ class ShowdownController extends BjController {
             place: places[i],
             line: money(stacks[i]),
             traits: {
-              ...(i == youSeat ? session.you : session.others[seats[i].persona.name]?.traits ?? const {}),
+              ...(i == youSeat
+                  ? {...session.you, ...session.ending}
+                  : session.others[seats[i].persona.name]?.traits ?? const {}),
               'games': 1,
               if (places[i] == 1) 'wins': 1,
             },
@@ -419,6 +423,35 @@ class ShowdownController extends BjController {
           ),
       ],
     );
+  }
+
+  /// For your rank: mostly how you played, partly who you finished ahead
+  /// of (a short race is mostly the cards).
+  ({double worth, double weight}) _skill(List<int> places) {
+    final others = [
+      for (var i = 0; i < players; i++)
+        if (i != youSeat) i,
+    ];
+    double rank(int i) =>
+        (seats[i].person
+                ? seats[i].persona.avatar.ranks[bjGameId] ?? Ratings.start
+                : Ratings.bot(bjGameId, Difficulty.normal))
+            .toDouble();
+    final t = session.tally;
+    if (others.isEmpty) return (worth: t.worth, weight: t.weight);
+    var level = 0.0, ahead = 0.0;
+    for (final i in others) {
+      level += rank(i) / others.length;
+      ahead +=
+          (places[youSeat] < places[i]
+              ? 1.0
+              : places[youSeat] == places[i]
+              ? 0.5
+              : 0.0) /
+          others.length;
+    }
+    final race = level + 600 * (ahead - 0.5);
+    return (worth: 0.75 * t.worth + 0.25 * race, weight: t.weight);
   }
 
   GameRecap? _recap;

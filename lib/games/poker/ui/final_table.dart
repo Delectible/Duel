@@ -53,9 +53,10 @@ abstract final class FinalTable {
   /// A boss as it plays here: Hard, whatever its rung (each still plays
   /// its own way), its habit subtler, and everything it remembers of you
   /// put to use.
+  static const level = Difficulty.hard;
   static PokerBot bot(Boss b, Random rng, ReadMemory? memory) => PokerBot(
     style: b.rival.style,
-    difficulty: Difficulty.hard,
+    difficulty: level,
     rng: rng,
     quirk: b.quirk,
     quirkStrength: _habit[b.rung],

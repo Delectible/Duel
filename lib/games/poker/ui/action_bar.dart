@@ -2,6 +2,7 @@ import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/recap/player_card.dart' show NoHelpNote;
 import '../../../core/table/table_bits.dart';
 import '../../../core/theme/toon.dart';
 import 'package:duel_engine/poker/poker_hand.dart';
@@ -546,7 +547,23 @@ class _ActionBarState extends State<ActionBar> {
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: buttons.reversed.toList())
         : Row(children: buttons);
     final side = SidePanel.of(context);
-    final odds = (AccountScope.maybeRead(context)?.pokerOdds ?? true) ? oddsLine(c, short: side) : null;
+    final wanted = AccountScope.maybeRead(context)?.pokerOdds ?? true;
+    // Extra Hard: said once, over the first hand; then nothing.
+    if (wanted && c.fromMemory) {
+      return c.handNumber > 1
+          ? row
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Center(child: NoHelpNote('Odds are off at Extra Hard')),
+                ),
+                row,
+              ],
+            );
+    }
+    final odds = wanted ? oddsLine(c, short: side) : null;
     if (odds == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

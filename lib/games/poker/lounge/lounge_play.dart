@@ -147,9 +147,12 @@ class TournamentScreen extends StatelessWidget {
   }
 }
 
-/// The Boss Tables page: the ladder.
+/// The Boss Tables page: the ladder, and the After Hours one beside it once
+/// it's yours ([late] picks which shows first; null: whichever you're on).
 class BossTablesScreen extends StatefulWidget {
-  const BossTablesScreen({super.key, this.pace = 1, this.seed});
+  const BossTablesScreen({super.key, this.pace = 1, this.seed, this.late});
+
+  final bool? late;
 
   final double pace;
 
@@ -163,6 +166,9 @@ class BossTablesScreen extends StatefulWidget {
 class _BossTablesScreenState extends State<BossTablesScreen> {
   final _finale = GlobalKey();
 
+  /// The After Hours ladder is up.
+  late bool? _late = widget.late;
+
   double get pace => widget.pace;
   int? get seed => widget.seed;
 
@@ -171,16 +177,24 @@ class _BossTablesScreenState extends State<BossTablesScreen> {
     final account = AccountScope.of(context);
     final draw = account.poker == PokerVariant.draw;
     final busy = account.loungeGame(LoungeGame.slot('bosses', account.poker)) != null;
-    final finale = FinalTable.open(account.bossesBeaten);
+    final owned = account.hasAfterHours;
+    final late = owned && (_late ?? account.bossesBeaten >= Boss.ladder.length);
+    final ladder = late ? Boss.lateLadder : Boss.ladder;
+    final up = late ? account.lateBossesBeaten : account.bossesBeaten;
+    final finale = !late && FinalTable.open(account.bossesBeaten);
     return LoungeRoom(
       key: const Key('mode bosses'),
       alone: true,
       listKey: const Key('boss ladder'),
       title: LoungeMode.bosses.name,
-      line: LoungeMode.bosses.line,
+      line: late ? LoungeMode.lateLine : LoungeMode.bosses.line,
       steps: LoungeMode.bosses.steps,
-      onHow: () => openHow(context, LoungeMode.bosses),
+      onHow: () => openHow(context, LoungeMode.bosses, how: late ? LoungeMode.lateHow : null),
       above: [
+        if (owned) ...[
+          _LadderSwitch(late: late, onPick: (v) => setState(() => _late = v)),
+          const SizedBox(height: 14),
+        ],
         ContinueLoungeGame('bosses', pace: pace),
         // Just unlocked: a word of warning (once), pointing the way.
         if (finale && !account.sawTip(FinalTable.tip))
@@ -199,25 +213,27 @@ class _BossTablesScreenState extends State<BossTablesScreen> {
           ),
       ],
       offers: [
-        for (final b in Boss.ladder)
+        for (final b in ladder)
           () {
-            final rec = account.rivalRecord(b.name);
-            final beaten = account.bossesBeaten > b.rung;
-            final locked = b.rung > account.bossesBeaten;
+            final rec = account.rivalRecord(b.record);
+            final beaten = up > b.rung;
+            final locked = b.rung > up;
             final why = locked
-                ? 'Beat ${Boss.ladder[b.rung - 1].name} first'
+                ? 'Beat ${ladder[b.rung - 1].name} first'
                 : busy
                 ? 'Finish your game first'
                 : account.balance < b.stake
                 ? 'Not enough ${account.currency.noun}'
                 : null;
             return LoungeOffer(
-              key: Key('lounge row boss ${b.rung}'),
-              playKey: Key('play boss ${b.rung}'),
+              key: Key('lounge row ${late ? 'late' : 'boss'} ${b.rung}'),
+              playKey: Key('play ${late ? 'late' : 'boss'} ${b.rung}'),
+              // (The lamps are out.)
+              background: late ? Lounge.night : null,
               picture: LoungeHero(
                 felt: (draw ? Felt.drawStakes : Felt.stakes)[const [0, 1, 1, 2, 3][b.rung]],
                 hero: (size) => Face(b.rival.persona, size: size),
-                company: Persona.bots(2, Random(7 + b.rung)),
+                company: Persona.bots(2, Random((late ? 40 : 7) + b.rung)),
                 draw: draw,
                 pot: b.stake,
               ),
@@ -290,6 +306,86 @@ class _BossTablesScreenState extends State<BossTablesScreen> {
             );
           }(),
       ],
+    );
+  }
+}
+
+/// The two boss ladders, once After Hours is yours: a gold plate that slides
+/// from one to the other, as the lounge's poker switch does.
+class _LadderSwitch extends StatelessWidget {
+  const _LadderSwitch({required this.late, required this.onPick});
+
+  final bool late;
+  final ValueChanged<bool> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget half(bool v) {
+      final on = v == late;
+      final color = on ? Lounge.night : Lounge.dim;
+      return Expanded(
+        child: Tappable(
+          key: Key(v ? 'ladder late' : 'ladder first'),
+          radius: 13,
+          selected: on,
+          onTap: on
+              ? null
+              : () {
+                  Haptics.tick();
+                  Sound.play(Sfx.tap, gain: 0.6);
+                  onPick(v);
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(v ? Icons.nightlight_round : Icons.stairs_rounded, size: 18, color: color),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      v ? 'After Hours' : 'The ladder',
+                      maxLines: 1,
+                      style: Toon.text(16, weight: FontWeight.w700, color: color),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('ladder switch'),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Lounge.night,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Lounge.gold, width: 2),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: Motion.of(Motion.normal),
+              curve: Motion.ease,
+              alignment: Alignment(late ? 1 : -1, 0),
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: Lounge.gold, borderRadius: BorderRadius.circular(13)),
+                ),
+              ),
+            ),
+          ),
+          Row(children: [half(false), half(true)]),
+        ],
+      ),
     );
   }
 }
@@ -526,6 +622,13 @@ class TrophyShelf extends StatelessWidget {
                       Face(b.rival.persona, size: 40),
                       if (account.bossesBeaten > b.rung)
                         const Icon(Icons.emoji_events_rounded, size: 18, color: Lounge.gold),
+                      // Beaten After Hours too: the moon over them.
+                      if (account.lateBossesBeaten > b.rung)
+                        const Positioned(
+                          left: 0,
+                          top: 0,
+                          child: Icon(Icons.nightlight_round, size: 16, color: Lounge.lamp),
+                        ),
                     ],
                   ),
                 ),

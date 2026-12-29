@@ -1,7 +1,10 @@
+import 'dart:math';
+
 import 'package:duel_engine/poker/coach.dart';
 import 'package:duel_engine/poker/reads.dart';
 
 import '../../core/recap/coaching.dart';
+import '../../core/recap/mastery.dart';
 import '../../core/recap/recap.dart';
 import 'ui/table_stats.dart';
 
@@ -41,6 +44,17 @@ Traits pokerTraits(PlayerReads r, {bool draw = false}) => {
   'limps': r.limps,
   'tilts': r.tilts,
   'games': 1,
+};
+
+/// How much of a game it was, for the rank: outlasting one bot is a coin
+/// that leans a little, winning a field of eighteen hardly ever luck alone.
+double pokerWeight(int players) => switch (players) {
+  <= 2 => 0.7,
+  3 => 0.85,
+  4 => 1,
+  5 => 1.1,
+  6 => 1.2,
+  _ => 1.8 + (players - 18).clamp(-6, 9) * 0.03,
 };
 
 /// Back from traits (one game's or many summed).
@@ -92,6 +106,90 @@ class PokerNotes extends GameNotes {
   List<CoachTip> tips(Traits you, {required int players, required bool won}) => [
     for (final t in coachTips(pokerReads(you), players: players, draw: (you['draw'] ?? 0) > 0))
       CoachTip(t.title, t.text, good: t.good),
+  ];
+
+  /// You won a game of [least] players or more.
+  static bool _won(GameRecap g, Traits t, {int level = 0, int least = 2}) =>
+      Tasks.beat(g, level) && max(t['field'] ?? 0, g.players.length) >= least;
+
+  static int _place(GameRecap g) => g.you!.place;
+
+  // Measured with `tool/poker/rank.dart tasks`.
+  @override
+  List<List<MasteryTask>> get mastery => [
+    [
+      Tasks.play('Finish 2 games', 2),
+      Tasks.total('Win 10 hands', 'handsWon', 10),
+      Tasks.total('Knock a player out', 'knockouts', 1),
+    ],
+    [
+      Tasks.win('Win a game', 1),
+      Tasks.total('Win 5 showdowns', 'showdownsWon', 5),
+      Tasks.total('Win 2 pots with a bluff', 'bluffs', 2),
+    ],
+    [
+      Tasks.total('Knock out 5 players', 'knockouts', 5),
+      Tasks.total('Fold a losing hand on the last card 3 times', 'riverFolds', 3),
+      Tasks.games(
+        'Come first or second of 4 players or more, twice',
+        (g, t) => max(t['field'] ?? 0, g.players.length) >= 4 && _place(g) <= 2,
+        n: 2,
+      ),
+    ],
+    [
+      Tasks.winAt('Win 2 games against Normal bots or better', 1, 2),
+      Tasks.total('Call on the last card and win', 'riverCalls', 1),
+      Tasks.total('Win 60 hands', 'handsWon', 60),
+    ],
+    [
+      Tasks.games(
+        'Beat 3 Normal bots or more at one table, 3 times',
+        (g, t) => _won(g, t, level: 1, least: 4),
+        n: 3,
+      ),
+      Tasks.total('Win 15 pots with a bluff', 'bluffs', 15),
+      Tasks.inOne('Knock out 2 players in one game, 3 times', 'knockouts', 2, times: 3),
+    ],
+    [
+      Tasks.winAt('Win 3 games against Hard bots', 2, 3),
+      Tasks.total('Finish in the money in a tournament', 'cashes', 1),
+      Tasks.total('Fold a losing hand on the last card 8 times', 'riverFolds', 8),
+    ],
+    [
+      Tasks.games('Win a table of 6, twice', (g, t) => _won(g, t, least: 6), n: 2),
+      Tasks.total('Win a game after falling to 8 big blinds', 'fromLow', 1),
+      Tasks.total('Win 40 showdowns', 'showdownsWon', 40),
+    ],
+    [
+      Tasks.winsInARow('Win 2 games in a row against Hard bots', 2, level: 2),
+      Tasks.inOne('Knock out 3 players in one game, twice', 'knockouts', 3, times: 2),
+      Tasks.total('Finish in the money in 3 tournaments', 'cashes', 3),
+    ],
+    [
+      Tasks.games(
+        'Beat 3 Hard bots or more at one table, 4 times',
+        (g, t) => _won(g, t, level: 2, least: 4),
+        n: 4,
+      ),
+      Tasks.total('Win a tournament', 'tourneyWins', 1),
+      Tasks.inOne('Win 4 pots with a bluff in one game, 3 times', 'bluffs', 4, times: 3),
+    ],
+    [
+      MasteryTask.inARow(
+        'Beat 3 Hard bots or more at one table, twice in a row',
+        (g, _) => _won(g, g.you!.traits, level: 2, least: 4) ? 1 : 0,
+        need: 2,
+      ),
+      Tasks.games(
+        'Win a table of 6 against Hard bots, twice',
+        (g, t) => _won(g, t, level: 2, least: 6),
+        n: 2,
+      ),
+      Tasks.games(
+        'Knock out 3 Hard bots in one game',
+        (g, t) => (g.difficulty?.sharp ?? true) && (t['knockouts'] ?? 0) >= 3,
+      ),
+    ],
   ];
 
   @override

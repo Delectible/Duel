@@ -119,6 +119,9 @@ class OnlineCashController extends PokerController {
   @override
   bool get isCash => true;
 
+  @override
+  String? get _handId => '${stake.name} $_dealtNo';
+
   String get tableName => stake.label;
 
   CashGame get table => game as CashGame;

@@ -380,6 +380,7 @@ class OnlineBjController extends BjController {
 
   @override
   void _paid(int staked, int net) {
+    if (you.bet case final b?) session.yourBet(b, 0);
     // Play chips: the referee moved them, and they're kept out of your record.
     if (table.playChips) return;
     account.payoutStats('blackjack', staked: staked, back: staked + net);
@@ -433,7 +434,7 @@ class OnlineBjController extends BjController {
     // the version, so a move that did land can't land twice).
     _send(
       () => service.move(table.id, version, m.name),
-      then: () => session.decided(h, up, allowed, m),
+      then: () => session.decided(h, up, allowed, m, rules: table.onlineRules),
       still: () => _version == version,
     );
   }
