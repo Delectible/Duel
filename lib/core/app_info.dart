@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.18.0';
+  static const version = '1.18.1';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,12 +24,10 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Every game now has ten layers of Mastery: three tasks at a time, from first games to truly hard. '
-      'Tap any face at the table to see who you are up against. '
-      'New in the store: Rankings, a number for how good you are at each game, '
-      'and something the poker lounge would rather not talk about. '
-      'Extra Hard bots learn your habits, and a host who owns it can bring it to the whole party. '
-      'A calmer home, and new prices and rewards.';
+      'Buttons change their words with a gentle fade. '
+      'The record player in the store puts its needle on the record. '
+      'Extra Hard is harder in Farkle with three or more players. '
+      'The staking rules now say exactly what each level pays, and the spin wheel sounds like a wheel.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
