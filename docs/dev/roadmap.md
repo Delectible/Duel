@@ -2,8 +2,19 @@
 
 https://claude.ai/artifact/7PNefZJjcrAfAidT5CV1c1 (slug
 `33b6896c-8695-4c06-95dd-1df6424a49fe`), db collection `items`. Luca reads
-and edits it on his phone, presses "Go ahead", then says "carry out the
-roadmap" (or pastes the copied list of ids).
+and edits it on his phone, presses "Go ahead", then taps Send, or says "carry
+out the roadmap".
+
+## Send, and rounds (all planners; in full: `docs/method/planner/README.md`)
+- Send wakes the session through its scheduled task (id in
+  `meta/config.send`). Read `meta/sent` first (`text`, `ids`), set its
+  `startedAt`, do a round, then the open bugs, then what's `go`.
+- A round: read Luca's answers, notes and "Works / Not right" on things to
+  try; then set `meta/round.at`.
+- **Open bugs before a push** (Luca, 29 Dec 2026): every open bug (idea,
+  planned or go) is fixed, or a fix tried, before the next push. Some still
+  open when Luca says push: say so once, which and how long; what can wait
+  gets `later: "yes"`, then push. After the push take `later` off again.
 
 ## One item
 - `title`, `summary`, `area`, `size` (S / M / L / ""), `who` (Claude / Luca /

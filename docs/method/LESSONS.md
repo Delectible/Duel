@@ -170,6 +170,11 @@ The rest is in `METHOD.md`, "Talking with Luca".
   and the browser work every path and clip out again each frame. Keep
   detailed art that doesn't change as an image (`Picture.toImageSync`),
   redrawn after the app returns from the background.
+- 120 Hz on Android: the display mode alone left an adaptive (LTPO) Pixel near
+  60. Ask by mode id and rate, vote on Flutter's `SurfaceView`
+  (`setFrameRate`), and on Android 15+ opt out of the power-saving cap; again
+  on resume and when the surface is remade. Copy Sisyphus's `MainActivity.kt`.
+  Check by the gaps between frames, not by what the display says; offer 60.
 - Frame times arrive late, in batches: match them to what was on screen by
   `frameNumber`, and call a frame late by the screen's own rate (8.3 ms at
   120 Hz), not 16 ms.
