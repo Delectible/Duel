@@ -974,6 +974,11 @@ Bots first; online with a party comes later (each needs the referee).
   the leaving word was stretched to fill the button. Now it fades out at its
   own size, the new one fades in with a hair of lift; `FadeWord`.
 
+- [~] **94.2 The record player's needle rests on the record** (Luca: "the
+  needle doesn't actually go over the vinyl at all"): the arm was too short
+  and hung from the deck's edge. It's placed from the record now, at any
+  width (`Turntable`).
+
 ### 93. Full speed for everyone in the browser (requested 2026-12-29)
 
 - [x] **93.1 The screen's own rate by default** (Luca, through the hub:

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../core/account/account.dart';
@@ -304,12 +306,27 @@ class Turntable extends StatelessWidget {
   final double height;
   final bool playing;
 
+  /// The arm, all of it in heights of the deck: where it turns, from the
+  /// record's middle; how long it is; and how far out the needle sits (the
+  /// record itself goes out to 0.39, its label to about 0.15).
+  static const _pivot = Offset(0.6, -0.33), _arm = 0.585, _groove = 0.28;
+
+  /// How far it swings in from hanging straight down, so the needle lands
+  /// on that groove.
+  static final double _swing = () {
+    final d = _pivot.distance;
+    final inner = acos((d * d + _arm * _arm - _groove * _groove) / (2 * d * _arm));
+    return (atan2(_pivot.dx, -_pivot.dy) - inner) / (2 * pi);
+  }();
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final deckW = (box.maxWidth - height - 12).clamp(height * 1.3, height * 2.2);
       final platter = height * 0.84;
-      final cx = deckW * 0.42;
+      // The record and its arm together in the middle.
+      final cx = (deckW - height * 0.24) / 2;
+      final arm = Size(height * 0.2, height * _arm / 0.77);
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -339,14 +356,15 @@ class Turntable extends StatelessWidget {
                 ),
                 // The arm, turning on its pivot in the corner.
                 Positioned(
-                  right: deckW * 0.08,
-                  top: height * 0.08,
+                  left: cx - 2.5 + height * _pivot.dx - arm.width / 2,
+                  top: height * (0.5 + _pivot.dy) - 2.5 - arm.height * 0.11,
                   child: AnimatedRotation(
-                    turns: playing ? 0.085 : 0.0,
+                    key: const Key('arm'),
+                    turns: playing ? _swing : 0,
                     alignment: const Alignment(0, -0.78),
                     duration: Motion.of(const Duration(milliseconds: 420)),
                     curve: Motion.ease,
-                    child: CustomPaint(size: Size(height * 0.2, height * 0.76), painter: const _ArmPainter()),
+                    child: CustomPaint(size: arm, painter: const _ArmPainter()),
                   ),
                 ),
                 Positioned(

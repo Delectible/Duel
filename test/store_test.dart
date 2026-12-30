@@ -10,6 +10,8 @@ import 'package:duel/core/store/daily.dart';
 import 'package:duel/core/store/shop.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/profile/face_screen.dart';
+import 'package:duel/core/theme/sleeve.dart';
+import 'package:duel/features/store/record_shop.dart';
 import 'package:duel/features/store/store_screen.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/shop_prices.dart';
@@ -27,6 +29,44 @@ Widget _wrap(Widget home, Account a) => AccountScope(
 );
 
 void main() {
+  testWidgets('the record player: the needle sits on the grooves while it plays, off them at rest', (
+    tester,
+  ) async {
+    usePhone(tester, phones['pixel9pro']!);
+    for (final (width, height) in [(260.0, 96.0), (340.0, 96.0), (400.0, 110.0), (400.0, 80.0)]) {
+      for (final playing in [false, true]) {
+        await tester.pumpWidget(
+          _wrap(
+            Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: width,
+                  height: height,
+                  child: Turntable(track: Track.values.last, height: height, playing: playing),
+                ),
+              ),
+            ),
+            Account(),
+          ),
+        );
+        // (The record never stops spinning.)
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final record = tester.getRect(
+          find.descendant(of: find.byType(Turntable), matching: find.byType(SpinningRecord)),
+        );
+        final arm = tester.renderObject<RenderBox>(
+          find.descendant(of: find.byKey(const Key('arm')), matching: find.byType(CustomPaint)),
+        );
+        final needle = arm.localToGlobal(Offset(arm.size.width / 2, arm.size.height * 0.88));
+        final out = (needle - record.center).distance / (record.width / 2);
+        await shot(tester, 'turntable_${width.round()}x${height.round()}_$playing');
+        expect(out, playing ? inInclusiveRange(0.5, 0.9) : greaterThan(1.1), reason: '$width x $height');
+      }
+    }
+  });
+
   tearDown(() {
     CardBack.chosen = CardBack.classic;
     TableFelt.chosen = TableFelt.classic;
