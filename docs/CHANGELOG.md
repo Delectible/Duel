@@ -968,33 +968,34 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 94. After 1.18.0 (requested 2026-12-30)
 
-- [~] **94.1 Buttons fade into their next word** (Luca: "i dont actually
+- [x] **94.1 Buttons fade into their next word** (Luca: "i dont actually
   like the new difficulty button animation at all. the text weirdly expands
   way too much. it should be much more subtle and fade gently and lively"):
   the leaving word was stretched to fill the button. Now it fades out at its
   own size, the new one fades in with a hair of lift; `FadeWord`.
-
-- [~] **94.2 The record player's needle rests on the record** (Luca: "the
+  → 1.18.1 · 2026-12-30 · ddbc41a
+- [x] **94.2 The record player's needle rests on the record** (Luca: "the
   needle doesn't actually go over the vinyl at all"): the arm was too short
   and hung from the deck's edge. It's placed from the record now, at any
   width (`Turntable`).
-
-- [~] **94.3 Farkle's Extra Hard is harder than Hard again**: with three or
+  → 1.18.1 · 2026-12-30 · ddbc41a
+- [x] **94.3 Farkle's Extra Hard is harder than Hard again**: with three or
   more it weighed each opponent apart; now it plays the whole race out turn
   by turn (`FarkleField`). Four players, 14,000 games: 27.5% against three
   Hard bots, from 26.2% (25% is even). Some twenty times quicker as well.
   Measure: `tool/balance/farkle_extra.dart`.
-
-- [~] **94.4 Two loose ends from the planner check**: "How staking works"
+  → 1.18.1 · 2026-12-30 · ddbc41a
+- [x] **94.4 Two loose ends from the planner check**: "How staking works"
   gave old numbers for what each bot level pays (it now says 0.6, 1.25, 1.75
   and 2.5, checked against `Account` by a test); the spin wheel made a card
   shuffle's sound (now only its ticks).
-
-- [~] **94.5 Real players scored as robots** (Luca: "The Baugh", 355 pips,
+  → 1.18.1 · 2026-12-30 · ddbc41a
+- [x] **94.5 Real players scored as robots** (Luca: "The Baugh", 355 pips,
   0.02): with no other sign, the number came only from how long a visit
   lasted, and pips weren't looked at. Ever earning one now says 0.95 by
   itself (`Who.earned`, kept on the wallet for good). The weekly clean-up
   could have deleted such a player: it now spares anyone whose pips moved.
+  → 1.18.1 · 2026-12-30 · ddbc41a
 
 ### 93. Full speed for everyone in the browser (requested 2026-12-29)
 
