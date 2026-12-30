@@ -979,6 +979,12 @@ Bots first; online with a party comes later (each needs the referee).
   and hung from the deck's edge. It's placed from the record now, at any
   width (`Turntable`).
 
+- [~] **94.3 Farkle's Extra Hard is harder than Hard again**: with three or
+  more it weighed each opponent apart; now it plays the whole race out turn
+  by turn (`FarkleField`). Four players, 10,000 games: 27.9% against three
+  Hard bots, from 26.2% (25% is even). Some twenty times quicker as well.
+  Measure: `tool/balance/farkle_extra.dart`.
+
 ### 93. Full speed for everyone in the browser (requested 2026-12-29)
 
 - [x] **93.1 The screen's own rate by default** (Luca, through the hub:
