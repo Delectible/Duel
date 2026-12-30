@@ -99,6 +99,7 @@ extension WalletCaps on Referee {
         given = least;
       }
       next['gained'] = gained + given;
+      if (given > 0) next['earned'] = true;
     }
     next['balance'] = balance + given;
     if (balance + given > (next['high'] as int? ?? 0)) next['high'] = balance + given;

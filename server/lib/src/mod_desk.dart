@@ -493,16 +493,21 @@ class ModDesk {
   });
 
   /// [_player] with whether there seems to be a person behind it: `who`
-  /// ([Who]) and why (`signs`). One more read each (their friends list).
-  Future<Doc> _judged(Found f, {bool? friends}) async {
-    var signs = Who.signsOf(f.doc, friends: friends ?? false);
-    if (friends == null && await _hasFriends(f.id)) signs = [...signs, 'friends'];
+  /// ([Who]) and why (`signs`). Two more reads each (see [_signs]).
+  Future<Doc> _judged(Found f) async {
+    final signs = await _signs(f.id, f.doc);
     return {
       ..._player(f),
       'who': Who.of(f.doc, signs, _now).name,
       'signs': signs,
       'confidence': Who.confidence(f.doc, signs),
     };
+  }
+
+  /// [Who.signsOf] with their friends list and wallet.
+  Future<List<String>> _signs(String uid, Doc p) async {
+    final (friends, wallet) = await (_hasFriends(uid), store.get('wallets/$uid')).wait;
+    return Who.signsOf(p, friends: friends, wallet: wallet);
   }
 
   Future<bool> _hasFriends(String uid) async =>
@@ -1267,7 +1272,8 @@ class ModDesk {
   /// Players who never chose a name (shown as "Player": Play's pre-launch
   /// robots, installs left on the welcome screen) are forgotten: their
   /// player, friend code, wallet and profile. Anyone seen in the last
-  /// [unnamedQuiet], in a game or at a table, or with friends is kept.
+  /// [unnamedQuiet], in a game or at a table, with friends or with pips
+  /// won or lost is kept.
   Future<Doc> _forgetUnnamed() async {
     final now = _now;
     final found = await browser.list(
@@ -1283,6 +1289,7 @@ class ModDesk {
       if (busy ||
           friends ||
           Backups.linksOf(p).isNotEmpty ||
+          !Who.untouched(await store.get('wallets/${f.id}')) ||
           const {'party', 'match', 'cash', 'bj'}.contains(doing)) {
         kept++;
         continue;
@@ -1300,7 +1307,7 @@ class ModDesk {
     for (final uid in uids) {
       final p = await store.get('players/$uid');
       if (p == null) continue;
-      final signs = Who.signsOf(p, friends: await _hasFriends(uid));
+      final signs = await _signs(uid, p);
       final seen = p['seen'];
       if (Who.of(p, signs, _now) != Who.bot ||
           (seen is int && _now - seen < unnamedQuiet.inMilliseconds) ||
@@ -1336,7 +1343,7 @@ class ModDesk {
   static const visitorGone = Duration(days: 7);
 
   /// Forgets one-visit players (see [oneVisit]) with no friends, party,
-  /// seat or moderator role. Each player is read once, a week after they
+  /// seat or moderator role, whose pips never moved. Each player is read once, a week after they
   /// were last seen: `sweeps/visitors` keeps how far it has got.
   Future<int> _oneVisitors() async {
     final now = _now;
@@ -1371,6 +1378,8 @@ class ModDesk {
       // Backed up: they mean to come back.
       if (Backups.linksOf(p).isNotEmpty) continue;
       if (await store.get('mods/${f.id}') != null) continue;
+      // Their pips moved: more than a visit, whatever the number says.
+      if (!Who.untouched(await store.get('wallets/${f.id}'))) continue;
       final signs = Who.signsOf(p, friends: await _hasFriends(f.id));
       if (Who.of(p, signs, now) != Who.bot) continue;
       await _forget(f.id, p);

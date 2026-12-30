@@ -44,8 +44,9 @@ enum Who {
   /// What says there's a person: `back` (came back another day), `device`
   /// (their own device is [sure], 1.16), `party` (with
   /// somebody else), `game` (finished one with them), `backup`, `devices`
-  /// (two or more), `friends` ([friends]: read apart).
-  static List<String> signsOf(Doc player, {bool friends = false}) {
+  /// (two or more), `friends` ([friends]: read apart), `pips` (their
+  /// [wallet] ever [earned] any).
+  static List<String> signsOf(Doc player, {bool friends = false, Doc? wallet}) {
     final first = firstSeen(player), seen = player['seen'];
     final steps = player['steps'] is int ? player['steps']! as int : 0;
     final human = player['human'];
@@ -53,6 +54,7 @@ enum Who {
       if ((first != null && seen is int && seen - first >= another.inMilliseconds) ||
           steps & Numbers.cameBack != 0)
         'back',
+      if (earned(wallet)) 'pips',
       if (friends) 'friends',
       if (steps & Numbers.playedWith != 0) 'game' else if (steps & Numbers.metSomeone != 0) 'party',
       if (human is int && human >= sure) 'device',
@@ -61,11 +63,34 @@ enum Who {
     ];
   }
 
+  /// Whether [wallet] ever took in a pip: a game won, a challenge done. Kept
+  /// for good from 1.18.1 (`earned`), so spending it all changes nothing;
+  /// before that, anything over what everyone starts with shows it.
+  static bool earned(Doc? wallet) {
+    if (wallet == null) return false;
+    bool over(String k) => wallet[k] is int && (wallet[k]! as int) > Referee.startingBalance;
+    return wallet['earned'] == true || over('balance') || over('high') || over('prevHigh');
+  }
+
+  /// Whether [wallet] is still just as it was made: nothing won, lost or
+  /// bought. Only then may a player be forgotten without anyone asking.
+  static bool untouched(Doc? wallet) =>
+      wallet == null || (!earned(wallet) && wallet['balance'] == Referee.startingBalance);
+
   /// How sure we are there's a person, 0..1: each sign takes away part of
   /// the doubt, so two say more than one. The device's own number (1.16)
   /// counts as it is; without one, how long they stayed says a little.
+  /// Nothing here goes down for staying away.
   static double confidence(Doc player, List<String> signs) {
-    const weight = {'backup': .8, 'friends': .7, 'game': .7, 'back': .6, 'party': .6, 'devices': .6};
+    const weight = {
+      'pips': .95,
+      'backup': .8,
+      'friends': .7,
+      'game': .7,
+      'back': .6,
+      'party': .6,
+      'devices': .6,
+    };
     final human = player['human'], first = firstSeen(player), seen = player['seen'];
     final stayed = first != null && seen is int
         ? (seen - first) / const Duration(hours: 1).inMilliseconds

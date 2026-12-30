@@ -378,6 +378,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `core/account/humanity.dart`, sent with the hello in tens).
   `Who.confidence` adds the referee's signs; under `Who.likely` (0.6) after
   `newFor` (2 days) is "likely a bot". Judged when read, never stored. A
+  wallet that ever took in a pip (`earned`, 1.18.1) is 0.95 by itself, and
+  the sweep never forgets anyone whose pips moved (`Who.untouched`). A
   filtered Players list looks through up to 300 players a page. Weights
   changed? `test/online/who_test.dart` plays robots and people through the
   real app and prints each one's number.

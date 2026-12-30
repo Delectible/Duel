@@ -990,6 +990,12 @@ Bots first; online with a party comes later (each needs the referee).
   and 2.5, checked against `Account` by a test); the spin wheel made a card
   shuffle's sound (now only its ticks).
 
+- [~] **94.5 Real players scored as robots** (Luca: "The Baugh", 355 pips,
+  0.02): with no other sign, the number came only from how long a visit
+  lasted, and pips weren't looked at. Ever earning one now says 0.95 by
+  itself (`Who.earned`, kept on the wallet for good). The weekly clean-up
+  could have deleted such a player: it now spares anyone whose pips moved.
+
 ### 93. Full speed for everyone in the browser (requested 2026-12-29)
 
 - [x] **93.1 The screen's own rate by default** (Luca, through the hub:

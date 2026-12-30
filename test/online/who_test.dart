@@ -72,7 +72,7 @@ void main() {
 
   // A store's test robot: it gets past the name, then taps anywhere, once a
   // second, for five minutes.
-  for (final seed in [1, 2, 3]) {
+  for (final seed in [1, 2, 3, 4, 5, 6]) {
     testWidgets('robot $seed, tapping at random in the real app: likely a bot', (tester) async {
       final account = Account(store: MemoryStore());
       await open(tester, account);
@@ -96,6 +96,10 @@ void main() {
         final r = await seen('robot $seed');
         expect(r.sure, lessThan(server.Who.likely));
         expect(r.who, 'bot');
+        // Earning a pip counts as being a person (`Who.earned`).
+        // ignore: avoid_print
+        print('  (${account.balance} pips)');
+        expect(account.balance, lessThanOrEqualTo(server.Referee.startingBalance));
       });
     });
   }

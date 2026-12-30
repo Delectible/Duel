@@ -484,7 +484,11 @@ void main() {
         },
       };
       await put('players/robot', player('Alex', t, t + 600000));
-      await put('wallets/robot', {'balance': 1000});
+      await put('wallets/robot', {'balance': 100});
+      await put('players/winner', player('The B', t, t + 240000));
+      await put('wallets/winner', {'balance': 355});
+      await put('players/loser', player('Jo', t, t + 240000));
+      await put('wallets/loser', {'balance': 40});
       await put('players/regular', player('Sam', t, t + 3 * 3600000));
       await put('players/friendly', player('Kai', t, t + 600000));
       await put('friends/friendly', {
@@ -520,7 +524,7 @@ void main() {
       expect(store.docs['players/robot'], isNull);
       expect(store.docs['players/ghost'], isNull);
       expect(store.docs['wallets/robot'], isNull);
-      for (final kept in ['regular', 'friendly', 'seated', 'player', 'backed']) {
+      for (final kept in ['regular', 'friendly', 'seated', 'player', 'backed', 'winner', 'loser']) {
         expect(store.docs['players/$kept'], isNotNull, reason: kept);
       }
     });
@@ -568,6 +572,12 @@ void main() {
       await put('players/robot', player(80, 78, {'human': 40}));
       await put('players/apple', player(80, 77, {'platform': 'ios'}));
       await put('players/today', player(3, 3));
+      // One four-minute visit long ago, before devices rated themselves, but
+      // they won something.
+      await put('players/winner', {...player(900, 900), 'seen': t - 900 * h + 240000});
+      await put('wallets/winner', {'balance': 355});
+      await put('players/spent', player(900, 900));
+      await put('wallets/spent', {'balance': 3, 'earned': true});
 
       Future<Map<Object?, Object?>> list(Map<String, Object?> body) async => {
         for (final p
@@ -580,6 +590,10 @@ void main() {
       expect(all['pal'], ('real', 'friends'));
       expect(all['gamer'], ('real', 'device'));
       expect(all['robot'], ('bot', ''));
+      expect(all['winner'], ('real', 'pips'));
+      expect(all['spent'], ('real', 'pips'));
+      final (_, w) = await post('player', as: 'mod', body: {'uid': 'winner'});
+      expect((w['player']! as Map)['confidence'], greaterThanOrEqualTo(.95));
       expect(all['today'], ('fresh', ''));
       expect((await list({'who': 'bot'})).keys, unorderedEquals(['robot', 'apple']));
       expect((await list({'who': 'real', 'platform': 'ios'})).keys, ['gamer']);
@@ -605,7 +619,7 @@ void main() {
           store.transaction((tx) async => tx.set(path, doc));
       await put('players/robot', {'name': 'Player', 'seen': t - 3600000, 'friendCode': 'ROBOT01'});
       await put('friendCodes/ROBOT01', {'uid': 'robot'});
-      await put('wallets/robot', {'balance': 1000});
+      await put('wallets/robot', {'balance': 100});
       await put('profiles/robot', {'data': '{}', 'version': 1});
       await put('players/fresh', {'name': 'Player', 'seen': t - 60000});
       await put('players/pal', {'name': 'Player', 'seen': t - 3600000});
