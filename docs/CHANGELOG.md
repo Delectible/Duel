@@ -985,6 +985,11 @@ Bots first; online with a party comes later (each needs the referee).
   Hard bots, from 26.2% (25% is even). Some twenty times quicker as well.
   Measure: `tool/balance/farkle_extra.dart`.
 
+- [~] **94.4 Two loose ends from the planner check**: "How staking works"
+  gave old numbers for what each bot level pays (it now says 0.6, 1.25, 1.75
+  and 2.5, checked against `Account` by a test); the spin wheel made a card
+  shuffle's sound (now only its ticks).
+
 ### 93. Full speed for everyone in the browser (requested 2026-12-29)
 
 - [x] **93.1 The screen's own rate by default** (Luca, through the hub:

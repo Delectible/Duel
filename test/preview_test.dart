@@ -1,11 +1,14 @@
 import 'dart:math';
 
+import 'package:duel/core/account/account.dart';
+import 'package:duel/core/account/stake.dart';
 import 'package:duel/core/session/play_setup.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel/features/preview/game_preview_screen.dart';
 import 'package:duel/games/catalog.dart';
 import 'package:duel/games/poker/ui/poker_screen.dart';
 import 'package:duel/main.dart';
+import 'package:duel_engine/difficulty.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,6 +26,13 @@ Future<void> openPreview(WidgetTester tester, GameInfo game) async {
 }
 
 void main() {
+  test('the staking rules say what each level really pays', () {
+    final rules = stakeRules(Account().currency).join(' ');
+    for (final d in Difficulty.values) {
+      expect(rules, contains('${d.label} ${Account.winnings(1000, 1, d) / 1000}'));
+    }
+  });
+
   test('every game has rules, a time per player count and a sample board', () {
     for (final g in games) {
       expect(g.rules, isNotEmpty, reason: g.name);

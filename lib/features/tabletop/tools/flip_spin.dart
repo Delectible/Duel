@@ -780,7 +780,7 @@ class _SpinWheelState extends State<SpinWheel> with SingleTickerProviderStateMix
     _to = to;
     _winner = null;
     _lastSlice = _sliceAt(_from);
-    Sound.play(Sfx.shuffle, gain: 0.6);
+    // (Its own ticks are the sound of it: see [_ticked].)
     _a.forward(from: 0);
   }
 

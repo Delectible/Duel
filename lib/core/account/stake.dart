@@ -11,8 +11,8 @@ import 'account.dart';
 List<String> stakeRules(CurrencyChoice currency) => [
   'Free games cost nothing and win nothing.',
   'Your stake is taken when the game starts.',
-  'Win: you get your stake back plus stake × the number of opponents. '
-      'Easy bots pay half of that, Hard bots one and a half times, Extra Hard bots double.',
+  'Win: you get your stake back plus stake × the number of opponents, times what '
+      'the bots\' level pays: Easy 0.6, Normal 1.25, Hard 1.75, Extra Hard 2.5.',
   'A tie gives your stake back.',
   'Lose, or leave a game early, and the stake is gone.',
   'Out of ${currency.noun}? You can always stake 1 on credit against bots. It goes on '
