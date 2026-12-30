@@ -981,7 +981,7 @@ Bots first; online with a party comes later (each needs the referee).
 
 - [~] **94.3 Farkle's Extra Hard is harder than Hard again**: with three or
   more it weighed each opponent apart; now it plays the whole race out turn
-  by turn (`FarkleField`). Four players, 10,000 games: 27.9% against three
+  by turn (`FarkleField`). Four players, 14,000 games: 27.5% against three
   Hard bots, from 26.2% (25% is even). Some twenty times quicker as well.
   Measure: `tool/balance/farkle_extra.dart`.
 

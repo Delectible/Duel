@@ -20,7 +20,7 @@ First guesses and loose ends. Update a line when Luca settles it.
   activity > Other actions) and User IDs as required.
 - 1.18's measured limits: a rank is right to about 95 after 30 two-player
   games of skill, 150 at the luckiest full tables. Farkle's Extra Hard
-  beats Hard only a little (27.9% of four-player games): mostly luck. The study clearly beats players with a
+  beats Hard only a little (27.5% of four-player games): mostly luck. The study clearly beats players with a
   strong habit (never call, overbid), barely a steady one. Blitz and Crazy
   Eights' last mastery layers are the longest (some 80 games a task).
 - `test/online/idle_online_test.dart` now and then (1 in 14) sees some 20 to
