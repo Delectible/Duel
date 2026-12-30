@@ -966,6 +966,14 @@ Bots first; online with a party comes later (each needs the referee).
   hold: family and friends use them.
   → 1.18.0 · 2026-12-29 · c1bd890
 
+### 94. After 1.18.0 (requested 2026-12-30)
+
+- [~] **94.1 Buttons fade into their next word** (Luca: "i dont actually
+  like the new difficulty button animation at all. the text weirdly expands
+  way too much. it should be much more subtle and fade gently and lively"):
+  the leaving word was stretched to fill the button. Now it fades out at its
+  own size, the new one fades in with a hair of lift; `FadeWord`.
+
 ### 93. Full speed for everyone in the browser (requested 2026-12-29)
 
 - [x] **93.1 The screen's own rate by default** (Luca, through the hub:

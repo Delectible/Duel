@@ -1232,10 +1232,9 @@ class _Controls extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                   onPressed: c.pickOk ? c.bid : null,
                   child: FittedBox(
-                    // (A count spelled out: it counts, never rolls.)
-                    child: RollWord(
+                    // (A count spelled out: it counts, never fades.)
+                    child: FadeWord(
                       'bid',
-                      grow: false,
                       child: Text(
                         'Bid ${bidWords(c.picked).toLowerCase()} · ${(c.pickOdds * 100).round()}%',
                         maxLines: 1,

@@ -204,7 +204,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('a new level rolls in: never a snap, the same height, still under reduced motion', (
+  testWidgets('a new level fades in: never a snap, no word ever grows, still under reduced motion', (
     tester,
   ) async {
     usePhone(tester, phones['small']!);
@@ -222,9 +222,20 @@ void main() {
                 as BoxDecoration)
             .color!;
     final was = colour();
+    final old = setup.difficulty.label;
+    // How tall a word is drawn, whatever stretches it.
+    double drawn(String word) =>
+        tester.getRect(find.descendant(of: button, matching: find.text(word))).height;
+    final tall = drawn(old);
     setup.difficulty = Difficulty.extraHard;
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      if (find.descendant(of: button, matching: find.text(old)).evaluate().isNotEmpty) {
+        expect(drawn(old), closeTo(tall, tall * 0.04), reason: 'it only fades');
+      }
+      await shot(tester, 'level_fade_$i');
+    }
     expect(colour(), isNot(was));
     expect(colour(), isNot(difficultyColor(Difficulty.extraHard)), reason: 'on its way');
     expect(tester.getSize(button).height, height);
@@ -240,7 +251,7 @@ void main() {
     expect(colour(), difficultyColor(Difficulty.easy));
   });
 
-  testWidgets('every button rolls to a new word; a number in it just counts', (tester) async {
+  testWidgets('every button fades to a new word; a number in it just counts', (tester) async {
     usePhone(tester, phones['small']!);
     var word = 'Start';
     late StateSetter set;

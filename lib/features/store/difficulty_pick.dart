@@ -66,8 +66,8 @@ Future<void> _unlock(BuildContext context, Account account, ValueChanged<Difficu
 }
 
 /// A bot level as a coloured button; tapping it drops the levels down.
-/// A new level rolls in ([RollWord]) and the button gives a little. The same height
-/// whatever the word (two of them, where it's narrow).
+/// A new level fades in ([FadeWord]) as the button gives a hair. The same
+/// height whatever the word (two of them, where it's narrow).
 class DifficultyButton extends StatefulWidget {
   const DifficultyButton({
     super.key,
@@ -133,7 +133,7 @@ class _DifficultyButtonState extends State<DifficultyButton> with SingleTickerPr
     final onChanged = widget.onChanged;
     return AnimatedBuilder(
       animation: _give,
-      builder: (context, child) => Transform.scale(scale: 1 - 0.07 * sin(pi * _give.value), child: child),
+      builder: (context, child) => Transform.scale(scale: 1 - 0.025 * sin(pi * _give.value), child: child),
       child: ToonButton(
         color: difficultyColor(widget.value),
         padding: widget.padding.copyWith(top: widget.padding.top - 4, bottom: widget.padding.bottom - 4),
@@ -146,7 +146,7 @@ class _DifficultyButtonState extends State<DifficultyButton> with SingleTickerPr
               ),
         child: SizedBox(
           height: line + 8,
-          child: RollWord(widget.value, child: _word()),
+          child: FadeWord(widget.value, child: _word()),
         ),
       ),
     );

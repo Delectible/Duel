@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../sound/sound.dart';
 import 'haptics.dart';
@@ -307,7 +308,7 @@ class ToonBox extends StatelessWidget {
 /// greys it out. With [repeat], holding it fires again and again, faster.
 class ToonButton extends StatefulWidget {
   // A button that turns into another (Start / Pause, a pick going yellow)
-  // rolls there: the colour runs over, a new word comes up ([RollWord]).
+  // eases there: the colour runs over, the words cross-fade ([FadeWord]).
   const ToonButton({
     super.key,
     required this.child,
@@ -433,7 +434,7 @@ class _ToonButtonState extends State<ToonButton> {
         padding: const EdgeInsets.only(bottom: _depth),
         child: TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: color),
-          duration: Motion.of(Motion.normal),
+          duration: Motion.of(Motion.slow),
           curve: Motion.ease,
           builder: (context, shown, child) => AnimatedContainer(
             duration: const Duration(milliseconds: 70),
@@ -458,7 +459,7 @@ class _ToonButtonState extends State<ToonButton> {
             textAlign: TextAlign.center,
             child: IconTheme.merge(
               data: IconThemeData(color: _enabled ? Toon.on(color) : Toon.muted),
-              child: Center(widthFactor: 1, heightFactor: 1, child: RollWord.within(widget.child)),
+              child: Center(widthFactor: 1, heightFactor: 1, child: FadeWord.within(widget.child)),
             ),
           ),
         ),
@@ -489,73 +490,147 @@ class _ToonButtonState extends State<ToonButton> {
   }
 }
 
-/// A word that changes: the new one comes up as the old one leaves, and the
-/// width follows. Numbers in it just count ("Deal · 40" to "Deal · 50"): a
-/// bet or a countdown never rolls. Every [ToonButton] with a plain [Text]
-/// does this by itself.
-class RollWord extends StatelessWidget {
-  const RollWord(this.word, {super.key, required this.child, this.grow = true});
+/// A word that changes: the old one fades away where it is and the new one
+/// fades in, up a hair. Neither ever changes size. Numbers in it just count
+/// ("Deal · 40" to "Deal · 50"): a bet or a countdown never fades. Every
+/// [ToonButton] with a plain [Text] does this by itself.
+class FadeWord extends StatefulWidget {
+  const FadeWord(this.word, {super.key, required this.child});
 
   /// Which word [child] is.
   final Object word;
   final Widget child;
 
-  /// The width follows (false: it's given).
-  final bool grow;
-
   static final _numbers = RegExp(r'[0-9][0-9,.]*');
 
-  /// [child] rolling, if it's a plain text (or one made to fit).
+  /// [child] fading, if it's a plain text (or one made to fit).
   static Widget within(Widget child) => switch (child) {
-    Text(:final data?) => RollWord(data.replaceAll(_numbers, '#'), child: child),
-    FittedBox(:final fit, :final alignment, child: Text(:final data?) && final text) => FittedBox(
-      key: child.key,
-      fit: fit,
-      alignment: alignment,
-      child: RollWord(data.replaceAll(_numbers, '#'), child: text),
-    ),
+    Text(:final data?) ||
+    FittedBox(child: Text(:final data?)) => FadeWord(data.replaceAll(_numbers, '#'), child: child),
     _ => child,
   };
 
   @override
+  State<FadeWord> createState() => _FadeWordState();
+}
+
+class _FadeWordState extends State<FadeWord> with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(vsync: this, value: 1);
+  late final _out = CurvedAnimation(
+    parent: _t,
+    curve: const Interval(0, 0.4, curve: Curves.easeOut),
+  );
+  late final _in = CurvedAnimation(
+    parent: _t,
+    curve: const Interval(0.3, 1, curve: Curves.easeOut),
+  );
+
+  /// The word on its way out, at the size it had.
+  Widget? _old;
+  Size _oldSize = Size.zero, _size = Size.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _t.addStatusListener((s) {
+      if (s.isCompleted && _old != null && mounted) setState(() => _old = null);
+    });
+  }
+
+  @override
+  void didUpdateWidget(FadeWord old) {
+    super.didUpdateWidget(old);
+    if (old.word == widget.word) return;
+    if (Motion.reduce) {
+      _old = null;
+      _t.value = 1;
+      return;
+    }
+    _old = old.child;
+    _oldSize = _size;
+    _t
+      ..duration = Motion.slow
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _out.dispose();
+    _in.dispose();
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final rolling = AnimatedSwitcher(
-      duration: Motion.of(Motion.normal),
-      switchInCurve: Motion.ease,
-      switchOutCurve: Motion.exit,
-      // The new word sets the size; the old one leaves over it.
-      layoutBuilder: (now, before) => Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          for (final w in before)
-            Positioned.fill(
+    final now = FadeTransition(
+      opacity: _in,
+      child: AnimatedBuilder(
+        animation: _in,
+        builder: (context, child) =>
+            Transform.translate(offset: Offset(0, 3 * (1 - _in.value)), child: child),
+        child: _Sized(onSize: (s) => _size = s, child: widget.child),
+      ),
+    );
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        if (_old case final old?)
+          Positioned.fill(
+            key: const ValueKey('old'),
+            child: IgnorePointer(
               child: ExcludeSemantics(
-                child: OverflowBox(maxWidth: double.infinity, child: w),
+                child: OverflowBox(
+                  minWidth: _oldSize.width,
+                  maxWidth: _oldSize.width,
+                  minHeight: _oldSize.height,
+                  maxHeight: _oldSize.height,
+                  child: FadeTransition(opacity: ReverseAnimation(_out), child: old),
+                ),
               ),
             ),
-          ?now,
-        ],
-      ),
-      transitionBuilder: (child, t) => FadeTransition(
-        opacity: t,
-        child: SlideTransition(
-          position: t.drive(
-            Tween(begin: Offset(0, child.key == ValueKey(word) ? 0.45 : -0.45), end: Offset.zero),
           ),
-          child: child,
+        // The button's width follows. (Not at all with less motion: an
+        // AnimatedSize can't take no time.)
+        KeyedSubtree(
+          key: const ValueKey('now'),
+          child: Motion.reduce
+              ? now
+              : AnimatedSize(
+                  duration: Motion.normal,
+                  curve: Motion.ease,
+                  clipBehavior: Clip.none,
+                  child: now,
+                ),
         ),
-      ),
-      child: KeyedSubtree(key: ValueKey(word), child: child),
+      ],
     );
-    return grow
-        ? AnimatedSize(
-            duration: Motion.of(Motion.normal),
-            curve: Motion.ease,
-            clipBehavior: Clip.none,
-            child: rolling,
-          )
-        : rolling;
+  }
+}
+
+/// Tells how big its child came out.
+class _Sized extends SingleChildRenderObjectWidget {
+  const _Sized({required this.onSize, super.child});
+
+  final ValueChanged<Size> onSize;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSized(onSize);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSized renderObject) => renderObject.onSize = onSize;
+}
+
+class _RenderSized extends RenderProxyBox {
+  _RenderSized(this.onSize);
+
+  ValueChanged<Size> onSize;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onSize(size);
   }
 }
 
