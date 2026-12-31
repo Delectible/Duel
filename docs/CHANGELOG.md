@@ -968,18 +968,21 @@ Bots first; online with a party comes later (each needs the referee).
 
 ### 95. After 1.18.1 (requested 2026-12-31)
 
-- [~] **95.1 Real player confidence, measured** (Luca: "false negatives
+- [x] **95.1 Real player confidence, measured** (Luca: "false negatives
   because of daily reward pips counting as earning"; "one or two smoking
   guns"): right, opening Duel pays 50, so every robot passed. The score now
   goes by games won and finished (from the synced account), and by anything
   done with another person. Made-up store robots measured, weights set on them;
   Four in a Row counts for a quarter. Server only: works for older apps and past
   players.
-- [~] **95.3 Touched by a hand?** ("99.5% accuracy if possible… captcha-style
+  → 1.18.2 · 2026-12-31 · c615413
+- [x] **95.3 Touched by a hand?** ("99.5% accuracy if possible… captcha-style
   tap reading… the simpler solution"): Android says whether a tap came from
   the touchscreen or a program; an iPhone how big it was. One word is sent.
-- [~] **95.2 Reduce motion broke resizing boxes** (found by a test robot):
+  → 1.18.2 · 2026-12-31 · c615413
+- [x] **95.2 Reduce motion broke resizing boxes** (found by a test robot):
   an `AnimatedSize` can't take no time; `Motion.size` at all of them.
+  → 1.18.2 · 2026-12-31 · c615413
 
 ### 94. After 1.18.0 (requested 2026-12-30)
 
