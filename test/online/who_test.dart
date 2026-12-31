@@ -121,7 +121,11 @@ void main() {
         if (seed % 3 == 0) {
           final size = tester.view.physicalSize / tester.view.devicePixelRatio;
           await tester.tapAt(Offset(rng.nextDouble() * size.width, rng.nextDouble() * size.height));
-          if (i % 40 == 39) await tester.binding.handlePopRoute();
+          if (i % 40 == 39) {
+            // (A screen just opened is drawn before Back can close it.)
+            await tester.pump();
+            await tester.binding.handlePopRoute();
+          }
         } else if (found.isEmpty || rng.nextInt(25) == 0) {
           await tester.binding.handlePopRoute();
         } else {

@@ -378,11 +378,19 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   their synced account says they `Played` (`profiles/{uid}` `stats`: games
   won and finished, Blackjack hands, days with a daily reward). Under
   `Who.likely` (0.6) after `newFor` (2 days) is "likely a bot".
-  **What tells them apart** (87 robots through the real app, 5 to 20
-  minutes, Dec 2026): winning a proper game (1 of 87; two: none) and
+  **Best sign, from 1.18.2:** `players/{uid}.touch`, `hand` (kept for
+  good) or `sent`, from hello. Android's `MainActivity.byHand` looks at
+  each tap's device and size, an iPhone at fingertip sizes
+  (`lib/core/session/hand.dart`); the browser can't tell. By hand: 0.97.
+  Only sent by a program: a robot even if it wins, unless it has a friend
+  or finished a party game (some accessibility aids send taps too).
+  Checked on emulators by hand: `android-smoke.yml`.
+  **What else tells them apart** (robots through the real app, 5 to 20
+  minutes, Dec 2026): winning a proper game (about 1 in 100; two: none) and
   anything with another person (needs a code). **What doesn't**: pips
   (opening Duel pays 50; every robot had them), one finished game (a
-  third), a few Blackjack hands, the device's own `human` number (a tenth
+  third; Four in a Row, on the first screen, counts for half), a few
+  Blackjack hands, the device's own `human` number (a tenth
   pass 60 after ten minutes; it counts for half).
   The sweep forgets nobody who finished a game or came back. Weights
   changed? `ROBOTS=100 flutter test test/online/who_test.dart`: its

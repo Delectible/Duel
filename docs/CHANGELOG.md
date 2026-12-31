@@ -972,9 +972,12 @@ Bots first; online with a party comes later (each needs the referee).
   because of daily reward pips counting as earning"; "one or two smoking
   guns"): right, opening Duel pays 50, so every robot passed. The score now
   goes by games won and finished (from the synced account), and by anything
-  done with another person. 87 made-up store robots measured, weights set on
-  them; a crawler that reads labels is in the tests. Server only: works for
-  older apps and past players.
+  done with another person. Made-up store robots measured, weights set on them;
+  Four in a Row counts for half. Server only: works for older apps and past
+  players.
+- [~] **95.3 Touched by a hand?** ("99.5% accuracy if possible… captcha-style
+  tap reading… the simpler solution"): Android says whether a tap came from
+  the touchscreen or a program; an iPhone how big it was. One word is sent.
 - [~] **95.2 Reduce motion broke resizing boxes** (found by a test robot):
   an `AnimatedSize` can't take no time; `Motion.size` at all of them.
 
