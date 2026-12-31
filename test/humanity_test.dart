@@ -1,7 +1,25 @@
+import 'package:duel/core/session/hand.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a hand on an iPhone: fingertips differ, a program taps the same every time', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    addTearDown(Hand.reset);
+    void tap(double size) => Hand.down(PointerDownEvent(radiusMajor: size));
+    for (var i = 0; i < 50; i++) {
+      tap(20);
+    }
+    expect(await Hand.read(), isNull);
+    tap(20.8);
+    tap(31.2);
+    expect(await Hand.read(), 'hand');
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   final t = DateTime(2026, 12, 25, 12);
 
   /// Taps for [minutes] minutes.

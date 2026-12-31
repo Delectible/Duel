@@ -150,6 +150,11 @@ extension Players on Referee {
       final had = old?['human'];
       next['human'] = max(had is int ? had : 0, min(n, 100));
     }
+    // Touched by a hand (then for good), or only by a program (1.18.2).
+    if (b['touch'] case final String touch
+        when touch == 'hand' || (touch == 'sent' && old?['touch'] == null)) {
+      next['touch'] = touch;
+    }
     final was = devices[install];
     final platform = platforms.contains(b['platform'])
         ? b['platform']! as String

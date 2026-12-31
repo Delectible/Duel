@@ -176,7 +176,9 @@ person is playing (from things like time played, games finished and
 settings changed) and sends only that number, 0 to 100, never what it's
 made of. Our server also counts, in the copy of your account it already
 keeps, how many games you've finished and won against bots and on how many
-days you opened Duel. Moderators see these, with whether a player has
+days you opened Duel. From 1.18.2, the app also says whether the screen has
+been touched by a hand or only by a program: that one word, never your
+taps. Moderators see these, with whether a player has
 friends or a backup, to remove the robots. A player seen for under an
 hour, with none of that, is deleted a week later.
 

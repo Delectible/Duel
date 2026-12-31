@@ -146,7 +146,7 @@ void main() {
         // ignore: avoid_print
         print(
           '    ${[for (final e in stats.entries)
-            if (e.value['p'] > 0) '${e.key} ${e.value['w']}/${e.value['p']}']}',
+            if ((e.value as Map)['p'] != 0) '${e.key} ${e.value['w']}/${e.value['p']}']}',
         );
       }
       // ignore: avoid_print

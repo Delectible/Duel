@@ -58,6 +58,8 @@ enum Who {
     final Played(:won, :finished, :hands, :days) = played;
     String s(int n) => n == 1 ? '' : 's';
     return [
+      if (player['touch'] == 'hand') ('touched by hand', .97),
+      if (player['touch'] == 'sent') ('tapped only by a program', 0),
       if (friends) ('friends', .85),
       if (steps & Numbers.playedWith != 0)
         ('game', .85)
@@ -98,9 +100,16 @@ enum Who {
     for (final (_, weight) in _signs(player, friends, Played.of(profile))) {
       doubt *= 1 - weight;
     }
+    // Only ever tapped by a program: a robot, however well it played. (Some
+    // aids for people who can't tap do that too: a friend settles it.)
+    if (player['touch'] == 'sent' && !friends && !_withPeople(player)) doubt = 1 - (1 - doubt) * .3;
     // Never 1: nobody can be certain.
     return min((1 - doubt) * 100, 99).round() / 100;
   }
+
+  /// Finished a party game with somebody.
+  static bool _withPeople(Doc player) =>
+      player['steps'] is int && (player['steps']! as int) & Numbers.playedWith != 0;
 
   /// Probably a person from here: a game won, a friend, four finished.
   static const likely = .6;

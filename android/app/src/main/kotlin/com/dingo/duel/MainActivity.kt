@@ -10,7 +10,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.view.Display
+import android.view.MotionEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -51,6 +53,27 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             // Not worth a crash.
         }
+    }
+
+    // Hand or program? A finger's tap comes from the touchscreen, which has
+    // a device number and says how big the touch is. One a test robot sends
+    // has no device behind it, or the made-up size and pressure of exactly 1.
+    private var handTaps = 0
+    private var sentTaps = 0
+
+    private fun byHand(e: MotionEvent) =
+        e.deviceId > 0 && e.device != null && !(e.size == 1f && e.pressure == 1f && e.touchMajor == 0f)
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            val hand = byHand(e)
+            if (hand) handTaps++ else sentTaps++
+            // (A few, for CI's launch check to read.)
+            if (handTaps + sentTaps <= 12) {
+                Log.i("Duel", "Duel: tap ${if (hand) "hand" else "sent"} device ${e.deviceId} size ${e.size} pressure ${e.pressure} major ${e.touchMajor}")
+            }
+        }
+        return super.dispatchTouchEvent(e)
     }
 
     // The debug menu's "Screen" line (Settings, long-press About).
@@ -97,6 +120,9 @@ class MainActivity : FlutterActivity() {
                     openNotificationSettings()
                     return@setMethodCallHandler result.success(null)
                 }
+                "touch" -> return@setMethodCallHandler result.success(
+                    if (handTaps > 0) "hand" else if (sentTaps > 0) "sent" else null,
+                )
                 "testLab" -> {}
                 else -> return@setMethodCallHandler result.notImplemented()
             }

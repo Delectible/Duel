@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import 'hand.dart';
+
 /// Whether the app is in the background (swiped away, another app on
 /// top, screen off). Set from main.dart's lifecycle; while away nothing
 /// plays: no music, no sounds, and games' timers hold until it's back.
@@ -198,7 +200,9 @@ abstract final class IdleWatch {
   static var _listening = false;
 
   static void _pointer(PointerEvent e) {
-    if (e is PointerDownEvent) input();
+    if (e is! PointerDownEvent) return;
+    Hand.down(e);
+    input();
   }
 
   static bool _key(KeyEvent e) {

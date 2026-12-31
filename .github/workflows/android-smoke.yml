@@ -1,6 +1,9 @@
 name: Android launch check
 # Installs the release APK on an Android emulator, opens it and reads the
 # log: does it get past the splash screen (first frame), does online start?
+# And does it tell a hand from a program (MainActivity.byHand): `input` and
+# `monkey` send taps as the stores' robots do; `emu event` goes through the
+# emulator's own touchscreen, as a finger would.
 # Runs main (what's on Play) and the chosen branch side by side. By hand
 # only (Actions tab), for chasing a launch problem; every main build is
 # already checked by build-apk.yml's launch job.
@@ -18,6 +21,10 @@ jobs:
       fail-fast: false
       matrix:
         ref: [main, pushed]
+        api: [34]
+        include:
+          - { ref: pushed, api: 29 }
+          - { ref: pushed, api: 31 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,7 +46,7 @@ jobs:
       - name: Launch on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -48,6 +55,17 @@ jobs:
             adb logcat -c
             adb shell am start -W -n com.dingo.duel/.MainActivity || true
             sleep 45
+            adb logcat -d | grep -i "Duel: tap" || true
+            echo "=== sent: input ==="
+            adb shell input tap 300 900; sleep 2; adb shell input tap 200 1000; sleep 2
+            adb logcat -d | grep "Duel: tap" || true
+            echo "=== sent: monkey ==="
+            adb shell monkey -p com.dingo.duel --pct-touch 100 --throttle 300 3 || true
+            sleep 2; adb logcat -d | grep "Duel: tap" || true
+            echo "=== hand: the emulator's touchscreen ==="
+            adb emu event mouse 300 900 0 1; sleep 1; adb emu event mouse 300 900 0 0; sleep 2
+            adb emu event mouse 210 1010 0 1; sleep 1; adb emu event mouse 210 1010 0 0; sleep 2
+            adb logcat -d | grep "Duel: tap" || true
             adb exec-out screencap -p > launch-${{ matrix.ref }}.png
             adb logcat -d > logcat-${{ matrix.ref }}.txt
             echo "=== Duel / Flutter / Firebase / crashes ==="
@@ -57,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: launch-${{ matrix.ref }}
+          name: launch-${{ matrix.ref }}-${{ matrix.api }}
           path: |
             launch-*.png
             logcat-*.txt

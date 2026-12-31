@@ -9,6 +9,7 @@ import '../debug/oops.dart';
 import '../games/gamer_link.dart';
 import '../games/games_hub.dart';
 import '../session/away.dart';
+import '../session/hand.dart';
 import 'blocks.dart';
 import 'devices.dart';
 import 'features.dart';
@@ -295,11 +296,13 @@ class Social extends ChangeNotifier {
 
   String get _nameFace => '${account.name}|${jsonEncode(account.avatar.toJson())}';
 
-  Map<String, Object?> _body() => {
+  Map<String, Object?> _body([String? touch]) => {
     'name': account.name == 'You' ? 'Player' : account.name,
     'face': account.avatar.toJson(),
     'version': AppInfo.version,
     if (account.human case final n when n > 0) 'human': n,
+    // Touched by a hand, or by a program (1.18.2).
+    'touch': ?touch,
     'platform': platform,
     'label': label,
     'doing': doing,
@@ -326,7 +329,7 @@ class Social extends ChangeNotifier {
     _sending = true;
     try {
       await party.signedIn();
-      final body = _body();
+      final body = _body(await Hand.read());
       final text = jsonEncode(body);
       if (!force && text == _lastSent) return;
       final r = await party.backend.call('/v1/hello', body);

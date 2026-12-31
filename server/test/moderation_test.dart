@@ -519,6 +519,14 @@ void main() {
           'gofish': [1, 0, -20],
         }),
       );
+      await put('players/once', player('Vi', t, t + 240000));
+      await put(
+        'profiles/once',
+        played({
+          'daily': [0, 0, 50],
+          'connect4': [1, 0, 0],
+        }),
+      );
       await put('players/unsynced', player('Mo', t, t + 240000));
       await put('wallets/unsynced', {'balance': 355});
       await put('players/regular', player('Sam', t, t + 3 * 3600000));
@@ -564,6 +572,7 @@ void main() {
         'backed',
         'winner',
         'loser',
+        'once',
         'unsynced',
       ]) {
         expect(store.docs['players/$kept'], isNotNull, reason: kept);
@@ -590,6 +599,20 @@ void main() {
       expect(await desk.sweep(), allOf(containsPair('swept', true), containsPair('parties', 1)));
       expect(store.docs['parties/old'], isNull);
       expect(store.docs['parties/${fresh['id']}'], isNotNull);
+    });
+
+    test('touched by a hand once: that stays, whatever later hellos say', () async {
+      Future<Object?> hello(String? touch) async {
+        await ref.hello(const Player(uid: 'tia', name: 'Tia'), {'installId': 'p', 'touch': ?touch});
+        return store.docs['players/tia']!['touch'];
+      }
+
+      expect(await hello(null), isNull);
+      expect(await hello('sent'), 'sent');
+      expect(await hello('nonsense'), 'sent');
+      expect(await hello('hand'), 'hand');
+      expect(await hello('sent'), 'hand');
+      expect(await hello(null), 'hand');
     });
 
     test('is it a person? likely bots are marked, filtered and removed', () async {
@@ -637,6 +660,21 @@ void main() {
           'daily': [0, 0, 375],
         }),
       );
+      // Touched by a hand: a person, though they did nothing else. A robot
+      // that got lucky twice, tapped by a program only; one with a friend.
+      await put('players/hand', player(900, 900, {'touch': 'hand'}));
+      await put('players/lucky', player(900, 900, {'touch': 'sent', 'human': 60}));
+      await put(
+        'profiles/lucky',
+        played({
+          'daily': [0, 0, 50],
+          'gofish': [3, 2, 40],
+        }),
+      );
+      await put('players/switch', player(900, 900, {'touch': 'sent'}));
+      await put('friends/switch', {
+        'list': {'back': 1},
+      });
       // Two rounds of Four in a Row, one won: blind tapping does that.
       await put('players/tapper', player(900, 900, {'human': 20}));
       await put(
@@ -667,6 +705,9 @@ void main() {
       // (Coming back once: a test phone left on does that too.)
       expect(all['back'], ('bot', 'back'));
       expect(all['opener'], ('bot', 'finished 1 game'));
+      expect(all['hand'], ('real', 'touched by hand'));
+      expect(all['lucky'], ('bot', 'tapped only by a program won 2 games finished 3 games'));
+      expect(all['switch'], ('real', 'tapped only by a program friends'));
       expect(all['tapper'], ('bot', 'finished 1 game'));
       expect(all['mornings'], ('real', 'opened Duel on 4 days or more'));
       expect(all['pal'], ('real', 'friends'));
@@ -678,7 +719,7 @@ void main() {
       expect(all['today'], ('fresh', ''));
       expect(
         (await list({'who': 'bot'})).keys,
-        unorderedEquals(['robot', 'apple', 'back', 'opener', 'tapper']),
+        unorderedEquals(['robot', 'apple', 'back', 'opener', 'tapper', 'lucky']),
       );
       expect((await list({'who': 'real', 'platform': 'ios'})).keys, ['gamer']);
       expect((await list({'platform': 'ios'})).keys, unorderedEquals(['gamer', 'apple']));
