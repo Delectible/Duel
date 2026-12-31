@@ -13,25 +13,36 @@ abstract final class Hand {
   static const _device = MethodChannel('duel/device');
   static final _sizes = <double>{};
 
-  /// Every tap, from `IdleWatch`.
-  static void down(PointerDownEvent e) {
-    if (_sizes.length == 3 || e.kind != PointerDeviceKind.touch || e.radiusMajor <= 0) return;
-    _sizes.add(e.radiusMajor);
-  }
+  static String? _touch;
 
   /// `hand`, `sent` (taps so far all came from a program), or null: can't
-  /// tell.
-  static Future<String?> read() async {
-    if (kIsWeb) return null;
-    if (defaultTargetPlatform == TargetPlatform.iOS) return _sizes.length < 3 ? null : 'hand';
-    if (defaultTargetPlatform != TargetPlatform.android) return null;
+  /// tell. Known as of the last tap, so nothing ever waits for Android.
+  static String? get touch => _touch;
+
+  /// Every tap, from `IdleWatch`, until one was by hand.
+  static void down(PointerDownEvent e) {
+    if (kIsWeb || _touch == 'hand') return;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      _ask();
+    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+      if (e.kind != PointerDeviceKind.touch || e.radiusMajor <= 0) return;
+      _sizes.add(e.radiusMajor);
+      if (_sizes.length >= 3) _touch = 'hand';
+    }
+  }
+
+  static Future<void> _ask() async {
     try {
-      return await _device.invokeMethod<String>('touch');
+      final said = await _device.invokeMethod<String>('touch');
+      if (_touch != 'hand') _touch = said;
     } on Object {
-      return null;
+      // Not told: can't tell.
     }
   }
 
   @visibleForTesting
-  static void reset() => _sizes.clear();
+  static void reset() {
+    _sizes.clear();
+    _touch = null;
+  }
 }

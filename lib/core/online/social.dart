@@ -296,13 +296,13 @@ class Social extends ChangeNotifier {
 
   String get _nameFace => '${account.name}|${jsonEncode(account.avatar.toJson())}';
 
-  Map<String, Object?> _body([String? touch]) => {
+  Map<String, Object?> _body() => {
     'name': account.name == 'You' ? 'Player' : account.name,
     'face': account.avatar.toJson(),
     'version': AppInfo.version,
     if (account.human case final n when n > 0) 'human': n,
     // Touched by a hand, or by a program (1.18.2).
-    'touch': ?touch,
+    'touch': ?Hand.touch,
     'platform': platform,
     'label': label,
     'doing': doing,
@@ -329,7 +329,7 @@ class Social extends ChangeNotifier {
     _sending = true;
     try {
       await party.signedIn();
-      final body = _body(await Hand.read());
+      final body = _body();
       final text = jsonEncode(body);
       if (!force && text == _lastSent) return;
       final r = await party.backend.call('/v1/hello', body);

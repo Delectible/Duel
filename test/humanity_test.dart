@@ -1,10 +1,41 @@
+import 'dart:async';
+
 import 'package:duel/core/session/hand.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Android says where a tap came from; no answer holds nothing up', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    addTearDown(Hand.reset);
+    const device = MethodChannel('duel/device');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(device, null));
+    var asked = 0;
+    Future<String?> tap(Future<String?> Function() says) async {
+      messenger.setMockMethodCallHandler(device, (call) {
+        if (call.method == 'touch') asked++;
+        return says();
+      });
+      Hand.down(const PointerDownEvent());
+      await pumpEventQueue();
+      return Hand.touch;
+    }
+
+    expect(await tap(() => Completer<String?>().future), isNull);
+    expect(await tap(() => throw PlatformException(code: 'gone')), isNull);
+    expect(await tap(() async => 'sent'), 'sent');
+    expect(await tap(() async => 'hand'), 'hand');
+    expect(await tap(() async => 'sent'), 'hand');
+    expect(asked, 4);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   test('a hand on an iPhone: fingertips differ, a program taps the same every time', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -13,10 +44,10 @@ void main() {
     for (var i = 0; i < 50; i++) {
       tap(20);
     }
-    expect(await Hand.read(), isNull);
+    expect(Hand.touch, isNull);
     tap(20.8);
     tap(31.2);
-    expect(await Hand.read(), 'hand');
+    expect(Hand.touch, 'hand');
     debugDefaultTargetPlatformOverride = null;
   });
 
