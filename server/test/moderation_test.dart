@@ -675,13 +675,13 @@ void main() {
       await put('friends/switch', {
         'list': {'back': 1},
       });
-      // Two rounds of Four in a Row, one won: blind tapping does that.
+      // Four rounds of Four in a Row, one won: blind tapping does that.
       await put('players/tapper', player(900, 900, {'human': 20}));
       await put(
         'profiles/tapper',
         played({
           'daily': [0, 0, 50],
-          'connect4': [2, 1, 0],
+          'connect4': [4, 1, 0],
         }),
       );
       await put('players/opener', player(900, 900, {'human': 70}));

@@ -389,7 +389,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   minutes, Dec 2026): winning a proper game (about 1 in 100; two: none) and
   anything with another person (needs a code). **What doesn't**: pips
   (opening Duel pays 50; every robot had them), one finished game (a
-  third; Four in a Row, on the first screen, counts for half), a few
+  third; Four in a Row, on the first screen, counts for a quarter), a few
   Blackjack hands, the device's own `human` number (a tenth
   pass 60 after ten minutes; it counts for half).
   The sweep forgets nobody who finished a game or came back. Weights

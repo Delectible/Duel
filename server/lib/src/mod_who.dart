@@ -135,7 +135,7 @@ class Played {
   });
 
   /// Games won and finished, Blackjack aside (two taps finish a hand);
-  /// Four in a Row counts for half.
+  /// Four in a Row counts for a quarter.
   final int won, finished;
 
   /// Hands of Blackjack.
@@ -183,9 +183,9 @@ class Played {
           pips += max(n('n'), 0);
         case 'connect4':
           // Offered on the first screen, and tapping blindly ends it (now
-          // and then with a win): half as much, and the first win is luck.
+          // and then with a win): a quarter as much, and the first win is luck.
           won += max(n('w') - 1, 0);
-          finished += n('p') ~/ 2;
+          finished += n('p') ~/ 4;
           pips += max(n('n'), 0);
         default:
           won += n('w');
