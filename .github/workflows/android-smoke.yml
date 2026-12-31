@@ -3,7 +3,7 @@ name: Android launch check
 # log: does it get past the splash screen (first frame), does online start?
 # And does it tell a hand from a program (MainActivity.byHand): `input` and
 # `monkey` send taps as the stores' robots do; `emu event` goes through the
-# emulator's own touchscreen, as a finger would.
+# emulator's own touchscreen, as a finger would. (Its screen is 320 x 640.)
 # Runs main (what's on Play) and the chosen branch side by side. By hand
 # only (Actions tab), for chasing a launch problem; every main build is
 # already checked by build-apk.yml's launch job.
@@ -57,14 +57,14 @@ jobs:
             sleep 45
             adb logcat -d | grep -i "Duel: tap" || true
             echo "=== sent: input ==="
-            adb shell input tap 300 900; sleep 2; adb shell input tap 200 1000; sleep 2
+            adb shell input tap 160 600; sleep 2; adb shell input tap 60 100; sleep 2
             adb logcat -d | grep "Duel: tap" || true
             echo "=== sent: monkey ==="
             adb shell monkey -p com.dingo.duel --pct-touch 100 --throttle 300 3 || true
             sleep 2; adb logcat -d | grep "Duel: tap" || true
             echo "=== hand: the emulator's touchscreen ==="
-            adb emu event mouse 300 900 0 1; sleep 1; adb emu event mouse 300 900 0 0; sleep 2
-            adb emu event mouse 210 1010 0 1; sleep 1; adb emu event mouse 210 1010 0 0; sleep 2
+            adb emu event mouse 160 600 0 1; sleep 1; adb emu event mouse 160 600 0 0; sleep 2
+            adb emu event mouse 260 90 0 1; sleep 1; adb emu event mouse 260 90 0 0; sleep 2
             adb logcat -d | grep "Duel: tap" || true
             adb exec-out screencap -p > launch-${{ matrix.ref }}.png
             adb logcat -d > logcat-${{ matrix.ref }}.txt
