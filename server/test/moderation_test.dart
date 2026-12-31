@@ -637,6 +637,15 @@ void main() {
           'daily': [0, 0, 375],
         }),
       );
+      // Two rounds of Four in a Row, one won: blind tapping does that.
+      await put('players/tapper', player(900, 900, {'human': 20}));
+      await put(
+        'profiles/tapper',
+        played({
+          'daily': [0, 0, 50],
+          'connect4': [2, 1, 0],
+        }),
+      );
       await put('players/opener', player(900, 900, {'human': 70}));
       await put('wallets/opener', {'balance': 150});
       await put(
@@ -658,6 +667,7 @@ void main() {
       // (Coming back once: a test phone left on does that too.)
       expect(all['back'], ('bot', 'back'));
       expect(all['opener'], ('bot', 'finished 1 game'));
+      expect(all['tapper'], ('bot', 'finished 1 game'));
       expect(all['mornings'], ('real', 'opened Duel on 4 days or more'));
       expect(all['pal'], ('real', 'friends'));
       expect(all['gamer'], ('real', 'finished 6 games'));
@@ -666,7 +676,10 @@ void main() {
       final (_, w) = await post('player', as: 'mod', body: {'uid': 'winner'});
       expect((w['player']! as Map)['confidence'], greaterThanOrEqualTo(.8));
       expect(all['today'], ('fresh', ''));
-      expect((await list({'who': 'bot'})).keys, unorderedEquals(['robot', 'apple', 'back', 'opener']));
+      expect(
+        (await list({'who': 'bot'})).keys,
+        unorderedEquals(['robot', 'apple', 'back', 'opener', 'tapper']),
+      );
       expect((await list({'who': 'real', 'platform': 'ios'})).keys, ['gamer']);
       expect((await list({'platform': 'ios'})).keys, unorderedEquals(['gamer', 'apple']));
 

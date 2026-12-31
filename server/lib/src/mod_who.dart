@@ -116,9 +116,17 @@ enum Who {
 /// (`profiles/{uid}`, `ProfileMerge` in the app): only these counts are
 /// looked at.
 class Played {
-  const Played({this.won = 0, this.finished = 0, this.hands = 0, this.days = 0, this.pips = 0});
+  const Played({
+    this.won = 0,
+    this.finished = 0,
+    this.hands = 0,
+    this.days = 0,
+    this.pips = 0,
+    this.any = false,
+  });
 
-  /// Games won and finished, Blackjack aside (two taps finish a hand).
+  /// Games won and finished, Blackjack aside (two taps finish a hand);
+  /// Four in a Row counts for half.
   final int won, finished;
 
   /// Hands of Blackjack.
@@ -130,9 +138,12 @@ class Played {
   /// Pips made playing: the daily reward for opening Duel isn't in it.
   final int pips;
 
+  /// Finished any game but Blackjack, Four in a Row too.
+  final bool any;
+
   /// Anything at all worth keeping a player for: only without it may one be
   /// forgotten without a moderator asking.
-  bool get something => won > 0 || finished > 0 || hands >= 5 || days > 1 || pips > 0;
+  bool get something => any || hands >= 5 || days > 1 || pips > 0;
 
   /// The daily rewards of a streak, as `streakRewards` in the app: the
   /// quickest way to a total, so the fewest days it can stand for.
@@ -147,10 +158,12 @@ class Played {
     }
     final stats = data is Map ? data['stats'] : null;
     if (stats is! Map) return const Played();
+    var any = false;
     var won = 0, finished = 0, hands = 0, days = 0, pips = 0;
     for (final MapEntry(key: game, value: v) in stats.entries) {
       if (v is! Map) continue;
       int n(String k) => v[k] is int ? v[k]! as int : 0;
+      if (game != 'blackjack' && n('p') > 0) any = true;
       switch (game) {
         case 'daily':
           for (var left = n('n'); left > 0; days++) {
@@ -159,12 +172,18 @@ class Played {
         case 'blackjack':
           hands += n('p');
           pips += max(n('n'), 0);
+        case 'connect4':
+          // Offered on the first screen, and tapping blindly ends it (now
+          // and then with a win): half as much, and the first win is luck.
+          won += max(n('w') - 1, 0);
+          finished += n('p') ~/ 2;
+          pips += max(n('n'), 0);
         default:
           won += n('w');
           finished += n('p');
           pips += max(n('n'), 0);
       }
     }
-    return Played(won: won, finished: finished, hands: hands, days: days, pips: pips);
+    return Played(won: won, finished: finished, hands: hands, days: days, pips: pips, any: any);
   }
 }
