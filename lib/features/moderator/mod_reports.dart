@@ -59,7 +59,7 @@ class ReportsTab extends StatelessWidget {
               : '$open open ${open == 1 ? 'report' : 'reports'}${data['full'] == true ? ' (the first 200)' : ''}',
         ),
         AnimatedSize(
-          duration: Motion.of(Motion.normal),
+          duration: Motion.size(Motion.normal),
           curve: Motion.ease,
           alignment: Alignment.topCenter,
           child: Column(

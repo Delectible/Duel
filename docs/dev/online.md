@@ -373,16 +373,21 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   usage, admin. `mod_bits.dart`: `askAction` / `confirmAction` (the Toon
   dialog: choices, tick, reason), `runAction` (a toast over everything,
   with Undo: undo is the reverse action sent from the app).
-- Person or robot (`server/lib/src/mod_who.dart`, `Who`; 1.16): players
-  carry `human`, their device's own number (`Humanity` in
-  `core/account/humanity.dart`, sent with the hello in tens).
-  `Who.confidence` adds the referee's signs; under `Who.likely` (0.6) after
-  `newFor` (2 days) is "likely a bot". Judged when read, never stored. A
-  wallet that ever took in a pip (`earned`, 1.18.1) is 0.95 by itself, and
-  the sweep never forgets anyone whose pips moved (`Who.untouched`). A
-  filtered Players list looks through up to 300 players a page. Weights
-  changed? `test/online/who_test.dart` plays robots and people through the
-  real app and prints each one's number.
+- Person or robot (`server/lib/src/mod_who.dart`, `Who`): judged when
+  read, never stored, from `players/{uid}`, their friends list and what
+  their synced account says they `Played` (`profiles/{uid}` `stats`: games
+  won and finished, Blackjack hands, days with a daily reward). Under
+  `Who.likely` (0.6) after `newFor` (2 days) is "likely a bot".
+  **What tells them apart** (87 robots through the real app, 5 to 20
+  minutes, Dec 2026): winning a proper game (1 of 87; two: none) and
+  anything with another person (needs a code). **What doesn't**: pips
+  (opening Duel pays 50; every robot had them), one finished game (a
+  third), a few Blackjack hands, the device's own `human` number (a tenth
+  pass 60 after ten minutes; it counts for half).
+  The sweep forgets nobody who finished a game or came back. Weights
+  changed? `ROBOTS=100 flutter test test/online/who_test.dart`: its
+  crawlers read labels and tap like Google's; each number is printed.
+  Tests leave the daily reward off (`DailyStreak.on`): give it by hand.
 - People (moderation of players). One private doc `config/moderation`
   {words, allow, players: {uid: {sus, name}}}, read by `Sanctions.modConfig`
   (`mod_sanctions.dart`) and cached per instance 2 min, so the checks cost

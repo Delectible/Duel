@@ -44,6 +44,10 @@ abstract final class Motion {
 
   /// [d], or no time at all when motion is reduced.
   static Duration of(Duration d) => reduce ? Duration.zero : d;
+
+  /// The same for an `AnimatedSize`, which breaks on no time at all (it
+  /// starts its animation while being laid out): an instant.
+  static Duration size(Duration d) => reduce ? const Duration(milliseconds: 1) : d;
 }
 
 /// Keeps a fade to its own size in the browser. Flutter there gives every

@@ -763,7 +763,7 @@ class _FoldState extends State<Fold> with SingleTickerProviderStateMixin {
               excluding: shutting,
               // What's in it may grow or shrink while it's open.
               child: AnimatedSize(
-                duration: Motion.of(Motion.normal),
+                duration: Motion.size(Motion.normal),
                 curve: Motion.ease,
                 alignment: Alignment.topCenter,
                 child: _last,

@@ -397,7 +397,7 @@ class _PlayerCardState extends State<_PlayerCard> {
             ),
             const SizedBox(height: 14),
             AnimatedSize(
-              duration: Motion.of(Motion.normal),
+              duration: Motion.size(Motion.normal),
               curve: Motion.ease,
               alignment: Alignment.topCenter,
               child: Column(

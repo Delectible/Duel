@@ -1137,7 +1137,7 @@ class _Reveal extends StatelessWidget {
                 ],
               ),
               AnimatedSize(
-                duration: Motion.of(const Duration(milliseconds: 200)),
+                duration: Motion.size(const Duration(milliseconds: 200)),
                 child: c.verdict
                     ? Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -1568,7 +1568,7 @@ class _Controls extends StatelessWidget {
       );
     }
     return AnimatedSize(
-      duration: Motion.of(const Duration(milliseconds: 200)),
+      duration: Motion.size(const Duration(milliseconds: 200)),
       alignment: Alignment.bottomCenter,
       child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: body),
     );

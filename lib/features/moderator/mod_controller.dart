@@ -57,11 +57,9 @@ enum WhoIs {
     for (final s in (player['signs'] as List?) ?? const [])
       switch (s) {
         'back' => 'came back another day',
-        'pips' => 'earned pips',
         'friends' => 'has friends',
         'party' => 'was in a party with someone',
         'game' => 'finished a party game',
-        'device' => 'plays like a person (their device says ${player['human']}%)',
         'backup' => 'backed up',
         'devices' => 'has two devices',
         _ => '$s',

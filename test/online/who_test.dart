@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:duel/core/account/account.dart';
@@ -7,6 +9,7 @@ import 'package:duel/main.dart';
 import 'package:duel_engine/difficulty.dart';
 import 'package:duel_server/duel_server.dart' as server;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../screens.dart';
@@ -38,6 +41,10 @@ void main() {
     final phone = Phone(srv, uid: uid, account: a, ids: ids[uid] ??= MemoryIdentityStore());
     await phone.social.hello(force: true);
     phone.dispose();
+    // (Its account goes up too, as `ProfileSync` does.)
+    await srv.store.transaction(
+      (tx) async => tx.set('profiles/$uid', {'version': 1, 'data': jsonEncode(a.profile())}),
+    );
   }
 
   /// What the moderator sees of [uid] three days after they were last here.
@@ -70,13 +77,81 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The labelled things on the screen that take a tap (what Google's
+  /// crawler goes by), with where they are.
+  List<(String, Offset)> tappable(WidgetTester tester) {
+    final found = <(String, Offset)>[];
+    final ratio = tester.view.devicePixelRatio;
+    final screen = Offset.zero & (tester.view.physicalSize / ratio);
+    void walk(SemanticsNode n, Matrix4 to) {
+      final here = n.transform == null ? to : (to.clone()..multiply(n.transform!));
+      final d = n.getSemanticsData();
+      if (d.hasAction(SemanticsAction.tap)) {
+        final at = MatrixUtils.transformRect(here, n.rect).center / ratio;
+        if (screen.contains(at)) found.add(('${d.label} ${at.dx ~/ 40},${at.dy ~/ 40}', at));
+      }
+      n.visitChildren((c) {
+        walk(c, here);
+        return true;
+      });
+    }
+
+    final root = tester.binding.renderViews.first.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) walk(root, Matrix4.identity());
+    return found;
+  }
+
+  // Google's crawler: it reads the labels and taps what it has tapped least,
+  // once a second, for five minutes. (ROBOTS=100 for a proper measurement.)
+  final robots = int.tryParse(Platform.environment['ROBOTS'] ?? '') ?? 6;
+  testWidgets('$robots crawlers going through the real app: not one passes for a person', (tester) async {
+    final labels = tester.ensureSemantics();
+    final done = <String, Account>{};
+    for (var seed = 1; seed <= robots; seed++) {
+      final account = Account(store: MemoryStore());
+      await open(tester, account);
+      await welcome(tester);
+      // (The app does this as home opens; tests leave it off.)
+      account.dailyCheckIn(tester.binding.clock.now());
+      final rng = Random(seed), tapped = <String, int>{};
+      for (var i = 0; i < 300; i++) {
+        final found = tappable(tester)..shuffle(rng);
+        if (found.isEmpty || rng.nextInt(25) == 0) {
+          await tester.binding.handlePopRoute();
+        } else {
+          final (what, at) = found.reduce((a, b) => (tapped[a.$1] ?? 0) <= (tapped[b.$1] ?? 0) ? a : b);
+          tapped[what] = (tapped[what] ?? 0) + 1;
+          await tester.tapAt(at);
+        }
+        for (var f = 0; f < 3; f++) {
+          await tester.pump(const Duration(milliseconds: 330));
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+      done['crawler $seed'] = account;
+    }
+    await tester.runAsync(() async {
+      var passed = 0;
+      for (final MapEntry(key: who, value: account) in done.entries) {
+        await hello(who, account);
+        if ((await seen(who)).who != 'bot') passed++;
+      }
+      // ignore: avoid_print
+      print('  ($passed of $robots passed for a person)');
+      expect(passed, lessThanOrEqualTo(robots ~/ 25));
+    });
+    labels.dispose();
+  }, timeout: const Timeout(Duration(minutes: 20)));
+
   // A store's test robot: it gets past the name, then taps anywhere, once a
   // second, for five minutes.
-  for (final seed in [1, 2, 3, 4, 5, 6]) {
+  for (final seed in [1, 2, 3]) {
     testWidgets('robot $seed, tapping at random in the real app: likely a bot', (tester) async {
       final account = Account(store: MemoryStore());
       await open(tester, account);
       await welcome(tester);
+      account.dailyCheckIn(tester.binding.clock.now());
       final rng = Random(seed);
       final size = tester.view.physicalSize / tester.view.devicePixelRatio;
       for (var i = 0; i < 300; i++) {
@@ -96,10 +171,6 @@ void main() {
         final r = await seen('robot $seed');
         expect(r.sure, lessThan(server.Who.likely));
         expect(r.who, 'bot');
-        // Earning a pip counts as being a person (`Who.earned`).
-        // ignore: avoid_print
-        print('  (${account.balance} pips)');
-        expect(account.balance, lessThanOrEqualTo(server.Referee.startingBalance));
       });
     });
   }

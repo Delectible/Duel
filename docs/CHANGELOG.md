@@ -966,6 +966,18 @@ Bots first; online with a party comes later (each needs the referee).
   hold: family and friends use them.
   → 1.18.0 · 2026-12-29 · c1bd890
 
+### 95. After 1.18.1 (requested 2026-12-31)
+
+- [~] **95.1 Real player confidence, measured** (Luca: "false negatives
+  because of daily reward pips counting as earning"; "one or two smoking
+  guns"): right, opening Duel pays 50, so every robot passed. The score now
+  goes by games won and finished (from the synced account), and by anything
+  done with another person. 87 made-up store robots measured, weights set on
+  them; a crawler that reads labels is in the tests. Server only: works for
+  older apps and past players.
+- [~] **95.2 Reduce motion broke resizing boxes** (found by a test robot):
+  an `AnimatedSize` can't take no time; `Motion.size` at all of them.
+
 ### 94. After 1.18.0 (requested 2026-12-30)
 
 - [x] **94.1 Buttons fade into their next word** (Luca: "i dont actually

@@ -26,7 +26,6 @@ import 'auth_eraser.dart';
 import 'browse.dart';
 import 'games.dart';
 import 'games_proof.dart';
-import 'mod_who.dart';
 import 'name_screen.dart';
 import 'poker_game.dart';
 import 'push.dart';
@@ -1080,12 +1079,7 @@ class Referee {
   /// What a phone starts with (as the app does).
   static const startingBalance = 100;
 
-  void _setWallet(Tx tx, String uid, Doc w) => tx.set('wallets/$uid', {
-    ...w,
-    // (For [Who]: somebody earned pips here, whatever becomes of them.)
-    if (Who.earned(w)) 'earned': true,
-    'updatedAt': _now,
-  });
+  void _setWallet(Tx tx, String uid, Doc w) => tx.set('wallets/$uid', {...w, 'updatedAt': _now});
 
   /// Writes the match; once it's over, pays out its pot (once):
   /// - won: the pot (everyone's stake, bots' too) goes to the winner,

@@ -23,6 +23,17 @@ class FakeUsage implements UsageSource {
   }
 }
 
+/// A synced account with [stats]: game -> [finished, won, pips].
+Map<String, Object?> played(Map<String, List<int>> stats) => {
+  'version': 1,
+  'data': jsonEncode({
+    'stats': {
+      for (final MapEntry(key: g, value: [p, w, n]) in stats.entries)
+        g: {'p': p, 'w': w, 'l': p - w, 't': 0, 'n': n},
+    },
+  }),
+};
+
 void main() {
   const password = 'correct horse battery staple';
   const luca = Player(uid: 'luca', name: 'Luca'), sam = Player(uid: 'sam', name: 'Sam');
@@ -484,11 +495,32 @@ void main() {
         },
       };
       await put('players/robot', player('Alex', t, t + 600000));
-      await put('wallets/robot', {'balance': 100});
+      // (Opening Duel gives every robot 50 pips.)
+      await put('wallets/robot', {'balance': 150});
+      await put(
+        'profiles/robot',
+        played({
+          'daily': [0, 0, 50],
+        }),
+      );
       await put('players/winner', player('The B', t, t + 240000));
-      await put('wallets/winner', {'balance': 355});
+      await put(
+        'profiles/winner',
+        played({
+          'daily': [0, 0, 50],
+          'crazy8': [1, 1, 205],
+        }),
+      );
       await put('players/loser', player('Jo', t, t + 240000));
-      await put('wallets/loser', {'balance': 40});
+      await put(
+        'profiles/loser',
+        played({
+          'daily': [0, 0, 50],
+          'gofish': [1, 0, -20],
+        }),
+      );
+      await put('players/unsynced', player('Mo', t, t + 240000));
+      await put('wallets/unsynced', {'balance': 355});
       await put('players/regular', player('Sam', t, t + 3 * 3600000));
       await put('players/friendly', player('Kai', t, t + 600000));
       await put('friends/friendly', {
@@ -524,7 +556,16 @@ void main() {
       expect(store.docs['players/robot'], isNull);
       expect(store.docs['players/ghost'], isNull);
       expect(store.docs['wallets/robot'], isNull);
-      for (final kept in ['regular', 'friendly', 'seated', 'player', 'backed', 'winner', 'loser']) {
+      for (final kept in [
+        'regular',
+        'friendly',
+        'seated',
+        'player',
+        'backed',
+        'winner',
+        'loser',
+        'unsynced',
+      ]) {
         expect(store.docs['players/$kept'], isNotNull, reason: kept);
       }
     });
@@ -569,15 +610,43 @@ void main() {
         'list': {'back': 1},
       });
       await put('players/gamer', player(80, 79, {'human': 70, 'platform': 'ios'}));
+      await put(
+        'profiles/gamer',
+        played({
+          'spades': [6, 0, -40],
+        }),
+      );
       await put('players/robot', player(80, 78, {'human': 40}));
       await put('players/apple', player(80, 77, {'platform': 'ios'}));
       await put('players/today', player(3, 3));
       // One four-minute visit long ago, before devices rated themselves, but
       // they won something.
       await put('players/winner', {...player(900, 900), 'seen': t - 900 * h + 240000});
-      await put('wallets/winner', {'balance': 355});
-      await put('players/spent', player(900, 900));
-      await put('wallets/spent', {'balance': 3, 'earned': true});
+      await put(
+        'profiles/winner',
+        played({
+          'daily': [0, 0, 50],
+          'crazy8': [1, 1, 205],
+        }),
+      );
+      // Four mornings of the daily reward and nothing else; and a robot's one.
+      await put('players/mornings', player(900, 800));
+      await put(
+        'profiles/mornings',
+        played({
+          'daily': [0, 0, 375],
+        }),
+      );
+      await put('players/opener', player(900, 900, {'human': 70}));
+      await put('wallets/opener', {'balance': 150});
+      await put(
+        'profiles/opener',
+        played({
+          'daily': [0, 0, 50],
+          'blackjack': [7, 2, -210],
+          'gofish': [1, 0, 0],
+        }),
+      );
 
       Future<Map<Object?, Object?>> list(Map<String, Object?> body) async => {
         for (final p
@@ -586,16 +655,18 @@ void main() {
           if (p['uid'] != 'mod') p['uid']: (p['who'], (p['signs'] as List).join(' ')),
       };
       final all = await list({});
-      expect(all['back'], ('real', 'back'));
+      // (Coming back once: a test phone left on does that too.)
+      expect(all['back'], ('bot', 'back'));
+      expect(all['opener'], ('bot', 'finished 1 game'));
+      expect(all['mornings'], ('real', 'opened Duel on 4 days or more'));
       expect(all['pal'], ('real', 'friends'));
-      expect(all['gamer'], ('real', 'device'));
+      expect(all['gamer'], ('real', 'finished 6 games'));
       expect(all['robot'], ('bot', ''));
-      expect(all['winner'], ('real', 'pips'));
-      expect(all['spent'], ('real', 'pips'));
+      expect(all['winner'], ('real', 'won 1 game finished 1 game'));
       final (_, w) = await post('player', as: 'mod', body: {'uid': 'winner'});
-      expect((w['player']! as Map)['confidence'], greaterThanOrEqualTo(.95));
+      expect((w['player']! as Map)['confidence'], greaterThanOrEqualTo(.8));
       expect(all['today'], ('fresh', ''));
-      expect((await list({'who': 'bot'})).keys, unorderedEquals(['robot', 'apple']));
+      expect((await list({'who': 'bot'})).keys, unorderedEquals(['robot', 'apple', 'back', 'opener']));
       expect((await list({'who': 'real', 'platform': 'ios'})).keys, ['gamer']);
       expect((await list({'platform': 'ios'})).keys, unorderedEquals(['gamer', 'apple']));
 
@@ -608,7 +679,7 @@ void main() {
         },
       );
       expect(s, 200);
-      expect(r, allOf(containsPair('forgotten', 2), containsPair('kept', 3)));
+      expect(r, allOf(containsPair('forgotten', 3), containsPair('kept', 2)));
       expect(store.docs['players/robot'], isNull);
       expect(store.docs['players/pal'], isNotNull);
     });

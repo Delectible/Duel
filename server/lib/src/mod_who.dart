@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'referee.dart';
@@ -23,10 +24,6 @@ enum Who {
   /// How long a new player has to show it.
   static const newFor = Duration(days: 2);
 
-  /// The device itself is sure from here (the app's `Humanity`, 0..100: play
-  /// time, days, games finished, stakes, settings; only the total is sent).
-  static const sure = 60;
-
   /// Back after this long: another day, not the same visit.
   static const another = Duration(hours: 18);
 
@@ -41,76 +38,133 @@ enum Who {
     return at.isEmpty ? null : at.reduce((a, b) => a < b ? a : b);
   }
 
-  /// What says there's a person: `back` (came back another day), `device`
-  /// (their own device is [sure], 1.16), `party` (with
-  /// somebody else), `game` (finished one with them), `backup`, `devices`
-  /// (two or more), `friends` ([friends]: read apart), `pips` (their
-  /// [wallet] ever [earned] any).
-  static List<String> signsOf(Doc player, {bool friends = false, Doc? wallet}) {
+  /// What says there's a person, in words the app can show: from
+  /// `players/{uid}`, whether they have [friends], and what their synced
+  /// [profile] says they [Played].
+  static List<String> signsOf(Doc player, {bool friends = false, Doc? profile}) => [
+    for (final (sign, _) in _signs(player, friends, Played.of(profile))) sign,
+  ];
+
+  /// Each sign and how much of the doubt it takes away. Measured on 87
+  /// made-up store robots in the real app, 5 to 20 minutes each (Dec 2026,
+  /// `test/online/who_test.dart`): every one had the daily pips, a third
+  /// finished a game, one in 87 won one and none won two, a tenth passed the
+  /// device's own rating. So pips and that rating say little; wins, and
+  /// anything done with another person (a robot can't know a code), say it
+  /// all.
+  static List<(String, double)> _signs(Doc player, bool friends, Played played) {
     final first = firstSeen(player), seen = player['seen'];
     final steps = player['steps'] is int ? player['steps']! as int : 0;
-    final human = player['human'];
+    final Played(:won, :finished, :hands, :days) = played;
+    String s(int n) => n == 1 ? '' : 's';
     return [
-      if ((first != null && seen is int && seen - first >= another.inMilliseconds) ||
+      if (friends) ('friends', .85),
+      if (steps & Numbers.playedWith != 0)
+        ('game', .85)
+      else if (steps & Numbers.metSomeone != 0)
+        ('party', .7),
+      if (won > 0) ('won $won game${s(won)}', won == 1 ? .8 : .97),
+      if (finished > 0)
+        (
+          'finished $finished game${s(finished)}',
+          switch (finished) {
+            1 => .15,
+            2 => .4,
+            3 => .55,
+            4 => .7,
+            _ => .9,
+          },
+        ),
+      if (hands >= 10) ('played $hands hands of Blackjack', hands < 25 ? .5 : .85),
+      // Opened again on another day (each robot starts from nothing); only
+      // *seen* again says less: a test phone left on does that.
+      if (days > 1)
+        ('opened Duel on $days days or more', days < 3 ? .6 : .8)
+      else if ((first != null && seen is int && seen - first >= another.inMilliseconds) ||
           steps & Numbers.cameBack != 0)
-        'back',
-      if (earned(wallet)) 'pips',
-      if (friends) 'friends',
-      if (steps & Numbers.playedWith != 0) 'game' else if (steps & Numbers.metSomeone != 0) 'party',
-      if (human is int && human >= sure) 'device',
-      if (Backups.linksOf(player).isNotEmpty) 'backup',
-      if (((player['devices'] as Map?)?.length ?? 0) > 1) 'devices',
+        ('back', .4),
+      if (Backups.linksOf(player).isNotEmpty) ('backup', .6),
+      if (((player['devices'] as Map?)?.length ?? 0) > 1) ('devices', .6),
     ];
   }
 
-  /// Whether [wallet] ever took in a pip: a game won, a challenge done. Kept
-  /// for good from 1.18.1 (`earned`), so spending it all changes nothing;
-  /// before that, anything over what everyone starts with shows it.
-  static bool earned(Doc? wallet) {
-    if (wallet == null) return false;
-    bool over(String k) => wallet[k] is int && (wallet[k]! as int) > Referee.startingBalance;
-    return wallet['earned'] == true || over('balance') || over('high') || over('prevHigh');
-  }
-
-  /// Whether [wallet] is still just as it was made: nothing won, lost or
-  /// bought. Only then may a player be forgotten without anyone asking.
-  static bool untouched(Doc? wallet) =>
-      wallet == null || (!earned(wallet) && wallet['balance'] == Referee.startingBalance);
-
   /// How sure we are there's a person, 0..1: each sign takes away part of
   /// the doubt, so two say more than one. The device's own number (1.16)
-  /// counts as it is; without one, how long they stayed says a little.
+  /// counts for half: ten minutes of a robot's tapping gets it to 80.
   /// Nothing here goes down for staying away.
-  static double confidence(Doc player, List<String> signs) {
-    const weight = {
-      'pips': .95,
-      'backup': .8,
-      'friends': .7,
-      'game': .7,
-      'back': .6,
-      'party': .6,
-      'devices': .6,
-    };
-    final human = player['human'], first = firstSeen(player), seen = player['seen'];
-    final stayed = first != null && seen is int
-        ? (seen - first) / const Duration(hours: 1).inMilliseconds
-        : 0.0;
-    var doubt = 1 - max(human is int ? min(human / 100, .95) : 0.0, stayed.clamp(0.0, 1.0) * .3);
-    for (final s in signs) {
-      doubt *= 1 - (weight[s] ?? 0);
+  static double confidence(Doc player, {bool friends = false, Doc? profile}) {
+    final human = player['human'];
+    var doubt = 1 - (human is int ? min(human, 100) / 200 : 0.0);
+    for (final (_, weight) in _signs(player, friends, Played.of(profile))) {
+      doubt *= 1 - weight;
     }
     // Never 1: nobody can be certain.
     return min((1 - doubt) * 100, 99).round() / 100;
   }
 
-  /// Probably a person from here. A robot tapping at random for five
-  /// minutes ends under it; any one sign above, or a quarter of an hour
-  /// with a few games finished, reaches it.
+  /// Probably a person from here: a game won, a friend, four finished.
   static const likely = .6;
 
-  static Who of(Doc player, List<String> signs, int now) {
-    if (confidence(player, signs) >= likely) return real;
+  static Who of(Doc player, int now, {bool friends = false, Doc? profile}) {
+    if (confidence(player, friends: friends, profile: profile) >= likely) return real;
     final first = firstSeen(player);
     return first == null || now - first < newFor.inMilliseconds ? fresh : bot;
+  }
+}
+
+/// What a player did against bots, from their synced account
+/// (`profiles/{uid}`, `ProfileMerge` in the app): only these counts are
+/// looked at.
+class Played {
+  const Played({this.won = 0, this.finished = 0, this.hands = 0, this.days = 0, this.pips = 0});
+
+  /// Games won and finished, Blackjack aside (two taps finish a hand).
+  final int won, finished;
+
+  /// Hands of Blackjack.
+  final int hands;
+
+  /// Opened on at least this many days (from the daily rewards had).
+  final int days;
+
+  /// Pips made playing: the daily reward for opening Duel isn't in it.
+  final int pips;
+
+  /// Anything at all worth keeping a player for: only without it may one be
+  /// forgotten without a moderator asking.
+  bool get something => won > 0 || finished > 0 || hands >= 5 || days > 1 || pips > 0;
+
+  /// The daily rewards of a streak, as `streakRewards` in the app: the
+  /// quickest way to a total, so the fewest days it can stand for.
+  static const _daily = [50, 75, 100, 150, 200, 300, 500];
+
+  static Played of(Doc? profile) {
+    final Object? data;
+    try {
+      data = jsonDecode('${profile?['data'] ?? '{}'}');
+    } on FormatException {
+      return const Played();
+    }
+    final stats = data is Map ? data['stats'] : null;
+    if (stats is! Map) return const Played();
+    var won = 0, finished = 0, hands = 0, days = 0, pips = 0;
+    for (final MapEntry(key: game, value: v) in stats.entries) {
+      if (v is! Map) continue;
+      int n(String k) => v[k] is int ? v[k]! as int : 0;
+      switch (game) {
+        case 'daily':
+          for (var left = n('n'); left > 0; days++) {
+            left -= _daily[min(days, _daily.length - 1)];
+          }
+        case 'blackjack':
+          hands += n('p');
+          pips += max(n('n'), 0);
+        default:
+          won += n('w');
+          finished += n('p');
+          pips += max(n('n'), 0);
+      }
+    }
+    return Played(won: won, finished: finished, hands: hands, days: days, pips: pips);
   }
 }

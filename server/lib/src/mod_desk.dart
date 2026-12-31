@@ -493,21 +493,28 @@ class ModDesk {
   });
 
   /// [_player] with whether there seems to be a person behind it: `who`
-  /// ([Who]) and why (`signs`). Two more reads each (see [_signs]).
+  /// ([Who]) and why (`signs`). Two more reads each (see [_behind]).
   Future<Doc> _judged(Found f) async {
-    final signs = await _signs(f.id, f.doc);
+    final (friends, profile) = await _behind(f.id);
     return {
       ..._player(f),
-      'who': Who.of(f.doc, signs, _now).name,
-      'signs': signs,
-      'confidence': Who.confidence(f.doc, signs),
+      'who': Who.of(f.doc, _now, friends: friends, profile: profile).name,
+      'signs': Who.signsOf(f.doc, friends: friends, profile: profile),
+      'confidence': Who.confidence(f.doc, friends: friends, profile: profile),
     };
   }
 
-  /// [Who.signsOf] with their friends list and wallet.
-  Future<List<String>> _signs(String uid, Doc p) async {
-    final (friends, wallet) = await (_hasFriends(uid), store.get('wallets/$uid')).wait;
-    return Who.signsOf(p, friends: friends, wallet: wallet);
+  /// What [Who] goes by besides the player: have they friends, and their
+  /// synced account (for what they [Played]).
+  Future<(bool, Doc?)> _behind(String uid) => (_hasFriends(uid), store.get('profiles/$uid')).wait;
+
+  /// Whether [uid] did anything at all against bots ([Played.something]):
+  /// then nothing forgets them unasked. No synced account: whether they
+  /// have more pips than opening Duel gives.
+  Future<bool> _didSomething(String uid, Doc? profile) async {
+    if (profile != null) return Played.of(profile).something;
+    final balance = (await store.get('wallets/$uid'))?['balance'];
+    return balance is int && balance > 150;
   }
 
   Future<bool> _hasFriends(String uid) async =>
@@ -1272,8 +1279,8 @@ class ModDesk {
   /// Players who never chose a name (shown as "Player": Play's pre-launch
   /// robots, installs left on the welcome screen) are forgotten: their
   /// player, friend code, wallet and profile. Anyone seen in the last
-  /// [unnamedQuiet], in a game or at a table, with friends or with pips
-  /// won or lost is kept.
+  /// [unnamedQuiet], in a game or at a table, with friends or with a
+  /// game behind them is kept.
   Future<Doc> _forgetUnnamed() async {
     final now = _now;
     final found = await browser.list(
@@ -1289,7 +1296,7 @@ class ModDesk {
       if (busy ||
           friends ||
           Backups.linksOf(p).isNotEmpty ||
-          !Who.untouched(await store.get('wallets/${f.id}')) ||
+          await _didSomething(f.id, await store.get('profiles/${f.id}')) ||
           const {'party', 'match', 'cash', 'bj'}.contains(doing)) {
         kept++;
         continue;
@@ -1307,9 +1314,9 @@ class ModDesk {
     for (final uid in uids) {
       final p = await store.get('players/$uid');
       if (p == null) continue;
-      final signs = await _signs(uid, p);
+      final (friends, profile) = await _behind(uid);
       final seen = p['seen'];
-      if (Who.of(p, signs, _now) != Who.bot ||
+      if (Who.of(p, _now, friends: friends, profile: profile) != Who.bot ||
           (seen is int && _now - seen < unnamedQuiet.inMilliseconds) ||
           await store.get('mods/$uid') != null ||
           await _somewhere(uid, p)) {
@@ -1343,7 +1350,7 @@ class ModDesk {
   static const visitorGone = Duration(days: 7);
 
   /// Forgets one-visit players (see [oneVisit]) with no friends, party,
-  /// seat or moderator role, whose pips never moved. Each player is read once, a week after they
+  /// seat or moderator role, who never finished a game or came back. Each player is read once, a week after they
   /// were last seen: `sweeps/visitors` keeps how far it has got.
   Future<int> _oneVisitors() async {
     final now = _now;
@@ -1378,10 +1385,11 @@ class ModDesk {
       // Backed up: they mean to come back.
       if (Backups.linksOf(p).isNotEmpty) continue;
       if (await store.get('mods/${f.id}') != null) continue;
-      // Their pips moved: more than a visit, whatever the number says.
-      if (!Who.untouched(await store.get('wallets/${f.id}'))) continue;
-      final signs = Who.signsOf(p, friends: await _hasFriends(f.id));
-      if (Who.of(p, signs, now) != Who.bot) continue;
+      final (friends, profile) = await _behind(f.id);
+      if (Who.of(p, now, friends: friends, profile: profile) != Who.bot) continue;
+      // More than a visit, whatever the number says.
+      if (await _didSomething(f.id, profile)) continue;
+      if (p['human'] case final int human when human >= 60) continue;
       await _forget(f.id, p);
       forgotten++;
     }
