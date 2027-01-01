@@ -337,6 +337,30 @@ void main() {
     });
   });
 
+  test('left on the phone, joined again on the tablet: the phone follows', () {
+    onClock((time, srv) {
+      final ana = phone(srv, 'ana')..social.start(), ben = phone(srv, 'ben')..social.start();
+      final tablet = phone(srv, 'ben')..social.start();
+      time.elapse(const Duration(seconds: 2));
+      ana.party.create();
+      time.elapse(const Duration(seconds: 1));
+      final code = ana.party.code!;
+      ben.party.join(code);
+      time.elapse(const Duration(seconds: 5));
+      expect(tablet.party.inParty, isTrue);
+      ben.party.leave();
+      time.elapse(const Duration(seconds: 10));
+      expect(tablet.party.inParty, isFalse);
+      tablet.party.join(code);
+      time.elapse(const Duration(seconds: 10));
+      expect(ben.party.partyId, ana.party.partyId);
+      for (final p in [ana, ben, tablet]) {
+        p.dispose();
+      }
+      time.elapse(const Duration(minutes: 2));
+    });
+  });
+
   test('a slow answer never puts an older balance over a newer one', () {
     final a = Account()
       ..walletHeard({'balance': 1000, 'applied': <Object?>[], 'updatedAt': 10})

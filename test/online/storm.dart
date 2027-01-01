@@ -343,9 +343,10 @@ class Phone {
     _player ??= party.backend
         .watch('players/$uid')
         .listen((d) => _inParty = d?['party'], onError: (Object _) => _player = null);
+    if (_inParty == null) _lastParty = null;
     if (_inParty == _lastParty || party.busy) return;
     _lastParty = _inParty;
-    if (_inParty case final String p when party.partyId == null) party.adopt(p);
+    if (_inParty case final String p when party.partyId == null) party.adopt(p, live: true);
   }
 
   PartyService? _mine;
@@ -667,7 +668,7 @@ class Storm {
   final _stuck = <String>{};
   final _sits = <String, int>{}; // match and phone -> at it since
   final _moved = <String, (int, int)>{}; // match -> version, since
-  final _behind = <Phone, int>{}, _party = <Phone, int>{};
+  final _behind = <Phone, int>{}, _party = <Phone, int>{}, _seen = <Phone, Object?>{};
 
   /// Nobody is at a live game: it may wait for them.
   void watch() {
@@ -722,6 +723,9 @@ class Storm {
       // (Over: the rest is who'd like a rematch, and the party says what's next.)
       final on = mine?['status'] == 'live' || p.watches;
       if (real != null && on && (mine!['version']! as int) < (real['version']! as int)) {
+        // (Still getting news, if late: not stuck.)
+        if (_seen[p] != mine['version']) _behind.remove(p);
+        _seen[p] = mine['version'];
         final since = _behind[p] ??= ms;
         // (Not on screen: asked for less often.)
         if (ms - since >=

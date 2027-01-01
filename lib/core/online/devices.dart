@@ -164,11 +164,13 @@ class MyDevices extends ChangeNotifier {
     final p = _player?['party'];
     // This device is making or joining a party itself right now: it
     // follows its own answer (tried again on the next check).
+    // (In none: noted at once, so that joining the same one again counts.)
+    if (p == null) _lastParty = null;
     if (p == _lastParty || party.busy) return;
     _lastParty = p;
     if (p is String && party.partyId == null) {
       debugPrint('devices: following party $p');
-      party.adopt(p);
+      party.adopt(p, live: true);
     }
   }
 

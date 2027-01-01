@@ -662,9 +662,12 @@ class PartyService extends ChangeNotifier {
 
   /// The party this player is in, as the referee says (joined on another
   /// of their devices): followed here too, unless this one is in a party.
-  void adopt(String id) {
+  /// [live]: from the player's own live document, just now: the one this
+  /// phone left a moment ago may be joined again (on the other device).
+  void adopt(String id, {bool live = false}) {
     if (_disposed || partyId != null || _partyWatched != null || account.partyId != null) return;
-    if (_left case (final was, final at) when was == id && _clock().difference(at) < _longestWait * 2) return;
+    final left = live ? null : _left;
+    if (left != null && left.$1 == id && _clock().difference(left.$2) < _longestWait * 2) return;
     account.partyId = id;
     unawaited(_resume(id));
   }

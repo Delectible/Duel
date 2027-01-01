@@ -1029,7 +1029,7 @@ Made-up evenings on bad connections, the real app against the real referee:
   alone at a tournament table with the other full, somebody comes over.
 - [~] **96.25 From one party straight into another**: the first one's game no
   longer stays on the phone, and a slow answer never puts older party news
-  over newer.
+  over newer. Left on one device and joined again on the other: both follow.
 - [~] **96.24 A month of pips, simulated** (`tool/balance/week.dart`): the
   planner's pip numbers have a question for Luca.
 
