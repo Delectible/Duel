@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Duel';
-  static const version = '1.18.2';
+  static const version = '1.18.3';
 
   /// Whether [other] (another app's version) is a newer x.Y than ours: the
   /// middle number goes up when old and new apps may not play well together
@@ -24,7 +24,8 @@ class AppInfo {
   /// What changed in this build, in plain words: Google Play's "What's new"
   /// (tool/play/whats_new.py). Replace it every build.
   static const latest =
-      'Behind the scenes: telling real players from store robots, and smoother panels with Reduce motion on.';
+      'Playing with friends holds up much better on a bad connection: parties, rematches and votes no longer '
+      'get stuck, party dice and scores always update, and stakes come out right when somebody leaves early.';
 
   /// About: the main ideas of each version, a few words each.
   static const revisions = <(String, List<String>)>[
@@ -36,6 +37,7 @@ class AppInfo {
         'Tap a face, in any game',
         'After Hours',
         'Extra Hard learns your habits',
+        'Parties that don’t get stuck',
       ],
     ),
     (

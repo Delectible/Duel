@@ -682,7 +682,10 @@ class PartyService extends ChangeNotifier {
   void _keepReturning(String id) {
     _returnAgain?.cancel();
     final wait = _returnWait;
-    _returnWait = _longer(wait) > _returnMost ? _returnMost : _longer(wait);
+    // (Eight tries are some two minutes: then it's a phone left without a
+    // line, and up to a minute apart will do.)
+    final most = ++_returnTries > 8 ? _longestWait : _returnMost;
+    _returnWait = _longer(wait) > most ? most : _longer(wait);
     _returnAgain = Timer(wait, () {
       if (_disposed || !returning || account.partyId != id) return;
       // (In the background: coming back to the front tries at once.)
@@ -698,9 +701,10 @@ class PartyService extends ChangeNotifier {
 
   Timer? _returnAgain;
   Duration _returnWait = _firstWait;
+  var _returnTries = 0;
 
-  /// The longest between those tries: someone's looking at "getting you
-  /// back in".
+  /// The longest between those tries at first: someone's looking at
+  /// "getting you back in".
   static const _returnMost = Duration(seconds: 15);
 
   Future<void> _resume(String id) async {
@@ -879,6 +883,7 @@ class PartyService extends ChangeNotifier {
   void _takeParty(Doc p, {bool live = false}) {
     _returnAgain?.cancel();
     _returnWait = _firstWait;
+    _returnTries = 0;
     _partyTruth = p;
     party = _hoped(p);
     _nudge();
@@ -1146,6 +1151,7 @@ class PartyService extends ChangeNotifier {
     _hopes.clear();
     _returnAgain?.cancel();
     _returnWait = _firstWait;
+    _returnTries = 0;
     _resumeLater = null;
     account
       ..partyId = null
@@ -1549,6 +1555,7 @@ class PartyService extends ChangeNotifier {
     final id = account.partyId;
     if (id != null && returning && !_helloing && (_returnAgain?.isActive ?? false)) {
       _returnWait = _firstWait;
+      _returnTries = 0;
       scheduleMicrotask(() {
         if (!_disposed && returning && account.partyId == id) unawaited(_resume(id));
       });
