@@ -1177,6 +1177,7 @@ class Storm {
     note('--- calm');
     calmed = true;
     store.contention = 0;
+    _behind.clear(); // (held to the rule for a good line from here on)
     for (final p in phones) {
       p.line.mend();
       p.plays = true;
