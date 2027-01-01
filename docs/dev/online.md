@@ -126,6 +126,18 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   - *The lobby has a watchdog too* (`_lobbyWatchdog`: nothing heard for 20 s,
     then at most once a minute; off in widget tests, `watchesLobby`).
   - The pause clock is the service's (`pauseMsLeft`).
+  - *Who counts* for a vote or a rematch: whoever is in the party and not
+    `away` (`_outOfIt`, `vote`). If someone's leaving is what completes it,
+    the first phone still here says its own again (`PartyService._nudge`):
+    the referee only counts on a call.
+  - *A call that mustn't count twice* (top-ups, score changes) goes through
+    `PartyService.callOnce`; sitting down and getting up at a shared table
+    through `sitDown` / `getUp` (said again until heard, and before the next
+    sit).
+  - *Helper documents* are followed with `PartyDoc`: the rules refuse one
+    that isn't there or doesn't name you, which ends the listener.
+  - Ages of things the referee wrote go by its clock (`FriendsService
+    .serverNow`), never the phone's.
   - Testers: `test/online/storm.dart` (whole evenings on bad connections:
     real `PartyService`s, several devices a player, older apps, the real
     referee, a made-up clock; `STORM=500`, `STORM_SEED=n` tells one evening),

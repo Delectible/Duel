@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/account/account.dart';
 import '../../../core/online/party.dart';
+import '../../../core/online/party_doc.dart';
 import '../../../core/online/screen_kind.dart';
 
 /// A scoreboard in use: on this phone (saved in the account), or the
@@ -27,7 +28,12 @@ class ScorerController extends ChangeNotifier {
       _board = ScoreBoard(selfScores: true) {
     final pid = party!.party?['id'] as String?;
     if (pid != null) {
-      _sub = party!.backend.watch('boards/$pid').listen(_heard);
+      _doc = PartyDoc(
+        party!,
+        'boards/$pid',
+        ask: () => party!.backend.call('/v1/boards/$pid'),
+        heard: _heard,
+      );
       // Make sure it exists (and pick up the members).
       unawaited(_send(seat ? const {'op': 'seat'} : const {}));
     }
@@ -41,7 +47,7 @@ class ScorerController extends ChangeNotifier {
   ScoreBoard _board;
   ScoreBoard get board => _board;
 
-  StreamSubscription<Doc?>? _sub;
+  PartyDoc? _doc;
   var _disposed = false;
   int _version = -1;
 
@@ -86,8 +92,8 @@ class ScorerController extends ChangeNotifier {
   bool get canSettings => host;
   bool get canNextRound => host || _board.anyoneScores;
 
-  void _heard(Doc? d) {
-    if (_disposed || d == null) return;
+  void _heard(Doc d) {
+    if (_disposed) return;
     final now = d['now'];
     if (now is int) _skew = now - DateTime.now().millisecondsSinceEpoch;
     final v = (d['version'] as num?)?.toInt() ?? 0;
@@ -109,7 +115,7 @@ class ScorerController extends ChangeNotifier {
   /// shared board while the referee checks it (put back if refused).
   Future<bool> apply(Map<String, Object?> op) async {
     error = null;
-    final before = _board.copy();
+    final before = _board.copy(), version = _version;
     try {
       _board.apply(op, by: uid, host: host, now: serverNow);
     } on ScoreError catch (e) {
@@ -129,7 +135,8 @@ class ScorerController extends ChangeNotifier {
       return true;
     }
     final ok = await _send(op);
-    if (!ok && !_disposed) {
+    // (Put back, unless the referee's has come meanwhile: that's the truth.)
+    if (!ok && !_disposed && _version == version) {
       _board = before;
       _notify();
     }
@@ -141,8 +148,7 @@ class ScorerController extends ChangeNotifier {
     if (pid == null) return false;
     try {
       await party!.signedIn();
-      final d = await party!.backend.call('/v1/boards/$pid', op);
-      _heard(d);
+      _heard(await party!.callOnce('/v1/boards/$pid', op));
       return true;
     } on OnlineError catch (e) {
       error = e.message;
@@ -193,7 +199,7 @@ class ScorerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _sub?.cancel();
+    _doc?.dispose();
     party?.removeListener(_notify);
     super.dispose();
   }

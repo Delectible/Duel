@@ -274,8 +274,10 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? r
     )
     ..post(
       '/v1/cash/<stake>/topup',
-      (Request q, String stake) =>
-          call(q, (p, b) => referee.cashTopUp(p, stake, b['pips'] is int ? b['pips']! as int : 0)),
+      (Request q, String stake) => call(
+        q,
+        (p, b) => referee.cashTopUp(p, stake, b['pips'] is int ? b['pips']! as int : 0, once: _once(b)),
+      ),
     )
     ..post(
       '/v1/cash/<stake>/sitout',

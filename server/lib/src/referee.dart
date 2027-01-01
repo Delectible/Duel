@@ -266,7 +266,12 @@ class Referee {
     final match = matchId == null ? null : await tx.get('matches/$matchId');
     if (match != null && match['status'] == 'live') {
       final seat = (match['seats']! as List).indexOf(uid);
-      if (seat >= 0 && !_left(match).contains(seat)) {
+      final saved = seat < 0 ? null : await tx.get('secrets/$matchId');
+      if (seat >= 0 && saved == null) {
+        // So old its cards have been tidied away: it's over (stakes back).
+        _end(match);
+        await _save(tx, match, party: party);
+      } else if (seat >= 0 && !_left(match).contains(seat)) {
         final game = onlineGames[match['game']]!;
         await _leave(
           tx,
@@ -297,6 +302,11 @@ class Referee {
     (party['names']! as Map).remove(uid);
     (party['avatars']! as Map).remove(uid);
     (party['screens'] as Map?)?.remove(uid);
+    // (If that leaves everyone voted, one of their phones says so again:
+    // `PartyService._nudge`.)
+    if (party['votes'] case final Map<Object?, Object?> votes when votes.containsKey(uid)) {
+      party['votes'] = {...votes}..remove(uid);
+    }
     if (party['finished'] case final List<Object?> done) {
       party['finished'] = done.where((m) => m != uid).toList();
     }
@@ -459,7 +469,9 @@ class Referee {
           'at': _now,
         };
         party['votes'] = votes;
-        if (!members.every(votes.containsKey)) {
+        // (A phone that's been gone a while doesn't hold the others up.)
+        final away = (party['away'] as List?) ?? const [];
+        if (!members.every((m) => votes.containsKey(m) || away.contains(m))) {
           _put(tx, 'parties/$partyId', party);
           return party;
         }
@@ -988,13 +1000,14 @@ class Referee {
     if (match['status'] != 'over') throw const RefereeError(409, 'The game is still on');
     if (match['next'] != null) return match;
     if (party == null) throw const RefereeError(409, 'That party has ended');
+    // (Their phone hadn't heard yet: the party's game isn't swapped for it.)
+    if (party['matchId'] != id) throw const RefereeError(409, 'The party has moved on to another game');
     final game = onlineGames[match['game']]!;
     final asks = _asksHost(match, party, game);
     if (asks || start) {
       // A host whose phone has gone hands the crown on (maybe to you).
       final tidied = party['host'] != p.uid && await _tidyParty(tx, party, by: p.uid);
       if (party['host'] == p.uid) {
-        if (party['matchId'] != id) throw const RefereeError(409, 'The party has moved on to another game');
         final next = await _start(
           tx,
           party,
@@ -1014,8 +1027,9 @@ class Referee {
     final fresh = !votes.contains(p.uid);
     if (fresh) votes.add(p.uid);
     match['rematch'] = votes;
-    // Whoever left isn't in the rematch (nor the bots that sat in for them).
-    final left = _left(match);
+    // Whoever left the game or the party isn't in the rematch (nor the
+    // bots that sat in for them), and nobody waits for them.
+    final left = _outOfIt(match, party);
     final allSeats = (match['seats']! as List).cast<String>();
     final allBots = (match['bots'] as List? ?? List.filled(allSeats.length, null))
         .cast<Map<Object?, Object?>?>();
@@ -1030,11 +1044,14 @@ class Referee {
         if (bots[i] == null) s,
     ];
     if (!people.contains(p.uid)) throw const RefereeError(409, 'You left that game');
-    if (asks || !people.every(votes.contains)) {
+    final away = (party['away'] as List?) ?? const [];
+    final absent = people.any((u) => !votes.contains(u));
+    if (asks || people.any((u) => !votes.contains(u) && !away.contains(u))) {
       // Still waiting. Asking the host: the host hears who's asking (their
       // notice in the app; a push while they're away).
       if (fresh && asks) _rematchPush(tx, match, party);
-    } else if (_joinedSince(party, game, allSeats)) {
+    } else if (absent || _joinedSince(party, game, allSeats)) {
+      // (Or someone's phone has gone: a game for everyone who's here.)
       // Someone joined the party during the game (they watched it): the
       // rematch is a new game for the whole party, them included.
       final next = await _start(
@@ -1046,12 +1063,8 @@ class Referee {
       );
       match['next'] = next['id'];
     } else {
-      final here = [
-        for (final uid in people)
-          if ((party['members']! as List).contains(uid)) uid,
-      ];
-      _versionCheck(party, here);
-      _gameVersionCheck(party, here, game.id, options: match['options']);
+      _versionCheck(party, people);
+      _gameVersionCheck(party, people, game.id, options: match['options']);
       final names = {for (final i in keep) allSeats[i]: (match['names']! as List)[i]};
       for (final b in _fillers(game, seats.length, names.values)) {
         seats.add('${b['id']}');
@@ -1264,6 +1277,18 @@ class Referee {
     ...((match['standIns'] as Map?) ?? const {}).cast<String, Object?>(),
   };
 
+  /// The seats of a finished [match] nobody plays from any more: whoever
+  /// left it, or has left the party since.
+  static Set<int> _outOfIt(Doc match, Doc party) {
+    final members = (party['members']! as List);
+    final bots = (match['bots'] as List?) ?? const [];
+    return {
+      ..._left(match),
+      for (final (i, s) in (match['seats']! as List).indexed)
+        if ((i >= bots.length || bots[i] == null) && !members.contains(s)) i,
+    };
+  }
+
   /// A rematch of [match] (over) is the host's to start rather than a vote:
   /// it stopped early (the host ended it, someone left or ran out of
   /// time), the host isn't still playing in it, or too few are left for
@@ -1273,7 +1298,7 @@ class Referee {
     final reason = (match['result'] as Map?)?['reason'];
     if (reason != 'won' && reason != 'draw') return true;
     final seats = (match['seats']! as List).cast<String>();
-    final left = _left(match);
+    final left = _outOfIt(match, party);
     if (seats.length - left.length < game.minPlayers) return true;
     final bots = (match['bots'] as List?) ?? const [];
     final host = seats.indexOf('${party['host']}');

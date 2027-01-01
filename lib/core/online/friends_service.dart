@@ -157,9 +157,14 @@ class FriendsService extends ChangeNotifier {
   /// party you're in).
   List<PendingInvite> get invites => [
     for (final i in _invites)
-      if (i.party != party.partyId && DateTime.now().difference(i.at) < PendingInvite.life) i,
+      if (i.party != party.partyId && serverNow.difference(i.at) < PendingInvite.life) i,
   ];
   var _invites = const <PendingInvite>[];
+
+  /// The referee's clock less this phone's (as the last list said): a
+  /// phone's own clock can be an hour wrong.
+  static var _skew = Duration.zero;
+  static DateTime get serverNow => DateTime.now().add(_skew);
 
   /// The last [invite] only reminded them (they'd been asked into this
   /// party already: no second notification).
@@ -252,6 +257,9 @@ class FriendsService extends ChangeNotifier {
     final r = await party.backend.call('/v1/friends');
     list = [for (final f in (r['friends'] as List?) ?? const []) Friend.fromJson(f as Map)];
     code = r['code'] as String? ?? code;
+    if (r['now'] case final int now) {
+      _skew = DateTime.fromMillisecondsSinceEpoch(now).difference(DateTime.now());
+    }
     _invites = [for (final i in (r['invites'] as List?) ?? const []) PendingInvite.fromJson(i as Map)];
     loaded = true;
     at = DateTime.now();

@@ -582,10 +582,11 @@ extension CashTables on Referee {
 
   /// More chips from [p]'s pips (up to the table's full buy-in): now if
   /// they're not in a hand, else from the next one.
-  Future<Doc> cashTopUp(Player p, String stakeName, int pips) => store.transaction((tx) async {
+  Future<Doc> cashTopUp(Player p, String stakeName, int pips, {int? once}) => store.transaction((tx) async {
     final stake = _stake(stakeName);
     if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
     final doc = await _cashTable(tx, stake);
+    if (Referee._landed(doc, p.uid, once)) return doc;
     final t = CashTableState.fromJson(doc);
     final s = t.seats.where((s) => s?.id == p.uid).firstOrNull;
     if (s == null) throw const RefereeError(403, "You're not at this table");
@@ -603,6 +604,7 @@ extension CashTables on Referee {
       s.stack += add;
     }
     doc.addAll(t.toJson());
+    Referee._land(doc, p.uid, once);
     _bump(doc);
     await _putCash(tx, stake, doc);
     return doc;

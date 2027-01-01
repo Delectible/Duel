@@ -43,7 +43,7 @@ class CashService {
   /// Sits down with [buyIn], in [seat] if it's still open. Every call that
   /// plays sends the rules this app knows ([cashRules]): a table whose
   /// rules are newer answers 426 (update Duel).
-  Future<Doc> sit(CashStake stake, int buyIn, {int? seat}) => backend.call('/v1/cash/${stake.name}/sit', {
+  Future<Doc> sit(CashStake stake, int buyIn, {int? seat}) => party.sitDown('/v1/cash/${stake.name}/sit', {
     'buyIn': buyIn,
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
@@ -76,10 +76,12 @@ class CashService {
         'rules': cashRules,
       });
 
-  Future<Doc> leave(CashStake stake) => backend.call('/v1/cash/${stake.name}/leave');
+  /// Stands up ([PartyService.getUp]).
+  Future<Doc> leave(CashStake stake) => party.getUp('/v1/cash/${stake.name}/leave');
 
+  /// (Said again with the same number if its answer is lost: it counts once.)
   Future<Doc> topUp(CashStake stake, int pips) =>
-      backend.call('/v1/cash/${stake.name}/topup', {'pips': pips});
+      party.callOnce('/v1/cash/${stake.name}/topup', {'pips': pips});
 
   /// Sit out (keep the seat and chips, dealt out) or come back.
   Future<Doc> sitOut(CashStake stake, bool out) =>

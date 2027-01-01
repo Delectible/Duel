@@ -1543,6 +1543,16 @@ class ModDesk {
   Future<bool> _inUse(String id, int linger) async {
     final party = await store.get('parties/$id');
     if (party == null) return false;
+    // A helper on the table (chips, scores, cards, the home Blackjack
+    // table): those never touch the party itself.
+    final helpers = await Future.wait([
+      for (final path in ['chips/$id', 'boards/$id', 'deck/$id', 'tools/$id', 'bj/${homeTableId(id)}'])
+        store.get(path),
+    ]);
+    for (final (i, h) in helpers.indexed) {
+      final last = h == null ? null : _last(h, i == 4 ? Referee.gameLife : Referee.partyLife);
+      if (last != null && _now - last <= linger) return true;
+    }
     final matchId = party['matchId'];
     // Its game and its members, asked for together: one wait for a party
     // of eight, where it was nine in a row.

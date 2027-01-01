@@ -44,7 +44,7 @@ class BjService {
   }
 
   /// Sits you at [table]. [home]: an empty home table is set up this way.
-  Future<Doc> sit(String table, {int? seat, HomeSetup? home}) => backend.call('/v1/bj/$table/sit', {
+  Future<Doc> sit(String table, {int? seat, HomeSetup? home}) => party.sitDown('/v1/bj/$table/sit', {
     'seat': ?seat,
     'name': party.account.name == 'You' ? 'Player' : party.account.name,
     'avatar': party.account.shownFace,
@@ -73,7 +73,8 @@ class BjService {
     'device': ?party.device,
   });
 
-  Future<Doc> leave(String table) => backend.call('/v1/bj/$table/leave');
+  /// Stands up ([PartyService.getUp]).
+  Future<Doc> leave(String table) => party.getUp('/v1/bj/$table/leave');
 
   Stream<Doc?> watch(String table) => backend.watch('bj/$table');
 }

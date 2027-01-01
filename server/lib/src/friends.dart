@@ -40,7 +40,7 @@ extension Friends on Referee {
         }),
     ]);
     friends.sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
-    return {'code': me?['friendCode'], 'friends': friends, 'invites': await _invites(p.uid)};
+    return {'code': me?['friendCode'], 'friends': friends, 'invites': await _invites(p.uid), 'now': _now};
   }
 
   /// Invites to [uid] still standing (younger than [inviteLife], the party

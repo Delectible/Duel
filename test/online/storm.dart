@@ -228,6 +228,9 @@ class Phone {
   PartyService? service;
   PartyService get party => service!;
 
+  /// How wrong this phone's own clock is.
+  var skew = Duration.zero;
+
   /// The app's version this phone says it runs.
   String version = AppInfo.version;
 
@@ -258,7 +261,7 @@ class Phone {
     service = PartyService(
       _Backend(storm, this),
       account: a,
-      clock: () => storm.now,
+      clock: () => storm.now.add(skew),
       away: away,
       absent: absent,
     )..device = install;
@@ -361,7 +364,7 @@ class Phone {
         if (r['party'] case final String p when identical(on, service)) party.adopt(p);
       } on Object {
         _helloDue = min(_helloDue, storm.ms + _finding);
-        _finding = min(120000, _finding * 2);
+        _finding = min(24000, _finding * 2);
       } finally {
         _helloing = false;
         if (_unsure) _helloDue = storm.ms + 3000;
@@ -672,6 +675,7 @@ class Storm {
         );
       }
     }
+    _waitsForNothing();
     // Nobody is in two parties at once.
     final inParty = <String, String>{};
     for (final path in store.raw.keys) {
@@ -755,6 +759,81 @@ class Storm {
     }
   }
 
+  final _ready = <String, int>{};
+
+  /// Everyone here has voted, or asked for the rematch: it starts. And a
+  /// party has one game on at a time, with its own people at it.
+  void _waitsForNothing() {
+    final ready = <String>{}, current = <String>{};
+    for (final path in store.raw.keys.where((k) => k.startsWith('parties/'))) {
+      final p = store.doc(path)!;
+      final members = (p['members']! as List).cast<String>(), away = (p['away'] as List?) ?? const [];
+      final here = members.where((u) => !away.contains(u)).toList();
+      final m = p['matchId'] == null ? null : store.doc('matches/${p['matchId']}');
+      if (m != null) current.add('${m['id']}');
+      if (m?['status'] == 'live') continue;
+      // (Whoever's to say so has a phone that can.)
+      final first = phones.where((x) => x.uid == here.firstOrNull && x.goodSince != null && !x.line.deaf);
+      if (here.length < 2 ||
+          !first.any((x) => !x.old && x.party.partyId == p['id'] && ms - x.goodSince! > 45000)) {
+        continue;
+      }
+      final votes = (p['votes'] as Map?) ?? const {};
+      if (p['mode'] == 'vote' && here.every(votes.containsKey)) ready.add('vote $path');
+      if (m != null && m['next'] == null && !_asksHost(m, p)) {
+        final bots = m['bots']! as List,
+            left = m['left']! as List,
+            asked = (m['rematch'] as List?) ?? const [];
+        final at = [
+          for (final (i, u) in (m['seats']! as List).indexed)
+            if (bots[i] == null && !left.contains(i) && here.contains(u)) u,
+        ];
+        if (at.length > 1 && at.contains(here.first) && at.every(asked.contains)) {
+          ready.add('rematch ${m['id']}');
+        }
+      }
+    }
+    _ready.removeWhere((k, _) => !ready.contains(k));
+    for (final k in ready) {
+      if (ms - (_ready[k] ??= ms) >= 30000) fault('everyone has said yes, and nothing starts: $k');
+    }
+    for (final path in store.raw.keys) {
+      if (!path.startsWith('matches/') || path.contains('/hands/') || _known.contains(path)) continue;
+      _known.add(path);
+      final m = store.doc(path)!;
+      final members = (store.doc('parties/${m['party']}')?['members'] as List?) ?? const [];
+      for (final (i, u) in (m['seats']! as List).indexed) {
+        if ((m['bots']! as List)[i] == null && !members.contains(u) && m['version'] == 0) {
+          fault('$u is dealt in, out of the party ($path)');
+        }
+      }
+    }
+    for (final path in _known) {
+      final m = store.doc(path);
+      if (m != null && m['status'] == 'live' && !current.contains(m['id'])) {
+        fault('a game nobody can see is still on: ${m['game']} ${m['id']}');
+      }
+    }
+  }
+
+  final _known = <String>{};
+
+  bool _asksHost(Doc m, Doc p) {
+    final reason = (m['result'] as Map?)?['reason'];
+    if (reason != 'won' && reason != 'draw') return true;
+    final seats = m['seats']! as List, bots = m['bots']! as List, members = p['members']! as List;
+    final out = {
+      ...(m['left']! as List).cast<int>(),
+      for (final (i, u) in seats.indexed)
+        if (bots[i] == null && !members.contains(u)) i,
+    };
+    final host = seats.indexOf(p['host']);
+    return seats.length - out.length < ref.onlineGames[m['game']]!.minPlayers ||
+        host < 0 ||
+        out.contains(host) ||
+        bots[host] != null;
+  }
+
   /// Every pip: what each person started with, less the stakes they put
   /// in, plus what each finished game says it paid them.
   void pips() {
@@ -793,6 +872,9 @@ class Storm {
       run(referee.wallet(ref.Player(uid: uid, name: uid), carry: 5000));
       phones.add(Phone(this, uid)..launch());
       if (rng.nextInt(4) == 0) phones.last.version = '1.18.0';
+      if (net.nextInt(6) == 0) {
+        phones.last.skew = Duration(minutes: const [-60, -7, 7, 60][net.nextInt(4)]);
+      }
     }
     wait(2000);
     final mode = const ['host', 'host', 'host', 'first', 'vote'][rng.nextInt(5)];
@@ -804,10 +886,16 @@ class Storm {
     wait(4000);
     // Somebody has Duel on a tablet or in a browser too.
     for (final p in [...phones]) {
-      if (rng.nextInt(5) == 0) phones.add(Phone(this, p.uid, install: '${p.uid}2')..version = p.version);
+      if (rng.nextInt(5) == 0) {
+        phones.add(
+          Phone(this, p.uid, install: '${p.uid}2')
+            ..version = p.version
+            ..skew = p.skew,
+        );
+      }
     }
     note(
-      'a party of $people, $mode, devices ${[for (final p in phones) '${p.install}${p.old ? ' (old)' : ''}']}',
+      'a party of $people, $mode, devices ${[for (final p in phones) '${p.install}${p.old ? ' (old)' : ''}${p.skew == Duration.zero ? '' : ' (clock ${p.skew.inMinutes} min)'}']}',
     );
   }
 
@@ -823,6 +911,20 @@ class Storm {
     if (p.open && !p.away.value && p.party.inParty && !p.party.playing && rng.nextInt(3) == 0) {
       final what = pick(p);
       return note('${p.install} $what');
+    }
+    // Everyone puts the phone down, for some minutes; then they come back in
+    // any order.
+    if (net.nextInt(60) == 0) {
+      for (final q in phones) {
+        q.away.value = true;
+      }
+      note('everyone locks');
+      wait(const [60000, 300000, 660000][net.nextInt(3)]);
+      for (final q in [...phones]..shuffle(net)) {
+        q.away.value = false;
+        wait(200 + net.nextInt(4000));
+      }
+      return note('everyone is back');
     }
     final l = p.line;
     final x = rng.nextInt(100);

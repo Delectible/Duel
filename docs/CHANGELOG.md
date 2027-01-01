@@ -989,6 +989,25 @@ Made-up evenings on bad connections, the real app against the real referee:
   when the last ones got up in the same hand.
 - [~] **96.8 Blackjack: sitting down in the seat of someone who'd just got
   up** mid-round, you were asked to play their hand.
+- [~] **96.9 Rematch**: one pressed late could replace the game the party had
+  already started (and take the stake twice); someone who'd left the party
+  was still dealt in and charged, or was waited for for ever.
+- [~] **96.10 Votes**: the last one to vote leaving (or a phone gone for
+  hours) left the vote waiting for ever.
+- [~] **96.11 Dice, coin, spinner, teams and the score counter** in a party:
+  a phone that opened them before they'd been used (or right after joining)
+  never saw anything change. A point whose answer got lost was put back on
+  screen, so tapped again, and counted twice.
+- [~] **96.12 Cash poker and Blackjack on a bad line**: a top-up could be
+  taken twice; getting up that never arrived kept your seat, and no other
+  table let you sit down.
+- [~] **96.13 A balance could jump back** to an older one when a slow answer
+  came in late.
+- [~] **96.14 The hourly tidying** could end a party in the middle of using
+  the chip bank, scores or cards.
+- [~] **96.15 Invites** didn't show on a phone whose clock runs ahead.
+- [~] **96.16 Back after ten minutes**: still counted as gone, so left out of
+  the next game, till the next hello got through.
 
 ### 95. After 1.18.1 (requested 2026-12-31)
 

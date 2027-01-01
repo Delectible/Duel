@@ -809,6 +809,7 @@ class PartyService extends ChangeNotifier {
     _clear();
     unawaited(_walletSub?.cancel());
     _walletSub = null;
+    account.walletAnew();
     uid = null;
     await _signIn();
   }
@@ -866,6 +867,7 @@ class PartyService extends ChangeNotifier {
     _returnWait = _firstWait;
     _partyTruth = p;
     party = _hoped(p);
+    _nudge();
     final m = p['matchId'] as String?;
     if (m != null && m != _matchId && (live || match == null || match!['status'] != 'live')) {
       _watchMatch(m);
@@ -873,6 +875,59 @@ class PartyService extends ChangeNotifier {
       if (!live) unawaited(refresh());
     }
     _notify();
+  }
+
+  /// Someone left the party (or their phone has gone) and that leaves
+  /// everyone voted, or everyone asking for the rematch: the referee only
+  /// counts on a call, so one phone (the first still here) says its own
+  /// again.
+  void _nudge() {
+    final p = party, m = match;
+    if (p == null || _nudging || playing) return;
+    final away = (p['away'] as List?) ?? const [];
+    final here = ((p['members'] as List?) ?? const []).where((u) => !away.contains(u)).toList();
+    if (here.length < 2 || here.first != uid) return;
+    final votes = (p['votes'] as Map?) ?? const {};
+    if (p['mode'] == 'vote' && here.every(votes.containsKey)) {
+      final v = votes[uid]! as Map;
+      _again(
+        '${p['id']} $votes',
+        () => vote(
+          '${v['game']}',
+          stake: v['stake'] as int? ?? 0,
+          options: (v['options'] as Map?)?.cast<String, Object?>() ?? const {},
+        ),
+      );
+    } else if (m != null &&
+        m['status'] == 'over' &&
+        m['next'] == null &&
+        m['id'] == p['matchId'] &&
+        !asksHost(m)) {
+      final bots = (m['bots'] as List?) ?? const [], asked = (m['rematch'] as List?) ?? const [];
+      final left = (m['left'] as List?) ?? const [];
+      final waits = [
+        for (final (i, s) in ((m['seats'] as List?) ?? const []).indexed)
+          if ((i >= bots.length || bots[i] == null) && !left.contains(i) && here.contains(s)) s,
+      ];
+      if (waits.length > 1 && waits.contains(uid) && waits.every(asked.contains)) {
+        _again('${m['id']} $waits', rematch);
+      }
+    }
+  }
+
+  var _nudging = false;
+  String? _nudged;
+
+  /// [say] once for [what], in a moment (the referee may be on it already).
+  void _again(String what, Future<String?> Function() say) {
+    if (_nudged == what) return;
+    _nudging = true;
+    Timer(const Duration(seconds: 2), () {
+      _nudging = false;
+      if (_disposed || _nudged == what) return;
+      _nudged = what;
+      if (!playing && party != null) unawaited(say());
+    });
   }
 
   void _watchMatch(String id, {bool again = false}) {
@@ -1112,6 +1167,77 @@ class PartyService extends ChangeNotifier {
     }
   });
 
+  /// A call that would do its thing twice if sent twice, with a number of
+  /// its own (`once`) the referee knows it by: said again, up to three
+  /// times more, when its answer is lost.
+  Future<Doc> callOnce(String path, Doc body) async {
+    final numbered = {...body, 'once': newMove()};
+    for (var tries = 1; ; tries++) {
+      try {
+        return await backend.call(path, numbered);
+      } on OnlineError {
+        rethrow;
+      } on Object {
+        if (tries == 4 || _disposed) rethrow;
+        await Future<void>.delayed(Duration(seconds: tries));
+      }
+    }
+  }
+
+  /// The table you got up from that the referee hasn't heard about yet.
+  String? _owed;
+
+  /// Sits you down at a shared table; first out of the last one, if that
+  /// never arrived (the referee would say you're still there).
+  Future<Doc> sitDown(String path, Doc body) async {
+    if (_owed case final owed?) {
+      try {
+        await backend.call(owed);
+      } on OnlineError {
+        // Not there any more: that'll do.
+      }
+      if (_owed == owed) _owed = null;
+    }
+    return backend.call(path, body);
+  }
+
+  /// Gets up from a shared table. Without an answer the caller hears so at
+  /// once, and it's said again by itself (some two minutes at most) until
+  /// the referee has heard: it'd keep the seat, and turn you away
+  /// everywhere else.
+  Future<Doc> getUp(String path) async {
+    try {
+      final d = await backend.call(path);
+      if (_owed == path) _owed = null;
+      return d;
+    } on OnlineError {
+      if (_owed == path) _owed = null;
+      rethrow;
+    } on Object {
+      if (_owed != path) {
+        _owed = path;
+        unawaited(_owe(path));
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _owe(String path) async {
+    for (var wait = 2; wait <= 64; wait *= 2) {
+      await Future<void>.delayed(Duration(seconds: wait));
+      if (_disposed || _owed != path) return;
+      try {
+        await backend.call(path);
+      } on OnlineError {
+        // Not there any more: that'll do.
+      } on Object {
+        continue;
+      }
+      if (_owed == path) _owed = null;
+      return;
+    }
+  }
+
   /// A number for one move, sent with it each time it's tried: the referee
   /// answers a move it already has as if it had just come in.
   static int newMove() => _numbers.nextInt(1 << 31);
@@ -1155,9 +1281,15 @@ class PartyService extends ChangeNotifier {
     final reason = (m['result'] as Map?)?['reason'];
     if (reason != 'won' && reason != 'draw') return true;
     final seats = (m['seats'] as List? ?? const []).cast<String>();
-    final left = ((m['left'] as List?) ?? const []).cast<int>();
-    if (seats.length - left.length < 2) return true;
     final bots = (m['bots'] as List?) ?? const [];
+    final members = (party?['members'] as List?) ?? seats;
+    final left = {
+      ...((m['left'] as List?) ?? const []).cast<int>(),
+      // Out of the party since.
+      for (final (i, s) in seats.indexed)
+        if ((i >= bots.length || bots[i] == null) && !members.contains(s)) i,
+    };
+    if (seats.length - left.length < 2) return true;
     final host = seats.indexOf('${party?['host']}');
     return host < 0 || left.contains(host) || (host < bots.length && bots[host] != null);
   }
@@ -1185,13 +1317,13 @@ class PartyService extends ChangeNotifier {
     if (isHost && (hostStarts || asksHost(m))) return (label: 'Rematch', press: () => send(start: true));
     // Watched it (joined during it): in the next one, not a vote here.
     if (_seat(m) < 0) return (label: 'Rematch', press: null);
+    // Left it: not yours to ask.
+    final out = ((m['left'] as List?) ?? const []).contains(_seat(m));
     if (asksHost(m)) {
       if (asked) return (label: 'Asked $hostName', press: null);
-      // Left it (or never in it): not yours to ask.
-      final mine = _seat(m);
-      final out = mine < 0 || ((m['left'] as List?) ?? const []).contains(mine);
       return out ? (label: 'Rematch', press: null) : (label: 'Ask for a rematch', press: send);
     }
+    if (out) return (label: 'Rematch', press: null);
     return asked ? (label: 'Waiting…', press: null) : (label: 'Rematch', press: send);
   }
 

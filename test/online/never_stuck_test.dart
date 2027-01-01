@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/online/cash_service.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/away.dart';
+import 'package:duel_engine/poker/cash.dart';
 import 'package:duel_server/duel_server.dart' as ref;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,6 +213,141 @@ void main() {
         p.dispose();
       }
       time.elapse(const Duration(minutes: 2));
+    });
+  });
+
+  // --- The fresh pair of eyes' finds ----------------------------------------
+
+  /// Three people in Ana's party.
+  (Phone, Phone, Phone) three(FakeAsync time, FakeServer srv, {String mode = 'host'}) {
+    final all = [
+      for (final u in ['ana', 'ben', 'cleo']) phone(srv, u)..social.start(),
+    ];
+    time.elapse(const Duration(seconds: 1));
+    all.first.party.create(mode: mode);
+    time.elapse(const Duration(seconds: 1));
+    for (final p in all.skip(1)) {
+      p.party.join(all.first.party.code!);
+      time.elapse(const Duration(seconds: 1));
+    }
+    return (all[0], all[1], all[2]);
+  }
+
+  void done(FakeAsync time, List<Phone> phones) {
+    for (final p in phones) {
+      p.dispose();
+    }
+    time.elapse(const Duration(minutes: 3));
+  }
+
+  test('the last one to vote leaves: the game everyone else picked starts', () {
+    onClock((time, srv) {
+      final (ana, ben, cleo) = three(time, srv, mode: 'vote');
+      ana.party.vote('gops');
+      ben.party.vote('gops');
+      time.elapse(const Duration(seconds: 2));
+      expect(ana.party.playing, isFalse);
+      cleo.party.leave();
+      time.elapse(const Duration(seconds: 5));
+      expect(ana.party.playing, isTrue);
+      expect(ben.party.match?['id'], ana.party.match?['id']);
+      done(time, [ana, ben, cleo]);
+    });
+  });
+
+  test('the last one to ask for a rematch leaves the party: it starts without them', () {
+    onClock((time, srv) {
+      final (ana, ben, cleo) = three(time, srv);
+      ana.party.start('farkle');
+      time.elapse(const Duration(seconds: 2));
+      final id = ana.party.match!['id']! as String;
+      // (Played out: what the referee would write.)
+      srv.store.transaction((tx) async {
+        final m = (await tx.get('matches/$id'))!;
+        tx.set('matches/$id', {
+          ...m,
+          'status': 'over',
+          'deadline': null,
+          'version': (m['version']! as int) + 1,
+          'result': {'winner': 0, 'draw': false, 'reason': 'won'},
+        });
+      });
+      time.elapse(const Duration(seconds: 1));
+      srv.publish();
+      time.elapse(const Duration(seconds: 1));
+      ana.party.rematch();
+      ben.party.rematch();
+      time.elapse(const Duration(seconds: 2));
+      expect(ana.party.match!['id'], id);
+      cleo.party.leave();
+      time.elapse(const Duration(seconds: 6));
+      expect(ana.party.match!['id'], isNot(id));
+      expect(ana.party.match!['seats'], unorderedEquals([ana.party.uid, ben.party.uid]));
+      done(time, [ana, ben, cleo]);
+    });
+  });
+
+  test('a slow answer never puts an older balance over a newer one', () {
+    final a = Account()
+      ..walletHeard({'balance': 1000, 'applied': <Object?>[], 'updatedAt': 10})
+      ..walletHeard({'balance': 1500, 'applied': <Object?>[], 'updatedAt': 30})
+      ..walletHeard({'balance': 1200, 'applied': <Object?>[], 'updatedAt': 20});
+    expect(a.balance, 1500);
+  });
+
+  test('chips: a top-up counts once, and getting up reaches the referee', () {
+    onClock((time, srv) {
+      final ana = phone(srv, 'ana')..social.start();
+      time.elapse(const Duration(seconds: 1));
+      srv.referee.wallet(
+        const ref.Player(uid: 'ana', name: 'ana'),
+        id: 'x',
+        delta: 5000,
+      );
+      final cash = CashService(ana.party);
+      cash.sit(CashStake.kitchen, 500);
+      time.elapse(const Duration(seconds: 1));
+      int had() => srv.store.docs['wallets/ana']!['balance']! as int;
+      final before = had();
+      srv.loseAnswers = 1;
+      Object? wrong;
+      cash.topUp(CashStake.kitchen, 100).then<void>((_) {}, onError: (Object e) => wrong = e);
+      time.elapse(const Duration(seconds: 5));
+      expect(wrong, isNull);
+      expect(before - had(), 100);
+      // The line drops as she gets up; she sits down elsewhere at once.
+      srv.dropCalls = 1;
+      cash.leave(CashStake.kitchen).then<void>((_) {}, onError: (Object _) {});
+      time.elapse(const Duration(milliseconds: 500));
+      cash.sit(CashStake.backRoom, 2500).then<void>((_) {}, onError: (Object e) => wrong = e);
+      time.elapse(const Duration(seconds: 1));
+      expect(wrong, isNull);
+      // And just gets up: the referee hears it within seconds.
+      srv.dropCalls = 1;
+      cash.leave(CashStake.backRoom).then<void>((_) {}, onError: (Object _) {});
+      time.elapse(const Duration(seconds: 5));
+      expect((srv.store.docs['players/ana']?['at'] as Map?)?['kind'], isNot('cash'));
+      done(time, [ana]);
+    });
+  });
+
+  test("a phone whose clock is ten minutes fast still sees a friend's invite", () {
+    onClock((time, srv) {
+      final start = DateTime.now().toUtc().subtract(const Duration(minutes: 10));
+      srv.ticking = () => start.add(time.elapsed);
+      final ana = phone(srv, 'ana')..social.start(), ben = phone(srv, 'ben')..social.start();
+      time.elapse(const Duration(seconds: 1));
+      ben.social.friends.addByCode(ana.social.friendCode!);
+      time.elapse(const Duration(seconds: 1));
+      ana.party.create();
+      ana.social.friends.refresh();
+      time.elapse(const Duration(seconds: 1));
+      ana.social.friends.invite('ben');
+      time.elapse(const Duration(seconds: 1));
+      ben.social.friends.refresh();
+      time.elapse(const Duration(seconds: 1));
+      expect(ben.social.friends.invites, hasLength(1));
+      done(time, [ana, ben]);
     });
   });
 }

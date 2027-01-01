@@ -135,12 +135,15 @@ extension PartyPresence on Referee {
     });
   }
 
-  /// Notes that [uid]'s phone is here (at most once an hour). True if the
+  /// Notes that [uid]'s phone is here (at most once an hour, or when the
+  /// party thought it gone). True if the
   /// party changed.
   bool _seen(Doc party, String uid) {
     final seen = {...((party['seen'] as Map?) ?? const {})};
     final last = seen[uid];
-    if (last is int && _now - last < seenEvery.inMilliseconds) return false;
+    // (Listed as away: here it is, whatever its last hello said.)
+    final listed = ((party['away'] as List?) ?? const []).contains(uid);
+    if (!listed && last is int && _now - last < seenEvery.inMilliseconds) return false;
     seen[uid] = _now;
     party['seen'] = seen;
     return true;

@@ -17,13 +17,17 @@ extension Boards on Referee {
     final members = (party['members']! as List).cast<String>();
     if (!members.contains(p.uid)) throw const RefereeError(403, "You're not in this party");
     final doc = await tx.get('boards/$partyId');
+    // Sent again because its answer got lost (1.18.3): it's in already.
+    final sent = (doc?['sent'] as Map?) ?? const {};
+    final once = op['once'];
+    if (once is int && sent[p.uid] == once) return {...doc!, 'now': _now};
     // A party's board: everyone keeps their own score to begin with.
     final board = doc?['board'] is Map
         ? ScoreBoard.fromJson(doc!['board']! as Map)
         : ScoreBoard(selfScores: true);
     if (op['op'] != null) {
       final names = (party['names'] as Map?) ?? const {};
-      final move = {...op};
+      final move = {...op}..remove('once');
       if (op['op'] == 'seat') {
         move['people'] = [
           for (final m in members) {'uid': m, 'name': '${names[m] ?? 'Player'}'},
@@ -48,6 +52,11 @@ extension Boards on Referee {
       'board': board.toJson(),
       'members': members,
       'host': party['host'],
+      'sent': {
+        for (final e in sent.entries)
+          if (members.contains(e.key)) '${e.key}': e.value,
+        if (once is int) p.uid: once,
+      },
       'version': ((doc?['version'] as int?) ?? 0) + (op['op'] != null || doc == null ? 1 : 0),
     };
     if (op['op'] != null ||

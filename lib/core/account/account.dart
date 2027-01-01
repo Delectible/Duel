@@ -406,13 +406,24 @@ class Account extends ChangeNotifier {
     return {'carry': _base + s.delta, 'id': s.id, 'delta': s.delta};
   }
 
+  /// When the wallet last heard was written (the referee's clock).
+  int _walletAt = 0;
+
+  /// Another player's wallet is next (signed in as someone else).
+  void walletAnew() => _walletAt = 0;
+
   /// The server's wallet ({balance, applied}): its balance is yours now.
   void walletHeard(Map<String, Object?> wallet) {
     final balance = wallet['balance'];
     if (balance is! int) return;
     final applied = (wallet['applied'] as List?) ?? const [];
+    // A slow answer can come after a newer one: the newest balance stays.
+    final at = wallet['updatedAt'];
+    final old = at is int && at < _walletAt;
+    if (at is int && !old) _walletAt = at;
     _change(() {
       if (_sending != null && applied.contains(_sending!.id)) _sending = null;
+      if (old) return;
       _base = balance;
       _synced = true;
     });
@@ -433,6 +444,7 @@ class Account extends ChangeNotifier {
   /// This phone is a new player online (its old one couldn't be got back):
   /// the next report carries the phone's balance over again.
   void restartWallet() => _change(() {
+    _walletAt = 0;
     if (_sending case final s?) _unsynced += s.delta;
     _sending = null;
     _synced = false;

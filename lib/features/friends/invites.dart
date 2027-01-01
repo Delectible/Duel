@@ -302,7 +302,7 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
   if (!there()) {
     final at = int.tryParse(data['at'] ?? '');
     if (at != null &&
-        DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)) > PendingInvite.life) {
+        FriendsService.serverNow.difference(DateTime.fromMillisecondsSinceEpoch(at)) > PendingInvite.life) {
       return say('That invite has run out. Ask $from to invite you again.');
     }
     // One seat at a time: up from a table or a game against bots first

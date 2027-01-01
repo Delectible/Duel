@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/online/party.dart';
+import '../../../core/online/party_doc.dart';
 import '../../../core/session/play_setup.dart';
 import '../../../core/sound/sound.dart';
 import '../../../core/theme/toon.dart';
@@ -30,7 +31,14 @@ List<String> memberNames(PartyService p) => [
 class SharedTool extends ChangeNotifier {
   SharedTool(this.tool, PartyService? party) : party = sharedParty(party) {
     final pid = this.party?.party?['id'] as String?;
-    if (pid != null) _sub = this.party!.backend.watch('tools/$pid').listen(_heard);
+    if (pid != null) {
+      _doc = PartyDoc(
+        this.party!,
+        'tools/$pid',
+        ask: () => this.party!.backend.call('/v1/tools/$pid'),
+        heard: _heard,
+      );
+    }
   }
 
   /// This phone's party, for [tool] (from the nearest [PlaySetupScope]).
@@ -39,7 +47,7 @@ class SharedTool extends ChangeNotifier {
 
   final String tool;
   final PartyService? party;
-  StreamSubscription<Doc?>? _sub;
+  PartyDoc? _doc;
   var _disposed = false;
 
   /// The host's latest (null until the host does something).
@@ -54,8 +62,8 @@ class SharedTool extends ChangeNotifier {
   /// Shared, and not the host: look, don't touch.
   bool get watching => shared && !host;
 
-  void _heard(Doc? d) {
-    if (d == null || _disposed) return;
+  void _heard(Doc d) {
+    if (_disposed) return;
     final s = d[tool];
     if (s is! Map) return;
     final count = s['n'] as int? ?? 0;
@@ -85,7 +93,7 @@ class SharedTool extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_sub?.cancel());
+    _doc?.dispose();
     super.dispose();
   }
 }

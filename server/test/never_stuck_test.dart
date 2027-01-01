@@ -192,4 +192,150 @@ void main() {
     }
     fail('never got that far');
   });
+
+  // --- Rematches, votes and helpers -----------------------------------------
+
+  /// A Hold'em game for 100 among ana, ben and cleo, played to its end.
+  Future<(String, Doc)> played() async {
+    final p = await party([ana, ben, cleo]);
+    final id = p['id']! as String;
+    final by = {'ana': ana, 'ben': ben, 'cleo': cleo};
+    var m = await ref.startMatch(ana, id, 'holdem', stake: 100);
+    for (var i = 0; i < 4000 && m['status'] == 'live'; i++) {
+      now = now.add(const Duration(seconds: 1));
+      final who = by[(m['seats']! as List)[m['turn'] as int? ?? 0]]!;
+      try {
+        m = await ref.move(who, m['id']! as String, m['version']! as int, {'kind': 'call'});
+      } on RefereeError {
+        m = await ref.move(who, m['id']! as String, m['version']! as int, {'kind': 'check'});
+      }
+    }
+    expect(m['status'], 'over');
+    return (id, m);
+  }
+
+  int pips() => [
+    for (final u in ['ana', 'ben', 'cleo']) store.docs['wallets/$u']!['balance']! as int,
+  ].fold(0, (a, b) => a + b);
+
+  test('a rematch is for who is still in the party, and nobody waits for the rest', () async {
+    final (id, m) = await played();
+    final mid = m['id']! as String;
+    // Cleo asks for it too, then leaves the party: not dealt in, not charged.
+    await ref.rematch(cleo, mid);
+    await ref.leaveParty(cleo, id);
+    final had = store.docs['wallets/cleo']!['balance'];
+    await ref.rematch(ben, mid);
+    final after = await ref.rematch(ana, mid);
+    expect(after['next'], isNotNull);
+    expect(store.docs['matches/${after['next']}']!['seats'], unorderedEquals(['ana', 'ben']));
+    expect(store.docs['wallets/cleo']!['balance'], had);
+  });
+
+  test('a Rematch pressed late never swaps the game the party already plays', () async {
+    final (id, m) = await played();
+    final mid = m['id']! as String;
+    await ref.rematch(ana, mid);
+    await ref.rematch(cleo, mid);
+    final other = await ref.startMatch(ana, id, 'holdem', stake: 200);
+    final before = pips();
+    await expectLater(
+      ref.rematch(ben, mid),
+      throwsA(isA<RefereeError>().having((e) => e.status, 'status', 409)),
+    );
+    expect(store.docs['parties/$id']!['matchId'], other['id']);
+    expect(pips(), before);
+  });
+
+  test('a phone gone for hours holds up neither a vote nor a rematch', () async {
+    final (id, m) = await played();
+    Future<void> hours() async {
+      await ref.hello(cleo, {'installId': 'cleo', 'name': 'Cleo', 'away': true});
+      now = now.add(const Duration(hours: 2));
+      for (final p in [ana, ben]) {
+        await ref.hello(p, {'installId': p.uid, 'name': p.name});
+      }
+      await ref.checkParty(ana, id);
+    }
+
+    await hours();
+    final mid = m['id']! as String;
+    await ref.rematch(ana, mid);
+    final after = await ref.rematch(ben, mid);
+    expect(after['next'], isNotNull);
+    expect(store.docs['matches/${after['next']}']!['seats'], isNot(contains('cleo')));
+    await ref.endMatch(ana, after['next']! as String);
+    await ref.setMode(ana, id, 'vote');
+    await ref.vote(ana, id, 'holdem');
+    expect((await ref.vote(ben, id, 'holdem'))['match'], isNotNull);
+  });
+
+  test('a phone that is back is in the next game, before its hello gets through', () async {
+    final id = (await party([ana, ben, cleo]))['id']! as String;
+    await ref.hello(cleo, {'installId': 'cleo', 'name': 'Cleo', 'away': true});
+    now = now.add(const Duration(minutes: 15));
+    await ref.checkParty(ana, id);
+    expect(store.docs['parties/$id']!['away'], ['cleo']);
+    await ref.checkParty(cleo, id);
+    expect(store.docs['parties/$id']!['away'], isEmpty);
+    expect((await ref.startMatch(ana, id, 'holdem'))['seats'], contains('cleo'));
+  });
+
+  test("a vote goes with the one who leaves", () async {
+    final id = (await party([ana, ben, cleo]))['id']! as String;
+    await ref.setMode(ana, id, 'vote');
+    await ref.vote(cleo, id, 'bank');
+    await ref.leaveParty(cleo, id);
+    expect(store.docs['parties/$id']!['votes'], isEmpty);
+  });
+
+  test('a game whose cards have been tidied away never keeps anybody in', () async {
+    final id = (await party([ana, ben, cleo]))['id']! as String;
+    final before = pips();
+    final m = await ref.startMatch(ana, id, 'holdem', stake: 100);
+    now = now.add(const Duration(days: 1, hours: 2));
+    await store.transaction((tx) async => tx.delete('secrets/${m['id']}'));
+    await ref.createParty(ben);
+    expect(store.docs['parties/$id']!['members'], isNot(contains('ben')));
+    expect(match(m)['status'], 'over');
+    expect(pips(), before, reason: 'the stakes went back');
+  });
+
+  test('a score or a cash top-up sent twice with one number counts once', () async {
+    final id = (await party([ana, ben]))['id']! as String;
+    var b = await ref.board(ana, id, {'op': 'seat', 'once': 1});
+    final me = (((b['board']! as Map)['players']! as List).first as Map)['id'];
+    final op = {'op': 'score', 'id': me, 'delta': 5, 'once': 2};
+    b = await ref.board(ana, id, op);
+    final again = await ref.board(ana, id, op);
+    expect(again['board'], b['board']);
+    expect(again['version'], b['version']);
+
+    await ref.cashSit(ben, 'kitchen', 500);
+    final before = store.docs['wallets/ben']!['balance']! as int;
+    await ref.cashTopUp(ben, 'kitchen', 100, once: 7);
+    await ref.cashTopUp(ben, 'kitchen', 100, once: 7);
+    expect(before - (store.docs['wallets/ben']!['balance']! as int), 100);
+  });
+
+  test('the hourly tidying leaves a party with its chips on the table alone', () async {
+    final id = (await party([ana, ben]))['id']! as String;
+    await ref.chipTable(ana, id, {'op': 'setup', 'start': 200, 'id': 'a'});
+    now = now.add(const Duration(minutes: 70));
+    await ref.chipTable(ana, id, {'op': 'bet', 'p': 'ana', 'n': 5, 'id': 'b'});
+    final stats = ServerStats(clock: () => now);
+    final desk = ModDesk(
+      referee: ref,
+      browser: MemoryBrowser(store, stats: stats),
+      stats: stats,
+      passwordHash: PasswordHash.of('x', iterations: 50).toString(),
+      clock: () => now,
+      autoSweep: false,
+    );
+    await desk.sweep();
+    expect(store.docs['parties/$id'], isNotNull);
+    now = now.add(const Duration(hours: 3));
+    await desk.sweep();
+    expect(store.docs['parties/$id'], isNull, reason: 'really over now');
+  });
 }

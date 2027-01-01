@@ -399,7 +399,8 @@ class Social extends ChangeNotifier {
     if (_disposed) return;
     _retry?.cancel();
     _retry = Timer(_retryWait, () => unawaited(hello()));
-    if (_retryWait < heartbeat) _retryWait *= 2;
+    // (Up to 24 s: with the line back, whoever's in a party is missed.)
+    if (_retryWait < _firstRetry * 8) _retryWait *= 2;
   }
 
   /// Going away or coming back: at once (a phone going to the background
