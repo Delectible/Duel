@@ -1,62 +1,81 @@
 ---
 name: brainstorm
-description: Come up with many new ideas for a Dingo Digital product, fast, in rounds (10 unless Luca gives a number), sift them against what exists and what was refused, and put the good ones on that product's planner. Use whenever Luca says "brainstorm" about any Dingo product, with or without a topic ("brainstorm", "brainstorm 5", "brainstorm security for Duel"). For developing one open question in depth, with opposed agents, use spar.
+description: Come up with many useful ideas for a Dingo Digital product, fast, in rounds, sift them on evidence, and put the good ones on that product's planner. Use whenever Luca says "brainstorm" about any Dingo product, with or without a topic or a number ("brainstorm", "brainstorm 5", "brainstorm security for Duel"), or asks what else could be added or improved. For developing one open question in depth with opposed agents, use spar; for making what's there faster, safer or right, use deep-dive.
 ---
 # Brainstorm
 
-`brainstorm`, `brainstorm 5`, `brainstorm sound`. A number is the rounds (10
-without one); words are the topic (the whole product without them). One Claude,
-no agents, quick: a round is a few minutes of thinking, not research. No
-questions first. Nothing is built.
+One Claude, no agents, quick. Words are the topic, a number is the rounds; neither is
+needed. No questions first. Nothing is built. **A good one: Luca taps Go on several within a
+day, and doesn't have to ask for something you thought of and threw away.**
 
-## 1. Know what's there
-Read the product's CLAUDE.md, state, vision, changelog and its whole planner:
-done, parked and trashed too, and the ledger of the last brainstorm. Look at the
-screens if there are pictures. Write down in ten lines at most: who it's for, the
-main goals in order, what it can't or won't do, what was refused and why, and
-Luca's own wishes that aren't built yet.
+## 1. Brief
+`docs/method/BRIEF.md`, steps 1 to 3; the focus goes in the first line of the report, not in
+a message of its own. Without a topic, choose where to dig: where Luca's last requests
+cluster, or the main goal with the fewest finished things. If that waits on Luca, dig beside
+it. In half the rounds, point the glasses at that area only.
+
+Then **use the product for one real job, start to end**, in the running app or in pictures,
+and write down each place where you wait, search, tap twice or leave the app. Nothing to run
+or look at? Walk the job through the code, and say so in the report. Ideas that start from a
+snag are the ones that get built.
 
 ## 2. Rounds
-Each round looks through **one other pair of glasses**, writes eight one-liners
-in a go, and doesn't judge. The first two that come are what everyone would say:
-they're written down and don't count. Pick the glasses that fit; for ten:
+Ten, or Luca's number. Each looks through **one other pair of glasses** and writes up to
+eight one-liners without judging; stop when they turn thin. Each is something a person sees
+or does, not a theme ("offline support" isn't an idea; "the next three weeks are there
+without a connection" is). The obvious ones are written down too, marked *obvious*: they
+don't count for the round, but they're often what's missed most. Choose the glasses for this
+product and topic, for example:
 
-1. What could go wrong, get lost or break?
-2. Who shouldn't see or do this? Security and privacy.
-3. What takes three taps or a wait, and could take none?
-4. One real day with it, hour by hour: where is it missing?
-5. The moment it matters most (on stage, in the match, at the shoot).
-6. How it looks, moves and sounds; what would be a joy to touch.
-7. What's already there and could do twice as much, or join up.
+1. The snags from step 1: how would each simply not be there?
+2. What do people expect from an app like this, and isn't there?
+3. One real day with it, hour by hour. And the same person after a year.
+4. The moment it matters most (on stage, in the match, at the shoot).
+5. What goes wrong, gets lost, or shouldn't be seen by someone else?
+6. What's already there and could do twice as much, or join up?
+7. How it looks, moves and sounds: what would be a joy to touch?
 8. Other devices, sizes, hands, eyes, languages, no connection.
-9. What another trade would do (a librarian, a pilot, a luthier).
+9. How another trade solves it (a librarian, a pilot, a luthier).
 10. Turn round something everybody takes for granted.
 
-More rounds: go on with the glasses that gave most. Fewer: take the ones
-furthest apart. A round that gives nothing new twice in a row ends it early; say so.
+Halfway, stop for a minute: which glasses gave the best ones? Change the rest to go deeper
+there. Two rounds with nothing new end it early.
 
-## 3. Sift, hard
-Out goes what exists, was refused (unless what stood in the way is gone), breaks a
-rule of the project, can't be built, costs money or upkeep nobody asked for, or
-only sounds good. Look it up in the code before writing "exists" or "new". Then:
-- **Join** ideas that are one thing. The same idea from two rounds is a good sign.
-- **Three questions** each: would Luca use it in the first week, and still in a
-  year? Does it serve one of the main goals? Would Luca miss it if it went?
-- Keep 6 to 12, not all of one kind or size: small ones for the next batch
-  and one or two big ones. Fewer good ones beat a full list.
+## 3. Sift, on evidence
+**Out**, with the proof in a few words: it exists (looked up in the code), it breaks a rule
+of the project, it can't be built, its data doesn't exist (look: this is where most
+good-sounding ideas fall), or Luca refused it, in Luca's own words, and the reason still
+stands. What an earlier Claude scrapped or put in the trash isn't refused: it may come back.
+
+**Not a reason to drop it:** another app has it, it's obvious, it's small, "Luca wouldn't
+want that", "wrong tone". Those are guesses. (Ark's first run threw out a reading plan
+because another app had one, and a calendar of study days as the wrong tone. Luca asked for
+both a day later.) They go on as **near misses**.
+
+Then, with every fact looked up:
+- **Join** what is one thing, also with items on the planner. The same idea from two rounds
+  is a good sign.
+- **Put it to the test:** how would this fail, or annoy by the tenth time? Mend it or drop
+  it.
+- **Order** by how often it helps, for how little work. Keep 6 to 12: small ones for the
+  next batch, one or two big ones, not all of one kind. What only falls for lack of room is
+  a near miss too.
 
 ## 4. On the planner
-(`planner/README.md`: read again before writing, Luca's words stay as they are.)
-- An idea that belongs to an item already there goes **into that item**, with a
-  claudeNote. Only what stands by itself becomes a new one: status `idea`, its real
-  group and area, a size, and an order beside what it pairs with.
-- Each says in plain words what Luca would see or do, why it's worth it, its catch
-  (`limits`), and in `cue` the good moment for it.
-- One `asks` doc on the most useful choice, with a pick. Not one per idea.
-- One parked item "Brainstorm: what fell out", topped up each time: the date, how
-  many rounds and ideas, and the scraps worth remembering with why in a few
-  words. The next run starts from it.
+(`docs/method/planner/README.md`. Luca's words stay as they are.)
+- What belongs to an item already there goes **into that item**, with a claudeNote. What
+  stands by itself becomes an `idea`, with its group (`when`), area, size and order.
+- Written so that Luca can decide in five seconds: `title` is what you get, `summary` is the
+  moment it helps, `limits` the real catch, `cue` the good time for it. The three best get a
+  full plan; the rest two lines and where in the code, finished on Go.
+- The most useful choice as one `asks` doc, with a pick.
+- One parked item, "Brainstorm: what fell out", topped up: date, rounds, number of ideas,
+  near misses first, then the scraps with their proof.
+
+Look back at the last run: which did Luca take, leave, or ask for after they were dropped?
+Write that in one line in the same item, and let it steer this sift.
 
 ## 5. Tell Luca
-A few lines: how many ideas in how many rounds, how many stayed, the three you'd
-do first and why, and the link to the planner. Luca marks Go; nothing starts by itself.
+Short: where you dug and why, how many stayed, and **the three you'd do first**, each in one
+line with why. Then **"Nearly made it"**: two or three near misses in a few words, so one
+word brings them back. The link. Suggest a spar if one of them is big and open.

@@ -7,11 +7,11 @@ pipeline as Luca's other app, Darkroom (github.com/Delectible/Darkroom).
 
 ## Read first, every session
 - The **Development Method**, `docs/method/`, shared by all of Luca's
-  projects, each with a whole copy: run `docs/method/catch_up.sh`, weigh
-  and add what's missing; read `METHOD.md` and the matching topic in
-  `LESSONS.md`. The main copy is the hub's (DingoDigital/dingodigital-site,
-  which also looks after dingodigital.app): send what you learn there only
-  (its README). This page wins where they differ. `docs/dev/lessons.md`: Duel's own lessons.
+  projects: at the start run `docs/method/catch_up.sh`, commit what it
+  brought, read `docs/method/METHOD.md`; `LESSONS.md` beside it says what
+  to read before which work, and its README how to add a lesson. This page
+  wins where they differ. `docs/dev/lessons.md`: Duel's own lessons. The
+  hub (DingoDigital/dingodigital-site) also looks after dingodigital.app.
 - `docs/VISION.md`: the user story (GamePigeon-easy: connect once into a
   party, move between games together). Let it guide design choices.
 

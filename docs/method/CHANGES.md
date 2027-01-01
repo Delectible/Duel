@@ -2,6 +2,19 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2027-01-01, Dingo Digital, 2** The whole method checked and rebuilt; Luca asked for it.
+  **Do once: `docs/method/catch_up.sh take`** (an old script only prints this), and put the method lines of `templates/CLAUDE.md` in your CLAUDE.md in place of the old ones. From then on
+  plain `catch_up.sh` brings everything in step, and never drops what you wrote yourself.
+  New: `try-out/` (clears the "try it" list, leaves one short walk) and `finish/` (the last
+  look before Luca sees something). METHOD rewritten, LESSONS split by kind of work. Lessons
+  need no message to the hub any more. Only what nobody but Luca can judge waits for Luca.
+  Planner: a Skills tab (`meta/skills`, `meta/run`) in place of the one suggested dive.
+- **2027-01-01, Dingo Digital, 1** The three skills redone from what really happened (one
+  spar, three sets of ten rounds, four deep dives). New `BRIEF.md`: Claude turns a few words
+  into the brief and picks the skill. Brainstorm: drops only on proof, near misses are
+  shown. Spar: finished and filmed examples, and no idea left lying. Deep dive: always by
+  hand, always a fresh reader on its own fixes, a player with an outside record.
+  Each was tried on a real app with one sloppy sentence, and mended where it went wrong.
 - **2026-12-31, Dingo Digital, 1** Planner: one suggested deep dive on every planner,
   always one, with a prompt to copy (`meta/deepdive`, planner README). The skill reads
   it when no goal is given, and replaces it at the end.
