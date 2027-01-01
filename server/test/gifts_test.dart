@@ -64,6 +64,15 @@ void main() {
     expect(pips('sam'), 5000);
   });
 
+  test('no answer came just before midnight: sent again just after, paid once', () async {
+    now = DateTime.utc(2026, 12, 26, 23, 59, 58);
+    await ref.sendGift(luca, to: 'sam', item: 'dice.gold', id: 'gift-0001');
+    final left = pips('luca');
+    now = DateTime.utc(2026, 12, 27, 0, 0, 3);
+    await ref.sendGift(luca, to: 'sam', item: 'dice.gold', id: 'gift-0001');
+    expect(pips('luca'), left);
+  });
+
   test('had it already: the pips go back to the giver, never to the receiver', () async {
     await ref.sendGift(luca, to: 'sam', item: 'hat.crown', id: 'gift-0002');
     pusher.sent.clear();

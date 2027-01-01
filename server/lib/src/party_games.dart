@@ -406,6 +406,9 @@ class LiarsOnline extends OnlineGame {
   @override
   Doc? leave(Doc state, int seat) => state;
 
+  @override
+  bool isOut(Doc state, int seat) => !replay(state).isIn(seat);
+
   /// No dice but those already shown: each finished round's cups.
   @override
   Doc public(Doc state) {

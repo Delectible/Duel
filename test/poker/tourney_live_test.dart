@@ -272,4 +272,26 @@ void main() {
     expect(tickerLine(const TourneyEvent(3, 'move', t: 0, table: 0, who: 'Ada')), isNull);
     expect(tickerLine(const TourneyEvent(4, 'bust', t: 0, table: 0, who: 'Bo', place: 21)), contains('21st'));
   });
+
+  test('alone at a table with the other one full: somebody comes over, nobody waits', () {
+    final rng = Random(5);
+    final t = Tournament.fresh(you: 'You', yourLook: 'headband', bots: _bots(11), rng: rng);
+    // Five go at once from your table; the other six sit on.
+    final mine = t.you.table;
+    var place = 12;
+    for (final e in t.entrants.where((e) => e.table == mine && !e.you).toList()) {
+      t.you.stack += e.stack;
+      e
+        ..stack = 0
+        ..place = place--;
+    }
+    final bots = <String, PokerBot>{};
+    PokerBot bot(Entrant e) =>
+        bots[e.name] ??= PokerBot(style: e.botStyle, difficulty: Difficulty.normal, rng: rng);
+    for (var i = 0; i < 400 && t.playersAt(t.you.table).length < 2 && !t.over; i++) {
+      t.advance(max(t.now, t.nextDue ?? t.now), bot: bot, rng: rng, budget: 1);
+    }
+    expect(t.left, 7, reason: 'nobody had to go out first');
+    expect(t.events.where((e) => e.kind == 'break').length, lessThan(2));
+  });
 }

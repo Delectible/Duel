@@ -269,6 +269,30 @@ void main() {
     expect(pips(), before);
   });
 
+  test('Spades of four, one went home: a rematch asks the host, and nothing breaks', () async {
+    final p = await party([ana, ben, cleo, dan]);
+    final id = '${p['id']}';
+    final m = await ref.startMatch(ana, id, 'spades');
+    await store.transaction(
+      (tx) async => tx.set('matches/${m['id']}', {
+        ...match(m),
+        'status': 'over',
+        'result': {
+          'reason': 'won',
+          'winners': [0],
+        },
+      }),
+    );
+    await ref.leaveParty(dan, id);
+    final asked = await ref.rematch(ben, '${m['id']}');
+    expect(asked['next'], isNull);
+    await ref.rematch(cleo, '${m['id']}');
+    await expectLater(
+      ref.rematch(ana, '${m['id']}'),
+      throwsA(isA<RefereeError>().having((e) => '$e', 'says', contains('2 or 4'))),
+    );
+  });
+
   test('a phone gone for hours holds up neither a vote nor a rematch', () async {
     final (id, m) = await played();
     Future<void> hours() async {

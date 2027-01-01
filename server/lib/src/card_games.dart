@@ -643,6 +643,12 @@ class BlitzGame extends SeededCardGame<Blitz> {
   const BlitzGame();
 
   @override
+  bool isOut(Doc state, int seat) => switch ((replay(state), order(state)?.indexOf(seat))) {
+    (final g?, final pos?) => pos >= 0 && g.isOut(pos),
+    _ => false,
+  };
+
+  @override
   String get id => 'blitz';
   @override
   int get minPlayers => 2;

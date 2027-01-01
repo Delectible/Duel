@@ -112,6 +112,9 @@ abstract class OnlineGame {
   /// on (two players: the other wins).
   Doc? leave(Doc state, int seat) => null;
 
+  /// [seat] is out of the game for good (no chips, no dice left).
+  bool isOut(Doc state, int seat) => false;
+
   /// [seat] is back (after [leave]).
   Doc rejoin(Doc state, int seat) => state;
 

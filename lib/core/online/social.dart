@@ -515,6 +515,23 @@ class Social extends ChangeNotifier {
       'label': label,
       'platform': platform,
     });
+    // Out of the old player's party first, while still them.
+    if (party.partyId case final id?) {
+      try {
+        await party.backend.call('/v1/parties/$id/leave');
+      } on Object {
+        // Its clocks see to it.
+      }
+    }
+    party.switching = true;
+    try {
+      await _becomeWith(r, key);
+    } finally {
+      party.switching = false;
+    }
+  }
+
+  Future<void> _becomeWith(Map<String, Object?> r, String key) async {
     await identity.become('${r['token']}', key: key);
     if (r['moved'] == true) {
       // A 1.7 phone moving here: its account came with the code.

@@ -1013,6 +1013,22 @@ Made-up evenings on bad connections, the real app against the real referee:
   start does, for what everyone has.
 - [~] **96.18 Blackjack**: the cards wait for nobody who has just got up, and
   a home table left for a day closes instead of "Reconnecting…" for ever.
+- [~] **96.19 Somebody already out** (no chips, no dice, no hearts) goes home:
+  the game plays on. It used to stop for half a minute, or end for everyone.
+- [~] **96.20 A new round on your own turn** starts with the whole clock (BS,
+  Goofspiel, Blackjack Showdown gave you what was left of the last one, a few
+  seconds), and "two turns missed in a row" means in a row.
+- [~] **96.21 Pips made or lost at the edges**: a tournament ended before the
+  money gives the buy-ins back (it paid prizes by seat order); blocking your
+  opponent calls the game off instead of winning it; your opponent quits while
+  your phone is locked: you win the pot; a day's visit or challenge collected
+  on two devices, or a present resent at midnight, counts once.
+- [~] **96.22 Linking a device** leaves its old player's party, and a report on
+  its way never lands in the other player's pips.
+- [~] **96.23 Spades rematch with three left** asks the host (it was an error);
+  alone at a tournament table with the other full, somebody comes over.
+- [~] **96.24 A month of pips, simulated** (`tool/balance/week.dart`): the
+  planner's pip numbers have a question for Luca.
 
 ### 95. After 1.18.1 (requested 2026-12-31)
 

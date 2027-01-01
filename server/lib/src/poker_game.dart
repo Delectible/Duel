@@ -301,6 +301,9 @@ class PokerGame extends OnlineGame {
   }
 
   @override
+  bool isOut(Doc state, int seat) => replay(state).places.containsKey(seat);
+
+  @override
   Doc? leave(Doc state, int seat) => {
     ...state,
     'gone': {...(state['gone']! as List).cast<int>(), seat}.toList()..sort(),

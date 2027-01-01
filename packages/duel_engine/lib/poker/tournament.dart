@@ -1030,7 +1030,11 @@ class Tournament {
           final n = count(a).compareTo(count(b));
           return n != 0 ? n : b.compareTo(a);
         });
-      final lonely = breakable.where((x) => count(x) < 2).firstOrNull;
+      // (Nowhere to go while every other table is full: then somebody comes
+      // over from one of them instead, below.)
+      final lonely = breakable
+          .where((x) => count(x) < 2 && live.any((y) => y != x && open(y).isNotEmpty))
+          .firstOrNull;
       final victim = lonely ?? (left <= tournamentSeats * (live.length - 1) ? breakable.firstOrNull : null);
       if (victim != null) {
         if (!tables[victim].between) {

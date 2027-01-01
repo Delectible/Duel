@@ -306,31 +306,46 @@ void main() {
     }
   });
 
-  test('the host ends it early: places as the chips stand', () async {
-    final (ref, id) = await party([luca, sam]);
-    var m = await ref.startMatch(luca, id, 'tourney', stake: 5000, options: const {'field': 12});
-    for (var i = 0; i < 40; i++) {
-      final who = toAct(m);
-      m = who == null
-          ? await tick(ref, m)
-          : await ref.move(people[who.e.id]!, m['id']! as String, 0, {
-              'k': 'act',
-              'table': who.table,
-              'no': who.no,
-              'kind': 'call',
-            });
-    }
-    final standings = tour(m).standings;
-    m = await ref.endMatch(luca, m['id']! as String);
-    expect(m['status'], 'over');
-    final seats = (m['seats']! as List).cast<String>();
-    final payouts = ((m['result']! as Map)['payouts']! as Map).cast<String, int>();
-    for (final uid in ['luca', 'sam']) {
-      final k = standings.indexWhere((e) => e.id == uid);
-      final place = standings[k].place ?? k + 1;
-      expect(payouts['${seats.indexOf(uid)}'] ?? 0, Tournament.prizeIn(5000 * 12, place, 12));
-    }
-  });
+  for (final paid in [false, true]) {
+    test(
+      'the host ends it ${paid ? 'in the money: places as the chips stand' : 'before the money: buy-ins back'}',
+      () async {
+        final (ref, id) = await party([luca, sam]);
+        var m = await ref.startMatch(luca, id, 'tourney', stake: 5000, options: const {'field': 12});
+        bool inMoney() => Tournament.prizeIn(5000 * 12, tour(m).left, 12) > 0;
+        for (var i = 0; paid ? i < 20000 && !inMoney() : i < 40; i++) {
+          final who = toAct(m);
+          m = who == null || (paid && i.isOdd)
+              ? await tick(ref, m)
+              : await ref.move(people[who.e.id]!, m['id']! as String, 0, {
+                  'k': 'act',
+                  'table': who.table,
+                  'no': who.no,
+                  'kind': paid ? 'fold' : 'call',
+                });
+        }
+        expect(m['status'], 'live');
+        expect(inMoney(), paid);
+        final standings = tour(m).standings;
+        m = await ref.endMatch(luca, m['id']! as String);
+        expect(m['status'], 'over');
+        final seats = (m['seats']! as List).cast<String>();
+        final payouts = ((m['result']! as Map)['payouts']! as Map).cast<String, int>();
+        for (final uid in ['luca', 'sam']) {
+          final k = standings.indexWhere((e) => e.id == uid);
+          final place = standings[k].place ?? k + 1;
+          expect(
+            payouts['${seats.indexOf(uid)}'] ?? 0,
+            paid
+                ? Tournament.prizeIn(5000 * 12, place, 12)
+                : standings[k].live
+                ? 5000
+                : 0,
+          );
+        }
+      },
+    );
+  }
 
   test('the host sits out (left) and can still end it for everyone', () async {
     final (ref, id) = await party([luca, sam]);

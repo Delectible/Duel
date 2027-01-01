@@ -185,7 +185,12 @@ class Account extends ChangeNotifier {
 
   String get name => _name;
   Avatar get avatar => _avatar;
-  int get balance => _base + (_sending?.delta ?? 0) + _unsynced;
+  int get balance => _base + (_sending?.delta ?? 0) + _unsynced + _claims.values.fold(0, (a, b) => a + b);
+
+  /// Pips that come once whichever of your devices asks: the day's first
+  /// visit and its challenges, by a name both make up alike. Each goes as
+  /// its own report under it, so the referee counts it once.
+  final Map<String, int> _claims = {};
   CurrencyChoice get currency => _currency;
   ThemeChoice get theme => _theme;
 
@@ -388,12 +393,18 @@ class Account extends ChangeNotifier {
 
   /// Something the server hasn't heard yet: the first carry-over, or bot
   /// games since the last report.
-  bool get walletDue => !_synced || _sending != null || _unsynced != 0;
+  bool get walletDue => !_synced || _sending != null || _unsynced != 0 || _claims.isNotEmpty;
 
   /// The next report for the server's wallet: {carry (the phone's balance,
   /// used only the first time), id, delta (bot games since)}. The same one
   /// is sent again until [walletHeard] says it landed.
   Map<String, Object> walletReport() {
+    if (_sending == null && _unsynced == 0 && _claims.isNotEmpty) {
+      final e = _claims.entries.first;
+      _sending = (id: e.key, delta: e.value);
+      _claims.remove(e.key);
+      _save();
+    }
     if (_sending == null) {
       _sending = (
         id: '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}',
@@ -459,6 +470,7 @@ class Account extends ChangeNotifier {
     'unsynced',
     'wallet',
     'sending',
+    'claims',
     'party',
     'cashChips',
     'cashIn',
@@ -603,6 +615,7 @@ class Account extends ChangeNotifier {
     _base = startingBalance;
     _unsynced = 0;
     _sending = null;
+    _claims.clear();
     _synced = false;
     _currency = CurrencyChoice.pips;
     _theme = ThemeChoice.system;
@@ -744,7 +757,12 @@ class Account extends ChangeNotifier {
   int? dailyCheckIn([DateTime? now]) {
     int? reward;
     _change(() => reward = notebook.checkIn(now ?? DateTime.now()));
-    if (reward case final r?) bonus('daily', r);
+    if (reward case final r? when r > 0) {
+      _change(() {
+        _claims['visit-${notebook.lastDay}'] = r;
+        stats('daily').net += r;
+      });
+    }
     return reward;
   }
 
@@ -1318,7 +1336,7 @@ class Account extends ChangeNotifier {
     if (!dailyDone(i) || dailyClaimed(i)) return false;
     _change(() {
       _dailyClaimed.add(i);
-      _unsynced += daily[i].reward;
+      _claims['daily-${_today()}-$i'] = daily[i].reward;
     });
     return true;
   }
@@ -1623,6 +1641,11 @@ class Account extends ChangeNotifier {
       _base = j['balance'] as int? ?? startingBalance;
       _unsynced = j['unsynced'] as int? ?? 0;
       _synced = j['wallet'] as bool? ?? false;
+      if (j['claims'] case final Map<Object?, Object?> c) {
+        for (final e in c.entries) {
+          if (e.value case final int pips) _claims['${e.key}'] = pips;
+        }
+      }
       final sending = j['sending'];
       if (sending is Map && sending['id'] is String && sending['d'] is int) {
         _sending = (id: sending['id'] as String, delta: sending['d'] as int);
@@ -1771,6 +1794,7 @@ class Account extends ChangeNotifier {
     if (_unsynced != 0) 'unsynced': _unsynced,
     if (_synced) 'wallet': true,
     if (_sending case final s?) 'sending': {'id': s.id, 'd': s.delta},
+    if (_claims.isNotEmpty) 'claims': _claims,
     'currency': _currency.name,
     'theme': _theme.name,
     'stats': {for (final e in _stats.entries) e.key: e.value.toJson()},

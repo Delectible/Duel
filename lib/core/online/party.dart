@@ -739,6 +739,9 @@ class PartyService extends ChangeNotifier {
   StreamSubscription<Doc?>? _walletSub;
   var _syncing = false;
 
+  /// Becoming another player ([Social.become]): no pips move meanwhile.
+  var switching = false;
+
   void _watchWallet() {
     if (_walletSub != null || uid == null || _disposed) return;
     _walletSub = backend.watch('wallets/$uid').listen((w) {
@@ -762,11 +765,15 @@ class PartyService extends ChangeNotifier {
   /// Sends what the server hasn't heard (see [Account.walletReport]).
   /// Offline: it waits for the next change, or the next launch.
   Future<void> syncWallet() async {
-    if (_syncing || uid == null || _disposed) return;
+    if (_syncing || uid == null || _disposed || switching) return;
     _syncing = true;
+    final me = uid;
     try {
-      for (var i = 0; i < 3 && account.walletDue && !_disposed; i++) {
-        account.walletHeard(await backend.call('/v1/wallet', account.walletReport()));
+      for (var i = 0; i < 6 && account.walletDue && !_disposed; i++) {
+        final w = await backend.call('/v1/wallet', account.walletReport());
+        // (Someone else by now: that was the last player's.)
+        if (switching || uid != me) return;
+        account.walletHeard(w);
       }
     } on Object {
       // Try again later.
@@ -811,6 +818,7 @@ class PartyService extends ChangeNotifier {
     _walletSub = null;
     account.walletAnew();
     uid = null;
+    switching = false;
     await _signIn();
   }
 
@@ -1289,7 +1297,8 @@ class PartyService extends ChangeNotifier {
       for (final (i, s) in seats.indexed)
         if ((i >= bots.length || bots[i] == null) && !members.contains(s)) i,
     };
-    if (seats.length - left.length < 2) return true;
+    final n = seats.length - left.length;
+    if (n < 2 || (m['game'] == 'spades' && n.isOdd)) return true;
     final host = seats.indexOf('${party?['host']}');
     return host < 0 || left.contains(host) || (host < bots.length && bots[host] != null);
   }

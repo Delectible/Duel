@@ -51,6 +51,8 @@ extension Gifts on Referee {
         throw const RefereeError(409, 'That\'s $maxADay presents today. More tomorrow.');
       }
       final waiting = _waiting(them);
+      // (Sent again just after midnight: the day's list is a new one.)
+      if ((waiting[id] as Map?)?['uid'] == p.uid) return {'wallet': wallet};
       if (waiting.length >= maxWaiting) {
         throw const RefereeError(409, 'They have a pile of presents to open first');
       }

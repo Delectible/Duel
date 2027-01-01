@@ -559,10 +559,10 @@ class Referee {
     final members = _seatedMembers(party, game, bots.length);
     final count = members.length + bots.length;
     if (count < game.minPlayers || count > game.maxPlayers) {
-      throw RefereeError(409, '${game.id} is for ${game.minPlayers}–${game.maxPlayers} players');
+      throw RefereeError(409, 'This game is for ${game.minPlayers}–${game.maxPlayers} players.');
     }
     if (game.counts case final ok? when !ok.contains(count)) {
-      throw RefereeError(409, '${game.id} is for ${(ok.toList()..sort()).join(' or ')} players');
+      throw RefereeError(409, 'This game is for ${(ok.toList()..sort()).join(' or ')} players.');
     }
     _versionCheck(party, members);
     _gameVersionCheck(party, members, gameId, options: options);
@@ -732,7 +732,7 @@ class Referee {
         } on MoveError catch (e) {
           throw RefereeError(400, e.message);
         }
-        if (!game.aside(move)) (match['timeouts']! as List)[seat] = 0;
+        if (!game.aside(move) || game.unversioned(move)) (match['timeouts']! as List)[seat] = 0;
         _land(match, p.uid, once);
         final same = game.sameWait(before, state);
         await _commit(tx, match, game, before, state, keepClock: same || game.aside(move), sameWait: same);
@@ -875,8 +875,13 @@ class Referee {
       await _commit(tx, match, game, before, before);
       return;
     }
-    final anyBots = bots.any((b) => b != null) || _standIns(match).isNotEmpty;
+    final anyBots =
+        bots.any((b) => b != null) || _standIns(match).values.any((b) => (b as Map?)?['away'] == null);
     final after = game.leave(before, seat);
+    // Out of the game already: nobody waits for them, and it goes on.
+    if (people.isNotEmpty && after != null && game.isOut(before, seat)) {
+      if (match['paused'] == null) return _commit(tx, match, game, before, after, keepClock: true);
+    }
     if (people.length == 1 && !anyBots && seats.length == 2) {
       _finish(match, Result(winner: people.single), reason: reason);
       await _save(tx, match, party: party);
@@ -1221,8 +1226,8 @@ class Referee {
       final reason = result['reason'];
       final game = onlineGames[match['game']];
       if (game is ClockedGame) {
-        // By place, whoever left (the tournament's prizes; ended early:
-        // places as the chips stand).
+        // By place, whoever left (the tournament's prizes; ended in the
+        // money: places as the chips stand; before it: buy-ins back).
         final public = ((match['state'] as Map?) ?? const {}).cast<String, Object?>();
         for (final e in game.payouts(public, stake, seats).entries) {
           payouts['${e.key}'] = e.value;
@@ -1349,7 +1354,9 @@ class Referee {
     if (reason != 'won' && reason != 'draw') return true;
     final seats = (match['seats']! as List).cast<String>();
     final left = _outOfIt(match, party);
-    if (seats.length - left.length < game.minPlayers) return true;
+    final n = seats.length - left.length;
+    // (Spades is for two or four: three of them can't just go again.)
+    if (n < game.minPlayers || game.counts?.contains(n) == false) return true;
     final bots = (match['bots'] as List?) ?? const [];
     final host = seats.indexOf('${party['host']}');
     return host < 0 || left.contains(host) || (host < bots.length && bots[host] != null);
@@ -1420,7 +1427,7 @@ class Referee {
       _finish(match, result, reason: result.draw ? 'draw' : 'won');
     } else if (sameWait && match['deadline'] != null) {
       match['turn'] = game.turn(state);
-    } else if (!keepClock || match['turn'] != game.turn(state)) {
+    } else if (!keepClock || match['turn'] != game.turn(state) || game.show(before, state) > Duration.zero) {
       final t = match['turn'] = game.turn(state);
       final waits =
           wait != null && t != null && (bots[t] != null || standIns['$t'] != null || gone.contains(t));

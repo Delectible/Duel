@@ -35,6 +35,20 @@ extension Blocks on Referee {
       {'uid': e.key, 'name': (e.value as Map?)?['name'] ?? 'Player', 'at': (e.value as Map?)?['at'] ?? 0},
   ]..sort((a, b) => (b['at']! as int).compareTo(a['at']! as int));
 
+  /// [id], if it's a live game with a stake between just these two (the
+  /// other seats are bots).
+  Future<String?> _duel(Tx tx, String id, String a, String b) async {
+    final m = await tx.get('matches/$id');
+    if (m == null || m['status'] != 'live') return null;
+    final bots = (m['bots'] as List?) ?? const [], left = ((m['left'] as List?) ?? const []).cast<int>();
+    final people = {
+      for (final (i, s) in (m['seats']! as List).indexed)
+        if (i >= bots.length || bots[i] == null)
+          if (!left.contains(i)) s,
+    };
+    return people.length == 2 && people.containsAll([a, b]) ? id : null;
+  }
+
   /// Blocks ([on]) or unblocks [uid]. Answers {blocked: [{uid, name, at}]},
   /// newest first; `left`: the party you left because they're in it.
   Future<Doc> block(Player p, String uid, {bool on = true}) async {
@@ -42,6 +56,7 @@ extension Blocks on Referee {
     if (uid == p.uid) throw const RefereeError(409, "You can't block yourself");
     String? shared;
     var host = false;
+    String? game;
     final answer = await store.transaction((tx) async {
       final me = await tx.get('players/${p.uid}');
       if (me == null) throw const RefereeError(409, 'Say hello first');
@@ -60,6 +75,9 @@ extension Blocks on Referee {
         if (party != null && ((party['members'] as List?) ?? const []).contains(uid)) {
           shared = party['id'] as String? ?? me['party'] as String?;
           host = party['host'] == p.uid;
+          game = host && party['matchId'] is String
+              ? await _duel(tx, '${party['matchId']}', p.uid, uid)
+              : null;
         }
       } else if (blocked.remove(uid) == null) {
         return {'blocked': _listed(blocked)};
@@ -68,6 +86,9 @@ extension Blocks on Referee {
       return {'blocked': _listed(blocked)};
     });
     if (shared case final id?) {
+      // Two of you at a game: it's off, stakes back. Putting them out would
+      // be a win for whoever blocks.
+      if (game case final m?) await endMatch(p, m);
       // The host's party stays theirs; anyone else steps out of it.
       await leaveParty(host ? Player(uid: uid, name: '') : p, id);
       return {...answer, host ? 'removed' : 'left': id};

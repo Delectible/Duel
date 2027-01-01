@@ -177,6 +177,9 @@ class BjShowdown extends OnlineGame {
   @override
   Doc? leave(Doc state, int seat) => state;
 
+  @override
+  bool isOut(Doc state, int seat) => replay(state).chips[seat] <= 0;
+
   /// Everything played so far, cards and all (the dealer's hole card hidden
   /// until it turns), the chips, and who has bet this round (not what).
   @override

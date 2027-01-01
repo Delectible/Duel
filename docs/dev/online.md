@@ -138,6 +138,11 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     that isn't there or doesn't name you, which ends the listener.
   - Ages of things the referee wrote go by its clock (`FriendsService
     .serverNow`), never the phone's.
+  - *Out of a game* (`OnlineGame.isOut`: no chips, dice or lives left) is not
+    someone to wait for: leaving then never pauses or ends it.
+  - *A new round is a new clock*, whoever moved last (`_commit`: `show` > 0).
+  - *Pips two devices could both claim* go under a name both make up alike
+    (`Account._claims`: `visit-<day>`, `daily-<day>-<n>`), each its own report.
   - Testers: `test/online/storm.dart` (whole evenings on bad connections:
     real `PartyService`s, several devices a player, older apps, the real
     referee, a made-up clock; `STORM=500`, `STORM_SEED=n` tells one evening),
@@ -145,7 +150,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     `server/test/free_storm_test.dart` (a few people doing anything at all;
     after each step, on a copy: can they get out, can the host go on?;
     `FREE_STORM`, `FREE_SEED`), `server/test/race_emulator_test.dart` (everyone at once on Firestore;
-    `RACES`). Small ones: `never_stuck_test.dart` in both.
+    `RACES`), `test/online/cut_test.dart` (one game of each, the line cut at every
+    step; `CUT_STEP=3` takes 16 minutes). Small ones: `never_stuck_test.dart` in both.
 - **The line and its chip** (one way for every online screen):
   - `core/online/referee_http.dart` `RefereeHttp`: the HTTPS call itself
     (20 s a try; `FirebaseBackend.call` adds the sign-in). A call that
@@ -1012,7 +1018,7 @@ flowchart TD
 | Tournament: leaves | Sits out for good, paid by place; Rejoin deals in | You left: Rejoin | `tourney_test` leaving |
 | Tournament: out of chips (left or not) | Watches with the hole cam | You're out: Watch | `tourney_online_test` |
 | Tournament: no person still in | `finishFast`, over at once | Card gone | `tourney_test` nobody still playing |
-| Tournament: host ends it (even sitting out) | Places as the chips stand | Card gone | `tourney_test` host ends |
+| Tournament: host ends it (even sitting out) | In the money: places as the chips stand; before it: buy-ins back | Card gone | `tourney_test` host ends |
 | Joined the party after it started | Watches it live (hands face down), plays the next one | "X and Y are playing: watch it live": Watch | `watch_test`, `party_game_card_test` |
 | Nobody moves for an hour | The sweep ends it (a new start replaces one 30 min stale) | Card gone | `lobby_test` abandoned |
 

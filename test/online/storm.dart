@@ -299,6 +299,7 @@ class Phone {
     if (!open) return;
     final t = storm.ms;
     _hello(t);
+    _follow();
     if (away.value) return;
     final m = party.match;
     // The party's game opens by itself (home's watcher).
@@ -328,6 +329,28 @@ class Phone {
 
   /// The game's on its screen.
   bool get watches => _screen != null && _screen == party.match?['id'];
+
+  /// As `MyDevices` does: a party another device of theirs is in now is
+  /// followed here too, as soon as this phone hears of it.
+  void _follow() {
+    if (party.uid == null) return;
+    if (_mine != service) {
+      _mine = service;
+      _inParty = _lastParty = null;
+      unawaited(_player?.cancel());
+      _player = null;
+    }
+    _player ??= party.backend
+        .watch('players/$uid')
+        .listen((d) => _inParty = d?['party'], onError: (Object _) => _player = null);
+    if (_inParty == _lastParty || party.busy) return;
+    _lastParty = _inParty;
+    if (_inParty case final String p when party.partyId == null) party.adopt(p);
+  }
+
+  PartyService? _mine;
+  StreamSubscription<Doc?>? _player;
+  Object? _inParty, _lastParty;
 
   /// As `Social` says hello: what you're doing once it has changed for a
   /// second and a half, going and coming at once, and every ten minutes (a
@@ -567,7 +590,9 @@ class Storm {
 
   bool _mayRead(_Listener l, Doc doc) {
     final path = l.path, uid = l.phone.uid;
-    if (path.contains('/hands/') || path.startsWith('wallets/')) return path.endsWith('/$uid');
+    if (path.contains('/hands/') || path.startsWith('wallets/') || path.startsWith('players/')) {
+      return path.endsWith('/$uid');
+    }
     if (path.startsWith('parties/')) return (doc['members']! as List).contains(uid);
     return (doc['seats']! as List).contains(uid) ||
         ((store.doc('parties/${doc['party']}')?['members'] as List?) ?? const []).contains(uid);

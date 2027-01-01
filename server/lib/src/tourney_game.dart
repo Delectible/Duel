@@ -308,11 +308,14 @@ class TourneyGame extends ClockedGame {
     final t = Tournament.fromJson(j.cast<String, Object?>());
     final pool = stake * t.field;
     final out = <int, int>{};
+    // Ended before the money: nobody has won anything yet, so whoever is
+    // still in gets their buy-in back (as in every other game).
+    final early = !t.over && t.prizeFor(pool, t.left) == 0;
     for (final (k, e) in t.standings.indexed) {
       if (!e.person || e.id == null) continue;
       final seat = seats.indexOf(e.id!);
       if (seat < 0) continue;
-      final prize = t.prizeFor(pool, e.place ?? k + 1);
+      final prize = early ? (e.live ? stake : 0) : t.prizeFor(pool, e.place ?? k + 1);
       if (prize > 0) out[seat] = prize;
     }
     return out;
