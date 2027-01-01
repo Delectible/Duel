@@ -789,7 +789,9 @@ class PartyService extends ChangeNotifier {
         .watch('wallets/$uid')
         .listen(
           (w) {
-            if (w != null) account.walletHeard(w);
+            if (w == null) return;
+            _walletBreaks = 0;
+            account.walletHeard(w);
           },
           onError: (Object _) {
             // Broke: listened to again, later each time.
