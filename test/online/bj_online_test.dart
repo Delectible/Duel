@@ -9,6 +9,7 @@ import 'package:duel/games/blackjack/ui/bj_controller.dart';
 import 'package:duel/games/blackjack/ui/bj_lobby.dart';
 import 'package:duel/games/blackjack/ui/bj_screen.dart';
 import 'package:duel_engine/blackjack/blackjack.dart';
+import 'package:duel_engine/blackjack/bj_tables.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,6 +87,27 @@ void main() {
     await run(c.leaveTable);
     c.dispose();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a home table that is no more closes, rather than reconnecting for ever', (tester) async {
+    final srv = FakeServer();
+    final party = PartyService(srv.player('luca'), account: Account()..name = 'Luca');
+    final service = BjService(party);
+    final run = runner(tester);
+    await run(() => party.create());
+    final table = homeTableId(party.partyId!);
+    final doc = await run(() => service.sit(table, home: HomeSetup.usual));
+    final c = OnlineBjController(service: service, doc: doc, account: party.account, pace: 0.05);
+    expect(c.leftIdle, isNull);
+    // (A day without anyone there: Firestore has tidied it away.)
+    await run(() => srv.store.transaction((tx) async => tx.delete('bj/$table')));
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(c.leftIdle, isNotNull);
+    c.dispose();
+    party.dispose();
+    await tester.pump(const Duration(seconds: 30));
   });
 
   testWidgets('the floor: Online shows the shared tables with their rules; Local your house rules', (

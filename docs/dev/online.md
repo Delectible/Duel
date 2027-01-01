@@ -142,7 +142,9 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     real `PartyService`s, several devices a player, older apps, the real
     referee, a made-up clock; `STORM=500`, `STORM_SEED=n` tells one evening),
     `server/test/tables_storm_test.dart` (the casino; `TABLES_STORM`),
-    `server/test/race_emulator_test.dart` (everyone at once on Firestore;
+    `server/test/free_storm_test.dart` (a few people doing anything at all;
+    after each step, on a copy: can they get out, can the host go on?;
+    `FREE_STORM`, `FREE_SEED`), `server/test/race_emulator_test.dart` (everyone at once on Firestore;
     `RACES`). Small ones: `never_stuck_test.dart` in both.
 - **The line and its chip** (one way for every online screen):
   - `core/online/referee_http.dart` `RefereeHttp`: the HTTPS call itself

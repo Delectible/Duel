@@ -527,7 +527,14 @@ extension BjTables on Referee {
     final seat = _bjSeats(doc).indexWhere((s) => s?['id'] == p.uid);
     if (seat < 0) return doc;
     await _bjStandUp(tx, table, doc, secret, seat);
-    if (_bjPeople(doc).isEmpty && doc['phase'] == 'betting') doc['phase'] = 'idle';
+    if (doc['phase'] == 'betting') {
+      if (_bjPeople(doc).isEmpty) {
+        doc['phase'] = 'idle';
+      } else if (_bjAllBet(doc)) {
+        // The others were only waiting for this bet.
+        await _bjDeal(tx, table, doc, secret);
+      }
+    }
     _bump(doc);
     await _bjPut(tx, table, doc, secret);
     return doc;

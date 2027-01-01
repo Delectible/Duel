@@ -479,8 +479,16 @@ class Referee {
         for (final v in votes.values) {
           tally.update((v! as Map)['game']! as String, (n) => n + 1, ifAbsent: () => 1);
         }
-        final most = tally.values.reduce(max);
-        final top = (tally.keys.where((g) => tally[g] == most).toList()..sort());
+        // One they can play as they are now (somebody may have come or gone
+        // since it was voted for), if there is one.
+        await _tidyParty(tx, party);
+        final can = [
+          for (final g in tally.keys)
+            if (_canPlay(party, g)) g,
+        ];
+        final among = can.isEmpty ? tally.keys.toList() : can;
+        final most = among.map((g) => tally[g]!).reduce(max);
+        final top = (among.where((g) => tally[g] == most).toList()..sort());
         final pick = top[_rng.nextInt(top.length)];
         final forIt = [
           for (final v in votes.values)
@@ -488,15 +496,40 @@ class Referee {
         ]..sort((a, b) => ((a as Map)['at'] as int).compareTo((b as Map)['at'] as int));
         party['votes'] = <String, Object?>{};
         party['lastVote'] = {'game': pick, 'tally': tally, 'tossed': top.length > 1};
+        // (No more than everyone has.)
+        var all = forIt.map((v) => (v as Map)['stake'] as int).reduce(min);
+        if (all > 0) {
+          await _warm(tx, [for (final m in members) 'wallets/$m']);
+          final bots = ((party['bots'] as List?) ?? const []).length;
+          for (final m in _seatedMembers(party, onlineGames[pick]!, bots)) {
+            all = min(all, max(0, (await tx.get('wallets/$m'))?['balance'] as int? ?? 0));
+          }
+        }
         final match = await _start(
           tx,
           party,
           pick,
-          stake: forIt.map((v) => (v as Map)['stake'] as int).reduce(min),
+          stake: all,
           options: ((forIt.first as Map)['options'] as Map?)?.cast<String, Object?>() ?? const {},
         );
         return {...party, 'match': match};
       });
+
+  /// The [party] as it stands can sit down to [gameId] ([_start]'s rules).
+  bool _canPlay(Doc party, String gameId) {
+    final game = onlineGames[gameId];
+    if (game == null) return false;
+    final bots = ((party['bots'] as List?) ?? const []).length;
+    final people = _seatedMembers(party, game, bots);
+    final n = people.length + bots;
+    if (n < game.minPlayers || n > game.maxPlayers || !(game.counts?.contains(n) ?? true)) return false;
+    try {
+      _gameVersionCheck(party, people, gameId);
+      return true;
+    } on RefereeError {
+      return false;
+    }
+  }
 
   Future<Doc> _start(Tx tx, Doc party, String gameId, {int stake = 0, Doc options = const {}}) async {
     final partyId = party['id']! as String;
@@ -738,6 +771,7 @@ class Referee {
     final match = await _match(tx, id);
     final claimer = _seat(match, p);
     if (match['status'] != 'live') throw const RefereeError(409, 'The game is over');
+    if (await _cardsGone(tx, match)) return match;
     final clocked = onlineGames[match['game']];
     if (clocked is ClockedGame) {
       // Something's due (a hand to deal or settle, a clock run out): the
@@ -893,6 +927,7 @@ class Referee {
     _seat(match, p);
     final paused = (match['paused'] as Map?)?.cast<String, Object?>();
     if (match['status'] != 'live' || paused == null) return match; // already decided
+    if (await _cardsGone(tx, match)) return match;
     final isDecider = paused['decider'] == p.uid;
     if (choice == 'end') {
       if (!isDecider) throw const RefereeError(403, 'The host decides');
@@ -929,6 +964,7 @@ class Referee {
     if (!left.contains(seat)) {
       // Still in. Back from a locked phone: the bot playing for you gets up.
       if (!_awayStandIn(match, seat)) return match;
+      if (await _cardsGone(tx, match)) return match;
       match['standIns'] = _standIns(match)..remove('$seat');
       (match['timeouts']! as List)[seat] = 0;
       _active(match, seat);
@@ -944,6 +980,7 @@ class Referee {
       }
       return match;
     }
+    if (await _cardsGone(tx, match)) return match;
     match['left'] = left..remove(seat);
     match['standIns'] = _standIns(match)..remove('$seat');
     (match['timeouts']! as List)[seat] = 0;
@@ -1265,6 +1302,16 @@ class Referee {
   }
 
   /// The full state (secret: only the referee reads it).
+  /// A live game so old that its cards ([_state]) have been tidied away (a
+  /// day without a move; Firestore may take them before the match itself):
+  /// it's over, stakes back. Saved here, when true.
+  Future<bool> _cardsGone(Tx tx, Doc match) async {
+    if (await tx.get('secrets/${match['id']}') != null) return false;
+    _end(match);
+    await _save(tx, match);
+    return true;
+  }
+
   static Future<Doc> _state(Tx tx, String id) async {
     final s = await tx.get('secrets/$id');
     if (s == null) throw const RefereeError(404, 'No such game');

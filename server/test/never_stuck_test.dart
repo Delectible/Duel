@@ -193,6 +193,20 @@ void main() {
     fail('never got that far');
   });
 
+  test('Blackjack: the only one still to bet gets up: the cards go out', () async {
+    Doc table() => store.docs['bj/main']!;
+    await ref.bjSit(ana, 'main');
+    await ref.bjSit(ben, 'main');
+    while (table()['phase'] != 'betting') {
+      now = now.add(const Duration(seconds: 12));
+      await ref.bjTick(ana, 'main');
+    }
+    await ref.bjBet(ana, 'main', 50);
+    expect(table()['phase'], 'betting');
+    await ref.bjLeave(ben, 'main');
+    expect(table()['phase'], isNot('betting'));
+  });
+
   // --- Rematches, votes and helpers -----------------------------------------
 
   /// A Hold'em game for 100 among ana, ben and cleo, played to its end.
@@ -279,6 +293,28 @@ void main() {
     await ref.checkParty(cleo, id);
     expect(store.docs['parties/$id']!['away'], isEmpty);
     expect((await ref.startMatch(ana, id, 'holdem'))['seats'], contains('cleo'));
+  });
+
+  test('a vote for a game that no longer fits never stops the vote', () async {
+    final p = await party([ana, ben]);
+    final id = p['id']! as String;
+    await ref.setMode(ana, id, 'vote');
+    await ref.vote(ana, id, 'connect4', stake: 100);
+    await ref.joinParty(cleo, p['code']! as String);
+    await ref.vote(ben, id, 'holdem', stake: 200);
+    // (Cleo is nearly broke: they play for what everyone has.)
+    await ref.wallet(cleo, id: 'x', delta: 50 - (store.docs['wallets/cleo']!['balance']! as int));
+    final m = (await ref.vote(cleo, id, 'connect4'))['match']! as Map;
+    expect(m['game'], 'holdem');
+    expect(m['stake'], lessThanOrEqualTo(50));
+  });
+
+  test('a game left for a day whose cards have gone is over, not waiting', () async {
+    final id = (await party([ana, ben]))['id']! as String;
+    final m = await ref.startMatch(ana, id, 'holdem', stake: 100);
+    now = now.add(const Duration(days: 1, hours: 1));
+    await store.transaction((tx) async => tx.delete('secrets/${m['id']}'));
+    expect((await ref.claimTimeout(ben, m['id']! as String))['status'], 'over');
   });
 
   test("a vote goes with the one who leaves", () async {

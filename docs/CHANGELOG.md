@@ -1008,6 +1008,11 @@ Made-up evenings on bad connections, the real app against the real referee:
 - [~] **96.15 Invites** didn't show on a phone whose clock runs ahead.
 - [~] **96.16 Back after ten minutes**: still counted as gone, so left out of
   the next game, till the next hello got through.
+- [~] **96.17 A vote for a game that no longer fits** (somebody joined since,
+  or hasn't the stake) failed each time: now the best-voted game that can
+  start does, for what everyone has.
+- [~] **96.18 Blackjack**: the cards wait for nobody who has just got up, and
+  a home table left for a day closes instead of "Reconnecting…" for ever.
 
 ### 95. After 1.18.1 (requested 2026-12-31)
 

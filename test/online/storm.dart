@@ -496,7 +496,7 @@ class Storm {
   void said(Phone p, String what, String error) {
     // (A move refused on a good line: in which game?)
     final key =
-        '$what: $error${what == 'move' && p.line.good && !p.line.deaf ? ' [good line, ${p.party.match?['game']}]' : ''}';
+        '$what: $error${what == 'move' && p.open && p.line.good && !p.line.deaf ? ' [good line, ${p.party.match?['game']}]' : ''}';
     errors[key] = (errors[key] ?? 0) + 1;
     note('${p.install} $what -> $error');
   }

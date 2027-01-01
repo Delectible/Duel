@@ -115,7 +115,11 @@ class OnlineBjController extends BjController {
   /// The referee stood you up for being away five minutes ([LeftTable]):
   /// its note (from the newest table heard), or null. The screen closes
   /// and says so.
-  Map<Object?, Object?>? get leftIdle => LeftTable.noteOf(_pending ?? _doc, service.uid);
+  Map<Object?, Object?>? get leftIdle =>
+      _tableGone ? const {} : LeftTable.noteOf(_pending ?? _doc, service.uid);
+
+  /// The home table itself is no more (a day with nobody there).
+  var _tableGone = false;
 
   /// The referee is sitting you out: your phone went quiet (back on its
   /// next check-in, which is now).
@@ -600,7 +604,12 @@ class OnlineBjController extends BjController {
               _notify();
             }
           },
-          onError: (Object _) {
+          onError: (Object e) {
+            if (_disposed) return;
+            if (e is OnlineError && e.status == 404) {
+              _tableGone = true;
+              return _notify();
+            }
             // (It never arrived: this phone hasn't shown up yet.)
             _shownUp = null;
             _troubled();
