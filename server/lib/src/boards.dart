@@ -20,7 +20,7 @@ extension Boards on Referee {
     // Sent again because its answer got lost (1.18.3): it's in already.
     final sent = (doc?['sent'] as Map?) ?? const {};
     final once = op['once'];
-    if (once is int && sent[p.uid] == once) return {...doc!, 'now': _now};
+    if (once is int && Referee._numbers(sent[p.uid]).contains(once)) return {...doc!, 'now': _now};
     // A party's board: everyone keeps their own score to begin with.
     final board = doc?['board'] is Map
         ? ScoreBoard.fromJson(doc!['board']! as Map)
@@ -55,7 +55,7 @@ extension Boards on Referee {
       'sent': {
         for (final e in sent.entries)
           if (members.contains(e.key)) '${e.key}': e.value,
-        if (once is int) p.uid: once,
+        if (once is int) p.uid: Referee._numbered(sent[p.uid], once),
       },
       'version': ((doc?['version'] as int?) ?? 0) + (op['op'] != null || doc == null ? 1 : 0),
     };

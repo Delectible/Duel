@@ -242,6 +242,13 @@ class TourneyGame extends ClockedGame {
   Doc? leave(Doc state, int seat) => state;
 
   @override
+  bool isOut(Doc state, int seat) {
+    if (state['t'] == null) return false;
+    final seats = _seats(state);
+    return seat < seats.length && _t(state).byId(seats[seat])?.place != null;
+  }
+
+  @override
   Doc rejoin(Doc state, int seat) {
     if (state['t'] == null) return state;
     final t = _t(state);

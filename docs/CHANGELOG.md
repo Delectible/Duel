@@ -1027,6 +1027,14 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.27 This batch's own mistakes** (a reader that saw only the
+  changes): a rematch or vote that needs someone whose phone has gone waits
+  for their yes (it took their stake); knocked out and back at the party
+  you're in the next game; a score or top-up sent again late counts once
+  (the last eight numbers are kept, `Referee._landed`); a gateway's 503 is
+  no answer (`NoAnswer`), so what must be heard is said again; a quiet party
+  asks the referee 21 times an hour, not 67. (`own_fixes_test.dart`, app and
+  server)
 - [~] **96.26 The screens of a game that stops under you** (third reader, nine
   faults): the party closed or the game ended while you were away is said,
   with a way out, in every game; Leave works with the line down (out at

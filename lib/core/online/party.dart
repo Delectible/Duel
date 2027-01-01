@@ -34,6 +34,15 @@ class OnlineError implements Exception {
   String toString() => message;
 }
 
+/// A gateway answered, not the referee (it's starting, or being replaced):
+/// like no answer at all, so what must be heard is said again.
+class NoAnswer implements Exception {
+  const NoAnswer();
+
+  @override
+  String toString() => OnlineError.unreachable;
+}
+
 /// What the app needs from the online side: who you are, live documents,
 /// and calls to the referee. [FirebaseBackend] in the app; tests use the
 /// real referee in memory.
@@ -914,7 +923,10 @@ class PartyService extends ChangeNotifier {
     if (p['mode'] == 'vote' && here.every(votes.containsKey)) {
       final v = votes[uid]! as Map;
       _again(
-        '${p['id']} $votes',
+        // (Not when each was cast: saying it again gives it a new time.)
+        '${p['id']} ${[
+          for (final u in here) '$u ${{...votes[u]! as Map}..remove('at')}',
+        ]}',
         () => vote(
           '${v['game']}',
           stake: v['stake'] as int? ?? 0,
@@ -1740,7 +1752,7 @@ class PartyService extends ChangeNotifier {
     final now = _clock(), asked = _partyAskedAt;
     final quiet = now.difference(_partyHeard).inSeconds;
     if (quiet < lobbyQuiet.inSeconds) return;
-    final wait = (quiet ~/ 2).clamp(lobbyQuiet.inSeconds, 60);
+    final wait = (quiet ~/ 2).clamp(lobbyQuiet.inSeconds, playing ? 60 : 300);
     if (asked != null && now.difference(asked).inSeconds < wait) return;
     _partyAskedAt = now;
     unawaited(hello(force: true));
@@ -2000,6 +2012,7 @@ class _Heard implements OnlineBackend {
         _party._reached();
       }
       Oops.callFailed(path, e);
+      if (status == 502 || status == 503 || status == 504) throw const NoAnswer();
       rethrow;
     } on Object catch (e) {
       _party._troubled();

@@ -19,20 +19,24 @@ class PartyDoc {
   final void Function(Doc d) heard;
 
   StreamSubscription<Doc?>? _sub;
-  Timer? _again;
+  Timer? _again, _lasts;
   var _closed = false;
   var _wait = Duration.zero;
 
   void _listen() {
     _sub = party.backend.watch(path).listen((d) {
       if (d == null || _closed) return;
-      _wait = Duration.zero;
+      // (A kept copy comes first, also of one that's then refused: only a
+      // listener that lasts counts.)
+      _lasts ??= Timer(const Duration(seconds: 20), () => _wait = Duration.zero);
       heard(d);
     }, onError: (Object _) => _broke());
   }
 
   void _broke() {
     if (_closed) return;
+    _lasts?.cancel();
+    _lasts = null;
     unawaited(_sub?.cancel());
     _again?.cancel();
     _again = Timer(_wait, () async {
@@ -51,6 +55,7 @@ class PartyDoc {
 
   void dispose() {
     _closed = true;
+    _lasts?.cancel();
     _again?.cancel();
     unawaited(_sub?.cancel());
   }

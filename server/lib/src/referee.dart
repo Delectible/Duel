@@ -482,10 +482,18 @@ class Referee {
         // One they can play as they are now (somebody may have come or gone
         // since it was voted for), if there is one.
         await _tidyParty(tx, party);
+        // And nobody's dealt into a game (and its stake) without their own
+        // vote: a game that needs someone whose phone has gone waits for them.
+        final bots = ((party['bots'] as List?) ?? const []).length;
+        bool agreed(String g) => _seatedMembers(party, onlineGames[g]!, bots).every(votes.containsKey);
         final can = [
           for (final g in tally.keys)
-            if (_canPlay(party, g)) g,
+            if (_canPlay(party, g) && agreed(g)) g,
         ];
+        if (can.isEmpty && !tally.keys.every(agreed)) {
+          _put(tx, 'parties/$partyId', party);
+          return party;
+        }
         final among = can.isEmpty ? tally.keys.toList() : can;
         final most = among.map((g) => tally[g]!).reduce(max);
         final top = (among.where((g) => tally[g] == most).toList()..sort());
@@ -500,7 +508,6 @@ class Referee {
         var all = forIt.map((v) => (v as Map)['stake'] as int).reduce(min);
         if (all > 0) {
           await _warm(tx, [for (final m in members) 'wallets/$m']);
-          final bots = ((party['bots'] as List?) ?? const []).length;
           for (final m in _seatedMembers(party, onlineGames[pick]!, bots)) {
             all = min(all, max(0, (await tx.get('wallets/$m'))?['balance'] as int? ?? 0));
           }
@@ -750,7 +757,20 @@ class Referee {
   /// Whether [uid]'s last move at [table] (a match, or a shared table) was
   /// the one numbered [once]: it's in, and only its answer got lost.
   static bool _landed(Doc table, String uid, int? once) =>
-      once != null && (table['sent'] as Map?)?[uid] == once;
+      once != null && _numbers((table['sent'] as Map?)?[uid]).contains(once);
+
+  /// The last few numbered calls of one person (an older referee kept only
+  /// the very last): one sent again may come after the next has landed.
+  static List<int> _numbers(Object? sent) => switch (sent) {
+    final int one => [one],
+    final List<Object?> many => many.cast<int>(),
+    _ => const [],
+  };
+
+  static List<int> _numbered(Object? sent, int once) {
+    final all = [..._numbers(sent), once];
+    return all.sublist(max(0, all.length - 8));
+  }
 
   static void _land(Doc table, String uid, int? once) {
     if (once == null) return;
@@ -759,7 +779,7 @@ class Referee {
     table['sent'] = {
       for (final e in ((table['sent'] as Map?) ?? const {}).entries)
         if (here(e.key)) '${e.key}': e.value,
-      uid: once,
+      uid: _numbered((table['sent'] as Map?)?[uid], once),
     };
   }
 
@@ -862,6 +882,7 @@ class Referee {
     if (_awayStandIn(match, seat)) match['standIns'] = _standIns(match)..remove('$seat');
     final left = ({..._left(match), seat}.toList()..sort());
     match['left'] = left;
+    if (game.isOut(before, seat)) match['outFirst'] = {...?(match['outFirst'] as List?), seat}.toList();
     final seats = (match['seats']! as List).cast<String>();
     final bots = match['bots']! as List;
     final people = [
@@ -1088,11 +1109,25 @@ class Referee {
     if (!people.contains(p.uid)) throw const RefereeError(409, 'You left that game');
     final away = (party['away'] as List?) ?? const [];
     final absent = people.any((u) => !votes.contains(u));
-    if (asks || people.any((u) => !votes.contains(u) && !away.contains(u))) {
+    var waits = asks || people.any((u) => !votes.contains(u) && !away.contains(u));
+    if (!waits && absent) {
+      // A game that needs the one whose phone has gone waits for them: no
+      // stake is taken from someone who never said yes.
+      if (await _tidyParty(tx, party)) _put(tx, 'parties/${party['id']}', party);
+      final partyBots = ((party['bots'] as List?) ?? const []).length;
+      waits = _seatedMembers(party, game, partyBots).any((u) => people.contains(u) && !votes.contains(u));
+    }
+    // (Knocked out, back at the party and waiting: in the next one too.)
+    final sat = ((match['outFirst'] as List?) ?? const []).toSet().intersection(_left(match).toSet());
+    if (waits) {
       // Still waiting. Asking the host: the host hears who's asking (their
       // notice in the app; a push while they're away).
       if (fresh && asks) _rematchPush(tx, match, party);
-    } else if (absent || _joinedSince(party, game, allSeats)) {
+    } else if (absent ||
+        _joinedSince(party, game, [
+          for (final (i, s) in allSeats.indexed)
+            if (!sat.contains(i)) s,
+        ])) {
       // (Or someone's phone has gone: a game for everyone who's here.)
       // Someone joined the party during the game (they watched it): the
       // rematch is a new game for the whole party, them included.
