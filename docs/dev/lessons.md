@@ -156,3 +156,18 @@ Darkroom) are in `docs/method/LESSONS.md`.
   that passes on its own can fail there. A phone's screen video settles what
   "stutter" means: measure the shift between frames (a wide search window, or
   big jumps come out wrong).
+
+- **Online, "no answer" is not "no"** (1.18.3, the never-stuck deep dive). A
+  call that got no answer may have landed: give it a number, ask the referee
+  where you are, and send it again until it's heard. Nearly every stuck party
+  came from the phone and the referee each being sure of something else.
+- **Made-up evenings find what tests for one thing don't**, and every fix made
+  the next kind of fault visible. What found the most: storms with seeds
+  (`storm.dart`), then somebody reading it all without knowing the findings.
+  Keep the tester as complete as the app: twice it reported a fault that was a
+  service it didn't imitate.
+- **Ask of every rule: and if they're already out?** Out of chips, out of the
+  party, away with a bot in the seat: three different things, and most bugs
+  were one being taken for another.
+- **Anything paid once needs one name on all your devices**: a flag on each
+  device pays twice.

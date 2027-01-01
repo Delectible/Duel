@@ -110,3 +110,8 @@ everyone's app.
    `test/tabletop/shared_tools_test.dart` (`both(..., app: true)` gives
    each its own party, `HelperWatcher` and size); the referee's ops in
    `server/test/`; the desktop sizes in `test/desktop_test.dart`.
+
+A helper's document is followed with `PartyDoc` (`core/online/party_doc.dart`),
+never with a bare `watch`: the rules refuse one that isn't there yet, which ends
+the listener for good. Changes that mustn't count twice go through
+`PartyService.callOnce`.
