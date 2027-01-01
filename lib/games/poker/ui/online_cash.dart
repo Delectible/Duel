@@ -195,7 +195,7 @@ class OnlineCashController extends PokerController {
   bool get _movedOn => _dealtNo != null && _handNo != _dealtNo;
 
   /// Chips you'd leave with now (mid-hand: what's not in the pot).
-  int get yourChips => handPlayer(0)?.stack ?? game.players[0].stack;
+  int get yourChips => handPlayer(0)?.stack ?? state.seats[mySeat]?.stack ?? 0;
 
   /// Top-up waiting for the next hand, as the server has it.
   int get pendingTopUp => state.seats[mySeat]?.topUp ?? 0;

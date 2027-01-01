@@ -140,6 +140,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     asked about, never the one that started while the question was up.
   - *A game screen whose match isn't the party's any more* shows `GameGone`
     (over, and the way back). Every new online screen needs it.
+  - *`link.waiting` is set on your own turn too*: when your clock runs out the
+    referee's move for you must be heard.
   - *502 / 503 / 504 is no answer* (`NoAnswer`), not the referee's no.
   - *A call that mustn't count twice* (top-ups, score changes) goes through
     `PartyService.callOnce`; sitting down and getting up at a shared table

@@ -285,11 +285,12 @@ class FishController extends ChangeNotifier implements Resumable {
       // The server's next move (yours too, if it played for you).
       final m = link.next();
       if (m == null) {
-        if (!isYou(p)) link.waiting = _step;
+        link.waiting = _step;
         return;
       }
       _after(isYou(p) ? 0 : 800, () {
         link.took(m);
+        selected = null;
         if (m['kind'] == 'ask') {
           _ask(p, link.local(m['target']! as int), m['rank']! as int);
         } else {
@@ -334,7 +335,9 @@ class FishController extends ChangeNotifier implements Resumable {
     }
     // What they hold is the referee's to say: the question goes at once,
     // the answer when it's here (and the question has had its beat).
-    link!.ask(move);
+    link!
+      ..waiting = null
+      ..ask(move);
     _question(0, target, rank);
     void answer() {
       final m = link.next();

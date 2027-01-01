@@ -37,6 +37,7 @@ class OnlineLink {
       _viewSeat = party.seat < 0 ? party.viewSeat : party.seat {
     party.addListener(_changed);
     Away.notifier.addListener(_awayChanged);
+    party.absent.addListener(_absentChanged);
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
     open.add(this);
   }
@@ -251,6 +252,7 @@ class OnlineLink {
   /// refused the screen is rebuilt from the server's state ([onReset]).
   void send(Doc move) {
     if (watching) return;
+    waiting = null;
     cursor++;
     unawaited(
       party.move(move).then((e) {
@@ -310,6 +312,13 @@ class OnlineLink {
     if (!_wasAway) return;
     _wasAway = false;
     // What happened meanwhile may still be on its way: watch a few seconds.
+    _backAt = party.clockNow;
+    _jumpIfBehind();
+  }
+
+  /// "I'm here" after a while away from the table: where it stands now.
+  void _absentChanged() {
+    if (_disposed || party.absent.value) return;
     _backAt = party.clockNow;
     _jumpIfBehind();
   }
@@ -389,6 +398,7 @@ class OnlineLink {
     open.remove(this);
     _tick.cancel();
     Away.notifier.removeListener(_awayChanged);
+    party.absent.removeListener(_absentChanged);
     party.removeListener(_changed);
   }
 }

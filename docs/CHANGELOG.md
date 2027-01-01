@@ -1027,6 +1027,13 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.30 An evening played by hand** (sixth reader, real taps): Crazy
+  Eights, Go Fish, Blitz and Spades go on when the clock ran out and the
+  referee played for you (the table stayed at "Your turn"); "Cash out?" while
+  sitting out says your chips, not 0; home says who picks (a vote, anyone, the
+  host); a tied vote says what the coin chose; a win by the bot in the seat you
+  left isn't yours tonight; Spades of four friends is "Teams of two"; "I'm
+  here" brings the table up to date at once. (`evening_test.dart`)
 - [~] **96.29 What those fixes broke** (fifth reader, only the changes): the
   referee's own "new games are paused" reads as its words again, not as a bad
   connection; someone knocked out is only put in the next game when it has no

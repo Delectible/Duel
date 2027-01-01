@@ -392,8 +392,9 @@ Future<void> pushGame(NavigatorState nav, PartyService party, Widget Function(Pa
   );
   // A jump (a notification, say) opens over it, never closes it.
   Jump.keep(route);
-  // A game that's new to you: where the rules are, in passing.
-  firstGameHint(nav, party.account, party.match?['game'] as String?);
+  // A tied vote: what the coin chose. Else a game that's new to you: where
+  // the rules are, in passing.
+  if (!tieHint(nav, party)) firstGameHint(nav, party.account, party.match?['game'] as String?);
   Arrival.seen();
   return nav.push(route).whenComplete(() {
     if (!built) party.onScreen = false;

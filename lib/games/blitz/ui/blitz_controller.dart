@@ -345,7 +345,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
       // The server's next move (yours too, if it played for you).
       final m = link.next();
       if (m == null) {
-        if (!isYou(p)) link.waiting = _step;
+        link.waiting = _step;
         return;
       }
       _after(isYou(p) ? 0 : 800 + _rng.nextInt(400), () {

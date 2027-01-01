@@ -233,12 +233,29 @@ void firstGameHint(NavigatorState nav, Account account, String? gameId) {
   final tip = 'hint.${game.id}';
   if (account.sawTip(tip)) return;
   account.tipShown(tip);
+  _hint(nav, 'New to ${game.name}? Rules');
+}
+
+/// The vote behind the game now opening was a tie: which ones, in the same
+/// slim line. True if it was (said once a game).
+bool tieHint(NavigatorState nav, PartyService party) {
+  final vote = party.lastVote, match = party.match;
+  if (vote == null || match == null || vote['tossed'] != true || vote['match'] != match['id']) return false;
+  if (_tieSaid == match['id'] || (match['version'] as int? ?? 0) > 3) return false;
+  _tieSaid = match['id'];
+  _hint(nav, 'A tie: the coin chose ${gameById(vote['game'] as String?)?.name ?? 'this one'}');
+  return true;
+}
+
+Object? _tieSaid;
+
+void _hint(NavigatorState nav, String text) {
   final overlay = nav.overlay;
   if (overlay == null) return;
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (context) => _Hint(
-      text: 'New to ${game.name}? Rules',
+      text: text,
       onDone: () {
         if (entry.mounted) entry.remove();
         entry.dispose();

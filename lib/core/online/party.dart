@@ -188,6 +188,9 @@ class PartyService extends ChangeNotifier {
   /// tab, "Are you still here?"): a bot holds your seat meanwhile.
   final ValueListenable<bool> _absent;
 
+  /// Not at the table though the app is open ("Are you still here?").
+  ValueListenable<bool> get absent => _absent;
+
   String? uid;
   Doc? party;
   Doc? match;

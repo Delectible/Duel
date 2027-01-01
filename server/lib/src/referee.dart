@@ -593,6 +593,10 @@ class Referee {
       avatars: (party['avatars'] as Map?) ?? const {},
     );
     party['matchId'] = match['id'];
+    // (The vote that chose it says so: phones tell of a tie once.)
+    if (party['lastVote'] case final Map<Object?, Object?> v when v['match'] == null) {
+      party['lastVote'] = {...v, 'match': match['id']};
+    }
     _nowPlaying(party, match);
     // A game for the party: the helper that was open closes.
     _endHelper(party, 'game');

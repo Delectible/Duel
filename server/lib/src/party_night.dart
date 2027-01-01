@@ -54,9 +54,11 @@ extension PartyNight on Referee {
     };
     final seats = (match['seats'] as List?) ?? const [];
     final bots = (match['bots'] as List?) ?? const [];
+    final left = (match['left'] as List?) ?? const [];
     final won = <String>{
       for (final i in winners)
-        if (i >= 0 && i < seats.length) i < bots.length && bots[i] != null ? botsKey : '${seats[i]}',
+        if (i >= 0 && i < seats.length)
+          (i < bots.length && bots[i] != null) || left.contains(i) ? botsKey : '${seats[i]}',
     };
     for (final k in won) {
       wins[k] = (wins[k] is int ? wins[k]! as int : 0) + 1;

@@ -171,6 +171,7 @@ class EightsController extends ChangeNotifier implements Resumable {
       final caughtUp = link.cursor < link.moves.length;
       for (var m = link.next(); m != null; m = link.next()) {
         link.took(m);
+        pendingEight = null;
         _apply(m);
       }
       draws.clear();
@@ -255,11 +256,12 @@ class EightsController extends ChangeNotifier implements Resumable {
       // The server's next move (yours too, if it played for you).
       final m = link.next();
       if (m == null) {
-        if (!isYou(p)) link.waiting = _step;
+        link.waiting = _step;
         return;
       }
       _after(isYou(p) ? 0 : 700 + _rng.nextInt(500), () {
         link.took(m);
+        pendingEight = null;
         _apply(m);
         _afterMove();
       });

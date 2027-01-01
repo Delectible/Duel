@@ -173,6 +173,8 @@ class _SpadesScreenState extends State<SpadesScreen> {
         ? _c.teams
               ? 'Teams of two'
               : 'One on one'
+        : _c.link != null
+        ? (_c.teams ? 'Teams of two' : 'One on one')
         : widget.bots == 3
         ? 'You + partner vs 2 bots'
         : 'You vs 1 bot';

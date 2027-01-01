@@ -57,6 +57,14 @@ import '../../core/session/places.dart';
 
 /// The connection bar, then the games. Games that don't fit the table
 /// (you + bots, or your party) are greyed out.
+/// Who chooses the party's next game, as home says it.
+String _whoPicks(PartyService party) => switch (party.mode) {
+  'vote' =>
+    party.votes.isEmpty ? 'vote for a game' : '${party.votes.length} of ${party.members.length} voted',
+  'first' => 'anyone can pick a game',
+  _ => party.isHost ? 'you pick the game' : '${party.hostName} picks the game',
+};
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, this.dailyStreak = false});
 
@@ -159,7 +167,7 @@ class _HomePage extends StatelessWidget {
               ? 'Getting back to your party… Tap Bots to play without it.'
               : setup.partySize < 2
               ? 'Party of ${setup.partySize}: invite a friend to play'
-              : 'Party of ${setup.partySize} · ${setup.party!.isHost ? 'you pick the game' : '${setup.party!.hostName} picks the game'}',
+              : 'Party of ${setup.partySize} · ${_whoPicks(setup.party!)}',
           style: Toon.text(15, weight: FontWeight.w500, color: Toon.muted),
         ),
       ],

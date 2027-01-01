@@ -193,7 +193,7 @@ class SpadesController extends ChangeNotifier implements Resumable {
     if (link == null) return false;
     final m = link.next();
     if (m == null) {
-      if (!isYou(p)) link.waiting = _step;
+      link.waiting = _step;
       return true;
     }
     _after(isYou(p) ? 0 : 700, () {
