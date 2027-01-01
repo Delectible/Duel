@@ -780,6 +780,7 @@ class PartyService extends ChangeNotifier {
   /// Becoming another player ([Social.become]): no pips move meanwhile.
   var switching = false;
 
+  Timer? _walletAgain;
   var _walletBreaks = 0;
 
   void _watchWallet() {
@@ -794,7 +795,7 @@ class PartyService extends ChangeNotifier {
             // Broke: listened to again, later each time.
             final broke = _walletSub;
             unawaited(broke?.cancel());
-            Timer(Duration(seconds: min(3 << min(_walletBreaks++, 5), 60)), () {
+            _walletAgain = Timer(Duration(seconds: min(3 << min(_walletBreaks++, 5), 60)), () {
               if (_walletSub != broke) return;
               _walletSub = null;
               _watchWallet();
@@ -2017,6 +2018,7 @@ class PartyService extends ChangeNotifier {
     _relistenParty?.cancel();
     _away.removeListener(_awayChanged);
     account.removeListener(_accountChanged);
+    _walletAgain?.cancel();
     unawaited(_walletSub?.cancel());
     unawaited(_partySub?.cancel());
     unawaited(_matchSub?.cancel());

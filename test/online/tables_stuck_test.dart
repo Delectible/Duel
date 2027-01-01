@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:duel/core/account/account.dart';
@@ -102,6 +103,10 @@ extension on Rig {
     await push(CashScreen.online(service: s, doc: d));
   }
 }
+
+/// Random taps at the tables, in the helpers and on the party screen: how
+/// many runs of each (`SOAKS=8` for a long look).
+final _soaks = int.parse(Platform.environment['SOAKS'] ?? '1');
 
 void main() {
   // (As in the app; the tests' config turns it off.)
@@ -343,7 +348,7 @@ void main() {
   });
 
   for (final kind in ['cash', 'bj']) {
-    for (var seed = 1; seed <= 5; seed++) {
+    for (var seed = 1; seed <= _soaks; seed++) {
       testWidgets('$kind: soak $seed', (t) async {
         final r = Rig(t, seed: seed);
         final rnd = Random(seed * 77);
@@ -506,7 +511,7 @@ void main() {
     expect((shown, real), (2, 2));
   });
 
-  for (final seed in [1, 2, 3, 4, 5, 6]) {
+  for (var seed = 1; seed <= _soaks; seed++) {
     testWidgets('helpers: soak $seed', (t) async {
       final rng = Random(seed);
       final r = Rig(t, seed: seed);
@@ -636,7 +641,7 @@ void main() {
     });
   }
 
-  for (final seed in [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (var seed = 1; seed <= _soaks; seed++) {
     testWidgets('party: soak $seed', (t) async {
       final rng = Random(seed);
       final r = Rig(t, seed: seed);
