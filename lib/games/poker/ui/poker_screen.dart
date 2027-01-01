@@ -2,6 +2,7 @@ import 'package:duel/core/theme/desktop.dart';
 import 'dart:async';
 import 'dart:math';
 
+import '../../../core/online/online_link.dart';
 import '../../../core/session/auto_skip.dart';
 import 'package:flutter/material.dart';
 import '../../../features/settings/sound_controls.dart';
@@ -220,7 +221,8 @@ class _PokerScreenState extends State<PokerScreen> {
   void _follow() {
     final m = widget.party?.match;
     final id = m?['id'];
-    if (m == null || !mounted) return;
+    if (!mounted) return;
+    if (m == null) return setState(() {});
     if (id != _matchId) {
       _rebuild();
       return;
@@ -589,9 +591,15 @@ class _PokerScreenState extends State<PokerScreen> {
     if (party != null) {
       // Still in: what happens depends on who's left (see leaveNote). The
       // stake goes, and comes back if you rejoin.
+      final id = _matchId;
       if (party.inGame && _c.phase != TablePhase.finished) {
         if (!await confirmLeave(context, _ticket, online: leaveNote(party))) return;
-        await party.forfeit(stake: _ticket.stake);
+        // (On to the next one while the question was up: that one stays.)
+        if (party.inGame && party.match?['id'] != id) return;
+        await party.forfeit(stake: _ticket.stake, of: id);
+      } else if (party.inGame) {
+        // Out already, the others play on: you just go.
+        await party.forfeit(of: id);
       }
       if (mounted) await toParty(context);
       return;
@@ -647,6 +655,7 @@ class _PokerScreenState extends State<PokerScreen> {
   Widget build(BuildContext context) {
     final party = widget.party;
     if (party == null) return _screen(context);
+    if (party.match == null && _c.phase != TablePhase.finished) return GameGone(party: party);
     // Online and still playing this match: the screen stays on.
     return ListenableBuilder(
       listenable: party,

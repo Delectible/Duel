@@ -16,6 +16,7 @@ import '../../../core/table/table_bits.dart';
 import '../../../core/theme/sight.dart';
 import '../../../core/theme/toon.dart';
 import 'package:duel_engine/four_in_a_row/four_in_a_row.dart';
+import '../../../core/online/online_link.dart';
 import '../../../core/online/party.dart';
 import '../../../features/party/party_call.dart';
 import '../../../core/online/reconnecting.dart';
@@ -212,7 +213,10 @@ class _RowScreenState extends State<RowScreen> {
     final online = _online;
     if (online != null) {
       if (online.live && !online.watching) {
+        final id = online.matchId;
         if (!await confirmLeave(context, _ticket, online: '${_c.bot.name} wins if you go.')) return;
+        // (On to the next one while the question was up: that one stays.)
+        if (!mounted || online.matchId != id) return;
         await online.forfeit();
       }
       // Back to the party: home, still together.
@@ -233,7 +237,12 @@ class _RowScreenState extends State<RowScreen> {
       listenable: party,
       builder: (context, child) => KeepAwake(
         on: party.inGame || party.watching,
-        child: _watching ? WatchingScope(child: child!) : child!,
+        // (The party closed, or moved on, under a game still going.)
+        child: party.match == null && (_online?.live ?? false)
+            ? GameGone(party: party)
+            : _watching
+            ? WatchingScope(child: child!)
+            : child!,
       ),
       child: _screen(context),
     );
@@ -399,6 +408,7 @@ class _RowScreenState extends State<RowScreen> {
     final subtitle = switch (online?.reason) {
       'timeout' => won ? '$name ran out of time.' : 'You ran out of time.',
       'forfeit' => won ? '$name gave up.' : 'You gave up.',
+      'ended' => 'The game was ended.',
       _ =>
         _c.draw
             ? 'The board filled up.'
@@ -408,7 +418,11 @@ class _RowScreenState extends State<RowScreen> {
     };
     return GameOverCard(
       face: _c.draw || won ? _c.you : _c.bot,
-      title: _c.draw ? "It's a draw" : (won ? 'You won!' : '$name won'),
+      title: online?.reason == 'ended'
+          ? 'Game ended'
+          : _c.draw
+          ? "It's a draw"
+          : (won ? 'You won!' : '$name won'),
       subtitle: subtitle,
       ticket: _ticket,
       won: won,

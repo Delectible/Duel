@@ -24,6 +24,7 @@ import 'spades_controller.dart';
 import '../../../core/online/online_link.dart';
 import '../../../core/online/watching.dart';
 import '../../../core/online/party.dart';
+import '../../../features/party/lobby.dart';
 import '../../../features/party/party_call.dart';
 import '../../../core/web/desktop.dart';
 
@@ -311,9 +312,27 @@ class _PartnerPickerState extends State<PartnerPicker> {
     );
   }
 
+  /// You're in this game already: leaving it asks, like at the table.
+  Future<void> _leave() async {
+    if (party.inGame) {
+      final id = party.match?['id'] as String?, stake = party.match?['stake'] as int? ?? 0;
+      final ok = await askToon(
+        context,
+        title: 'Leave the game?',
+        body: '${leaveNote(party)}${stake > 0 ? ' Your stake goes with it.' : ''}',
+        no: 'Stay',
+        yes: 'Leave',
+      );
+      if (!ok || (party.inGame && party.match?['id'] != id)) return;
+      await party.forfeit(stake: stake, of: id);
+    }
+    if (mounted) await toParty(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final m = party.match!;
+    final m = party.match;
+    if (m == null) return GameGone(party: party);
     final names = (m['names']! as List).cast<Object?>();
     final mine = m['turn'] == party.seat;
     final turn = m['turn'] as int?;
@@ -375,11 +394,7 @@ class _PartnerPickerState extends State<PartnerPicker> {
                       ),
                     ],
                     const SizedBox(height: 10),
-                    ToonButton(
-                      color: Toon.card,
-                      onPressed: () => toParty(context),
-                      child: const Text('Back to party'),
-                    ),
+                    ToonButton(color: Toon.card, onPressed: _leave, child: const Text('Back to party')),
                   ],
                 ),
               ),

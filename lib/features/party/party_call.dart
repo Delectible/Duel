@@ -19,6 +19,7 @@ Future<bool> takeSeat(BuildContext context, String what) async {
   final party = PartyScope.read(context);
   if (party == null || !party.inGame) return true;
   final game = gameName(party.match?['game'] as String?);
+  final id = party.match?['id'] as String?;
   final stake = party.match?['stake'] as int? ?? 0;
   final ok = await askToon(
     context,
@@ -28,7 +29,7 @@ Future<bool> takeSeat(BuildContext context, String what) async {
     yes: 'Leave',
   );
   if (!ok) return false;
-  await party.forfeit(stake: stake);
+  await party.forfeit(stake: stake, of: id);
   return true;
 }
 

@@ -326,7 +326,11 @@ class PartyService extends ChangeNotifier {
   bool get playing => match != null && match!['status'] == 'live';
 
   /// Seats whose person left the game (a bot may be sitting in).
-  List<int> get leftSeats => [...((match?['left'] as List?) ?? const []).cast<int>()];
+  List<int> get leftSeats => [
+    ...((match?['left'] as List?) ?? const []).cast<int>(),
+    // (Yours, though the referee hasn't heard it yet.)
+    if (_walkedOut != null && _walkedOut == match?['id'] && seat >= 0) seat,
+  ];
 
   /// You're seated in the live game and playing (not left).
   bool get inGame => playing && seat >= 0 && !leftSeats.contains(seat);
@@ -1379,16 +1383,62 @@ class PartyService extends ChangeNotifier {
   }
 
   /// Leaves the game. [stake] went with it (it counts again if you [rejoin]).
-  Future<String?> forfeit({int stake = 0}) {
-    final m = match;
-    _quitHere = m?['id'] as String?;
-    if (m != null && stake > 0) account.leftGame(m['id']! as String, '${m['game']}', stake);
-    return _matchCall('forfeit');
+  /// [of]: the match asked about: if it's over and another has started, that
+  /// one stays. With the line down you're out all the same, and the referee
+  /// is told as soon as it can be.
+  Future<String?> forfeit({int stake = 0, String? of}) {
+    final m = match, id = m?['id'] as String?;
+    if (m == null || (of != null && of != id)) return Future.value();
+    _quitHere = id;
+    if (stake > 0) account.leftGame(id!, '${m['game']}', stake);
+    return _run(() async {
+      if (watching) return;
+      try {
+        await _matchSend(m, 'forfeit', const {});
+      } on OnlineError {
+        rethrow;
+      } on Object {
+        if (!playing || match?['id'] != id) return;
+        _walkedOut = id;
+        unawaited(_tellLeft(m));
+      }
+    });
+  }
+
+  /// The game this player walked out of with the line down.
+  String? _walkedOut;
+
+  Future<void> _tellLeft(Doc m) async {
+    final id = m['id'];
+    bool still() => !_disposed && _walkedOut == id && playing && match?['id'] == id;
+    for (var wait = _firstWait; still(); wait = _longer(wait)) {
+      await Future<void>.delayed(wait);
+      if (!still()) break;
+      try {
+        await _matchSend(m, 'forfeit', const {});
+        break;
+      } on OnlineError {
+        break;
+      } on Object {
+        // Still no line.
+      }
+    }
+    if (_walkedOut == id) _walkedOut = null;
+    _notify();
   }
 
   /// Back into the game you left: your seat as it stands.
   Future<String?> rejoin() async {
     final id = match?['id'] as String?;
+    if (_walkedOut != null && _walkedOut == id) {
+      _walkedOut = null;
+      if (!leftSeats.contains(seat)) {
+        // The referee never knew.
+        account.takeBack(id!);
+        _notify();
+        return null;
+      }
+    }
     final error = await _matchCall('rejoin');
     if (error == null && id != null) account.takeBack(id);
     return error;

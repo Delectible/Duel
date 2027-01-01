@@ -12,7 +12,7 @@ import '../account/account.dart';
 import '../account/stake.dart';
 import '../avatars/faces.dart';
 import '../table/table_bits.dart';
-import '../theme/controls.dart';
+import '../theme/toon.dart';
 import 'party.dart';
 import 'reconnecting.dart';
 import '../session/away.dart';
@@ -361,8 +361,11 @@ class OnlineLink {
   /// Leaving mid-game: say what happens, forfeit, back to the party.
   Future<void> leave(BuildContext context, StakeTicket ticket, {required bool over}) async {
     if (party.inGame && !over) {
+      final id = _matchId;
       if (!await confirmLeave(context, ticket, online: leaveNote(party))) return;
-      await party.forfeit(stake: ticket.stake);
+      // (On to the next one while the question was up: that one stays.)
+      if (party.inGame && party.match?['id'] != id) return;
+      await party.forfeit(stake: ticket.stake, of: id);
     }
     if (context.mounted) await toParty(context);
   }
@@ -438,7 +441,8 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
 
   void _follow() {
     final m = party.match;
-    if (!mounted || m == null || m['game'] != widget.gameId) return;
+    if (!mounted) return;
+    if (m == null || m['game'] != widget.gameId) return setState(() {});
     if (m['id'] != _matchId) {
       _matchId = m['id'] as String?;
       _link?.dispose();
@@ -477,7 +481,7 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
 
   /// Out of step with the server: a fresh table from its state.
   void _reset() {
-    if (!mounted) return;
+    if (!mounted || party.match?['id'] != _matchId) return;
     setState(() {
       _link?.dispose();
       _link = OnlineLink(party)
@@ -503,10 +507,12 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
   Widget build(BuildContext context) {
     final link = _link, ticket = _ticket;
     if (link == null || ticket == null) return const Scaffold(body: SizedBox.shrink());
+    if (party.match?['id'] != _matchId && link.live) return GameGone(party: party);
     // Your cards are on their way.
     if (!link.dealt) return const Scaffold(body: Center(child: ToonSpinner()));
     if (link.watching) return _watch(link, ticket);
-    final m = party.match;
+    // (As it last was, if the party has closed since.)
+    final m = link._match;
     final r = (m?['result'] as Map?) ?? const {};
     final early =
         m?['id'] == _matchId && m?['status'] == 'over' && r['reason'] != 'won' && r['reason'] != 'draw';
@@ -637,4 +643,37 @@ class _DelayedState extends State<_Delayed> {
 
   @override
   Widget build(BuildContext context) => _shown ? widget.child : const SizedBox.shrink();
+}
+
+/// The party closed (or moved on) under a game that was still going.
+class GameGone extends StatelessWidget {
+  const GameGone({super.key, required this.party});
+
+  final PartyService party;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ToonBox(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('This game is over', style: Toon.text(24, weight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(party.inParty ? 'The party has moved on.' : 'The party has closed.', style: Toon.text(16)),
+              const SizedBox(height: 14),
+              ToonButton(
+                key: const Key('gone leave'),
+                color: Toon.green,
+                onPressed: () => toParty(context),
+                child: const Text('Back to party'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

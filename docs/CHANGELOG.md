@@ -1027,6 +1027,14 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.26 The screens of a game that stops under you** (third reader, nine
+  faults): the party closed or the game ended while you were away is said,
+  with a way out, in every game; Leave works with the line down (out at
+  once, the referee told when it can be) and never touches the rematch that
+  started while it asked; out of hold'em or picking Spades partners, leaving
+  really leaves; an ended Four in a Row has no winner; a buy-in whose answer
+  was lost seats you; a lost party dice roll is sent again.
+  (`test/online/screens_stuck_test.dart`)
 - [~] **96.25 From one party straight into another**: the first one's game no
   longer stays on the phone, and a slow answer never puts older party news
   over newer. Left on one device and joined again on the other: both follow.

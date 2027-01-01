@@ -74,18 +74,24 @@ class SharedTool extends ChangeNotifier {
   }
 
   Future<void> _last = Future.value();
+  int _sends = 0;
 
   /// The host's phone tells the party (in order; a lost one is overtaken
   /// by the next).
   void send(Map<String, Object?> s) {
     final pid = party?.party?['id'] as String?;
     if (pid == null || !host) return;
+    final mine = ++_sends;
     _last = _last.then((_) async {
-      try {
-        await party!.signedIn();
-        await party!.backend.call('/v1/tools/$pid', {'tool': tool, 'state': s});
-      } on Object {
-        // The next change sends everything again.
+      for (var go = 0; go < 4 && !_disposed && mine == _sends; go++) {
+        if (go > 0) await Future<void>.delayed(Duration(seconds: go * 2));
+        try {
+          await party!.signedIn();
+          await party!.backend.call('/v1/tools/$pid', {'tool': tool, 'state': s});
+          return;
+        } on Object {
+          // Again in a moment, unless a newer one has everything.
+        }
       }
     });
   }

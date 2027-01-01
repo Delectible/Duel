@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:duel_engine/poker/poker_hand.dart' show PokerVariant;
 import 'package:duel_engine/poker/tournament.dart';
+import '../../../core/online/online_link.dart';
 import '../../../core/account/account.dart';
 import '../../../core/account/stake.dart';
 import '../../../core/avatars/faces.dart';
@@ -309,7 +310,8 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
   void _follow() {
     if (!mounted) return;
     final m = party.match;
-    if (m == null || m['game'] != 'tourney' || tourneyOf(m) == null) return;
+    if (m == null) return setState(() {});
+    if (m['game'] != 'tourney' || tourneyOf(m) == null) return;
     if (m['id'] != _matchId) return setState(() => _fresh(m));
     _place();
     _settle();
@@ -435,7 +437,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
       if (!ok || !mounted) return;
     }
     // Out already, only watching: you just go (it plays on without you).
-    if (going) await party.forfeit();
+    if (going) await party.forfeit(of: _matchId);
     if (mounted) await toParty(context);
   }
 
@@ -460,6 +462,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
 
   Widget _screen(BuildContext context) {
     final feed = _feed, c = _c, ticket = _ticket;
+    if (party.match == null && feed != null && !feed.t.over) return GameGone(party: party);
     // Watching: the live board is the screen (back goes to the party).
     if (_watching && feed != null) {
       return KeepAwake(

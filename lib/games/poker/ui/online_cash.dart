@@ -922,10 +922,27 @@ class OnlineCashController extends PokerController {
       }
       return null;
     } on OnlineError catch (e) {
-      return e.message;
+      return _seatedAfterAll() ? null : e.message;
     } on Object {
-      return OnlineError.unreachable;
+      try {
+        _onDoc(await service.tick(stake));
+      } on Object {
+        // Still no line.
+      }
+      return _seatedAfterAll() ? null : OnlineError.unreachable;
     }
+  }
+
+  /// "Out of chips", yet the referee has you seated with some (the buy-in's
+  /// answer was lost): back in the game.
+  bool _seatedAfterAll() {
+    final at = state.seats.indexWhere((s) => s?.id == service.uid);
+    if (phase != TablePhase.finished || at < 0 || state.seats[at]!.stack <= 0) return false;
+    if (at != mySeat) _moveTo(at);
+    _seatFrom(state, null);
+    phase = TablePhase.dealing;
+    _newHand();
+    return true;
   }
 
   /// Sat back down in seat [at] (yours was taken): turn the table round to

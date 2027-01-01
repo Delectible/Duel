@@ -85,7 +85,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   @override
   bool get over => _m != null && !live;
   @override
-  bool get draw => _result['draw'] == true;
+  bool get draw => _result['draw'] == true || reason == 'ended';
   @override
   bool get youWon => _result['winner'] == _seat;
 
@@ -176,7 +176,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   }
 
   /// Gives the game up (leaving early).
-  Future<String?> forfeit() => party.forfeit();
+  Future<String?> forfeit() => party.forfeit(of: matchId);
 
   @override
   String commentary() {
@@ -187,6 +187,7 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
     if (over) {
       return switch (reason) {
         'draw' => 'The board is full and nobody made four: a draw.',
+        'ended' => 'The game was ended.',
         'timeout' =>
           youWon ? '$name ran out of time twice. You win.' : 'You ran out of time twice, so $name wins.',
         'forfeit' => youWon ? '$name gave up. You win.' : 'You gave up, so $name wins.',
