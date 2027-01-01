@@ -811,7 +811,8 @@ class PartyService extends ChangeNotifier {
             });
           },
         );
-    unawaited(syncWallet());
+    // (Listening again after a break says how it stands by itself.)
+    if (_walletBreaks == 0) unawaited(syncWallet());
   }
 
   void _accountChanged() {

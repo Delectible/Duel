@@ -28,7 +28,12 @@ class PartyDoc {
       if (d == null || _closed) return;
       // (A kept copy comes first, also of one that's then refused: only a
       // listener that lasts counts.)
-      _lasts ??= Timer(const Duration(seconds: 20), () => _wait = Duration.zero);
+      if (_wait > Duration.zero) {
+        _lasts ??= Timer(const Duration(seconds: 20), () {
+          _wait = Duration.zero;
+          _lasts = null;
+        });
+      }
       heard(d);
     }, onError: (Object _) => _broke());
   }
