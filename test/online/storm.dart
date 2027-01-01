@@ -686,7 +686,13 @@ class Storm {
       final seats = (m['seats']! as List).cast<String>(), left = (m['left']! as List).cast<int>();
       final at = phones.where((p) {
         final i = seats.indexOf(p.uid);
-        final sits = i >= 0 && !left.contains(i) && p.open && p.party.match?['id'] == id && settled(p, 30000);
+        final sits =
+            i >= 0 &&
+            !left.contains(i) &&
+            p.open &&
+            p.party.match?['id'] == id &&
+            !p.party.leftGame &&
+            settled(p, 30000);
         if (!sits) _sits.remove('$id ${p.install}');
         return sits && ms - (_sits['$id ${p.install}'] ??= ms) >= 20000;
       }).toList();

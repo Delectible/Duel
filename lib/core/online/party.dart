@@ -1399,6 +1399,7 @@ class PartyService extends ChangeNotifier {
         rethrow;
       } on Object {
         if (!playing || match?['id'] != id) return;
+        _troubled();
         _walkedOut = id;
         unawaited(_tellLeft(m));
       }
@@ -1408,11 +1409,17 @@ class PartyService extends ChangeNotifier {
   /// The game this player walked out of with the line down.
   String? _walkedOut;
 
+  /// Done the moment the referee's heard again ([_reached]).
+  Completer<void>? _lineBack;
+
   Future<void> _tellLeft(Doc m) async {
     final id = m['id'];
     bool still() => !_disposed && _walkedOut == id && playing && match?['id'] == id;
     for (var wait = _firstWait; still(); wait = _longer(wait)) {
-      await Future<void>.delayed(wait);
+      final back = _lineBack = Completer();
+      final late = Timer(wait, () => back.isCompleted ? null : back.complete());
+      await back.future;
+      late.cancel();
       if (!still()) break;
       try {
         await _matchSend(m, 'forfeit', const {});
@@ -1420,7 +1427,7 @@ class PartyService extends ChangeNotifier {
       } on OnlineError {
         break;
       } on Object {
-        // Still no line.
+        _troubled();
       }
     }
     if (_walkedOut == id) _walkedOut = null;
@@ -1601,6 +1608,7 @@ class PartyService extends ChangeNotifier {
     _answeredAt = _clock();
     if (!trouble || _disposed) return;
     trouble = false;
+    if (_lineBack case final back? when !back.isCompleted) back.complete();
     // The line's back: into the party at once, not at the next try.
     final id = account.partyId;
     if (id != null && returning && !_helloing && (_returnAgain?.isActive ?? false)) {
