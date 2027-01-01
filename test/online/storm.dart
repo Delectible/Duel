@@ -899,6 +899,58 @@ class Storm {
     );
   }
 
+  /// Everyone in one party, good lines, no surprises (for `cut_test.dart`).
+  void beginPlain() {
+    calmed = true;
+    for (final uid in const ['ana', 'ben', 'cleo'].take(people)) {
+      run(referee.wallet(ref.Player(uid: uid, name: uid), carry: 5000));
+      phones.add(Phone(this, uid)..launch());
+    }
+    wait(1000);
+    run(phones.first.party.create());
+    for (final p in phones.skip(1)) {
+      run(p.party.join(phones.first.party.code!));
+    }
+    wait(1000);
+  }
+
+  /// Plays [game] with the line of whoever it waits on (else the second
+  /// one's) cut at version [at] for [seconds]; [answer]: what they then
+  /// send does arrive, its answer doesn't. Returns the last version.
+  int cutDuring(String game, {required int at, required bool answer, required int seconds}) {
+    final e = run(phones.first.party.start(game, stake: game == 'tourney' ? 0 : 50));
+    if (e != null) {
+      fault('can\'t start $game: $e');
+      return 0;
+    }
+    final id = phones.first.party.match!['id'];
+    Doc now() => StormStore.decode(store.matches['matches/$id']!);
+    for (var t = 0; t < 7200000 && now()['status'] == 'live' && (now()['version']! as int) < at; t += 200) {
+      wait(200);
+    }
+    final turn = now()['turn'] as int?;
+    final on = phones.where((p) => turn != null && p.uid == (now()['seats']! as List)[turn]).firstOrNull;
+    final line = (on ?? phones[1]).line;
+    answer ? line.lose = 1 : line.drop = 1;
+    line.deaf = true;
+    wait(3000);
+    line.cut = true;
+    wait(seconds * 1000);
+    line.mend();
+    _published = -1;
+    _publish();
+    for (var t = 0; t < 7200000 && now()['status'] == 'live'; t += 1000) {
+      wait(1000);
+    }
+    if (now()['status'] == 'live') fault('$game never ends: v${now()['version']}');
+    wait(30000);
+    for (final p in phones) {
+      if (p.party.match?['status'] != 'over') fault('${p.uid} doesn\'t see that it\'s over');
+    }
+    pips();
+    return now()['version']! as int;
+  }
+
   static const games = [
     'connect4', 'holdem', 'crazy8', 'gofish', 'spades', 'hearts', 'blitz', 'gops', 'bank', //
     'liars', 'sunk', 'bs', 'farkle', 'blackjack', 'tourney', 'mahjong',

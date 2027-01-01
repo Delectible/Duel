@@ -1184,7 +1184,10 @@ class Referee {
   /// What a phone starts with (as the app does).
   static const startingBalance = 100;
 
-  void _setWallet(Tx tx, String uid, Doc w) => tx.set('wallets/$uid', {...w, 'updatedAt': _now});
+  /// `updatedAt` always goes up, whichever instance (and clock) writes: the
+  /// phones keep the newest balance by it ([w]: the wallet as read, changed).
+  void _setWallet(Tx tx, String uid, Doc w) =>
+      tx.set('wallets/$uid', {...w, 'updatedAt': max(_now, ((w['updatedAt'] as int?) ?? 0) + 1)});
 
   /// Writes the match; once it's over, pays out its pot (once):
   /// - won: the pot (everyone's stake, bots' too) goes to the winner,

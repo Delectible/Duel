@@ -207,6 +207,14 @@ void main() {
     expect(table()['phase'], isNot('betting'));
   });
 
+  test("a wallet's stamp always goes up, whatever the clock of the one writing", () async {
+    await ref.wallet(ana, id: 'a', delta: 10);
+    final before = store.docs['wallets/ana']!['updatedAt']! as int;
+    now = now.subtract(const Duration(milliseconds: 80));
+    await ref.wallet(ana, id: 'b', delta: 10);
+    expect(store.docs['wallets/ana']!['updatedAt'], greaterThan(before));
+  });
+
   // --- Rematches, votes and helpers -----------------------------------------
 
   /// A Hold'em game for 100 among ana, ben and cleo, played to its end.
