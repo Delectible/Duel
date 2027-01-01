@@ -1027,6 +1027,9 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.25 From one party straight into another**: the first one's game no
+  longer stays on the phone, and a slow answer never puts older party news
+  over newer.
 - [~] **96.24 A month of pips, simulated** (`tool/balance/week.dart`): the
   planner's pip numbers have a question for Luca.
 

@@ -824,6 +824,9 @@ class PartyService extends ChangeNotifier {
 
   void _follow(Doc p) {
     _returnAgain?.cancel();
+    // Straight from another party: its game stays behind with it.
+    final was = party?['id'];
+    if (was != null && was != p['id']) _dropMatch();
     _partyTruth = p;
     party = _hoped(p);
     account.partyId = p['id'] as String?;
@@ -1120,18 +1123,24 @@ class PartyService extends ChangeNotifier {
     onUnsure?.call();
   }
 
+  /// Lets go of the match being followed.
+  void _dropMatch() {
+    unawaited(_matchSub?.cancel());
+    unawaited(_mineSub?.cancel());
+    _matchSub = _mineSub = null;
+    match = mine = mineAnswered = null;
+    _matchId = null;
+  }
+
   void _clear() {
     _lobbyTick?.cancel();
     _lobbyTick = null;
     _partyWatched = null;
     unawaited(_partySub?.cancel());
-    unawaited(_matchSub?.cancel());
-    unawaited(_mineSub?.cancel());
-    _partySub = _matchSub = _mineSub = null;
-    party = match = mine = mineAnswered = null;
+    _partySub = party = null;
+    _dropMatch();
     _partyTruth = null;
     _hopes.clear();
-    _matchId = null;
     _returnAgain?.cancel();
     _returnWait = _firstWait;
     _resumeLater = null;
@@ -1761,9 +1770,11 @@ class PartyService extends ChangeNotifier {
     if (id == null || uid == null || _disposed || _helloing) return;
     if (!force && !_helloDue) return;
     _helloing = true;
-    _helloAt = _clock();
+    final asked = _helloAt = _clock();
     try {
       final p = await backend.call('/v1/parties/$id/check', _me);
+      // (Live news came while this was on its way: that's the newer.)
+      if (_partyHeard.isAfter(asked)) return;
       if ((partyId ?? account.partyId) == id && (p['members'] as List?)?.contains(uid) == true) {
         // News the listener should have brought a while ago: it has died.
         final had = _partyTruth;

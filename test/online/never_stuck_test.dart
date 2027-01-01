@@ -1,9 +1,11 @@
 import 'dart:math';
 
 import 'package:duel/core/account/account.dart';
+import 'package:duel/core/avatars/faces.dart';
 import 'package:duel/core/online/cash_service.dart';
 import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/away.dart';
+import 'package:duel_engine/difficulty.dart';
 import 'package:duel_engine/poker/cash.dart';
 import 'package:duel_server/duel_server.dart' as ref;
 import 'package:fake_async/fake_async.dart';
@@ -284,6 +286,54 @@ void main() {
       expect(ana.party.match!['id'], isNot(id));
       expect(ana.party.match!['seats'], unorderedEquals([ana.party.uid, ben.party.uid]));
       done(time, [ana, ben, cleo]);
+    });
+  });
+
+  test("straight from one party into another: the first one's game stays behind", () {
+    onClock((time, srv) {
+      final ana = phone(srv, 'ana'), ben = phone(srv, 'ben'), cleo = phone(srv, 'cleo');
+      final all = [ana, ben, cleo]..forEach((p) => p.social.start());
+      time.elapse(const Duration(seconds: 1));
+      ana.party.create();
+      cleo.party.create();
+      time.elapse(const Duration(seconds: 1));
+      ana.party.setBots([const PartyBot(name: 'Pip', look: Look.cap, difficulty: Difficulty.normal)]);
+      time.elapse(const Duration(seconds: 1));
+      ana.party.start('farkle');
+      time.elapse(const Duration(seconds: 1));
+      ben.party.join(ana.party.code!);
+      time.elapse(const Duration(seconds: 2));
+      expect(ben.party.match, isNotNull, reason: "he watches Ana's game");
+      ben.party.join(cleo.party.code!);
+      time.elapse(const Duration(seconds: 5));
+      expect(ben.party.partyId, cleo.party.partyId);
+      expect(ben.party.match, isNull);
+      for (final p in all) {
+        p.dispose();
+      }
+      time.elapse(const Duration(minutes: 2));
+    });
+  });
+
+  test('a slow answer never puts an older party over the live one', () {
+    onClock((time, srv) {
+      final ana = phone(srv, 'ana'), ben = phone(srv, 'ben');
+      ana.social.start();
+      ben.social.start();
+      time.elapse(const Duration(seconds: 1));
+      ana.party.create();
+      time.elapse(const Duration(seconds: 1));
+      srv.slowAnswers['ana'] = const Duration(seconds: 3);
+      ana.party.hello(force: true);
+      time.elapse(const Duration(milliseconds: 500));
+      ben.party.join(ana.party.code!);
+      time.elapse(const Duration(seconds: 1));
+      expect(ana.party.party!['members'], hasLength(2));
+      time.elapse(const Duration(seconds: 4));
+      expect(ana.party.party!['members'], hasLength(2));
+      ana.dispose();
+      ben.dispose();
+      time.elapse(const Duration(minutes: 2));
     });
   });
 
