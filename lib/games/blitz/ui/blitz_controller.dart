@@ -350,7 +350,7 @@ class BlitzController extends ChangeNotifier implements Resumable {
       }
       _after(isYou(p) ? 0 : 800 + _rng.nextInt(400), () {
         link.took(m);
-        if (sent != null) selected = null;
+        if (isYou(p)) selected = null;
         sent = null;
         _play(blitzMoveFromJson(m, link.local));
         _after((game.isOver ? 900 : 1100) + _warPause, _step);

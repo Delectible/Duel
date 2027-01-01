@@ -8,6 +8,10 @@ import 'package:duel/core/online/party.dart';
 import 'package:duel/core/session/away.dart';
 import 'package:duel/core/theme/toon.dart';
 import 'package:duel_server/duel_server.dart' as ref;
+import 'package:duel/features/tabletop/scorer/scorer_controller.dart';
+import 'package:duel/games/blitz/ui/blitz_controller.dart';
+import 'package:duel_engine/difficulty.dart';
+import 'package:duel_engine/scoreboard/scoreboard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -463,5 +467,62 @@ void main() {
     final lie = e.has('vs 2 bots');
     await e.close();
     expect(lie, isFalse);
+  });
+
+  testWidgets('blitz: picked a card up, your time ran out on it: no longer in your hand, nor picked up', (
+    t,
+  ) async {
+    final e = Eve(t);
+    await e.party(['luca', 'sam', 'kit']);
+    expect(await e.run(() => e.parties['luca']!.start('blitz')), isNull);
+    await e.wait(2000);
+    final link = OnlineLink(e.me);
+    final c = BlitzController(bots: 2, difficulty: Difficulty.easy, link: link);
+    String? ghost;
+    for (var i = 0; i < 1500 && ghost == null && !c.game.isOver; i++) {
+      final hand = c.hand;
+      if (c.yourTurn && c.selected == null && hand.isNotEmpty) c.select(hand[i % hand.length]);
+      await e.wait(500);
+      final s = c.selected;
+      if (s != null && !c.hand.contains(s)) {
+        // Your next turn: what does the table say?
+        for (var k = 0; k < 200 && !c.yourTurn && !c.game.isOver; k++) {
+          await e.wait(500);
+        }
+        if (c.yourTurn && c.selected != null) {
+          ghost = '$s: ${c.commentary()} mustDiscard ${c.mustDiscard} hand ${c.hand}';
+        }
+      }
+    }
+    c.dispose();
+    link.dispose();
+    await e.close();
+    expect(ghost, isNull);
+  });
+
+  testWidgets('score counter: two taps without a line, neither arrives, neither shows', (t) async {
+    final r = Rig(t);
+    await r.party(['luca', 'sam']);
+    final luca = r.parties['luca']!;
+    expect(await r.run(() => luca.helperCall(kind: 'scorer')), isNull);
+    await r.wait(1500);
+    final c = ScorerController.shared(account: r.accounts['luca']!, party: luca, seat: true);
+    await r.wait(1500);
+    final me = c.me!;
+    r.srv.cut.add('luca');
+    unawaited(c.score(me, 1));
+    await r.wait(300);
+    unawaited(c.score(c.me!, 5));
+    await r.wait(40000, 250);
+    final offline = c.board.score(me.id);
+    r.srv.cut.clear();
+    await r.wait(20000, 250);
+    final shown = c.board.score(me.id);
+    final real = ScoreBoard.fromJson(
+      r.srv.store.docs['boards/${luca.partyId}']!['board']! as Map,
+    ).score(me.id);
+    c.dispose();
+    await r.close();
+    expect((offline, shown, real), (0, 0, 0));
   });
 }

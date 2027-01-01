@@ -134,14 +134,30 @@ class ScorerController extends ChangeNotifier {
       account.saveScoreBoard(id, _board.toJson());
       return true;
     }
+    if (_waits.isEmpty) _sure = before;
+    _waits.add(op);
     final ok = await _send(op);
+    _waits.remove(op);
     // (Put back, unless the referee's has come meanwhile: that's the truth.)
     if (!ok && !_disposed && _version == version) {
-      _board = before;
+      final now = (_sure ?? before).copy();
+      for (final o in _waits) {
+        try {
+          now.apply(o, by: uid, host: host, now: serverNow);
+        } on ScoreError {
+          // The referee will say so.
+        }
+      }
+      _board = now;
       _notify();
     }
     return ok;
   }
+
+  /// The board before the first change still on its way ([_waits]): what a
+  /// change that failed goes back to, with the others made again.
+  ScoreBoard? _sure;
+  final _waits = <Map<String, Object?>>[];
 
   /// One at a time, in order: the referee knows a resend by the last
   /// number it had from this player.

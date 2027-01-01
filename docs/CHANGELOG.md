@@ -1027,6 +1027,10 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.31 Three small ones** (seventh reader, only the changes): someone
+  knocked out of a staked game who left isn't put in the rematch by any road; a
+  Blitz card the referee played for you isn't still "picked up"; a score that
+  never arrived goes off your board too. (`knocked_out_test.dart`)
 - [~] **96.30 An evening played by hand** (sixth reader, real taps): Crazy
   Eights, Go Fish, Blitz and Spades go on when the clock ran out and the
   referee played for you (the table stayed at "Your turn"); "Cash out?" while

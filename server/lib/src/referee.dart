@@ -538,7 +538,14 @@ class Referee {
     }
   }
 
-  Future<Doc> _start(Tx tx, Doc party, String gameId, {int stake = 0, Doc options = const {}}) async {
+  Future<Doc> _start(
+    Tx tx,
+    Doc party,
+    String gameId, {
+    int stake = 0,
+    Doc options = const {},
+    Set<String> without = const {},
+  }) async {
     final partyId = party['id']! as String;
     // One game at a time: a live one has to finish or be ended first
     // (one nobody has touched for a long while is ended here).
@@ -563,7 +570,10 @@ class Referee {
     final bots = ((party['bots'] as List?) ?? const []).cast<Map<Object?, Object?>>();
     // Members whose phones have clearly gone sit this one out.
     await _tidyParty(tx, party);
-    final members = _seatedMembers(party, game, bots.length);
+    final members = [
+      for (final m in _seatedMembers(party, game, bots.length))
+        if (!without.contains(m)) m,
+    ];
     final count = members.length + bots.length;
     if (count < game.minPlayers || count > game.maxPlayers) {
       throw RefereeError(409, 'This game is for ${game.minPlayers}–${game.maxPlayers} players.');
@@ -1143,6 +1153,12 @@ class Referee {
         party,
         '${match['game']}',
         stake: match['stake'] as int? ?? 0,
+        // (Knocked out and gone: no stake without their own yes.)
+        without: {
+          if ((match['stake'] as int? ?? 0) > 0)
+            for (final i in (match['outFirst'] as List?) ?? const [])
+              if (_left(match).contains(i)) allSeats[i as int],
+        },
         options: (match['options'] as Map?)?.cast<String, Object?>() ?? const {},
       );
       match['next'] = next['id'];
