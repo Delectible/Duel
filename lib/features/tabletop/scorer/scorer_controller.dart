@@ -143,7 +143,17 @@ class ScorerController extends ChangeNotifier {
     return ok;
   }
 
-  Future<bool> _send(Map<String, Object?> op) async {
+  /// One at a time, in order: the referee knows a resend by the last
+  /// number it had from this player.
+  Future<void> _line = Future.value();
+
+  Future<bool> _send(Map<String, Object?> op) {
+    final sent = _line.then((_) => _say(op));
+    _line = sent;
+    return sent;
+  }
+
+  Future<bool> _say(Map<String, Object?> op) async {
     final pid = party?.party?['id'] as String?;
     if (pid == null) return false;
     try {

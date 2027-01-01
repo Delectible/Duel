@@ -335,7 +335,8 @@ Future<void> openInvite(BuildContext context, PartyService party, Map<String, St
         ),
       );
       if (leave != true || !context.mounted) return;
-      if (await party.leave() case final error?) return say(error);
+      // (The join itself takes you out of this one: turned away there, you
+      // still have it.)
     } else if (seat != null) {
       final cost = seat.cost?.call();
       final ok = await askToon(

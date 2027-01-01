@@ -455,9 +455,11 @@ class PartyService extends ChangeNotifier {
     final pid = partyId;
     if (pid == null) throw const OnlineError('Make or join a party first.');
     await _signIn();
+    final asked = _clock();
     final p = await backend.call('/v1/parties/$pid/helper', {
       if (ask != null) 'ask': ask else ...{'kind': kind, 'panel': panel, 'id': ?id},
     });
+    if (_olderParty(p, asked)) return;
     if (p['id'] == partyId && (p['members'] as List?)?.contains(uid) == true) _takeParty(p);
   }, quiet: true);
 
@@ -549,8 +551,9 @@ class PartyService extends ChangeNotifier {
     // Shown at once (the choice lights up, votes clear); the referee's
     // answer is the truth a moment later, and a refusal takes it back.
     await _hoping('mode', (p) => {...p, 'mode': mode, 'votes': const <String, Object?>{}}, () async {
+      final asked = _clock();
       final p = await backend.call('/v1/parties/$id/mode', {'mode': mode});
-      if (p['id'] == id) _heardParty(p);
+      if (p['id'] == id) _heardParty(p, asked: asked);
     });
   });
 
@@ -568,8 +571,9 @@ class PartyService extends ChangeNotifier {
             .toJson(),
     ];
     await _hoping('bots', (p) => {...p, 'bots': list}, () async {
+      final asked = _clock();
       final p = await backend.call('/v1/parties/$id/bots', {'bots': list});
-      if (p['id'] == id) _heardParty(p);
+      if (p['id'] == id) _heardParty(p, asked: asked);
     });
   });
 
@@ -608,6 +612,7 @@ class PartyService extends ChangeNotifier {
               },
             },
       () async {
+        final asked = _clock();
         final p = await backend.call('/v1/parties/$id/vote', {
           'game': gameId,
           'stake': stake,
@@ -617,7 +622,7 @@ class PartyService extends ChangeNotifier {
         if (match is Map) {
           _take(match.cast<String, Object?>(), adopt: true);
         } else if (p['id'] == id) {
-          _heardParty(p);
+          _heardParty(p, asked: asked);
         }
       },
     );
@@ -636,10 +641,23 @@ class PartyService extends ChangeNotifier {
   bool sending(String what) => _hopes.containsKey(what);
 
   /// The party's truth is now [p]: shown with this phone's hopes over it.
-  void _heardParty(Doc p) {
+  void _heardParty(Doc p, {required DateTime asked}) {
+    if (partyId != p['id'] || _olderParty(p, asked)) return;
     _partyTruth = p;
     party = _hoped(p);
     _notify();
+  }
+
+  /// Whether [p], the answer to something [asked] then, is older than what
+  /// this phone has heard since: by the party's own count (`v`), or (an
+  /// older referee) if live news came while it was on its way.
+  bool _olderParty(Doc p, DateTime asked) => _before(p) ?? _partyHeard.isAfter(asked);
+
+  /// Whether [p] is an older state of the party than the one here (null:
+  /// it doesn't say).
+  bool? _before(Doc p) {
+    final had = _partyTruth, was = had?['v'], now = p['v'];
+    return had != null && had['id'] == p['id'] && was is int && now is int ? now < was : null;
   }
 
   Doc _hoped(Doc p) {
@@ -762,11 +780,27 @@ class PartyService extends ChangeNotifier {
   /// Becoming another player ([Social.become]): no pips move meanwhile.
   var switching = false;
 
+  var _walletBreaks = 0;
+
   void _watchWallet() {
     if (_walletSub != null || uid == null || _disposed) return;
-    _walletSub = backend.watch('wallets/$uid').listen((w) {
-      if (w != null) account.walletHeard(w);
-    }, onError: (Object _) {});
+    _walletSub = backend
+        .watch('wallets/$uid')
+        .listen(
+          (w) {
+            if (w != null) account.walletHeard(w);
+          },
+          onError: (Object _) {
+            // Broke: listened to again, later each time.
+            final broke = _walletSub;
+            unawaited(broke?.cancel());
+            Timer(Duration(seconds: min(3 << min(_walletBreaks++, 5), 60)), () {
+              if (_walletSub != broke) return;
+              _walletSub = null;
+              _watchWallet();
+            });
+          },
+        );
     unawaited(syncWallet());
   }
 
@@ -873,6 +907,8 @@ class PartyService extends ChangeNotifier {
             }
             _partyHeard = _clock();
             trouble = false;
+            // (An answer was quicker: the live news of that is still to come.)
+            if (_before(p) ?? false) return;
             _takeParty(p, live: true);
           },
           // The listener broke (the connection, say): ask, then listen again.
@@ -1241,6 +1277,11 @@ class PartyService extends ChangeNotifier {
       if (_owed == owed) _owed = null;
     }
     return backend.call(path, body);
+  }
+
+  /// Back at a table you got up from: stays.
+  void stay(String path) {
+    if (_owed == path) _owed = null;
   }
 
   /// Gets up from a shared table. Without an answer the caller hears so at
@@ -1855,8 +1896,7 @@ class PartyService extends ChangeNotifier {
     final asked = _helloAt = _clock();
     try {
       final p = await backend.call('/v1/parties/$id/check', _me);
-      // (Live news came while this was on its way: that's the newer.)
-      if (_partyHeard.isAfter(asked)) return;
+      if (_olderParty(p, asked)) return;
       if ((partyId ?? account.partyId) == id && (p['members'] as List?)?.contains(uid) == true) {
         // News the listener should have brought a while ago: it has died.
         final had = _partyTruth;
@@ -1879,6 +1919,7 @@ class PartyService extends ChangeNotifier {
   static Doc _told(Doc p) => {...p}
     ..remove('seen')
     ..remove('away')
+    ..remove('v')
     ..remove('expireAt');
 
   var _helloing = false;

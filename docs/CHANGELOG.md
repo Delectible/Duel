@@ -1027,6 +1027,17 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.28 The casino tables and the party screen** (fourth reader, twelve
+  faults): a poker move tapped as the line drops is sent again, and the hand
+  rebuilt if it never landed (the table could freeze); sat down with the
+  answer lost is your seat, not a second buy-in; "Leave and join" leaves only
+  once you're in; leave tapped twice closes one screen; an old "leave" no
+  longer stands you up once you're back; Blackjack's buttons wake with the
+  table; the balance is listened to again after its line broke; Join from a
+  table waits 2 s at most; the party counts its changes (`v`), so an older
+  answer never hides a friend who just came in; hold'em, tournaments and
+  Four in a Row say so when the party has moved on; a removed device's table
+  closes. (`test/online/tables_stuck_test.dart`)
 - [~] **96.27 This batch's own mistakes** (a reader that saw only the
   changes): a rematch or vote that needs someone whose phone has gone waits
   for their yes (it took their stake); knocked out and back at the party

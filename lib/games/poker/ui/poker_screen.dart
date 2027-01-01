@@ -224,6 +224,9 @@ class _PokerScreenState extends State<PokerScreen> {
     if (!mounted) return;
     if (m == null) return setState(() {});
     if (id != _matchId) {
+      // The party is on to a game that isn't this table's, or that started
+      // without you: this one stays as it ended.
+      if (m['game'] != 'holdem' || widget.party!.seat < 0) return setState(() {});
       _rebuild();
       return;
     }
@@ -655,7 +658,7 @@ class _PokerScreenState extends State<PokerScreen> {
   Widget build(BuildContext context) {
     final party = widget.party;
     if (party == null) return _screen(context);
-    if (party.match == null && _c.phase != TablePhase.finished) return GameGone(party: party);
+    if (party.match?['id'] != _matchId && _c.phase != TablePhase.finished) return GameGone(party: party);
     // Online and still playing this match: the screen stays on.
     return ListenableBuilder(
       listenable: party,

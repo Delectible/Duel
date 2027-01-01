@@ -122,6 +122,8 @@ class OnlineRowController extends ChangeNotifier implements RowTable {
   void _changed() {
     final m = party.match;
     if (m == null || _disposed) return;
+    // The party is on to another game: this table stays as it was.
+    if (m['game'] != 'connect4') return _notify();
     final newer =
         _m == null || m['id'] != _m!['id'] || (m['version'] as int? ?? 0) != (_m!['version'] as int? ?? 0);
     if (!newer && _m != null) {

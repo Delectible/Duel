@@ -311,7 +311,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
     if (!mounted) return;
     final m = party.match;
     if (m == null) return setState(() {});
-    if (m['game'] != 'tourney' || tourneyOf(m) == null) return;
+    if (m['game'] != 'tourney' || tourneyOf(m) == null) return setState(() {});
     if (m['id'] != _matchId) return setState(() => _fresh(m));
     _place();
     _settle();
@@ -462,7 +462,7 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
 
   Widget _screen(BuildContext context) {
     final feed = _feed, c = _c, ticket = _ticket;
-    if (party.match == null && feed != null && !feed.t.over) return GameGone(party: party);
+    if (party.match?['id'] != _matchId && feed != null && !feed.t.over) return GameGone(party: party);
     // Watching: the live board is the screen (back goes to the party).
     if (_watching && feed != null) {
       return KeepAwake(

@@ -238,7 +238,7 @@ class _RowScreenState extends State<RowScreen> {
       builder: (context, child) => KeepAwake(
         on: party.inGame || party.watching,
         // (The party closed, or moved on, under a game still going.)
-        child: party.match == null && (_online?.live ?? false)
+        child: party.match?['id'] != _online?.matchId && (_online?.live ?? false)
             ? GameGone(party: party)
             : _watching
             ? WatchingScope(child: child!)

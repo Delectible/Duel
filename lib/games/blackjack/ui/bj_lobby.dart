@@ -245,6 +245,7 @@ class _BjLobbyState extends State<BjLobby> {
     try {
       // Your other device follows the referee: it isn't to open this one too.
       Seats.opening = 'bj:$id';
+      if (_mine == id) service.party.stay('/v1/bj/$id/leave');
       final doc = _mine == id && _docs?[id] != null ? _docs![id]! : await service.sit(id, home: setup);
       if (!mounted) {
         Seats.opening = null;

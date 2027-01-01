@@ -372,12 +372,16 @@ class _BjScreenState extends State<BjScreen> {
     BjPhase.paid => 'paid',
   };
 
+  var _going = false;
+
   Future<void> _leave() async {
     final link = widget.link;
     if (link != null) return link.leave(context, widget.stake!, over: _showdown!.over);
     if (_c.midHand && !await askToon(context, title: 'Leave mid-hand?', body: _midHandCost)) {
       return;
     }
+    if (_going) return;
+    _going = true;
     Seats.release(this);
     _forgetSeat();
     await _c.leaveTable();

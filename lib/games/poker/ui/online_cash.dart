@@ -463,32 +463,48 @@ class OnlineCashController extends PokerController {
     _cursor++;
     _play(hand!, move);
     _afterMove();
-    unawaited(
-      service
-          .move(stake, version, {'kind': move.kind.name, 'amount': move.amount})
-          .then(
-            (d) {
-              _onDoc(d);
-              // Answered, but not with this move in the hand's log (stood
-              // up meanwhile, say): what this phone showed never happened.
-              if (!_tookMove(no, at, move)) _redo();
-            },
-            onError: (Object e) {
-              if (e is! OnlineError) return _troubled();
-              // Turned down (the table had moved on: your clock ran out as
-              // you tapped): the table as the referee has it, and this
-              // hand again from its log.
-              unawaited(
-                service.tick(stake, deal: false, beat: _beat.beat, cards: true).then((d) {
-                  _takeCards(d);
-                  _onDoc(d);
-                  if (!_tookMove(no, at, move)) _redo();
-                }, onError: (Object _) => _troubled()),
-              );
-            },
-          ),
-    );
+    final once = PartyService.newMove();
+    _shownMine = (no, at, move);
+    Future<void> send(int tries) async {
+      try {
+        final d = await service.move(stake, version, {
+          'kind': move.kind.name,
+          'amount': move.amount,
+        }, once: once);
+        _onDoc(d);
+        // Answered, but not with this move in the hand's log (stood
+        // up meanwhile, say): what this phone showed never happened.
+        if (!_tookMove(no, at, move)) _redo();
+        return;
+      } on OnlineError {
+        // Turned down: below.
+      } on Object {
+        _troubled();
+        if (_disposed) return;
+        final h = _handNumbered(no);
+        final logged = ((h?['moves'] as List?) ?? const []).length > at;
+        if (h != null && !logged && tries < 20) {
+          await Future<void>.delayed(Duration(milliseconds: min(800 << min(tries, 2), 3000)));
+          if (!_disposed) return send(tries + 1);
+          return;
+        }
+      }
+      if (_disposed) return;
+      try {
+        final d = await service.tick(stake, deal: false, beat: _beat.beat, cards: true);
+        _takeCards(d);
+        _onDoc(d);
+        if (!_tookMove(no, at, move)) _redo();
+      } on Object {
+        _troubled();
+      }
+    }
+
+    unawaited(send(0));
   }
+
+  /// Your last move as this phone showed it, until the log has it.
+  (int?, int, Move)? _shownMine;
 
   /// Whether hand [no]'s log, as this phone has it, has [move] at [at]
   /// (true too once that hand is out of sight: the table has moved on and
@@ -667,16 +683,16 @@ class OnlineCashController extends PokerController {
 
   // --- Following the server --------------------------------------------------
 
-  DateTime _heard = DateTime.now();
+  late DateTime _heard = _clock();
   Object? _turnAt;
   Object? _endedAt;
-  DateTime _endedHeard = DateTime.now();
+  late DateTime _endedHeard = _clock();
   int? _asked;
-  DateTime _askedAt = DateTime.now();
+  late DateTime _askedAt = _clock();
 
   /// Since when this table has been waiting on the server (null: it isn't).
   DateTime? _stuckSince;
-  DateTime _fetchedAt = DateTime.now();
+  late DateTime _fetchedAt = _clock();
   DateTime? _relistenedAt;
 
   /// How often this phone checks in ([TableBeat]).
@@ -751,6 +767,13 @@ class OnlineCashController extends PokerController {
     // Not dealt into a hand yet (sat down mid-hand, or between hands):
     // show the table as it is.
     if (hand == null && phase != TablePhase.finished) _seatFrom(state, null);
+    if (_shownMine case (final no, final at, final move)?) {
+      final moves = _handNumbered(no)?['moves'] as List?;
+      if (moves == null || moves.length > at) {
+        _shownMine = null;
+        if (!_tookMove(no, at, move)) return _redo();
+      }
+    }
     final parked = _parked;
     if (parked != null) {
       _parked = null;

@@ -219,6 +219,12 @@ class OnlineBjController extends BjController {
     }
     final shuffled = (d['shuffles'] as int? ?? 0) > (_doc['shuffles'] as int? ?? 0);
     _doc = d;
+    // The table has moved past what was sent: it's in (or too late).
+    if (_sending && !(_sentStill?.call() ?? true)) {
+      _sendNo++;
+      _sending = _answering = false;
+      _sentMove = null;
+    }
     if (shuffled && !first) {
       shuffles++;
       Sound.play(Sfx.shuffle);
@@ -410,7 +416,8 @@ class OnlineBjController extends BjController {
     final no = _doc['no'];
     _send(
       () => service.bet(table.id, bet),
-      then: () => betIn = true,
+      // (An answer a whole round late isn't about this one.)
+      then: () => betIn = betIn || _doc['no'] == no,
       still: () => _doc['phase'] == 'betting' && _doc['no'] == no,
     );
     Sound.play(Sfx.chips);
@@ -422,7 +429,8 @@ class OnlineBjController extends BjController {
     final no = _doc['no'];
     _send(
       () => service.bet(table.id, 0),
-      then: () => betIn = true,
+      // (An answer a whole round late isn't about this one.)
+      then: () => betIn = betIn || _doc['no'] == no,
       still: () => _doc['phase'] == 'betting' && _doc['no'] == no,
     );
   }
@@ -462,7 +470,10 @@ class OnlineBjController extends BjController {
   void _send(Future<Doc> Function() call, {VoidCallback? then, required bool Function() still}) {
     _sending = true;
     _notify();
+    final mine = ++_sendNo;
+    _sentStill = still;
     void done() {
+      if (mine != _sendNo) return;
       _sending = false;
       _sentMove = null;
       _answering = false;
@@ -476,6 +487,7 @@ class OnlineBjController extends BjController {
         then?.call();
         _apply(d);
       } on OnlineError {
+        if (mine != _sendNo) return;
         done();
         _tick();
         _notify();
@@ -587,6 +599,9 @@ class OnlineBjController extends BjController {
     // (The old way was every beat: three seconds.)
     if (showUp || _overdue || !_beat.slowNow || _sinceTick * _beatSecs >= TableBeat.slow) _tick();
   }
+
+  var _sendNo = 0;
+  bool Function()? _sentStill;
 
   void _tick() {
     if (_disposed) return;

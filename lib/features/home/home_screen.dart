@@ -1215,7 +1215,9 @@ class _MatchWatcherState extends State<_MatchWatcher> {
     _hangUp();
     final nav = Navigator.of(context);
     party.onScreen = true;
-    await Seats.leaveAll();
+    // (A slow answer mustn't keep them from a turn that's running: the
+    // getting up goes on by itself.)
+    await Seats.leaveAll().timeout(const Duration(seconds: 2), onTimeout: () {});
     if (!mounted) return;
     _declined = null;
     nav.popUntil((r) => r.isFirst);

@@ -1310,6 +1310,9 @@ class Referee {
         path.startsWith('tools/') ||
         path.startsWith('deck');
     final expireAt = _clock().toUtc().add(party ? partyLife : gameLife);
+    // Which is the newer: an answer to a call, or what the listener brought
+    // (1.18.3; a phone can't tell by when they arrive).
+    if (path.startsWith('parties/')) doc['v'] = (doc['v'] as int? ?? 0) + 1;
     // Keep the code alive as long as its party: written with the party
     // the first time, then at most every [codeEvery] (`codeAt` on the
     // party says when), with that much to spare, so a party's other

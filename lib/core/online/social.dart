@@ -16,6 +16,7 @@ import 'features.dart';
 import 'doing.dart';
 import 'friends_service.dart';
 import 'identity.dart';
+import '../session/seats.dart';
 import 'party.dart';
 import 'profile_sync.dart';
 import 'push.dart';
@@ -633,6 +634,8 @@ class Social extends ChangeNotifier {
   }
 
   Future<void> _restart() async {
+    // The table on screen was the last player's.
+    if (Seats.table case final table?) Seats.closeTable(table);
     _lastSent = null;
     gamer.forget();
     friends

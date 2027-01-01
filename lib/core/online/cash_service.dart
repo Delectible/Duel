@@ -52,12 +52,10 @@ class CashService {
     'rules': cashRules,
   });
 
-  Future<Doc> move(CashStake stake, int version, Doc move) => backend.call('/v1/cash/${stake.name}/move', {
-    'version': version,
-    'move': move,
-    'rules': cashRules,
-    'once': PartyService.newMove(),
-  });
+  Future<Doc> move(CashStake stake, int version, Doc move, {int? once}) => backend.call(
+    '/v1/cash/${stake.name}/move',
+    {'version': version, 'move': move, 'rules': cashRules, 'once': once ?? PartyService.newMove()},
+  );
 
   /// Moves the table on if something's due, and says this phone's still
   /// here (the referee sits out, then stands up, people whose phones go

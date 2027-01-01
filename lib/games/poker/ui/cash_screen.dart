@@ -158,6 +158,7 @@ class _CashScreenState extends State<CashScreen> {
           widget.doc!,
           you: _account.persona,
           pace: widget.pace,
+          clock: () => widget.service!.party.clockNow,
         ));
 
   /// What the table has seen of everyone, kept while you're at it: closing
@@ -270,7 +271,10 @@ class _CashScreenState extends State<CashScreen> {
     _account.cashOut(_chips);
   }
 
+  var _going = false;
+
   Future<void> _leave() async {
+    if (_going) return;
     final chipsNow = _chips;
     final midHand = _c.youAreIn && _c.hand?.result == null;
     final ok = await showDialog<bool>(
@@ -318,7 +322,8 @@ class _CashScreenState extends State<CashScreen> {
         ),
       ),
     );
-    if (ok != true || !mounted) return;
+    if (ok != true || !mounted || _going) return;
+    _going = true;
     if (_online != null) {
       final messenger = ScaffoldMessenger.of(context);
       final navigator = Navigator.of(context);

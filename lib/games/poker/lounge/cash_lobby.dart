@@ -205,7 +205,10 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
   Future<void> _sit(CashTableState table) async {
     final account = AccountScope.read(context);
     // Back at your seat (the app was closed at this table).
-    if (_online && _mine == table.stake.name) return _open(_docs[_mine]!);
+    if (_online && _mine == table.stake.name) {
+      _service!.party.stay('/v1/cash/$_mine/leave');
+      return _open(_docs[_mine]!);
+    }
     // One seat at a time: another cash table or a Blackjack table is left
     // first (after asking). Any cash table is a game without your party:
     // it leaves the party (and its game) first, after asking.
@@ -253,8 +256,11 @@ class _CashLobbyScreenState extends State<CashLobbyScreen> {
         Seats.opening = null;
         // Lost the connection just now: play here instead.
         if (!mounted) return;
-        setState(() => _online = false);
-        if (!await playWithoutParty(context)) return;
+        await _load();
+        if (!mounted) return;
+        if (_online && _mine == table.stake.name) return _open(_docs[_mine]!);
+        toonSnack(context, OnlineError.unreachable);
+        return;
       }
     }
     if (!mounted) return;
