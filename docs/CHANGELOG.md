@@ -1027,6 +1027,10 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.29 What those fixes broke** (fifth reader, only the changes): the
+  referee's own "new games are paused" reads as its words again, not as a bad
+  connection; someone knocked out is only put in the next game when it has no
+  stake; the first answer on coming back into a party counts. (`own_fixes2_test.dart`)
 - [~] **96.28 The casino tables and the party screen** (fourth reader, twelve
   faults): a poker move tapped as the line drops is sent again, and the hand
   rebuilt if it never landed (the table could freeze); sat down with the

@@ -1117,8 +1117,11 @@ class Referee {
       final partyBots = ((party['bots'] as List?) ?? const []).length;
       waits = _seatedMembers(party, game, partyBots).any((u) => people.contains(u) && !votes.contains(u));
     }
-    // (Knocked out, back at the party and waiting: in the next one too.)
-    final sat = ((match['outFirst'] as List?) ?? const []).toSet().intersection(_left(match).toSet());
+    // Knocked out, back at the party and waiting: in the next one too. Not
+    // for a stake: that takes their own yes.
+    final sat = (match['stake'] as int? ?? 0) > 0
+        ? <Object?>{}
+        : ((match['outFirst'] as List?) ?? const []).toSet().intersection(_left(match).toSet());
     if (waits) {
       // Still waiting. Asking the host: the host hears who's asking (their
       // notice in the app; a push while they're away).

@@ -20,7 +20,10 @@ typedef Doc = Map<String, Object?>;
 
 /// Something the server (or the network) turned down, in plain words.
 class OnlineError implements Exception {
-  const OnlineError(this.message, {this.status});
+  const OnlineError(this.message, {this.status, this.said = false});
+
+  /// The referee's own words (not a gateway's page).
+  final bool said;
   final String message;
 
   /// The referee's HTTP status (404: gone, 409: out of date…), if it said.
@@ -651,7 +654,8 @@ class PartyService extends ChangeNotifier {
   /// Whether [p], the answer to something [asked] then, is older than what
   /// this phone has heard since: by the party's own count (`v`), or (an
   /// older referee) if live news came while it was on its way.
-  bool _olderParty(Doc p, DateTime asked) => _before(p) ?? _partyHeard.isAfter(asked);
+  bool _olderParty(Doc p, DateTime asked) =>
+      _before(p) ?? (_partyTruth != null && _partyHeard.isAfter(asked));
 
   /// Whether [p] is an older state of the party than the one here (null:
   /// it doesn't say).
@@ -2052,7 +2056,7 @@ class _Heard implements OnlineBackend {
     } on OnlineError catch (e) {
       // A gateway's 502 / 503 / 504 isn't the referee; "not signed in
       // yet" (401) never left the phone. Anything else is its answer.
-      final status = e.status;
+      final status = e.said ? null : e.status;
       if (status == 502 || status == 503 || status == 504) {
         _party._troubled();
       } else if (status != 401) {

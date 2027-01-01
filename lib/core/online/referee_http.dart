@@ -182,6 +182,7 @@ class RefereeHttp {
         throw OnlineError(
           error is String ? error : 'The server had a problem (${answer.statusCode}). Try again.',
           status: answer.statusCode,
+          said: error is String,
         );
       }
       stats.took(started.elapsed);

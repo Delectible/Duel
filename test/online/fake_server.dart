@@ -279,7 +279,7 @@ class FakeBackend implements OnlineBackend, Wakeable {
       server.loseAnswers--;
       throw StateError('answer lost');
     }
-    if (res.statusCode != 200) throw OnlineError('${json['error']}', status: res.statusCode);
+    if (res.statusCode != 200) throw OnlineError('${json['error']}', status: res.statusCode, said: true);
     return json;
   }
 }
