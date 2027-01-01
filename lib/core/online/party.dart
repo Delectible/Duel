@@ -1752,7 +1752,9 @@ class PartyService extends ChangeNotifier {
     final now = _clock(), asked = _partyAskedAt;
     final quiet = now.difference(_partyHeard).inSeconds;
     if (quiet < lobbyQuiet.inSeconds) return;
-    final wait = (quiet ~/ 2).clamp(lobbyQuiet.inSeconds, playing ? 60 : 300);
+    // (A minute at most: a phone whose listener has died sees an old party
+    // that long. Tried at five, to save calls: it showed.)
+    final wait = (quiet ~/ 2).clamp(lobbyQuiet.inSeconds, 60);
     if (asked != null && now.difference(asked).inSeconds < wait) return;
     _partyAskedAt = now;
     unawaited(hello(force: true));

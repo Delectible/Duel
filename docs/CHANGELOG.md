@@ -1032,8 +1032,7 @@ Made-up evenings on bad connections, the real app against the real referee:
   for their yes (it took their stake); knocked out and back at the party
   you're in the next game; a score or top-up sent again late counts once
   (the last eight numbers are kept, `Referee._landed`); a gateway's 503 is
-  no answer (`NoAnswer`), so what must be heard is said again; a quiet party
-  asks the referee 21 times an hour, not 67. (`own_fixes_test.dart`, app and
+  no answer (`NoAnswer`), so what must be heard is said again. (`own_fixes_test.dart`, app and
   server)
 - [~] **96.26 The screens of a game that stops under you** (third reader, nine
   faults): the party closed or the game ended while you were away is said,

@@ -98,7 +98,7 @@ void main() {
       final all = people(time, srv, ['ana', 'ben']);
       srv.calls.clear();
       time.elapse(const Duration(hours: 1));
-      expect(srv.calls.where((c) => c.uid == 'ana').length, lessThan(25));
+      expect(srv.calls.where((c) => c.uid == 'ana').length, lessThan(75));
       done(time, all);
     });
   });
