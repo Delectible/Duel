@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:duel/core/online/party.dart';
 import 'package:duel/core/store/shop.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +11,8 @@ import 'package:flutter/services.dart';
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // The day's deal changes with the date: prices stay put here.
   Shop.deals = false;
+  // (A timer: on again where the party is put away at the end.)
+  PartyService.watchesLobby = false;
   final fredoka = FontLoader('Fredoka');
   for (final w in ['Medium', 'SemiBold', 'Bold']) {
     final f = File('assets/fonts/Fredoka-$w.ttf');

@@ -64,6 +64,7 @@ void main() {
       '/v1/wallet',
       '/v1/gift',
       '/v1/gift/take',
+      '/v1/parties/join',
       '/v1/friends',
       '/v1/devices',
       '/v1/profile/get',
@@ -72,7 +73,6 @@ void main() {
     }
     for (final p in [
       '/v1/parties',
-      '/v1/parties/join',
       '/v1/parties/p1/start',
       '/v1/parties/p1/vote',
       '/v1/parties/p1/leave',

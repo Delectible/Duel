@@ -206,44 +206,48 @@ extension CashTables on Referee {
   });
 
   /// [p]'s move in the hand ([version]: the table as they saw it).
-  Future<Doc> cashMove(Player p, String stakeName, int version, Doc move, {int rules = cashRules}) =>
-      store.transaction((tx) async {
-        final stake = _stake(stakeName);
-        _rulesCheck(stake, rules);
-        await Referee._warm(tx, [
-          'here/${_cashHere(stake)}',
-          'cash/${stake.name}',
-          'cashSecrets/${stake.name}',
-        ]);
-        if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
-        final doc = await _cashTable(tx, stake);
-        if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
-        final t = CashTableState.fromJson(doc);
-        final seat = t.seats.indexWhere((s) => s?.id == p.uid);
-        if (seat < 0) throw const RefereeError(403, "You're not at this table");
-        if (doc['turn'] != seat) throw const RefereeError(409, 'Not your turn');
-        final secret = await tx.get('cashSecrets/${stake.name}');
-        final (_, h) = _replay(stake, doc, secret!['seed']! as int);
-        final m = _checkMove(h, move);
-        _append(doc, m);
-        // Five-card draw: the new cards, for them alone.
-        if (m.kind == MoveKind.swap) {
-          final no = _hand(doc)!['no'];
-          final (g, after) = _replay(stake, doc, secret['seed']! as int);
-          final mine = await tx.get('cash/${stake.name}/hands/${p.uid}');
-          tx.set('cash/${stake.name}/hands/${p.uid}', {
-            if (mine?['no'] == no) 'cards': mine!['cards'],
-            'no': no,
-            'drawn': [for (final c in after.players[g.handSeats.indexOf(seat)].hole) '$c'],
-          });
-        }
-        t.seats[seat]!.timeouts = 0;
-        doc.addAll(t.toJson());
-        await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);
-        _bump(doc);
-        await _putCash(tx, stake, doc);
-        return doc;
+  Future<Doc> cashMove(
+    Player p,
+    String stakeName,
+    int version,
+    Doc move, {
+    int rules = cashRules,
+    int? once,
+  }) => store.transaction((tx) async {
+    final stake = _stake(stakeName);
+    _rulesCheck(stake, rules);
+    await Referee._warm(tx, ['here/${_cashHere(stake)}', 'cash/${stake.name}', 'cashSecrets/${stake.name}']);
+    if (!await _sawAt(tx, _cashHere(stake), p.uid)) return _cashTooLate(tx, stake);
+    final doc = await _cashTable(tx, stake);
+    if (Referee._landed(doc, p.uid, once)) return doc;
+    if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
+    final t = CashTableState.fromJson(doc);
+    final seat = t.seats.indexWhere((s) => s?.id == p.uid);
+    if (seat < 0) throw const RefereeError(403, "You're not at this table");
+    if (doc['turn'] != seat) throw const RefereeError(409, 'Not your turn');
+    final secret = await tx.get('cashSecrets/${stake.name}');
+    final (_, h) = _replay(stake, doc, secret!['seed']! as int);
+    final m = _checkMove(h, move);
+    _append(doc, m);
+    Referee._land(doc, p.uid, once);
+    // Five-card draw: the new cards, for them alone.
+    if (m.kind == MoveKind.swap) {
+      final no = _hand(doc)!['no'];
+      final (g, after) = _replay(stake, doc, secret['seed']! as int);
+      final mine = await tx.get('cash/${stake.name}/hands/${p.uid}');
+      tx.set('cash/${stake.name}/hands/${p.uid}', {
+        if (mine?['no'] == no) 'cards': mine!['cards'],
+        'no': no,
+        'drawn': [for (final c in after.players[g.handSeats.indexOf(seat)].hole) '$c'],
       });
+    }
+    t.seats[seat]!.timeouts = 0;
+    doc.addAll(t.toJson());
+    await _cashPlayOn(tx, stake, doc, t, secret['seed']! as int);
+    _bump(doc);
+    await _putCash(tx, stake, doc);
+    return doc;
+  });
 
   /// Deals the next hand once the last one has been up a few seconds (any
   /// phone at the table asks), or claims a person's turn that ran out
@@ -479,13 +483,16 @@ extension CashTables on Referee {
       doc.addAll(t.toJson());
       // Their turn: fold now.
       if (doc['turn'] == seat) await _cashGiveUp(tx, stake, doc, t);
-      // Nobody else here to move it along: settle up now.
-      if (!_handLive(doc) && t.people.every((s) => s.leaving)) await _cashNextHand(tx, stake, doc, t);
     } else {
       await _cashOut(tx, stake, t.seats[seat]!);
       t.seats[seat] = null;
       doc.addAll(t.toJson());
       if (t.people.isEmpty) _cashRest(doc, t);
+    }
+    // Nobody else here to move it along (but for others getting up): settle
+    // up now.
+    if (!_handLive(doc) && t.people.isNotEmpty && t.people.every((s) => s.leaving)) {
+      await _cashNextHand(tx, stake, doc, t);
     }
     _bump(doc);
     await _putCash(tx, stake, doc);

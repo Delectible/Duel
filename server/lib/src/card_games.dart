@@ -444,8 +444,13 @@ class SpadesGame extends SeededCardGame<Spades> {
   }
 
   @override
-  Doc autoMove(Doc state, int seat, Random rng) =>
-      order(state) == null ? {'kind': 'partner', 'want': -1} : super.autoMove(state, seat, rng);
+  Doc autoMove(Doc state, int seat, Random rng) => botMove(state, seat, const {'difficulty': 'easy'}, rng);
+
+  /// A bot keeping someone's seat while partners are picked: no wish.
+  /// (There's no table yet for it to look at.)
+  @override
+  Doc botMove(Doc state, int seat, Doc bot, Random rng) =>
+      order(state) == null ? {'kind': 'partner', 'want': -1} : super.botMove(state, seat, bot, rng);
 
   @override
   Duration show(Doc before, Doc after) {

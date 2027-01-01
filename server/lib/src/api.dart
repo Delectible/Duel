@@ -176,7 +176,17 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? r
         final version = b['version'];
         final move = b['move'];
         if (version is! int || move is! Map) throw const RefereeError(400, 'Send {version, move}');
-        return Referee.answer(p, await referee.move(p, id, version, move.cast<String, Object?>()));
+        return Referee.answer(
+          p,
+          await referee.move(
+            p,
+            id,
+            version,
+            move.cast<String, Object?>(),
+            once: _once(b),
+            late: b['late'] == true,
+          ),
+        );
       }),
     )
     ..post(
@@ -237,6 +247,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? r
           version,
           move.cast<String, Object?>(),
           rules: b['rules'] is int ? b['rules']! as int : 0,
+          once: _once(b),
         );
       }),
     )
@@ -325,7 +336,7 @@ Handler api(Referee referee, TokenVerifier verifier, {ModDesk? mod, RateLimit? r
         final version = b['version'];
         final move = b['move'];
         if (version is! int || move is! String) throw const RefereeError(400, 'Send {version, move}');
-        return referee.bjMove(p, table, version, move);
+        return referee.bjMove(p, table, version, move, once: _once(b));
       }),
     )
     ..post(
@@ -458,3 +469,6 @@ Middleware _sweeps(ModDesk mod) =>
       }
       return inner(req);
     };
+
+/// A move's own number, if the app gives them one (1.18.3: [Referee.move]).
+int? _once(Map<String, Object?> b) => b['once'] is int ? b['once']! as int : null;

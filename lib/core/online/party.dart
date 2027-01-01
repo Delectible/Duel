@@ -135,12 +135,14 @@ class PartyService extends ChangeNotifier {
     required this.account,
     DateTime Function()? clock,
     ValueListenable<bool>? absent,
+    ValueListenable<bool>? away,
   }) : _clock = clock ?? DateTime.now,
+       _away = away ?? Away.notifier,
        _absent = absent ?? Absent.notifier {
     this.backend = _Heard(backend, this);
     _waker = backend is Wakeable ? backend as Wakeable : null;
     account.addListener(_accountChanged);
-    Away.notifier.addListener(_awayChanged);
+    _away.addListener(_awayChanged);
     _absent.addListener(_absentChanged);
     Doing.notifier.addListener(_doingChanged);
     JoinLink.pending.addListener(_linkArrived);
@@ -165,6 +167,10 @@ class PartyService extends ChangeNotifier {
 
   /// This phone's time, as the service keeps it (tests: the test clock).
   DateTime get clockNow => _clock();
+
+  /// The app is in the background ([Away]; tests with several phones give
+  /// each its own).
+  final ValueListenable<bool> _away;
 
   /// Away from the table while the app runs ([Absent]: a hidden desktop
   /// tab, "Are you still here?"): a bot holds your seat meanwhile.
@@ -448,15 +454,35 @@ class PartyService extends ChangeNotifier {
   /// [mode]: who picks the games ('host', 'vote' or 'first').
   Future<String?> create({String mode = 'host'}) => _run(() async {
     await _signIn();
-    _follow(await backend.call('/v1/parties', {..._me, 'mode': mode}));
+    await _into(() => backend.call('/v1/parties', {..._me, 'mode': mode}));
   });
 
   Future<String?> join(String code) => _run(() async {
     final c = code.trim().toUpperCase();
     if (c.length != 6) throw const OnlineError('Codes are 6 letters and numbers.');
     await _signIn();
-    _follow(await backend.call('/v1/parties/join', {..._me, 'code': c}));
+    await _into(() => backend.call('/v1/parties/join', {..._me, 'code': c}));
   });
+
+  /// Into the party [call] answers with. No answer at all: it may have got
+  /// through, and the referee have you in a party this phone knows nothing
+  /// of ([onUnsure] finds out).
+  Future<void> _into(Future<Doc> Function() call) async {
+    try {
+      final p = await call();
+      _left = null;
+      _follow(p);
+    } on OnlineError {
+      rethrow;
+    } on Object {
+      if (!_disposed) onUnsure?.call();
+      rethrow;
+    }
+  }
+
+  /// Finds out from the referee which party you're in, as soon as it can be
+  /// reached (set by [Social]: a hello's answer says, see [adopt]).
+  VoidCallback? onUnsure;
 
   /// Leaves the party (and the game, if you're in one: the server sees to
   /// that).
@@ -465,20 +491,34 @@ class PartyService extends ChangeNotifier {
     final id = partyId;
     if (id == null) return;
     await backend.call('/v1/parties/$id/leave');
+    _left = (id, _clock());
     _clear();
   });
+
+  /// The party this phone last left, and when: an answer already on its way
+  /// ([adopt]) mustn't bring it back.
+  (String, DateTime)? _left;
 
   /// Out of a party this phone never got back into ([returning]): at once
   /// (it may be long gone, or out of reach), the referee told when it can
   /// be.
   void _forgetParty(String id) {
     _clear();
-    unawaited(
-      Future(() async {
-        await _signIn();
-        await backend.call('/v1/parties/$id/leave');
-      }).then((_) {}, onError: (Object _) {}),
-    );
+    unawaited(() async {
+      // Until the referee hears it: it'd keep your seat there otherwise.
+      for (var wait = _firstWait; !_disposed && partyId != id; wait = _longer(wait)) {
+        _left = (id, _clock());
+        try {
+          await _signIn();
+          await backend.call('/v1/parties/$id/leave');
+          return;
+        } on OnlineError {
+          return;
+        } on Object {
+          await Future<void>.delayed(wait);
+        }
+      }
+    }());
   }
 
   /// Host: ends the party for everyone (a game still going ends too).
@@ -624,6 +664,7 @@ class PartyService extends ChangeNotifier {
   /// of their devices): followed here too, unless this one is in a party.
   void adopt(String id) {
     if (_disposed || partyId != null || _partyWatched != null || account.partyId != null) return;
+    if (_left case (final was, final at) when was == id && _clock().difference(at) < _longestWait * 2) return;
     account.partyId = id;
     unawaited(_resume(id));
   }
@@ -638,11 +679,11 @@ class PartyService extends ChangeNotifier {
   void _keepReturning(String id) {
     _returnAgain?.cancel();
     final wait = _returnWait;
-    _returnWait = wait * 2 > _longestWait ? _longestWait : wait * 2;
+    _returnWait = _longer(wait) > _returnMost ? _returnMost : _longer(wait);
     _returnAgain = Timer(wait, () {
       if (_disposed || !returning || account.partyId != id) return;
       // (In the background: coming back to the front tries at once.)
-      if (Away.now) return _keepReturning(id);
+      if (_away.value) return _keepReturning(id);
       if (_partyWatched == id && uid != null) {
         unawaited(hello(force: true));
         _keepReturning(id);
@@ -654,6 +695,10 @@ class PartyService extends ChangeNotifier {
 
   Timer? _returnAgain;
   Duration _returnWait = _firstWait;
+
+  /// The longest between those tries: someone's looking at "getting you
+  /// back in".
+  static const _returnMost = Duration(seconds: 15);
 
   Future<void> _resume(String id) async {
     _keepReturning(id);
@@ -777,9 +822,13 @@ class PartyService extends ChangeNotifier {
     _notify();
   }
 
+  /// Off in tests that don't put the party away ([dispose]) at the end.
+  static var watchesLobby = true;
+
   void _watchParty(String id) {
     unawaited(_partySub?.cancel());
     _partyWatched = id;
+    if (watchesLobby) _lobbyTick ??= Timer.periodic(const Duration(seconds: 10), (_) => _lobbyWatchdog());
     _partySub = backend
         .watch('parties/$id')
         .listen(
@@ -887,7 +936,8 @@ class PartyService extends ChangeNotifier {
   Object? _turnKey;
 
   void _turnClock(Doc m, int? serverNow) {
-    final at = m['turnAt'];
+    // (Paused: when the pause began.)
+    final at = (m['paused'] as Map?)?['at'] ?? m['turnAt'];
     final key = '${m['id']}|$at';
     final now = _clock();
     var heard = now;
@@ -931,6 +981,14 @@ class PartyService extends ChangeNotifier {
     final d = m?['deadline'], at = m?['turnAt'], heard = _turnHeard;
     if (m == null || d is! int || at is! int || heard == null || m['status'] != 'live') return null;
     return (d - at) - _clock().difference(heard).inMilliseconds;
+  }
+
+  /// Milliseconds left for the one who decides while [paused], counted the
+  /// same way; negative once it has run out (the bot can be asked for).
+  int get pauseMsLeft {
+    final p = paused, heard = _turnHeard;
+    if (p == null || heard == null) return 0;
+    return (p['until']! as int) - (p['at']! as int) - _clock().difference(heard).inMilliseconds;
   }
 
   /// How long after a person's clock runs out it's claimed: their own
@@ -981,7 +1039,7 @@ class PartyService extends ChangeNotifier {
 
   void _claimIfDue() {
     final wait = _claimIn;
-    if (wait == null || wait > 0 || Away.now) return;
+    if (wait == null || wait > 0 || _away.value) return;
     final v = match?['version'] as int?;
     final now = _clock(), last = _claimedAt;
     // Once per version; again every few seconds if nothing came of it (a
@@ -992,7 +1050,16 @@ class PartyService extends ChangeNotifier {
     unawaited(claimTimeout());
   }
 
+  /// The referee says the party's over, or you're not in it. You may be in
+  /// another by now (a join whose answer got lost, another device's): asked.
+  void _over() {
+    _clear();
+    onUnsure?.call();
+  }
+
   void _clear() {
+    _lobbyTick?.cancel();
+    _lobbyTick = null;
     _partyWatched = null;
     unawaited(_partySub?.cancel());
     unawaited(_matchSub?.cancel());
@@ -1019,16 +1086,18 @@ class PartyService extends ChangeNotifier {
 
   /// Plays [move]. A dropped connection is tried again (every few seconds,
   /// [moveTries] times: about a minute and a half) while the move still
-  /// stands: the game hasn't moved on. The referee checks the version, so
-  /// a move that did land can't land twice. Else the error says so and the
-  /// table resyncs.
+  /// stands: the game hasn't moved on. If it has, the move itself may be
+  /// why, its answer lost: the referee knows it by its number ([newMove])
+  /// and says whether it's in. Else the error says so and the table
+  /// resyncs.
   Future<String?> move(Doc move) => _run(() async {
     final m = match;
     if (m == null || watching) return;
-    final version = m['version'];
+    final version = m['version'], once = newMove();
     for (var attempt = 0; ; attempt++) {
+      final late = match?['version'] != version;
       try {
-        await _matchSend(m, 'move', {'version': version, 'move': move});
+        await _matchSend(m, 'move', {'version': version, 'move': move, 'once': once, if (late) 'late': true});
         return;
       } on OnlineError {
         rethrow;
@@ -1036,12 +1105,17 @@ class PartyService extends ChangeNotifier {
         _troubled();
         if (attempt >= moveTries || _disposed) rethrow;
         await Future<void>.delayed(Duration(milliseconds: min(800 << min(attempt, 3), 5000)));
-        if (_disposed || match?['id'] != m['id'] || match?['version'] != version) {
+        if (_disposed || match?['id'] != m['id']) {
           throw const OnlineError('Out of date: the game moved on', status: 409);
         }
       }
     }
   });
+
+  /// A number for one move, sent with it each time it's tried: the referee
+  /// answers a move it already has as if it had just come in.
+  static int newMove() => _numbers.nextInt(1 << 31);
+  static final _numbers = Random();
 
   /// How often a move is resent through a dropped connection.
   static const moveTries = 20;
@@ -1256,7 +1330,7 @@ class PartyService extends ChangeNotifier {
   /// not for a player still on the welcome screen (never online yet)
   /// unless [asked] (a link they tapped).
   void warm({bool asked = false}) {
-    if (_disposed || Away.now || _wakingSince != null) return;
+    if (_disposed || _away.value || _wakingSince != null) return;
     if (!asked && account.newPlayer) return;
     final waker = _waker;
     if (waker == null) return;
@@ -1318,6 +1392,14 @@ class PartyService extends ChangeNotifier {
     _answeredAt = _clock();
     if (!trouble || _disposed) return;
     trouble = false;
+    // The line's back: into the party at once, not at the next try.
+    final id = account.partyId;
+    if (id != null && returning && !_helloing && (_returnAgain?.isActive ?? false)) {
+      _returnWait = _firstWait;
+      scheduleMicrotask(() {
+        if (!_disposed && returning && account.partyId == id) unawaited(_resume(id));
+      });
+    }
     _notify();
   }
 
@@ -1365,7 +1447,7 @@ class PartyService extends ChangeNotifier {
   /// while this phone was away is taken back.
   void watchdog() {
     final m = match;
-    if (m == null || _disposed || Away.now) return;
+    if (m == null || _disposed || _away.value) return;
     final now = _clock();
     if (m['status'] != 'live') {
       // A finished game on screen: if the party's listener has gone quiet,
@@ -1396,6 +1478,8 @@ class PartyService extends ChangeNotifier {
       final id = _matchId;
       if (id != null) _watchMatch(id, again: true);
     }
+    // And the party's with it, no doubt (the crown, who's joined).
+    if (listenerDead && now.difference(_partyHeard) > partyQuiet) _askParty();
     if ((overdue || trouble) && since > 5000 || stalled || deaf) unawaited(refresh());
     _claimIfDue();
     // Away from the table: the bot keeps playing for you.
@@ -1428,6 +1512,26 @@ class PartyService extends ChangeNotifier {
   static const deafRelisten = Duration(seconds: 30);
   DateTime? _relistenedAt;
 
+  /// The party's listener can stall without a word too, and then nobody
+  /// here would hear that the host started a game: between games (or with
+  /// the game not on screen) a party that's been quiet a while is asked
+  /// for, less and less often (at most a minute apart).
+  Timer? _lobbyTick;
+  void _lobbyWatchdog() {
+    if (_disposed || party == null || _away.value || _absent.value || _screen != null) return;
+    final now = _clock(), asked = _partyAskedAt;
+    final quiet = now.difference(_partyHeard).inSeconds;
+    if (quiet < lobbyQuiet.inSeconds) return;
+    final wait = (quiet ~/ 2).clamp(lobbyQuiet.inSeconds, 60);
+    if (asked != null && now.difference(asked).inSeconds < wait) return;
+    _partyAskedAt = now;
+    unawaited(hello(force: true));
+    // Its game goes on (or is over by now) without this phone hearing.
+    if (playing) unawaited(refresh());
+  }
+
+  static const lobbyQuiet = Duration(seconds: 20);
+
   /// On a finished game, the party is asked at most this often (and only
   /// while its listener has been quiet this long).
   static const partyQuiet = Duration(seconds: 30);
@@ -1456,8 +1560,10 @@ class PartyService extends ChangeNotifier {
   /// The wait after a break, given the last wait and when it last broke.
   Duration _backoff(Duration wait, DateTime? brokeAt) {
     if (brokeAt == null || _clock().difference(brokeAt) > _longestWait * 2) return _firstWait;
-    return wait * 2 > _longestWait ? _longestWait : wait * 2;
+    return _longer(wait);
   }
+
+  static Duration _longer(Duration wait) => wait * 2 > _longestWait ? _longestWait : wait * 2;
 
   /// The match's listener broke: fetch it now, listen again shortly.
   void _matchBroke(String id) {
@@ -1482,7 +1588,7 @@ class PartyService extends ChangeNotifier {
       if (_partyWatched == id && (p['members'] as List?)?.contains(uid) == true) _takeParty(p);
     } on OnlineError catch (e) {
       if (e.status == 404 || e.status == 403) {
-        if (_partyWatched == id) _clear();
+        if (_partyWatched == id) _over();
         return;
       }
     } on Object {
@@ -1518,16 +1624,28 @@ class PartyService extends ChangeNotifier {
     try {
       final p = await backend.call('/v1/parties/$id/check', _me);
       if ((partyId ?? account.partyId) == id && (p['members'] as List?)?.contains(uid) == true) {
+        // News the listener should have brought a while ago: it has died.
+        final had = _partyTruth;
+        final deaf =
+            _clock().difference(_partyHeard) > lobbyQuiet && had != null && !_same(_told(had), _told(p));
         _takeParty(p);
+        if (deaf && _partyWatched == id) _watchParty(id);
       }
     } on OnlineError catch (e) {
-      if ((e.status == 404 || e.status == 403) && (partyId ?? account.partyId) == id) _clear();
+      if ((e.status == 404 || e.status == 403) && (partyId ?? account.partyId) == id) _over();
     } on Object {
       // Offline: next time.
     } finally {
       _helloing = false;
     }
   }
+
+  /// What a party document says, but for who was seen when (and who's
+  /// clearly gone): a hello itself may have just written those.
+  static Doc _told(Doc p) => {...p}
+    ..remove('seen')
+    ..remove('away')
+    ..remove('expireAt');
 
   var _helloing = false;
   DateTime? _helloAt;
@@ -1577,7 +1695,7 @@ class PartyService extends ChangeNotifier {
 
   /// Back in front: say hello if it's due, and catch up on the game.
   void _awayChanged() {
-    if (Away.now || _disposed) return;
+    if (_away.value || _disposed) return;
     final later = _resumeLater;
     if (later != null && party == null) {
       _resumeLater = null;
@@ -1611,6 +1729,7 @@ class PartyService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _returnAgain?.cancel();
+    _lobbyTick?.cancel();
     _claimTimer?.cancel();
     _screenTick?.cancel();
     IdleWatch.expect(this, false);
@@ -1621,7 +1740,7 @@ class PartyService extends ChangeNotifier {
     _wakeNote?.cancel();
     _relistenMatch?.cancel();
     _relistenParty?.cancel();
-    Away.notifier.removeListener(_awayChanged);
+    _away.removeListener(_awayChanged);
     account.removeListener(_accountChanged);
     unawaited(_walletSub?.cancel());
     unawaited(_partySub?.cancel());

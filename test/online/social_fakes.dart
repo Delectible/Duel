@@ -176,12 +176,13 @@ class Phone {
     String label = 'Android phone',
     String? platform,
     Duration signInTakes = Duration.zero,
+    DateTime Function()? clock,
   }) : auth = FakeAuth(srv, currentUid: uid, signInTakes: signInTakes),
        ids = ids ?? MemoryIdentityStore(),
        account = account ?? Account(),
        push = push ?? FakePush() {
     identity = IdentityBackend(auth, this.ids, onNewPlayer: this.account.restartWallet);
-    party = PartyService(identity, account: this.account);
+    party = PartyService(identity, account: this.account, clock: clock ?? DateTime.now);
     social = Social(
       party: party,
       identity: identity,

@@ -175,6 +175,7 @@ class Social extends ChangeNotifier {
       final first = await push.initial();
       if (first != null) _tap(first);
     }());
+    party.onUnsure = _findParty;
     unawaited(() async {
       _token = await push.token();
       await hello(force: true);
@@ -331,9 +332,12 @@ class Social extends ChangeNotifier {
       await party.signedIn();
       final body = _body();
       final text = jsonEncode(body);
-      if (!force && text == _lastSent) return;
+      if (!force && !_unsaid && text == _lastSent) return;
       final r = await party.backend.call('/v1/hello', body);
       _lastSent = text;
+      _unsaid = false;
+      _retry?.cancel();
+      _retryWait = _firstRetry;
       _quietBeats = 0;
       if (r['owner'] == false) return await _movedAway(deleted: r['deleted'] == true);
       _listen();
@@ -353,7 +357,8 @@ class Social extends ChangeNotifier {
         _changed();
       }
     } on Object catch (e) {
-      // Offline: the next change or heartbeat tries again.
+      // Offline: again in a moment (or at the next change).
+      _missed();
       debugPrint('Hello failed: $e');
     } finally {
       _sending = false;
@@ -369,6 +374,32 @@ class Social extends ChangeNotifier {
     if (_disposed) return;
     _soon?.cancel();
     _soon = Timer(settle, () => unawaited(hello()));
+  }
+
+  /// A join or a new party whose answer never came: the hello's answer says
+  /// which party the referee has you in.
+  void _findParty() {
+    _unsaid = true;
+    _again = _sending;
+    _retry?.cancel();
+    _retry = Timer(_retryWait = _firstRetry, () => unawaited(hello()));
+  }
+
+  /// The last hello didn't get through (or what it'd say is needed): said
+  /// again soon, then less and less often. Until then the referee may have
+  /// you away (and leave you out of the party's next game), or a friend
+  /// see you where you no longer are.
+  var _unsaid = false;
+  Timer? _retry;
+  static const _firstRetry = Duration(seconds: 3);
+  Duration _retryWait = _firstRetry;
+
+  void _missed() {
+    _unsaid = true;
+    if (_disposed) return;
+    _retry?.cancel();
+    _retry = Timer(_retryWait, () => unawaited(hello()));
+    if (_retryWait < heartbeat) _retryWait *= 2;
   }
 
   /// Going away or coming back: at once (a phone going to the background
@@ -609,6 +640,7 @@ class Social extends ChangeNotifier {
     _disposed = true;
     _beat?.cancel();
     _soon?.cancel();
+    _retry?.cancel();
     _unlisten();
     for (final s in _subs) {
       unawaited(s.cancel());

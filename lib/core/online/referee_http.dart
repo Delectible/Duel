@@ -68,18 +68,18 @@ class RefereeHttp {
   /// Whether sending [path] twice does nothing twice:
   /// - asking (the match, the lobbies, friends, devices, the profile);
   /// - saying you're here (hello, the party check, a table's tick);
-  /// - what the referee guards itself: moves carry the version they were
-  ///   made at (a second one is turned down as out of date, and the phone
-  ///   fetches the table: it shows the move, played once), the wallet
-  ///   report carries an id (applied once);
-  /// - asking for the same thing again: a timeout claim, taking your seat
-  ///   back, stepping away from it.
+  /// - what the referee guards itself: a move carries its own number (the
+  ///   second time it's answered as the first), the wallet report an id
+  ///   (applied once);
+  /// - asking for the same thing again: joining a party, a timeout claim,
+  ///   taking your seat back, stepping away from it.
   static bool repeatable(String path) => _repeatable.any((p) => p.hasMatch(path));
 
   static final _repeatable = [
     for (final p in [
       r'/v1/matches/[^/]+/(get|move|timeout|rejoin|away)',
       r'/v1/parties/[^/]+/check',
+      r'/v1/parties/join',
       r'/v1/cash',
       r'/v1/cash/[^/]+/(tick|move)',
       r'/v1/bj',

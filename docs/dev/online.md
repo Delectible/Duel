@@ -108,6 +108,30 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   `quiet`; `party.trouble` shows `ReconnectingBar`. Tests:
   `test/online/robust_test.dart` (`FakeServer.cut` / `stalled` /
   `loseAnswers`).
+- **Never stuck** (1.18.3, a deep dive with made-up evenings):
+  - *One party at a time.* `joinParty` / `createParty` leave the party you
+    were in (`_leaveLast`, on the referee). A join or create without an
+    answer, and any "You're not in this party", ask the referee which party
+    is yours (`PartyService.onUnsure` → `Social` says hello in 3 s, and its
+    answer's `party` is followed). A party left without a line is left once
+    there is one (`_forgetParty`).
+  - *Every move has a number* (`once`): the match or table keeps each
+    person's last (`sent`), so a move sent again is answered as the first.
+    `late`: the phone has seen the game move on, and only asks whether it
+    landed. A move counts as long as the **game** is the one the phone saw
+    (`same` = the first version with this game), whoever locked their phone
+    or came back since.
+  - *A hello that didn't get through* is said again after 3 s, 6 s… (`Social
+    ._missed`): until then the referee may have you away.
+  - *The lobby has a watchdog too* (`_lobbyWatchdog`: nothing heard for 20 s,
+    then at most once a minute; off in widget tests, `watchesLobby`).
+  - The pause clock is the service's (`pauseMsLeft`).
+  - Testers: `test/online/storm.dart` (whole evenings on bad connections:
+    real `PartyService`s, several devices a player, older apps, the real
+    referee, a made-up clock; `STORM=500`, `STORM_SEED=n` tells one evening),
+    `server/test/tables_storm_test.dart` (the casino; `TABLES_STORM`),
+    `server/test/race_emulator_test.dart` (everyone at once on Firestore;
+    `RACES`). Small ones: `never_stuck_test.dart` in both.
 - **The line and its chip** (one way for every online screen):
   - `core/online/referee_http.dart` `RefereeHttp`: the HTTPS call itself
     (20 s a try; `FirebaseBackend.call` adds the sign-in). A call that
@@ -117,8 +141,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     the first try and only if `RefereeHttp.repeatable(path)`: asking
     (match get, lobbies, friends, devices, profile get), check-ins
     (hello, party check, table ticks), what the referee guards (moves
-    carry their version, the wallet report its id), and timeout / rejoin /
-    away. Everything else goes once. **A new route is not repeated until
+    carry their own number, the wallet report its id), joining a party,
+    and timeout / rejoin / away. Everything else goes once. **A new route is not repeated until
     it's added to that list: add it only if twice does nothing twice.**
     A time-out isn't repeated. Tests: `test/online/referee_http_test.dart`
     (a fake `http.Client`).

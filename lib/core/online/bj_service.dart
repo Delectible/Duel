@@ -61,7 +61,7 @@ class BjService {
   Future<Doc> insure(String table, bool yes) => backend.call('/v1/bj/$table/insure', {'yes': yes});
 
   Future<Doc> move(String table, int version, String move) =>
-      backend.call('/v1/bj/$table/move', {'version': version, 'move': move});
+      backend.call('/v1/bj/$table/move', {'version': version, 'move': move, 'once': PartyService.newMove()});
 
   /// Moves the table on if something's due, and says this phone's still
   /// here (the referee stands up people whose phones go quiet). Stepped

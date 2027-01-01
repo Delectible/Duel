@@ -182,10 +182,23 @@ class Referee {
       'matchId': null,
       'createdAt': _now,
     };
+    await _leaveLast(tx, host.uid, player, id);
     _put(tx, 'parties/$id', party);
     _inParty(tx, host.uid, player, id);
     return party;
   });
+
+  /// One party at a time: going into party [id] leaves the one [uid] was
+  /// in. (Their phone may not know of it: the answer to a join or a create
+  /// that did get through can be lost. Left behind in it, they'd be dealt
+  /// into its games for ever, everyone waiting for their turns.)
+  Future<void> _leaveLast(Tx tx, String uid, Doc? player, String id) async {
+    final was = player == null ? _earlyParty(uid, null) : player['party'];
+    if (was is! String || was == id) return;
+    final party = await tx.get('parties/$was');
+    if (party == null || !(party['members']! as List).contains(uid)) return;
+    await _leaveParty(tx, uid, party);
+  }
 
   /// Notes on `players/{uid}` the party [uid] is in, so their other
   /// devices find it (the hello's answer: [PlayerRecords.hello]).
@@ -212,6 +225,7 @@ class Referee {
       await _blockedJoin(tx, p.uid, player, members);
       if (members.length >= maxPartySize) throw const RefereeError(409, 'That party is full');
       _watchCheck(party, p);
+      await _leaveLast(tx, p.uid, player, id);
       members.add(p.uid);
     }
     (party['names']! as Map)[p.uid] = cleanName(p.name);
@@ -233,11 +247,25 @@ class Referee {
   Future<void> leaveParty(Player p, String id) => store.transaction((tx) async {
     final party = await tx.get('parties/$id');
     if (party == null) return;
+    // Their other devices stop following it (players/{uid}.party).
+    final player = await tx.get('players/${p.uid}');
+    if (player != null && player['party'] == id) {
+      final next = {...player}..remove('party');
+      _follow(tx, p.uid, next, party: party);
+      tx.set('players/${p.uid}', next);
+    }
+    await _leaveParty(tx, p.uid, party);
+  });
+
+  /// [uid] is out of [party] (and its game); what their own record says is
+  /// the caller's business.
+  Future<void> _leaveParty(Tx tx, String uid, Doc party) async {
+    final id = party['id']! as String;
     // In the party's game: leaving the party leaves the game too.
     final matchId = party['matchId'] as String?;
     final match = matchId == null ? null : await tx.get('matches/$matchId');
     if (match != null && match['status'] == 'live') {
-      final seat = (match['seats']! as List).indexOf(p.uid);
+      final seat = (match['seats']! as List).indexOf(uid);
       if (seat >= 0 && !_left(match).contains(seat)) {
         final game = onlineGames[match['game']]!;
         await _leave(
@@ -248,40 +276,33 @@ class Referee {
           seat,
           reason: 'forfeit',
           party: party,
-          leaving: p.uid,
+          leaving: uid,
         );
       }
     }
-    // Their other devices stop following it (players/{uid}.party).
-    final player = await tx.get('players/${p.uid}');
-    if (player != null && player['party'] == id) {
-      final next = {...player}..remove('party');
-      _follow(tx, p.uid, next, party: party);
-      tx.set('players/${p.uid}', next);
-    }
-    final members = (party['members']! as List).cast<String>()..remove(p.uid);
+    final members = (party['members']! as List).cast<String>()..remove(uid);
     if (members.isEmpty) {
       final deck = await tx.get('deck/$id');
       tx.delete('parties/$id');
       tx.delete('codes/${party['code']}');
-      _dropTools(tx, id, [p.uid], deck);
+      _dropTools(tx, id, [uid], deck);
       return;
     }
     // The host going ends the helper they had open, for everyone (said
     // with their name, so before it goes).
-    if (party['host'] == p.uid) {
+    if (party['host'] == uid) {
       _endHelper(party, 'left');
       _crown(party, members.first);
     }
-    (party['names']! as Map).remove(p.uid);
-    (party['avatars']! as Map).remove(p.uid);
-    (party['screens'] as Map?)?.remove(p.uid);
+    (party['names']! as Map).remove(uid);
+    (party['avatars']! as Map).remove(uid);
+    (party['screens'] as Map?)?.remove(uid);
     if (party['finished'] case final List<Object?> done) {
-      party['finished'] = done.where((m) => m != p.uid).toList();
+      party['finished'] = done.where((m) => m != uid).toList();
     }
     party['members'] = members;
     _put(tx, 'parties/$id', party);
-  });
+  }
 
   /// Host: ends the party for everyone (choosing Bots while hosting, say):
   /// its live game ends (stakes back for those still in), every member's
@@ -632,38 +653,70 @@ class Referee {
   }
 
   /// Plays [move] in match [id]. [version] must be the version the player
-  /// saw, so a stale tap (or a double tap) can't land twice.
-  Future<Doc> move(Player p, String id, int version, Doc move) => store.transaction((tx) async {
-    await _warm(tx, ['matches/$id', 'secrets/$id']);
-    final match = await _match(tx, id);
-    if (match['status'] != 'live') throw const RefereeError(409, 'The game is over');
-    if (match['paused'] != null) throw const RefereeError(409, 'Paused: waiting for the host');
-    final game = onlineGames[match['game']]!;
-    if (match['version'] != version && !game.unversioned(move)) {
-      throw const RefereeError(409, 'Out of date: the game moved on');
-    }
-    final seat = _seat(match, p);
-    // Left (maybe on another of their devices): the seat isn't theirs to
-    // play until they rejoin (a bot may be playing it).
-    if (_left(match).contains(seat)) throw const RefereeError(409, 'You left this game');
-    _active(match, seat);
-    // Back from a locked phone: the bot gets up.
-    if (_awayStandIn(match, seat)) match['standIns'] = Referee._standIns(match)..remove('$seat');
-    final before = await _state(tx, id);
-    final Doc state;
-    try {
-      // A clocked game's moves happen at the referee's time.
-      // (Never `auto`: that's the referee's mark on a move made for them.)
-      final own = {...move}..remove('auto');
-      state = game.play(before, seat, game is ClockedGame ? {...own, 'at': _now} : own);
-    } on MoveError catch (e) {
-      throw RefereeError(400, e.message);
-    }
-    if (!game.aside(move)) (match['timeouts']! as List)[seat] = 0;
-    final same = game.sameWait(before, state);
-    await _commit(tx, match, game, before, state, keepClock: same || game.aside(move), sameWait: same);
-    return match;
-  });
+  /// saw, so a stale tap (or a double tap) can't land twice. [once]: this
+  /// move's own number (1.18.3). Sent again because its answer got lost,
+  /// it's known by it ([_landed]) and answered as if for the first time.
+  /// [late]: the phone has seen the game move on since it was made, and
+  /// only asks whether it landed.
+  Future<Doc> move(Player p, String id, int version, Doc move, {int? once, bool late = false}) =>
+      store.transaction((tx) async {
+        await _warm(tx, ['matches/$id', 'secrets/$id']);
+        final match = await _match(tx, id);
+        if (_landed(match, p.uid, once)) return match;
+        if (late) throw const RefereeError(409, 'Out of date: the game moved on');
+        if (match['status'] != 'live') throw const RefereeError(409, 'The game is over');
+        if (match['paused'] != null) throw const RefereeError(409, 'Paused: waiting for the host');
+        final game = onlineGames[match['game']]!;
+        if (!_sawGame(match, version) && !game.unversioned(move)) {
+          throw const RefereeError(409, 'Out of date: the game moved on');
+        }
+        final seat = _seat(match, p);
+        // Left (maybe on another of their devices): the seat isn't theirs to
+        // play until they rejoin (a bot may be playing it).
+        if (_left(match).contains(seat)) throw const RefereeError(409, 'You left this game');
+        _active(match, seat);
+        // Back from a locked phone: the bot gets up.
+        if (_awayStandIn(match, seat)) match['standIns'] = Referee._standIns(match)..remove('$seat');
+        final before = await _state(tx, id);
+        final Doc state;
+        try {
+          // A clocked game's moves happen at the referee's time.
+          // (Never `auto`: that's the referee's mark on a move made for them.)
+          final own = {...move}..remove('auto');
+          state = game.play(before, seat, game is ClockedGame ? {...own, 'at': _now} : own);
+        } on MoveError catch (e) {
+          throw RefereeError(400, e.message);
+        }
+        if (!game.aside(move)) (match['timeouts']! as List)[seat] = 0;
+        _land(match, p.uid, once);
+        final same = game.sameWait(before, state);
+        await _commit(tx, match, game, before, state, keepClock: same || game.aside(move), sameWait: same);
+        return match;
+      });
+
+  /// Whether [version] of [match] had the game as it still is: what came
+  /// since was only people leaving, locking their phones or coming back
+  /// (`same`: the first version with this same game, 1.18.3).
+  static bool _sawGame(Doc match, int version) {
+    final now = match['version']! as int;
+    return version <= now && version >= (match['same'] as int? ?? now);
+  }
+
+  /// Whether [uid]'s last move at [table] (a match, or a shared table) was
+  /// the one numbered [once]: it's in, and only its answer got lost.
+  static bool _landed(Doc table, String uid, int? once) =>
+      once != null && (table['sent'] as Map?)?[uid] == once;
+
+  static void _land(Doc table, String uid, int? once) {
+    if (once == null) return;
+    final seats = (table['seats'] as List?) ?? const [];
+    bool here(Object? who) => seats.any((s) => s == who || s is Map && (s['id'] == who || s['uid'] == who));
+    table['sent'] = {
+      for (final e in ((table['sent'] as Map?) ?? const {}).entries)
+        if (here(e.key)) '${e.key}': e.value,
+      uid: once,
+    };
+  }
 
   /// Anyone in the match can claim it once the player to move has run out
   /// of time: a legal move is made for them; after [maxTimeouts] in a row
@@ -812,6 +865,7 @@ class Referee {
     match['deadline'] = null;
     match['state'] = game.public(after);
     match['version'] = (match['version']! as int) + 1;
+    match['same'] = match['version'];
     final secret = <String, Object?>{'state': after};
     await _keepMarks(tx, '${match['id']}', secret);
     _put(tx, 'secrets/${match['id']}', secret);
@@ -892,6 +946,7 @@ class Referee {
         match['paused'] = {...paused, 'seats': waiting};
         match['state'] = game.public(state);
         match['version'] = (match['version']! as int) + 1;
+        match['same'] = match['version'];
         final secret = <String, Object?>{'state': state};
         await _keepMarks(tx, id, secret);
         _put(tx, 'secrets/$id', secret);
@@ -1280,7 +1335,11 @@ class Referee {
     }
     final id = match['id']! as String;
     match['state'] = game.public(state);
+    final old = match['version'] == 0 ? null : (await tx.get('secrets/$id'))?['state'] as Map?;
+    final played = old == null || _mark(old.cast()) != _mark(state);
+    if (!played) match['same'] ??= match['version'];
     match['version'] = (match['version']! as int) + 1;
+    if (played) match['same'] = match['version'];
     final result = game.result(state);
     if (result != null) {
       _finish(match, result, reason: result.draw ? 'draw' : 'won');

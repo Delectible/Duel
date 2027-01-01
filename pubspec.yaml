@@ -58,6 +58,8 @@ dev_dependencies:
   duel_server:
     path: server
   shelf: ^1.4.2
+  # A made-up clock for the storms (test/online/storm.dart).
+  fake_async: ^1.3.3
 
 flutter:
   uses-material-design: true

@@ -337,30 +337,33 @@ extension BjTables on Referee {
   });
 
   /// [p]'s move ([version]: the table as they saw it).
-  Future<Doc> bjMove(Player p, String tableId, int version, String move) => store.transaction((tx) async {
-    final table = await _bjTableIn(tx, tableId);
-    if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
-    final doc = await _bjTable(tx, table);
-    final secret = await _bjSecret(tx, table);
-    if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
-    final seat = _bjSeatOf(doc, p.uid);
-    _bjBack(doc, seat);
-    if (doc['phase'] != 'playing' || doc['turn'] != seat) throw const RefereeError(409, 'Not your turn');
-    final m = BjMove.values.where((v) => v.name == move).firstOrNull;
-    if (m == null) throw const RefereeError(400, 'Not a move');
-    final r = _bjReplay(table, doc, secret);
-    final balance = await _bjFunds(tx, table, doc, p.uid);
-    // What they can still cover: the wallet (or play chips), less what
-    // doubles and splits already put on the table this round.
-    final free = balance - (r.round.staked(seat) - _bjBet(doc, seat)!);
-    if (!r.round.moves(balance: free).contains(m)) throw const RefereeError(409, "You can't do that now");
-    _bjMoves(doc).add([seat, m.name]);
-    (_bjSeats(doc)[seat]!)['timeouts'] = 0;
-    await _bjPlayOn(tx, table, doc, secret);
-    _bump(doc);
-    await _bjPut(tx, table, doc, secret);
-    return doc;
-  });
+  Future<Doc> bjMove(Player p, String tableId, int version, String move, {int? once}) =>
+      store.transaction((tx) async {
+        final table = await _bjTableIn(tx, tableId);
+        if (!await _sawAt(tx, 'bj.${table.id}', p.uid)) return _bjTooLate(tx, table);
+        final doc = await _bjTable(tx, table);
+        final secret = await _bjSecret(tx, table);
+        if (Referee._landed(doc, p.uid, once)) return doc;
+        if (doc['version'] != version) throw const RefereeError(409, 'Out of date: the table moved on');
+        final seat = _bjSeatOf(doc, p.uid);
+        _bjBack(doc, seat);
+        if (doc['phase'] != 'playing' || doc['turn'] != seat) throw const RefereeError(409, 'Not your turn');
+        final m = BjMove.values.where((v) => v.name == move).firstOrNull;
+        if (m == null) throw const RefereeError(400, 'Not a move');
+        final r = _bjReplay(table, doc, secret);
+        final balance = await _bjFunds(tx, table, doc, p.uid);
+        // What they can still cover: the wallet (or play chips), less what
+        // doubles and splits already put on the table this round.
+        final free = balance - (r.round.staked(seat) - _bjBet(doc, seat)!);
+        if (!r.round.moves(balance: free).contains(m)) throw const RefereeError(409, "You can't do that now");
+        _bjMoves(doc).add([seat, m.name]);
+        Referee._land(doc, p.uid, once);
+        (_bjSeats(doc)[seat]!)['timeouts'] = 0;
+        await _bjPlayOn(tx, table, doc, secret);
+        _bump(doc);
+        await _bjPut(tx, table, doc, secret);
+        return doc;
+      });
 
   /// Moves the table on when something's due: betting closes, insurance
   /// runs out, a turn runs out (stood for them; twice and they're stood
@@ -447,7 +450,7 @@ extension BjTables on Referee {
     final waits = switch (doc['phase']) {
       'playing' => doc['turn'] == s,
       'betting' => !_bjMap(doc['wants']).containsKey('$s'),
-      'insurance' => _bjBet(doc, s) != null && !_bjMap(doc['answers']).containsKey('$s'),
+      'insurance' => _bjInRound(doc, s) && !_bjMap(doc['answers']).containsKey('$s'),
       _ => false,
     };
     return waits ? doc['turnAt'] as int? : null;
@@ -512,7 +515,7 @@ extension BjTables on Referee {
     final seats = _bjSeats(doc);
     return [
       for (var s = 0; s < bjSeatCount; s++)
-        if (seats[s]?['id'] != null && seats[s]!['away'] != true && _bjBet(doc, s) != null) s,
+        if (seats[s]?['id'] != null && seats[s]!['away'] != true && _bjInRound(doc, s)) s,
     ].every((s) => answers.containsKey('$s'));
   }
 
@@ -737,7 +740,7 @@ extension BjTables on Referee {
       if (bet == null || seat == null || bet ~/ 2 == 0) continue;
       if (seat['bot'] == true) {
         if ((seat['chips']! as int) >= bet ~/ 2 && _bjBot(table, seat).insure(shoe.trueCount)) insured.add(s);
-      } else if (answers['$s'] == true) {
+      } else if (answers['$s'] == true && _bjInRound(doc, s)) {
         if (await _bjFunds(tx, table, doc, seat['id']! as String) >= bet ~/ 2) insured.add(s);
       }
     }
@@ -769,7 +772,7 @@ extension BjTables on Referee {
       final seat = _bjSeats(doc)[s];
       // Someone who got up mid-round (or whose phone is quiet): the dealer
       // stands for them.
-      if (seat == null || seat['away'] == true) {
+      if (seat == null || seat['away'] == true || !_bjInRound(doc, s)) {
         _bjStoodFor(doc, s);
         _bjMoves(doc).add([s, BjMove.stand.name]);
         continue;
@@ -1045,7 +1048,7 @@ extension BjTables on Referee {
   /// counted (`as`), for their phone to tell them when they're back.
   static void _bjStoodFor(Doc doc, int s) {
     final seat = _bjSeats(doc)[s];
-    if (seat == null || seat['id'] == null) return;
+    if (seat == null || seat['id'] == null || !_bjInRound(doc, s)) return;
     final stood = {...seat, 'as': (seat['as'] as int? ?? 0) + 1};
     doc['seats'] = [for (final (i, x) in _bjSeats(doc).indexed) i == s ? stood : x];
   }
@@ -1061,8 +1064,14 @@ extension BjTables on Referee {
     return bets == null || seat >= bets.length ? null : bets[seat] as int?;
   }
 
+  /// Whoever's in [seat] now has a hand in this round. (Not someone who
+  /// took the seat of one who got up in the middle of it: that hand stays
+  /// the leaver's, `gone`.)
   static bool _bjInRound(Doc doc, int seat) =>
-      _bjBet(doc, seat) != null && doc['phase'] != 'betting' && doc['phase'] != 'idle';
+      _bjBet(doc, seat) != null &&
+      doc['phase'] != 'betting' &&
+      doc['phase'] != 'idle' &&
+      !_bjMap(doc['gone']).containsKey('$seat');
 
   int _bjSeatOf(Doc doc, String uid) {
     final s = _bjSeats(doc).indexWhere((x) => x?['id'] == uid);

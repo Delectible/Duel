@@ -148,9 +148,8 @@ class _PausedCardState extends State<PausedCard> {
     _tick = awakeTimer(const Duration(seconds: 1), (_) => _second());
   }
 
-  /// When this phone first saw this pause (server clocks differ from ours).
+  /// The pause this card last asked about, and when.
   Object? _pauseAt;
-  DateTime _heard = DateTime.now();
   DateTime _askedAt = DateTime(2000);
 
   PartyService get party => widget.party;
@@ -160,11 +159,9 @@ class _PausedCardState extends State<PausedCard> {
     if (p == null) return 0;
     if (p['at'] != _pauseAt) {
       _pauseAt = p['at'];
-      _heard = DateTime.now();
       _askedAt = DateTime(2000);
     }
-    final total = (p['until']! as int) - (p['at']! as int);
-    return total - DateTime.now().difference(_heard).inMilliseconds;
+    return party.pauseMsLeft;
   }
 
   /// Whether the last build showed the card.

@@ -966,6 +966,30 @@ Bots first; online with a party comes later (each needs the referee).
   hold: family and friends use them.
   → 1.18.0 · 2026-12-29 · c1bd890
 
+### 96. A party that never gets stuck (the planner's deep dive, 2027-01-01)
+
+Made-up evenings on bad connections, the real app against the real referee:
+8 of the first 75 went wrong.
+
+- [~] **96.1 In two parties at once** (the answer to a join got lost): the
+  first one kept dealing you into its games. One party at a time now.
+- [~] **96.2 A move that landed was refused when sent again**, and the table
+  rebuilt: every move has a number now. Nor is one refused because somebody
+  locked their phone or came back just then.
+- [~] **96.3 Left out of the next game** after coming back on a bad line
+  ("I'm back" got lost, for up to ten minutes): said again within seconds.
+- [~] **96.4 Opened without a connection**: back in the party within 15 s of
+  the line's return (was up to 60); a party left offline stays left.
+- [~] **96.5 The lobby didn't hear the game had started** when its listener
+  had died without a word: it checks now. A long pause doesn't start its half
+  minute again for whoever comes back.
+- [~] **96.6 Spades: picking partners failed for everyone** while someone's
+  phone was locked.
+- [~] **96.7 Cash poker: chips stayed on the table** (till the hourly sweep)
+  when the last ones got up in the same hand.
+- [~] **96.8 Blackjack: sitting down in the seat of someone who'd just got
+  up** mid-round, you were asked to play their hand.
+
 ### 95. After 1.18.1 (requested 2026-12-31)
 
 - [x] **95.1 Real player confidence, measured** (Luca: "false negatives

@@ -138,7 +138,11 @@ void main() {
     await most('move, Four in a Row', 3, 2, 3, move);
     await most('fetch the match', 2, 0, 2, () => ref.getMatch(luca, m['id']! as String));
     await ref.endMatch(luca, m['id']! as String);
+    await most('start Spades (2 people)', 8, 5, 5, () async => m = await ref.startMatch(luca, two, 'spades'));
+    await kind('play', 'move, Spades (2 people)', 2);
+    await ref.endMatch(luca, m['id']! as String);
 
+    // (Out of the party of two: one at a time.)
     final four = await party([luca, sam, kim, ann]);
     await most(
       "start Hold'em (4 people, a stake)",
@@ -183,9 +187,6 @@ void main() {
     );
     await kind('ask', 'ask, Go Fish (4 people)', 3);
     await kind('fish', 'fish, Go Fish (4 people)', 3);
-    await ref.endMatch(luca, m['id']! as String);
-    await most('start Spades (2 people)', 8, 5, 5, () async => m = await ref.startMatch(luca, two, 'spades'));
-    await kind('play', 'move, Spades (2 people)', 2);
     await ref.endMatch(luca, m['id']! as String);
     // Blitz: nearly every move ends a turn, and the next player draws.
     await most('start Blitz (4 people)', 10, 7, 4, () async => m = await ref.startMatch(luca, four, 'blitz'));
