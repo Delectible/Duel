@@ -169,5 +169,9 @@ Darkroom) are in `docs/method/LESSONS.md`.
 - **Ask of every rule: and if they're already out?** Out of chips, out of the
   party, away with a bot in the seat: three different things, and most bugs
   were one being taken for another.
+- **Services that hold don't mean screens that hold.** Ten thousand evenings
+  were clean while the real screens had twenty faults: tap the app itself too.
+- **A reader who gets only the changes finds what they broke**: seven in one
+  batch, one worse than what it fixed.
 - **Anything paid once needs one name on all your devices**: a flag on each
   device pays twice.

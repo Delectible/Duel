@@ -116,7 +116,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     answer's `party` is followed). A party left without a line is left once
     there is one (`_forgetParty`).
   - *Every move has a number* (`once`): the match or table keeps each
-    person's last (`sent`), so a move sent again is answered as the first.
+    person's last eight (`sent`), so a move sent again is answered as the
+    first, also after the next one has landed.
     `late`: the phone has seen the game move on, and only asks whether it
     landed. A move counts as long as the **game** is the one the phone saw
     (`same` = the first version with this game), whoever locked their phone
@@ -129,7 +130,17 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   - *Who counts* for a vote or a rematch: whoever is in the party and not
     `away` (`_outOfIt`, `vote`). If someone's leaving is what completes it,
     the first phone still here says its own again (`PartyService._nudge`):
-    the referee only counts on a call.
+    the referee only counts on a call. But nobody is dealt in, or staked,
+    without their own yes: a game that needs the one who's away waits.
+  - *The party counts its changes* (`v`, in `_put`): of an answer and live news
+    the higher is the newer (`_before`). Without it (an older referee): live
+    news that came meanwhile.
+  - *Leaving a game always works*: `forfeit(of:)` with no line has you out at
+    once (`_walkedOut`) and tells the referee when it can be; `of` is the game
+    asked about, never the one that started while the question was up.
+  - *A game screen whose match isn't the party's any more* shows `GameGone`
+    (over, and the way back). Every new online screen needs it.
+  - *502 / 503 / 504 is no answer* (`NoAnswer`), not the referee's no.
   - *A call that mustn't count twice* (top-ups, score changes) goes through
     `PartyService.callOnce`; sitting down and getting up at a shared table
     through `sitDown` / `getUp` (said again until heard, and before the next
@@ -151,7 +162,10 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     after each step, on a copy: can they get out, can the host go on?;
     `FREE_STORM`, `FREE_SEED`), `server/test/race_emulator_test.dart` (everyone at once on Firestore;
     `RACES`), `test/online/cut_test.dart` (one game of each, the line cut at every
-    step; `CUT_STEP=3` takes 16 minutes). Small ones: `never_stuck_test.dart` in both.
+    step; `CUT_STEP=3` takes 16 minutes). Real screens with real taps on the same
+    clock: `test/online/rig.dart` (`screens_stuck_test.dart`,
+    `tables_stuck_test.dart`). Small ones: `never_stuck_test.dart` and
+    `own_fixes_test.dart` in both.
 - **The line and its chip** (one way for every online screen):
   - `core/online/referee_http.dart` `RefereeHttp`: the HTTPS call itself
     (20 s a try; `FirebaseBackend.call` adds the sign-in). A call that
