@@ -8,14 +8,16 @@
 #          the hub lacks, or changes that aren't committed.
 here=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mine=$(git -C "$here" remote get-url origin 2>/dev/null | sed 's/\.git$//;s#.*/##' | tr A-Z a-z)
-link() { # /spar works as a command in this project
-  local top; top=$(git -C "$here" rev-parse --show-toplevel) || return 0
-  [ -f "$here/spar/SKILL.md" ] && [ ! -e "$top/.claude/skills/spar" ] || return 0
-  mkdir -p "$top/.claude/skills" && ln -sfn ../../docs/method/spar "$top/.claude/skills/spar" || return 0
-  # Where a push of .claude/ would start an app build, the link stays on this machine.
-  if grep -lE '^ *paths-ignore:' "$top"/.github/workflows/*.y*ml 2>/dev/null | xargs -r grep -LF '.claude/**' | grep -q .; then
-    echo '/.claude/skills/spar' >> "$(git -C "$top" rev-parse --git-path info/exclude | sed "s#^\([^/]\)#$top/\1#")"
-  else git -C "$top" add .claude/skills/spar; fi
+link() { # /spar, /brainstorm and /deep-dive work as commands in this project
+  local top skill; top=$(git -C "$here" rev-parse --show-toplevel) || return 0
+  for skill in spar brainstorm deep-dive; do
+    [ -f "$here/$skill/SKILL.md" ] && [ ! -e "$top/.claude/skills/$skill" ] || continue
+    mkdir -p "$top/.claude/skills" && ln -sfn "../../docs/method/$skill" "$top/.claude/skills/$skill" || continue
+    # Where a push of .claude/ would start an app build, the link stays on this machine.
+    if grep -lE '^ *paths-ignore:' "$top"/.github/workflows/*.y*ml 2>/dev/null | xargs -r grep -LF '.claude/**' | grep -q .; then
+      echo "/.claude/skills/$skill" >> "$(git -C "$top" rev-parse --git-path info/exclude | sed "s#^\([^/]\)#$top/\1#")"
+    else git -C "$top" add ".claude/skills/$skill"; fi
+  done
 }
 take() {
   [ "$mine" = dingodigital-site ] && { echo "This is the hub: merge by hand."; return 1; }

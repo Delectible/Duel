@@ -26,6 +26,12 @@ async function sending(p,bg){const W=ms=>p.waitForTimeout(ms),b='#list button:te
  ok('sent is kept',store.meta.sent?.ids.includes(bg[0]));ok('push and note are for one send',!store.meta.batch.note&&!store.meta.batch.after,store.meta.batch);await p.screenshot({path:(process.env.SHOTS||'/tmp')+'/ssent.png'});
  ok('nothing left to send',await p.isVisible('#list button:text-is("Send again")')&&!await p.isVisible('#sendb'));
  store.asks.q.answer='Soft';store.asks.q.answeredAt=new Date(Date.now()+1000).toISOString();await push('asks');await W(200);ok('an answer can be sent',(await p.textContent('#list')).includes('1 answer from you')&&await p.isVisible(b));}
+/* The suggested deep dive: one card under everything that needs Luca, gone when there's none. */
+async function dive(ctx,open){seed();const p=await open(ctx),W=ms=>p.waitForTimeout(ms);await W(400);ok('no deep dive, no card',!await p.isVisible('.dive'));
+ store.meta.deepdive={title:'Make the corkboard fast',why:'It still stutters.',prompt:'/deep-dive Make it fast.\nUntil 7:00.',ideas:['Huge boards'],at:'2026-12-01T00:00:00Z',by:'claude'};await push('meta');await W(200);
+ await p.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__c=t}}})});const l=await p.textContent('#list');ok('deep dive under what needs you',l.indexOf('Try these')>=0&&l.indexOf('Suggested deep dive')>l.indexOf('Try these'),l);
+ ok('prompt folded',!await p.isVisible('.dive .prompt'));await p.click('.dive summary');ok('prompt can be read',await p.isVisible('.dive .prompt'));await p.click('text=Copy the prompt');await W(150);ok('prompt copied whole',await p.evaluate(()=>window.__c)===store.meta.deepdive.prompt);
+ ok('not something to send',!await p.isVisible('#sendb'));await p.screenshot({path:(process.env.SHOTS||'/tmp')+'/sdive.png',fullPage:true});store.meta.deepdive={...store.meta.deepdive,title:'Another one'};await push('meta');await W(200);ok('one slot, new content',await p.locator('.dive').count()===1&&(await p.textContent('.dive')).includes('Another one'));await p.close();pages.delete(p);}
 /* For you: what needs doing on top; news below, gone once seen. */
 async function forYou(ctx,open){const at='2026-12-01T00:00:00Z';seed();store.items.b.claudeAt=at;store.items.b.claudeNote='Works in the print view too.';
  store.asks.q2={item:'a',q:'And the light?',options:[{label:'Left'},{label:'Right'}],pick:'Left'};
@@ -109,7 +115,7 @@ async function themes(br){const dir='themes/';for(const f of fs.readdirSync(dir)
  await p.click('#detail button:text-is("Not right")');await W(p,400);ok('bug reopened',store.items[bg[0]].status==='idea'&&store.items[bg[0]].back===1&&Object.values(store.msgs).some(m=>m.item===bg[0]));await p.click('.done');await p.click('.back');
  await p.click('#tabs >> text=Ideas');await W(p,100);ok('bugs stay out of ideas',!(await p.textContent('#list')).includes('Board jumps'));
  const n0=log.length;await W(p,2500);ok('no idle writes',log.length===n0);
- await p.close();pages.delete(p);await forYou(ctx,open);await ctx.close();pages.clear();seed();
+ await p.close();pages.delete(p);await forYou(ctx,open);await dive(ctx,open);await ctx.close();pages.clear();seed();
  const c2=await br.newContext({viewport:{width:1280,height:800},colorScheme:'dark'});await c2.route('https://x.test/**',r=>r.fulfill({contentType:'text/html',body:wrap}));await c2.exposeFunction('__get',c=>store[c]);await c2.exposeFunction('__w',async()=>null);await c2.exposeFunction('__fire',fire);await c2.addInitScript(init);
  const d=await c2.newPage();d.on('pageerror',e=>ok('err '+e.message,false));await d.goto('https://x.test/#i/a');await W(d,500);await d.screenshot({path:(process.env.SHOTS||'/tmp')+'/s9.png'});
  await br.close();console.log('fails',fail);})();

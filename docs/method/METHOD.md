@@ -30,6 +30,11 @@
   with a recommendation.
 - **Spar:** for an open goal where a wrong pick costs a build, offer `spar`
   (`spar/SKILL.md`: opposed agents, several rounds) in one line. Never unasked.
+- **Brainstorm:** when Luca says so, `brainstorm/SKILL.md`: many ideas in ten
+  quick rounds, sifted, the good ones on the planner.
+- **Deep dive:** when Luca says so, `deep-dive/SKILL.md`: one goal, pass after pass,
+  until two in a row find nothing. Offer it in one line when Luca asks for the same check
+  a second time, or has a long stretch away coming up.
 - **Lump in:** before a batch, look for ideas touching the same screens or
   code, and name them. Only what he marked Go gets built.
 - **Remind:** when an idea's moment comes, say so in a line or two.

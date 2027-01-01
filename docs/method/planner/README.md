@@ -38,6 +38,21 @@ is "next": its questions are the ones shown under For you.
   next Send, empty again after it.
 - `meta/sent`: at, ids, text (what went), startedAt (you). `meta/round`: at.
 
+- `meta/deepdive`: title, why, prompt, ideas [short lines], at, by. One slot.
+
+## The suggested deep dive (Luca, 2026-12-31)
+Every planner always holds exactly one, at the end of For you, with a button that
+copies the prompt. **Replace it** (`set`, whole) after a deep dive, when it's no longer
+true, or when something would gain more; look at it in each round.
+- **Pick** what a long session can move and prove here: speed, reliability, one area
+  end to end. Not what waits on Luca's phone, eyes or accounts, and not a ten-minute job.
+- **title**: the goal in a few words. **why**: one or two lines, with what's known now.
+- **prompt**: starts with `/deep-dive`, stands alone, no more than Luca would read:
+  the goal, how we'll know it's better (a number or a test), what's in and out, what's
+  known already and was tried, the traps, and what must not change. The skill itself
+  covers how to work, so don't repeat that. Pushing stays Luca's word.
+- **ideas**: 3 to 6 different ways to look at it, for the later passes.
+
 ## When Send wakes you
 Luca tapped Send on the page: it sets the project's scheduled task (no time of its
 own) to the next whole minute, which wakes the session the task belongs to. Never

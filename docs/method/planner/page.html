@@ -143,6 +143,7 @@ body.typing:not(.wide) #bar{display:none}
 @media (min-width:760px){#sheet{top:9vh;border-radius:18px}}
 #sheet h2{font-size:16px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sheet textarea{min-height:96px;padding:8px 0;font-size:17px;max-height:38dvh;overflow-y:auto}
+.dive summary{min-height:44px;display:flex;align-items:center;color:var(--pen);cursor:pointer}.dive .prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px}
 .lab{font-size:13px;color:var(--soft);margin-top:7px}
 #toast{position:fixed;z-index:20;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));margin:auto;max-width:480px;background:var(--btn);color:var(--btn-ink);border-radius:12px;display:flex;align-items:center;gap:8px;padding:4px 6px 4px 16px;min-height:52px;box-shadow:var(--drop)}
 #toast span{flex:1;padding:8px 0}#toast button{min-height:44px;padding:0 12px;font-weight:700}
@@ -467,6 +468,12 @@ function askRow(a,withItem,more){const it=view('items',a.item);return{key:'a:'+a
     field('asks',a.id,'said',{ph:'Or say it your way',label:'Your own answer',cls:'box',also:()=>({answeredAt:now()})}),
     more>0&&h('div',{cls:'bs'},h('button',{cls:'b',text:'Skip for now','data-fk':'sk',on:{click:()=>{skipped.delete(a.id);skipped.add(a.id);paint();}}}),h('span',{text:more+' more after this'})));return el;}};}
 
+/* The one suggested deep dive (meta/deepdive, written by Claude): what, why, and a prompt ready to paste. */
+async function copy(t){try{await navigator.clipboard.writeText(t);return true;}catch{const x=h('textarea',{});x.value=t;document.body.append(x);x.select();let ok=false;try{ok=document.execCommand('copy')}catch{}x.remove();return ok;}}
+function diveRow(d){const ideas=Array.isArray(d.ideas)?d.ideas:[];return{key:'dive',sig:JSON.stringify([d.title,d.why,d.prompt,ideas]),build:()=>h('div',{cls:'card dive'},h('span',{cls:'t',text:d.title}),d.why&&h('p',{cls:'s all',text:d.why}),
+  h('details',{},h('summary',{text:'Read the prompt'}),h('p',{cls:'prompt',text:d.prompt}),ideas.length&&h('p',{cls:'lab',text:'Where it could look'}),ideas.length&&h('ul',{cls:'sum1'},ideas.map(t=>h('li',{text:t})))),
+  h('div',{cls:'bs'},h('button',{cls:'b',text:'Copy the prompt','data-fk':'dv',on:{click:async()=>toast(await copy(d.prompt)?'Copied. Paste it to Claude before a long break.':'Couldn’t copy. Tell Claude: do the deep dive on the planner.')}})))};}
+
 function shotsOf(m){return m.shots?.length?h('div',{cls:'shots'},m.shots.map(s=>/^[0-9a-f]{32}$/.test(s)?h('a',{href:'/_blob/'+s,target:'_blank',rel:'noopener'},h('img',{src:'/_blob/'+s,alt:'Screenshot',loading:'lazy'})):null)):null;}
 function jotRow(j){return{key:'j:'+j.id,sig:JSON.stringify([j.kind,j.phone,j.area,j.shots,j.state,j.into,j.reply,j.into&&view('items',j.into)?.title]),build:()=>h('div',{cls:'card'},
   field('jots',j.id,'text',{ph:'Note',label:'Note'}),shotsOf(j),
@@ -519,6 +526,7 @@ function listRows(){const its=items(),asks=all('asks'),msgs=all('msgs'),jots=all
       const was=nw.map(i=>[i.id,i.seenAt??null]),at=now();nw.forEach(i=>edit('items',i.id,{seenAt:at},{soon:true}));toast('News cleared',()=>was.forEach(([id,v])=>edit('items',id,{seenAt:v},{soon:true})));}}})});
     if(UI.shut['y-l']==null)UI.shut['y-l']=true;
     group(rows,'y-l','Questions that can wait',qs.filter(a=>!soonAsk(a)).map(a=>askRow(a,true)));
+    const dive=view('meta','deepdive');if(ready&&dive?.title&&dive.prompt)group(rows,'y-dive','Suggested deep dive',[diveRow(dive)],'For when you’ll be away a while. Claude keeps one here.');
     if(!rows.length)rows.push(emptyRow('y','Opening…'));
   }else if(UI.tab==='claude'){
     const p=toSend(),s=view('meta','sent'),b=view('meta','batch')||{},any=p.build.length+p.bugs.length+p.notes.length+p.fresh,d=its.filter(i=>i.status==='doing').sort(byOrder);

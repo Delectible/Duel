@@ -13,6 +13,8 @@ in one project isn't made in the next.
 | `catch_up.sh` | Shows what the hub knows that this copy doesn't (at the hub: what the projects know). |
 | `ADOPT.md` | Setting it up in a new or existing project. |
 | `spar/` | Opposed agents that develop an idea over several rounds (`/spar`). |
+| `brainstorm/` | Many quick ideas for a product, sifted, onto its planner (`/brainstorm`). |
+| `deep-dive/` | One goal, one long session, until looking further stops paying off (`/deep-dive`). |
 | `planner/` | The planner page (template, looks, data format, rules, test). |
 | `templates/` | Starting files for a project. |
 | `starter/` | A new project from one prompt to a live website, with the app builds ready (`START.md`). |
