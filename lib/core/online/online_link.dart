@@ -487,9 +487,7 @@ class _OnlineGameFrameState extends State<OnlineGameFrame> {
         !(_link?.watching ?? false) &&
         r['reason'] != 'won' &&
         r['reason'] != 'draw') {
-      t.settle(
-        r['reason'] == 'ended' ? Outcome.tie : (r['winner'] == party.seat ? Outcome.win : Outcome.loss),
-      );
+      t.settle(party.outcomeOf(m));
     }
     setState(() {});
   }

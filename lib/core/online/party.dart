@@ -770,6 +770,7 @@ class PartyService extends ChangeNotifier {
   Future<void> _signIn() async {
     uid ??= await backend.signIn();
     _watchWallet();
+    unawaited(_countMissed());
   }
 
   /// Signed in (anonymously) for the other online parts (cash tables).
@@ -861,19 +862,19 @@ class PartyService extends ChangeNotifier {
         !((m['left'] as List?) ?? const []).contains(_seat(m)) &&
         !((m['outFirst'] as List?) ?? const []).contains(_seat(m))) {
       // Left, and back in by another way (another device, an answer lost).
-      playsOn(id);
+      playsOn(id, quiet: true);
     }
     final had = _ticket;
     if (had != null && had.id == m['id'] && identical(had.ticket.account, account)) return had.ticket;
     final t = _newTicket(account, m);
     // (Counted before the app was last closed, or only watched since.)
-    final lost = account.leftStake(id), note = (account.deviceNote(_playedNote) ?? '').split(' ');
+    final lost = account.leftStake(id), counted = (account.deviceNote(_countedNote) ?? '').split(' ');
     if (lost != null) {
       t.result = -lost;
-    } else if (note.length == 2 && note.first == id) {
-      t.result = int.parse(note.last);
+    } else if (counted.length == 2 && counted.first == id) {
+      t.result = int.parse(counted.last);
     } else {
-      account.setDeviceNote(_playedNote, id, quiet: true);
+      _setOpen(id, game: '${m['game']}');
     }
     _ticket = (id: m['id'], ticket: t);
     return t;
@@ -881,17 +882,41 @@ class PartyService extends ChangeNotifier {
 
   ({Object? id, StakeTicket ticket})? _ticket;
 
-  /// This device's note of the last match it had a table of: its id, and
-  /// once it's counted, what it brought.
-  static const _playedNote = 'played';
+  /// Device notes: the last match counted here ("id net"), and those this
+  /// device had a table of that aren't counted yet ("id game played", the
+  /// record's games of that kind when the table opened).
+  static const _countedNote = 'counted', _openNote = 'uncounted';
+
+  Map<String, ({String game, int played})> get _open => {
+    for (final e in (account.deviceNote(_openNote) ?? '').split(';'))
+      if (e.split(' ') case [final id, final game, final n]) id: (game: game, played: int.parse(n)),
+  };
+
+  /// Notes match [id] as not counted yet ([game]), or as settled (null).
+  void _setOpen(String id, {String? game}) {
+    final open = _open..remove(id);
+    if (game != null) open[id] = (game: game, played: account.stats(game).played);
+    while (open.length > 3) {
+      open.remove(open.keys.first);
+    }
+    account.setDeviceNote(
+      _openNote,
+      open.isEmpty
+          ? null
+          : [for (final e in open.entries) '${e.key} ${e.value.game} ${e.value.played}'].join(';'),
+      quiet: true,
+    );
+  }
 
   /// The loss you took for leaving match [id] (or for being out of it) is
-  /// undone: it goes on, or the host gave the stakes back.
-  void playsOn(String id) {
-    account.takeBack(id);
-    if ((account.deviceNote(_playedNote) ?? '').startsWith(id)) {
-      account.setDeviceNote(_playedNote, id, quiet: true);
+  /// undone: it goes on, or the host gave the stakes back. [quiet]: asked
+  /// while a screen is being built.
+  void playsOn(String id, {bool quiet = false}) {
+    final game = account.takeBack(id, quiet: quiet);
+    if ((account.deviceNote(_countedNote) ?? '').split(' ').first == id) {
+      account.setDeviceNote(_countedNote, null, quiet: true);
     }
+    if (game != null) _setOpen(id, game: game);
     _ticket = null;
   }
 
@@ -899,6 +924,8 @@ class PartyService extends ChangeNotifier {
   Outcome outcomeOf(Doc m) {
     final s = _seat(m), r = (m['result'] as Map?) ?? const {};
     final stake = m['stake'] as int? ?? 0;
+    // (You'd left: a loss, however it went on. A tournament plays your chips on.)
+    if (m['game'] != 'tourney' && ((m['left'] as List?) ?? const []).contains(s)) return Outcome.loss;
     if (m['game'] == 'tourney' && stake > 0) {
       final paid = (r['payouts'] as Map?)?['$s'] as int? ?? 0;
       return paid > stake ? Outcome.win : (paid == stake ? Outcome.tie : Outcome.loss);
@@ -911,13 +938,45 @@ class PartyService extends ChangeNotifier {
         : Outcome.loss;
   }
 
-  /// A match you played on this device is over and no table showed it
-  /// (left, the app closed, the next one started): it counts all the same.
+  /// A match you had a table of on this device is over and no table showed
+  /// it (left, the app closed, the next one started): it counts all the same.
   void _countUnseen(Doc m) {
-    if (m['status'] != 'over' || _seat(m) < 0) return;
-    if (_ticket?.id != m['id'] && account.deviceNote(_playedNote) != m['id']) return;
-    final t = ticket(account, m);
+    final id = '${m['id']}', was = _open[id];
+    if (was == null || m['status'] != 'over' || _seat(m) < 0) return;
+    // (Another of your devices saw it end, and its count has come here.)
+    if (account.stats(was.game).played > was.played) return _setOpen(id);
+    final t = _ticket?.id == id ? _ticket!.ticket : _newTicket(account, m);
     if (!t.settled) t.settle(outcomeOf(m));
+  }
+
+  /// Matches that ended while this device wasn't looking (closed, offline,
+  /// out of the party): each is looked up once, and counted if it's over.
+  Future<void> _countMissed() async {
+    for (final id in _open.keys) {
+      if (id == _matchId || !_lookedUp.add(id)) continue;
+      try {
+        final m = await _once('matches/$id');
+        if (_disposed) return;
+        m == null ? _setOpen(id) : _countUnseen(m);
+      } on Object {
+        _lookedUp.remove(id);
+      }
+    }
+  }
+
+  final _lookedUp = <String>{};
+
+  /// The document at [path] as it is now.
+  Future<Doc?> _once(String path) async {
+    final got = Completer<Doc?>();
+    final sub = backend.watch(path).listen((d) {
+      if (!got.isCompleted) got.complete(d);
+    }, onError: (Object e) => got.isCompleted ? null : got.completeError(e));
+    try {
+      return await got.future.timeout(const Duration(seconds: 20));
+    } finally {
+      unawaited(sub.cancel());
+    }
   }
 
   StakeTicket _newTicket(Account account, Doc m) {
@@ -930,10 +989,10 @@ class PartyService extends ChangeNotifier {
       opponents: n - 1,
       difficulty: Difficulty.normal,
       paid: (outcome) {
-        final now = match;
-        final payouts = now?['id'] == id ? ((now!['result'] as Map?)?['payouts'] as Map?) : null;
+        final now = match?['id'] == id ? match! : m;
+        final payouts = (now['result'] as Map?)?['payouts'] as Map?;
         final net = payouts != null
-            ? ((payouts['$seat'] as int?) ?? 0) - stake
+            ? ((payouts['${_seat(m)}'] as int?) ?? 0) - stake
             : switch (outcome) {
                 Outcome.win => stake * (n - 1),
                 Outcome.tie => 0,
@@ -941,7 +1000,8 @@ class PartyService extends ChangeNotifier {
               };
         // (Remembered, so the table opened again after a restart doesn't
         // count it again.)
-        account.setDeviceNote(_playedNote, '$id $net', quiet: true);
+        _setOpen('$id');
+        account.setDeviceNote(_countedNote, '$id $net', quiet: true);
         if (outcome == Outcome.loss) account.leftGame('$id', '${m['game']}', -net);
         return net;
       },
@@ -1138,6 +1198,7 @@ class PartyService extends ChangeNotifier {
     trouble = false;
     _scheduleClaim();
     _notify();
+    unawaited(_countMissed());
     return true;
   }
 

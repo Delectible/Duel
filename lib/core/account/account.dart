@@ -381,16 +381,18 @@ class Account extends ChangeNotifier {
   /// The stake that went with [matchId] when you left it (null: you didn't).
   int? leftStake(String matchId) => _leftGames[matchId]?.stake;
 
-  /// You're back in [matchId]: the loss you took for leaving is undone.
-  void takeBack(String matchId) {
+  /// You're back in [matchId]: the loss you took for leaving is undone
+  /// (the game it was; null: there was none). [quiet]: while building.
+  String? takeBack(String matchId, {bool quiet = false}) {
     final left = _leftGames.remove(matchId);
-    if (left == null) return;
+    if (left == null) return null;
     final st = stats(left.game);
-    _change(() {
-      if (st.played > 0) st.played--;
-      if (st.lost > 0) st.lost--;
-      st.net += left.stake;
-    });
+    if (st.played > 0) st.played--;
+    if (st.lost > 0) st.lost--;
+    st.net += left.stake;
+    _save();
+    if (!quiet) notifyListeners();
+    return left.game;
   }
 
   // --- The wallet on the server ----------------------------------------------

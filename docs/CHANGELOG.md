@@ -1029,7 +1029,8 @@ Made-up evenings on bad connections, the real app against the real referee:
   alone at a tournament table with the other full, somebody comes over.
 - [~] **96.34 A game that ended without you counts too**: knocked out of a
   tournament and back at the party, the app closed, or the next game already
-  started. Hold'em: out and still at the table when the host ends it, the
+  started, even when Duel was closed through all of it (looked up once when
+  you're back); once over all your devices. Hold'em: out and still at the table when the host ends it, the
   card says your stake is back. (`uncounted_test.dart`)
 - [~] **96.33 Every online game counts once**: left and rejoined (also on
   another device, with an answer lost, or a free game), knocked out and

@@ -146,7 +146,10 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     count twice; only a real rejoin starts it anew. A loss is also kept by
     match id (`Account.leftGame`), so a restart or another device knows too.
     A match you had a table of that ends with no table showing it is counted
-    by `PartyService._countUnseen` (device note `played`). `wentOut`: knocked out,
+    by `PartyService._countUnseen`; one that ended while the app was closed is
+    read once (`_countMissed`). Device notes: `uncounted` (with the record's
+    count when the table opened: more now = another device counted it, the
+    profiles merge to the higher), `counted` (the last one and its net). `wentOut`: knocked out,
     then left (the match's `outFirst`).
   - *502 / 503 / 504 is no answer* (`NoAnswer`), not the referee's no.
   - *A call that mustn't count twice* (top-ups, score changes) goes through
