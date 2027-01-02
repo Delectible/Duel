@@ -376,7 +376,7 @@ class _BjScreenState extends State<BjScreen> {
 
   Future<void> _leave() async {
     final link = widget.link;
-    if (link != null) return link.leave(context, widget.stake!, over: _showdown!.over);
+    if (link != null) return link.leave(context, widget.stake!, over: _showdown!.over, out: _showdown!.out);
     if (_c.midHand && _c.inRound && !await askToon(context, title: 'Leave mid-hand?', body: _midHandCost)) {
       return;
     }
