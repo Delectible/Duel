@@ -971,73 +971,98 @@ Bots first; online with a party comes later (each needs the referee).
 Made-up evenings on bad connections, the real app against the real referee:
 8 of the first 75 went wrong.
 
-- [~] **96.1 In two parties at once** (the answer to a join got lost): the
+- [x] **96.1 In two parties at once** (the answer to a join got lost): the
   first one kept dealing you into its games. One party at a time now.
-- [~] **96.2 A move that landed was refused when sent again**, and the table
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.2 A move that landed was refused when sent again**, and the table
   rebuilt: every move has a number now. Nor is one refused because somebody
   locked their phone or came back just then.
-- [~] **96.3 Left out of the next game** after coming back on a bad line
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.3 Left out of the next game** after coming back on a bad line
   ("I'm back" got lost, for up to ten minutes): said again within seconds.
-- [~] **96.4 Opened without a connection**: back in the party within 15 s of
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.4 Opened without a connection**: back in the party within 15 s of
   the line's return (was up to 60); a party left offline stays left.
-- [~] **96.5 The lobby didn't hear the game had started** when its listener
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.5 The lobby didn't hear the game had started** when its listener
   had died without a word: it checks now. A long pause doesn't start its half
   minute again for whoever comes back.
-- [~] **96.6 Spades: picking partners failed for everyone** while someone's
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.6 Spades: picking partners failed for everyone** while someone's
   phone was locked.
-- [~] **96.7 Cash poker: chips stayed on the table** (till the hourly sweep)
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.7 Cash poker: chips stayed on the table** (till the hourly sweep)
   when the last ones got up in the same hand.
-- [~] **96.8 Blackjack: sitting down in the seat of someone who'd just got
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.8 Blackjack: sitting down in the seat of someone who'd just got
   up** mid-round, you were asked to play their hand.
-- [~] **96.9 Rematch**: one pressed late could replace the game the party had
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.9 Rematch**: one pressed late could replace the game the party had
   already started (and take the stake twice); someone who'd left the party
   was still dealt in and charged, or was waited for for ever.
-- [~] **96.10 Votes**: the last one to vote leaving (or a phone gone for
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.10 Votes**: the last one to vote leaving (or a phone gone for
   hours) left the vote waiting for ever.
-- [~] **96.11 Dice, coin, spinner, teams and the score counter** in a party:
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.11 Dice, coin, spinner, teams and the score counter** in a party:
   a phone that opened them before they'd been used (or right after joining)
   never saw anything change. A point whose answer got lost was put back on
   screen, so tapped again, and counted twice.
-- [~] **96.12 Cash poker and Blackjack on a bad line**: a top-up could be
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.12 Cash poker and Blackjack on a bad line**: a top-up could be
   taken twice; getting up that never arrived kept your seat, and no other
   table let you sit down.
-- [~] **96.13 A balance could jump back** to an older one when a slow answer
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.13 A balance could jump back** to an older one when a slow answer
   came in late.
-- [~] **96.14 The hourly tidying** could end a party in the middle of using
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.14 The hourly tidying** could end a party in the middle of using
   the chip bank, scores or cards.
-- [~] **96.15 Invites** didn't show on a phone whose clock runs ahead.
-- [~] **96.16 Back after ten minutes**: still counted as gone, so left out of
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.15 Invites** didn't show on a phone whose clock runs ahead.
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.16 Back after ten minutes**: still counted as gone, so left out of
   the next game, till the next hello got through.
-- [~] **96.17 A vote for a game that no longer fits** (somebody joined since,
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.17 A vote for a game that no longer fits** (somebody joined since,
   or hasn't the stake) failed each time: now the best-voted game that can
   start does, for what everyone has.
-- [~] **96.18 Blackjack**: the cards wait for nobody who has just got up, and
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.18 Blackjack**: the cards wait for nobody who has just got up, and
   a home table left for a day closes instead of "Reconnecting…" for ever.
-- [~] **96.19 Somebody already out** (no chips, no dice, no hearts) goes home:
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.19 Somebody already out** (no chips, no dice, no hearts) goes home:
   the game plays on. It used to stop for half a minute, or end for everyone.
-- [~] **96.20 A new round on your own turn** starts with the whole clock (BS,
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.20 A new round on your own turn** starts with the whole clock (BS,
   Goofspiel, Blackjack Showdown gave you what was left of the last one, a few
   seconds), and "two turns missed in a row" means in a row.
-- [~] **96.21 Pips made or lost at the edges**: a tournament ended before the
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.21 Pips made or lost at the edges**: a tournament ended before the
   money gives the buy-ins back (it paid prizes by seat order); blocking your
   opponent calls the game off instead of winning it; your opponent quits while
   your phone is locked: you win the pot; a day's visit or challenge collected
   on two devices, or a present resent at midnight, counts once.
-- [~] **96.22 Linking a device** leaves its old player's party, and a report on
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.22 Linking a device** leaves its old player's party, and a report on
   its way never lands in the other player's pips.
-- [~] **96.23 Spades rematch with three left** asks the host (it was an error);
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
-- [~] **96.34 A game that ended without you counts too**: knocked out of a
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.34 A game that ended without you counts too**: knocked out of a
   tournament and back at the party, the app closed, or the next game already
   started, even when Duel was closed through all of it (looked up once when
   you're back); once over all your devices. Hold'em: out and still at the table when the host ends it, the
   card says your stake is back. (`uncounted_test.dart`)
-- [~] **96.33 Every online game counts once**: left and rejoined (also on
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.33 Every online game counts once**: left and rejoined (also on
   another device, with an answer lost, or a free game), knocked out and
   watched again after closing the app, left for another table, or left just
   before the last call was shown; the end card's pips are right in each; the
   score counter keeps what others tapped when yours fails. (`record_test.dart`)
-- [~] **96.32 What the screens say is true** (a second evening by hand; nobody
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.32 What the screens say is true** (a second evening by hand; nobody
   stuck, no pips wrong): knocked out of Hold'em, Liar's Dice or Blitz and back at the
   party, you're offered to watch, not "your seat", and the game counts once; a
   tournament the host ends closes the LIVE board and names no champion;
@@ -1045,22 +1070,26 @@ Made-up evenings on bad connections, the real app against the real referee:
   round you sat out, or the bot in your old chair, isn't on your record, no
   talk of a bet you don't have, Double only lit when it can be paid, and your
   pips go up when the dealer has played. (`honest_test.dart`)
-- [~] **96.31 Three small ones** (seventh reader, only the changes): someone
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.31 Three small ones** (seventh reader, only the changes): someone
   knocked out of a staked game who left isn't put in the rematch by any road; a
   Blitz card the referee played for you isn't still "picked up"; a score that
   never arrived goes off your board too. (`knocked_out_test.dart`)
-- [~] **96.30 An evening played by hand** (sixth reader, real taps): Crazy
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.30 An evening played by hand** (sixth reader, real taps): Crazy
   Eights, Go Fish, Blitz and Spades go on when the clock ran out and the
   referee played for you (the table stayed at "Your turn"); "Cash out?" while
   sitting out says your chips, not 0; home says who picks (a vote, anyone, the
   host); a tied vote says what the coin chose; a win by the bot in the seat you
   left isn't yours tonight; Spades of four friends is "Teams of two"; "I'm
   here" brings the table up to date at once. (`evening_test.dart`)
-- [~] **96.29 What those fixes broke** (fifth reader, only the changes): the
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.29 What those fixes broke** (fifth reader, only the changes): the
   referee's own "new games are paused" reads as its words again, not as a bad
   connection; someone knocked out is only put in the next game when it has no
   stake; the first answer on coming back into a party counts. (`own_fixes2_test.dart`)
-- [~] **96.28 The casino tables and the party screen** (fourth reader, twelve
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.28 The casino tables and the party screen** (fourth reader, twelve
   faults): a poker move tapped as the line drops is sent again, and the hand
   rebuilt if it never landed (the table could freeze); sat down with the
   answer lost is your seat, not a second buy-in; "Leave and join" leaves only
@@ -1071,14 +1100,16 @@ Made-up evenings on bad connections, the real app against the real referee:
   answer never hides a friend who just came in; hold'em, tournaments and
   Four in a Row say so when the party has moved on; a removed device's table
   closes. (`test/online/tables_stuck_test.dart`)
-- [~] **96.27 This batch's own mistakes** (a reader that saw only the
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.27 This batch's own mistakes** (a reader that saw only the
   changes): a rematch or vote that needs someone whose phone has gone waits
   for their yes (it took their stake); knocked out and back at the party
   you're in the next game; a score or top-up sent again late counts once
   (the last eight numbers are kept, `Referee._landed`); a gateway's 503 is
   no answer (`NoAnswer`), so what must be heard is said again. (`own_fixes_test.dart`, app and
   server)
-- [~] **96.26 The screens of a game that stops under you** (third reader, nine
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.26 The screens of a game that stops under you** (third reader, nine
   faults): the party closed or the game ended while you were away is said,
   with a way out, in every game; Leave works with the line down (out at
   once, the referee told when it can be) and never touches the rematch that
@@ -1086,11 +1117,14 @@ Made-up evenings on bad connections, the real app against the real referee:
   really leaves; an ended Four in a Row has no winner; a buy-in whose answer
   was lost seats you; a lost party dice roll is sent again.
   (`test/online/screens_stuck_test.dart`)
-- [~] **96.25 From one party straight into another**: the first one's game no
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.25 From one party straight into another**: the first one's game no
   longer stays on the phone, and a slow answer never puts older party news
   over newer. Left on one device and joined again on the other: both follow.
-- [~] **96.24 A month of pips, simulated** (`tool/balance/week.dart`): the
+  → 1.18.3 · 2027-01-02 · 3d4baa6
+- [x] **96.24 A month of pips, simulated** (`tool/balance/week.dart`): the
   planner's pip numbers have a question for Luca.
+  → 1.18.3 · 2027-01-02 · 3d4baa6
 
 ### 95. After 1.18.1 (requested 2026-12-31)
 
