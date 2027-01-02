@@ -379,18 +379,8 @@ class OnlineLink {
       await party.forfeit(stake: ticket.stake, of: id);
     }
     // Over already, the table still on its last moves: it counts.
-    final m = _match, r = (m?['result'] as Map?) ?? const {};
-    if (!watching && m?['status'] == 'over' && !ticket.settled) {
-      final won = (r['winners'] as List?)?.cast<int>() ?? [?r['winner'] as int?];
-      final reason = r['reason'];
-      ticket.settle(
-        reason == 'ended' || reason == 'draw' || won.length > 1 && won.contains(party.seat)
-            ? Outcome.tie
-            : won.contains(party.seat)
-            ? Outcome.win
-            : Outcome.loss,
-      );
-    }
+    final m = _match;
+    if (m != null && !watching && m['status'] == 'over' && !ticket.settled) ticket.settle(party.outcomeOf(m));
     if (context.mounted) await toParty(context);
   }
 

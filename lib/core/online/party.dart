@@ -855,25 +855,70 @@ class PartyService extends ChangeNotifier {
   /// ticket keeps your stats and shows the result). One a game: a table
   /// opened again doesn't count it twice.
   StakeTicket ticket(Account account, Doc m) {
-    final id = '${m['id']}', left = account.leftStake(id);
-    if (left != null &&
+    final id = '${m['id']}';
+    if (account.leftStake(id) != null &&
         m['status'] == 'live' &&
         !((m['left'] as List?) ?? const []).contains(_seat(m)) &&
         !((m['outFirst'] as List?) ?? const []).contains(_seat(m))) {
       // Left, and back in by another way (another device, an answer lost).
-      account.takeBack(id);
-      _ticket = null;
+      playsOn(id);
     }
     final had = _ticket;
     if (had != null && had.id == m['id'] && identical(had.ticket.account, account)) return had.ticket;
     final t = _newTicket(account, m);
-    // (Knocked out, left, and only watching since: counted already.)
-    if (account.leftStake(id) case final lost?) t.result = -lost;
+    // (Counted before the app was last closed, or only watched since.)
+    final lost = account.leftStake(id), note = (account.deviceNote(_playedNote) ?? '').split(' ');
+    if (lost != null) {
+      t.result = -lost;
+    } else if (note.length == 2 && note.first == id) {
+      t.result = int.parse(note.last);
+    } else {
+      account.setDeviceNote(_playedNote, id, quiet: true);
+    }
     _ticket = (id: m['id'], ticket: t);
     return t;
   }
 
   ({Object? id, StakeTicket ticket})? _ticket;
+
+  /// This device's note of the last match it had a table of: its id, and
+  /// once it's counted, what it brought.
+  static const _playedNote = 'played';
+
+  /// The loss you took for leaving match [id] (or for being out of it) is
+  /// undone: it goes on, or the host gave the stakes back.
+  void playsOn(String id) {
+    account.takeBack(id);
+    if ((account.deviceNote(_playedNote) ?? '').startsWith(id)) {
+      account.setDeviceNote(_playedNote, id, quiet: true);
+    }
+    _ticket = null;
+  }
+
+  /// How [m], over, went for you, as the referee has it.
+  Outcome outcomeOf(Doc m) {
+    final s = _seat(m), r = (m['result'] as Map?) ?? const {};
+    final stake = m['stake'] as int? ?? 0;
+    if (m['game'] == 'tourney' && stake > 0) {
+      final paid = (r['payouts'] as Map?)?['$s'] as int? ?? 0;
+      return paid > stake ? Outcome.win : (paid == stake ? Outcome.tie : Outcome.loss);
+    }
+    final won = (r['winners'] as List?)?.cast<int>() ?? [?r['winner'] as int?];
+    return r['reason'] == 'ended' || r['reason'] == 'draw' || won.length > 1 && won.contains(s)
+        ? Outcome.tie
+        : won.contains(s)
+        ? Outcome.win
+        : Outcome.loss;
+  }
+
+  /// A match you played on this device is over and no table showed it
+  /// (left, the app closed, the next one started): it counts all the same.
+  void _countUnseen(Doc m) {
+    if (m['status'] != 'over' || _seat(m) < 0) return;
+    if (_ticket?.id != m['id'] && account.deviceNote(_playedNote) != m['id']) return;
+    final t = ticket(account, m);
+    if (!t.settled) t.settle(outcomeOf(m));
+  }
 
   StakeTicket _newTicket(Account account, Doc m) {
     final id = m['id'], stake = m['stake'] as int? ?? 0;
@@ -896,6 +941,7 @@ class PartyService extends ChangeNotifier {
               };
         // (Remembered, so the table opened again after a restart doesn't
         // count it again.)
+        account.setDeviceNote(_playedNote, '$id $net', quiet: true);
         if (outcome == Outcome.loss) account.leftGame('$id', '${m['game']}', -net);
         return net;
       },
@@ -1085,7 +1131,9 @@ class PartyService extends ChangeNotifier {
     if (news) _matchHeard = _clock();
     // The listener brought it first: it's alive.
     if (live && news) _pollWon = 0;
+    if (match case final was? when was['id'] != id) _countUnseen(was);
     match = m;
+    if (!onScreen) _countUnseen(m);
     _turnClock(m, serverNow);
     trouble = false;
     _scheduleClaim();
@@ -1536,8 +1584,7 @@ class PartyService extends ChangeNotifier {
       _walkedOut = null;
       if (!leftSeats.contains(seat)) {
         // The referee never knew.
-        account.takeBack(id!);
-        _ticket = null;
+        playsOn(id!);
         _notify();
         return null;
       }
@@ -1546,8 +1593,7 @@ class PartyService extends ChangeNotifier {
     final error = await _matchCall('rejoin');
     // (Playing on: it counts again. Only to watch: it stays lost.)
     if (error == null && id != null && !out) {
-      account.takeBack(id);
-      _ticket = null;
+      playsOn(id);
     }
     return error;
   }

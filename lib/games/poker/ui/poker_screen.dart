@@ -259,8 +259,16 @@ class _PokerScreenState extends State<PokerScreen> {
   /// ended; a win when you're the one left in a one-on-one.
   void _settleEarly() {
     final why = _endedEarly;
+    final party = widget.party;
+    if (party == null) return;
+    final payouts = ((party.match?['result'] as Map?) ?? const {})['payouts'] as Map?;
+    if (why == 'ended' && (_ticket.result ?? 0) < 0 && payouts?['${party.seat}'] != null) {
+      // Knocked out and still here when the host ended it: stakes back.
+      party.playsOn(_matchId!);
+      setState(() => _ticket = party.ticket(_account, party.match!)..settle(Outcome.tie));
+      return;
+    }
     if (why == null || _ticket.settled || _c.phase == TablePhase.finished) return;
-    final party = widget.party!;
     final winner = (party.match!['result'] as Map)['winner'];
     _ticket.settle(why == 'ended' ? Outcome.tie : (winner == party.seat ? Outcome.win : Outcome.loss));
     setState(() {});

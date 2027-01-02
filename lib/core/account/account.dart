@@ -299,11 +299,12 @@ class Account extends ChangeNotifier {
   String? deviceNote(String key) => _notes[key];
   final Map<String, String> _notes = {};
 
-  void setDeviceNote(String key, String? value) {
+  /// [quiet]: nothing on screen hangs on it (fine while building).
+  void setDeviceNote(String key, String? value, {bool quiet = false}) {
     if (_notes[key] == value) return;
     value == null ? _notes.remove(key) : _notes[key] = value;
     _save();
-    notifyListeners();
+    if (!quiet) notifyListeners();
   }
 
   void _readUi(Object? j) {
