@@ -158,6 +158,32 @@ void main() {
     expect(r, (1, 0, 1, -10));
   });
 
+  testWidgets('L crazy8: the missed match has expired: asked about once', (t) async {
+    final e = E9(t);
+    await e.party(['luca', 'sam', 'kit']);
+    await e.run(() => e.parties['luca']!.start('crazy8', stake: 10));
+    await e.wait(6000);
+    await t.pumpWidget(const SizedBox());
+    e.me.dispose();
+    final a = e.accounts['sam']!;
+    final id = e.parties['luca']!.match!['id'];
+    e.parties.remove('sam');
+    unawaited(e.parties['luca']!.endGame());
+    await e.wait0(3000);
+    unawaited(e.parties['luca']!.start('gofish'));
+    await e.wait0(5000);
+    expect(e.parties['luca']!.match!['game'], 'gofish', reason: 'setup');
+    e.srv.store.docs.remove('matches/$id');
+    e.srv.calls.clear();
+    e.parties['sam'] = PartyService(e.srv.player('sam'), account: a, clock: e.clock);
+    await e.app('sam');
+    await e.wait(60000);
+    final asked = e.srv.calls.where((c) => c.path.contains('/$id/')).length;
+    expect(a.deviceNote('uncounted') ?? '', isNot(contains('$id')));
+    await e.close();
+    expect(asked, 1);
+  });
+
   testWidgets('F tournament left, then the party left before it ends: one game', (t) async {
     final e = E9(t);
     await e.party(['luca', 'sam']);

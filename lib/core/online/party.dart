@@ -950,34 +950,25 @@ class PartyService extends ChangeNotifier {
   }
 
   /// Matches that ended while this device wasn't looking (closed, offline,
-  /// out of the party): each is looked up once, and counted if it's over.
+  /// out of the party): each is asked about once, and counted if it's over.
+  /// (Asked, not listened to: a phone hears its own old copy first.)
   Future<void> _countMissed() async {
     for (final id in _open.keys) {
       if (id == _matchId || !_lookedUp.add(id)) continue;
       try {
-        final m = await _once('matches/$id');
+        final r = await backend.call('/v1/matches/$id/get');
         if (_disposed) return;
-        m == null ? _setOpen(id) : _countUnseen(m);
+        if (r['match'] case final Map<Object?, Object?> m) _countUnseen(m.cast<String, Object?>());
+      } on OnlineError catch (e) {
+        // Gone by now: nobody can say how it went.
+        if (e.status == 404 || e.status == 403) _setOpen(id);
       } on Object {
-        _lookedUp.remove(id);
+        // No line: the next start asks again.
       }
     }
   }
 
   final _lookedUp = <String>{};
-
-  /// The document at [path] as it is now.
-  Future<Doc?> _once(String path) async {
-    final got = Completer<Doc?>();
-    final sub = backend.watch(path).listen((d) {
-      if (!got.isCompleted) got.complete(d);
-    }, onError: (Object e) => got.isCompleted ? null : got.completeError(e));
-    try {
-      return await got.future.timeout(const Duration(seconds: 20));
-    } finally {
-      unawaited(sub.cancel());
-    }
-  }
 
   StakeTicket _newTicket(Account account, Doc m) {
     final id = m['id'], stake = m['stake'] as int? ?? 0;

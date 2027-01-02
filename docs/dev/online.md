@@ -147,7 +147,7 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
     match id (`Account.leftGame`), so a restart or another device knows too.
     A match you had a table of that ends with no table showing it is counted
     by `PartyService._countUnseen`; one that ended while the app was closed is
-    read once (`_countMissed`). Device notes: `uncounted` (with the record's
+    asked about once (`_countMissed`: a listener gives a phone its own old copy first). Device notes: `uncounted` (with the record's
     count when the table opened: more now = another device counted it, the
     profiles merge to the higher), `counted` (the last one and its net). `wentOut`: knocked out,
     then left (the match's `outFirst`).
