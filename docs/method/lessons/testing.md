@@ -9,6 +9,8 @@
   allowlist passed every test and failed every photo).
 - A test that fails now and then is a finding: two of three were real bugs. Slow build
   machines show faults a fast one hides.
+- Nothing in a test may depend on today's date or on a fast machine: run it on other days
+  and with the machine busy.
 - Rules hang on state, not on the clock, where they can: in widget tests `DateTime.now`
   doesn't move with `pump()`.
 - Most red builds came from a new overlay or a layout breaking on one screen size, not from
@@ -21,6 +23,10 @@
   of mixed steps, an outside record that shares no code with the app, compared after each
   step. Everything random comes from the run's number, new ids too, or a fault can't be
   looked at again. Keep the player as complete as the app, or it reports what it lacks.
+- **Then tap the real app too.** Ten thousand made-up evenings on Duel's services were clean
+  while its real screens had twenty faults. Give the player at the screen the outside record.
+- **A reader who gets only the newest changes** finds what the fixes broke (4 rounds on Duel:
+  7, 8, 4 and 2 faults, some worse than what they fixed). Go on until that reader is done.
 - Each fix makes the next kind of fault visible. Then somebody reads it all who doesn't know
   the findings.
 - Ask of every rule: and if they've already left, have nothing, or are away? Three different

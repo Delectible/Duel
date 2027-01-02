@@ -22,3 +22,7 @@
 - A refresh that loses too much is refused.
 - In Claude's cloud, Node's `fetch` skips the proxy that adds saved keys unless
   `NODE_USE_ENV_PROXY=1` is set.
+- A listener (Firestore) gives the device's own old copy first, and a deleted document comes
+  back as "not allowed", not "missing". For one look at something: ask the server.
+- What a screen does at the end (count, pay, save) also has to happen when no screen is there:
+  the app closed, the next thing already started, finished on another device. And only once.

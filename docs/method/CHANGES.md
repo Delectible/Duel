@@ -2,6 +2,10 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2027-01-02, Duel, 1** Lessons from the never-stuck deep dive: tap the real app as well as
+  its services, a reader for only the newest changes, tests that hang on the date
+  (`lessons/testing.md`); a listener's old copy, and what happens when no screen is there at
+  the end (`lessons/online.md`).
 - **2027-01-01, Dingo Digital, 2** The whole method checked and rebuilt; Luca asked for it.
   **Do once: `docs/method/catch_up.sh take`** (an old script only prints this), and put the method lines of `templates/CLAUDE.md` in your CLAUDE.md in place of the old ones. From then on
   plain `catch_up.sh` brings everything in step, and never drops what you wrote yourself.

@@ -175,3 +175,13 @@ Darkroom) are in `docs/method/LESSONS.md`.
   batch, one worse than what it fixed.
 - **Anything paid once needs one name on all your devices**: a flag on each
   device pays twice.
+- **A phone hears its own old copy first.** A Firestore listener gives the
+  copy kept on the device, perhaps hours old, then the real one; and a deleted
+  document is refused, not "missing". For one look at something, ask the
+  referee.
+- **Who counts a finished game? Only a table that was open did**, so games
+  that ended while the app was closed were never in the record. Ask of each
+  thing a screen does at the end: and if no screen is there?
+- **Tests that hang on the day or on a fast machine** fail the release, not
+  the change: a challenge drawn from the date, a stopped clock with a limit
+  that never refills.
