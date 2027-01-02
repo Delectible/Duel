@@ -1,3 +1,4 @@
+import 'package:duel_engine/difficulty.dart';
 import 'package:duel/core/account/account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,9 +96,16 @@ void main() {
     expect(await b.social.linkIn(code), isNull);
     await settle();
     // Play until a challenge is done.
+    // (Whatever today's three are: the day's own games, and Hard bots.)
     for (var i = 0; i < 60 && a.account.dailyReady == 0; i++) {
-      for (final g in ['farkle', 'bs', 'liars', 'gofish', 'crazy8', 'holdem', 'spades', 'hearts']) {
-        a.account.payoutStats(g, staked: 50, back: 100);
+      for (final g in {for (final c in a.account.daily) c.game ?? 'farkle'}) {
+        a.account.settle(
+          gameId: g,
+          stake: 0,
+          outcome: Outcome.win,
+          opponents: 1,
+          difficulty: Difficulty.hard,
+        );
       }
     }
     await settle(200);
