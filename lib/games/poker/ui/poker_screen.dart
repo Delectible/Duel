@@ -713,6 +713,7 @@ class _PokerScreenState extends State<PokerScreen> {
                         listenable: online,
                         count: () => online.autoFolds,
                         checks: () => online.autoChecks,
+                        bets: () => online.autoBets,
                         overTable: true,
                       ),
                     // Your seat was left (on another of your devices, say).

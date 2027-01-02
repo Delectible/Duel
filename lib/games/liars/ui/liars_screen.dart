@@ -168,7 +168,9 @@ class _LiarsScreenState extends State<LiarsScreen> {
 
   Future<void> _leave() async {
     final link = widget.link;
-    if (link != null) return link.leave(context, _ticket, over: _c.phase == LiarsPhase.over);
+    if (link != null) {
+      return link.leave(context, _ticket, over: _c.phase == LiarsPhase.over, out: !_c.game.isIn(0));
+    }
     if (_c.phase == LiarsPhase.over || await confirmLeave(context, _ticket)) {
       if (mounted) Navigator.of(context).pop();
     }

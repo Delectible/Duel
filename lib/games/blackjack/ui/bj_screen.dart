@@ -258,7 +258,7 @@ class _BjScreenState extends State<BjScreen> {
         name: widget.table.playChips
             ? 'the home Blackjack table'
             : 'the Blackjack ${widget.table.name.toLowerCase()}',
-        cost: () => _c.midHand && _c.round != null ? _midHandCost : null,
+        cost: () => _c.midHand && _c.inRound ? _midHandCost : null,
         leave: () async {
           _forgetSeat();
           await _c.leaveTable();
@@ -377,7 +377,7 @@ class _BjScreenState extends State<BjScreen> {
   Future<void> _leave() async {
     final link = widget.link;
     if (link != null) return link.leave(context, widget.stake!, over: _showdown!.over);
-    if (_c.midHand && !await askToon(context, title: 'Leave mid-hand?', body: _midHandCost)) {
+    if (_c.midHand && _c.inRound && !await askToon(context, title: 'Leave mid-hand?', body: _midHandCost)) {
       return;
     }
     if (_going) return;
@@ -442,7 +442,7 @@ class _BjScreenState extends State<BjScreen> {
                                 format: chips,
                                 minWidth: 56,
                               )
-                            : BalancePill(account: _c.account),
+                            : BalancePill(account: _c.account, value: () => _c.shownBalance),
                       ),
                     ),
                   ),

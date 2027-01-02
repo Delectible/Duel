@@ -279,6 +279,8 @@ class NowPlaying extends StatelessWidget {
     final names = [...((summary?['names'] as List?) ?? const []).whereType<String>()];
     final note = party.inGame
         ? 'You’re playing.'
+        : party.wentOut
+        ? 'You’re out of this one. You’re in the next game.'
         : party.leftGame
         ? 'You left. Your seat is waiting.'
         : party.watching
@@ -360,7 +362,8 @@ String _names(List<String> names) =>
 /// Asks, then rejoins: home opens the game by itself once you're back in.
 /// True if you're back.
 Future<bool> rejoin(BuildContext context, PartyService party) async {
-  if (!await askRejoin(context, party)) return false;
+  // (Knocked out: only to watch, so nothing to ask.)
+  if (!party.wentOut && !await askRejoin(context, party)) return false;
   final error = await party.rejoin();
   if (error != null && context.mounted) _snack(context, error);
   return error == null;

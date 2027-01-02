@@ -170,6 +170,9 @@ class OnlineBjController extends BjController {
   @override
   int get balance => table.playChips ? _stacks[service.uid] as int? ?? 0 : super.balance;
 
+  @override
+  int get spare => balance - (round!.staked(youSeat) - (you.bet ?? 0));
+
   /// Home tables keep your pips record out of it.
   @override
   bool get _pips => !table.playChips;

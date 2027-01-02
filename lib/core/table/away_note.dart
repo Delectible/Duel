@@ -22,6 +22,7 @@ class AwayNote extends StatefulWidget {
     required this.listenable,
     required this.count,
     this.checks,
+    this.bets,
     this.stood = false,
     this.overTable = false,
   });
@@ -31,6 +32,9 @@ class AwayNote extends StatefulWidget {
 
   /// Poker: the turns checked for you, where folding wasn't needed.
   final int Function()? checks;
+
+  /// Poker: the turns a bot in your seat called or raised.
+  final int Function()? bets;
 
   /// Blackjack: the dealer stood for you (nothing's folded).
   final bool stood;
@@ -50,16 +54,18 @@ class AwayNote extends StatefulWidget {
   static String why({required bool idle}) =>
       idle ? 'you didn\u2019t answer \u201cAre you still here?\u201d' : 'Duel wasn\u2019t on screen';
 
-  /// The note: [n] hands folded and [checks] turns checked, [idle] the
-  /// reason.
-  static String text(int n, {int checks = 0, required bool idle, bool stood = false}) {
+  /// The note: [n] hands folded, [checks] turns checked, [bets] called or
+  /// raised, [idle] the reason.
+  static String text(int n, {int checks = 0, int bets = 0, required bool idle, bool stood = false}) {
     final hands = n == 1 ? 'a hand' : '$n hands';
-    final checked = 'checked for you ${checks == 1 ? 'once' : '$checks times'}';
-    final what = stood
-        ? 'The dealer stood for you on $hands'
-        : n == 0
-        ? 'We $checked'
-        : 'We folded $hands for you${checks == 0 ? '' : ' and $checked'}';
+    String times(int n) => n == 1 ? 'once' : '$n times';
+    final did = [
+      if (n > 0) 'folded $hands for you',
+      if (checks > 0) 'checked for you ${times(checks)}',
+      if (bets > 0) 'called or raised for you ${times(bets)}',
+    ];
+    final said = did.length < 2 ? did.join() : '${did.sublist(0, did.length - 1).join(', ')} and ${did.last}';
+    final what = stood ? 'The dealer stood for you on $hands' : 'We $said';
     return '$what: ${why(idle: idle)} on your turn.';
   }
 
@@ -69,7 +75,7 @@ class AwayNote extends StatefulWidget {
 
 class _AwayNoteState extends State<AwayNote> {
   /// The counts when you were last here.
-  ({int folds, int checks})? _seen;
+  ({int folds, int checks, int bets})? _seen;
 
   /// Away since the count was last seen (and why), and when you came back.
   bool _away = false, _idle = false;
@@ -100,7 +106,7 @@ class _AwayNoteState extends State<AwayNote> {
 
   void _check() {
     if (!mounted) return;
-    final n = (folds: widget.count(), checks: widget.checks?.call() ?? 0);
+    final n = (folds: widget.count(), checks: widget.checks?.call() ?? 0, bets: widget.bets?.call() ?? 0);
     if (!_here) {
       if (!_away) _idle = false;
       _away = true;
@@ -115,7 +121,7 @@ class _AwayNoteState extends State<AwayNote> {
       _away = false;
       _backAt = null;
     }
-    if (seen == null || n.folds + n.checks <= seen.folds + seen.checks) {
+    if (seen == null || n.folds + n.checks + n.bets <= seen.folds + seen.checks + seen.bets) {
       _seen = n;
       return;
     }
@@ -123,10 +129,11 @@ class _AwayNoteState extends State<AwayNote> {
     if (!_away) return;
     // More since you were last here (and you've been away): say so, adding
     // to a note still up.
-    final before = _note == null ? (folds: 0, checks: 0) : _shownCount;
+    final before = _note == null ? (folds: 0, checks: 0, bets: 0) : _shownCount;
     _shownCount = (
       folds: before.folds + max(0, n.folds - seen.folds),
       checks: before.checks + max(0, n.checks - seen.checks),
+      bets: before.bets + max(0, n.bets - seen.bets),
     );
     _hide?.cancel();
     _hide = Timer(AwayNote.showFor, _close);
@@ -134,13 +141,14 @@ class _AwayNoteState extends State<AwayNote> {
       () => _note = AwayNote.text(
         _shownCount.folds,
         checks: _shownCount.checks,
+        bets: _shownCount.bets,
         idle: _idle,
         stood: widget.stood,
       ),
     );
   }
 
-  var _shownCount = (folds: 0, checks: 0);
+  var _shownCount = (folds: 0, checks: 0, bets: 0);
 
   void _close() {
     _hide?.cancel();

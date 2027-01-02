@@ -353,6 +353,10 @@ class PartyService extends ChangeNotifier {
   /// You left the live game: you can come back ([rejoin]).
   bool get leftGame => playing && seat >= 0 && leftSeats.contains(seat);
 
+  /// Knocked out (no chips, dice or lives) before you left it: nothing to
+  /// play on, the rest is there to watch.
+  bool get wentOut => leftGame && ((match?['outFirst'] as List?) ?? const []).contains(seat);
+
   /// In the party but not seated in its live game (you joined after it
   /// started): you can watch it, and you're in the next one. (The party's
   /// members may read its match; older apps just say it's on.)
@@ -848,8 +852,19 @@ class PartyService extends ChangeNotifier {
   }
 
   /// The stake for [m] (online: the referee takes it and pays the pot; the
-  /// ticket keeps your stats and shows the result).
+  /// ticket keeps your stats and shows the result). One a game: a table
+  /// opened again doesn't count it twice.
   StakeTicket ticket(Account account, Doc m) {
+    final had = _ticket;
+    if (had != null && had.id == m['id'] && identical(had.ticket.account, account)) return had.ticket;
+    final t = _newTicket(account, m);
+    _ticket = (id: m['id'], ticket: t);
+    return t;
+  }
+
+  ({Object? id, StakeTicket ticket})? _ticket;
+
+  StakeTicket _newTicket(Account account, Doc m) {
     final id = m['id'], stake = m['stake'] as int? ?? 0;
     final n = (m['seats']! as List).length;
     return StakeTicket(
@@ -1506,12 +1521,18 @@ class PartyService extends ChangeNotifier {
       if (!leftSeats.contains(seat)) {
         // The referee never knew.
         account.takeBack(id!);
+        _ticket = null;
         _notify();
         return null;
       }
     }
+    final out = wentOut;
     final error = await _matchCall('rejoin');
-    if (error == null && id != null) account.takeBack(id);
+    // (Playing on: it counts again. Only to watch: it stays lost.)
+    if (error == null && id != null && !out) {
+      account.takeBack(id);
+      _ticket = null;
+    }
     return error;
   }
 

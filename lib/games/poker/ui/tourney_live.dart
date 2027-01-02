@@ -246,7 +246,7 @@ class _TourneyBoardScreenState extends State<TourneyBoardScreen> {
                   return Column(
                     children: [
                       _BoardTop(feed: feed),
-                      if (needsYou(widget.table) && (me?.live ?? false))
+                      if (needsYou(widget.table) && (me?.live ?? false) && !feed.stopped)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                           child: Pop(
@@ -322,21 +322,22 @@ class _BoardTop extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(color: Lounge.ruby, borderRadius: BorderRadius.circular(6)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const _LiveDot(size: 8, color: Colors.white),
-                          const SizedBox(width: 4),
-                          Text(
-                            'LIVE',
-                            style: _text(12, weight: FontWeight.w800, color: Colors.white),
-                          ),
-                        ],
+                    if (!feed.stopped)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: Lounge.ruby, borderRadius: BorderRadius.circular(6)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const _LiveDot(size: 8, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              'LIVE',
+                              style: _text(12, weight: FontWeight.w800, color: Colors.white),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
@@ -350,7 +351,9 @@ class _BoardTop extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  t.over
+                  feed.stopped
+                      ? 'The host ended it · ${t.field} players'
+                      : t.over
                       ? 'Finished · ${t.field} players'
                       : 'Level ${t.levelAt(feed.now) + 1} · ${chips(sb)} / ${chips(bb)}'
                             '${clock != null && next != null ? ' · ${chips(next.$1)} / ${chips(next.$2)} in $clock' : ''}',
@@ -757,7 +760,7 @@ class _Prizes extends StatelessWidget {
     final itm = t.left <= paid;
     return _section(
       feed.prizes ? 'Prizes · pool ${money(feed.pool)}' : 'Places (for fun)',
-      trailing: t.over
+      trailing: t.over || feed.stopped
           ? null
           : bubble || itm
           ? Container(

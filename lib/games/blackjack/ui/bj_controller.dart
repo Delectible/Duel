@@ -232,6 +232,16 @@ class BjController extends ChangeNotifier {
 
   int get balance => account.balance;
 
+  /// What you can still put on the table (online the referee takes doubles,
+  /// splits and insurance only as the round ends).
+  int get spare => balance;
+
+  /// The balance as the table shows it: the wallet hears what the round
+  /// paid before the dealer has turned the cards, so it only goes up once
+  /// the result is here.
+  int get shownBalance => _shownBalance = midHand ? min(_shownBalance ?? balance, balance) : balance;
+  int? _shownBalance;
+
   /// The lowest table lets you bet on credit; the others need the pips.
   bool get credit => table == bjTables.first;
 
@@ -240,7 +250,7 @@ class BjController extends ChangeNotifier {
   bool get canDeal => phase == BjPhase.betting && bet >= table.min && bet <= maxBet;
 
   List<BjMove> get moves =>
-      yourTurn ? round!.moves(balance: credit ? max(balance, round!.current.bet) : balance) : const [];
+      yourTurn ? round!.moves(balance: credit ? max(balance, round!.current.bet) : spare) : const [];
 
   /// Online: your move on its way to the referee (its button shows it was
   /// heard; the card it brings comes back with the answer). Null here.
@@ -632,6 +642,14 @@ class BjController extends ChangeNotifier {
   /// The round's settled: everyone's paid (you, through [_paid]), and it
   /// goes in the session. Returns your net.
   int _payRound(BjRound r) {
+    if (!inRound) {
+      lastNet = null;
+      lastBlackjack = false;
+      for (final (i, s) in seats.indexed) {
+        if (s.bet != null) s.chips += r.staked(i) + r.net(i);
+      }
+      return 0;
+    }
     final staked = r.staked(youSeat);
     final net = r.net(youSeat);
     session.settled(r, youSeat, [
@@ -793,6 +811,10 @@ class BjController extends ChangeNotifier {
     Sound.play(Sfx.shuffle);
     _say(-1, dealerLine(BjTalk.shuffle, _rng));
   }
+
+  /// You have a bet in this round (not sat out, nor someone else in your
+  /// old chair).
+  bool get inRound => round != null && you.bot == null && round!.hands[youSeat].isNotEmpty;
 
   /// Leaving mid-hand loses what's on the table.
   bool get midHand => phase != BjPhase.betting && phase != BjPhase.paid;

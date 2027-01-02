@@ -172,6 +172,10 @@ class TourneyLink {
         ..holeNo = {for (final e in cam.entries) int.parse('${e.key}'): (e.value as Map)['no'] as int};
       if (!changed) feed.changed();
     }
+    if (!live && !feed.t.over && !feed.stopped) {
+      feed.stopped = true;
+      feed.changed();
+    }
     _schedule();
   }
 
@@ -295,6 +299,9 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
   /// What the overlays were last built for (rebuilt only when it changes).
   String? _shape;
 
+  /// The board's been closed for a tournament that was ended.
+  var _stopSeen = false;
+
   PartyService get party => widget.party;
   TourneyFeed? get _feed => _link?.feed;
 
@@ -334,11 +341,17 @@ class _TourneyPartyScreenState extends State<TourneyPartyScreen> {
       _c?.tableNo,
     ].join('|');
     if (shape != _shape) setState(() => _shape = shape);
+    // Ended by the host: off the board, to the card that says so.
+    if (feed.stopped && !_stopSeen) {
+      _stopSeen = true;
+      backToYourTable(context);
+    }
   }
 
   /// A new tournament: its feed, its stake, your table.
   void _fresh(Doc m) {
     _matchId = m['id'] as String?;
+    _stopSeen = false;
     _c?.dispose();
     _c = null;
     _link?.dispose();
@@ -811,19 +824,24 @@ class _Finished extends StatelessWidget {
     // Stopped early, the host's say: "Ask for a rematch" (it's the host's).
     final again = party.rematchButton(m);
     final ended = (m?['result'] as Map?)?['reason'] == 'ended';
+    final level = ended && t.left == t.field && t.entrants.every((e) => e.stack == t.entrants.first.stack);
     return RecordGame(
       // (Stopped early isn't a result.)
       me == null || ended ? null : feed.recap ??= tourneyRecap(feed, me),
       child: GameOverCard(
         face: face,
-        won: place == 1,
-        title: place == 1
+        won: place == 1 && !ended,
+        title: ended
+            ? 'The game was ended'
+            : place == 1
             ? 'Champion!'
             : place == null
             ? 'It\'s over'
             : 'You finished ${ordinal(place)}',
         subtitle: ended
-            ? 'The tournament was stopped: places as the chips stood.'
+            ? level || place == null
+                  ? 'Everyone was level: no places this time.'
+                  : 'You stood ${ordinal(place)}, as the chips were.'
             : place == 1
             ? 'You beat all ${t.field} players.'
             : '${champ?.name ?? 'Someone'} won the tournament.',
@@ -831,7 +849,7 @@ class _Finished extends StatelessWidget {
         extra: Column(
           key: const Key('podium'),
           children: [
-            for (final (k, e) in standings.take(t.shares.length).indexed)
+            for (final (k, e) in standings.take(level ? 0 : t.shares.length).indexed)
               Text(
                 '${ordinal(e.place ?? k + 1)}  ${e.name}'
                 '${feed.pool > 0 ? '  ${account.money(t.prizeFor(feed.pool, e.place ?? k + 1))}' : ''}',

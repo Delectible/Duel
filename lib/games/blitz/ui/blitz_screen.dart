@@ -200,7 +200,9 @@ class _BlitzScreenState extends State<BlitzScreen> {
 
   Future<void> _leave() async {
     final link = widget.link;
-    if (link != null) return link.leave(context, _ticket, over: _c.phase == BlitzPhase.over);
+    if (link != null) {
+      return link.leave(context, _ticket, over: _c.phase == BlitzPhase.over, out: _c.game.isOut(0));
+    }
     if (_c.phase == BlitzPhase.over || await confirmLeave(context, _ticket)) {
       if (mounted) Navigator.of(context).pop();
     }

@@ -1084,9 +1084,12 @@ class WhyNot extends StatelessWidget {
 /// Your pips (what's in the bank, off the table), kept in view where you
 /// bet (Blackjack, cash tables). Red when you're in debt.
 class BalancePill extends StatelessWidget {
-  const BalancePill({super.key, required this.account, this.label = 'Bank'});
+  const BalancePill({super.key, required this.account, this.label = 'Bank', this.value});
 
   final Account account;
+
+  /// What to show, where it isn't yet the balance (a win still to be seen).
+  final int Function()? value;
   final String label;
 
   @override
@@ -1107,7 +1110,7 @@ class BalancePill extends StatelessWidget {
           FittedBox(
             // Rolls to the new sum after a win or a bet.
             child: RollingNumber(
-              value: a.balance,
+              value: value?.call() ?? a.balance,
               format: (v) => v < 0 ? '−${a.money(-v)}' : a.money(v),
               style: Toon.text(15, weight: FontWeight.w700, color: debt ? Toon.white : Toon.inkLight),
             ),

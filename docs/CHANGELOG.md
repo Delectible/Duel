@@ -1027,6 +1027,14 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.32 What the screens say is true** (a second evening by hand; nobody
+  stuck, no pips wrong): knocked out of Hold'em, Liar's Dice or Blitz and back at the
+  party, you're offered to watch, not "your seat", and the game counts once; a
+  tournament the host ends closes the LIVE board and names no champion;
+  the note after being away says calls and raises too; Blackjack tables: a
+  round you sat out, or the bot in your old chair, isn't on your record, no
+  talk of a bet you don't have, Double only lit when it can be paid, and your
+  pips go up when the dealer has played. (`honest_test.dart`)
 - [~] **96.31 Three small ones** (seventh reader, only the changes): someone
   knocked out of a staked game who left isn't put in the rematch by any road; a
   Blitz card the referee played for you isn't still "picked up"; a score that

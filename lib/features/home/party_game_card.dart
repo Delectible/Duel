@@ -41,6 +41,9 @@ class PartyGameCard extends StatelessWidget {
     } else if (party.inGame) {
       line = tourney ? 'You’re in it.' : 'You’re at the table.';
       go = _Go('Back to it', const Key('home back to game'), () => openGame(context, party));
+    } else if (party.wentOut) {
+      line = 'You’re out of this one: watch the rest, or wait for the next.';
+      go = _Go('Watch', const Key('home watch'), () => unawaited(rejoin(context, party)));
     } else if (party.leftGame) {
       line = tourney
           ? 'You left: you’re sitting out. Rejoin any time while it’s on.'

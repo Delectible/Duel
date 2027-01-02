@@ -368,13 +368,15 @@ class OnlineLink {
   }
 
   /// Leaving mid-game: say what happens, forfeit, back to the party.
-  Future<void> leave(BuildContext context, StakeTicket ticket, {required bool over}) async {
+  /// [out]: knocked out already, so you just go.
+  Future<void> leave(BuildContext context, StakeTicket ticket, {required bool over, bool out = false}) async {
     if (party.inGame && !over) {
       final id = _matchId;
-      if (!await confirmLeave(context, ticket, online: leaveNote(party))) return;
+      if (out) ticket.settle(Outcome.loss);
+      if (!out && !await confirmLeave(context, ticket, online: leaveNote(party))) return;
       // (On to the next one while the question was up: that one stays.)
       if (party.inGame && party.match?['id'] != id) return;
-      await party.forfeit(stake: ticket.stake, of: id);
+      await party.forfeit(stake: out ? 0 : ticket.stake, of: id);
     }
     if (context.mounted) await toParty(context);
   }

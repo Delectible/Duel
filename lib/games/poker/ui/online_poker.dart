@@ -120,6 +120,9 @@ class OnlinePokerController extends PokerController {
   /// Turns it has checked for you.
   int get autoChecks => _playedFor('ac');
 
+  /// Turns a bot put chips in for you (a call, a raise).
+  int get autoBets => _playedFor('ap');
+
   int _playedFor(String key) {
     final n = _state[key];
     return n is List && mySeat < n.length ? n[mySeat] as int? ?? 0 : 0;

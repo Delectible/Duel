@@ -35,6 +35,9 @@ class TourneyFeed extends ChangeNotifier {
   /// Online: your uid (offline you're the entrant with none).
   final String? meId;
 
+  /// Online: ended before it was won (the host's say, or everyone left).
+  bool stopped = false;
+
   /// Prize money is paid (pips or dollars); false: for fun.
   final bool prizes;
 
