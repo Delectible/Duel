@@ -15,7 +15,13 @@ class FakeServer {
     final s = outbox ? server.Outbox(store, pusher, clock: () => now) : store;
     referee = server.Referee(s, rng: Random(seed), clock: () => now, gates: gates);
     // (The limit on calls runs on this server's clock, like everything else.)
-    handler = server.api(referee, const server.TrustingVerifier(), rate: server.RateLimit(clock: () => now));
+    // Many tests stop that clock, so spent calls never come back: room for a
+    // long game on a slow machine, whose phone asks about late turns.
+    handler = server.api(
+      referee,
+      const server.TrustingVerifier(),
+      rate: server.RateLimit(burst: 5000, clock: () => now),
+    );
   }
 
   /// The app under test counts as new enough for every game: a gate can be
