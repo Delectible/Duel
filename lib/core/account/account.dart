@@ -377,6 +377,9 @@ class Account extends ChangeNotifier {
     _save();
   }
 
+  /// The stake that went with [matchId] when you left it (null: you didn't).
+  int? leftStake(String matchId) => _leftGames[matchId]?.stake;
+
   /// You're back in [matchId]: the loss you took for leaving is undone.
   void takeBack(String matchId) {
     final left = _leftGames.remove(matchId);

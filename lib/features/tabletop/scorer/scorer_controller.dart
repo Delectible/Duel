@@ -102,6 +102,7 @@ class ScorerController extends ChangeNotifier {
     final b = d['board'];
     if (b is Map) {
       _board = ScoreBoard.fromJson(b);
+      if (_waits.isNotEmpty) _sure = _board.copy();
       _loaded = true;
       _notify();
     }

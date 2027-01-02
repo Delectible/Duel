@@ -855,9 +855,20 @@ class PartyService extends ChangeNotifier {
   /// ticket keeps your stats and shows the result). One a game: a table
   /// opened again doesn't count it twice.
   StakeTicket ticket(Account account, Doc m) {
+    final id = '${m['id']}', left = account.leftStake(id);
+    if (left != null &&
+        m['status'] == 'live' &&
+        !((m['left'] as List?) ?? const []).contains(_seat(m)) &&
+        !((m['outFirst'] as List?) ?? const []).contains(_seat(m))) {
+      // Left, and back in by another way (another device, an answer lost).
+      account.takeBack(id);
+      _ticket = null;
+    }
     final had = _ticket;
     if (had != null && had.id == m['id'] && identical(had.ticket.account, account)) return had.ticket;
     final t = _newTicket(account, m);
+    // (Knocked out, left, and only watching since: counted already.)
+    if (account.leftStake(id) case final lost?) t.result = -lost;
     _ticket = (id: m['id'], ticket: t);
     return t;
   }
@@ -876,12 +887,17 @@ class PartyService extends ChangeNotifier {
       paid: (outcome) {
         final now = match;
         final payouts = now?['id'] == id ? ((now!['result'] as Map?)?['payouts'] as Map?) : null;
-        if (payouts != null) return ((payouts['$seat'] as int?) ?? 0) - stake;
-        return switch (outcome) {
-          Outcome.win => stake * (n - 1),
-          Outcome.tie => 0,
-          Outcome.loss => -stake,
-        };
+        final net = payouts != null
+            ? ((payouts['$seat'] as int?) ?? 0) - stake
+            : switch (outcome) {
+                Outcome.win => stake * (n - 1),
+                Outcome.tie => 0,
+                Outcome.loss => -stake,
+              };
+        // (Remembered, so the table opened again after a restart doesn't
+        // count it again.)
+        if (outcome == Outcome.loss) account.leftGame('$id', '${m['game']}', -net);
+        return net;
       },
     );
   }
@@ -1465,11 +1481,11 @@ class PartyService extends ChangeNotifier {
   /// [of]: the match asked about: if it's over and another has started, that
   /// one stays. With the line down you're out all the same, and the referee
   /// is told as soon as it can be.
-  Future<String?> forfeit({int stake = 0, String? of}) {
+  Future<String?> forfeit({int? stake, String? of}) {
     final m = match, id = m?['id'] as String?;
     if (m == null || (of != null && of != id)) return Future.value();
     _quitHere = id;
-    if (stake > 0) account.leftGame(id!, '${m['game']}', stake);
+    if (stake != null) account.leftGame(id!, '${m['game']}', stake);
     return _run(() async {
       if (watching) return;
       try {

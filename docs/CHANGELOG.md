@@ -1027,6 +1027,11 @@ Made-up evenings on bad connections, the real app against the real referee:
   its way never lands in the other player's pips.
 - [~] **96.23 Spades rematch with three left** asks the host (it was an error);
   alone at a tournament table with the other full, somebody comes over.
+- [~] **96.33 Every online game counts once**: left and rejoined (also on
+  another device, with an answer lost, or a free game), knocked out and
+  watched again after closing the app, left for another table, or left just
+  before the last call was shown; the end card's pips are right in each; the
+  score counter keeps what others tapped when yours fails. (`record_test.dart`)
 - [~] **96.32 What the screens say is true** (a second evening by hand; nobody
   stuck, no pips wrong): knocked out of Hold'em, Liar's Dice or Blitz and back at the
   party, you're offered to watch, not "your seat", and the game counts once; a

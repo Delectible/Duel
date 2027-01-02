@@ -143,7 +143,8 @@ Plan and decisions: `docs/ONLINE.md`. Read this before touching `lib/core/online
   - *`link.waiting` is set on your own turn too*: when your clock runs out the
     referee's move for you must be heard.
   - *One ticket a game* (`PartyService.ticket`): a table opened again doesn't
-    count twice; only a real rejoin starts it anew. `wentOut`: knocked out,
+    count twice; only a real rejoin starts it anew. A loss is also kept by
+    match id (`Account.leftGame`), so a restart or another device knows too. `wentOut`: knocked out,
     then left (the match's `outFirst`).
   - *502 / 503 / 504 is no answer* (`NoAnswer`), not the referee's no.
   - *A call that mustn't count twice* (top-ups, score changes) goes through

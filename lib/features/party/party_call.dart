@@ -29,6 +29,7 @@ Future<bool> takeSeat(BuildContext context, String what) async {
     yes: 'Leave',
   );
   if (!ok) return false;
+  if (party.inGame && party.match?['id'] == id) party.ticket(party.account, party.match!).forfeit();
   await party.forfeit(stake: stake, of: id);
   return true;
 }

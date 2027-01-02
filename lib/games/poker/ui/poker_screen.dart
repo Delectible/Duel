@@ -602,7 +602,7 @@ class _PokerScreenState extends State<PokerScreen> {
         await party.forfeit(stake: _ticket.stake, of: id);
       } else if (party.inGame) {
         // Out already, the others play on: you just go.
-        await party.forfeit(of: id);
+        await party.forfeit(stake: _ticket.stake, of: id);
       }
       if (mounted) await toParty(context);
       return;

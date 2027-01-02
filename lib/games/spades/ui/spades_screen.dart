@@ -326,6 +326,7 @@ class _PartnerPickerState extends State<PartnerPicker> {
         yes: 'Leave',
       );
       if (!ok || (party.inGame && party.match?['id'] != id)) return;
+      if (party.inGame) party.ticket(party.account, party.match!).forfeit();
       await party.forfeit(stake: stake, of: id);
     }
     if (mounted) await toParty(context);

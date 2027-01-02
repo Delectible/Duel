@@ -376,7 +376,20 @@ class OnlineLink {
       if (!out && !await confirmLeave(context, ticket, online: leaveNote(party))) return;
       // (On to the next one while the question was up: that one stays.)
       if (party.inGame && party.match?['id'] != id) return;
-      await party.forfeit(stake: out ? 0 : ticket.stake, of: id);
+      await party.forfeit(stake: ticket.stake, of: id);
+    }
+    // Over already, the table still on its last moves: it counts.
+    final m = _match, r = (m?['result'] as Map?) ?? const {};
+    if (!watching && m?['status'] == 'over' && !ticket.settled) {
+      final won = (r['winners'] as List?)?.cast<int>() ?? [?r['winner'] as int?];
+      final reason = r['reason'];
+      ticket.settle(
+        reason == 'ended' || reason == 'draw' || won.length > 1 && won.contains(party.seat)
+            ? Outcome.tie
+            : won.contains(party.seat)
+            ? Outcome.win
+            : Outcome.loss,
+      );
     }
     if (context.mounted) await toParty(context);
   }
